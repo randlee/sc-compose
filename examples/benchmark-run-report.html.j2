@@ -9,8 +9,10 @@ required_variables:
   - run.id
   - run.time
   - run.result
+  - run.provenance
   - run.provenance.label
   - run.provenance.value
+  - metrics
   - metrics.label
   - metrics.unit
   - metrics.statistic
@@ -21,9 +23,11 @@ required_variables:
   - metrics.minimum
   - metrics.maximum
   - metrics.count
-  - metrics.floor
+  - metrics.threshold_label
+  - metrics.threshold
   - metrics.description
   - metrics.result
+  - charts
   - charts.title
   - charts.option
 ---
@@ -32,9 +36,19 @@ required_variables:
 <style>
 :root{color-scheme:light;--ink:#182a40;--muted:#627289;--line:#dce4ec;--paper:#fff;--wash:#f5f7fa;--green:#087d63;--red:#c34252;font:15px/1.55 system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink)}header,main,footer{max-width:1440px;margin:auto;padding:28px 40px}h1{font-size:clamp(30px,4vw,52px);margin:8px 0}.muted,small{color:var(--muted)}.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px;margin:18px 0}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}.chart{height:340px}.pass{color:var(--green)}.fail{color:var(--red)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
 </style></head><body><header><p class="muted">Run {{ run.id | e }} · {{ run.time | e }}</p><h1>{{ report.title | e }}</h1><p>{{ report.description | e }}</p><p class="{{ run.result | lower | e }}"><strong>{{ run.result | e }}</strong></p></header><main>
-<section class="card"><h2>Measurements</h2><p class="muted">{{ report.percentile_method | e }}</p><div class="table-wrap"><table><thead><tr><th>Metric / unit</th><th>Statistic</th><th>Value</th><th>Mean</th><th>p99</th><th>Sigma</th><th>Min</th><th>Max</th><th>Count</th><th>Floor</th><th>Result</th></tr></thead><tbody>{% for metric in metrics %}<tr><td><strong>{{ metric.label | e }}</strong><br>{{ metric.unit | e }}<br><small>{{ metric.description | e }}</small></td><td>{{ metric.statistic | e }}</td><td>{{ metric.value }}</td><td>{{ metric.mean }}</td><td>{{ metric.p99 }}</td><td>{{ metric.sigma }}</td><td>{{ metric.minimum }}</td><td>{{ metric.maximum }}</td><td>{{ metric.count }}</td><td>{{ metric.floor }}</td><td class="{{ metric.result | lower | e }}">{{ metric.result | e }}</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="card"><h2>Measurements</h2><p class="muted">{{ report.percentile_method | e }}</p><div class="table-wrap"><table><thead><tr><th>Metric / unit</th><th>Statistic</th><th>Value</th><th>Mean</th><th>p99</th><th>Sigma</th><th>Min</th><th>Max</th><th>Count</th><th>Threshold</th><th>Result</th></tr></thead><tbody>{% for metric in metrics %}<tr><td><strong>{{ metric.label | e }}</strong><br>{{ metric.unit | e }}<br><small>{{ metric.description | e }}</small></td><td>{{ metric.statistic | e }}</td><td>{{ metric.value | e }}</td><td>{{ metric.mean | e }}</td><td>{{ metric.p99 | e }}</td><td>{{ metric.sigma | e }}</td><td>{{ metric.minimum | e }}</td><td>{{ metric.maximum | e }}</td><td>{{ metric.count | e }}</td><td>{{ metric.threshold_label | e }}: {{ metric.threshold | e }}</td><td class="{{ metric.result | lower | e }}">{{ metric.result | e }}</td></tr>{% endfor %}</tbody></table></div></section>
 <section class="card"><h2>Provenance</h2><table><tbody>{% for field in run.provenance %}<tr><th>{{ field.label | e }}</th><td>{{ field.value | e }}</td></tr>{% endfor %}</tbody></table></section><section class="grid">{% for chart in charts %}<article class="card"><h2>{{ chart.title | e }}</h2><div class="chart" data-chart="{{ loop.index0 }}" role="img" aria-label="{{ chart.title | e }}"></div></article>{% endfor %}</section>
-</main><footer class="muted">Chart options are precomputed in the supplied report data.</footer><script>{% raw %}
+</main><footer class="muted">Chart options are precomputed in the supplied report data.</footer><!--
+Vendored browser build: Apache ECharts 5.6.0 (echarts-5.6.0.min.js).
+
+Apache ECharts
+Copyright 2017-2024 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (https://www.apache.org/).
+-->
+<!-- ECharts 5.6.0 is vendored inline; the full LICENSE accompanies this template. -->
+<script>{% raw %}
 /*
 * Licensed to the Apache Software Foundation (ASF) under one
 * or more contributor license agreements.  See the NOTICE file

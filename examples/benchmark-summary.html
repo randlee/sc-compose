@@ -3,10 +3,20 @@
 <style>
 :root{color-scheme:light;--ink:#182a40;--muted:#627289;--line:#dce4ec;--paper:#fff;--wash:#f5f7fa;--green:#087d63;--red:#c34252;font:15px/1.55 system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink)}header,main,footer{max-width:1440px;margin:auto;padding:28px 40px}h1{font-size:clamp(30px,4vw,52px);margin:8px 0}.muted,small{color:var(--muted)}.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px;margin:18px 0}.status{font-weight:700;color:var(--green)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.metric{padding:16px;border:1px solid var(--line);border-radius:10px}.metric strong{font-size:1.7rem}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}.chart{height:320px}.pass{color:var(--green)}.fail{color:var(--red)}a{color:#245eab}
 </style></head><body><header><p class="muted">Benchmark summary · 2026-12-08T10:15:00Z</p><h1>Performance summary</h1><p>A compact overview of measured operations and recent runs.</p><p class="status">PASS</p><p>All configured floors were met in the latest run.</p></header><main>
-<section class="grid"><article class="card metric"><h2>record-write</h2><p class="muted">operations/s</p><strong>128400</strong><p>Floor: 110000 · Change: +4.2% · <span class="pass">PASS</span></p></article><article class="card metric"><h2>lookup-latency</h2><p class="muted">ms</p><strong>3.8</strong><p>Floor: 5.0 · Change: -6.1% · <span class="pass">PASS</span></p></article></section>
-<section class="card"><h2>Recent runs</h2><div class="table-wrap"><table><thead><tr><th>Run</th><th>Time</th><th>Result</th><th>Report</th></tr></thead><tbody><tr><td>2026-12-08 · machine-a</td><td>2026-12-08T10:12:00Z</td><td>PASS</td><td><a href="runs/2026-12-08-machine-a.html">Open report</a></td></tr></tbody></table></div></section>
+<section class="grid"><article class="card metric"><h2>record-write</h2><p class="muted">operations/s</p><strong>128400</strong><p>Floor: 110000 · Change: +4.2% · <span class="pass">PASS</span></p></article><article class="card metric"><h2>lookup-latency</h2><p class="muted">ms</p><strong>3.8</strong><p>Limit: 5.0 · Change: -6.1% · <span class="pass">PASS</span></p></article></section>
+<section class="card"><h2>Recent runs</h2><div class="table-wrap"><table><thead><tr><th>Run</th><th>Time</th><th>Result</th><th>Report</th></tr></thead><tbody><tr><td>2026-12-08 · machine-a</td><td>2026-12-08T10:12:00Z</td><td>PASS</td><td><a href="benchmark-run-report.html">Open report</a></td></tr></tbody></table></div></section>
 <p class="muted">Chart bands use linear interpolation at the stated percentiles.</p><section class="grid"><article class="card"><h2>record-write · operations/s</h2><p class="muted">Median with linear p10–p90 and p1–p99 bands.</p><div class="chart" data-chart="0" role="img" aria-label="record-write · operations/s"></div></article></section>
 </main><footer class="muted">Values, units, floors, descriptions, and percentile labels are supplied by the report data.</footer>
+<!--
+Vendored browser build: Apache ECharts 5.6.0 (echarts-5.6.0.min.js).
+
+Apache ECharts
+Copyright 2017-2024 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (https://www.apache.org/).
+-->
+<!-- ECharts 5.6.0 is vendored inline; the full LICENSE accompanies this template. -->
 <script>/*
 * Licensed to the Apache Software Foundation (ASF) under one
 * or more contributor license agreements.  See the NOTICE file

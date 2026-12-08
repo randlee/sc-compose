@@ -14,17 +14,19 @@
       "label": "record-write",
       "unit": "operations/s",
       "value": 128400,
-      "floor": 110000,
       "change": "+4.2%",
-      "result": "PASS"
+      "result": "PASS",
+      "threshold_label": "Floor",
+      "threshold": 110000
     },
     {
       "label": "lookup-latency",
       "unit": "ms",
       "value": 3.8,
-      "floor": 5.0,
       "change": "-6.1%",
-      "result": "PASS"
+      "result": "PASS",
+      "threshold_label": "Limit",
+      "threshold": 5.0
     }
   ],
   "runs": [
@@ -32,7 +34,7 @@
       "label": "2026-12-08 \u00b7 machine-a",
       "time": "2026-12-08T10:12:00Z",
       "result": "PASS",
-      "href": "runs/2026-12-08-machine-a.html"
+      "href": "benchmark-run-report.html"
     }
   ],
   "charts": [

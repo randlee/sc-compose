@@ -39,9 +39,10 @@
       "minimum": 124000,
       "maximum": 132000,
       "count": 10,
-      "floor": 110000,
       "description": "Sequential record writes using a fresh session.",
-      "result": "PASS"
+      "result": "PASS",
+      "threshold_label": "Floor",
+      "threshold": 110000
     },
     {
       "label": "lookup-latency",
@@ -54,9 +55,10 @@
       "minimum": 3.3,
       "maximum": 4.7,
       "count": 10,
-      "floor": 5.0,
       "description": "Single-key lookup after the process is warmed.",
-      "result": "PASS"
+      "result": "PASS",
+      "threshold_label": "Limit",
+      "threshold": 5.0
     }
   ],
   "charts": [

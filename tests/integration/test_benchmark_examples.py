@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -30,7 +31,7 @@ class BenchmarkExampleSmokeTests(unittest.TestCase):
                 output_path = Path(tmp) / f"{name}.html"
                 environment = os.environ.copy()
                 environment["SC_COMPOSE_DATA_DIR"] = str(ROOT)
-                subprocess.run(
+                result = subprocess.run(
                     [
                         "cargo",
                         "run",
@@ -44,19 +45,44 @@ class BenchmarkExampleSmokeTests(unittest.TestCase):
                         str(sample_path),
                         "--output",
                         str(output_path),
+                        "--json",
                     ],
                     cwd=ROOT,
                     env=environment,
                     check=True,
+                    stdout=subprocess.PIPE,
+                    text=True,
                 )
+                self.assertEqual(json.loads(result.stdout)["diagnostics"], [])
                 rendered = output_path.read_text()
                 sample = json.loads(sample_path.read_text())
 
                 self.assertIn("<html", rendered)
                 self.assertIn("echarts.init", rendered)
+                chart_data = re.search(
+                    r'<script id="chart-data" type="application/json">(.*?)</script>',
+                    rendered,
+                    re.DOTALL,
+                )
+                self.assertIsNotNone(chart_data)
+                self.assertEqual(json.loads(chart_data.group(1)), {"charts": sample["charts"]})
+
+                subprocess.run(
+                    [
+                        "node",
+                        str(ROOT / "tests/integration/benchmark_example_check.js"),
+                        str(output_path),
+                    ],
+                    cwd=ROOT,
+                    check=True,
+                )
+
+                without_vendor = re.sub(
+                    r"<script>(.*?)</script>", "", rendered, count=1, flags=re.DOTALL
+                )
                 for value in scalar_values(sample):
                     with self.subTest(example=name, sample_value=value):
-                        self.assertIn(value, rendered)
+                        self.assertIn(value, without_vendor)
 
 
 if __name__ == "__main__":

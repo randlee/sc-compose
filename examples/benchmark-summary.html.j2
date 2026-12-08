@@ -9,16 +9,20 @@ required_variables:
   - report.percentile_method
   - summary.status
   - summary.note
+  - metrics
   - metrics.label
   - metrics.unit
   - metrics.value
-  - metrics.floor
+  - metrics.threshold_label
+  - metrics.threshold
   - metrics.change
   - metrics.result
+  - runs
   - runs.label
   - runs.time
   - runs.result
   - runs.href
+  - charts
   - charts.title
   - charts.caption
   - charts.option
@@ -28,10 +32,20 @@ required_variables:
 <style>
 :root{color-scheme:light;--ink:#182a40;--muted:#627289;--line:#dce4ec;--paper:#fff;--wash:#f5f7fa;--green:#087d63;--red:#c34252;font:15px/1.55 system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink)}header,main,footer{max-width:1440px;margin:auto;padding:28px 40px}h1{font-size:clamp(30px,4vw,52px);margin:8px 0}.muted,small{color:var(--muted)}.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px;margin:18px 0}.status{font-weight:700;color:var(--green)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.metric{padding:16px;border:1px solid var(--line);border-radius:10px}.metric strong{font-size:1.7rem}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}.chart{height:320px}.pass{color:var(--green)}.fail{color:var(--red)}a{color:#245eab}
 </style></head><body><header><p class="muted">Benchmark summary · {{ report.generated_at | e }}</p><h1>{{ report.title | e }}</h1><p>{{ report.description | e }}</p><p class="status">{{ summary.status | e }}</p><p>{{ summary.note | e }}</p></header><main>
-<section class="grid">{% for metric in metrics %}<article class="card metric"><h2>{{ metric.label | e }}</h2><p class="muted">{{ metric.unit | e }}</p><strong>{{ metric.value }}</strong><p>Floor: {{ metric.floor }} · Change: {{ metric.change | e }} · <span class="{{ metric.result | lower | e }}">{{ metric.result | e }}</span></p></article>{% endfor %}</section>
+<section class="grid">{% for metric in metrics %}<article class="card metric"><h2>{{ metric.label | e }}</h2><p class="muted">{{ metric.unit | e }}</p><strong>{{ metric.value }}</strong><p>{{ metric.threshold_label | e }}: {{ metric.threshold | e }} · Change: {{ metric.change | e }} · <span class="{{ metric.result | lower | e }}">{{ metric.result | e }}</span></p></article>{% endfor %}</section>
 <section class="card"><h2>Recent runs</h2><div class="table-wrap"><table><thead><tr><th>Run</th><th>Time</th><th>Result</th><th>Report</th></tr></thead><tbody>{% for run in runs %}<tr><td>{{ run.label | e }}</td><td>{{ run.time | e }}</td><td>{{ run.result | e }}</td><td><a href="{{ run.href | e }}">Open report</a></td></tr>{% endfor %}</tbody></table></div></section>
 <p class="muted">{{ report.percentile_method | e }}</p><section class="grid">{% for chart in charts %}<article class="card"><h2>{{ chart.title | e }}</h2><p class="muted">{{ chart.caption | e }}</p><div class="chart" data-chart="{{ loop.index0 }}" role="img" aria-label="{{ chart.title | e }}"></div></article>{% endfor %}</section>
 </main><footer class="muted">Values, units, floors, descriptions, and percentile labels are supplied by the report data.</footer>
+<!--
+Vendored browser build: Apache ECharts 5.6.0 (echarts-5.6.0.min.js).
+
+Apache ECharts
+Copyright 2017-2024 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (https://www.apache.org/).
+-->
+<!-- ECharts 5.6.0 is vendored inline; the full LICENSE accompanies this template. -->
 <script>{% raw %}
 /*
 * Licensed to the Apache Software Foundation (ASF) under one
