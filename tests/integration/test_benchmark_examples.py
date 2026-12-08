@@ -48,8 +48,6 @@ class BenchmarkExampleSmokeTests(unittest.TestCase):
                     cwd=ROOT,
                     env=environment,
                     check=True,
-                    capture_output=True,
-                    text=True,
                 )
                 rendered = output_path.read_text()
                 sample = json.loads(sample_path.read_text())
