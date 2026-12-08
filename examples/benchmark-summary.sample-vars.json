@@ -1,0 +1,97 @@
+{
+  "report": {
+    "title": "Performance summary",
+    "description": "A compact overview of measured operations and recent runs.",
+    "generated_at": "2026-12-08T10:15:00Z",
+    "percentile_method": "Chart bands use linear interpolation at the stated percentiles."
+  },
+  "summary": {
+    "status": "PASS",
+    "note": "All configured floors were met in the latest run."
+  },
+  "metrics": [
+    {
+      "label": "record-write",
+      "unit": "operations/s",
+      "value": 128400,
+      "floor": 110000,
+      "change": "+4.2%",
+      "result": "PASS"
+    },
+    {
+      "label": "lookup-latency",
+      "unit": "ms",
+      "value": 3.8,
+      "floor": 5.0,
+      "change": "-6.1%",
+      "result": "PASS"
+    }
+  ],
+  "runs": [
+    {
+      "label": "2026-12-08 \u00b7 machine-a",
+      "time": "2026-12-08T10:12:00Z",
+      "result": "PASS",
+      "href": "runs/2026-12-08-machine-a.html"
+    }
+  ],
+  "charts": [
+    {
+      "title": "record-write \u00b7 operations/s",
+      "caption": "Median with linear p10\u2013p90 and p1\u2013p99 bands.",
+      "option": {
+        "animation": false,
+        "tooltip": {
+          "trigger": "axis"
+        },
+        "xAxis": {
+          "type": "category",
+          "data": [
+            "1.0",
+            "1.1",
+            "1.2"
+          ]
+        },
+        "yAxis": {
+          "type": "value",
+          "name": "operations/s"
+        },
+        "series": [
+          {
+            "name": "record-write range",
+            "type": "candlestick",
+            "data": [
+              [
+                120000,
+                128000,
+                115000,
+                132000
+              ],
+              [
+                121000,
+                129000,
+                116000,
+                133000
+              ],
+              [
+                122000,
+                130000,
+                117000,
+                134000
+              ]
+            ]
+          },
+          {
+            "name": "record-write median",
+            "type": "line",
+            "data": [
+              124000,
+              125000,
+              128400
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

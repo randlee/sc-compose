@@ -1,0 +1,120 @@
+{
+  "report": {
+    "title": "Benchmark run \u00b7 machine-a",
+    "description": "Twenty alternating processes per case; each value is the median of measured repetitions.",
+    "percentile_method": "Chart p10 and p90 use linear interpolation; reported p99 uses the declared nearest-rank method."
+  },
+  "run": {
+    "id": "2026-12-08T10:12:00Z-machine-a",
+    "time": "2026-12-08T10:12:00Z",
+    "result": "PASS",
+    "provenance": [
+      {
+        "label": "Commit",
+        "value": "8f2b1c4"
+      },
+      {
+        "label": "Toolchain",
+        "value": "compiler 1.2.3"
+      },
+      {
+        "label": "Host",
+        "value": "machine-a"
+      },
+      {
+        "label": "Profile",
+        "value": "optimized"
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "label": "record-write",
+      "unit": "operations/s",
+      "statistic": "median",
+      "value": 128400,
+      "mean": 127950,
+      "p99": 132000,
+      "sigma": 1850,
+      "minimum": 124000,
+      "maximum": 132000,
+      "count": 10,
+      "floor": 110000,
+      "description": "Sequential record writes using a fresh session.",
+      "result": "PASS"
+    },
+    {
+      "label": "lookup-latency",
+      "unit": "ms",
+      "statistic": "median",
+      "value": 3.8,
+      "mean": 3.9,
+      "p99": 4.7,
+      "sigma": 0.4,
+      "minimum": 3.3,
+      "maximum": 4.7,
+      "count": 10,
+      "floor": 5.0,
+      "description": "Single-key lookup after the process is warmed.",
+      "result": "PASS"
+    }
+  ],
+  "charts": [
+    {
+      "title": "record-write \u00b7 operations/s",
+      "option": {
+        "animation": false,
+        "tooltip": {
+          "trigger": "axis"
+        },
+        "xAxis": {
+          "type": "category",
+          "data": [
+            "sample-01",
+            "sample-02",
+            "sample-03"
+          ]
+        },
+        "yAxis": {
+          "type": "value",
+          "name": "operations/s"
+        },
+        "series": [
+          {
+            "name": "record-write distribution",
+            "type": "candlestick",
+            "data": [
+              [
+                124000,
+                128000,
+                122000,
+                131000
+              ],
+              [
+                125000,
+                129000,
+                123000,
+                132000
+              ],
+              [
+                126000,
+                130000,
+                124000,
+                132000
+              ]
+            ]
+          },
+          {
+            "name": "record-write median",
+            "type": "scatter",
+            "data": [
+              128000,
+              129000,
+              130000
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
