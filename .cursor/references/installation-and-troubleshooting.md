@@ -41,7 +41,7 @@ Follow each tool's own instructions; this file does not restate them.
 
 ## Minimum Version
 
-`bd` 1.3.0. `atm` 1.7.2, the first released with a working `atm cron trigger` (the close hook fires it). No minimum is known for the others; none is claimed.
+`bd` 1.3.0. `atm` 1.7.2, the first released with a working `atm cron trigger` (the close hook fires it). `atm-bd` 0.25.0, the first release with `start` and `stop` (pyproject `atm-bd>=0.25.0`). No minimum is known for the others; none is claimed.
 
 ## PATH Troubleshooting
 

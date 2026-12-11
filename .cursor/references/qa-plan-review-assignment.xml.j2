@@ -10,6 +10,13 @@ required_variables:
   - phase_lead
 defaults:
   assigned_by: ""
+metadata:
+  examples:
+    default:
+      task_id: "hxd-123"
+      worktree_path: "/repo-worktrees/phase-a"
+      branch: "phase-a"
+      phase_lead: "hex-lead"
 ---
 <atm-task id="{{ task_id }}" mode="hexide-hotfix-plan-review">
   <worktree><![CDATA[{{ worktree_path | string | cdata_escape }} (branch {{ branch | string | cdata_escape }})]]></worktree>
@@ -20,9 +27,9 @@ defaults:
 bd list -l stage:plan --json
 ```
 ]]></step>
-    <step id="b"><![CDATA[Review the plan against the issues, the records and the current code. Screen every finding with `ceremony-finding-screen`. File each finding under this bead:
+    <step id="b"><![CDATA[Review the plan against the issues, the records and the current code. Screen every finding with `ceremony-finding-screen`. File each finding under the phase root (`[plugin] root` in `.atm-bd/phase-<x>.toml`), no dependency edges:
 ```
-bd create "<title>" --parent {{ task_id | string | cdata_escape }} -l stage:finding --metadata '{"reviewer":"quality-mgr","finding_ref":"<finding id>"}'
+bd create "<title>" --parent <phase root> -l phase-<x> -l stage:finding --metadata '{"reviewer":"quality-mgr","finding_ref":"<finding id>"}'
 ```
 ]]></step>
     <step id="c"><![CDATA[Read and acknowledge all inbox messages. `bd close {{ task_id | string | cdata_escape }}`, then
