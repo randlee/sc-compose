@@ -1,0 +1,33 @@
+{
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "wave 3: comp-hiu0.1 unknown first-block frontmatter key warning (f592eb71)",
+    "revert of validate --json frontmatter (1f4caff7)",
+    "sccache env/test trim (59ebbf28), raise_exception classifier (b7338522)"
+  ],
+  "frozen_head": "f592eb71fa7802bb4d2d7c66befc5ebc5c8763ae",
+  "crates": [
+    {
+      "crate": "sc-compose",
+      "lines": 11977,
+      "limit": 1000
+    },
+    {
+      "crate": "sc-composer",
+      "lines": 12076,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-hiu0.wave_end-quality_wave_review.2",
+      "severity": "minor",
+      "location": ".github/scripts/tests/test_setup_sc_lint_managed.py:118",
+      "summary": "sccache workflow assertions deleted in trim (RUS-F001); remedy rewritten to CI-log show-stats check",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    }
+  ],
+  "net_line_delta": 0
+}

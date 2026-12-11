@@ -1,0 +1,33 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "conservative",
+  "scope": [
+    "crates/sc-composer",
+    "crates/sc-compose",
+    ".github"
+  ],
+  "frozen_head": "f592eb71fa7802bb4d2d7c66befc5ebc5c8763ae",
+  "crates": [
+    {
+      "crate": "sc-compose",
+      "lines": 11977,
+      "limit": 1000
+    },
+    {
+      "crate": "sc-composer",
+      "lines": 12076,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-hiu0.wave_end-quality_wave_review.1",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/diagnostics/schema.rs:67",
+      "summary": "new public DiagnosticCode WarnConfigUnknownFrontmatterKey absent from docs/error-code-registry.md",
+      "net_line_delta": 1,
+      "outcome": "duplicate"
+    }
+  ],
+  "net_line_delta": 1
+}
