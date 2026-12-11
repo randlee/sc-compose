@@ -8,6 +8,11 @@ required_variables:
   - worktree_path
 defaults:
   assigned_by: ""
+metadata:
+  examples:
+    default:
+      task_id: "hxd-123"
+      worktree_path: "/repo-worktrees/phase-a"
 ---
 <atm-task id="{{ task_id }}" mode="hexide-bd-land">
   <worktree><![CDATA[{{ worktree_path | string | cdata_escape }}]]></worktree>

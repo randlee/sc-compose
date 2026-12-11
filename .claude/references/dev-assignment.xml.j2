@@ -15,6 +15,17 @@ required_variables:
 defaults:
   assigned_by: ""
   coordinator: false
+metadata:
+  examples:
+    default:
+      task_id: "hxd-123"
+      worktree_path: "/repo-worktrees/phase-a"
+      base_commit: "0123abc"
+      module: "crates/core"
+      paths: "crates/core/src, Cargo.lock"
+      commands: "cargo test --locked -p core"
+      phase_lead: "hex-lead"
+      retry_limit: "10 tries, 1 minute apart"
 ---
 <atm-task id="{{ task_id }}" mode="hexide-bd-dev" module="{{ module }}">
   <description><![CDATA[Do bead `{{ task_id | string | cdata_escape }}` in module `{{ module | string | cdata_escape }}`. Brief: `bd show {{ task_id | string | cdata_escape }}` supplies instruction, records, numbered tasks, signatures and copy sources. Other agents concurrently edit other modules in this worktree.]]></description>

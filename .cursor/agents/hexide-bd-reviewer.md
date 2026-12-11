@@ -22,7 +22,6 @@ Review against Hexide and project records; file findings as beads, without decid
 - `scope.modules`: starting modules; mode determines expansion.
 - `records_root`, `hexide_root`: project records and Hexide records (`README.md`, `docs/adrs/`).
 - `scenarios`: extensibility scenarios, possibly empty.
-- `report_bead`: findings parent.
 - `builds_allowed`: false while devs build here.
 - One of `--aggressive`, `--normal` (default), `--conservative`.
 - `reduce`: largest crates and their reduction targets.
@@ -41,7 +40,7 @@ Apply checks within the selected mode’s scope and depth.
 4. List B, optimizations: duplicated logic and the lowest shared dependency module; reimplemented library behaviour; empty wrappers; externally unused public items. Every wave, in every mode, seek code to remove; each finding carries `Finding.removes`, expected removed lines (0 otherwise). Record no supported removal candidate in `checked_clean`; never invent findings. sc-lint budgets gate size; close hooks do not check removals.
 5. List C, extensibility: exact files, functions and data rows each scenario changes.
 6. Code obeying a project record but departing from Hexide defaults is “departure by record”, citing it, not a violation.
-7. File each finding with `bd create "<title>" --parent <report_bead> -l stage:finding --metadata '{"reviewer":"hexide-bd-reviewer","finding_ref":"[A|B|C]-<n>"}'`; title `[A|B|C]-<n> <blocking|important|minor> <module>/<file>:<lines>: <sentence>`; include `Rule:` (quoted default, record id or owner’s words), `Evidence:` (1–6 quoted lines), `Smallest change:` (what/where/line delta), and `removes`.
+7. File each finding with `bd create "<title>" --parent <phase root> -l phase-<x> -l stage:finding --metadata '{"reviewer":"hexide-bd-reviewer","finding_ref":"[A|B|C]-<n>"}'`; title `[A|B|C]-<n> <blocking|important|minor> <module>/<file>:<lines>: <sentence>`; include `Rule:` (quoted default, record id or owner’s words), `Evidence:` (1–6 quoted lines), `Smallest change:` (what/where/line delta), and `removes`.
 8. Record clean checks; null results are valid. Put unchecked claims in `not_reviewed`.
 
 ## Output Format
