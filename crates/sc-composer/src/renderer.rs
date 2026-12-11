@@ -501,7 +501,8 @@ impl Renderer {
             .map_err(|error| located_template_error(error, template_name, source))?;
         template.render(context).map_err(|error| {
             if error.kind() != minijinja::ErrorKind::UndefinedError {
-                return template_render_error_with_location(error, Some((template_name, source)));
+                let (code, message) = classify_render_error(&error);
+                return coded_engine_error(error, code, message, template_name, source);
             }
             // Name the expression that printed the undefined value.
             let expression = error
@@ -527,38 +528,27 @@ impl Renderer {
 }
 
 fn template_render_error(error: minijinja::Error) -> RenderError {
-    template_render_error_with_location(error, None)
+    let (code, message) = classify_render_error(&error);
+    if code == DiagnosticCode::ErrRenderRaised {
+        let name = error.name().unwrap_or("inline").to_owned();
+        let source = error.template_source().unwrap_or_default().to_owned();
+        coded_engine_error(error, code, message, &name, &source)
+    } else {
+        RenderError::with_code(error, code, message)
+    }
 }
 
-fn template_render_error_with_location(
-    error: minijinja::Error,
-    location: Option<(&str, &str)>,
-) -> RenderError {
+fn classify_render_error(error: &minijinja::Error) -> (DiagnosticCode, String) {
     if error
         .source()
         .is_some_and(<dyn std::error::Error>::is::<RaisedException>)
     {
-        let message = error.detail().unwrap_or_default().to_owned();
-        let (name, source) = location.unwrap_or_else(|| {
-            (
-                error.name().unwrap_or("inline"),
-                error.template_source().unwrap_or_default(),
-            )
-        });
-        let (name, source) = (name.to_owned(), source.to_owned());
-        return coded_engine_error(
-            error,
+        (
             DiagnosticCode::ErrRenderRaised,
-            message,
-            &name,
-            &source,
-        );
-    }
-    if let Some((name, source)) = location {
-        located_template_error(error, name, source)
+            error.detail().unwrap_or_default().to_owned(),
+        )
     } else {
-        let message = error.to_string();
-        RenderError::with_code(error, DiagnosticCode::ErrRenderTemplate, message)
+        (DiagnosticCode::ErrRenderTemplate, error.to_string())
     }
 }
 
@@ -702,13 +692,20 @@ mod tests {
     fn loaded_template_raised_exception_has_the_same_code() {
         let request = LoadedTemplateRequest {
             template_name: "main.j2".into(),
-            template_text: "{{ raise_exception('loaded failure') }}".into(),
+            template_text: "first\n{{ raise_exception('loaded failure') }}".into(),
             context: std::collections::BTreeMap::default(),
             supporting_templates: vec![],
         };
         let error = render_loaded_template(request).unwrap_err();
         assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderRaised));
         assert_eq!(error.message(), "loaded failure");
+        let engine = error
+            .source()
+            .unwrap()
+            .downcast_ref::<minijinja::Error>()
+            .unwrap();
+        assert_eq!(engine.name(), Some("main.j2"));
+        assert_eq!(engine.line(), Some(2));
     }
 
     #[test]
