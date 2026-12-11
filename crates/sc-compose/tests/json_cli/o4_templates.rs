@@ -20,6 +20,7 @@ fn hostile_context() -> Value {
         "review_mode": hostile,
         "worktree_path": "/tmp/worktree/\"hostile\"",
         "review_targets": ["src/lib.rs", "docs/☃.md"],
+        "qa_round": 1,
         "practice_mode": hostile,
         "practice_ids": ["RBP-001", "RBP-\"hostile\""],
         "round_limit": true,
