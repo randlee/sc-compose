@@ -500,21 +500,8 @@ impl Renderer {
             .template_from_named_str(template_name, source)
             .map_err(|error| located_template_error(error, template_name, source))?;
         template.render(context).map_err(|error| {
-            if error
-                .source()
-                .is_some_and(<dyn std::error::Error>::is::<RaisedException>)
-            {
-                let message = error.detail().unwrap_or_default().to_owned();
-                return coded_engine_error(
-                    error,
-                    DiagnosticCode::ErrRenderRaised,
-                    message,
-                    template_name,
-                    source,
-                );
-            }
             if error.kind() != minijinja::ErrorKind::UndefinedError {
-                return located_template_error(error, template_name, source);
+                return template_render_error_with_location(error, Some((template_name, source)));
             }
             // Name the expression that printed the undefined value.
             let expression = error
@@ -540,13 +527,25 @@ impl Renderer {
 }
 
 fn template_render_error(error: minijinja::Error) -> RenderError {
+    template_render_error_with_location(error, None)
+}
+
+fn template_render_error_with_location(
+    error: minijinja::Error,
+    location: Option<(&str, &str)>,
+) -> RenderError {
     if error
         .source()
         .is_some_and(<dyn std::error::Error>::is::<RaisedException>)
     {
         let message = error.detail().unwrap_or_default().to_owned();
-        let name = error.name().unwrap_or("inline").to_owned();
-        let source = error.template_source().unwrap_or_default().to_owned();
+        let (name, source) = location.unwrap_or_else(|| {
+            (
+                error.name().unwrap_or("inline"),
+                error.template_source().unwrap_or_default(),
+            )
+        });
+        let (name, source) = (name.to_owned(), source.to_owned());
         return coded_engine_error(
             error,
             DiagnosticCode::ErrRenderRaised,
@@ -555,8 +554,12 @@ fn template_render_error(error: minijinja::Error) -> RenderError {
             &source,
         );
     }
-    let message = error.to_string();
-    RenderError::with_code(error, DiagnosticCode::ErrRenderTemplate, message)
+    if let Some((name, source)) = location {
+        located_template_error(error, name, source)
+    } else {
+        let message = error.to_string();
+        RenderError::with_code(error, DiagnosticCode::ErrRenderTemplate, message)
+    }
 }
 
 fn located_template_error(
