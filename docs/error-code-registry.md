@@ -48,6 +48,7 @@ sc-composer library and are normalized by the shared lint runner.
 | `ERR_JSON_MODE_CONTRACT` | `TemplateLint` | error | an auto-mode quoted scalar placeholder is incompatible with complete-value JSON interpolation | CLI `validate --lint`, `template-contracts` |
 | `ERR_JSON_MODE_INCLUDE_CONFLICT` | `TemplateLint` | error | an included template declares a JSON escape mode that conflicts with the root template's effective mode | include expansion and validation pipeline |
 | `WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK` | `ConfigError` | warning | `--all` was requested for a template without stacked headers; the single pass is used as a documented fallback | CLI input/configuration layer |
+| `WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY` | `ConfigError` | warning | an unrecognized top-level key in the first frontmatter block was dropped; message names the key and points to `metadata`; never changes exit code or output | frontmatter normalization, CLI `validate`/`render`, Python `parse_template_document` |
 | `ERR_VAL_EMPTY` | `ValidationError` | error | template body is empty where composition requires content | validation pipeline |
 | `ERR_VAL_MISSING_FRONTMATTER` | `ValidationError` | warning | a root or included template file references variables but has no frontmatter block | validation pipeline |
 | `ERR_VAL_MISSING_REQUIRED` | `ValidationError` | error | required variable remains unresolved after merge | validation pipeline |
