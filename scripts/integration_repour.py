@@ -270,14 +270,16 @@ def write_report(version: str, digest: str, dolt_version: str, results: list[tup
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta charset="utf-8"/><title>Repour {profile}</title></head><body>
 <h1>Repour {profile}</h1><p>{esc(INSTALL_MEANING)}</p>{panels}</body></html>\n''', encoding="utf-8")
-    index = REPORTS / "index.html"
+    # One plain line per report in the integration list page; never the reports router.
+    index = REPORTS / "integration" / "index.html"
     text = index.read_text(encoding="utf-8")
-    entry = f'<li><a href="{name}">{name} — local repour {profile}</a></li>'
-    legacy_entry = f'<li><a href="{legacy_name}">{legacy_name} — local repour {profile}</a></li>'
+    stem = name.rsplit(".", 1)[0]
+    entry = f'<li><a href="../{name}">{stem}</a><span class="note">local repour {profile}</span></li>'
+    legacy_entry = f'<li><a href="../{legacy_name}">{legacy_name.rsplit(".", 1)[0]}</a><span class="note">local repour {profile}</span></li>'
     text = text.replace(legacy_entry, entry)
     (REPORTS / legacy_name).unlink(missing_ok=True)
     if entry not in text:
-        text = text.replace("    <ul>\n", "    <ul>\n      " + entry + "\n", 1)
+        text = text.replace('    <ul class="list">\n', '    <ul class="list">\n      ' + entry + "\n", 1)
     index.write_text(text, encoding="utf-8")
     return report
 
