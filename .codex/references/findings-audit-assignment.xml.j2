@@ -10,6 +10,13 @@ required_variables:
   - integration_branch
 defaults:
   assigned_by: ""
+metadata:
+  examples:
+    default:
+      task_id: "hxd-123"
+      phase: "a"
+      phase_lead: "hex-lead"
+      integration_branch: "integrate/phase-a"
 ---
 <atm-task id="{{ task_id }}" mode="findings-audit">
   <phase><![CDATA[{{ phase | string | cdata_escape }}]]></phase>

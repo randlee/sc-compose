@@ -1,0 +1,41 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "conservative",
+  "scope": [
+    "crates/sc-composer",
+    "crates/sc-compose",
+    ".github"
+  ],
+  "frozen_head": "e3512f818a6e3fa5caad94ba355b344918015bb7",
+  "crates": [
+    {
+      "crate": "sc-composer",
+      "lines": 12056,
+      "limit": 1000
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 11977,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-fbjh.wave_end-quality_wave_review.3",
+      "severity": "important",
+      "location": "crates/sc-composer/src/diagnostics/schema.rs:104",
+      "summary": "new ERR_RENDER_RAISED code and raise_exception function lack records",
+      "net_line_delta": 3,
+      "outcome": "duplicate"
+    },
+    {
+      "id": "comp-fbjh.wave_end-quality_wave_review.4",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/renderer.rs:503",
+      "summary": "duplicated RaisedException detection and mapping in two functions",
+      "net_line_delta": -8,
+      "outcome": "fixed 81f02223"
+    }
+  ],
+  "net_line_delta": -5
+}

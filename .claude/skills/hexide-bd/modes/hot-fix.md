@@ -24,3 +24,4 @@ Routed from `../SKILL.md` (`/hexide-bd hot-fix`). An expedited phase for one or 
 5. **Finalize** (`../../../references/architect-hotfix-finalize-assignment.xml.j2`). The architect settles plan-review findings and pours the plan's dev work into `hexide-wave`: dev beads for hard issues, fix beads where clear work differs from the plan.
 6. **Review.** At freeze, attach `hexide-wave-end` with `mode = "conservative"` exactly as for a wave (`wave.md`, step 2): `hexide-bd-reviewer` plus quality-mgr, then architect triage.
 7. **Fix, re-review, land.** Accepted findings become fix beads in a new stack layer and are reviewed again until clean; `hexide-phase-end` lands the stack.
+   `hexide-phase-end` includes the mandatory `hexide_retrospective` report (`retrospective.json` and `index.html`, delivered as a PR), the same as a wave phase.

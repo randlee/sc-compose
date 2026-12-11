@@ -1,5 +1,16 @@
 ---
 metadata:
+  examples:
+    default:
+      reviewer: "hexide-bd-reviewer senary"
+      mode: "normal"
+      scope: "crates/core"
+      frozen_head: "0123abc"
+      crates: [{"crate": "core", "lines": 900, "limit": 1000}]
+      findings: [{"id": "hxd-7", "severity": "low", "location": "crates/core/src/lib.rs:10", "summary": "dead branch", "net_line_delta": -4}]
+      net_line_delta: -4
+      copy_json: "{}"
+      panel_id: "example"
   name: hexide-wave-report-panel
   description: One hexide-review report panel, rendered from one references/hexide-report.schema.json file.
 required_variables:

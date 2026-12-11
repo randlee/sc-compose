@@ -1,0 +1,89 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "phase-x wave 1: comp-obel, comp-p0au, comp-qcse"
+  ],
+  "frozen_head": "e3512f818a6e3fa5caad94ba355b344918015bb7",
+  "crates": [
+    {
+      "crate": "sc-composer",
+      "lines": 12056,
+      "limit": 1000
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 11977,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-fbjh.wave_end-quality_wave_review.5",
+      "severity": "important",
+      "location": "docs/requirements.md:624",
+      "summary": "raise_exception and ERR_RENDER_RAISED have no FR",
+      "net_line_delta": 3,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-fbjh.wave_end-quality_wave_review.3",
+      "severity": "important",
+      "location": "crates/sc-composer/src/diagnostics/schema.rs:104",
+      "summary": "New code and function lack records (duplicate of .5)",
+      "net_line_delta": 0,
+      "outcome": "duplicate"
+    },
+    {
+      "id": "comp-fbjh.wave_end-quality_wave_review.6",
+      "severity": "important",
+      "location": "docs/error-code-registry.md:69",
+      "summary": "ERR_RENDER_RAISED missing from registry and architecture taxonomy (same defect as .5)",
+      "net_line_delta": 2,
+      "outcome": "duplicate"
+    },
+    {
+      "id": "comp-fbjh.wave_end-quality_wave_review.4",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/renderer.rs:503",
+      "summary": "RaisedException detection and mapping duplicated in two functions",
+      "net_line_delta": -8,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -3,
+  "triage": [
+    {
+      "finding": "comp-fbjh.wave_end-quality_wave_review.5",
+      "call": "fix",
+      "fix_bead": "comp-66yg",
+      "reason": "Real gap: public diagnostic and function need records; spec edit in plan worktree by plan owner. Blocks landing."
+    },
+    {
+      "finding": "comp-fbjh.wave_end-quality_wave_review.3",
+      "call": "duplicate",
+      "fix_bead": "comp-66yg",
+      "reason": "Same missing-records defect as .5."
+    },
+    {
+      "finding": "comp-fbjh.wave_end-quality_wave_review.6",
+      "call": "duplicate",
+      "fix_bead": "comp-66yg",
+      "reason": "Same missing-records defect as .5; registry and taxonomy rows folded into comp-66yg."
+    },
+    {
+      "finding": "comp-fbjh.wave_end-quality_wave_review.4",
+      "call": "fix",
+      "fix_bead": "comp-a6ci",
+      "reason": "Verified duplicate logic at renderer.rs:503-515 and 543-557; one helper, about -8 lines, non-blocking."
+    },
+    {
+      "finding": "comp-fbjh.wave_end-quality_wave_review.7",
+      "call": "declined",
+      "reason": "Closed by reviewer before triage; restating validation in the bead record is process, not product."
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "summary": "Wave 1 delivered the three clear issues with no blocking code defect. The one real miss was records: my plan routed the ERR_RENDER_RAISED FR to the plan owner but nothing scheduled it, so three reviewers found the same gap; it is now a blocking wave-2 fix. Reviewers converged without nit drift; the only code finding is a small duplication removal. sc-lint limit 1000 is per file; no file overage was reported. gh_1152 (comp-vysp) remains in progress, still blocked on the FR-1a/ADR-0008 amendment."
+}
