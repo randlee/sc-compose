@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-x wave 3 hexide-review report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-x wave 3 hexide-review report</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-3 hexide-bd-reviewer</a></th><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td></td><td>1</td><td>sc-compose, sc-composer</td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-3 quality-mgr</a></th><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td>sc-compose, sc-composer</td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-3 hexide-bd-architect arch-comp</a></th><td>2</td><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td><td></td><td>1</td><td>sc-composer, sc-compose</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;scope&quot;:[&quot;crates/sc-composer&quot;,&quot;crates/sc-compose&quot;,&quot;.github&quot;],&quot;frozen_head&quot;:&quot;f592eb71fa7802bb4d2d7c66befc5ebc5c8763ae&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:11977,&quot;limit&quot;:1000},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12076,&quot;limit&quot;:1000}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-hiu0.wave_end-quality_wave_review.1&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/diagnostics/schema.rs:67&quot;,&quot;summary&quot;:&quot;new public DiagnosticCode WarnConfigUnknownFrontmatterKey absent from docs/error-code-registry.md&quot;,&quot;net_line_delta&quot;:1,&quot;outcome&quot;:&quot;duplicate&quot;}],&quot;net_line_delta&quot;:1}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>f592eb71fa7802bb4d2d7c66befc5ebc5c8763ae</code> · scope crates/sc-composer, crates/sc-compose, .github · net line delta 1</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-compose</th><td>11977</td><td><span class="status status-fail">1000</span></td></tr>
+      <tr><th scope="row">sc-composer</th><td>12076</td><td><span class="status status-fail">1000</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-hiu0.wave_end-quality_wave_review.1</th><td>minor</td><td><code>crates/sc-composer/src/diagnostics/schema.rs:67</code></td><td>new public DiagnosticCode WarnConfigUnknownFrontmatterKey absent from docs/error-code-registry.md</td><td>1</td><td>duplicate</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr <span class="status status-info">quality</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr&quot;,&quot;mode&quot;:&quot;quality&quot;,&quot;scope&quot;:[&quot;wave 3: comp-hiu0.1 unknown first-block frontmatter key warning (f592eb71)&quot;,&quot;revert of validate --json frontmatter (1f4caff7)&quot;,&quot;sccache env/test trim (59ebbf28), raise_exception classifier (b7338522)&quot;],&quot;frozen_head&quot;:&quot;f592eb71fa7802bb4d2d7c66befc5ebc5c8763ae&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:11977,&quot;limit&quot;:1000},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12076,&quot;limit&quot;:1000}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-hiu0.wave_end-quality_wave_review.2&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;.github/scripts/tests/test_setup_sc_lint_managed.py:118&quot;,&quot;summary&quot;:&quot;sccache workflow assertions deleted in trim (RUS-F001); remedy rewritten to CI-log show-stats check&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;}],&quot;net_line_delta&quot;:0}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>f592eb71fa7802bb4d2d7c66befc5ebc5c8763ae</code> · scope wave 3: comp-hiu0.1 unknown first-block frontmatter key warning (f592eb71), revert of validate --json frontmatter (1f4caff7), sccache env/test trim (59ebbf28), raise_exception classifier (b7338522) · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-compose</th><td>11977</td><td><span class="status status-fail">1000</span></td></tr>
+      <tr><th scope="row">sc-composer</th><td>12076</td><td><span class="status status-fail">1000</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-hiu0.wave_end-quality_wave_review.2</th><td>minor</td><td><code>.github/scripts/tests/test_setup_sc_lint_managed.py:118</code></td><td>sccache workflow assertions deleted in trim (RUS-F001); remedy rewritten to CI-log show-stats check</td><td>0</td><td>declined</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;phase-x fix round: comp-n20q (b7338522), comp-xj6j (59ebbf28), revert of comp-vysp (1f4caff7), comp-hiu0.1 (f592eb71)&quot;],&quot;frozen_head&quot;:&quot;f592eb71fa7802bb4d2d7c66befc5ebc5c8763ae&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12056,&quot;limit&quot;:1000},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:11977,&quot;limit&quot;:1000}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-hiu0.wave_end-quality_wave_review.1&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/diagnostics/schema.rs:67&quot;,&quot;summary&quot;:&quot;WarnConfigUnknownFrontmatterKey absent from error-code registry&quot;,&quot;net_line_delta&quot;:1,&quot;outcome&quot;:&quot;duplicate&quot;},{&quot;id&quot;:&quot;comp-hiu0.wave_end-quality_wave_review.2&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;.github/scripts/tests/test_setup_sc_lint_managed.py&quot;,&quot;summary&quot;:&quot;sccache YAML-text assertions deleted in trim&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;}],&quot;net_line_delta&quot;:1,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-hiu0.wave_end-quality_wave_review.1&quot;,&quot;call&quot;:&quot;duplicate&quot;,&quot;reason&quot;:&quot;Fixed by PR #1156 (registry row e0ced0e8; FR-1a c7f5162c, 8d1dcd0f). Warning confirmed by the owner as requested work.&quot;},{&quot;finding&quot;:&quot;comp-hiu0.wave_end-quality_wave_review.2&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Remedy is verification, not code: #1151 acceptance already requires per-job sccache --show-stats; check non-zero requests on the phase PR CI run.&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Phase is net +660 lines vs develop (685+/25-), against an owner goal of simpler code. Cleanup round fell short of estimates: sccache trim landed -70 as estimated, but the raise_exception classifier landed -3 against ~-45 estimated, and the earlier B-1 dedup netted 0 against -8. The architect also made two avoidable errors this phase: planning an unrequested parser change for #1152 in wave 1, then overcorrecting in the aggressive round (proposing to cancel requests and to replace a real consumer regression corpus). The owner-requested unknown-key warning (+164) and the o4 corpus (+287) are the bulk of growth and are both justified. Remaining growth beyond the requests: raise_exception tests and the typed marker; no further cuts proposed without a simplify pass outside touched modules.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>f592eb71fa7802bb4d2d7c66befc5ebc5c8763ae</code> · scope phase-x fix round: comp-n20q (b7338522), comp-xj6j (59ebbf28), revert of comp-vysp (1f4caff7), comp-hiu0.1 (f592eb71) · net line delta 1</p>
+  <p class="section-summary">Phase is net +660 lines vs develop (685+/25-), against an owner goal of simpler code. Cleanup round fell short of estimates: sccache trim landed -70 as estimated, but the raise_exception classifier landed -3 against ~-45 estimated, and the earlier B-1 dedup netted 0 against -8. The architect also made two avoidable errors this phase: planning an unrequested parser change for #1152 in wave 1, then overcorrecting in the aggressive round (proposing to cancel requests and to replace a real consumer regression corpus). The owner-requested unknown-key warning (+164) and the o4 corpus (+287) are the bulk of growth and are both justified. Remaining growth beyond the requests: raise_exception tests and the typed marker; no further cuts proposed without a simplify pass outside touched modules.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-composer</th><td>12056</td><td><span class="status status-fail">1000</span></td></tr>
+      <tr><th scope="row">sc-compose</th><td>11977</td><td><span class="status status-fail">1000</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-hiu0.wave_end-quality_wave_review.1</th><td>minor</td><td><code>crates/sc-composer/src/diagnostics/schema.rs:67</code></td><td>WarnConfigUnknownFrontmatterKey absent from error-code registry</td><td>1</td><td>duplicate</td></tr>
+      <tr><th scope="row">comp-hiu0.wave_end-quality_wave_review.2</th><td>minor</td><td><code>.github/scripts/tests/test_setup_sc_lint_managed.py</code></td><td>sccache YAML-text assertions deleted in trim</td><td>0</td><td>declined</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-hiu0.wave_end-quality_wave_review.1</th><td>duplicate</td><td></td><td>Fixed by PR #1156 (registry row e0ced0e8; FR-1a c7f5162c, 8d1dcd0f). Warning confirmed by the owner as requested work.</td></tr>
+      <tr><th scope="row">comp-hiu0.wave_end-quality_wave_review.2</th><td>declined</td><td></td><td>Remedy is verification, not code: #1151 acceptance already requires per-job sccache --show-stats; check non-zero requests on the phase PR CI run.</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>
