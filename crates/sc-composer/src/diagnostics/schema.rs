@@ -64,6 +64,8 @@ pub enum DiagnosticCode {
     ErrValDuplicate,
     /// Frontmatter used both defaults sections and `input_defaults` overrides them.
     WarnValConflictingDefaultSections,
+    /// The first frontmatter block contained an ignored top-level key.
+    WarnConfigUnknownFrontmatterKey,
     /// `--all` was requested for a template without stacked headers.
     WarnConfigSinglePassAllFallback,
     /// A template uses a redundant frontmatter/YAML safety filter chain.
@@ -101,6 +103,8 @@ pub enum DiagnosticCode {
     ErrRenderStdinDoubleRead,
     /// Template syntax or engine evaluation failed.
     ErrRenderTemplate,
+    /// A template explicitly raised an exception.
+    ErrRenderRaised,
     /// Output writing or materialization failed.
     ErrRenderWrite,
     /// JSON Lines append requires one JSON object.
@@ -229,6 +233,7 @@ impl DiagnosticCode {
             Self::ErrValNestedArrayUnsupported => "ERR_VAL_NESTED_ARRAY_UNSUPPORTED",
             Self::ErrValDuplicate => "ERR_VAL_DUPLICATE",
             Self::WarnValConflictingDefaultSections => "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
+            Self::WarnConfigUnknownFrontmatterKey => "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             Self::WarnConfigSinglePassAllFallback => "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK",
             Self::WarnLintRedundantFilterChain => "WARN_LINT_REDUNDANT_FILTER_CHAIN",
             Self::WarnJsonLegacyEscapeMode => "WARN_JSON_LEGACY_ESCAPE_MODE",
@@ -247,6 +252,7 @@ impl DiagnosticCode {
             Self::InfoValDefaultUsed => "INFO_VAL_DEFAULT_USED",
             Self::ErrRenderStdinDoubleRead => "ERR_RENDER_STDIN_DOUBLE_READ",
             Self::ErrRenderTemplate => "ERR_RENDER_TEMPLATE",
+            Self::ErrRenderRaised => "ERR_RENDER_RAISED",
             Self::ErrRenderWrite => "ERR_RENDER_WRITE",
             Self::ErrRenderAppendNotObject => "ERR_RENDER_APPEND_NOT_OBJECT",
             Self::ErrRenderAppendNoFinalNewline => "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
@@ -364,6 +370,10 @@ mod tests {
                 "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
             ),
             (
+                WarnConfigUnknownFrontmatterKey,
+                "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
+            ),
+            (
                 WarnConfigSinglePassAllFallback,
                 "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK",
             ),
@@ -387,6 +397,7 @@ mod tests {
             (InfoValDefaultUsed, "INFO_VAL_DEFAULT_USED"),
             (ErrRenderStdinDoubleRead, "ERR_RENDER_STDIN_DOUBLE_READ"),
             (ErrRenderTemplate, "ERR_RENDER_TEMPLATE"),
+            (ErrRenderRaised, "ERR_RENDER_RAISED"),
             (ErrRenderWrite, "ERR_RENDER_WRITE"),
             (ErrRenderAppendNotObject, "ERR_RENDER_APPEND_NOT_OBJECT"),
             (
@@ -502,7 +513,7 @@ mod tests {
             (ErrExtractTomlAmbiguous, "ERR_EXTRACT_TOML_AMBIGUOUS"),
         ];
 
-        assert_eq!(codes.len(), 86);
+        assert_eq!(codes.len(), 88);
         for (code, spelling) in codes {
             assert_eq!(code.as_str(), spelling);
             assert_eq!(

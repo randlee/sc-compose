@@ -65,7 +65,9 @@ runs:
         fi
 
         if [[ "${archive}" == *.zip ]]; then
-          unzip -q "${download_dir}/${archive}" -d "${install_dir}"
+          # unzip is absent on some Windows runner images; Python's zipfile is always present.
+          python_bin="$(command -v python3 || command -v python)"
+          "${python_bin}" -m zipfile -e "${download_dir}/${archive}" "${install_dir}"
           bd_path="${install_dir}/bd.exe"
         else
           tar -xzf "${download_dir}/${archive}" -C "${install_dir}"
