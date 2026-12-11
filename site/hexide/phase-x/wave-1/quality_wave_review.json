@@ -1,0 +1,49 @@
+{
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "wave 1: comp-obel raise_exception (6c1d52da)",
+    "comp-p0au sccache in CI (e3512f81)",
+    "comp-qcse o4_templates fixtures (7bb12260)"
+  ],
+  "frozen_head": "e3512f818a6e3fa5caad94ba355b344918015bb7",
+  "crates": [
+    {
+      "crate": "sc-composer",
+      "lines": 12056,
+      "limit": 1000
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 11977,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-fbjh.wave_end-quality_wave_review.5",
+      "severity": "important",
+      "location": "docs/requirements.md:624",
+      "summary": "ERR_RENDER_RAISED/raise_exception has no FR (req-qa ATM-QA-001)",
+      "net_line_delta": 15,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-fbjh.wave_end-quality_wave_review.6",
+      "severity": "important",
+      "location": "docs/error-code-registry.md:69",
+      "summary": "ERR_RENDER_RAISED missing from error-code registry and architecture taxonomy (req-qa ATM-QA-002, rust-qa RUS-F001)",
+      "net_line_delta": 4,
+      "outcome": "duplicate"
+    },
+    {
+      "id": "comp-fbjh.wave_end-quality_wave_review.7",
+      "severity": "minor",
+      "location": "bd:comp-fbjh",
+      "summary": "Wave bead lists no validation (ATM-QA-003); screened ceremony",
+      "net_line_delta": 0,
+      "outcome": "ceremony"
+    }
+  ],
+  "net_line_delta": 19
+}
