@@ -278,6 +278,9 @@ jobs:
         run: python3 scripts/test_real_bd.py
         env:
           BD_EXECUTABLE: ${{ steps.beads.outputs.bd-path }}
+          # The script isolates HOME/USERPROFILE; sccache then cannot find its
+          # config dir on Windows and panics. These builds skip the cache.
+          RUSTC_WRAPPER: ""
 
       - name: Install just
         uses: taiki-e/install-action@just
@@ -328,6 +331,9 @@ jobs:
         run: python3 scripts/test_real_bd.py
         env:
           BD_EXECUTABLE: ${{ steps.beads.outputs.bd-path }}
+          # The script isolates HOME/USERPROFILE; sccache then cannot find its
+          # config dir on Windows and panics. These builds skip the cache.
+          RUSTC_WRAPPER: ""
 
       - name: Build and smoke-test native ARM64 CLI archive target
         shell: bash
