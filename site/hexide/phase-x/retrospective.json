@@ -1,0 +1,45 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "retrospective",
+  "scope": [
+    "phase-x hot-fix: gh_1148, gh_1151, o4_fixtures, gh_1152, gh_1149"
+  ],
+  "frozen_head": "ccb53e35dfdc89c2f48bc78ac9ae1e7bbd140744",
+  "crates": [
+    {
+      "crate": "sc-composer",
+      "lines": 12076,
+      "limit": 1000
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 11977,
+      "limit": 1000
+    }
+  ],
+  "findings": [],
+  "net_line_delta": 0,
+  "summary": "Hexide delivered three issues as requested and settled the fourth by an owner ruling, but did not do its core job of stopping unnecessary change and shrinking the code. The phase is +688/-26 against its merge base. The architect was the weak point: it planned an unrequested parser change for gh_1152, then overcorrected after an aggressive review by proposing to cancel requests and to delete a real consumer regression corpus. The lead and owner caught both. Removal work was accepted on estimates, and every estimate was wrong in sign or size. Review and triage did catch the real defect, missing records for a new public error code, and it was fixed before landing.",
+  "retrospective": {
+    "went_sideways": "(1) gh_1152 plan added parser behaviour and spec amendments beyond a simple 'read frontmatter' ask; plan review checked consistency, not necessity. (2) Aggressive re-review led the architect to propose cancelling requests and replacing six real consumer fixtures with one synthetic one; reversed after lead/owner pushback. (3) Removal estimates never landed: B-1 -8 became +3, the classifier ~-45 became -3; triage accepted on estimates. (4) A bead cited an owner ruling the architect could not verify; it cost a round trip to resolve provenance. (5) Installer gap: the architect role file was missing and then moved to roles/ without the SessionStart hook; hot-fix mode writes no plan/intent for phase-collect. (6) Beads/Dolt timeouts repeatedly delayed pours and reads.",
+    "helped": "(1) Overlap reviewer before planning confirmed nothing resurrected eliminated work. (2) Measuring git shortstat per commit exposed growth that the reports' estimates hid. (3) Lead's two checks on the aggressive round (keep file/line, keep the regression corpus) prevented overcompensation. (4) Ruling an edge case from existing precedent (MetadataValue::to_json_value, ERR_CONFIG_PARSE) instead of inventing an encoding.",
+    "real_issues": "(1) comp-fbjh.wave_end-quality_wave_review.3/.5/.6: new public ERR_RENDER_RAISED had no records; fixed d2ab0982. (2) ccb53e35: Windows runners lacking unzip broke Beads install in CI; fixed with Python zipfile.",
+    "recommendations": "(1) Architect plan must cite the issue sentence or record behind each accepted sub-ask; extras default to rejected, the core ask is never cancelled for line count. (2) Triage compares measured fix-commit line delta to the estimate before accepting a removal as done. (3) Hot-fix pour should write plan.toml wave roots and intent.md so the retrospective tooling works unaided. (4) Record owner rulings on the bead with a verifiable source (session/message id) at the time they are made.",
+    "beads": [
+      {
+        "repo": "/Users/randlee/github/hexide",
+        "ids": [
+          "hxd-km6",
+          "hxd-233",
+          "hxd-22y"
+        ]
+      },
+      {
+        "repo": ".",
+        "ids": [
+          "comp-0osy"
+        ]
+      }
+    ]
+  }
+}

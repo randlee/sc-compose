@@ -1,0 +1,15 @@
+Phase x findings audit. Pinned phase-x at ccb53e35dfdc89c2f48bc78ac9ae1e7bbd140744. Inventory total: 13 (bd list -l phase-x -l stage:finding --all, cross-checked against children of all 18 stage:qa beads and comp-mu71; no mismatch).
+comp-yzhn.4 | 6c1d52da | landed yes (raise_exception in identifiers.rs:51; --check-render test in raise_exception.rs)
+comp-yzhn.7 | 6c1d52da, b7338522 | landed yes (RaisedException marker, classify_render_error, renderer.rs:324-544)
+comp-yzhn.5 | e3512f81, 59ebbf28 | landed yes (sccache in ci.yml/sc-compose-lint.yml; 0 sccache in release/publish workflows)
+comp-yzhn.6 | 7bb12260 | landed yes (6 fixtures under tests/fixtures/o4_templates; o4_templates.rs has no .claude refs)
+comp-yzhn.2 | f592eb71 | landed yes (close reason cites comp-vysp a9d15072, which was reverted at 1f4caff7; the behaviour is actually proven by f592eb71 + tests/unknown_frontmatter_keys.rs) - reason text inaccurate
+comp-yzhn.1 | a9d15072 reverted by 1f4caff7 | UNRESOLVED: closed "fixed in plan: comp-vysp" but that fix was reverted (owner ruling, no consumer); no fix landed and no rejection/moot reason recorded
+comp-fbjh.wave_end-quality_wave_review.3 | d2ab0982 | landed yes (ERR_RENDER_RAISED in requirements.md:636, error-code-registry.md:71, architecture.md:1861)
+comp-fbjh.wave_end-quality_wave_review.5 | d2ab0982 | landed yes (same)
+comp-fbjh.wave_end-quality_wave_review.6 | d2ab0982 | landed yes (same)
+comp-fbjh.wave_end-quality_wave_review.4 | rejected | obsolete: superseded by comp-n20q (b7338522 landed; single classify_render_error)
+comp-fbjh.wave_end-quality_wave_review.7 | rejected | ceremony: restating validation commands is a human-read report
+comp-hiu0.wave_end-quality_wave_review.1 | e0ced0e8 (PR #1156) | landed yes (registry row at error-code-registry.md:51)
+comp-hiu0.wave_end-quality_wave_review.2 | rejected | declined: sccache YAML-text assertions are ceremony; clippy job stats at ccb53e35 show 79 compile requests (posted on #1151); other jobs were still running
+Unresolved: comp-yzhn.1

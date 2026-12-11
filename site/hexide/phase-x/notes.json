@@ -1,0 +1,5 @@
+{"H1": "delivered: raise_exception + ERR_RENDER_RAISED with file/line (6c1d52da, b7338522; records d2ab0982)",
+ "H2": "delivered: sccache GHA backend in cargo CI jobs with per-job stats (e3512f81, 59ebbf28)",
+ "H3": "delivered: six consumer templates frozen as fixtures (7bb12260)",
+ "H4": "partly: owner ruled CLI JSON output had no consumer (reverted 1f4caff7); unknown first-block keys now warn (f592eb71)",
+ "H5": "not delivered: rejected, source pack not yet contributed by sc-runtime"}
