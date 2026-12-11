@@ -144,7 +144,8 @@ Schema rules:
   unrecognized top-level key is treated as template body content.
 - An unrecognized top-level key in the first frontmatter block is dropped
   and reported as a warning diagnostic naming the key (CLI `validate`,
-  CLI `render` and the Python `parse_template_document()`); custom data
+  `render --json` diagnostics, and the Python `parse_template_document()`;
+  text-mode `render` handles it like any other warning); custom data
   belongs under `metadata`. The warning never changes the exit code or
   rendered output, including under `--strict`.
 - If a frontmatter block exists and a field is omitted, it defaults to:
