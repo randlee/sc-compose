@@ -127,8 +127,10 @@ pub(crate) fn run_validate(
         )
     };
     let (request, single_pass_fallback) = request;
-    let mut report =
-        sc_composer::validate_with_observer(&request, observer).map_err(CommandError::compose)?;
+    let (mut report, expanded) =
+        sc_composer::validate_with_observer_and_delimiters_with_expansion(&request, observer, None)
+            .map_err(CommandError::compose)?;
+    let frontmatter = frontmatter_json(&expanded, &report.resolve_result.resolved_path, args.json)?;
     if single_pass_fallback {
         report.warnings.push(single_pass_all_warning());
     }
@@ -154,6 +156,7 @@ pub(crate) fn run_validate(
             args,
             observer,
             diagnostics,
+            frontmatter,
         );
     }
     let render_report = sc_composer::RenderCheckReport::StaticOnly {
@@ -167,6 +170,7 @@ pub(crate) fn run_validate(
         let mut payload = serde_json::to_value(render_report)
             .map_err(|error| CommandError::usage(anyhow!(error)))?;
         payload["valid"] = serde_json::Value::Bool(report.ok);
+        payload["frontmatter"] = frontmatter;
         print_json(payload, diagnostics).map_err(CommandError::usage)?;
     } else if diagnostics.is_empty() {
         println!("valid (static_only)");
@@ -182,12 +186,81 @@ pub(crate) fn run_validate(
     })
 }
 
+/// Serialize normalized root headers from the expansion used for validation.
+fn frontmatter_json(
+    expanded: &sc_composer::ExpandedTemplate,
+    root: &Path,
+    json: bool,
+) -> Result<serde_json::Value, CommandError> {
+    #[derive(serde::Serialize)]
+    struct Header<'a> {
+        pass: u8,
+        required_variables: &'a [sc_composer::VariableName],
+        variables: BTreeMap<&'a sc_composer::VariableName, BTreeMap<&'static str, bool>>,
+        defaults: &'a BTreeMap<sc_composer::VariableName, sc_composer::InputValue>,
+        metadata: BTreeMap<&'a str, serde_json::Value>,
+        json_escape_mode: Option<sc_composer::JsonEscapeMode>,
+    }
+
+    if !json {
+        return Ok(serde_json::Value::Null);
+    }
+    let passes = expanded
+        .frontmatters
+        .iter()
+        .find_map(|(path, passes)| (path == root).then_some(passes.as_slice()))
+        .unwrap_or_default();
+
+    let headers = passes
+        .iter()
+        .map(|pass| {
+            let metadata = pass
+                .metadata()
+                .iter()
+                .map(|(key, value)| {
+                    value
+                        .to_json_value()
+                        .map(|value| (key.as_str(), value))
+                        .map_err(|error| {
+                            CommandError::usage_with_code(
+                                anyhow!(error),
+                                DiagnosticCode::ErrConfigParse,
+                            )
+                        })
+                })
+                .collect::<Result<BTreeMap<_, _>, _>>()?;
+            Ok(Header {
+                pass: pass.pass_number(),
+                required_variables: pass.required_variables(),
+                variables: pass
+                    .declared_variables()
+                    .iter()
+                    .map(|name| {
+                        (
+                            name,
+                            BTreeMap::from([(
+                                "required",
+                                pass.required_variables().contains(name),
+                            )]),
+                        )
+                    })
+                    .collect(),
+                defaults: pass.defaults(),
+                metadata,
+                json_escape_mode: pass.json_escape_mode(),
+            })
+        })
+        .collect::<Result<Vec<_>, CommandError>>()?;
+    serde_json::to_value(headers).map_err(|error| CommandError::usage(anyhow!(error)))
+}
+
 fn run_checked_validate(
     request: &sc_composer::ComposeRequest,
     resolved_path: &Path,
     args: &ValidateArgs,
     observer: &mut dyn CompositionObserver,
     mut diagnostics: Vec<sc_composer::Diagnostic>,
+    frontmatter: serde_json::Value,
 ) -> Result<i32, CommandError> {
     let meta = sc_composer::RenderCheckMeta::for_request(request, resolved_path);
     let report = match sc_composer::compose_with_observer(request, observer) {
@@ -242,7 +315,7 @@ fn run_checked_validate(
             }
         }
     };
-    present_checked_validation_report(&report, diagnostics, args.json)?;
+    present_checked_validation_report(&report, diagnostics, args.json, frontmatter)?;
     Ok(checked_validation_exit_code(&report))
 }
 
@@ -285,9 +358,11 @@ fn present_checked_validation_report(
     report: &sc_composer::RenderCheckReport,
     diagnostics: Vec<sc_composer::Diagnostic>,
     json: bool,
+    frontmatter: serde_json::Value,
 ) -> Result<(), CommandError> {
     if json {
-        let payload = checked_validation_json_payload(report)?;
+        let mut payload = checked_validation_json_payload(report)?;
+        payload["frontmatter"] = frontmatter;
         print_json(payload, diagnostics).map_err(CommandError::usage)?;
     } else {
         print!("{}", checked_validation_text_output(report));
