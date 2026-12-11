@@ -64,6 +64,8 @@ pub enum DiagnosticCode {
     ErrValDuplicate,
     /// Frontmatter used both defaults sections and `input_defaults` overrides them.
     WarnValConflictingDefaultSections,
+    /// The first frontmatter block contained an ignored top-level key.
+    WarnConfigUnknownFrontmatterKey,
     /// `--all` was requested for a template without stacked headers.
     WarnConfigSinglePassAllFallback,
     /// A template uses a redundant frontmatter/YAML safety filter chain.
@@ -231,6 +233,7 @@ impl DiagnosticCode {
             Self::ErrValNestedArrayUnsupported => "ERR_VAL_NESTED_ARRAY_UNSUPPORTED",
             Self::ErrValDuplicate => "ERR_VAL_DUPLICATE",
             Self::WarnValConflictingDefaultSections => "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
+            Self::WarnConfigUnknownFrontmatterKey => "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             Self::WarnConfigSinglePassAllFallback => "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK",
             Self::WarnLintRedundantFilterChain => "WARN_LINT_REDUNDANT_FILTER_CHAIN",
             Self::WarnJsonLegacyEscapeMode => "WARN_JSON_LEGACY_ESCAPE_MODE",
@@ -365,6 +368,10 @@ mod tests {
             (
                 WarnValConflictingDefaultSections,
                 "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
+            ),
+            (
+                WarnConfigUnknownFrontmatterKey,
+                "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             ),
             (
                 WarnConfigSinglePassAllFallback,
@@ -506,7 +513,7 @@ mod tests {
             (ErrExtractTomlAmbiguous, "ERR_EXTRACT_TOML_AMBIGUOUS"),
         ];
 
-        assert_eq!(codes.len(), 87);
+        assert_eq!(codes.len(), 88);
         for (code, spelling) in codes {
             assert_eq!(code.as_str(), spelling);
             assert_eq!(
