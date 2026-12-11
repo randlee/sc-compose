@@ -101,6 +101,8 @@ pub enum DiagnosticCode {
     ErrRenderStdinDoubleRead,
     /// Template syntax or engine evaluation failed.
     ErrRenderTemplate,
+    /// A template explicitly raised an exception.
+    ErrRenderRaised,
     /// Output writing or materialization failed.
     ErrRenderWrite,
     /// JSON Lines append requires one JSON object.
@@ -247,6 +249,7 @@ impl DiagnosticCode {
             Self::InfoValDefaultUsed => "INFO_VAL_DEFAULT_USED",
             Self::ErrRenderStdinDoubleRead => "ERR_RENDER_STDIN_DOUBLE_READ",
             Self::ErrRenderTemplate => "ERR_RENDER_TEMPLATE",
+            Self::ErrRenderRaised => "ERR_RENDER_RAISED",
             Self::ErrRenderWrite => "ERR_RENDER_WRITE",
             Self::ErrRenderAppendNotObject => "ERR_RENDER_APPEND_NOT_OBJECT",
             Self::ErrRenderAppendNoFinalNewline => "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
@@ -387,6 +390,7 @@ mod tests {
             (InfoValDefaultUsed, "INFO_VAL_DEFAULT_USED"),
             (ErrRenderStdinDoubleRead, "ERR_RENDER_STDIN_DOUBLE_READ"),
             (ErrRenderTemplate, "ERR_RENDER_TEMPLATE"),
+            (ErrRenderRaised, "ERR_RENDER_RAISED"),
             (ErrRenderWrite, "ERR_RENDER_WRITE"),
             (ErrRenderAppendNotObject, "ERR_RENDER_APPEND_NOT_OBJECT"),
             (
@@ -502,7 +506,7 @@ mod tests {
             (ErrExtractTomlAmbiguous, "ERR_EXTRACT_TOML_AMBIGUOUS"),
         ];
 
-        assert_eq!(codes.len(), 86);
+        assert_eq!(codes.len(), 87);
         for (code, spelling) in codes {
             assert_eq!(code.as_str(), spelling);
             assert_eq!(

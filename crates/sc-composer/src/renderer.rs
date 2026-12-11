@@ -1,6 +1,7 @@
 //! Template renderer wrapper.
 
 use std::collections::BTreeMap;
+use std::error::Error as _;
 use std::fmt::Write as _;
 
 use minijinja::value::ValueKind;
@@ -319,7 +320,23 @@ fn map_get_unknown_method_callback(
     }
 }
 
+#[derive(Debug)]
+struct RaisedException;
+
+impl std::fmt::Display for RaisedException {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("template raised an exception")
+    }
+}
+
+impl std::error::Error for RaisedException {}
+
+fn raise_exception(message: String) -> Result<String, Error> {
+    Err(Error::new(minijinja::ErrorKind::InvalidOperation, message).with_source(RaisedException))
+}
+
 fn configure_environment(env: &mut Environment<'static>, escape_mode: TemplateEscapeMode) {
+    env.add_function("raise_exception", raise_exception);
     env.set_trim_blocks(true);
     env.set_lstrip_blocks(true);
     // Keep sc-compose's historical extension policy when Minijinja's `json`
@@ -483,6 +500,19 @@ impl Renderer {
             .template_from_named_str(template_name, source)
             .map_err(|error| located_template_error(error, template_name, source))?;
         template.render(context).map_err(|error| {
+            if error
+                .source()
+                .is_some_and(<dyn std::error::Error>::is::<RaisedException>)
+            {
+                let message = error.detail().unwrap_or_default().to_owned();
+                return coded_engine_error(
+                    error,
+                    DiagnosticCode::ErrRenderRaised,
+                    message,
+                    template_name,
+                    source,
+                );
+            }
             if error.kind() != minijinja::ErrorKind::UndefinedError {
                 return located_template_error(error, template_name, source);
             }
@@ -510,6 +540,21 @@ impl Renderer {
 }
 
 fn template_render_error(error: minijinja::Error) -> RenderError {
+    if error
+        .source()
+        .is_some_and(<dyn std::error::Error>::is::<RaisedException>)
+    {
+        let message = error.detail().unwrap_or_default().to_owned();
+        let name = error.name().unwrap_or("inline").to_owned();
+        let source = error.template_source().unwrap_or_default().to_owned();
+        return coded_engine_error(
+            error,
+            DiagnosticCode::ErrRenderRaised,
+            message,
+            &name,
+            &source,
+        );
+    }
     let message = error.to_string();
     RenderError::with_code(error, DiagnosticCode::ErrRenderTemplate, message)
 }
@@ -625,6 +670,43 @@ mod tests {
         JsonEscapeMode, LoadedTemplateRequest, NamedTemplateAsset, Renderer, XML_REPLACEMENT_NCR,
         render_loaded_template, resolve_json_escape_mode, turtle_escape_filter,
     };
+
+    #[test]
+    fn raised_exception_is_distinct_and_preserves_message() {
+        let renderer = Renderer::new();
+        let error = renderer
+            .render_named(
+                "example.j2",
+                "first\n{{ raise_exception('stop now') }}",
+                json!({}),
+            )
+            .unwrap_err();
+        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderRaised));
+        assert_eq!(error.message(), "stop now");
+        let other = renderer
+            .render("{{ 'not-a-number' | int }}", json!({}))
+            .unwrap_err();
+        assert_eq!(other.code(), Some(crate::DiagnosticCode::ErrRenderTemplate));
+        assert_eq!(
+            renderer
+                .render("hello {{ name }}\n", json!({"name": "Ada"}))
+                .unwrap(),
+            "hello Ada"
+        );
+    }
+
+    #[test]
+    fn loaded_template_raised_exception_has_the_same_code() {
+        let request = LoadedTemplateRequest {
+            template_name: "main.j2".into(),
+            template_text: "{{ raise_exception('loaded failure') }}".into(),
+            context: std::collections::BTreeMap::default(),
+            supporting_templates: vec![],
+        };
+        let error = render_loaded_template(request).unwrap_err();
+        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderRaised));
+        assert_eq!(error.message(), "loaded failure");
+    }
 
     #[test]
     fn refusing_undefined_names_the_printed_expression_and_default_stays_lenient() {
