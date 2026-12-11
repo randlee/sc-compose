@@ -48,6 +48,7 @@ const KEYWORDS: &[&str] = &[
     "call",
     "endcall",
     "recursive",
+    "raise_exception",
 ];
 
 pub(super) fn collect_identifiers(

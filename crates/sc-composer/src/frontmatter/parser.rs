@@ -1,6 +1,6 @@
 //! Frontmatter delimiter scanning and stacked-header parsing.
 
-use crate::diagnostics::DiagnosticCode;
+use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
 use crate::error::{ComposeError, ConfigError, RecoveryHint, RecoveryHintKind};
 
 use super::model::{ParsedTemplate, RawFrontmatter};
@@ -48,7 +48,13 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
                 },
             ))
         })?;
-        passes.push(super::normalizer::normalize_frontmatter(raw)?);
+        let mut frontmatter = super::normalizer::normalize_frontmatter(raw)?;
+        if passes.is_empty() {
+            frontmatter
+                .diagnostics
+                .extend(unknown_key_diagnostics(frontmatter_text));
+        }
+        passes.push(frontmatter);
     }
 
     super::normalizer::validate_explicit_pass_numbers(&passes)?;
@@ -138,17 +144,41 @@ fn is_recognized_frontmatter(content: &str) -> bool {
         let serde_yaml::Value::String(key) = key else {
             return false;
         };
-        matches!(
-            key.as_str(),
-            "pass"
-                | "required_variables"
-                | "variables"
-                | "defaults"
-                | "input_defaults"
-                | "metadata"
-                | "json_escape_mode"
-        )
+        is_recognized_key(key)
     })
+}
+
+fn is_recognized_key(key: &str) -> bool {
+    matches!(
+        key,
+        "pass"
+            | "required_variables"
+            | "variables"
+            | "defaults"
+            | "input_defaults"
+            | "metadata"
+            | "json_escape_mode"
+    )
+}
+
+fn unknown_key_diagnostics(content: &str) -> Vec<Diagnostic> {
+    // Normalization has already validated the header. Empty/null headers have
+    // no mapping keys and retain their existing no-diagnostic behavior.
+    let Ok(HeaderKeys(keys)) = serde_yaml::from_str::<HeaderKeys>(content) else {
+        return Vec::new();
+    };
+    keys.iter()
+        .filter_map(|key| {
+            let serde_yaml::Value::String(key) = key else {
+                return None;
+            };
+            (!is_recognized_key(key)).then(|| Diagnostic::new(
+            DiagnosticSeverity::Warning,
+            DiagnosticCode::WarnConfigUnknownFrontmatterKey,
+            format!("unknown frontmatter key `{key}` is ignored; put custom data under `metadata`"),
+        ))
+        })
+        .collect()
 }
 
 struct HeaderKeys(Vec<serde_yaml::Value>);
@@ -252,5 +282,40 @@ mod tests {
 
         let source = error.source().expect("serde_yaml source error");
         assert!(source.downcast_ref::<serde_yaml::Error>().is_some());
+    }
+}
+
+#[cfg(test)]
+mod unknown_key_tests {
+    use super::parse_template_document;
+
+    #[test]
+    fn unknown_first_block_keys_warn_once_each_and_keep_the_body() {
+        let parsed = parse_template_document("---\nexamples: [{name: Ada}]\ncustom: true\nmetadata: {nested: {examples: []}}\n---\nHello\n").unwrap();
+        let diagnostics = parsed.frontmatter().unwrap().diagnostics();
+        assert_eq!(diagnostics.len(), 2);
+        for (diagnostic, key) in diagnostics.iter().zip(["examples", "custom"]) {
+            assert_eq!(diagnostic.severity, crate::DiagnosticSeverity::Warning);
+            assert!(diagnostic.message.contains(key), "{diagnostic:?}");
+            assert!(diagnostic.message.contains("metadata"), "{diagnostic:?}");
+        }
+        assert_eq!(parsed.body(), "Hello\n");
+    }
+
+    #[test]
+    fn known_keys_and_later_body_blocks_never_warn() {
+        let body = "---\nexamples: []\n---\nHello\n";
+        let source = format!(
+            "---\npass: 1\nrequired_variables: []\nvariables: {{}}\ndefaults: {{}}\nmetadata: {{examples: []}}\njson_escape_mode: auto\n---\n{body}"
+        );
+        let parsed = parse_template_document(&source).unwrap();
+        assert_eq!(parsed.passes().len(), 1);
+        assert!(parsed.frontmatter().unwrap().diagnostics().is_empty());
+        assert_eq!(parsed.body(), body);
+        let parsed = parse_template_document("---\ninput_defaults: {}\n---\nHello").unwrap();
+        assert!(parsed.frontmatter().unwrap().diagnostics().is_empty());
+        let parsed = parse_template_document("Hello\n").unwrap();
+        assert!(parsed.passes().is_empty());
+        assert_eq!(parsed.body(), "Hello\n");
     }
 }
