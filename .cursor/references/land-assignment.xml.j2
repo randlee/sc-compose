@@ -1,0 +1,24 @@
+---
+name: hexide-bd-land
+version: 0.2.0
+description: hexide-bd-land assignment
+format: xml
+required_variables:
+  - task_id
+  - worktree_path
+defaults:
+  assigned_by: ""
+---
+<atm-task id="{{ task_id }}" mode="hexide-bd-land">
+  <worktree><![CDATA[{{ worktree_path | string | cdata_escape }}]]></worktree>
+  <steps>
+    <step id="a"><![CDATA[`bd update {{ task_id | string | cdata_escape }} --claim`, then `atm task start {{ task_id | string | cdata_escape }}`.]]></step>
+    <step id="b"><![CDATA[Read `bd show {{ task_id | string | cdata_escape }}`; perform only this bead's named action. For LandStack, after the stack QA and CI gate passes, run `gh stack merge <stack#> --yes --merge`. For Open phase PR, run `gh pr create --base <base> --head integrate/phase-<phase>` with a body listing what the phase delivered (its intent items), then `bd update {{ task_id | string | cdata_escape }} --set-metadata pr_url=<url>`. For Complete PR, after phase review, findings audit, architect final review and fix re-review pass, run `gh pr merge <pr> --match-head-commit <full-head-sha>`. For Stop phase, close this task first, then run `atm-bd stop --phase <phase>`. For hexide-wave-report (wave `<n>` from `metadata.wave`): in the reports folder (skills/hexide-bd/SKILL.md, Reports) run `sh <plugin-root>/references/hexide-report-render.sh hexide-wave-<n>-report.html "phase-<phase> wave <n> hexide-review report" wave-<n>/hexide_wave_review_*.json wave-<n>/quality_wave_review.json wave-<n>/architect.json` (architect panel last); in the report worktree `git switch -C hexide-report/phase-<phase>-wave-<n>` from its current HEAD, so every earlier unmerged wave stays in the tree, commit `wave-<n>/*.json` and the HTML, push, `gh pr create --base develop`, `bd update {{ task_id | string | cdata_escape }} --set-metadata pr_url=<url>`; merge when CI is green. End every PR description and GitHub comment you post with `-- <ATM_IDENTITY>@<ATM_TEAM>`.]]></step>
+    <step id="c"><![CDATA[Read and acknowledge every inbox message. For hexide-wave-report: close the task, and only after it is accepted `bd close {{ task_id | string | cdata_escape }}`. For every other bead: `bd close {{ task_id | string | cdata_escape }}`, then close the task:
+```
+atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/report-close.md.j2 --vars '{"report":"<report path or PR URL>","pr_url":"<phase PR URL, Open phase PR only>"}'
+```
+]]></step>
+    <step id="stop"><![CDATA[Only for the Stop phase bead, after step c run `atm-bd stop --phase <phase>` from the repository root.]]></step>
+  </steps>
+</atm-task>

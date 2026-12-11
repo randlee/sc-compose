@@ -1,0 +1,34 @@
+---
+name: quality-wave-review
+version: 0.2.0
+description: Wave QA assignment
+format: xml
+required_variables:
+  - task_id
+  - worktree_path
+  - base_commit
+  - branch
+  - report_bead
+  - reviewers
+  - phase_lead
+defaults:
+  assigned_by: ""
+---
+<atm-task id="{{ task_id }}" mode="quality-wave-review">
+  <worktree><![CDATA[{{ worktree_path | string | cdata_escape }}]]></worktree>
+  <base><![CDATA[{{ base_commit | string | cdata_escape }}]]></base>
+  <branch><![CDATA[{{ branch | string | cdata_escape }}]]></branch>
+  <report-bead><![CDATA[{{ report_bead | string | cdata_escape }}]]></report-bead>
+  <reviewers>{% for reviewer in reviewers %}<reviewer><![CDATA[{{ reviewer | string | cdata_escape }}]]></reviewer>{% endfor %}</reviewers>
+  <steps>
+    <step id="a"><![CDATA[`bd update {{ task_id | string | cdata_escape }} --claim`, then `atm task start {{ task_id | string | cdata_escape }}`. Pin the frozen head with `git rev-parse --verify origin/{{ branch | string | cdata_escape }}^{commit}`; use the resulting full SHA for every review and record it in the report. Inspect exact content with `git show <sha>:<path>` and changes with `git diff {{ base_commit | string | cdata_escape }}...<sha>`.]]></step>
+    <step id="b"><![CDATA[Follow `.claude/skills/atm-bd-orchestration/roles/quality-mgr.md`. For selected Rust reviewers, follow `.claude/assets/sc-rust/quality-mgr/quality-mgr.rust.md`: `rust-qa-agent`, `rust-best-practices-agent`, and `rust-service-hardening-agent` use the corresponding `rust-qa-assignment.json.j2`, `rust-best-practices-assignment.json.j2`, and `rust-service-hardening-assignment.json.j2` under `.claude/assets/sc-rust/quality-mgr/templates/`. For other selected reviewers, render `.claude/skills/atm-bd-orchestration/templates/<reviewer>-assignment.json.j2`; if absent, use `.claude/agents/<reviewer>.md` and its fenced-JSON input contract. Give each reviewer the pinned full SHA and worktree `{{ worktree_path | string | cdata_escape }}`; run reviewers in background.]]></step>
+    <step id="c"><![CDATA[Screen every finding with `ceremony-finding-screen`. File each finding under this QA bead with `bd create "<title>" --parent {{ task_id | string | cdata_escape }} -l stage:finding --metadata '{"reviewer":"<reviewer>","finding_ref":"<finding id>"}'`; reviewer findings use the same QA parent. Close ceremony findings with a reason. For each open finding with a related fix, read the fix commit from its dev close and close the finding with reason `fixed <sha>`; close declined findings with reason `declined: <reason>`. Pour no fix groups. Full QA runs once per wave. Report each finding's code, bead id and blocking yes/no, and each agent run's findings count, ceremony-dropped count and blastr results.]]></step>
+    <step id="report"><![CDATA[If `<repo>-worktrees/hexide-report/phase-<x>` is absent, run `git worktree add <repo>-worktrees/hexide-report/phase-<x> --detach origin/develop` from the repository root. Write the hexide-review report panel JSON to the path in this bead's `metadata.report` (`bd show {{ task_id | string | cdata_escape }} --json`) under `<repo>-worktrees/hexide-report/phase-<x>/<report_dir>/phase-<x>/` (skills/hexide-bd/SKILL.md, Reports), matching `references/hexide-report.schema.json`: reviewer (quality-mgr), mode `quality`, scope, frozen_head (pinned full SHA), crates (sc-lint production lines and limit per reviewed crate), findings (finding bead id, severity, file:line, summary, net_line_delta of the smallest fix) and their summed net_line_delta.]]></step>
+    <step id="d"><![CDATA[Read and acknowledge all inbox messages. `bd close {{ task_id | string | cdata_escape }}`, then
+```
+atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/qa-close.md.j2 --vars '{"findings":[{"id":"<finding bead id>"}],"identity":"<ATM_IDENTITY>","team":"<ATM_TEAM>"}'
+```
+listing every finding; use `{"findings":[]}` when none.]]></step>
+  </steps>
+</atm-task>

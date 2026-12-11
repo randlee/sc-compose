@@ -1,0 +1,53 @@
+agents:
+  hexide-bd-reviewer:
+    version: 0.4.1
+    path: agents/hexide-bd-reviewer.md
+  hexide-bd-reviewer-aggressive:
+    version: 0.2.0
+    path: agents/hexide-bd-reviewer-aggressive.md
+  hexide-bd-planner:
+    version: 0.1.0
+    path: agents/hexide-bd-planner.md
+  hexide-bd-simplify:
+    version: 0.1.0
+    path: agents/hexide-bd-simplify.md
+  publisher:
+    path: agents/publisher.md
+    generated_by: atm-bd
+  rust-architect:
+    path: agents/rust-architect.md
+    generated_by: atm-bd
+    version: 0.16.1
+  rust-best-practices-agent:
+    path: agents/rust-best-practices-agent.md
+    generated_by: atm-bd
+    version: 0.16.1
+  rust-code-explorer:
+    path: agents/rust-code-explorer.md
+    generated_by: atm-bd
+    version: 0.16.1
+  rust-code-reviewer:
+    path: agents/rust-code-reviewer.md
+    generated_by: atm-bd
+    version: 0.16.1
+  rust-developer:
+    path: agents/rust-developer.md
+    generated_by: atm-bd
+    version: 0.16.1
+  rust-qa-agent:
+    path: agents/rust-qa-agent.md
+    generated_by: atm-bd
+    version: 0.16.1
+  rust-service-hardening-agent:
+    path: agents/rust-service-hardening-agent.md
+    generated_by: atm-bd
+    version: 0.16.1
+skills:
+  hexide-bd:
+    depends_on:
+      hexide-bd-reviewer: 0.x
+      hexide-bd-simplify: 0.x
+  hexide-bd-planning:
+    depends_on:
+      hexide-bd-planner: 0.x
+      hexide-bd-reviewer: 0.x

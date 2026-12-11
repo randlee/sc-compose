@@ -1,0 +1,48 @@
+---
+name: hexide-wave
+version: 1.0.0
+description: one wave of dev beads
+format: toml
+required_variables: [phase, wave, branch, worktree, base_commit, phase_lead, work]
+defaults:
+  retry_limit: "10 tries, 1 minute apart"
+metadata:
+  examples:
+    default:
+      phase: "bo"
+      wave: "1"
+      branch: "wave/1"
+      worktree: "/w"
+      base_commit: "abc"
+      phase_lead: "lead"
+      work: [{"id": "dev_1", "title": "t", "description": "d", "dev": "dev"}, {"id": "fix_1", "title": "t", "description": "d", "dev": "dev", "stage": "fix"}]
+---
+{% if wave | string != wave | int | string or wave | int < 1 %}{{ "wave must be a positive integer" | int }}{% endif %}
+formula = "hexide-wave"
+description = "Work for phase {{ phase }}, wave {{ wave }}."
+version = 1
+type = "workflow"
+
+{% for item in work %}
+[[steps]]
+id = "{{ item.id }}"
+title = "{{ item.title }}"
+description = "{{ item.description }}"
+assignee = "{{ item.dev }}"
+labels = ["stage:{{ item.stage | default('dev') }}", "phase-{{ phase }}"]
+{% if item.needs %}needs = [{% for dep in item.needs %}"{{ dep }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+{% endif %}
+[steps.metadata]
+phase = "{{ phase }}"
+wave = "{{ wave }}"
+branch = "{{ branch }}"
+worktree = "{{ worktree }}"
+base_commit = "{{ base_commit }}"
+template = "references/dev-assignment.xml.j2"
+worktree_path = "{{ worktree }}"
+phase_lead = "{{ phase_lead }}"
+retry_limit = "{{ retry_limit }}"
+module = "{{ item.module | default(item.id) }}"
+paths = "{{ item.paths | default('') }}"
+commands = "{{ item.commands | default('') }}"
+{% endfor %}
