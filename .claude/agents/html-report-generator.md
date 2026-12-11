@@ -61,6 +61,10 @@ sidecar to `<report-name>/<report-name>.json` and each XHTML panel to
 relative fragment links such as
 `<report-name>/<report-name>-<section-id>.xhtml`.
 
+Do not edit `site/reports/index.html`; it is a fixed routing page. The
+caller adds the report's one-line entry to its section list page
+(`site/reports/fuzz/index.html` for fuzz reports).
+
 ## Validation and response
 
 Validate the generated HTML with `html-validate` and every XHTML panel with

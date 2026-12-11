@@ -40,6 +40,11 @@
     .site-footer a { color: var(--muted); }
     .site-footer a:hover { color: var(--text); }
     .site-footer .links { display: flex; gap: 18px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin-top: 32px; }
+    .card { display: block; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 22px; transition: border-color .15s; }
+    .card:hover { border-color: var(--accent); }
+    .card h3 { font-family: var(--mono); font-size: 16px; color: var(--accent); margin-bottom: 8px; }
+    .card p { color: var(--muted); font-size: 14px; }
   </style>
 </head>
 <body>
@@ -57,36 +62,14 @@
   </header>
   <main class="container section">
     <div class="section-label">Evidence</div>
-    <h1>Verification reports</h1>
-    <p class="lede">Fuzzing, integration and Hexide review evidence for sc-compose.</p>
-    <h2>Hexide phase reports</h2>
-    <ul class="list">
-      <li><a href="../hexide/">Hexide reports</a><span class="note">wave reviews, triage and retrospectives per phase</span></li>
-    </ul>
-    <h2>Integration</h2>
-    <ul class="list">
-      <li><a href="20261116-repour-integration.xhtml">2026-11-16 repour integration</a><span class="note">local</span></li>
-      <li><a href="20261115-repour-integration.xhtml">2026-11-15 repour integration</a><span class="note">local</span></li>
-      <li><a href="20261115-repour-fuzz.xhtml">2026-11-15 repour fuzz</a><span class="note">local; embedded mode and atmbench</span></li>
-    </ul>
-    <h2>Adversarial fuzzing</h2>
-    <ul class="list">
-      <li><a href="20261115-1-fuzz-report.html">20261115-1</a><span class="note">adversarial repour campaign (partial)</span></li>
-      <li><a href="20261007-3-fuzz-report.html">20261007-3</a><span class="note">run5 rerun plus run4 (FAIL)</span></li>
-      <li><a href="20261007-2-fuzz-report.html">20261007-2</a><span class="note">superseded by 20261007-3</span></li>
-      <li><a href="20261007-1-fuzz-report.html">20261007-1</a><span class="note"></span></li>
-      <li><a href="20260817-2-fuzz-report.html">20260817-2</a><span class="note"></span></li>
-      <li><a href="20260817-1-fuzz-report.html">20260817-1</a><span class="note"></span></li>
-      <li><a href="20260813-1-fuzz-report.html">20260813-1</a><span class="note"></span></li>
-      <li><a href="20260811-3-fuzz-report.html">20260811-3</a><span class="note"></span></li>
-      <li><a href="20260811-2-fuzz-report.html">20260811-2</a><span class="note"></span></li>
-      <li><a href="20260811-1-fuzz-report.html">20260811-1</a><span class="note"></span></li>
-      <li><a href="20260803-1-fuzz-report.html">20260803-1</a><span class="note"></span></li>
-      <li><a href="20260801-1-fuzz-report.html">20260801-1</a><span class="note"></span></li>
-      <li><a href="20260729-3-fuzz-report.html">20260729-3</a><span class="note"></span></li>
-      <li><a href="20260729-2-fuzz-report.html">20260729-2</a><span class="note"></span></li>
-      <li><a href="20260729-1-fuzz-report.html">20260729-1</a><span class="note"></span></li>
-    </ul>
+    <h1>Reports</h1>
+    <p class="lede">Verification and review evidence for sc-compose.</p>
+    <div class="cards">
+      <a class="card" href="fuzz/"><h3>Fuzz reports</h3><p>Adversarial fuzzing campaigns against the renderer and Beads composition.</p></a>
+      <a class="card" href="integration/"><h3>Integration reports</h3><p>Local repour integration and repour fuzz runs against real bd.</p></a>
+      <a class="card" href="../hexide/"><h3>Hexide reports</h3><p>Wave reviews, triage and retrospectives for each phase.</p></a>
+      <a class="card" href="../repowise/architecture.html"><h3>Repowise</h3><p>Architecture map and code wiki generated from the codebase.</p></a>
+    </div>
   </main>
   <footer class="site-footer">
     <div class="container">
