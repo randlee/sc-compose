@@ -142,6 +142,11 @@ Schema rules:
   `required_variables`, `variables`, `defaults`, `input_defaults`,
   `metadata`, and `json_escape_mode`. When scanning stacked frontmatter, a later block containing an
   unrecognized top-level key is treated as template body content.
+- An unrecognized top-level key in the first frontmatter block is dropped
+  and reported as a warning diagnostic naming the key (CLI `validate`,
+  CLI `render` and the Python `parse_template_document()`); custom data
+  belongs under `metadata`. The warning never changes the exit code or
+  rendered output, including under `--strict`.
 - If a frontmatter block exists and a field is omitted, it defaults to:
   - `required_variables: []`
   - `defaults: {}`
