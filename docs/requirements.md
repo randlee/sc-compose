@@ -624,6 +624,13 @@ Command behavior:
     `ERR_RENDER_TEMPLATE`, never `ERR_RENDER_WRITE`, in text and JSON output
     (ADR-0026 D2; implemented on the Phase V candidate at `f3d523e0`; integration
     and phase acceptance remain pending),
+  - provides the template function `raise_exception(msg)`, which fails the
+    render with `msg` preserved verbatim as the diagnostic message, located at
+    the file and line of the call (including inside an `@<path>` include), and
+    reported as `ERR_RENDER_RAISED`, distinct from `ERR_RENDER_TEMPLATE` and
+    `ERR_RENDER_WRITE`, with exit code 2; strict validation treats
+    `raise_exception` as a known global, and `validate --check-render` reports
+    the same diagnostic,
   - must honor validation and strictness policy,
   - accepts optional guidance and user prompt blocks,
   - with `--append <path>`, renders and validates first, requires the output
