@@ -86,6 +86,65 @@ agents:
   publisher-channel-protocol:
     version: 1.0.0
     path: .claude/agents/publisher-channel-protocol.md
+  hexide-bd-reviewer:
+    version: 0.4.1
+    path: agents/hexide-bd-reviewer.md
+  hexide-bd-reviewer-aggressive:
+    version: 0.2.0
+    path: agents/hexide-bd-reviewer-aggressive.md
+  hexide-bd-planner:
+    version: 0.1.0
+    path: agents/hexide-bd-planner.md
+  hexide-bd-simplify:
+    version: 0.1.0
+    path: agents/hexide-bd-simplify.md
+  anchor-plan-review:
+    path: agents/anchor-plan-review.md
+    generated_by: atm-bd
+    version: 0.9.1
+  anchor-sprint-review:
+    path: agents/anchor-sprint-review.md
+    generated_by: atm-bd
+    version: 0.9.1
+  anchor-tuning:
+    path: agents/anchor-tuning.md
+    generated_by: atm-bd
+    version: 0.9.1
+  ceremony-finding-screen:
+    path: agents/ceremony-finding-screen.md
+    generated_by: atm-bd
+    version: 0.1.0
+  ceremony-qa:
+    path: agents/ceremony-qa.md
+    generated_by: atm-bd
+    version: 0.2.0
+  dev-sanity:
+    path: agents/dev-sanity.md
+    generated_by: atm-bd
+    version: 3.4.0
+  npm-publisher:
+    path: agents/npm-publisher.md
+    generated_by: atm-bd
+    version: 0.1.0
+  parallax:
+    path: agents/parallax.md
+    generated_by: atm-bd
+    version: 0.1.1
+  sanity-stack:
+    path: agents/sanity-stack.md
+    generated_by: atm-bd
+    version: 1.1.0
+  sc-lint-adopter:
+    path: agents/sc-lint-adopter.md
+    generated_by: atm-bd
+  sc-sanity-jev:
+    path: agents/sc-sanity-jev.md
+    generated_by: atm-bd
+    version: 0.9.0
+  sc-sanity-llm:
+    path: agents/sc-sanity-llm.md
+    generated_by: atm-bd
+    version: 0.5.0
 skills:
   team-lead:
     version: 0.2.0
@@ -164,6 +223,14 @@ skills:
       scoop-publisher: 1.x
       winget-publisher: 1.x
       publisher-channel-protocol: 1.x
+  hexide-bd:
+    depends_on:
+      hexide-bd-reviewer: 0.x
+      hexide-bd-simplify: 0.x
+  hexide-bd-planning:
+    depends_on:
+      hexide-bd-planner: 0.x
+      hexide-bd-reviewer: 0.x
 qa_routes:
   adversarial-fuzzing:
     version: 1.0.0
@@ -182,7 +249,15 @@ test_command: just test
 lint_command: just lint
 integration_branch_pattern: integrate/phase-{phase}
 plans_dir: docs/plans
-requirements_globs: [docs/requirements.md]
-adr_globs: [docs/architecture.md, docs/adrs/*.md]
+requirements_globs:
+- docs/requirements.md
+adr_globs:
+- docs/architecture.md
+- docs/adrs/*.md
 policy_path: .claude/project/quality-policy.md
-reviewers_round1: [req-qa, arch-qa, rust-qa-agent, rust-best-practices-agent, rust-service-hardening-agent]
+reviewers_round1:
+- req-qa
+- arch-qa
+- rust-qa-agent
+- rust-best-practices-agent
+- rust-service-hardening-agent

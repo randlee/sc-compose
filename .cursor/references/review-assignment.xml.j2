@@ -1,0 +1,48 @@
+---
+name: hexide-wave-review
+version: 0.4.0
+description: Pinned review inputs and JSON destination
+format: xml
+required_variables:
+  - task_id
+  - worktree_path
+  - base_commit
+  - branch
+  - phase_lead
+  - mode
+  - reduce
+defaults:
+  assigned_by: ""
+  scope: []
+  consumers: []
+  hexide_root: ""
+  records_root: ""
+  scenarios: []
+  report_bead: ""
+  output_path: ""
+  budgets: null
+  builds_allowed: false
+  repository_name: ""
+  consumer_name: ""
+---
+<atm-task id="{{ task_id }}" mode="hexide-wave-review">
+  <agent>agents/hexide-bd-reviewer.md</agent>
+  <launcher model="sonnet">skills/hexide-bd/scripts/review.py</launcher>
+  <inputs><![CDATA[{{ {"task_id": task_id, "worktree_path": worktree_path, "base_commit": base_commit, "revision": ("origin/" ~ branch), "phase_lead": phase_lead, "mode": mode, "reduce": reduce, "scope": scope, "consumers": consumers, "hexide_root": hexide_root, "records_root": records_root, "scenarios": scenarios, "report_bead": report_bead, "budgets": budgets, "builds_allowed": builds_allowed, "repository_name": repository_name, "consumer_name": consumer_name} | tojson | cdata_escape }}]]></inputs>
+  <output-path><![CDATA[{{ (output_path or (worktree_path ~ "/.atm-bd/reviews/" ~ task_id ~ ".json")) | string | cdata_escape }}]]></output-path>
+  <steps>
+    <step id="a"><![CDATA[Use this wave's QA bead as `report_bead`; file every reviewer finding under it. `bd update {{ task_id | string | cdata_escape }} --claim`, then `atm task start {{ task_id | string | cdata_escape }}`. Pin the frozen head with `git rev-parse --verify origin/{{ branch | string | cdata_escape }}^{commit}` and record its full SHA in the report.]]></step>
+    <step id="review_scope"><![CDATA[Review all code in the explicitly listed scope {{ scope | tojson | cdata_escape }} at the pinned frozen SHA. In aggressive mode this is the entire crate, or the explicitly listed module when the owner split it; never substitute the wave diff or an earlier review. In the final review report include lines_reviewed_by_crate with actual reviewed production lines and list any unreviewed paths; a removal estimate is not a reviewed-line count.]]></step>
+    <step id="b"><![CDATA[Save this assignment message as XML, replace the `inputs.revision` JSON value with the pinned full SHA, and run `python3 skills/hexide-bd/scripts/review.py <assignment.xml>`.]]></step>
+    <step id="report"><![CDATA[If `<repo>-worktrees/hexide-report/phase-<x>` is absent, run `git worktree add <repo>-worktrees/hexide-report/phase-<x> --detach origin/develop` from the repository root. Write the hexide-review report panel JSON to the path in this bead's `metadata.report` (`bd show {{ task_id | string | cdata_escape }} --json`) under `<repo>-worktrees/hexide-report/phase-<x>/<report_dir>/phase-<x>/` (skills/hexide-bd/SKILL.md, Reports), matching `references/hexide-report.schema.json`: reviewer, mode, scope, frozen_head (pinned full SHA), crates (sc-lint production lines and limit per reviewed crate), findings (finding bead id, severity, file:line, summary, net_line_delta of the smallest fix) and their summed net_line_delta.]]></step>
+    <step id="c"><![CDATA[Read and acknowledge every inbox message. Only if step b succeeded and the review JSON has `success: true`, close the task with the review report path:
+```
+atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/report-close.md.j2 --vars '{"report":"<review JSON path>"}'
+```
+After it is accepted, `bd close {{ task_id | string | cdata_escape }}`. Otherwise leave the bead open and close the task refused:
+```
+atm task close {{ task_id | string | cdata_escape }} refused --template .claude/references/report-close.md.j2 --vars '{"report":"<failure cause>"}'
+```
+]]></step>
+  </steps>
+</atm-task>

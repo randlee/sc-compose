@@ -1,0 +1,27 @@
+---
+name: hexide-retrospective
+version: 0.2.0
+description: Phase hexide retrospective by hexide-bd-architect
+format: xml
+required_variables:
+  - task_id
+  - phase
+  - phase_lead
+  - hexide_bd_repo
+defaults:
+  assigned_by: ""
+---
+<atm-task id="{{ task_id }}" mode="hexide-retrospective">
+  <reports><![CDATA[<repo>-worktrees/hexide-report/phase-{{ phase | string | cdata_escape }}/<report_dir>/phase-{{ phase | string | cdata_escape }}/ (skills/hexide-bd/SKILL.md, Reports)]]></reports>
+  <steps>
+    <step id="a"><![CDATA[`bd update {{ task_id | string | cdata_escape }} --claim`, then `atm task start {{ task_id | string | cdata_escape }}`.]]></step>
+    <step id="b"><![CDATA[Read every wave's hexide-review report JSON under the reports folder, the quality-mgr findings audit, the phase review and the architect final review beads. Evaluate critically how hexide performed this phase; use background explore agents to check claims against code and beads. Do not restate reports.]]></step>
+    <step id="c"><![CDATA[If `<repo>-worktrees/hexide-report/phase-{{ phase | string | cdata_escape }}` is absent, run `git worktree add <repo>-worktrees/hexide-report/phase-{{ phase | string | cdata_escape }} --detach origin/develop` from the repository root. Write `retrospective.json` in the reports folder matching `references/hexide-report.schema.json`: mode `retrospective`, the integration head as `frozen_head`, final crate lines and limits, `summary` (your critical evaluation) and `retrospective` with non-empty `went_sideways`, `helped` (techniques that helped), `real_issues`, `recommendations` (for next time) and `beads` (process-improvement beads created, by repo). File a change to hexide-bd itself with `bd create` run in {{ hexide_bd_repo | string | cdata_escape }} (repo: that path); file project-specific follow-ups in this repository's beads (repo: `.`). Every listed id must exist.]]></step>
+    <step id="d"><![CDATA[In the reports folder write `notes.json` mapping each intent item (H1...) to a one-line status (delivered, partly: why, not delivered: why), run `python3 <plugin-root>/references/hexide-phase-collect.py --repo <repo> --beads <repo> --phase {{ phase | string | cdata_escape }} --plan docs/plans/phase-{{ phase | string | cdata_escape }}/plan.toml --intent docs/plans/phase-{{ phase | string | cdata_escape }}/intent.md --base <phase base sha> --notes notes.json` (writes `phase.json`, the summary at the top of `index.html`), then run `sh <plugin-root>/references/hexide-report-render.sh index.html "phase-{{ phase | string | cdata_escape }} hexide report" $(ls -d wave-* | sort -t- -k2 -n | sed 's|$|/architect.json|') retrospective.json`; every wave must be present (the close hook checks each wave's architect.json). In the report worktree `git switch -C hexide-report/phase-{{ phase | string | cdata_escape }}-retrospective` from its current HEAD, which carries every earlier unmerged wave report, commit `retrospective.json`, `notes.json`, `phase.json` and `index.html`, push, `gh pr create --base develop`, then `bd update {{ task_id | string | cdata_escape }} --set-metadata pr_url=<url>`; the lead merges it when CI is green. End every PR description and GitHub comment you post with `-- <ATM_IDENTITY>@<ATM_TEAM>`.]]></step>
+    <step id="e"><![CDATA[Read and acknowledge the inbox. Close the task with the PR URL:
+```
+atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/report-close.md.j2 --vars '{"report":"<PR URL>"}'
+```
+]]></step>
+  </steps>
+</atm-task>

@@ -1,0 +1,16 @@
+---
+name: hexide-bd-findings-audit-close
+version: 0.1.0
+description: Findings audit close. findings[] lists existing phase findings that are not closed (fix not landed, not rejected); the close hook checks each is an open stage:finding bead. report holds the prose detail.
+format: markdown
+required_variables: [findings]
+defaults:
+  report: ""
+metadata:
+  type: findings-audit-close
+  tags: [stage:findings-audit]
+---
+{% for finding in findings %}- {{ finding.id }}
+{% else %}All findings landed or were rejected with a reason.
+{% endfor %}
+{{ report }}

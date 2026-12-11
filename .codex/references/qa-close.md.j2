@@ -1,0 +1,17 @@
+---
+name: hexide-bd-qa-close
+version: 0.1.0
+description: QA close for hexide-bd. The QA close hook reads findings[] from these vars; each id is a stage:finding bead under the QA bead.
+format: markdown
+required_variables: [findings, identity, team]
+metadata:
+  type: qa-close
+  tags: [stage:qa]
+---
+# QA complete
+
+{% for finding in findings %}- {{ finding.id }}
+{% else %}No findings.
+{% endfor %}
+
+-- {{ identity }}@{{ team }}
