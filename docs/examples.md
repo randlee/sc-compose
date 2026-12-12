@@ -26,6 +26,10 @@ sc-compose examples sprint-report-html \
   --var-file examples/sprint-report-html.sample-vars.json \
   --output sprint-report.html
 
+# Release checklist; an unsupported channel stops the render via raise_exception
+sc-compose examples release-checklist \
+  --var-file examples/release-checklist.sample-vars.json
+
 # Generate a well-formed XHTML evidence report
 sc-compose examples evidence-report \
   --var-file examples/evidence-report.sample-vars.json \

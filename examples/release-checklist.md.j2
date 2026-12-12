@@ -1,0 +1,26 @@
+---
+required_variables:
+  - version
+  - channel
+defaults:
+  owner: release-team
+metadata:
+  purpose: stop a render with raise_exception when an input is invalid
+  # Custom data goes under metadata. A top-level key such as `audience:`
+  # is not part of the frontmatter schema: it is dropped with a
+  # WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY warning.
+  audience: release managers
+---
+{#- raise_exception(msg) stops the render: ERR_RENDER_RAISED, exit code 2, msg verbatim. -#}
+{%- if channel not in ["stable", "beta"] -%}
+{{ raise_exception("channel must be stable or beta, got: " ~ channel) }}
+{%- endif -%}
+# Release {{ version }} ({{ channel }})
+
+Owner: {{ owner }}
+
+- [ ] Changelog updated for {{ version }}
+- [ ] Tag v{{ version }} pushed
+{% if channel == "stable" -%}
+- [ ] Announcement sent
+{% endif -%}

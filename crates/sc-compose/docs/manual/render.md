@@ -106,6 +106,24 @@ the payload reports `output_path` (the file), `bytes_written` (including the
 final newline) and `appended: true`, and carries no rendered body. Timestamps
 in records come from your inputs; sc-compose adds none.
 
+## Stopping a render from a template
+
+A template can refuse inputs it cannot use by calling `raise_exception(msg)`:
+
+```jinja
+{% if channel not in ["stable", "beta"] %}
+{{ raise_exception("channel must be stable or beta, got: " ~ channel) }}
+{% endif %}
+```
+
+The render stops with `ERR_RENDER_RAISED` and exit `2`, located at the file
+and line of the call, including inside an include. In `--json` output the
+diagnostic `message` is `msg` exactly as written; text mode prints `msg` inside
+the engine's error line. No output is written. `raise_exception` is a known global, so
+`--strict` accepts it, and `validate --check-render` reports the same error.
+The bundled `release-checklist` example shows the pattern
+(`sc-compose examples release-checklist --var version=1.0.0 --var channel=nightly`).
+
 ## Common failures
 
 - `ERR_CONFIG_MODE` means the selected file/profile mode does not match the
@@ -115,6 +133,8 @@ in records come from your inputs; sc-compose adds none.
 - `ERR_VAL_MISSING_REQUIRED`, `ERR_VAL_UNDECLARED_TOKEN`, and related
   `ERR_VAL_*` diagnostics identify input or strict-validation failures.
 - `ERR_RENDER_TEMPLATE` identifies a template syntax or engine evaluation failure.
+- `ERR_RENDER_RAISED` means the template called `raise_exception(msg)`; the
+  message is the template's own text.
 - `ERR_RENDER_WRITE` identifies an output-file, standard-output, append-lock
   or append-write failure. Invalid option combinations and malformed pass groups use
   `ERR_CONFIG_PARSE`.

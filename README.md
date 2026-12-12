@@ -81,7 +81,13 @@ defaults:
 
 Missing a required variable? `sc-compose` fails with an actionable diagnostic
 that names the missing variable, the file that declared it, and the include
-chain.
+chain. Custom frontmatter data goes under `metadata:`; any other unknown
+top-level key is ignored with a warning.
+
+A template can also reject inputs itself:
+`{{ raise_exception("channel must be stable or beta") }}` stops the render with
+`ERR_RENDER_RAISED` (exit 2) and your message. See the `release-checklist`
+example.
 
 ### One Profile Across Four Runtimes
 

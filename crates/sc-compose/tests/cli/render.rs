@@ -2308,6 +2308,57 @@ fn render_accepts_array_of_objects_in_yaml_var_file() {
     assert!(stdout.contains("S2:merged"));
 }
 
+fn render_release_checklist_example(channel: &str) -> std::process::Output {
+    sc_compose()
+        .arg("render")
+        .arg("--mode")
+        .arg("file")
+        .arg("--root")
+        .arg(repo_root())
+        .arg("--file")
+        .arg("examples/release-checklist.md.j2")
+        .arg("--var")
+        .arg("version=1.10.0")
+        .arg("--var")
+        .arg(format!("channel={channel}"))
+        .arg("--json")
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn shipped_release_checklist_example_renders_valid_channel() {
+    let output = render_release_checklist_example("stable");
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let codes: Vec<&str> = json["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|d| d["code"].as_str())
+        .collect();
+    assert!(
+        !codes.contains(&"WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY"),
+        "custom data in the example belongs under metadata: {codes:?}"
+    );
+    let rendered = json["payload"]["body"].as_str().unwrap();
+    assert!(rendered.contains("# Release 1.10.0 (stable)"), "{rendered}");
+    assert!(rendered.contains("- [ ] Announcement sent"), "{rendered}");
+}
+
+#[test]
+fn shipped_release_checklist_example_raises_on_invalid_channel() {
+    let output = render_release_checklist_example("nightly");
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let diagnostic = &json["diagnostics"][0];
+    assert_eq!(diagnostic["code"], "ERR_RENDER_RAISED");
+    assert_eq!(
+        diagnostic["message"],
+        "channel must be stable or beta, got: nightly"
+    );
+}
+
 #[test]
 fn render_accepts_issue_157_nested_categories_fixture() {
     let vars_file = repo_root()
