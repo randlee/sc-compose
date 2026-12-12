@@ -1,0 +1,22 @@
+{
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "phase x whole diff e314bea2...ccb53e35: raise_exception, sccache CI, unknown first-block key warning, o4 fixtures, records PR #1156"
+  ],
+  "frozen_head": "ccb53e35dfdc89c2f48bc78ac9ae1e7bbd140744",
+  "crates": [
+    {
+      "crate": "sc-composer",
+      "lines": 12076,
+      "limit": 1000
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 11977,
+      "limit": 1000
+    }
+  ],
+  "findings": [],
+  "net_line_delta": 0
+}
