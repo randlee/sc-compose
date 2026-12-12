@@ -277,7 +277,7 @@ the CLI or its bundled example files.
 | | |
 |---|---|
 | Version | 1.9.0 (latest release) |
-| MSRV | Rust 1.94.1 |
+| MSRV | Rust 1.98.1 |
 | Rust edition | 2024 |
 | Platforms | macOS, Linux, Windows |
 | Stability | stable 1.7 release line |

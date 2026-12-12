@@ -20,7 +20,7 @@ jobs:
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.94.1
+          toolchain: 1.98.1
           components: rustfmt, clippy
       - uses: taiki-e/install-action@v2
         with:

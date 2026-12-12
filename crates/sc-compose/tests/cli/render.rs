@@ -2835,8 +2835,7 @@ fn render_xml_control_byte_output_is_well_formed() {
     let python = if Command::new("python3")
         .arg("--version")
         .output()
-        .map(|probe| probe.status.success())
-        .unwrap_or(false)
+        .is_ok_and(|probe| probe.status.success())
     {
         "python3"
     } else {
