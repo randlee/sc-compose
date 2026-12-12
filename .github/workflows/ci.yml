@@ -37,6 +37,9 @@ env:
   SCCACHE_GHA_ENABLED: "true"
   RUSTC_WRAPPER: sccache
   CARGO_INCREMENTAL: "0"
+  # Record why a compile fell back ("Cache errors" in the stats) instead of guessing.
+  SCCACHE_LOG: warn
+  SCCACHE_ERROR_LOG: ${{ github.workspace }}/sccache.log
 
 jobs:
   fmt:
@@ -92,7 +95,10 @@ jobs:
 
       - name: Show sccache stats
         if: always()
-        run: sccache --show-stats
+        shell: bash
+        run: |
+          sccache --show-stats
+          if [ -s sccache.log ]; then echo "--- sccache.log ---"; cat sccache.log; fi
 
   manifest-validation:
     name: manifest-validation (ubuntu)
@@ -201,7 +207,10 @@ jobs:
 
       - name: Show sccache stats
         if: always()
-        run: sccache --show-stats
+        shell: bash
+        run: |
+          sccache --show-stats
+          if [ -s sccache.log ]; then echo "--- sccache.log ---"; cat sccache.log; fi
 
   test:
     needs: [clippy, manifest-validation]
@@ -298,7 +307,10 @@ jobs:
 
       - name: Show sccache stats
         if: always()
-        run: sccache --show-stats
+        shell: bash
+        run: |
+          sccache --show-stats
+          if [ -s sccache.log ]; then echo "--- sccache.log ---"; cat sccache.log; fi
 
   linux-arm64-release-validation:
     needs: [clippy, manifest-validation]
@@ -368,7 +380,10 @@ jobs:
 
       - name: Show sccache stats
         if: always()
-        run: sccache --show-stats
+        shell: bash
+        run: |
+          sccache --show-stats
+          if [ -s sccache.log ]; then echo "--- sccache.log ---"; cat sccache.log; fi
 
   python-wheels:
     needs: [test]
@@ -425,7 +440,10 @@ jobs:
 
       - name: Show sccache stats
         if: always()
-        run: sccache --show-stats
+        shell: bash
+        run: |
+          sccache --show-stats
+          if [ -s sccache.log ]; then echo "--- sccache.log ---"; cat sccache.log; fi
 
   sc-sha-python-wheels:
     name: sc-sha-python wheel (${{ matrix.os }})
@@ -476,7 +494,10 @@ jobs:
 
       - name: Show sccache stats
         if: always()
-        run: sccache --show-stats
+        shell: bash
+        run: |
+          sccache --show-stats
+          if [ -s sccache.log ]; then echo "--- sccache.log ---"; cat sccache.log; fi
 
   sc-composer-beads-python-wheels:
     name: sc-composer-beads Python wheel (${{ matrix.os }})
@@ -546,7 +567,10 @@ jobs:
 
       - name: Show sccache stats
         if: always()
-        run: sccache --show-stats
+        shell: bash
+        run: |
+          sccache --show-stats
+          if [ -s sccache.log ]; then echo "--- sccache.log ---"; cat sccache.log; fi
 
   sc-sha-go-generated:
     name: Generate shared sc-sha Go bindings
@@ -588,4 +612,7 @@ jobs:
 
       - name: Show sccache stats
         if: always()
-        run: sccache --show-stats
+        shell: bash
+        run: |
+          sccache --show-stats
+          if [ -s sccache.log ]; then echo "--- sccache.log ---"; cat sccache.log; fi
