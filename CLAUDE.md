@@ -44,8 +44,8 @@ This repo is intentionally independent from ATM. Do not introduce
 ## Boundary Rules
 
 1. `sc-composer` must remain a pure library.
-2. `sc-compose` may depend on `sc-composer`, `sc-composer-beads`, and standalone observability crates only.
-3. `bindings/python` is a Python-facing adapter package that may depend on `sc-composer` only.
+2. `sc-compose` may depend on `sc-composer`, `sc-composer-beads`, `sc-compose-config`, and standalone observability crates only.
+3. `bindings/python` is a Python-facing adapter package that may depend on `sc-composer` and `sc-compose-config` only.
 4. `bindings/python` must not depend on `sc-compose`, `sc-observability`, or ATM-specific crates.
 5. `sc-composer` must not depend on `bindings/python`.
 6. Do not read `ATM_HOME`.
@@ -72,10 +72,15 @@ This repo is intentionally independent from ATM. Do not introduce
 12. `sc-compose` is the CLI adapter over `sc-composer-beads`; the Beads
     library must not depend on the CLI.
 13. `bindings/sc-composer-beads-python` is the Python-facing adapter for
-    `sc-composer-beads` only. It may depend on that crate plus approved
-    PyO3/maturin/serde dependencies. It must not depend on `sc-compose`,
+    `sc-composer-beads` only. It may depend on that crate, `sc-compose-config`,
+    plus approved PyO3/maturin/serde dependencies. It must not depend on `sc-compose`,
     `sc-composer`, a Beads source/database library, ATM/runtime code, or
     another adapter.
+14. `sc-compose-config` is the configuration adapter (allowed roots). It may
+    depend only on `sc-config` plus approved serde/error dependencies. It must
+    not depend on `sc-composer`, `sc-composer-beads`, a foreign-language
+    adapter, or ATM code; `sc-composer` and `sc-composer-beads` must not depend
+    on it. See [ADR-0027](./docs/adrs/0027-cli-config-file-allowed-roots.md).
 
 ## Team Communication
 
