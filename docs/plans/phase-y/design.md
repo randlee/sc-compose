@@ -90,10 +90,10 @@ The `ResolvedRow.source` of each value picks its base folder:
 |---|---|
 | `<p>/.sc/*.toml` | `<p>`, the parent of the `.sc` folder |
 | drop-in, or user file under `~/.sc` | home |
-| environment variable | the workspace root (`start`) |
+| environment variable | none: must be absolute or `~`; a relative value is skipped with a warning |
 | default | already absolute |
 
-ADR D3 does not cover environment variables. Workspace-root-relative is the reversible choice and is noted in the plan.
+ADR D3 gives no base for environment variables, and a relative path there is unusual, so it is refused rather than guessed (one rule fewer).
 
 - `~` and `~/…` (and `~\…` on Windows) expand to `env.home`. If home is unknown, the entry is skipped with a warning.
 - A path that is not absolute is joined to its base. `std::fs::canonicalize` then resolves symlinks. On Windows this yields `\\?\` verbatim paths, which is the same form `ConfiningRoot::new` produces, so containment comparisons stay consistent. `describe()` prints the `dunce`-free display form as is.
@@ -171,7 +171,7 @@ The gap is closed in Y4/Y5 with no scope beyond these files:
 | Bead | Behaviour | Test |
 |---|---|---|
 | Y1 | layer order and override by name; `false` disables; drop-ins sorted; home `.sc` is not the project; project discovery walks up | unit tests with a `tempfile` tree and an injected `Environment` |
-| Y1 | relative path resolves against the declaring `.sc` parent; `~`; symlink canonicalized; missing or non-folder path → `Skipped`; env-relative path → workspace root | same; the symlink test is `cfg(unix)`, with a `cfg(windows)` junction-free variant using a nested dir |
+| Y1 | relative path resolves against the declaring `.sc` parent; `~`; symlink canonicalized; missing or non-folder path → `Skipped`; relative env-var path → Skipped with warning | same; the symlink test is `cfg(unix)`, with a `cfg(windows)` junction-free variant using a nested dir |
 | Y1 | an unparseable file, an unknown key or a bad env var each warn and skip only that layer or key; `load` never panics or errors | same |
 | Y1 | D5 precedence: env var > file > default for each of the four keys; an unusable value warns | same |
 | Y2 | old request JSON without `allowed_roots` still parses; a template under an allowed root renders; output outside `working_directory` is still refused | `tests/contract.rs` additions with the existing fake runner |
