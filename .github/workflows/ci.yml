@@ -33,6 +33,11 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  SCCACHE_GHA_ENABLED: "true"
+  RUSTC_WRAPPER: sccache
+  CARGO_INCREMENTAL: "0"
+
 jobs:
   fmt:
     name: Format check
@@ -54,6 +59,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@master
@@ -82,12 +90,19 @@ jobs:
       - name: Run clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
 
+      - name: Show sccache stats
+        if: always()
+        run: sccache --show-stats
+
   manifest-validation:
     name: manifest-validation (ubuntu)
     needs: [clippy]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -184,6 +199,10 @@ jobs:
             --manifest release/publish-artifacts.toml \
             --workspace-toml Cargo.toml
 
+      - name: Show sccache stats
+        if: always()
+        run: sccache --show-stats
+
   test:
     needs: [clippy, manifest-validation]
     strategy:
@@ -193,6 +212,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
       - name: Set up Python for cross-platform test helpers
         uses: actions/setup-python@v7
@@ -256,6 +278,9 @@ jobs:
         run: python3 scripts/test_real_bd.py
         env:
           BD_EXECUTABLE: ${{ steps.beads.outputs.bd-path }}
+          # The script isolates HOME/USERPROFILE; sccache then cannot find its
+          # config dir on Windows and panics. These builds skip the cache.
+          RUSTC_WRAPPER: ""
 
       - name: Install just
         uses: taiki-e/install-action@just
@@ -271,11 +296,18 @@ jobs:
           path: reports/latest/sc-lint/
           if-no-files-found: warn
 
+      - name: Show sccache stats
+        if: always()
+        run: sccache --show-stats
+
   linux-arm64-release-validation:
     needs: [clippy, manifest-validation]
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@master
@@ -299,6 +331,9 @@ jobs:
         run: python3 scripts/test_real_bd.py
         env:
           BD_EXECUTABLE: ${{ steps.beads.outputs.bd-path }}
+          # The script isolates HOME/USERPROFILE; sccache then cannot find its
+          # config dir on Windows and panics. These builds skip the cache.
+          RUSTC_WRAPPER: ""
 
       - name: Build and smoke-test native ARM64 CLI archive target
         shell: bash
@@ -331,6 +366,10 @@ jobs:
           python -m pip install --force-reinstall "${wheel}"
           (cd bindings/python && python -m pytest tests/test_smoke.py)
 
+      - name: Show sccache stats
+        if: always()
+        run: sccache --show-stats
+
   python-wheels:
     needs: [test]
     strategy:
@@ -341,6 +380,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -381,6 +423,10 @@ jobs:
         working-directory: bindings/python
         run: python -m pytest tests/test_smoke.py
 
+      - name: Show sccache stats
+        if: always()
+        run: sccache --show-stats
+
   sc-sha-python-wheels:
     name: sc-sha-python wheel (${{ matrix.os }})
     needs: [test]
@@ -392,6 +438,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -425,6 +474,10 @@ jobs:
         working-directory: bindings/sc-sha-python
         run: python -m pytest -q tests
 
+      - name: Show sccache stats
+        if: always()
+        run: sccache --show-stats
+
   sc-composer-beads-python-wheels:
     name: sc-composer-beads Python wheel (${{ matrix.os }})
     needs: [test]
@@ -436,6 +489,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -488,12 +544,19 @@ jobs:
         env:
           BD_EXECUTABLE: ${{ steps.beads.outputs.bd-path }}
 
+      - name: Show sccache stats
+        if: always()
+        run: sccache --show-stats
+
   sc-sha-go-generated:
     name: Generate shared sc-sha Go bindings
     needs: [test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.94.1
@@ -522,3 +585,7 @@ jobs:
         run: cd .github/scripts && python3 -m unittest test_install_uniffi_bindgen_go -v
       - name: Verify generated bindings
         run: git diff --exit-code -- bindings/sc-sha-go/go
+
+      - name: Show sccache stats
+        if: always()
+        run: sccache --show-stats

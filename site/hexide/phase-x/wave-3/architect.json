@@ -1,0 +1,54 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "phase-x fix round: comp-n20q (b7338522), comp-xj6j (59ebbf28), revert of comp-vysp (1f4caff7), comp-hiu0.1 (f592eb71)"
+  ],
+  "frozen_head": "f592eb71fa7802bb4d2d7c66befc5ebc5c8763ae",
+  "crates": [
+    {
+      "crate": "sc-composer",
+      "lines": 12056,
+      "limit": 1000
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 11977,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-hiu0.wave_end-quality_wave_review.1",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/diagnostics/schema.rs:67",
+      "summary": "WarnConfigUnknownFrontmatterKey absent from error-code registry",
+      "net_line_delta": 1,
+      "outcome": "duplicate"
+    },
+    {
+      "id": "comp-hiu0.wave_end-quality_wave_review.2",
+      "severity": "minor",
+      "location": ".github/scripts/tests/test_setup_sc_lint_managed.py",
+      "summary": "sccache YAML-text assertions deleted in trim",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    }
+  ],
+  "net_line_delta": 1,
+  "triage": [
+    {
+      "finding": "comp-hiu0.wave_end-quality_wave_review.1",
+      "call": "duplicate",
+      "reason": "Fixed by PR #1156 (registry row e0ced0e8; FR-1a c7f5162c, 8d1dcd0f). Warning confirmed by the owner as requested work."
+    },
+    {
+      "finding": "comp-hiu0.wave_end-quality_wave_review.2",
+      "call": "declined",
+      "reason": "Remedy is verification, not code: #1151 acceptance already requires per-job sccache --show-stats; check non-zero requests on the phase PR CI run."
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "summary": "Phase is net +660 lines vs develop (685+/25-), against an owner goal of simpler code. Cleanup round fell short of estimates: sccache trim landed -70 as estimated, but the raise_exception classifier landed -3 against ~-45 estimated, and the earlier B-1 dedup netted 0 against -8. The architect also made two avoidable errors this phase: planning an unrequested parser change for #1152 in wave 1, then overcorrecting in the aggressive round (proposing to cancel requests and to replace a real consumer regression corpus). The owner-requested unknown-key warning (+164) and the o4 corpus (+287) are the bulk of growth and are both justified. Remaining growth beyond the requests: raise_exception tests and the typed marker; no further cuts proposed without a simplify pass outside touched modules."
+}

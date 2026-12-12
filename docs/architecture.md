@@ -1858,6 +1858,7 @@ Canonical failures must map to stable error families and stable codes.
 | Stdin read attempted twice | `RenderError` | `ERR_RENDER_STDIN_DOUBLE_READ` |
 | Output write failure | `RenderError` | `ERR_RENDER_WRITE` |
 | Template syntax or engine evaluation error (ADR-0026 D2; implemented on the Phase V candidate at `f3d523e0`, integration pending) | `RenderError` | `ERR_RENDER_TEMPLATE` |
+| Template called `raise_exception(msg)` (message verbatim, calling file and line) | `RenderError` | `ERR_RENDER_RAISED` |
 | JSON Lines append rendered a non-object value | `RenderError` | `ERR_RENDER_APPEND_NOT_OBJECT` |
 | JSON Lines append target has no final newline | `RenderError` | `ERR_RENDER_APPEND_NO_FINAL_NEWLINE` |
 | Frontmatter rewrite refused on read-only target | `ConfigError` | `ERR_CONFIG_READONLY` |

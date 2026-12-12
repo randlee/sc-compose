@@ -40,7 +40,8 @@ class TargetTests(unittest.TestCase):
     def test_installation_outcome_and_source_are_retained_as_escaped_panel_data(self):
         with tempfile.TemporaryDirectory() as tmp:
             reports = Path(tmp)
-            (reports / 'index.html').write_text('<html><body>\n    <ul>\n    </ul>\n</body></html>')
+            (reports / 'integration').mkdir()
+            (reports / 'integration' / 'index.html').write_text('<html><body>\n    <ul class="list">\n    </ul>\n</body></html>')
             source = '/tmp/bd <release> & "fork"'
             with patch.object(suite, 'REPORTS', reports), patch.object(suite, 'RUN_DATE', datetime.date(2001, 1, 2)):
                 suite.write_report('stock', 'stockhash', 'dolt', [], profile='fuzz', mode='embedded', target='atmbench', installation={'installed': True, 'source': source})
@@ -53,7 +54,8 @@ class TargetTests(unittest.TestCase):
     def test_legacy_key_migration_prefers_explicit_panel_and_local_rerun_replaces_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             reports = Path(tmp)
-            (reports / 'index.html').write_text('<html><body>\n    <ul>\n    </ul>\n</body></html>')
+            (reports / 'integration').mkdir()
+            (reports / 'integration' / 'index.html').write_text('<html><body>\n    <ul class="list">\n    </ul>\n</body></html>')
             old_key = f'{suite.platform.system()}-{suite.platform.machine()}|bd test|server'
             with patch.object(suite, 'REPORTS', reports), patch.object(suite, 'RUN_DATE', datetime.date(2001, 1, 2)):
                 report = reports / '20010102-repour-fuzz.xhtml'
@@ -128,7 +130,8 @@ class TargetTests(unittest.TestCase):
         installation = {'installed': False, 'source': 'controlled fixture bd'}
         with tempfile.TemporaryDirectory() as tmp:
             reports = Path(tmp)
-            (reports / 'index.html').write_text('<html><body>\n    <ul>\n    </ul>\n</body></html>')
+            (reports / 'integration').mkdir()
+            (reports / 'integration' / 'index.html').write_text('<html><body>\n    <ul class="list">\n    </ul>\n</body></html>')
             with patch.object(suite, 'REPORTS', reports), patch.object(suite, 'RUN_DATE', datetime.date(2001, 1, 2)), patch.dict(os.environ, {'SC_COMPOSE_TEST_INSTALLATION': 'malformed JSON', 'PATH': ''}):
                 suite.write_report('stock 1.3.4', 'stockhash', 'dolt', [('embedded', 'PASS', '')], profile='fuzz', mode='embedded', target='atmbench', installation=installation)
                 report = suite.write_report('fork 1.3.4', 'forkhash', 'dolt', [('server', 'PASS', '')], profile='fuzz', mode='server', target='atmbench', installation=installation)
@@ -142,6 +145,10 @@ class TargetTests(unittest.TestCase):
             self.assertIn('forkhash', text)
             self.assertIn('localhash', text)
             self.assertIn(suite.INSTALL_MEANING, text)
+            listing = (reports / 'integration' / 'index.html').read_text()
+            self.assertEqual(listing.count('<li>'), 1)
+            self.assertIn('<li><a href="../20010102-repour-fuzz.xhtml">20010102-repour-fuzz</a><span class="note">local repour fuzz</span></li>', listing)
+            self.assertFalse((reports / 'index.html').exists())
 
 
 if __name__ == '__main__':

@@ -107,6 +107,11 @@ after the campaign unless a failure artifact is being preserved.
     with `xmllint --noout` before the session is reported complete. Review-only
     examples belong under `docs/examples/fuzz-run-report/`, not
     `site/reports/`.
+    List the report with one line at the top of `site/reports/fuzz/index.html`
+    (link `../<stem>.html`, text `YYYYMMDD-N`, a note of at most eight words);
+    never edit `site/reports/index.html` and never put hashes, paths or
+    versions in the list. See `html-report/fuzz-run-agent-contract.md`,
+    Report index.
 
 ## Release-corpus gate (O.5)
 

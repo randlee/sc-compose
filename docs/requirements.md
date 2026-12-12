@@ -142,6 +142,12 @@ Schema rules:
   `required_variables`, `variables`, `defaults`, `input_defaults`,
   `metadata`, and `json_escape_mode`. When scanning stacked frontmatter, a later block containing an
   unrecognized top-level key is treated as template body content.
+- An unrecognized top-level key in the first frontmatter block is dropped
+  and reported as a warning diagnostic naming the key (CLI `validate`,
+  `render --json` diagnostics, and the Python `parse_template_document()`;
+  text-mode `render` handles it like any other warning); custom data
+  belongs under `metadata`. The warning never changes the exit code or
+  rendered output, including under `--strict`.
 - If a frontmatter block exists and a field is omitted, it defaults to:
   - `required_variables: []`
   - `defaults: {}`
@@ -624,6 +630,13 @@ Command behavior:
     `ERR_RENDER_TEMPLATE`, never `ERR_RENDER_WRITE`, in text and JSON output
     (ADR-0026 D2; implemented on the Phase V candidate at `f3d523e0`; integration
     and phase acceptance remain pending),
+  - provides the template function `raise_exception(msg)`, which fails the
+    render with `msg` preserved verbatim as the diagnostic message, located at
+    the file and line of the call (including inside an `@<path>` include), and
+    reported as `ERR_RENDER_RAISED`, distinct from `ERR_RENDER_TEMPLATE` and
+    `ERR_RENDER_WRITE`, with exit code 2; strict validation treats
+    `raise_exception` as a known global, and `validate --check-render` reports
+    the same diagnostic,
   - must honor validation and strictness policy,
   - accepts optional guidance and user prompt blocks,
   - with `--append <path>`, renders and validates first, requires the output

@@ -106,3 +106,14 @@ suffix inside that directory, for example:
 
 Review mocks remain under `docs/examples/fuzz-run-report/` and are not session
 output.
+
+## Report index
+
+`site/reports/index.html` is a fixed routing page (fuzz, integration, Hexide,
+Repowise). Never edit it from a report run. After writing a fuzz report, add
+exactly one line at the top of the list in `site/reports/fuzz/index.html`:
+
+`<li><a href="../YYYYMMDD-N-fuzz-report.html">YYYYMMDD-N</a><span class="note">SUMMARY</span></li>`
+
+SUMMARY is at most eight words, or empty. No hashes, paths, bd versions,
+revisions or "not recorded" text: that detail belongs inside the report.

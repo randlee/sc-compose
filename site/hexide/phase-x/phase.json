@@ -1,0 +1,306 @@
+{
+ "phase": "x",
+ "pr": null,
+ "base": "e314bea2793cf054ca1dc9225b9fe046720c9f0f",
+ "final": "ccb53e35dfdc89c2f48bc78ac9ae1e7bbd140744",
+ "start": "2026-12-11 02:37 UTC",
+ "end": "2026-12-11 15:14 UTC",
+ "wall_h": 12.6,
+ "headline": {
+  "prod_base": 35229,
+  "prod_final": 35293,
+  "prod_delta": 64,
+  "dev_hours": 0.8,
+  "findings": 0,
+  "fixed": 0,
+  "fix_beads": 7
+ },
+ "deliverables": [],
+ "agents": [
+  {
+   "agent": "comps",
+   "dev_h": 0.5
+  },
+  {
+   "agent": "comp",
+   "dev_h": 0.2
+  },
+  {
+   "agent": "compl",
+   "dev_h": 0.1
+  }
+ ],
+ "waves": [],
+ "points": [
+  "base",
+  "w1",
+  "w3",
+  "final"
+ ],
+ "crates": [
+  {
+   "crate": "python",
+   "limit": "",
+   "sizes": [
+    2778,
+    2778,
+    2778,
+    2778
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose",
+   "limit": "",
+   "sizes": [
+    11977,
+    11977,
+    11977,
+    11977
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-composer",
+   "limit": "",
+   "sizes": [
+    12012,
+    12056,
+    12076,
+    12076
+   ],
+   "delta": 64
+  },
+  {
+   "crate": "sc-composer-beads",
+   "limit": "",
+   "sizes": [
+    6688,
+    6688,
+    6688,
+    6688
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "limit": "",
+   "sizes": [
+    866,
+    866,
+    866,
+    866
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha",
+   "limit": "",
+   "sizes": [
+    340,
+    340,
+    340,
+    340
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "limit": "",
+   "sizes": [
+    256,
+    256,
+    256,
+    256
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "limit": "",
+   "sizes": [
+    312,
+    312,
+    312,
+    312
+   ],
+   "delta": 0
+  }
+ ],
+ "totals": [
+  35229,
+  35273,
+  35293,
+  35293
+ ],
+ "growth": [
+  {
+   "crate": "sc-compose",
+   "delta": 0,
+   "top_growth": "comp-vysp: gh_1152: read-only frontmatter array in validate (+75)",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer",
+   "delta": 64,
+   "top_growth": "comp-obel: raise_exception template function (+87), comp-hiu0.1: frontmatter: warn on unknown first-block top-l (+72), comp-a6ci: renderer.rs: one helper for RaisedException mapp (+3)",
+   "top_title": ""
+  }
+ ],
+ "reviewers": [],
+ "repeats": [],
+ "verify": {},
+ "caused": [],
+ "gantt": {
+  "width": 1040,
+  "height": 184,
+  "rows": [
+   {
+    "agent": "arch-comp",
+    "y": 20
+   },
+   {
+    "agent": "comp",
+    "y": 44
+   },
+   {
+    "agent": "compl",
+    "y": 68
+   },
+   {
+    "agent": "comps",
+    "y": 92
+   },
+   {
+    "agent": "quality-mgr",
+    "y": 116
+   },
+   {
+    "agent": "team-lead",
+    "y": 140
+   }
+  ],
+  "ticks": [
+   {
+    "x": 167.3,
+    "label": "11 03h"
+   },
+   {
+    "x": 381.3,
+    "label": "11 06h"
+   },
+   {
+    "x": 595.3,
+    "label": "11 09h"
+   },
+   {
+    "x": 809.3,
+    "label": "11 12h"
+   },
+   {
+    "x": 1023.4,
+    "label": "11 15h"
+   }
+  ],
+  "bars": [
+   {
+    "x": 219.6,
+    "w": 2,
+    "y": 142,
+    "stage": "review",
+    "label": "comp-hiu0.wave_end-hexide_wave_review_1 (review, 0.0 h)"
+   },
+   {
+    "x": 225.7,
+    "w": 814.3,
+    "y": 22,
+    "stage": "triage",
+    "label": "comp-hiu0.wave_end-hexide_wave_triage (triage, 11.4 h)"
+   },
+   {
+    "x": 219.8,
+    "w": 4.8,
+    "y": 118,
+    "stage": "qa",
+    "label": "comp-hiu0.wave_end-quality_wave_review (qa, 0.1 h)"
+   },
+   {
+    "x": 212.9,
+    "w": 6.0,
+    "y": 94,
+    "stage": "fix",
+    "label": "comp-hiu0.1 (fix, 0.1 h)"
+   },
+   {
+    "x": 199.3,
+    "w": 6.3,
+    "y": 46,
+    "stage": "fix",
+    "label": "comp-n20q (fix, 0.1 h)"
+   },
+   {
+    "x": 199.3,
+    "w": 6.2,
+    "y": 70,
+    "stage": "fix",
+    "label": "comp-xj6j (fix, 0.1 h)"
+   },
+   {
+    "x": 165.6,
+    "w": 5.4,
+    "y": 46,
+    "stage": "fix",
+    "label": "comp-a6ci (fix, 0.1 h)"
+   },
+   {
+    "x": 154.6,
+    "w": 3.2,
+    "y": 142,
+    "stage": "review",
+    "label": "comp-fbjh.wave_end-hexide_wave_review_1 (review, 0.0 h)"
+   },
+   {
+    "x": 163.3,
+    "w": 401.0,
+    "y": 22,
+    "stage": "triage",
+    "label": "comp-fbjh.wave_end-hexide_wave_triage (triage, 5.6 h)"
+   },
+   {
+    "x": 154.5,
+    "w": 8.6,
+    "y": 118,
+    "stage": "qa",
+    "label": "comp-fbjh.wave_end-quality_wave_review (qa, 0.1 h)"
+   },
+   {
+    "x": 148.3,
+    "w": 2.1,
+    "y": 46,
+    "stage": "fix",
+    "label": "comp-lild (fix, 0.0 h)"
+   },
+   {
+    "x": 140.0,
+    "w": 4.7,
+    "y": 94,
+    "stage": "fix",
+    "label": "comp-luhw (fix, 0.1 h)"
+   },
+   {
+    "x": 151.8,
+    "w": 2,
+    "y": 70,
+    "stage": "fix",
+    "label": "comp-vo9x (fix, 0.0 h)"
+   },
+   {
+    "x": 174.8,
+    "w": 24.2,
+    "y": 94,
+    "stage": "dev",
+    "label": "comp-vysp (dev, 0.3 h)"
+   }
+  ]
+ }
+}

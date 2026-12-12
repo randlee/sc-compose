@@ -6,13 +6,17 @@ use serde_json::{Value, json};
 use crate::support::*;
 
 const TEMPLATES: &[&str] = &[
-    ".claude/assets/sc-rust/quality-mgr/templates/rust-best-practices-assignment.json.j2",
-    ".claude/assets/sc-rust/quality-mgr/templates/rust-qa-assignment.json.j2",
-    ".claude/assets/sc-rust/quality-mgr/templates/rust-service-hardening-assignment.json.j2",
-    ".claude/skills/codex-orchestration/arch-qa-assignment.json.j2",
-    ".claude/skills/codex-orchestration/flaky-test-qa-assignment.json.j2",
-    ".claude/skills/codex-orchestration/req-qa-assignment.json.j2",
+    "rust-best-practices-assignment.json.j2",
+    "rust-qa-assignment.json.j2",
+    "rust-service-hardening-assignment.json.j2",
+    "arch-qa-assignment.json.j2",
+    "flaky-test-qa-assignment.json.j2",
+    "req-qa-assignment.json.j2",
 ];
+
+fn template_root() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/o4_templates")
+}
 
 fn hostile_context() -> Value {
     let hostile = "quote \" slash \\\u{000a}line ☃\u{0001}";
@@ -54,7 +58,7 @@ fn render_template(path: &str, vars: &Path) -> Value {
             "--mode",
             "file",
             "--root",
-            repo_root().to_str().unwrap(),
+            template_root().to_str().unwrap(),
             "--file",
             path,
             "--var-file",
@@ -125,7 +129,7 @@ fn six_known_templates_validate_with_lint_in_auto_mode() {
                 "--mode",
                 "file",
                 "--root",
-                repo_root().to_str().unwrap(),
+                template_root().to_str().unwrap(),
                 "--file",
                 path,
                 "--var-file",
@@ -210,7 +214,7 @@ fn template_contract_lint_passes_for_a_clean_o4_corpus() {
     for path in TEMPLATES {
         let destination = root.join(path);
         fs::create_dir_all(destination.parent().unwrap()).unwrap();
-        fs::copy(repo_root().join(path), destination).unwrap();
+        fs::copy(template_root().join(path), destination).unwrap();
     }
     let target = root.join(".sc/sc-lint/targets/template-contracts.toml");
     fs::create_dir_all(target.parent().unwrap()).unwrap();

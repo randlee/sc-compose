@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sc-compose — Fuzz reports</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #020617; --surface: #0f172a; --border: #1e293b; --text: #e2e8f0;
+      --muted: #94a3b8; --accent: #22d3ee; --secondary: #34d399;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    .site-header { position: sticky; top: 0; z-index: 50; background: rgba(2, 6, 23, 0.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+    .site-header .container { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .site-title { font-family: var(--mono); font-weight: 700; font-size: 18px; color: var(--accent); }
+    .site-nav { display: flex; gap: 24px; align-items: center; }
+    .site-nav a { color: var(--muted); font-size: 14px; transition: color .15s; }
+    .site-nav a:hover { color: var(--text); }
+    .site-nav a.primary { color: var(--text); font-weight: 500; }
+    .section { padding: 64px 0 24px; }
+    .section-label { font-family: var(--mono); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+    h1 { font-family: var(--mono); font-size: 32px; font-weight: 700; margin: 8px 0 10px; }
+    h2 { font-family: var(--mono); font-size: 20px; font-weight: 700; margin: 40px 0 14px; }
+    .lede { color: var(--muted); max-width: 640px; }
+    .list { list-style: none; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; }
+    .list li { padding: 14px 20px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .list li + li { border-top: 1px solid var(--border); }
+    .list a { font-family: var(--mono); font-size: 14px; }
+    .list .note { color: var(--muted); font-size: 14px; }
+    .site-footer { border-top: 1px solid var(--border); padding: 40px 0; margin-top: 64px; }
+    .site-footer .container { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 13px; color: var(--muted); flex-wrap: wrap; gap: 12px; }
+    .site-footer a { color: var(--muted); }
+    .site-footer a:hover { color: var(--text); }
+    .site-footer .links { display: flex; gap: 18px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin-top: 32px; }
+    .card { display: block; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 22px; transition: border-color .15s; }
+    .card:hover { border-color: var(--accent); }
+    .card h3 { font-family: var(--mono); font-size: 16px; color: var(--accent); margin-bottom: 8px; }
+    .card p { color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a href="../../" class="site-title">sc-compose</a>
+      <nav class="site-nav">
+        <a href="../../#use-cases">Use cases</a>
+        <a href="../../#install">Install</a>
+        <a href="../../reports/">Reports</a>
+        <a href="../../hexide/">Hexide</a>
+        <a href="https://github.com/randlee/sc-compose" class="primary">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+  <main class="container section">
+    <div class="section-label">Reports</div>
+    <h1>Fuzz reports</h1>
+    <p class="lede">Adversarial fuzzing campaigns, newest first.</p>
+    <ul class="list">
+      <li><a href="../20261115-1-fuzz-report.html">20261115-1</a><span class="note">adversarial repour campaign (partial)</span></li>
+      <li><a href="../20261007-3-fuzz-report.html">20261007-3</a><span class="note">run5 rerun plus run4 (FAIL)</span></li>
+      <li><a href="../20261007-2-fuzz-report.html">20261007-2</a><span class="note">superseded by 20261007-3</span></li>
+      <li><a href="../20261007-1-fuzz-report.html">20261007-1</a><span class="note"></span></li>
+      <li><a href="../20260817-2-fuzz-report.html">20260817-2</a><span class="note"></span></li>
+      <li><a href="../20260817-1-fuzz-report.html">20260817-1</a><span class="note"></span></li>
+      <li><a href="../20260813-1-fuzz-report.html">20260813-1</a><span class="note"></span></li>
+      <li><a href="../20260811-3-fuzz-report.html">20260811-3</a><span class="note"></span></li>
+      <li><a href="../20260811-2-fuzz-report.html">20260811-2</a><span class="note"></span></li>
+      <li><a href="../20260811-1-fuzz-report.html">20260811-1</a><span class="note"></span></li>
+      <li><a href="../20260803-1-fuzz-report.html">20260803-1</a><span class="note"></span></li>
+      <li><a href="../20260801-1-fuzz-report.html">20260801-1</a><span class="note"></span></li>
+      <li><a href="../20260729-3-fuzz-report.html">20260729-3</a><span class="note"></span></li>
+      <li><a href="../20260729-2-fuzz-report.html">20260729-2</a><span class="note"></span></li>
+      <li><a href="../20260729-1-fuzz-report.html">20260729-1</a><span class="note"></span></li>
+    </ul>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <span>sc-compose · MIT licensed · randlee</span>
+      <span class="links">
+        <a href="https://crates.io/crates/sc-compose">crates.io</a>
+        <a href="https://pypi.org/project/sc-compose/">PyPI</a>
+        <a href="https://github.com/randlee/sc-compose">GitHub</a>
+        <a href="https://github.com/randlee/sc-compose/blob/develop/CHANGELOG.md">Changelog</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>
