@@ -485,6 +485,12 @@ Referenced-but-unbound tokens are a separate axis from undeclared tokens:
   (`ERR_RESOLVE_ESCAPE`, `ERR_INCLUDE_ESCAPE`) lists every effective root with
   its source and any skipped entry. With no configuration, behaviour is
   unchanged.
+- The same configuration may set `templates_dir`, `data_dir`, `log_root` and
+  `bd_executable` (ADR-0027 D5). `SC_COMPOSE_TEMPLATE_DIR`,
+  `SC_COMPOSE_DATA_DIR`, `SC_LOG_ROOT` and an explicit request
+  `bd_executable` still take precedence. An unusable value is ignored with a
+  warning and the built-in default applies. Render policy is never read from
+  configuration files.
 - Template rendering must not execute arbitrary host code.
 
 ### FR-5: Prompt Resolution Conventions

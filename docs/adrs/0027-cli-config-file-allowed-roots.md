@@ -25,6 +25,7 @@ day, accepted by the owner ("accept all").
 | Only where reads are blocked | "This is only necessary for paths that were blocked due to access rights." |
 | Drop-in files | "drop-in makes installation easier. i like it." |
 | Remaining recommendations | "accept all" |
+| Optional overrides: two folders, log root, bd executable | "b" (all four) |
 
 ## Context
 
@@ -117,15 +118,35 @@ Project files may add any folder, inside or outside the repository.
 Configuration only affects reads that confinement checks; nothing else
 changes.
 
-### D5. Scope
+### D5. Optional overrides
 
-Only `allowed_roots`. No CLI flag, no `config` subcommand, no Python
+The same files and layers may also set four optional top-level keys. Each
+replaces today's built-in default; the existing environment variable or flag
+still wins over every file:
+
+| Key | Overrides | Environment / flag that still wins |
+|---|---|---|
+| `templates_dir` | global templates folder | `SC_COMPOSE_TEMPLATE_DIR` |
+| `data_dir` | bundled data (examples) folder | `SC_COMPOSE_DATA_DIR` |
+| `log_root` | observability log folder | `SC_LOG_ROOT` |
+| `bd_executable` | `bd` used by `bead` commands | the request's `bd_executable` |
+
+Paths resolve like `allowed_roots` entries. A value that is not a usable path
+is ignored with a warning naming the key and its source, and the built-in
+default applies (D4). `templates_dir` and `data_dir` also feed the defaults
+layer of `allowed_roots`.
+
+### D6. Scope
+
+Only `allowed_roots` and the D5 keys. Render policy (`--strict`,
+`--unknown-var-mode`, JSON escape mode) is never configurable from files:
+output must not depend on the machine. No CLI flag, no `config` subcommand, no Python
 "effective roots" query, no system-wide layer, no change to sc-config. Writes
 (`--output`, `--append`) stay unconfined. `sc-sha` and its adapters are
 unaffected. `bead` request outputs keep their `working_directory`
 confinement (ADR-0021).
 
-### D6. Rust floor 1.98.1
+### D7. Rust floor 1.98.1
 
 The workspace moves to Rust 1.98.1 (PR #1168) before the dependency is added.
 
@@ -138,6 +159,7 @@ The workspace moves to Rust 1.98.1 (PR #1168) before the dependency is added.
 - Python wheels read `~/.sc` implicitly; with no files present this is a no-op.
 - A cloned repository's committed `.sc/sc-compose.toml` widens what is read on
   that machine; accepted (D3), and D4 shows the source of every root.
+- The template-store and log-root path logic move into `sc-compose-config`.
 - `toml` 0.9 (from sc-config) and 0.8 (workspace) are both built until the
   workspace moves to 0.9.
 - atm-bd and hexide-bd must write their drop-ins from their install command;
