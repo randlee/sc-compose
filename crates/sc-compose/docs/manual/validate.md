@@ -52,6 +52,11 @@ profile resolution problems can produce `ERR_RESOLVE_NOT_FOUND` or
 `ERR_RESOLVE_AMBIGUOUS`; invalid modes and malformed pass groups use
 `ERR_CONFIG_MODE` or `ERR_CONFIG_PARSE`.
 
+An unrecognized top-level key in the first frontmatter block (for example a
+bare `audience:`) is dropped and reported as `WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY`
+naming the key. Put custom data under `metadata:` instead. The warning never
+changes the exit code or rendered output, including under `--strict`.
+
 In text mode, diagnostics are printed one per line. In JSON mode, inspect the
 diagnostic code and source location rather than parsing display text.
 

@@ -71,6 +71,14 @@ variables:
 $ sc-compose examples evidence-report --var-file examples/evidence-report.sample-vars.json --output evidence-report.xhtml
 ```
 
+The bundled `release-checklist` pack stops with `ERR_RENDER_RAISED` (exit `2`)
+when `channel` is not `stable` or `beta`, and keeps its custom frontmatter data
+under `metadata:`:
+
+```console
+$ sc-compose examples release-checklist --var version=1.10.0 --var channel=nightly
+```
+
 Templates ending in `.html.j2`, `.htm.j2`, `.xml.j2`, or `.xhtml.j2` use
 markup auto-escaping.
 
