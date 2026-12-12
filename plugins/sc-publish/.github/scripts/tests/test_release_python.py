@@ -62,7 +62,7 @@ def test_workflow_reuses_maturin_zig_and_declares_all_build_dependencies():
     assert '--compatibility "manylinux_${WHEEL_MANYLINUX}" --zig' in declared["run"]
     assert '--target "$WHEEL_TARGET"' in declared["run"]
     assert declared["env"]["MACOSX_DEPLOYMENT_TARGET"] == "${{ matrix.deployment_target }}"
-    assert 'maturin[zig]==1.9.4' in (root / "actions/setup-python-release-build/action.yml").read_text()
+    assert 'maturin[zig]==1.14.1' in (root / "actions/setup-python-release-build/action.yml").read_text()
     assert "has_release_binaries" in release["jobs"]["build"]["if"]
     github_release = release["jobs"]["release"]
     assert {"build-python-wheels", "build-python-sdists", "build-npm"} <= set(github_release["needs"])

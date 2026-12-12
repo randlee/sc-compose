@@ -7,9 +7,8 @@ version = "1.9.0"
 authors = ["Randlee"]
 edition = "2024"
 license = "MIT"
-# Rust 1.94.1 is the effective workspace floor because the CLI observability
-# integration depends on sc-observability 1.5.0.
-rust-version = "1.94.1"
+# Rust 1.98.1 is the workspace floor, chosen for planned sc-config integration.
+rust-version = "1.98.1"
 repository = "https://github.com/randlee/sc-compose"
 homepage = "https://randlee.github.io/sc-compose"
 

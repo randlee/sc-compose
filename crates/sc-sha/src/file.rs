@@ -100,9 +100,9 @@ impl TemplateSha256 {
         }
 
         let mut bytes = [0; 32];
-        for (index, pair) in value.as_bytes().chunks_exact(2).enumerate() {
-            let high = hex_nibble(pair[0]).ok_or(ShaError::InvalidDigestHex)?;
-            let low = hex_nibble(pair[1]).ok_or(ShaError::InvalidDigestHex)?;
+        for (index, [high, low]) in value.as_bytes().as_chunks::<2>().0.iter().enumerate() {
+            let high = hex_nibble(*high).ok_or(ShaError::InvalidDigestHex)?;
+            let low = hex_nibble(*low).ok_or(ShaError::InvalidDigestHex)?;
             bytes[index] = (high << 4) | low;
         }
         Ok(Self(bytes))

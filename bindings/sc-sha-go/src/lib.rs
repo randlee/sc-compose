@@ -16,7 +16,19 @@ use sc_sha::{
 // reference for dependency analysis.
 use uniffi as _;
 
-include!("sc_sha_go.uniffi.rs");
+#[allow(
+    clippy::large_const_arrays,
+    reason = "UniFFI 0.31.2 generates large const arrays in its scaffolding"
+)]
+mod scaffolding {
+    use super::{
+        CanonicalSource, CompositionHash, ResolvedIncludeEdge, ResolvedTemplateManifest,
+        ResolvedTemplateNode, ScShaError, TemplateHash, calculate_composition_hash, calculate_hash,
+    };
+    include!("sc_sha_go.uniffi.rs");
+}
+
+pub use scaffolding::UniFfiTag;
 
 /// Tagged canonical source identity accepted by the generated Go package.
 #[derive(Debug)]
