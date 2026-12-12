@@ -469,6 +469,28 @@ Referenced-but-unbound tokens are a separate axis from undeclared tokens:
   path the caller names. Beads request outputs keep their own confinement
   under `working_directory` (ADR-0021; ADR-0026 D5).
 - Callers may optionally provide additional allowed roots.
+- Every deliverable that confines reads (the CLI, the `sc-compose` and
+  `sc-composer-beads` Python wheels, later adapters) adds the allowed roots
+  configured through `sc-compose-config` (ADR-0027): `[allowed_roots]` named
+  entries in TOML, layered lowest first as sc-compose's own templates and
+  examples folders, drop-ins `~/.sc/sc-compose.d/*.toml`,
+  `~/.sc/sc-compose.toml` (+ `.local`), `<project>/.sc/sc-compose.toml`
+  (+ `.local`), and `SC_COMPOSE__ALLOWED_ROOTS__<NAME>` variables. `<project>`
+  is the nearest folder at or above the workspace root holding `.sc/`. Entries
+  combine by name; a later layer overrides by name or disables with `false`.
+  Relative paths resolve against the declaring `.sc` folder's parent; project
+  files may add folders outside the repository. An unparseable file, an
+  unknown key, or a missing root is skipped with a warning and never changes
+  an unrelated command's exit code or output. A refused read
+  (`ERR_RESOLVE_ESCAPE`, `ERR_INCLUDE_ESCAPE`) lists every effective root with
+  its source and any skipped entry. With no configuration, behaviour is
+  unchanged.
+- The same configuration may set `templates_dir`, `data_dir`, `log_root` and
+  `bd_executable` (ADR-0027 D5). `SC_COMPOSE_TEMPLATE_DIR`,
+  `SC_COMPOSE_DATA_DIR`, `SC_LOG_ROOT` and an explicit request
+  `bd_executable` still take precedence. An unusable value is ignored with a
+  warning and the built-in default applies. Render policy is never read from
+  configuration files.
 - Template rendering must not execute arbitrary host code.
 
 ### FR-5: Prompt Resolution Conventions
