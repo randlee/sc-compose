@@ -1,5 +1,5 @@
 from os import PathLike
-from typing import Any, Mapping
+from typing import Any
 
 BEADS_SCHEMA_V1: str
 BEADS_GRAPH_DIRTY: str
@@ -94,17 +94,17 @@ class BeadComposeRequest:
         working_directory: str | PathLike[str],
         template: str | PathLike[str],
         rendered_formula: str | PathLike[str],
-        compose_variables: Mapping[str, Any],
+        compose_variables: dict[str, Any],
         *,
         operation: str = "render",
         formula_name: str | None = None,
-        bead_variables: Mapping[str, str] | None = None,
+        bead_variables: dict[str, str] | None = None,
         bd_executable: str | PathLike[str] | None = None,
         allowed_roots: list[str | PathLike[str]] | None = None,
         pour_authorization: str | None = None,
         parent: str | None = None,
         ref: str | None = None,
-        relations: list[Mapping[str, str]] | None = None,
+        relations: list[dict[str, str]] | None = None,
         schema: str = BEADS_SCHEMA_V1,
     ) -> None: ...
 
@@ -113,9 +113,9 @@ class BeadComposeRequest:
     working_directory: str
     template: str
     rendered_formula: str
-    compose_variables: Mapping[str, Any]
+    compose_variables: dict[str, Any]
     formula_name: str | None
-    bead_variables: Mapping[str, str]
+    bead_variables: dict[str, str]
     bd_executable: str | None
     pour_authorization: str | None
     parent: str | None
