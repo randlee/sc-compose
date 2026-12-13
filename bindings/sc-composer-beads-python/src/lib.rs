@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
-use pyo3::types::{PyDict, PyList, PyTuple, PyType};
+use pyo3::types::{PyDict, PyInt, PyList, PyTuple, PyType};
 #[cfg(test)]
 use sc_composer_beads::execute_bead_request;
 use sc_composer_beads::{
@@ -190,21 +190,41 @@ fn rust_error_details(error_kind: &RustBeadComposeError) -> Option<BTreeMap<Stri
     ]))
 }
 
-fn validate_json_keys(py: Python<'_>, value: &Bound<'_, PyAny>, field: &str) -> PyResult<()> {
+fn validate_json_input(
+    py: Python<'_>,
+    value: &Bound<'_, PyAny>,
+    field: &str,
+    depth: usize,
+) -> PyResult<()> {
+    if depth > 128 {
+        return Err(request_error(
+            py,
+            format!("{field} exceeds maximum nesting depth of 128"),
+        ));
+    }
+    if value.is_instance_of::<PyInt>()
+        && value.extract::<i64>().is_err()
+        && value.extract::<u64>().is_err()
+    {
+        return Err(request_error(
+            py,
+            format!("{field} integer values must fit in signed or unsigned 64-bit range"),
+        ));
+    }
     if let Ok(dict) = value.cast::<PyDict>() {
         for (key, item) in dict.iter() {
             key.extract::<String>().map_err(|_error| {
                 request_error(py, format!("{field} object keys must be strings"))
             })?;
-            validate_json_keys(py, &item, field)?;
+            validate_json_input(py, &item, field, depth + 1)?;
         }
     } else if let Ok(items) = value.cast::<PyList>() {
         for item in items.iter() {
-            validate_json_keys(py, &item, field)?;
+            validate_json_input(py, &item, field, depth + 1)?;
         }
     } else if let Ok(items) = value.cast::<PyTuple>() {
         for item in items.iter() {
-            validate_json_keys(py, &item, field)?;
+            validate_json_input(py, &item, field, depth + 1)?;
         }
     }
     Ok(())
@@ -221,7 +241,7 @@ fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>, field: &str) -> PyResult
         .map_err(|error| request_error(py, error.to_string()))?
         .extract::<String>()
         .map_err(|error| request_error(py, error.to_string()))?;
-    validate_json_keys(py, value, field)?;
+    validate_json_input(py, value, field, 0)?;
     serde_json::from_str(&serialized).map_err(|error| request_error(py, error.to_string()))
 }
 

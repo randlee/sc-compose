@@ -65,3 +65,48 @@ def test_relations_non_string_keys_name_the_correct_field(tmp_path):
     with pytest.raises(beads.BeadComposeError) as raised:
         beads.BeadComposeRequest(tmp_path, "template", "output", {}, relations=[{1: "bad"}])
     assert raised.value.message == "relations object keys must be strings"
+
+
+@pytest.mark.parametrize("field", ["compose_variables", "relations"])
+def test_fuzz_shape_r1_001_native_depth_bound_with_raised_python_limit(tmp_path, field):
+    script = """
+import sys
+import threading
+import sc_composer_beads as beads
+sys.setrecursionlimit(20000)
+threading.stack_size(2 * 1024 * 1024)
+results = []
+def run():
+    value = []
+    for _ in range(5000):
+        value = [value]
+    options = {'compose_variables': {}, 'relations': None}
+    options[sys.argv[2]] = {'v': value}
+    try:
+        beads.BeadComposeRequest(sys.argv[1], 'template', 'output', **options)
+    except beads.BeadComposeError as error:
+        results.append((error.code, error.stage, error.message))
+thread = threading.Thread(target=run)
+thread.start()
+thread.join()
+assert results == [('BEADS_REQUEST_DESERIALIZATION_FAILED', 'request',
+                    sys.argv[2] + ' exceeds maximum nesting depth of 128')], results
+"""
+    result = subprocess.run([sys.executable, "-c", script, str(tmp_path), field], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("value", [2**64, -(2**63) - 1, 10**30])
+def test_fuzz_shape_r1_002_rejects_integers_outside_64_bits(tmp_path, value):
+    with pytest.raises(beads.BeadComposeError) as raised:
+        beads.BeadComposeRequest(tmp_path, "template", "output", {"v": value})
+    assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
+    assert raised.value.stage == "request"
+    assert raised.value.message == "compose_variables integer values must fit in signed or unsigned 64-bit range"
+
+
+def test_64_bit_integer_boundaries_are_preserved(tmp_path):
+    values = {"minimum": -(2**63), "maximum": 2**64 - 1}
+    request = beads.BeadComposeRequest(tmp_path, "template", "output", values)
+    assert request.compose_variables == values
+    assert all(isinstance(value, int) for value in request.compose_variables.values())
