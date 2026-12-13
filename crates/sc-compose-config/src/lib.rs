@@ -184,8 +184,6 @@ fn setting(
             .and_then(|value| {
                 if !value.is_empty() && !value.contains(['/', '\\']) && value != "~" {
                     Ok(PathBuf::from(value))
-                } else if value.is_empty() {
-                    Err("empty path".to_owned())
                 } else {
                     let path = paths::resolve(value, source, env)?;
                     let path = path.canonicalize().map_err(|error| error.to_string())?;

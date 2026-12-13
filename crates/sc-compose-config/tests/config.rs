@@ -453,6 +453,25 @@ fn non_unicode_default_paths_do_not_panic() {
 }
 
 #[test]
+fn empty_bd_executable_is_skipped_with_source_warning() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project/.sc", "bin"]);
+    write(root, "project/.sc/sc-compose.toml", "bd_executable = ''\n");
+    let settings = load(&root.join("project"), &env(root));
+    assert_eq!(settings.bd_executable, None);
+    assert!(
+        settings.warnings.iter().any(|warning| {
+            warning.contains("sc-compose.toml")
+                && warning.contains("bd_executable")
+                && warning.contains("empty path")
+        }),
+        "{:?}",
+        settings.warnings
+    );
+}
+
+#[test]
 fn environment_bd_key_does_not_override_file_only_setting() {
     let temp = TempDir::new().unwrap();
     let root = temp.path();
