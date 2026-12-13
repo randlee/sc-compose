@@ -28,7 +28,44 @@ pub(crate) struct ReportCatalog {
 
 impl ReportCatalog {
     pub(crate) fn load(repo_root: &Path) -> Result<Self, CatalogError> {
-        load_report_catalog(repo_root)
+        let catalog_path = repo_root.join(REPORT_CATALOG_RELATIVE_PATH);
+        let contents =
+            std::fs::read_to_string(&catalog_path).map_err(|source| CatalogError::Read {
+                path: catalog_path.clone(),
+                source,
+            })?;
+        let document =
+            toml::from_str::<Value>(&contents).map_err(|source| CatalogError::Parse {
+                path: catalog_path.clone(),
+                source: Box::new(source),
+            })?;
+
+        let report_entries = document
+            .get("report")
+            .and_then(Value::as_array)
+            .ok_or_else(|| {
+                CatalogError::Invalid(format!(
+                    "{REPORT_CATALOG_RELATIVE_PATH} must define one or more [[report]] entries"
+                ))
+            })?;
+
+        let mut seen_ids = BTreeSet::new();
+        let mut reports = Vec::with_capacity(report_entries.len());
+        for (index, entry) in report_entries.iter().enumerate() {
+            let report = ReportDefinition::from_value(entry, index)?;
+            if !seen_ids.insert(report.id.clone()) {
+                return Err(CatalogError::Invalid(format!(
+                    "duplicate report id '{}' in {}",
+                    report.id, REPORT_CATALOG_RELATIVE_PATH
+                )));
+            }
+            reports.push(report);
+        }
+
+        Ok(Self {
+            catalog_path,
+            reports,
+        })
     }
 }
 
@@ -55,52 +92,6 @@ pub(crate) enum CatalogError {
         source: Box<toml::de::Error>,
     },
     Invalid(String),
-}
-
-pub(crate) fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogError> {
-    load_report_catalog_from_path(repo_root, Path::new(REPORT_CATALOG_RELATIVE_PATH))
-}
-
-pub(crate) fn load_report_catalog_from_path(
-    repo_root: &Path,
-    catalog_path: &Path,
-) -> Result<ReportCatalog, CatalogError> {
-    let catalog_path = resolve_catalog_path(repo_root, catalog_path);
-    let contents = std::fs::read_to_string(&catalog_path).map_err(|source| CatalogError::Read {
-        path: catalog_path.clone(),
-        source,
-    })?;
-    let document = toml::from_str::<Value>(&contents).map_err(|source| CatalogError::Parse {
-        path: catalog_path.clone(),
-        source: Box::new(source),
-    })?;
-
-    let report_entries = document
-        .get("report")
-        .and_then(Value::as_array)
-        .ok_or_else(|| {
-            CatalogError::Invalid(format!(
-                "{REPORT_CATALOG_RELATIVE_PATH} must define one or more [[report]] entries"
-            ))
-        })?;
-
-    let mut seen_ids = BTreeSet::new();
-    let mut reports = Vec::with_capacity(report_entries.len());
-    for (index, entry) in report_entries.iter().enumerate() {
-        let report = ReportDefinition::from_value(entry, index)?;
-        if !seen_ids.insert(report.id.clone()) {
-            return Err(CatalogError::Invalid(format!(
-                "duplicate report id '{}' in {}",
-                report.id, REPORT_CATALOG_RELATIVE_PATH
-            )));
-        }
-        reports.push(report);
-    }
-
-    Ok(ReportCatalog {
-        catalog_path,
-        reports,
-    })
 }
 
 impl ReportDefinition {
@@ -211,12 +202,4 @@ fn normalized_relative_path(
             "report '{report_id}' field '{field}' must be a normalized relative path"
         ))
     })
-}
-
-fn resolve_catalog_path(repo_root: &Path, catalog_path: &Path) -> PathBuf {
-    if catalog_path.is_absolute() {
-        catalog_path.to_path_buf()
-    } else {
-        repo_root.join(catalog_path)
-    }
 }
