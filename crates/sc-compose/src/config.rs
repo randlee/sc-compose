@@ -49,7 +49,7 @@ pub(crate) fn confined_policy(mut policy: ComposePolicy, roots: &EffectiveRoots)
         roots
             .paths()
             .into_iter()
-            .filter_map(|path| sc_composer::ConfiningRoot::new(path).ok()),
+            .map(sc_composer::ConfiningRoot::from_path_buf),
     );
     policy
 }
