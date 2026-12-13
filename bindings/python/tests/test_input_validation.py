@@ -11,7 +11,12 @@ import sc_compose
 @pytest.mark.parametrize("setup", ["value = []; value.append(value)", "value = {}; value['self'] = value", "value = 0\nfor _ in range(2000): value = [value]"])
 def test_recursive_inputs_return_typed_errors_in_a_child(setup):
     script = "import sc_compose\n" + setup + "\ntry:\n    sc_compose.validate_input_value(value)\nexcept sc_compose.ScValidationError:\n    pass\nelse:\n    raise AssertionError('recursive input was accepted')\n"
-    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    try:
+        result = subprocess.run(
+            [sys.executable, "-c", script], capture_output=True, text=True, timeout=30
+        )
+    except subprocess.TimeoutExpired as error:
+        pytest.fail(f"recursive input child timed out; stdout={error.stdout!r}, stderr={error.stderr!r}")
     assert result.returncode == 0, result.stderr
 
 
