@@ -7,13 +7,13 @@ Records: ADR-0027 (D1–D7) and FR-4 (`docs/requirements.md:460`). Rust floor 1.
 | Module | Contract change | Edge |
 |---|---|---|
 | `sc-compose-config` (new, leaf) | New crate: `load`, `Environment`, `Settings`, `EffectiveRoots`, `AllowedRoot`, `Skipped`; owns the template-store, data-dir and log-root defaults | depends on `sc-config` (toml), `serde`, `serde_json`, `thiserror` only |
-| `sc-composer` | none | — |
+| `sc-composer` | one additive const, `DiagnosticCode::ALL: &[DiagnosticCode]` (Y3), with a unit test using an exhaustive match so a new variant missing from `ALL` fails the test | — |
 | `sc-composer-beads` | `BeadComposeRequest.allowed_roots: Vec<PathBuf>` (`#[serde(default)]`); template reads are checked against working_directory **or** an allowed root; roots go into `ComposePolicy.allowed_roots` | none new |
 | `sc-compose` (CLI) | Every confined command uses config roots; `bead` fills `allowed_roots` and the `bd_executable` default; store, data and log defaults come from `sc-compose-config` | → config, beads |
 | `bindings/python` (`sc-compose` wheel) | Request and `expand_includes` policies gain the config roots; config warnings go through `warnings.warn` | → config |
 | `bindings/sc-composer-beads-python` | The request constructor fills `allowed_roots` and the `bd_executable` default; warnings go through `warnings.warn` | → config, beads |
 
-No public Rust API of `sc-composer` changes. The only public additions are:
+The only public Rust addition to `sc-composer` is `DiagnosticCode::ALL`. The enum has no other way to list its variants, and the Python `ErrorCode` fix (Y3) needs one. A list kept in the binding would be a second hand-copied list, which is the defect being fixed. The public additions are:
 - the new crate's API;
 - the beads request field (ADR D1);
 - the missing error-code constants in the Python `ErrorCode` class (§6, Y3). These fix a defect.
