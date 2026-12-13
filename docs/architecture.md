@@ -1434,7 +1434,7 @@ family. Library function names below are targets the library beads define.
 | PT-008 | render `--pass` / `--all` | `sc-composer::renderer` | `sc_compose` | existing `render_all` | `sc_composer::render_all` |
 | PT-009 | resolve | `sc-composer::resolver` | `sc_compose` | existing `resolve_profile`, `resolve_template_path` | `sc_composer::resolve_profile` |
 | PT-010 | validate (`--check-render`, `--lint`) | `sc-composer::validate` | `sc_compose` | existing `validate(request)` | `sc_composer::validate` |
-| PT-031 | lint `[<template>...]` (FR-8b) | `sc-composer` analyzer (Z1.3); repo sweep stays where it is | `sc_compose` | existing `validate(request)` for named templates; sweep CLI-only (FR-31 exception) | existing |
+| PT-031 | lint `[<template>...]` (FR-8b) | `sc-composer` analyzer (Z1.3); repo sweep stays where it is | `sc_compose` | to add `lint_templates(templates: Sequence[str \| PathLike] = (), *, root: str \| PathLike = ".") -> LintReport` | existing analyzer / `lint_repository_templates` (moved to the library with Z1.3) |
 | PT-011 | RETIRED (Rand ruling 2026-12-13): lint `--target template-contracts` | `sc-compose-reports::template_contracts` | `sc_compose` | to add `lint_template_contracts(root: str \| PathLike, *, templates: Sequence[str] = ()) -> LintReport` | `sc_compose_reports::lint_template_contracts` |
 | PT-012 | RETIRED (Rand ruling 2026-12-13): lint (sc-lint runner) | `sc-compose-reports::sc_lint` | `sc_compose` | to add `run_sc_lint(root: str \| PathLike, *, target: str \| None = None, config: str \| PathLike \| None = None) -> LintReport` | `sc_compose_reports::run_sc_lint` |
 | PT-013 | verify (`--against`, `--builtin-var`) | `sc-composer::verify` | `sc_compose` | existing `verify(...)` | `sc_composer::verify` |

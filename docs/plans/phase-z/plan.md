@@ -40,7 +40,7 @@ Resolves every conflict found in the records scan:
 Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after its library bead. Net production lines: CLI ~−6,100 (incl. Z1.19 sc-lint removal −735), libraries ~+5,000, wheel ~+615 (Z1.9a–e); duplicates removed: 5.
 
 | Z1.9a–e | python | Wheel parity split per library (composer, beads, packs, reports, config); signatures and PT ids in architecture.md 'CLI feature ownership'; each depends only on its library bead | +155/+30/+145/+220/+65 |
-| Z1.20 | sc-compose | `sc-compose lint [template...]` routes to the existing template lint (named → `validate --lint` analyzer; none → existing repo sweep). No new logic, no new wheel function (named-template parity via `validate`, PT-010/031; sweep CLI-only). After Z1.19 and Z1.3 | CLI ±~20 |
+| Z1.20 | sc-compose, python | `sc-compose lint [template...]` routes to the existing template lint (named → `validate --lint` analyzer; none → existing repo sweep); wheel `sc_compose.lint_templates` mirrors it (PT-031). No new lint logic. After Z1.19, Z1.3, Z1.9a | CLI ±~20, py +~30 |
 | Z1.19 | sc-compose | Remove the sc-lint runner and every sc-lint reference except sc-lint-attributes (Rand 15:07, 15:09); inventory in sc-lint-removal.md; release note in CHANGELOG | CLI −735; tests/fixtures ≈ −5,000 |
 
 Wave 1 rule (ANC-009, ANC-002): behaviour-preserving moves and removals; contract tests unchanged. Defects found go to Z3.3.

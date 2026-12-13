@@ -1047,9 +1047,9 @@ Schema rules:
   never green passes. `validate --lint` stays (shipped; same library call).
 - The sc-lint runner form (`lint --target`, descriptors) is removed (Rand
   2026-12-13: "We don't add sc-lint to product.").
-- Wheel: named-template lint is reachable through the existing
-  `sc_compose.validate` (PT-010). The repository sweep is CLI-only (FR-31
-  exception), because adding a wheel function would expand scope.
+- Wheel: `sc_compose.lint_templates(templates=(), *, root=".")` mirrors the
+  CLI and calls the same existing code (FR-31, PT-031; Rand accepted
+  2026-12-13).
 
 `init --json`
 
@@ -2034,7 +2034,7 @@ remain required where the platform-delivery contract calls for them.
 
 Every CLI command and option is reachable from the `sc_compose` or
 `sc_composer_beads` wheel through the same library call; a wheel may expose
-more. CLI-only: `help`, `reference`, `observability-health`, the `lint` repository sweep (FR-8b).
+more. CLI-only: `help`, `reference`, `observability-health`.
 
 ### Phase HTML-Report Functional Requirements (FR-12 through FR-15)
 
