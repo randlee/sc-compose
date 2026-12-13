@@ -631,33 +631,36 @@ fn render_append_serializes_sixteen_concurrent_processes() {
     let root = temp_root("append-concurrent");
     write_file(&root.join("record.json.j2"), "{\"id\": {{ id }}}");
     let destination = root.join("records.jsonl");
-    let mut children = Vec::new();
-    for id in 0..16 {
-        children.push(
-            isolated_sc_compose()
-                .args([
-                    "render",
-                    "--mode",
-                    "file",
-                    "--root",
-                    root.to_str().unwrap(),
-                    "--file",
-                    "record.json.j2",
-                    "--var",
-                    &format!("id={id}"),
-                    "--append",
-                    destination.to_str().unwrap(),
-                ])
-                .spawn()
-                .unwrap(),
-        );
-    }
-    for (index, mut child) in children.into_iter().enumerate() {
-        assert!(
-            child.wait().unwrap().success(),
-            "append process {index} failed"
-        );
-    }
+    std::thread::scope(|scope| {
+        let children: Vec<_> = (0..16)
+            .map(|id| {
+                let root = &root;
+                let destination = &destination;
+                scope.spawn(move || {
+                    bounded_command::run_command(isolated_sc_compose().args([
+                        "render",
+                        "--mode",
+                        "file",
+                        "--root",
+                        root.to_str().unwrap(),
+                        "--file",
+                        "record.json.j2",
+                        "--var",
+                        &format!("id={id}"),
+                        "--append",
+                        destination.to_str().unwrap(),
+                    ]))
+                })
+            })
+            .collect();
+        for (index, child) in children.into_iter().enumerate() {
+            let output = child.join().unwrap();
+            assert!(
+                output.status.success(),
+                "append process {index} failed: {output:?}"
+            );
+        }
+    });
     let records: Vec<Value> = fs::read_to_string(destination)
         .unwrap()
         .lines()

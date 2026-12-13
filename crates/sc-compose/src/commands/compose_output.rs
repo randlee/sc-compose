@@ -147,6 +147,15 @@ fn append_json_record(
     template_path: &Path,
     rendered: &str,
 ) -> Result<usize, CommandError> {
+    append_json_record_with_lock(path, template_path, rendered, std::fs::File::lock)
+}
+
+pub(crate) fn append_json_record_with_lock(
+    path: &Path,
+    template_path: &Path,
+    rendered: &str,
+    lock: impl FnOnce(&std::fs::File) -> std::io::Result<()>,
+) -> Result<usize, CommandError> {
     let line = render_json_record(template_path, rendered)?;
     let mut file = std::fs::OpenOptions::new()
         .read(true)
@@ -159,7 +168,7 @@ fn append_json_record(
                 anyhow!(error).context(format!("failed to open {}", path.display())),
             )
         })?;
-    file.lock().map_err(|error| {
+    lock(&file).map_err(|error| {
         CommandError::render_write(anyhow!(error).context("failed to lock append target"))
     })?;
     let original_len = file
@@ -370,10 +379,53 @@ fn strip_j2_suffix(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod append_failure_tests {
-    use super::{append_failure, render_would_change};
+    use super::{append_failure, append_json_record_with_lock, render_would_change};
     use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
     use std::io::{Error, ErrorKind};
     use std::path::Path;
+
+    #[test]
+    fn append_waits_for_a_contended_lock_before_writing() {
+        let dir = std::env::temp_dir().join(format!("sc-compose-lock-{}", ulid::Ulid::generate()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("out.jsonl");
+        std::fs::write(&path, "{\"old\":true}\n").unwrap();
+        let (locked_tx, locked_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
+        let owner_path = path.clone();
+        let owner = std::thread::spawn(move || {
+            let file = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(owner_path)
+                .unwrap();
+            file.lock().unwrap();
+            locked_tx.send(()).unwrap();
+            release_rx.recv().unwrap();
+        });
+        locked_rx.recv().unwrap();
+        let count = append_json_record_with_lock(
+            &path,
+            Path::new("template.json.j2"),
+            "{\"id\":1}",
+            |file| {
+                assert!(matches!(
+                    file.try_lock(),
+                    Err(std::fs::TryLockError::WouldBlock)
+                ));
+                release_tx.send(()).unwrap();
+                file.lock()
+            },
+        )
+        .unwrap();
+        owner.join().unwrap();
+        assert_eq!(count, b"{\"id\":1}\n".len());
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "{\"old\":true}\n{\"id\":1}\n"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn failed_rollback_names_the_target_and_hints_inspect_path() {
