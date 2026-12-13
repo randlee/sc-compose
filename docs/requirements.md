@@ -32,13 +32,23 @@ discovery conventions, and diagnostics drift across callers.
 
 ## 3. Product Scope
 
-The product has two deliverables:
+The product layers are:
 
-- Library crate: `sc-composer`
-- CLI binary crate: `sc-compose`
+- Core library: `sc-composer`
+- Domain library: `sc-composer-beads`
+- Config: `sc-compose-config`
+- Pure computation: `sc-sha`
+- Adapters: `sc-compose` (CLI), `bindings/*`
 
-The library is the semantic source of truth. The CLI is a thin interface over
-the library.
+The libraries are the semantic source of truth. The CLI and bindings are thin
+interfaces over them.
+
+**Thin:** `crates/sc-compose` contains only argument parsing, library calls,
+output formatting and exit mapping.
+
+**Contract:** diagnostic codes, exit status, `--json` field names, types and
+presence, and behavior a record states. Message wording is not contract.
+Rendered output is the one exception: FR-24.2.
 
 ### 3.1a Phase P Go module distribution
 
@@ -74,8 +84,6 @@ runtime.
 ### 3.2 Boundary Rules
 
 - `sc-composer` must remain runtime-agnostic.
-- `sc-composer` must not depend on mailbox formats, daemon lifecycle behavior,
-  team coordination state, or runtime-specific home-directory conventions.
 - `sc-compose` must be usable as a standalone tool without any external
   orchestration runtime.
 - If an external system needs integration-specific behavior, that adaptation
@@ -2013,6 +2021,12 @@ or load assumptions. Identified flaky tests are redesigned deterministically.
 Every Windows-target cross-build/check uses the cargo xwin command prefix,
 with the required x64 or ARM64 target explicit. Native Windows runtime tests
 remain required where the platform-delivery contract calls for them.
+
+### FR-31: CLI-Wheel Parity
+
+Every CLI command and option is reachable from the `sc_compose` or
+`sc_composer_beads` wheel through the same library call; a wheel may expose
+more. CLI-only: `help`, `reference`, `observability-health`.
 
 ### Phase HTML-Report Functional Requirements (FR-12 through FR-15)
 

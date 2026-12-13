@@ -20,7 +20,8 @@ would leave every consumer with a different `just lint` contract.
   captured independently. The upstream JSON envelope and exit status are
   preserved in the result and raw artifact.
 - sc-compose owns report materialization; sc-lint owns analyzers, diagnostics,
-  and the JSON protocol. One generic HTML path renders command, status,
+  and the JSON protocol. (Note: the runner moves to library crate
+  `sc-compose-reports`, phase Z.) One generic HTML path renders command, status,
   diagnostics, findings, stderr, and a raw payload link.
 - The upstream configuration/capability classes remain in the raw envelope.
   Descriptor reads, descriptor parsing, unavailable executables, and artifact

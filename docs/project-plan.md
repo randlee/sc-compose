@@ -4,10 +4,8 @@
 
 This repo is in release execution.
 
-The goal is production-ready release of:
-
-- `sc-composer`
-- `sc-compose`
+The goal is production-ready release of the product layers listed in
+[requirements §3](requirements.md#3-product-scope).
 
 This document is the authoritative release plan. It replaces the earlier
 implementation-history view with one sprint sequence that contains all work

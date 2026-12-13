@@ -8,7 +8,7 @@ they disagree with this file, the record wins and the gap is a finding.
 - Libraries own behavior; the CLI and bindings are thin adapters
   (`docs/requirements.md` §3; ADR-0007, ADR-0015, ADR-0024).
 - The Python wheel does everything the CLI does, plus more (owner,
-  2026-12-13; ADR-0009). Logic only the CLI can reach is a layering defect.
+  2026-12-13; FR-31). Logic only the CLI can reach is a layering defect.
 - Independent of ATM (`CLAUDE.md`, Boundary Rules 1–14).
 
 ## Layers
@@ -17,7 +17,7 @@ they disagree with this file, the record wins and the gap is a finding.
 |---|---|
 | Core library | `sc-composer` |
 | Domain library | `sc-composer-beads` (ADR-0021, ADR-0024) |
-| Config | `sc-compose-config` (ADR-0027) |
+| Config | `sc-compose-config` (planned, ADR-0027; phase Z) |
 | Pure computation | `sc-sha` (ADR-0018) |
 | Adapters | `sc-compose` (CLI), `bindings/*` |
 

@@ -54,7 +54,7 @@ The goals are:
                   +-----------+-------------------+
 ```
 
-ATM-specific integration attaches above the two-crate boundary. `sc-composer`
+ATM-specific integration attaches above the workspace boundary. `sc-composer`
 never imports ATM types, defines its observer hooks locally, and receives
 concrete logging behavior through trait injection rather than a direct
 dependency on `sc-observability`.
@@ -77,35 +77,26 @@ dependency on `sc-observability`.
 
 ### 3.2 `sc-compose`
 
-`sc-compose` is the CLI binary crate. It owns:
+`sc-compose` is the CLI binary crate. It owns only:
 
 - argument parsing,
 - command dispatch,
 - output formatting,
-- exit codes,
-- file-writing UX,
+- exit-code mapping,
 - CLI-facing observability wiring,
-- bundled example-pack discovery,
-- user template-pack discovery and storage,
-- pack metadata parsing,
-- templates add workflows,
-- bundled CLI feature manuals (`help_topics` module: one ordered
-  `(topic_name, content)` registry, each entry's content embedded from a
-  single `crates/sc-compose/docs/manual/<topic>.md` file via `include_str!`;
-  no per-topic Rust modules or hand-written string constants; manual sources
-  live inside the crate directory, not under top-level `docs/`, because
-  `cargo package`'s isolated verify build cannot see files outside the
-  package root).
-- exclusive ownership of the `help_topics` module and ordered manual-topic
-  registry; `sc-composer` and `bindings/python` do not define, import, or
-  mutate manual-topic metadata.
-- `render --append` (FR-7, FR-7b, FR-8a): validated, compacted JSON Lines
-  append under an exclusive `std::fs::File::lock`. All file I/O stays in the
-  CLI; `sc-composer` only contributes the two additive `DiagnosticCode`
-  variants `ErrRenderAppendNotObject` and `ErrRenderAppendNoFinalNewline`.
-- the `bead preview-attach` / `bead attach` subcommands, which, like the other
-  `bead` subcommands, read one request file and print the
-  `sc-composer-beads` receipt.
+- bundled CLI feature manuals and the `reference` command (`help_topics`
+  module: one ordered `(topic_name, content)` registry, each entry's content
+  embedded from a single `crates/sc-compose/docs/manual/<topic>.md` file via
+  `include_str!`; no per-topic Rust modules or hand-written string constants;
+  manual sources live inside the crate directory, not under top-level
+  `docs/`, because `cargo package`'s isolated verify build cannot see files
+  outside the package root). `sc-composer` and `bindings/python` do not
+  define, import, or mutate manual-topic metadata.
+
+Every other feature (pack discovery, storage and metadata, `templates add`,
+`--var-file`, `render --append` I/O validation, `template-init`, reports, the
+sc-lint runner, template-contracts lint) is owned by the library named in
+[CLI feature ownership](#cli-feature-ownership).
 
 ### 3.3 `bindings/python`
 
@@ -117,13 +108,8 @@ dependency on `sc-observability`.
 - Python wheel smoke tests,
 - Python-facing request/result shims over `sc-composer`.
 
-It must remain an adapter layer only. It does not own:
-
-- CLI argument parsing,
-- observability or logger wiring,
-- report runtime helpers,
-- ATM-specific integration,
-- any semantic reimplementation of composition or validation behavior.
+It must remain an adapter layer only; it does not reimplement composition or
+validation behavior.
 
 ### 3.4 `sc-sha`
 
@@ -231,45 +217,11 @@ descendant-tree cleanup guarantee.
 `bindings/sc-composer-beads-python` is a thin Maturin/PyO3 adapter over
 `sc-composer-beads`. It owns only Python conversion, packaging, and the
 versioned request/receipt presentation surface. It must not reimplement Beads
-formula validation or process execution, and must not depend on `sc-compose`,
-`sc-composer`, a Beads source/database library, ATM/runtime code, or another
-adapter.
+formula validation or process execution.
 
 ### 3.8 Dependency Direction
 
-Required dependency direction:
-
-- `sc-compose` -> `sc-composer`
-- `sc-compose` -> `sc-composer-beads`
-- `sc-compose` -> `sc-observability`
-- `sc-composer` -> `sc-sha`
-- `sc-composer-beads` -> `sc-composer`
-- `bindings/python` -> `sc-composer`
-- `bindings/sc-composer-beads-python` -> `sc-composer-beads`
-- `bindings/sc-sha-python` -> `sc-sha`
-- `bindings/sc-sha-go` -> `sc-sha`
-- `sc-observability` -> `sc-observability-types`
-
-Required observability split:
-
-- `sc-observability` is the concrete logging integration target for the CLI.
-- `sc-composer` keeps its observer interfaces local.
-
-Forbidden dependency direction:
-
-- `sc-composer` -> `sc-compose`
-- `sc-composer-beads` -> `sc-compose`
-- `sc-composer-beads` -> foreign-language adapters
-- `sc-composer-beads` -> Beads source/database libraries
-- `sc-composer-beads` -> orchestration-specific runtime crates
-- `sc-composer` -> `bindings/python`
-- `sc-composer` -> `sc-observability`
-- `bindings/python` -> `sc-compose`
-- `bindings/python` -> `sc-observability`
-- `bindings/python` -> orchestration-specific runtime crates
-- `sc-composer` -> orchestration-specific runtime crates
-- `sc-composer` -> mailbox helpers, daemon helpers, team-state helpers, or
-  runtime-specific home-resolution helpers
+See CLAUDE.md Boundary Rules and boundaries/*/*.toml.
 
 ### 3.9 ATM Integration Model
 
@@ -729,7 +681,7 @@ Template-init contract:
 
 - `template-init` consumes an input file plus one or more pass-scoped variable
   maps from the CLI wrapper.
-- Replacement planning is CLI-owned in `sc-compose` and sorts all pass-scoped
+- Replacement planning sorts all pass-scoped
   literal values globally longest-first, with higher pass numbers breaking ties,
   so specific strings are reserved before substrings anywhere in the file.
 - Generated headers are emitted in outer-to-inner order and include `pass: N`
@@ -737,8 +689,8 @@ Template-init contract:
 - If the resulting template is effectively single-pass, the emitted header is
   normalized back to the shipped `1.2.x` single-header shape:
   `required_variables`, `defaults: {}`, `metadata: {}`, and no `pass: 1`.
-- `template-init` remains CLI-owned in `sc-compose`; `sc-composer` owns only
-  the reusable workspace/helper types needed to support the conversion.
+- `template-init` is owned by the library named in
+  [CLI feature ownership](#cli-feature-ownership).
 
 `InitResult`
 
@@ -1033,7 +985,7 @@ Command mapping:
 - `validate` -> `validate`
 - `bead` -> `execute_bead_request`
 - `frontmatter-init` -> `frontmatter_init`
-- `template-init` -> CLI-owned `template_init_file` rewrite path
+- `template-init` -> see [CLI feature ownership](#cli-feature-ownership)
 - `init` -> `init_workspace`
 - `verify` -> `verify`
 - `extract` -> `extract`
@@ -1443,6 +1395,42 @@ branch has been proven safe.
 root, unreadable template, or include failure is reported as a configuration
 failure rather than a green pass.
 
+## CLI feature ownership
+
+Each CLI feature is owned by one library module and reachable from the wheel
+through the same call (FR-31). Module names are targets; `sc-composer::packs`
+may become crate `sc-compose-packs` (pending owner decision).
+
+| CLI command / flag | Owning crate::module | Wheel function | Parity test |
+| --- | --- | --- | --- |
+| render (basic) | `sc-composer::composer` | `compose`, `compose_file` | Z1.9 |
+| render `--variable-delimiters` | `sc-composer::renderer` | `discover_tokens_with_brace_count`, `render_all` | Z1.9 |
+| render `--output` / `--dry-run` | `sc-composer::composer` | to add (Z1.9) | Z1.9 |
+| render `--append` | `sc-composer::composer` | to add (Z1.9) | Z1.9 |
+| render `--guidance` / `--prompt` | `sc-composer::composer` | to add (Z1.9) | Z1.9 |
+| render `--var` / `--env-prefix` | `sc-composer::composer` | to add (Z1.9) | Z1.9 |
+| render `--var-file` | `sc-composer::var_file` | to add (Z1.9) | Z1.9 |
+| render `--pass` / `--all` | `sc-composer::renderer` | `render_all` | Z1.9 |
+| resolve | `sc-composer::resolver` | `resolve_profile`, `resolve_template_path` | Z1.9 |
+| validate (`--check-render`, `--lint`) | `sc-composer::validate` | `validate` | Z1.9 |
+| lint `--target template-contracts` | `sc-compose-reports::template_contracts` | to add (Z1.9) | Z1.9 |
+| lint (sc-lint runner) | `sc-compose-reports::sc_lint` | to add (Z1.9) | Z1.9 |
+| verify (`--against`, `--builtin-var`) | `sc-composer::verify` | `verify` | Z1.9 |
+| extract | `sc-composer::extract` | `extract_variables` | Z1.9 |
+| template-init | `sc-composer::template_init` | to add (Z1.9) | Z1.9 |
+| frontmatter-init | `sc-composer::frontmatter_init` | `frontmatter_init` | Z1.9 |
+| init | `sc-composer::init_workspace` | `init_workspace` | Z1.9 |
+| examples | `sc-composer::packs` | to add (Z1.9) | Z1.9 |
+| templates (list, add) | `sc-composer::packs` | to add (Z1.9) | Z1.9 |
+| reports (init, smoke, index, verify) | `sc-compose-reports::reports` | to add (Z1.9) | Z1.9 |
+| report-render-many | `sc-compose-reports::reports` | to add (Z1.9) | Z1.9 |
+| report-catalog | `sc-compose-reports::catalog` | to add (Z1.9) | Z1.9 |
+| bead render / validate / preview-pour / pour / preview-attach / attach | `sc-composer-beads` | `sc_composer_beads.render`, `validate`, `preview_pour`, `pour`, `preview_attach`, `attach` | Z1.9 |
+| bead repour | `sc-composer-beads` | `sc_composer_beads.repour`, `preview_repour` | Z1.9 |
+| bead pour `<formula>` direct form | `sc-composer-beads` | to add (Z1.9) | Z1.9 |
+| help / reference | `sc-compose` (CLI-only) | CLI-only | none |
+| observability-health | `sc-compose` (CLI-only) | CLI-only | none |
+
 ## 14. Output Path Policy (FR-7)
 
 File-writing behavior should be centralized rather than duplicated per command.
@@ -1456,7 +1444,7 @@ Policy requirements:
 
 ## 15. Template Pack Architecture (FR-1d, FR-2, FR-7)
 
-Template packs are CLI-owned assets. They do not change the core
+Template packs are owned per [CLI feature ownership](#cli-feature-ownership). They do not change the core
 `sc-composer` composition semantics.
 
 Root resolution:
@@ -1582,9 +1570,9 @@ is now active runtime behavior rather than a planning-only note.
 
 Sprint B1 partial implementation scope:
 
-- `sc-compose` owns the report catalog loader and validator for
-  `reports/catalog/reports.toml`
-- `sc-compose` owns the initial `reports` CLI surface:
+- the report catalog loader and validator for `reports/catalog/reports.toml`
+  and the initial `reports` CLI surface are owned by the library named in
+  [CLI feature ownership](#cli-feature-ownership):
   - `reports init`
   - `reports smoke`
   - `reports index`
@@ -1828,11 +1816,7 @@ Follow-on boundary note:
 The library should expose typed errors with stable categories. Validation
 results should remain structured and not collapse into string-only errors.
 
-Target CLI exit semantics:
-
-- `0` success
-- `2` validation or render failure
-- `3` usage, configuration, or contract error
+Exit codes: FR-7b.
 
 ### 18.1 Failure Mode Matrix
 
@@ -2072,8 +2056,8 @@ Message rules:
 
 - `message` is a short human-readable summary of the event outcome.
 - Structured fields, not `message`, carry schema-relevant details.
-- `message` wording must remain stable enough for operator-facing logs and test
-  assertions.
+- `message` is human-readable and not contract; tests assert codes and
+  structured fields, never `message` text.
 
 The CLI also emits command lifecycle events with stable `target`, `action`,
 and `message` fields for:

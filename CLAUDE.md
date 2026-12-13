@@ -76,7 +76,7 @@ This repo is intentionally independent from ATM. Do not introduce
     plus approved PyO3/maturin/serde dependencies. It must not depend on `sc-compose`,
     `sc-composer`, a Beads source/database library, ATM/runtime code, or
     another adapter.
-14. `sc-compose-config` is the configuration adapter (allowed roots). It may
+14. `sc-compose-config` (planned; phase Z) is the configuration adapter (allowed roots). It may
     depend only on `sc-config` plus approved serde/error dependencies. It must
     not depend on `sc-composer`, `sc-composer-beads`, a foreign-language
     adapter, or ATM code; `sc-composer` and `sc-composer-beads` must not depend

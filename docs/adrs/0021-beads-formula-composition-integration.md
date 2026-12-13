@@ -160,37 +160,8 @@ resumed. Cap termination kills that group or Job Object respectively.
 Validation failures that occur before spawning `bd` return `Err(BeadComposeError)`
 without a process-stage receipt; adapters expose the corresponding refused
 error code in their diagnostic envelope.
-`BeadComposeError::code()` returns exactly one of these stable machine-readable
-codes:
-
-| Error variant | Stable code | Rejection or failure condition |
-| --- | --- | --- |
-| `RequestDeserializationFailed` | `BEADS_REQUEST_DESERIALIZATION_FAILED` | Request JSON cannot deserialize into the v1 contract. |
-| `UnknownSchema` | `BEADS_UNKNOWN_SCHEMA` | Request schema is not `sc-compose/beads/v1`. |
-| `FormulaPathNotFile` | `BEADS_FORMULA_NOT_FILE` | Template or rendered formula path is not a regular file. |
-| `FormulaExtensionUnsupported` | `BEADS_FORMULA_EXTENSION_UNSUPPORTED` | Formula is not `.formula.toml` or `.formula.json`. |
-| `TemplatePathInvalid` | `BEADS_TEMPLATE_PATH_INVALID` | Template path is missing, malformed, or cannot be resolved. |
-| `OutputPathInvalid` | `BEADS_OUTPUT_PATH_INVALID` | `rendered_formula` cannot be normalized because its parent directory is missing or cannot be resolved. |
-| `TemplateOutsideWorkingDirectory` | `BEADS_TEMPLATE_OUTSIDE_WORKING_DIR` | Template escapes `working_directory`. |
-| `OutputOutsideWorkingDirectory` | `BEADS_OUTPUT_OUTSIDE_WORKING_DIR` | Rendered output escapes the permitted working directory. |
-| `OutputPathSymlink` | `BEADS_OUTPUT_PATH_SYMLINK` | Final rendered output component is a symbolic link. |
-| `PathNotUtf8` | `BEADS_PATH_NOT_UTF8` | A direct-Rust request path cannot be represented safely in the UTF-8 `bd` argv contract. |
-| `BeadVariableKeyInvalid` | `BEADS_VARIABLE_KEY_INVALID` | A Beads runtime-variable key is empty or malformed. |
-| `BeadVariableKeyDuplicate` | `BEADS_VARIABLE_KEY_DUPLICATE` | `parse_request` detects that a Beads runtime-variable key is supplied more than once. |
-| `FormulaNameRequired` | `BEADS_FORMULA_NAME_REQUIRED` | Preview or pour has no formula name. |
-| `PourAuthorizationRequired` | `BEADS_POUR_AUTH_REQUIRED` | Persistent pour lacks the explicit authorization sentinel. |
-| `PourAuthorizationInvalid` | `BEADS_POUR_AUTH_INVALID` | Authorization is present but is not `CreatePersistentBeads`. |
-| `BdUnavailable` | `BEADS_BD_UNAVAILABLE` | The configured `bd` executable cannot be started. |
-| `ProcessOutputLimitExceeded` | `BEADS_PROCESS_OUTPUT_LIMIT` | A `bd` stage exceeded the per-stream output capture limit and was terminated. |
-| `RenderFailed` | `BEADS_RENDER_FAILED` | Formula rendering failed before `bd` validation, including a composition variable with no caller value and no frontmatter default. |
-| `CookFailed` | `BEADS_COOK_FAILED` | `bd cook --dry-run` failed. |
-| `ActiveRegistryResolutionFailed` | `BEADS_WHERE_FAILED` | `bd where --json` failed or returned unusable registry data. |
-| `FormulaOutsideActiveRegistry` | `BEADS_FORMULA_OUTSIDE_ACTIVE_REGISTRY` | Formula path is not the active registry path for its name and extension. |
-| `FormulaRegistryAmbiguous` | `BEADS_FORMULA_REGISTRY_AMBIGUOUS` | Same-name TOML and JSON formulas coexist in the active registry. |
-| `PreviewPourFailed` | `BEADS_PREVIEW_POUR_FAILED` | `bd mol pour --dry-run` failed. |
-| `PourFailed` | `BEADS_POUR_FAILED` | Authorized persistent `bd mol pour` failed. |
-| `BeadVariableValueInvalid` | `BEADS_VARIABLE_VALUE_INVALID` | A Beads variable value contains a byte that cannot be passed in argv. |
-| `ProcessArgumentInvalid` | `BEADS_PROCESS_ARGUMENT_INVALID` | A process argument cannot be represented by the operating system. |
+`BeadComposeError::code()` returns one stable machine-readable code per variant.
+Codes and triggers: docs/error-code-registry.md § Beads Composition Codes.
 
 The `BeadComposeError` variants, their stable codes, `BeadStageReceipt`, and
 `BeadOutcome` are the single definition consumed by R.1, R.2, and R.3. A
