@@ -456,8 +456,11 @@ mod append_failure_tests {
             Error::new(ErrorKind::StorageFull, "disk full"),
             Err(Error::other("truncate failed")),
         );
-        let envelope =
-            crate::json_output::envelope(serde_json::json!({}), error.diagnostics.clone()).unwrap();
+        let envelope = serde_json::to_value(sc_composer::DiagnosticEnvelope::new(
+            serde_json::json!({}),
+            error.diagnostics.clone(),
+        ))
+        .unwrap();
         assert_eq!(envelope["diagnostics"][0]["code"], "ERR_RENDER_WRITE");
         assert_eq!(
             envelope["diagnostics"][0]["path"],

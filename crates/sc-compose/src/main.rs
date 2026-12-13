@@ -5,7 +5,6 @@ mod commands;
 mod config;
 mod exit_codes;
 mod help_topics;
-mod json_output;
 #[cfg(test)]
 mod main_tests;
 mod observability;
@@ -165,7 +164,9 @@ pub(crate) fn print_json(
 ) -> Result<()> {
     println!(
         "{}",
-        serde_json::to_string_pretty(&json_output::envelope(payload, diagnostics)?)?
+        serde_json::to_string_pretty(&serde_json::to_value(
+            sc_composer::DiagnosticEnvelope::new(payload, diagnostics)
+        )?)?
     );
     Ok(())
 }

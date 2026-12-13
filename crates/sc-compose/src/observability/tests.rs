@@ -36,10 +36,10 @@ fn unavailable_query_health_uses_diagnostic_envelope() {
         pruned_files_total: FileCount::from_usize(0),
         last_error: None,
     });
-    let value = crate::json_output::envelope(
+    let value = serde_json::to_value(sc_composer::DiagnosticEnvelope::new(
         crate::commands::workspace::health_payload(&health).unwrap(),
         Vec::new(),
-    )
+    ))
     .unwrap();
     assert_eq!(
         value["schema_version"],
