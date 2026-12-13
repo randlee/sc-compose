@@ -37,7 +37,7 @@ metadata:
     <step id="report"><![CDATA[If `<repo>-worktrees/hexide-report/phase-<x>` is absent, run `git worktree add <repo>-worktrees/hexide-report/phase-<x> --detach origin/develop` from the repository root. Write the hexide-review report panel JSON to the path in this bead's `metadata.report` (`bd show {{ task_id | string | cdata_escape }} --json`) under `<repo>-worktrees/hexide-report/phase-<x>/<report_dir>/phase-<x>/` (skills/hexide-bd/SKILL.md, Reports), matching `references/hexide-report.schema.json`: reviewer (quality-mgr), mode `quality`, scope, frozen_head (pinned full SHA), crates (sc-lint production lines and limit per reviewed crate), findings (finding bead id, severity, file:line, summary, net_line_delta of the smallest fix) and their summed net_line_delta.]]></step>
     <step id="d"><![CDATA[Read and acknowledge all inbox messages. `bd close {{ task_id | string | cdata_escape }}`, then
 ```
-atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/qa-close.md.j2 --vars '{"findings":[{"id":"<finding bead id>"}],"identity":"<ATM_IDENTITY>","team":"<ATM_TEAM>"}'
+printf '%s\n' '{"findings":[{"id":"<finding bead id>"}],"identity":"<ATM_IDENTITY>","team":"<ATM_TEAM>"}' | atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/qa-close.md.j2 --vars -
 ```
 listing every finding; use `{"findings":[]}` when none.]]></step>
   </steps>

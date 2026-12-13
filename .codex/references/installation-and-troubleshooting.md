@@ -41,7 +41,7 @@ Follow each tool's own instructions; this file does not restate them.
 
 ## Minimum Version
 
-`bd` 1.3.0. `atm` 1.7.2, the first released with a working `atm cron trigger` (the close hook fires it). `atm-bd` 0.25.16, the first release with the phase-scoped bead reader `atm_bd.bd.Bd.phase` (pyproject `atm-bd>=0.25.16`). No minimum is known for the others; none is claimed.
+`bd` 1.3.0. `atm` 1.7.2, the first released with a working `atm cron trigger` (the close hook fires it). `atm-bd` 0.25.19 (pyproject `atm-bd>=0.25.19`): 0.25.16 added the phase-scoped bead reader `atm_bd.bd.Bd.phase`; 0.25.18 makes an extra `bd` read at capacity that the cron diagram does not have (removed in 0.25.19). No minimum is known for the others; none is claimed.
 
 ## PATH Troubleshooting
 

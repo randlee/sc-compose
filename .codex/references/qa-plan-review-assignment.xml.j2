@@ -34,7 +34,7 @@ bd create "<title>" --parent <phase root> -l phase-<x> -l stage:finding --metada
 ]]></step>
     <step id="c"><![CDATA[Read and acknowledge all inbox messages. `bd close {{ task_id | string | cdata_escape }}`, then
 ```
-atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/qa-close.md.j2 --vars '{"findings":[{"id":"<finding bead id>"}],"identity":"<ATM_IDENTITY>","team":"<ATM_TEAM>"}'
+printf '%s\n' '{"findings":[{"id":"<finding bead id>"}],"identity":"<ATM_IDENTITY>","team":"<ATM_TEAM>"}' | atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/qa-close.md.j2 --vars -
 ```
 listing every finding; use `{"findings":[]}` when none.]]></step>
   </steps>

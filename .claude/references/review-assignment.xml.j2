@@ -47,11 +47,11 @@ metadata:
     <step id="report"><![CDATA[If `<repo>-worktrees/hexide-report/phase-<x>` is absent, run `git worktree add <repo>-worktrees/hexide-report/phase-<x> --detach origin/develop` from the repository root. Write the hexide-review report panel JSON to the path in this bead's `metadata.report` (`bd show {{ task_id | string | cdata_escape }} --json`) under `<repo>-worktrees/hexide-report/phase-<x>/<report_dir>/phase-<x>/` (skills/hexide-bd/SKILL.md, Reports), matching `references/hexide-report.schema.json`: reviewer, mode, scope, frozen_head (pinned full SHA), crates (sc-lint production lines and limit per reviewed crate), findings (finding bead id, severity, file:line, summary, net_line_delta of the smallest fix) and their summed net_line_delta.]]></step>
     <step id="c"><![CDATA[Read and acknowledge every inbox message. Only if step b succeeded and the review JSON has `success: true`, close the task with the review report path:
 ```
-atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/report-close.md.j2 --vars '{"report":"<review JSON path>"}'
+printf '%s\n' '{"report":"<review JSON path>"}' | atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/report-close.md.j2 --vars -
 ```
 After it is accepted, `bd close {{ task_id | string | cdata_escape }}`. Otherwise leave the bead open and close the task refused:
 ```
-atm task close {{ task_id | string | cdata_escape }} refused --template .claude/references/report-close.md.j2 --vars '{"report":"<failure cause>"}'
+printf '%s\n' '{"report":"<failure cause>"}' | atm task close {{ task_id | string | cdata_escape }} refused --template .claude/references/report-close.md.j2 --vars -
 ```
 ]]></step>
   </steps>

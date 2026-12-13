@@ -26,7 +26,7 @@ metadata:
     <step id="c"><![CDATA[For every finding verify its related fix SHA landed at the pinned integration head and check source or a focused test, or verify its closed rejection reason. Report one line per finding: `finding id | fix SHA | landed yes/no`, or `finding id | rejected | reason`. Include total, pinned SHA and unresolved IDs. Do not report completion with unresolved findings.]]></step>
     <step id="d"><![CDATA[Read and acknowledge the inbox. `bd close {{ task_id | string | cdata_escape }}`, then list every finding that is not closed (fix not landed, not rejected), or `[]`:
 ```
-atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/findings-audit-close.md.j2 --vars '{"findings":[{"id":"<open finding id>"}],"report":"<report path or PR URL>"}'
+printf '%s\n' '{"findings":[{"id":"<open finding id>"}],"report":"<report path or PR URL>"}' | atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/findings-audit-close.md.j2 --vars -
 ```
 ]]></step>
   </steps>

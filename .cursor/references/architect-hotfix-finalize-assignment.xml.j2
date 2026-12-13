@@ -37,7 +37,7 @@ sc-compose bead pour --request <hexide-wave.request.json> --json
 ]]></step>
     <step id="d"><![CDATA[Read and acknowledge all inbox messages; close with the final plan:
 ```
-atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/report-close.md.j2 --vars '{"report":"<final plan summary>"}'
+printf '%s\n' '{"report":"<final plan summary>"}' | atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/report-close.md.j2 --vars -
 ```
 ]]></step>
   </steps>
