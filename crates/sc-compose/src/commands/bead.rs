@@ -384,7 +384,10 @@ fn direct_pour_request(
             path: root.clone(),
             source: Box::new(error),
         })?;
-    let external_snapshot = capture_external_source(&original_source, &canonical_root, operand)?;
+    let policy =
+        crate::config::confined_policy(sc_composer::ComposePolicy::default(), &settings.roots);
+    let external_snapshot =
+        capture_external_source(&original_source, &canonical_root, operand, &policy)?;
     let name = direct_formula_name(&source)?;
     let formula_name = FormulaName::new(&name)?;
     let staging = create_direct_staging(&root)?;
@@ -459,6 +462,7 @@ fn capture_external_source(
     source: &Path,
     workspace: &Path,
     operand: &str,
+    policy: &sc_composer::ComposePolicy,
 ) -> Result<Option<SourceSnapshot>, BeadComposeError> {
     if source.starts_with(workspace) || operand.contains(['/', '\\']) {
         return Ok(None);
@@ -483,9 +487,26 @@ fn capture_external_source(
         .to_path_buf();
     let confined =
         sc_composer::ConfiningRoot::new(&root).map_err(|error| failure(&root, Box::new(error)))?;
-    let expanded =
-        sc_composer::expand_includes(source, &confined, &sc_composer::ComposePolicy::default())
-            .map_err(|error| failure(source, Box::new(error)))?;
+    let expanded = sc_composer::expand_includes(source, &confined, policy)
+        .map_err(|error| failure(source, Box::new(error)))?;
+    // Staged snapshots must remain self-contained beneath their source root.
+    if let Some(path) = expanded
+        .source_texts
+        .keys()
+        .find(|path| !path.starts_with(&root))
+    {
+        return Err(failure(
+            path,
+            Box::new(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                format!(
+                    "snapshot include {} is outside source root {}",
+                    path.display(),
+                    root.display()
+                ),
+            )),
+        ));
+    }
     Ok(Some((root, expanded.source_texts)))
 }
 
@@ -1046,6 +1067,66 @@ mod tests {
     }
 
     #[test]
+    fn external_snapshot_refuses_includes_outside_its_root() {
+        use std::error::Error;
+        let staging = super::create_direct_staging(&std::env::temp_dir()).unwrap();
+        let root = staging.path.join("registry");
+        let peer = staging.path.join("peer");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&peer).unwrap();
+        let root = root.canonicalize().unwrap();
+        let peer = peer.canonicalize().unwrap();
+        let source = root.join("example.formula.toml.j2");
+        let outside = peer.join("part.j2");
+        std::fs::write(&source, "@<../peer/part.j2>\n").unwrap();
+        std::fs::write(&outside, "outside\n").unwrap();
+        let policy = sc_composer::ComposePolicy {
+            allowed_roots: vec![sc_composer::ConfiningRoot::new(&peer).unwrap()],
+            ..sc_composer::ComposePolicy::default()
+        };
+        let error = super::capture_external_source(
+            &source,
+            Path::new("/unrelated-workspace"),
+            "example",
+            &policy,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(&error, BeadComposeError::DirectSnapshotFailed { path, .. } if path == &outside)
+        );
+        assert!(
+            error
+                .source()
+                .unwrap()
+                .to_string()
+                .contains(&root.display().to_string())
+        );
+    }
+
+    #[test]
+    fn external_snapshot_captures_in_root_include() {
+        let staging = super::create_direct_staging(&std::env::temp_dir()).unwrap();
+        let root = staging.path.join("registry");
+        std::fs::create_dir_all(&root).unwrap();
+        let root = root.canonicalize().unwrap();
+        let source = root.join("example.formula.toml.j2");
+        let include = root.join("part.j2");
+        std::fs::write(&source, "@<part.j2>\n").unwrap();
+        std::fs::write(&include, "inside\n").unwrap();
+        let (snapshot_root, files) = super::capture_external_source(
+            &source,
+            Path::new("/unrelated-workspace"),
+            "example",
+            &sc_composer::ComposePolicy::default(),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(snapshot_root, root);
+        assert!(files.contains_key(&source));
+        assert!(files.contains_key(&include));
+    }
+
+    #[test]
     fn direct_io_failures_preserve_code_cause_and_recovery() {
         use std::error::Error;
         use std::fs;
@@ -1060,6 +1141,7 @@ mod tests {
             &root.join("missing.formula.toml"),
             Path::new("/unrelated-workspace"),
             "missing",
+            &sc_composer::ComposePolicy::default(),
         )
         .unwrap_err();
         for (error, code) in [
