@@ -16,7 +16,7 @@ import sc_composer_beads as beads
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-FIXTURE_ROOT = Path(__file__).resolve().parent / "fixtures"
+FIXTURE_ROOT = REPOSITORY_ROOT / "crates/sc-composer-beads/tests/fixtures/beads"
 GRAPH_FIXTURE_ROOT = FIXTURE_ROOT / "graph"
 BD_INIT_HANG_GUARD_SECONDS = 5 * 60
 PINNED_BEADS_PREVIEW_TIMEOUT_SECONDS = 10 * 60

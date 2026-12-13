@@ -1043,14 +1043,10 @@ mod tests {
                 .expect("rendered formula must have a parent directory"),
         )
         .expect("test formula directory must be created");
-        fs::copy(
-            concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/tests/fixtures/toml-workflow.formula.toml.j2"
-            ),
-            &template,
-        )
-        .expect("canonical Beads fixture must be copied");
+        let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+            "../../crates/sc-composer-beads/tests/fixtures/beads/toml-workflow.formula.toml.j2",
+        );
+        fs::copy(fixture, &template).expect("canonical Beads fixture must be copied");
 
         let request = BeadComposeRequest {
             schema: BEADS_SCHEMA_V1.to_owned(),
