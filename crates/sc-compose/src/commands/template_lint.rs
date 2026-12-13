@@ -428,15 +428,8 @@ fn is_identifier_character(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_'
 }
 
-fn skip_whitespace(source: &str, mut offset: usize) -> usize {
-    while source[offset..]
-        .chars()
-        .next()
-        .is_some_and(char::is_whitespace)
-    {
-        offset += source[offset..].chars().next().map_or(0, char::len_utf8);
-    }
-    offset
+fn skip_whitespace(source: &str, offset: usize) -> usize {
+    source.len() - source[offset..].trim_start().len()
 }
 
 fn line_and_column(source: &str, offset: usize) -> (usize, usize) {
@@ -451,6 +444,24 @@ fn line_and_column(source: &str, offset: usize) -> (usize, usize) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn skip_whitespace_preserves_utf8_byte_offsets() {
+        for (source, offset, suffix) in [
+            ("", 0, ""),
+            ("x", 0, "x"),
+            ("  \tend", 0, "end"),
+            ("λ \u{2003}end", 2, "end"),
+            ("λ\u{00a0}\n", 2, ""),
+        ] {
+            let found = super::skip_whitespace(source, offset);
+            assert_eq!(
+                &source[found..],
+                suffix,
+                "source={source:?} offset={offset}"
+            );
+        }
+    }
+
     use super::{
         RepositoryTemplateLint, TemplateContractsAccumulator, lint_source, visit_template_dir,
     };
