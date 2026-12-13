@@ -249,18 +249,15 @@ fn run_checked_validate(
                         annotated
                     });
             match checked {
-                Ok(_) => build_render_check_report(
+                Ok(_) => sc_composer::RenderCheckReport::RenderChecked {
                     meta,
-                    RenderCheckState::RenderChecked {
-                        checked_context: context_summary(&result.variable_sources),
-                    },
-                    diagnostics.clone(),
-                ),
-                Err(_) => build_render_check_report(
+                    checked_context: context_summary(&result.variable_sources),
+                    diagnostics: diagnostics.clone(),
+                },
+                Err(_) => sc_composer::RenderCheckReport::RenderInvalid {
                     meta,
-                    RenderCheckState::RenderInvalid,
-                    diagnostics.clone(),
-                ),
+                    diagnostics: diagnostics.clone(),
+                },
             }
         }
         Err(error) => {
@@ -279,56 +276,20 @@ fn run_checked_validate(
                 )
             });
             if context_required {
-                build_render_check_report(
+                sc_composer::RenderCheckReport::ContextRequired {
                     meta,
-                    RenderCheckState::ContextRequired,
-                    diagnostics.clone(),
-                )
+                    diagnostics: diagnostics.clone(),
+                }
             } else {
-                build_render_check_report(
+                sc_composer::RenderCheckReport::ContractInvalid {
                     meta,
-                    RenderCheckState::ContractInvalid,
-                    diagnostics.clone(),
-                )
+                    diagnostics: diagnostics.clone(),
+                }
             }
         }
     };
     present_checked_validation_report(&report, diagnostics, json)?;
     Ok(checked_validation_exit_code(&report))
-}
-
-#[derive(Debug)]
-enum RenderCheckState {
-    ContractInvalid,
-    ContextRequired,
-    RenderInvalid,
-    RenderChecked { checked_context: String },
-}
-
-/// Build the stable checked-validation report without deciding how to present it.
-fn build_render_check_report(
-    meta: sc_composer::RenderCheckMeta,
-    state: RenderCheckState,
-    diagnostics: Vec<sc_composer::Diagnostic>,
-) -> sc_composer::RenderCheckReport {
-    match state {
-        RenderCheckState::ContractInvalid => {
-            sc_composer::RenderCheckReport::ContractInvalid { meta, diagnostics }
-        }
-        RenderCheckState::ContextRequired => {
-            sc_composer::RenderCheckReport::ContextRequired { meta, diagnostics }
-        }
-        RenderCheckState::RenderInvalid => {
-            sc_composer::RenderCheckReport::RenderInvalid { meta, diagnostics }
-        }
-        RenderCheckState::RenderChecked { checked_context } => {
-            sc_composer::RenderCheckReport::RenderChecked {
-                meta,
-                checked_context,
-                diagnostics,
-            }
-        }
-    }
 }
 
 /// Present an already-built checked-validation report in the selected CLI format.
@@ -432,33 +393,51 @@ fn report_state(report: &sc_composer::RenderCheckReport) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::{
-        RenderCheckState, build_render_check_report, checked_validation_exit_code,
-        checked_validation_json_payload, checked_validation_text_output, report_state,
+        checked_validation_exit_code, checked_validation_json_payload,
+        checked_validation_text_output, report_state,
     };
     use serde_json::json;
 
     #[test]
     fn checked_validation_report_states_preserve_presentation_and_exit_contracts() {
+        let meta = sc_composer::RenderCheckMeta::for_template("payload.json.j2");
         let cases = [
-            (RenderCheckState::ContractInvalid, "contract_invalid", false),
-            (RenderCheckState::ContextRequired, "context_required", false),
-            (RenderCheckState::RenderInvalid, "render_invalid", false),
             (
-                RenderCheckState::RenderChecked {
+                sc_composer::RenderCheckReport::ContractInvalid {
+                    meta: meta.clone(),
+                    diagnostics: Vec::new(),
+                },
+                "contract_invalid",
+                false,
+            ),
+            (
+                sc_composer::RenderCheckReport::ContextRequired {
+                    meta: meta.clone(),
+                    diagnostics: Vec::new(),
+                },
+                "context_required",
+                false,
+            ),
+            (
+                sc_composer::RenderCheckReport::RenderInvalid {
+                    meta: meta.clone(),
+                    diagnostics: Vec::new(),
+                },
+                "render_invalid",
+                false,
+            ),
+            (
+                sc_composer::RenderCheckReport::RenderChecked {
+                    meta,
                     checked_context: "1 explicit caller values (value)".to_owned(),
+                    diagnostics: Vec::new(),
                 },
                 "render_checked",
                 true,
             ),
         ];
 
-        for (state, expected_state, expected_valid) in cases {
-            let report = build_render_check_report(
-                sc_composer::RenderCheckMeta::for_template("payload.json.j2"),
-                state,
-                Vec::new(),
-            );
-
+        for (report, expected_state, expected_valid) in cases {
             assert_eq!(report_state(&report), expected_state);
             assert_eq!(
                 checked_validation_text_output(&report),
