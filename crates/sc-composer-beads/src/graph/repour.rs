@@ -9,27 +9,14 @@
 //! written.
 
 use super::plan::GraphReader;
-use super::validate::ValidatedGraph;
+use super::validate::{Owner, ValidatedGraph};
 use crate::GraphField;
-use crate::contract::{BeadGraphMode, BeadId, GraphRef, PROVENANCE_KEY, StepId};
+use crate::contract::{BeadGraphMode, BeadId, PROVENANCE_KEY, StepId};
 use crate::error::{BeadComposeError, GraphConflictReason};
-use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const REMOVED_LABEL: &str = "repour:removed";
-
-/// The ownership fields shared by provenance v1 and v2.
-#[derive(Deserialize)]
-struct Owner {
-    mode: BeadGraphMode,
-    formula: crate::FormulaName,
-    step: Option<StepId>,
-    #[serde(default)]
-    parent: Option<BeadId>,
-    #[serde(default, rename = "ref")]
-    reference: Option<GraphRef>,
-}
 
 fn owner(row: &Value) -> Option<Owner> {
     let raw = row.get("metadata")?.get(PROVENANCE_KEY)?;
@@ -156,11 +143,7 @@ pub(super) fn discover_attach(
 }
 
 fn attach_identity(v: &ValidatedGraph, owner: &Owner, step: Option<&StepId>) -> bool {
-    owner.mode == BeadGraphMode::Attach
-        && owner.formula == v.formula
-        && owner.parent == v.parent
-        && owner.reference == v.reference
-        && owner.step.as_ref() == step
+    *owner == v.owner(step.cloned())
 }
 
 /// Plan-owned writes for one existing bead, in the order they must run.

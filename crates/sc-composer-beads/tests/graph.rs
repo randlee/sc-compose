@@ -613,6 +613,29 @@ fn advanced_provenance_v2_ignores_graph_revision_but_rejects_changed_node() {
 }
 
 #[test]
+fn advanced_ownership_rejects_each_changed_identity_field() {
+    for (field, changed) in [
+        ("mode", json!("pour")),
+        ("formula", json!("other")),
+        ("parent", json!("proj-2")),
+        ("ref", json!("other")),
+        ("step", json!("other")),
+    ] {
+        let w = Workspace::new();
+        let mut rows: Value = serde_json::from_str(&existing(&w)).unwrap();
+        rows[1]["metadata"][PROVENANCE_KEY][field] = changed;
+        let runner = FakeRunner::new([ok(COOKED), ok(&rows.to_string())]);
+        refused_with_reason(
+            &w.run(&runner),
+            "BEADS_GRAPH_CONFLICT",
+            BeadStage::PreviewAttach,
+            "provenance_differs",
+        );
+        assert_read_only(&runner);
+    }
+}
+
+#[test]
 fn advanced_v1_ownership_without_creation_proof_refuses_before_mutation() {
     let mut w = Workspace::new();
     let rows = existing_bd_owned(&w);

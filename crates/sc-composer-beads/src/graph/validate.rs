@@ -65,21 +65,39 @@ pub(super) struct ValidatedGraph {
     pub relations: Vec<BeadRelation>,
 }
 
+/// The ownership fields shared by provenance v1 and v2.
+#[derive(Serialize, Deserialize, PartialEq, Eq)]
+pub(super) struct Owner {
+    pub mode: BeadGraphMode,
+    pub formula: crate::FormulaName,
+    pub step: Option<StepId>,
+    #[serde(default)]
+    pub parent: Option<BeadId>,
+    #[serde(default, rename = "ref")]
+    pub reference: Option<GraphRef>,
+}
+
 #[derive(Serialize, Deserialize)]
 pub(super) struct ProvenanceV2 {
     pub v: u32,
-    pub mode: BeadGraphMode,
-    pub formula: crate::FormulaName,
-    pub parent: Option<BeadId>,
-    #[serde(rename = "ref")]
-    pub reference: Option<GraphRef>,
-    pub step: Option<StepId>,
+    #[serde(flatten)]
+    pub owner: Owner,
     pub node_definition: Sha256Digest,
     pub revision: Sha256Digest,
     pub inputs: Sha256Digest,
 }
 
 impl ValidatedGraph {
+    pub fn owner(&self, step: Option<StepId>) -> Owner {
+        Owner {
+            mode: self.mode,
+            formula: self.formula.clone(),
+            parent: self.parent.clone(),
+            reference: self.reference.clone(),
+            step,
+        }
+    }
+
     pub fn provenance_v2(&self, step: Option<&Step>) -> ProvenanceV2 {
         let mut definition = step.map_or_else(
             || json!({"type": "molecule", "title": self.formula, "description": self.description}),
@@ -93,11 +111,7 @@ impl ValidatedGraph {
         let bytes = serde_json::to_vec(&definition).expect("node definition serializes");
         ProvenanceV2 {
             v: 2,
-            mode: self.mode,
-            formula: self.formula.clone(),
-            parent: self.parent.clone(),
-            reference: self.reference.clone(),
-            step: step.map(|item| item.id.clone()),
+            owner: self.owner(step.map(|item| item.id.clone())),
             node_definition: digest(&bytes).expect("serde_json emits valid UTF-8"),
             revision: self.revision.clone(),
             inputs: self.inputs.clone(),

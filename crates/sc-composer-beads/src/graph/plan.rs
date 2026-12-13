@@ -362,11 +362,7 @@ fn check_ownership(
                         Ok(actual) => {
                             let expected = v.provenance_v2(Some(step));
                             if actual.v == 2
-                                && actual.mode == expected.mode
-                                && actual.formula == expected.formula
-                                && actual.parent == expected.parent
-                                && actual.reference == expected.reference
-                                && actual.step == expected.step
+                                && actual.owner == expected.owner
                                 && actual.node_definition == expected.node_definition
                             {
                                 None
