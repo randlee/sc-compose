@@ -298,48 +298,24 @@ fn filename_probes(
     }
 }
 
-fn runtime_chain(runtime: RuntimeKind, kind: ProfileKind) -> &'static [&'static str] {
-    match (runtime, kind) {
-        (RuntimeKind::Claude, ProfileKind::Agent) => &[".claude/agents", ".agents/agents"],
-        (RuntimeKind::Hermes, ProfileKind::Agent) => {
-            &[".hermes/agents", ".agents/agents", ".claude/agents"]
-        }
-        (RuntimeKind::Codex, ProfileKind::Agent) => {
-            &[".codex/agents", ".agents/agents", ".claude/agents"]
-        }
-        (RuntimeKind::Gemini, ProfileKind::Agent) => {
-            &[".gemini/agents", ".agents/agents", ".claude/agents"]
-        }
-        (RuntimeKind::Opencode, ProfileKind::Agent) => {
-            &[".opencode/agents", ".agents/agents", ".claude/agents"]
-        }
-        (RuntimeKind::Claude, ProfileKind::Command) => &[".claude/commands", ".agents/commands"],
-        (RuntimeKind::Hermes, ProfileKind::Command) => {
-            &[".hermes/commands", ".agents/commands", ".claude/commands"]
-        }
-        (RuntimeKind::Codex, ProfileKind::Command) => {
-            &[".codex/commands", ".agents/commands", ".claude/commands"]
-        }
-        (RuntimeKind::Gemini, ProfileKind::Command) => {
-            &[".gemini/commands", ".agents/commands", ".claude/commands"]
-        }
-        (RuntimeKind::Opencode, ProfileKind::Command) => {
-            &[".opencode/commands", ".agents/commands", ".claude/commands"]
-        }
-        (RuntimeKind::Claude, ProfileKind::Skill) => &[".claude/skills", ".agents/skills"],
-        (RuntimeKind::Hermes, ProfileKind::Skill) => {
-            &[".hermes/skills", ".agents/skills", ".claude/skills"]
-        }
-        (RuntimeKind::Codex, ProfileKind::Skill) => {
-            &[".codex/skills", ".agents/skills", ".claude/skills"]
-        }
-        (RuntimeKind::Gemini, ProfileKind::Skill) => {
-            &[".gemini/skills", ".agents/skills", ".claude/skills"]
-        }
-        (RuntimeKind::Opencode, ProfileKind::Skill) => {
-            &[".opencode/skills", ".agents/skills", ".claude/skills"]
-        }
-    }
+fn runtime_chain(runtime: RuntimeKind, kind: ProfileKind) -> Vec<String> {
+    let namespace = match runtime {
+        RuntimeKind::Claude => ".claude",
+        RuntimeKind::Hermes => ".hermes",
+        RuntimeKind::Codex => ".codex",
+        RuntimeKind::Gemini => ".gemini",
+        RuntimeKind::Opencode => ".opencode",
+    };
+    let directory = match kind {
+        ProfileKind::Agent => "agents",
+        ProfileKind::Command => "commands",
+        ProfileKind::Skill => "skills",
+    };
+    [namespace, ".agents", ".claude"]
+        .into_iter()
+        .take(if runtime == RuntimeKind::Claude { 2 } else { 3 })
+        .map(|namespace| format!("{namespace}/{directory}"))
+        .collect()
 }
 
 #[cfg(test)]
@@ -411,6 +387,65 @@ mod tests {
         assert!(command.resolved_path.ends_with("command.md"));
         assert!(skill.resolved_path.ends_with("SKILL.md.j2"));
         assert!(!agent.attempted_paths.is_empty());
+    }
+
+    #[test]
+    fn every_runtime_and_profile_preserves_real_file_fallback_order() {
+        for (runtime, namespace) in [
+            (crate::RuntimeKind::Claude, ".claude"),
+            (crate::RuntimeKind::Hermes, ".hermes"),
+            (crate::RuntimeKind::Codex, ".codex"),
+            (crate::RuntimeKind::Gemini, ".gemini"),
+            (crate::RuntimeKind::Opencode, ".opencode"),
+        ] {
+            for (kind, folder, filename) in [
+                (ProfileKind::Agent, "agents", "chosen.md.j2"),
+                (ProfileKind::Command, "commands", "chosen.md.j2"),
+                (ProfileKind::Skill, "skills", "chosen/SKILL.md.j2"),
+            ] {
+                let root = tempfile::tempdir().unwrap();
+                let mut namespaces = vec![namespace, ".agents"];
+                if namespace != ".claude" {
+                    namespaces.push(".claude");
+                }
+                let paths = namespaces
+                    .iter()
+                    .map(|namespace| root.path().join(namespace).join(folder).join(filename))
+                    .collect::<Vec<_>>();
+                let name = ProfileName::new("chosen").unwrap();
+                for path in &paths {
+                    write_file(path, "body");
+                    let result = resolve_profile_impl(
+                        root.path(),
+                        kind,
+                        &name,
+                        Some(runtime),
+                        &crate::ResolverPolicy::default(),
+                        &[],
+                    )
+                    .unwrap();
+                    assert_eq!(result.resolved_path, fs::canonicalize(path).unwrap());
+                    assert_eq!(
+                        result.attempted_paths.iter().step_by(3).collect::<Vec<_>>(),
+                        paths.iter().collect::<Vec<_>>()
+                    );
+                    fs::remove_file(path).unwrap();
+                }
+                assert_eq!(
+                    resolve_profile_impl(
+                        root.path(),
+                        kind,
+                        &name,
+                        Some(runtime),
+                        &crate::ResolverPolicy::default(),
+                        &[]
+                    )
+                    .unwrap_err()
+                    .code(),
+                    Some(DiagnosticCode::ErrResolveNotFound)
+                );
+            }
+        }
     }
 
     #[test]
