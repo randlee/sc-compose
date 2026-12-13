@@ -442,16 +442,11 @@ impl Renderer {
         close: &str,
         json_escape_mode: JsonEscapeMode,
     ) -> Result<Self, RenderError> {
-        let open = open.to_owned();
-        let close = close.to_owned();
-        Self::try_with_escape_mode(TemplateEscapeMode::Json(json_escape_mode), |env| {
-            let syntax = minijinja::syntax::SyntaxConfig::builder()
-                .variable_delimiters(open, close)
-                .build()
-                .map_err(RenderError::render)?;
-            env.set_syntax(syntax);
-            Ok(())
-        })
+        Self::with_delimiters_and_escape_mode(
+            open,
+            close,
+            TemplateEscapeMode::Json(json_escape_mode),
+        )
     }
 
     /// Create a renderer with non-default variable delimiters and an explicit
@@ -551,17 +546,6 @@ impl Renderer {
     }
 }
 
-fn template_render_error(error: minijinja::Error) -> RenderError {
-    let (code, message) = classify_render_error(&error);
-    if code == DiagnosticCode::ErrRenderRaised {
-        let name = error.name().unwrap_or("inline").to_owned();
-        let source = error.template_source().unwrap_or_default().to_owned();
-        coded_engine_error(error, code, message, &name, &source)
-    } else {
-        RenderError::with_code(error, code, message)
-    }
-}
-
 fn classify_render_error(error: &minijinja::Error) -> (DiagnosticCode, String) {
     if error
         .source()
@@ -652,19 +636,20 @@ pub fn render_loaded_template_with_json_escape_mode(
     request: LoadedTemplateRequest,
     json_escape_mode: JsonEscapeMode,
 ) -> Result<RenderedArtifact, RenderError> {
-    let mut env = Environment::new();
-    configure_environment(&mut env, TemplateEscapeMode::Json(json_escape_mode));
+    let mut engine = Renderer::with_json_escape_mode(json_escape_mode);
     for asset in request.supporting_templates {
-        env.add_template_owned(asset.template_name, asset.template_text)
-            .map_err(template_render_error)?;
+        engine
+            .env
+            .add_template_owned(asset.template_name.clone(), asset.template_text.clone())
+            .map_err(|error| {
+                located_template_error(error, &asset.template_name, &asset.template_text)
+            })?;
     }
-    env.add_template_owned(request.template_name.clone(), request.template_text.clone())
-        .map_err(template_render_error)?;
-    let rendered = env
-        .get_template(&request.template_name)
-        .map_err(template_render_error)?
-        .render(&request.context)
-        .map_err(template_render_error)?;
+    let rendered = engine.render_named(
+        &request.template_name,
+        &request.template_text,
+        &request.context,
+    )?;
     Ok(RenderedArtifact {
         rendered,
         template_name: request.template_name,
@@ -1584,5 +1569,66 @@ mod constructor_tests {
                 .unwrap(),
             "custom"
         );
+    }
+}
+
+#[cfg(test)]
+mod delegation_tests {
+    use std::collections::BTreeMap;
+
+    use super::{
+        JsonEscapeMode, LoadedTemplateRequest, NamedTemplateAsset, Renderer, TemplateEscapeMode,
+        render_loaded_template_with_json_escape_mode,
+    };
+    use crate::DiagnosticCode;
+
+    #[test]
+    fn json_constructor_and_loaded_supporting_templates_preserve_escape_modes() {
+        for mode in [JsonEscapeMode::Auto, JsonEscapeMode::Legacy] {
+            let json = Renderer::with_delimiters_and_json_escape_mode("[[", "]]", mode).unwrap();
+            let explicit = Renderer::with_delimiters_and_escape_mode(
+                "[[",
+                "]]",
+                TemplateEscapeMode::Json(mode),
+            )
+            .unwrap();
+            let context = serde_json::json!({"value": "a\"b"});
+            let expected = explicit.render("[[ value ]]", &context).unwrap();
+            assert_eq!(json.render("[[ value ]]", &context).unwrap(), expected);
+            let artifact = render_loaded_template_with_json_escape_mode(
+                LoadedTemplateRequest {
+                    template_name: "main.j2".into(),
+                    template_text: "{% include 'child.j2' %}".into(),
+                    context: BTreeMap::from([("value".into(), context["value"].clone())]),
+                    supporting_templates: vec![NamedTemplateAsset {
+                        template_name: "child.j2".into(),
+                        template_text: "{{ value }}".into(),
+                    }],
+                },
+                mode,
+            )
+            .unwrap();
+            assert_eq!(artifact.rendered, expected);
+            assert_eq!(artifact.template_name, "main.j2");
+        }
+    }
+
+    #[test]
+    fn supporting_runtime_error_retains_existing_classification() {
+        let error = render_loaded_template_with_json_escape_mode(
+            LoadedTemplateRequest {
+                template_name: "main.j2".into(),
+                template_text: "{% include 'child.j2' %}".into(),
+                context: BTreeMap::new(),
+                supporting_templates: vec![NamedTemplateAsset {
+                    template_name: "child.j2".into(),
+                    template_text: "{{ raise_exception('child stop') }}".into(),
+                }],
+            },
+            JsonEscapeMode::Auto,
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderTemplate));
+        assert!(std::error::Error::source(&error).is_some());
     }
 }
