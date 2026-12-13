@@ -10,6 +10,37 @@ mod defaults;
 mod layers;
 mod paths;
 
+fn display_windows_path(path: &str) -> String {
+    if let Some(unc) = path.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{unc}");
+    }
+    if let Some(disk) = path.strip_prefix(r"\\?\")
+        && disk.as_bytes().get(..3).is_some_and(|prefix| {
+            prefix[0].is_ascii_alphabetic() && prefix[1] == b':' && prefix[2] == b'\\'
+        })
+    {
+        return disk.to_owned();
+    }
+    path.to_owned()
+}
+
+#[cfg(test)]
+mod display_path_tests {
+    #[test]
+    fn converts_verbatim_disk_and_unc_but_preserves_devices() {
+        assert_eq!(super::display_windows_path(r"\\?\C:\x"), r"C:\x");
+        assert_eq!(
+            super::display_windows_path(r"\\?\UNC\server\share\x"),
+            r"\\server\share\x"
+        );
+        assert_eq!(
+            super::display_windows_path(r"\\?\Volume{abc}\x"),
+            r"\\?\Volume{abc}\x"
+        );
+        assert_eq!(super::display_windows_path(r"C:\x"), r"C:\x");
+    }
+}
+
 /// Process inputs used by configuration loading.
 #[derive(Clone, Debug)]
 pub struct Environment {
@@ -107,7 +138,7 @@ impl EffectiveRoots {
             lines.push(format!(
                 "{}: {} ({})",
                 root.name,
-                root.path.display(),
+                display_windows_path(&root.path.display().to_string()),
                 root.source
             ));
         }

@@ -428,6 +428,22 @@ fn environment_bd_key_does_not_override_file_only_setting() {
 
 #[cfg(windows)]
 #[test]
+fn describe_displays_canonical_disk_path_without_verbatim_prefix() {
+    let roots = sc_compose_config::EffectiveRoots {
+        roots: vec![sc_compose_config::AllowedRoot {
+            name: "selected".into(),
+            path: PathBuf::from(r"\\?\C:\allowed"),
+            source: "test".into(),
+        }],
+        skipped: Vec::new(),
+    };
+    let description = roots.describe();
+    assert!(!description.contains(r"\\?\"), "{description}");
+    assert!(description.contains(r"C:\allowed"), "{description}");
+}
+
+#[cfg(windows)]
+#[test]
 fn allowed_roots_environment_prefix_is_case_insensitive_on_windows() {
     let temp = TempDir::new().unwrap();
     let root = temp.path();
