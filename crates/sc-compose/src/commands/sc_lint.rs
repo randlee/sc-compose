@@ -306,13 +306,13 @@ fn sc_lint_process(executable: &Path) -> Command {
 }
 
 fn parse_raw_payload(stdout: &str, stderr: &str, command_id: &str) -> (String, Value) {
-    if let Ok(payload) = serde_json::from_str(stdout) {
-        return (stdout.to_owned(), payload);
-    }
+    let error = match serde_json::from_str::<Value>(stdout) {
+        Ok(payload) => return (stdout.to_owned(), payload),
+        Err(error) => error,
+    };
     if let Ok(payload) = serde_json::from_str(stderr) {
         return (stderr.to_owned(), payload);
     }
-    let error = serde_json::from_str::<Value>(stdout).expect_err("stdout was checked above");
     let payload = json!({
         "ok": false,
         "command": command_id,
@@ -557,9 +557,29 @@ fn html_escape(value: &str) -> String {
 mod tests {
     use super::{
         ScLintOutcome, classify_outcome, command_args, descriptor_target, lint_exit_code,
-        payload_findings,
+        parse_raw_payload, payload_findings,
     };
     use serde_json::json;
+
+    #[test]
+    fn backend_payload_uses_stdout_then_stderr_and_retains_stdout_error() {
+        let stdout = r#"{"source":"stdout"}"#;
+        let stderr = r#"{"source":"stderr"}"#;
+        let (raw, payload) = parse_raw_payload(stdout, stderr, "lint.test");
+        assert_eq!(raw, stdout);
+        assert_eq!(payload["source"], "stdout");
+        let (raw, payload) = parse_raw_payload("{bad", stderr, "lint.test");
+        assert_eq!(raw, stderr);
+        assert_eq!(payload["source"], "stderr");
+        let (_, payload) = parse_raw_payload("{bad", "[bad", "lint.test");
+        let error = serde_json::from_str::<serde_json::Value>("{bad").unwrap_err();
+        assert_eq!(payload["command"], "lint.test");
+        assert_eq!(payload["error"]["code"], "CLI.BACKEND_PROTOCOL_ERROR");
+        assert_eq!(
+            payload["error"]["message"],
+            format!("sc-lint returned invalid JSON: {error}")
+        );
+    }
 
     #[test]
     fn descriptor_command_shape_is_closed_to_sc_lint_subcommands() {
