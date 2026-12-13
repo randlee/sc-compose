@@ -29,6 +29,17 @@ pub enum JsonEscapeMode {
     Auto,
 }
 
+impl JsonEscapeMode {
+    /// Return this mode's stable serde wire spelling.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Legacy => "legacy",
+            Self::Auto => "auto",
+        }
+    }
+}
+
 /// Output escaping policy selected by the caller for a template render.
 ///
 /// The renderer only consumes this opaque policy. Callers remain responsible
@@ -945,6 +956,17 @@ mod tests {
             let parsed: serde_json::Value = serde_json::from_str(&output)
                 .unwrap_or_else(|error| panic!("expected JSON for {template_name}: {error}"));
             assert_eq!(parsed, json!(original), "template={template_name}");
+        }
+    }
+
+    #[test]
+    fn json_escape_mode_names_match_serde_wire_spelling() {
+        for (mode, spelling) in [
+            (JsonEscapeMode::Auto, "auto"),
+            (JsonEscapeMode::Legacy, "legacy"),
+        ] {
+            assert_eq!(mode.as_str(), spelling);
+            assert_eq!(serde_json::to_value(mode).unwrap(), json!(spelling));
         }
     }
 

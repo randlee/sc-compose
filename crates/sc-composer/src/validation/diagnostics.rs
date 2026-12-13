@@ -179,9 +179,9 @@ fn json_mode_include_conflict_diagnostics(
                     format!(
                         "included template JSON escape mode conflicts with root: root `{}` uses effective mode `{}`, but included template `{}` declares `{}`; included templates must match the root mode",
                         resolved_path.display(),
-                        json_mode_name(root_mode),
+                        root_mode.as_str(),
                         path.display(),
-                        json_mode_name(included_mode),
+                        included_mode.as_str(),
                     ),
                 )
                 .with_path(resolved_path.to_path_buf())
@@ -189,13 +189,6 @@ fn json_mode_include_conflict_diagnostics(
             )
         })
         .collect()
-}
-
-const fn json_mode_name(mode: crate::JsonEscapeMode) -> &'static str {
-    match mode {
-        crate::JsonEscapeMode::Legacy => "legacy",
-        crate::JsonEscapeMode::Auto => "auto",
-    }
 }
 
 fn quoted_json_placeholder_expressions(body: &str) -> Vec<String> {
