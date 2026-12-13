@@ -1225,7 +1225,7 @@ fn direct_pour_rejects_duplicate_mixed_and_missing_sources_before_staging() {
 fn missing_direct_formula_reports_typed_source_failure() {
     let root = TempFixture::new("direct-pour-missing-source");
     let output = isolated_sc_compose()
-        .args(["bead", "pour", "missing.formula.toml", "--json"])
+        .args(["bead", "pour", "./missing.formula.toml", "--json"])
         .current_dir(&root.path)
         .bounded_output()
         .unwrap();
@@ -1256,6 +1256,47 @@ fn assert_receipt_paths_exist_or_are_ephemeral(payload: &serde_json::Value) -> V
         }
     }
     ephemeral
+}
+
+// Direct pour resolves `bd` from PATH, and only Unix finds a script there.
+#[cfg(unix)]
+#[test]
+fn direct_discovery_preserves_bd_failure_only_when_local_lookup_misses() {
+    let fixture = TempFixture::new("direct-discovery-failure");
+    let root = &fixture.path;
+    let registry = root.join(".beads/formulas");
+    fs::create_dir_all(&registry).unwrap();
+    fs::write(
+        registry.join("local.formula.toml.j2"),
+        "formula = \"local\"\nversion = 1\ntype = \"workflow\"\n",
+    )
+    .unwrap();
+    fs::create_dir(root.join("fake-bin")).unwrap();
+    fake_exec::install(
+        &root.join("fake-bin/bd"),
+        "#!/bin/sh\nif [ \"$1\" = where ]; then exit 7; fi\nif [ \"$1\" = formula ]; then exit 8; fi\nexit 1\n",
+    );
+    let run = |name: &str| {
+        isolated_sc_compose()
+            .args(["bead", "pour", name, "--json"])
+            .current_dir(root)
+            .env("PATH", fixture.path_with_fake_tools())
+            .bounded_output()
+            .unwrap()
+    };
+    let local = run("local");
+    let local_json: serde_json::Value = serde_json::from_slice(&local.stdout).unwrap();
+    assert_eq!(
+        local_json["payload"]["outcome"]["failed"]["code"],
+        "BEADS_COOK_FAILED"
+    );
+    let missing = run("missing");
+    let missing_json: serde_json::Value = serde_json::from_slice(&missing.stdout).unwrap();
+    assert_eq!(missing.status.code(), Some(2), "{missing:?}");
+    assert_eq!(
+        missing_json["payload"]["error"]["code"],
+        "BEADS_WHERE_FAILED"
+    );
 }
 
 // Direct pour resolves `bd` from PATH, and only Unix finds a script there.
