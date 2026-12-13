@@ -1,0 +1,74 @@
+{
+  "reviewer": "hexide-bd-reviewer comp-hlgb",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-compose-config"
+  ],
+  "frozen_head": "665f0baa38b81f34aa926e38cda52c3cc424c18b",
+  "crates": [
+    {
+      "crate": "sc-compose-config",
+      "lines": 514,
+      "limit": 455
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-cg2j",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/layers.rs:126",
+      "summary": "The crate never needs the merged document. For allowed_roots it rebuilds per-layer history (remember_roots) and takes the newest valid entry per name; for the four scalar keys it takes the winning row per key. To get there it re-resolves every prefix of the file list (each file is re-read once per later file), discards warnings on those passes, shares an Rc<RefCell<Vec<String>>> through a Lenient ",
+      "net_line_delta": -65
+    },
+    {
+      "id": "comp-s76j",
+      "severity": "important",
+      "location": "crates/sc-compose-config/src/lib.rs:138",
+      "summary": "An empty value counts as unset only for SC_LOG_ROOT. SC_COMPOSE_TEMPLATE_DIR=\"\" resolves to `env.current_dir.join(\"\")`, and collect_roots then canonicalizes it and grants the whole current directory as the sc-compose-templates allowed root, even when --root is a different folder. SC_COMPOSE_DATA_DIR=\"\" likewise grants ./examples. The empty-string root was already closed for file entries (fuzz_bp_1",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-vfby",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/lib.rs:221",
+      "summary": "The two built-in roots are declared twice: as a JSON `{name: true}` document at lines 264-267 and again as string matches here. The `true` placeholder is pushed through sc-config only so that a SourceKind::Default row can be recognised and turned back into a path.",
+      "net_line_delta": -14
+    },
+    {
+      "id": "comp-oe7c",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/paths.rs:32",
+      "summary": "ADR-0027 D3 states one rule: a relative path resolves against the folder that holds the declaring `.sc` directory. The code implements it as two layout cases plus three error strings. The drop-in case's `home directory is unavailable` cannot occur, because drop-ins are only listed when env.home is Some.",
+      "net_line_delta": -11
+    },
+    {
+      "id": "comp-n349",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/lib.rs:154",
+      "summary": "paths::resolve already returns \"empty path\" for an empty value (paths.rs:18-19), so the rule and its message are written twice and emptiness is tested twice.",
+      "net_line_delta": -2
+    },
+    {
+      "id": "comp-p0yn",
+      "severity": "important",
+      "location": "crates/sc-compose-config/src/lib.rs:194",
+      "summary": "The accepted top-level keys are listed here and again in the table in load (lines 276-280). A key added to one list only is either reported as unknown or never read.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-ie2b",
+      "severity": "important",
+      "location": "crates/sc-compose-config/src/lib.rs:223",
+      "summary": "Where the examples live inside data_dir is decided twice: here for the trusted root, and in crates/sc-compose/src/template_store.rs:115 (`source_dir: data_dir.join(\"examples\")`) for the store that reads them. If one changes, the store reads a folder that is not the trusted one.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-0wog",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/layers.rs:96",
+      "summary": "defaults::var matches environment names case-insensitively on Windows (tested for the D5 directory variables), but this filter is case-sensitive everywhere. On Windows a lower-case or mixed-case SC_COMPOSE__ALLOWED_ROOTS__* variable is ignored without a warning. Is that intended?",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -92
+}

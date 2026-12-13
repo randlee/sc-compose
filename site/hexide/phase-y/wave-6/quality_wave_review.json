@@ -1,0 +1,206 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "47611a75b3836d8aa4f0e001da73a1c12a527267...665f0baa38b81f34aa926e38cda52c3cc424c18b"
+ ],
+ "frozen_head": "665f0baa38b81f34aa926e38cda52c3cc424c18b",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2496,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 11614,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12094,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6399,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 844,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-cwii.1",
+   "severity": "blocking",
+   "location": "crates/sc-composer/src/composer.rs:335",
+   "summary": "Regression in this delta: protect_higher_braces treats '{% raw %}' inside a Jinja comment or string literal as a real raw tag, so a later-pass '{{{ b }}}' is left unprotected and pass 1 fails. Reproduced: fails at 665f0baa, renders 'A B' at 47611a75.",
+   "net_line_delta": 25,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-cwii.2",
+   "severity": "blocking",
+   "location": "crates/sc-compose-config/src/layers.rs:99",
+   "summary": "A bad SC_COMPOSE__ALLOWED_ROOTS__<NAME> entry still revokes the file-configured root of the same name (comp-gcnf only partly fixed; ADR-0027 D4). Reproduced with the CLI.",
+   "net_line_delta": 10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-cwii.3",
+   "severity": "blocking",
+   "location": "crates/sc-compose/src/commands/compose.rs:65",
+   "summary": "render without --all silently drops pass-scoped inputs when a global --var precedes --pass (--var g=1 --pass 1 --var name=x renders name empty, exit 0, no diagnostic). Reproduced.",
+   "net_line_delta": 5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-cwii.4",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:247",
+   "summary": "Recursion limit disabled although the depth walk reads raw storage while json.dumps calls items()/__iter__.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-cwii.5",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/compose_render.rs:39",
+   "summary": "Pass-N raise_exception path is filled only for render --all; render without --all and validate --check-render report path null (FR-7).",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-cwii.6",
+   "severity": "important",
+   "location": "crates/sc-compose/docs/manual/bead.md:112",
+   "summary": "help bead still says bd_executable defaults to bd on PATH, although the configured bd_executable applies first (comp-csbv).",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-cwii.7",
+   "severity": "important",
+   "location": "docs/project-plan.md:1",
+   "summary": "comp-w9ct is closed with null notes: no record of just lint, just test, wheel pytest, xwin or sc-lint deltas.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-cwii.8",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/compose.rs:68",
+   "summary": "Ruling rejects --pass groups without --all, but a bare --pass with no inputs is accepted and a new test asserts success.",
+   "net_line_delta": 3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-cwii.9",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/composer.rs:353",
+   "summary": "Higher-brace expressions containing {% are emitted as a |safe string, but the legacy JSON formatter ignores safe and would escape them. Reasoned from code, not run.",
+   "net_line_delta": 4,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-cwii.10",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:248",
+   "summary": "Regression in this delta: a dict or list subclass passes the 128-level walk and segfaults Python (SIGSEGV at depth 5000 on CPython 3.12) because the parser's recursion limit is now disabled. Reproduced.",
+   "net_line_delta": 15,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-cwii.11",
+   "severity": "important",
+   "location": "crates/sc-composer/src/composer.rs:335",
+   "summary": "'{% raw %}' in a comment or string breaks higher-brace protection.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-cwii.12",
+   "severity": "important",
+   "location": "crates/sc-compose-config/src/layers.rs:99",
+   "summary": "Bad env allowed-roots entry revokes the file root.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-cwii.13",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/compose_render.rs:39",
+   "summary": "comp-9hyi fix covers only render --all: pass-2 raise_exception has path null from render without --all and validate --check-render. Reproduced.",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-cwii.14",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/compose.rs:203",
+   "summary": "validate without --all silently drops pass-scoped --var and --var-file.",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-cwii.15",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/tests/test_contract.py:688",
+   "summary": "Five beads wheel tests fail on CPython 3.12 (supported, requires-python >=3.9) on interpreter-specific assertions; all pass on 3.11. Predates the delta.",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-cwii.16",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/compose.rs:65",
+   "summary": "Global --var before --pass bypasses the comp-ogng rejection.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-cwii.17",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/compose_render.rs:44",
+   "summary": "Later-pass path is recovered by matching the message substring 'of the pass ', only for --all.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-cwii.18",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/template_init.rs:342",
+   "summary": "An empty --var value is reported as 'values could not be substituted without overlap' with unrelated advice.",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-cwii.19",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/var_file.rs:57",
+   "summary": "Non-finite var-file numbers: JSON parsed twice, classified by serde message prefix, source error dropped, no line/column or recovery hint.",
+   "net_line_delta": 4,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 94,
+ "summary": "FAIL: 13 new open findings (3 blocking, 4 important, 6 minor). 43 earlier findings remain open (37 from wave 2, 6 older). fmt, clippy, cargo test (1405 passed, 0 failed, 39 ignored), MSVC xwin --no-run and the bindings/python wheel tests (87 passed) passed. Beads wheel tests: 160 passed on CPython 3.11; 5 fail on 3.12. No CI check runs at this head. sc-composer is 18 lines over its limit (owner-accepted per comp-rfhj). sc-compose-config has 514 production lines and no per-crate limit; workspace 34880 of 35293. net_line_delta values are quality-mgr estimates, not measurements."
+}

@@ -1,0 +1,193 @@
+{
+  "reviewer": "hexide-bd-reviewer comp-ebzi",
+  "mode": "aggressive",
+  "scope": [
+    "bindings/python"
+  ],
+  "frozen_head": "665f0baa38b81f34aa926e38cda52c3cc424c18b",
+  "crates": [
+    {
+      "crate": "bindings/python",
+      "lines": 2496,
+      "limit": 2778
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-66x5",
+      "severity": "minor",
+      "location": "bindings/python/src/convert/values.rs:119",
+      "summary": "This guard cannot fail. validate_input_value in crates/sc-composer/src/types.rs returns Ok for every serde_json::Value variant, recursively, so the second name validated_input_value and its error path do nothing.",
+      "net_line_delta": -7
+    },
+    {
+      "id": "comp-x3au",
+      "severity": "minor",
+      "location": "bindings/python/src/convert/values.rs:7",
+      "summary": "This is a hand-written converter for what serde_json::to_string plus Python's json.loads already does. The sibling binding does it that way (bindings/sc-composer-beads-python/src/lib.rs:254), so the workspace has two. The `else { Ok(py.None()) }` arm would also turn an unconvertible number into None.",
+      "net_line_delta": -25
+    },
+    {
+      "id": "comp-nn9h",
+      "severity": "minor",
+      "location": "bindings/python/src/convert/helpers.rs:8",
+      "summary": "PyO3 already provides this. A PathBuf argument accepts str and os.PathLike through os.fspath. The hand-written version also rejects paths that are not valid UTF-8.",
+      "net_line_delta": -12
+    },
+    {
+      "id": "comp-smr5",
+      "severity": "minor",
+      "location": "bindings/python/src/types/results.rs:511",
+      "summary": "The defaults and metadata getters are written twice, on Frontmatter here and on PassConfig (types/policy.rs:361-386). MetadataValue is serde-transparent, so each whole map serializes in one call.",
+      "net_line_delta": -34
+    },
+    {
+      "id": "comp-74oz",
+      "severity": "minor",
+      "location": "bindings/python/src/errors.rs:275",
+      "summary": "The same table is written twice in this crate (also extraction_diagnostic_kind_str, types/results.rs:20). The library's serde derive (rename_all = snake_case) already defines these spellings.",
+      "net_line_delta": -17
+    },
+    {
+      "id": "comp-ebzi:F6",
+      "severity": "important",
+      "location": "bindings/python/src/types/results.rs:29",
+      "summary": "Both driving adapters hold this wire-spelling table: here and format_source in crates/sc-compose/src/commands/extract.rs:220. The fact belongs in the library that owns the enum.",
+      "net_line_delta": 1
+    },
+    {
+      "id": "comp-zdmi",
+      "severity": "minor",
+      "location": "bindings/python/src/errors.rs:245",
+      "summary": "This guards a failure that import already prevents. register() loads the embedded helper module and reads all six classes, and construction passes only adapter-typed arguments. If it did fire, it would replace a typed error with a plain Exception. The `Cache nothing unless every registered exception is a class` loop (line 65) repeats the getattr that register() does next.",
+      "net_line_delta": -22
+    },
+    {
+      "id": "comp-9lx7",
+      "severity": "minor",
+      "location": "bindings/python/src/functions.rs:23",
+      "summary": "The same four-line attribute appears 19 times (functions.rs 10, errors.rs 8, types/request.rs 1), about 76 lines stating one fact about PyO3 signatures.",
+      "net_line_delta": -64
+    },
+    {
+      "id": "comp-fmun",
+      "severity": "minor",
+      "location": "bindings/python/python/sc_compose/__init__.py:65",
+      "summary": "The public name list is typed twice here (the import list and __all__), on top of the Rust registration and the stub. PyO3 already builds _native.__all__ from module.add, add_class and add_function.",
+      "net_line_delta": -120
+    },
+    {
+      "id": "comp-ebzi:F10",
+      "severity": "important",
+      "location": "bindings/python/src/types/policy.rs:139",
+      "summary": "The surface builds a fake nine-field ComposeRequest to reach a confinement check the library does not offer. That is logic in a driving adapter, and a Rust caller cannot perform the same operation directly.",
+      "net_line_delta": -6
+    },
+    {
+      "id": "comp-ebzi:F11",
+      "severity": "important",
+      "location": "bindings/python/src/functions.rs:34",
+      "summary": "The surface assembles the checked-render contract itself. render_loaded_template (lines 133-139) does it again, and so does the CLI (commands/compose.rs:227).",
+      "net_line_delta": 6
+    },
+    {
+      "id": "comp-ebzi:F12",
+      "severity": "important",
+      "location": "bindings/python/src/errors.rs:100",
+      "summary": "The rule for which refusals list the configured roots is written here and again in the CLI's decorate (crates/sc-compose/src/config.rs:75).",
+      "net_line_delta": -5
+    },
+    {
+      "id": "comp-ebzi:F13",
+      "severity": "minor",
+      "location": "bindings/python/src/convert/paths.rs:48",
+      "summary": "Merging configured roots into a policy is written here and identically in the CLI (crates/sc-compose/src/config.rs:52).",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-ebzi:F14",
+      "severity": "important",
+      "location": "bindings/python/src/types/policy.rs:338",
+      "summary": "The rule that pass 0 means the default pass is owned by sc-composer (types.rs, deserialize_pass_number) and retyped in the adapter.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-lisf",
+      "severity": "important",
+      "location": "bindings/python/src/types/policy.rs:71",
+      "summary": "json_escape_mode gets a second spelling from the Debug output, while the getter on the same class uses the serde spelling (enum_string).",
+      "net_line_delta": -1
+    },
+    {
+      "id": "comp-9fji",
+      "severity": "important",
+      "location": "bindings/python/src/types/policy.rs:21",
+      "summary": "This reimplements Python's str repr, which the linked interpreter provides, and gets newlines and control characters wrong.",
+      "net_line_delta": -3
+    },
+    {
+      "id": "comp-ebzi:F17",
+      "severity": "important",
+      "location": "bindings/python/src/functions.rs:229",
+      "summary": "The surface parses YAML itself before calling the library, and this is the crate's only use of serde_yaml.",
+      "net_line_delta": 2
+    },
+    {
+      "id": "comp-j2gu",
+      "severity": "minor",
+      "location": "bindings/python/src/functions.rs:46",
+      "summary": "This is a second Rust entry point for one operation. The name is in use (the atm-beads skill's sc_render.py calls it), so it has to stay, but a function body is not needed for it.",
+      "net_line_delta": -3
+    },
+    {
+      "id": "comp-ebzi:F19",
+      "severity": "important",
+      "location": "bindings/python/src/enums.rs:14",
+      "summary": "The constants for RuntimeKind, ProfileKind, UnknownVariablePolicy, JsonEscapeMode, VariableSource and DiagnosticSeverity retype spellings the library's serde derives already define. DiagnosticCode, by contrast, is generated from DiagnosticCode::ALL.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-ebzi:F20",
+      "severity": "important",
+      "location": "bindings/python/src/functions.rs:230",
+      "summary": "Stable error ids are retyped as string literals throughout the adapter (enums.rs, convert/basic.rs, maps.rs, paths.rs, types/policy.rs, results.rs), so a typo compiles. DiagnosticCode is their registry.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-u7md",
+      "severity": "important",
+      "location": "bindings/python/src/convert/basic.rs:57",
+      "summary": "The error value is wrong for two of its callers. extract_filter reuses extract_variable_names for include and exclude, so a non-string filter entry is reported as a required_variables error.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-ebzi:F22",
+      "severity": "important",
+      "location": "bindings/python/src/convert/tests.rs:1",
+      "summary": "This out-of-line test module has no #![cfg(test)] first line, so sc-lint counts about 178 test lines as production (crate total 2496 against about 2318 Rust production lines). A budget set from that count would be wrong.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-ebzi:F23",
+      "severity": "minor",
+      "location": "bindings/python/src/types/policy.rs:162",
+      "summary": "The exported class has no constructor and no getters, only a repr of counts, and ComposePolicy always sets ResolverPolicy::default(). No requirement was found that needs it in Python. It is public API of a framework, so unused here does not make it dead.",
+      "net_line_delta": -20
+    },
+    {
+      "id": "comp-ebzi:F24",
+      "severity": "minor",
+      "location": "bindings/python/src/exceptions.py:12",
+      "summary": "Most of this file validates argument types and builds a signature for exceptions that only the adapter constructs in normal use. tests/test_smoke.py asserts the constructor as a contract, but no requirement or owner decision for it was found.",
+      "net_line_delta": -45
+    },
+    {
+      "id": "comp-ebzi:F25",
+      "severity": "minor",
+      "location": "bindings/python/src/errors.rs:285",
+      "summary": "The same enum is rendered to text by a second match in the CLI (format_recovery_hint, crates/sc-compose/src/command_error.rs), with different wording and path escaping.",
+      "net_line_delta": 2
+    }
+  ],
+  "net_line_delta": -373
+}
