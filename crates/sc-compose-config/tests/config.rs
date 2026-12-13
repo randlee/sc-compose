@@ -162,6 +162,52 @@ fn malformed_layer_unknown_keys_and_bad_paths_warn_without_stopping_others() {
 }
 
 #[test]
+fn independent_layers_warn_per_file_and_keep_lower_scalar_under_table() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project/.sc", "bin"]);
+    write(
+        root,
+        "home/.sc/sc-compose.toml",
+        "unknown = 1\nbd_executable = 'lower-bd'\n",
+    );
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "unknown = 2\n[bd_executable]\nnested = 'ignored'\n",
+    );
+    write(
+        root,
+        "project/.sc/sc-compose.local.toml",
+        "[allowed_roots]\n",
+    );
+    let settings = load(&root.join("project"), &env(root));
+    assert_eq!(settings.bd_executable, Some(PathBuf::from("lower-bd")));
+    let unknown: Vec<_> = settings
+        .warnings
+        .iter()
+        .filter(|w| w.contains("unknown key unknown"))
+        .collect();
+    assert_eq!(unknown.len(), 2, "{:?}", settings.warnings);
+    assert!(
+        unknown
+            .iter()
+            .any(|w| w.contains("home/.sc/sc-compose.toml"))
+    );
+    assert!(
+        unknown
+            .iter()
+            .any(|w| w.contains("project/.sc/sc-compose.toml"))
+    );
+    assert!(
+        !settings
+            .warnings
+            .iter()
+            .any(|w| w.contains("invalid allowed_roots key allowed_roots"))
+    );
+}
+
+#[test]
 fn file_overrides_feed_roots_and_existing_environment_variables_win() {
     let temp = TempDir::new().unwrap();
     let root = temp.path();

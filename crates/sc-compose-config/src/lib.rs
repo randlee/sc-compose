@@ -287,23 +287,16 @@ fn collect_roots(
 /// Load settings from the configured layers; unusable entries become warnings.
 #[must_use]
 pub fn load(start: &Path, env: &Environment) -> Settings {
-    let shared = layers::Warnings::default();
     let mut warnings = Vec::new();
-    let rows = match layers::resolve(
+    let rows = layers::resolve(
         start,
         env,
         json!({"allowed_roots": {
             "sc-compose-templates": true,
             "sc-compose-examples": true
         }}),
-        &shared,
-    ) {
-        Ok(rows) => rows,
-        Err(error) => {
-            warnings.push(error.to_string());
-            Vec::new()
-        }
-    };
+        &mut warnings,
+    );
     let [templates, data, log, bd_executable] = [
         ("templates_dir", Some(defaults::TEMPLATE_DIR_ENV), false),
         ("data_dir", Some(defaults::DATA_DIR_ENV), false),
@@ -317,7 +310,6 @@ pub fn load(start: &Path, env: &Environment) -> Settings {
     let data_dir = data.unwrap_or_else(|| defaults::data(env));
     let log_root = log.unwrap_or_else(|| defaults::log(env));
     let roots = collect_roots(rows, env, &templates_dir, &data_dir, &mut warnings);
-    warnings.extend(shared.borrow().iter().cloned());
     Settings {
         roots,
         templates_dir,
