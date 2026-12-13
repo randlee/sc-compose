@@ -35,7 +35,7 @@ Resolves every conflict found in the records scan:
 | Z1.7 | new lib (sc-compose-reports) | Reports subsystem `reporting/*` + sc-lint runner + template-contracts target | CLI −3,100, lib +2,900 |
 | Z1.8 | sc-compose-config | Build crate fresh per ADR-0027 + boundary file + edges (not phase-y's) | +~450 |
 | Z1.9 | bindings/python, beads-python | Expose Z1.1–Z1.8 in wheels; parity test per R9 row | py +~400 |
-| Z1.10 | all tests | Drop/rewrite message-wording pins per inventory (keeps codes, fields, R1 rendered output) | tests − |
+| Z1.10 | all tests | Per `test-pins.md`: drop 148 wording pins (~450 lines), rewrite 91 to codes/`--json` fields (~190), keep 83 (rendered output, record-stated, crash/security guards) | tests −~450 |
 
 Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after its library bead. Net production lines: CLI ~−5,900, libraries ~+5,500, wheel +400; duplicates removed: 5.
 
