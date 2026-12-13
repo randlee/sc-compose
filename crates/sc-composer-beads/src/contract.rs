@@ -129,6 +129,9 @@ pub struct BeadComposeRequest {
     pub operation: BeadOperation,
     /// Root that confines template and ordinary output paths.
     pub working_directory: PathBuf,
+    /// Additional roots allowed for reading templates and includes.
+    #[serde(default)]
+    pub allowed_roots: Vec<PathBuf>,
     /// Input `.formula.toml.j2` or `.formula.json.j2` template path.
     pub template: PathBuf,
     /// Explicit destination `.formula.toml` or `.formula.json` path.

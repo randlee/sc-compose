@@ -44,6 +44,7 @@ impl Case {
             schema: BEADS_SCHEMA_V1.into(),
             operation: BeadOperation::Render,
             working_directory: self.0.clone(),
+            allowed_roots: Vec::new(),
             template,
             rendered_formula: output.clone(),
             compose_variables: vars,

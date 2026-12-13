@@ -479,6 +479,7 @@ fn request(
         schema: BEADS_SCHEMA_V1.to_owned(),
         operation: BeadOperation::PreviewPour,
         working_directory: root.into(),
+        allowed_roots: Vec::new(),
         template: template.into(),
         rendered_formula,
         compose_variables: Map::from_iter([

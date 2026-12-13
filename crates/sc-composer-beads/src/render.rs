@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -56,6 +56,7 @@ pub(crate) fn render_formula_in_root(
         working_directory,
         false,
         false,
+        &[],
     )
 }
 
@@ -66,8 +67,14 @@ pub(crate) fn render_formula_with_options(
     working_directory: &Path,
     advanced: bool,
     strict: bool,
+    allowed_roots: &[PathBuf],
 ) -> Result<(), BeadComposeError> {
-    let mut request = compose_request(template, compose_variables, working_directory)?;
+    let mut request = compose_request(
+        template,
+        compose_variables,
+        working_directory,
+        allowed_roots,
+    )?;
     // Reuse the library validation path so frontmatter `required_variables`
     // and `defaults` have the same meaning here as in `sc-composer` render.
     let (report, mut expanded) = sc_composer::validate_with_observer_and_delimiters_with_expansion(
@@ -122,7 +129,17 @@ pub(crate) fn render_formula_with_options(
                 .join("; "),
         });
     }
-    let rendered = sc_composer::Renderer::with_delimiters_and_escape_mode(
+    let rendered = render_expanded(template, &expanded.text, context, advanced)?;
+    atomic_write(rendered_formula, rendered.as_bytes())
+}
+
+fn render_expanded(
+    template: &Path,
+    text: &str,
+    context: BTreeMap<String, serde_json::Value>,
+    advanced: bool,
+) -> Result<String, BeadComposeError> {
+    sc_composer::Renderer::with_delimiters_and_escape_mode(
         OPEN_DELIMITER,
         CLOSE_DELIMITER,
         escape_mode(template, advanced),
@@ -131,22 +148,24 @@ pub(crate) fn render_formula_with_options(
     // would otherwise render as `""` or `"null"` and reach bd as a valid
     // formula; bead rendering refuses it (TMPL5-02).
     .map(sc_composer::Renderer::refusing_undefined)
-    .and_then(|renderer| {
-        renderer.render_named(&template.to_string_lossy(), &expanded.text, context)
-    })
+    .and_then(|renderer| renderer.render_named(&template.to_string_lossy(), text, context))
     .map_err(|error| BeadComposeError::RenderFailed {
         message: error.message().to_owned(),
-    })?;
-    atomic_write(rendered_formula, rendered.as_bytes())
+    })
 }
 
 fn compose_request(
     template: &Path,
     variables: &Map<String, serde_json::Value>,
     working_directory: &Path,
+    allowed_roots: &[PathBuf],
 ) -> Result<sc_composer::ComposeRequest, BeadComposeError> {
     let root =
         sc_composer::ConfiningRoot::new(working_directory).map_err(|error| render_error(&error))?;
+    let allowed_roots = allowed_roots
+        .iter()
+        .filter_map(|path| sc_composer::ConfiningRoot::new(path).ok())
+        .collect();
     Ok(sc_composer::ComposeRequest {
         runtime: None,
         mode: sc_composer::ComposeMode::File {
@@ -165,7 +184,10 @@ fn compose_request(
         vars_defaults: BTreeMap::new(),
         guidance_block: None,
         user_prompt: None,
-        policy: sc_composer::ComposePolicy::default(),
+        policy: sc_composer::ComposePolicy {
+            allowed_roots,
+            ..sc_composer::ComposePolicy::default()
+        },
     })
 }
 
@@ -355,7 +377,7 @@ mod tests {
             ("value".into(), json!("{{ literal }} {% raw %}")),
             ("items".into(), json!(["first", "second"])),
         ]);
-        render_formula_with_options(&template, &output, &vars, &root, true, false).unwrap();
+        render_formula_with_options(&template, &output, &vars, &root, true, false, &[]).unwrap();
         let rendered = fs::read_to_string(&output).unwrap();
         assert!(rendered.contains("{{ literal }} {% raw %}"));
         assert!(rendered.contains("title = \"first\""));
@@ -374,15 +396,15 @@ mod tests {
             ("extra".into(), json!("value")),
         ]);
         fs::write(&template, "title = \"{{ extra }}\"\n").unwrap();
-        render_formula_with_options(&template, &output, &vars, &root, true, true).unwrap();
+        render_formula_with_options(&template, &output, &vars, &root, true, true, &[]).unwrap();
         fs::write(
             &template,
             "---\nrequired_variables:\n  - declared\n---\ntitle = \"{{ extra }}\"\n",
         )
         .unwrap();
-        render_formula_with_options(&template, &output, &vars, &root, true, false).unwrap();
-        let error =
-            render_formula_with_options(&template, &output, &vars, &root, true, true).unwrap_err();
+        render_formula_with_options(&template, &output, &vars, &root, true, false, &[]).unwrap();
+        let error = render_formula_with_options(&template, &output, &vars, &root, true, true, &[])
+            .unwrap_err();
         assert!(error.to_string().contains("extra"));
         fs::remove_dir_all(root).unwrap();
     }
@@ -396,7 +418,7 @@ mod tests {
         fs::write(&include, "---\ndefaults:\n  fallback: '{{ not_a_template }}'\n---\ndefault = \"{{ fallback }}\"\n").unwrap();
         fs::write(&template, "@<part.j2>\nlower = \"{{ value | lower }}\"\nlength = {{ value | length }}\nslice = \"{{ value[:3] }}\"\n").unwrap();
         let vars = Map::from_iter([("value".into(), json!("A{BC"))]);
-        render_formula_with_options(&template, &output, &vars, &root, true, false).unwrap();
+        render_formula_with_options(&template, &output, &vars, &root, true, false, &[]).unwrap();
         let rendered = fs::read_to_string(output).unwrap();
         assert!(
             rendered.contains("default = \"{{ not_a_template }}\""),
@@ -422,7 +444,7 @@ mod tests {
             ("name".into(), json!("caller")),
             ("value".into(), json!("{{{ nested }}}")),
         ]);
-        render_formula_with_options(&template, &output, &vars, &root, true, false).unwrap();
+        render_formula_with_options(&template, &output, &vars, &root, true, false, &[]).unwrap();
         assert!(
             fs::read_to_string(output)
                 .unwrap()
@@ -443,7 +465,8 @@ mod tests {
         .unwrap();
         for (value, expected) in [("true", "selected = true"), ("false", "selected = false")] {
             let vars = Map::from_iter([("enabled".into(), json!(value))]);
-            render_formula_with_options(&template, &output, &vars, &root, true, false).unwrap();
+            render_formula_with_options(&template, &output, &vars, &root, true, false, &[])
+                .unwrap();
             assert_eq!(fs::read_to_string(&output).unwrap().trim(), expected);
         }
         fs::remove_dir_all(root).unwrap();

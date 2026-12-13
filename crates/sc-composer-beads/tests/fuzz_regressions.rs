@@ -68,6 +68,7 @@ impl Workspace {
                 schema: BEADS_SCHEMA_V1.into(),
                 operation: BeadOperation::PreviewAttach,
                 working_directory: root.clone(),
+                allowed_roots: Vec::new(),
                 template,
                 rendered_formula: root.join("sample.formula.toml"),
                 compose_variables: serde_json::Map::new(),

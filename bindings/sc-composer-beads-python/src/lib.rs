@@ -561,6 +561,7 @@ impl PyBeadComposeRequest {
                 schema: schema.to_owned(),
                 operation,
                 working_directory: coerce_path(py, working_directory, "working_directory")?,
+                allowed_roots: Vec::new(),
                 template: coerce_path(py, template, "template")?,
                 rendered_formula: coerce_path(py, rendered_formula, "rendered_formula")?,
                 compose_variables,
@@ -1090,6 +1091,7 @@ mod tests {
             schema: BEADS_SCHEMA_V1.to_owned(),
             operation: BeadOperation::Render,
             working_directory: root.clone(),
+            allowed_roots: Vec::new(),
             template,
             rendered_formula,
             compose_variables: json!({

@@ -877,6 +877,7 @@ fn missing_edge_error_lists_each_repair_in_plan_order() {
 fn phase_r_request_defaults_and_receipt_bytes_are_unchanged() {
     let request = include_str!("fixtures/beads/request.json");
     let request = parse_request(request).expect("Phase R request");
+    assert!(request.allowed_roots.is_empty());
     assert!(request.parent.is_none());
     assert!(request.ref_.is_none());
     assert!(request.relations.is_empty());
@@ -1279,6 +1280,7 @@ impl AdvancedFixture {
             schema: BEADS_SCHEMA_V1.into(),
             operation,
             working_directory: root.clone(),
+            allowed_roots: Vec::new(),
             template,
             rendered_formula: root.join("sample.formula.toml"),
             compose_variables: serde_json::Map::new(),
@@ -1330,6 +1332,40 @@ impl sc_composer_beads::ProcessRunner for AdvancedRunner {
             elapsed: std::time::Duration::ZERO,
         })
     }
+}
+
+#[test]
+fn allowed_roots_expand_template_reads_without_expanding_output_writes() {
+    let mut fixture = AdvancedFixture::new("formula = \"{{{ name }}}\"\n", BeadOperation::Validate);
+    let allowed = tempfile::tempdir().expect("create allowed root");
+    let external_template = allowed.path().join("external.formula.toml.j2");
+    std::fs::write(&external_template, "formula = \"{{{ name }}}\"\n")
+        .expect("write external template");
+    fixture.request.template = external_template;
+    fixture
+        .request
+        .allowed_roots
+        .push(allowed.path().to_path_buf());
+    fixture
+        .request
+        .compose_variables
+        .insert("name".into(), serde_json::json!("allowed root"));
+
+    let runner = AdvancedRunner::default();
+    let receipt =
+        sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner).unwrap();
+    assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
+    assert!(runner.formula.lock().unwrap().contains("allowed root"));
+
+    fixture.request.rendered_formula = allowed.path().join("outside.formula.toml");
+    let runner = AdvancedRunner::default();
+    let error = sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner)
+        .expect_err("allowed roots must not permit output outside working_directory");
+    assert!(matches!(
+        error,
+        BeadComposeError::OutputOutsideWorkingDirectory { .. }
+    ));
+    assert!(runner.calls.lock().unwrap().is_empty());
 }
 
 #[test]

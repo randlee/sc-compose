@@ -393,6 +393,7 @@ fn direct_pour_request(
         schema: BEADS_SCHEMA_V1.into(),
         operation,
         working_directory: root,
+        allowed_roots: Vec::new(),
         template: source,
         rendered_formula,
         compose_variables: serde_json::Map::new(),

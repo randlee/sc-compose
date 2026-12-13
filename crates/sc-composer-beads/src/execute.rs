@@ -404,6 +404,7 @@ fn render_stage(
             &normalized.working_directory,
             options.render_by == BeadRenderBy::ScCompose,
             options.strict,
+            &request.allowed_roots,
         )?;
         // Every operation writes the rendered formula exactly once and keeps
         // the private input until bd has read it. A pour destination outside
@@ -475,6 +476,7 @@ fn validate_request(
             path: request.working_directory.clone(),
         }
     })?;
+    let template_roots = canonical_template_roots(&working_directory, &request.allowed_roots);
     let template_path = if request.template.is_absolute() {
         request.template.clone()
     } else {
@@ -492,7 +494,7 @@ fn validate_request(
             path: public_path_buf(&template),
         });
     }
-    if !template.starts_with(&working_directory) {
+    if !within_any(&template, &template_roots) {
         return Err(BeadComposeError::TemplateOutsideWorkingDirectory {
             path: public_path_buf(&template),
         });
@@ -519,7 +521,7 @@ fn validate_request(
             | BeadOperation::Attach
             | BeadOperation::Repour
             | BeadOperation::PreviewRepour
-    ) && !rendered_formula.starts_with(&working_directory)
+    ) && !within_any(&rendered_formula, std::slice::from_ref(&working_directory))
     {
         return Err(BeadComposeError::OutputOutsideWorkingDirectory {
             path: public_path_buf(&rendered_formula),
@@ -540,6 +542,20 @@ fn validate_request(
         rendered_formula,
         advanced: false,
     })
+}
+
+fn within_any(path: &Path, roots: &[PathBuf]) -> bool {
+    roots.iter().any(|root| path.starts_with(root))
+}
+
+fn canonical_template_roots(working_directory: &Path, allowed_roots: &[PathBuf]) -> Vec<PathBuf> {
+    std::iter::once(working_directory.to_path_buf())
+        .chain(
+            allowed_roots
+                .iter()
+                .filter_map(|root| fs::canonicalize(root).ok()),
+        )
+        .collect()
 }
 
 fn validate_request_preamble(
@@ -1101,6 +1117,7 @@ pub(crate) mod tests {
             schema: String::from(BEADS_SCHEMA_V1),
             operation,
             working_directory: root.into(),
+            allowed_roots: Vec::new(),
             template,
             rendered_formula: root.join("example.formula.toml"),
             compose_variables: Map::from_iter([(String::from("people"), json!([{"name": "Ada"}]))]),

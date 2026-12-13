@@ -149,6 +149,7 @@ impl Workspace {
             schema: BEADS_SCHEMA_V1.into(),
             operation,
             working_directory: self.root.clone(),
+            allowed_roots: Vec::new(),
             template: self.root.join("release.formula.toml.j2"),
             rendered_formula: self.root.join("build/release.formula.toml"),
             compose_variables: serde_json::Map::new(),
