@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::{
     BeadComposeError, BeadComposeRequest, BeadDiagnostic, BeadId, BeadOperation, BeadOutcome,
-    BeadRelation, BeadStage, BeadStageOutcome, BeadStageReceipt, GraphRef, PourAuthorization,
+    BeadRelation, BeadStage, BeadStageOutcome, GraphRef, PourAuthorization,
     RefusedBeadComposeReceipt, RequestParseOutcome, StepId,
 };
 
@@ -223,17 +223,13 @@ pub(crate) fn parse_request_with_outcome(
             let receipt = crate::execute::receipt(
                 &shape,
                 rendered_formula,
-                vec![BeadStageReceipt {
-                    stage: BeadStage::Validate,
-                    argv: Vec::new(),
-                    exit_status: None,
-                    elapsed_ms: 0,
-                    stdout_excerpt: String::new(),
-                    stderr_excerpt: crate::execute::excerpt(&error.to_string()),
-                    outcome: BeadStageOutcome::Failed {
+                vec![crate::BeadStageReceipt::no_process(
+                    BeadStage::Validate,
+                    crate::execute::excerpt(&error.to_string()),
+                    BeadStageOutcome::Failed {
                         code: error.code().into(),
                     },
-                }],
+                )],
                 BeadOutcome::Refused {
                     code: error.code().into(),
                 },

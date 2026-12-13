@@ -187,25 +187,16 @@ fn refuse_registry_relations(
     normalized: NormalizedRequest,
     mut stages: Vec<BeadStageReceipt>,
 ) -> BeadComposeReceipt {
-    let code = BeadComposeError::GraphRelationInvalid {
-        index: 0,
-        reason: crate::GraphRelationInvalidReason::RegistryPour,
-    }
-    .code()
-    .to_owned();
-    stages.push(crate::BeadStageReceipt {
-        stage: if request.operation == BeadOperation::PreviewPour {
+    let code = BeadComposeError::GRAPH_RELATION_INVALID_CODE.to_owned();
+    stages.push(crate::BeadStageReceipt::no_process(
+        if request.operation == BeadOperation::PreviewPour {
             BeadStage::PreviewPour
         } else {
             BeadStage::Pour
         },
-        argv: Vec::new(),
-        exit_status: None,
-        elapsed_ms: 0,
-        stdout_excerpt: String::new(),
-        stderr_excerpt: "relations are unavailable for registry pour".into(),
-        outcome: crate::BeadStageOutcome::Failed { code: code.clone() },
-    });
+        "relations are unavailable for registry pour".into(),
+        crate::BeadStageOutcome::Failed { code: code.clone() },
+    ));
     let mut result = receipt(
         request,
         normalized.rendered_formula,

@@ -128,10 +128,9 @@ fn run_bounded(spec: &CommandSpec, stdout_limit: usize) -> io::Result<ProcessOut
     let mut terminated_for_limit = false;
     let mut capture_disconnected = false;
     while !capture.is_complete() {
-        match capture_receiver.recv_timeout(Duration::from_millis(10)) {
+        match capture_receiver.recv() {
             Ok(event) => capture.observe(event),
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
-            Err(mpsc::RecvTimeoutError::Disconnected) => {
+            Err(mpsc::RecvError) => {
                 capture_disconnected = true;
             }
         }
@@ -438,14 +437,6 @@ pub(crate) fn output_limit_bytes(error: &io::Error) -> Option<usize> {
         .get_ref()
         .and_then(|source| source.downcast_ref::<OutputLimitError>())
         .map(|source| source.0)
-        .or_else(|| {
-            (error.kind() == io::ErrorKind::Other && error.to_string() == OUTPUT_LIMIT_ERROR_MARKER)
-                .then_some(PROCESS_OUTPUT_LIMIT_BYTES)
-        })
-}
-
-pub(crate) fn is_process_output_limit_error(error: &io::Error) -> bool {
-    output_limit_bytes(error).is_some()
 }
 
 #[cfg(test)]
@@ -457,7 +448,7 @@ mod tests {
 
     use super::{
         CaptureEvent, CaptureState, CaptureTracker, CapturedStream, PROCESS_OUTPUT_LIMIT_BYTES,
-        StreamKind, capture_stream, is_process_output_limit_error, join_capture_readers,
+        StreamKind, capture_stream, join_capture_readers, output_limit_bytes,
         process_output_limit_error,
     };
 
@@ -479,7 +470,10 @@ mod tests {
 
     #[test]
     fn process_output_limit_error_has_a_distinct_internal_marker() {
-        assert!(is_process_output_limit_error(&process_output_limit_error()));
+        assert_eq!(
+            output_limit_bytes(&process_output_limit_error()),
+            Some(PROCESS_OUTPUT_LIMIT_BYTES)
+        );
     }
 
     #[test]

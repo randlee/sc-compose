@@ -9,12 +9,9 @@ use crate::contract::{
     BeadOutcome, BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, PourAuthorization,
 };
 use crate::error::{BeadComposeError, short_cause};
-use crate::paths::{public_path_buf, public_path_display};
+use crate::paths::{present_snapshot_paths, public_path_buf, public_path_display};
 use crate::render::{render_formula_with_options, validate_output_destination};
-use crate::runner::{
-    CommandSpec, PROCESS_OUTPUT_LIMIT_BYTES, ProcessOutput, ProcessRunner, StdProcessRunner,
-    is_process_output_limit_error,
-};
+use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner, StdProcessRunner};
 use crate::snapshot::InputSnapshot;
 
 const OUTPUT_EXCERPT_LIMIT: usize = 16 * 1024;
@@ -134,17 +131,6 @@ pub fn execute_graph_revision_with_options_and_runner(
     {
         return Err(BeadComposeError::PourAuthorizationRequired);
     }
-    if execution.render_by == BeadRenderBy::ScCompose {
-        for (key, value) in &request.bead_variables {
-            if request.compose_variables.contains_key(key) {
-                return Err(BeadComposeError::BeadVariableKeyDuplicate { key: key.clone() });
-            }
-            request
-                .compose_variables
-                .insert(key.clone(), serde_json::Value::String(value.clone()));
-        }
-        request.bead_variables.clear();
-    }
     let original_operation = request.operation;
     let compare_only = matches!(
         original_operation,
@@ -170,6 +156,18 @@ pub fn execute_graph_revision_with_options_and_runner(
             request.parent = Some(parent.clone());
             request.ref_ = Some(reference.clone());
         }
+    }
+    validate_request_preamble(
+        &request,
+        if execution.render_by == BeadRenderBy::ScCompose {
+            validate_repour_shape_advanced
+        } else {
+            validate_repour_shape
+        },
+        false,
+    )?;
+    if execution.render_by == BeadRenderBy::ScCompose {
+        merge_bead_variables(&mut request)?;
     }
     let mut result = execute_graph(
         &request,
@@ -238,24 +236,13 @@ fn execute_with_options_runner_and_diagnostics(
     if options.render_by == BeadRenderBy::ScCompose {
         let shape = if crate::graph::is_attach(request.operation) {
             validate_attach_shape_advanced
-        } else if matches!(
-            request.operation,
-            BeadOperation::Repour | BeadOperation::PreviewRepour
-        ) {
+        } else if request.operation.is_repour() {
             validate_repour_shape_advanced
         } else {
             validate_formula_shape
         };
         validate_request_preamble(request, shape, false)?;
-        for (key, value) in &request.bead_variables {
-            if effective.compose_variables.contains_key(key) {
-                return Err(BeadComposeError::BeadVariableKeyDuplicate { key: key.clone() });
-            }
-            effective
-                .compose_variables
-                .insert(key.clone(), serde_json::Value::String(value.clone()));
-        }
-        effective.bead_variables.clear();
+        merge_bead_variables(&mut effective)?;
     }
     let request = &effective;
     if crate::graph::is_attach(request.operation) {
@@ -264,26 +251,44 @@ fn execute_with_options_runner_and_diagnostics(
             options,
             runner,
             diagnostics,
-            validate_attach_shape,
+            if options.render_by == BeadRenderBy::ScCompose {
+                validate_attach_shape_advanced
+            } else {
+                validate_attach_shape
+            },
             None,
             false,
         )
-    } else if matches!(
-        request.operation,
-        BeadOperation::Repour | BeadOperation::PreviewRepour
-    ) {
+    } else if request.operation.is_repour() {
         execute_graph(
             request,
             options,
             runner,
             diagnostics,
-            validate_repour_shape,
+            if options.render_by == BeadRenderBy::ScCompose {
+                validate_repour_shape_advanced
+            } else {
+                validate_repour_shape
+            },
             None,
             false,
         )
     } else {
         execute_formula(request, options, runner, diagnostics)
     }
+}
+
+fn merge_bead_variables(request: &mut BeadComposeRequest) -> Result<(), BeadComposeError> {
+    for (key, value) in &request.bead_variables {
+        if request.compose_variables.contains_key(key) {
+            return Err(BeadComposeError::BeadVariableKeyDuplicate { key: key.clone() });
+        }
+        request
+            .compose_variables
+            .insert(key.clone(), serde_json::Value::String(value.clone()));
+    }
+    request.bead_variables.clear();
+    Ok(())
 }
 
 /// `preview-attach`, `attach` and `repour`: render, then build the graph.
@@ -404,7 +409,7 @@ fn render_stage(
             &normalized.working_directory,
             options.render_by == BeadRenderBy::ScCompose,
             options.strict,
-            &request.allowed_roots,
+            &normalized.allowed_roots,
         )?;
         // Every operation writes the rendered formula exactly once and keeps
         // the private input until bd has read it. A pour destination outside
@@ -463,6 +468,7 @@ pub(crate) struct NormalizedRequest {
     pub(crate) working_directory: PathBuf,
     pub(crate) template: PathBuf,
     pub(crate) rendered_formula: PathBuf,
+    pub(crate) allowed_roots: Vec<PathBuf>,
     pub(crate) advanced: bool,
 }
 
@@ -476,7 +482,8 @@ fn validate_request(
             path: request.working_directory.clone(),
         }
     })?;
-    let template_roots = canonical_template_roots(&working_directory, &request.allowed_roots);
+    let allowed_roots = canonical_allowed_roots(&request.allowed_roots);
+    let template_roots = canonical_template_roots(&working_directory, &allowed_roots);
     let template_path = if request.template.is_absolute() {
         request.template.clone()
     } else {
@@ -540,6 +547,7 @@ fn validate_request(
         working_directory,
         template,
         rendered_formula,
+        allowed_roots,
         advanced: false,
     })
 }
@@ -548,13 +556,20 @@ fn within_any(path: &Path, roots: &[PathBuf]) -> bool {
     roots.iter().any(|root| path.starts_with(root))
 }
 
+fn canonical_allowed_roots(allowed_roots: &[PathBuf]) -> Vec<PathBuf> {
+    allowed_roots
+        .iter()
+        .filter_map(|root| {
+            sc_composer::ConfiningRoot::new(root)
+                .ok()
+                .map(sc_composer::ConfiningRoot::into_inner)
+        })
+        .collect()
+}
+
 fn canonical_template_roots(working_directory: &Path, allowed_roots: &[PathBuf]) -> Vec<PathBuf> {
     std::iter::once(working_directory.to_path_buf())
-        .chain(
-            allowed_roots
-                .iter()
-                .filter_map(|root| fs::canonicalize(root).ok()),
-        )
+        .chain(allowed_roots.iter().cloned())
         .collect()
 }
 
@@ -806,21 +821,7 @@ pub(crate) fn run_stage_with_output(
 ) -> Result<Result<ProcessOutput, BeadOutcome>, BeadComposeError> {
     let stage = failure.stage();
     let output = runner.run(spec).map_err(|error| {
-        if is_process_output_limit_error(&error) {
-            BeadComposeError::ProcessOutputLimitExceeded {
-                stage,
-                limit_bytes: PROCESS_OUTPUT_LIMIT_BYTES,
-            }
-        } else if error.kind() == std::io::ErrorKind::InvalidInput {
-            BeadComposeError::ProcessArgumentInvalid {
-                executable: spec.executable.clone(),
-                message: error.to_string(),
-            }
-        } else {
-            BeadComposeError::BdUnavailable {
-                executable: spec.executable.clone(),
-            }
-        }
+        crate::error::spawn_error(stage, spec.executable.clone(), &error, str::to_owned)
     })?;
     if output.exit_status == Some(0) {
         stages.push(process_receipt(
@@ -831,11 +832,7 @@ pub(crate) fn run_stage_with_output(
         ));
         Ok(Ok(output))
     } else {
-        let diagnostic = if output.stderr.trim().is_empty() {
-            &output.stdout
-        } else {
-            &output.stderr
-        };
+        let diagnostic = crate::error::process_output_diagnostic(&output);
         let code = failure
             .error(output.exit_status, diagnostic)
             .code()
@@ -847,24 +844,6 @@ pub(crate) fn run_stage_with_output(
             BeadStageOutcome::Failed { code: code.clone() },
         ));
         Ok(Err(BeadOutcome::Failed { code }))
-    }
-}
-
-fn present_snapshot_paths(stages: &mut [BeadStageReceipt], snapshot: &Path, source: &Path) {
-    let snapshot = public_path_display(snapshot);
-    let source = public_path_display(source);
-    for stage in stages {
-        for argument in &mut stage.argv {
-            if argument == snapshot.as_str() {
-                argument.clone_from(&source);
-            }
-        }
-        stage.stderr_excerpt = stage
-            .stderr_excerpt
-            .replace(snapshot.as_str(), source.as_ref());
-        stage.stdout_excerpt = stage
-            .stdout_excerpt
-            .replace(snapshot.as_str(), source.as_ref());
     }
 }
 
@@ -1004,6 +983,33 @@ pub(crate) mod tests {
     }
 
     static WORKSPACE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+    #[test]
+    fn revision_route_rejects_invalid_bead_variable_before_merging() {
+        let root = workspace();
+        let mut request = request(&root, BeadOperation::PreviewPour);
+        request.bead_variables = BTreeMap::from([(String::from("1bad"), String::from("x"))]);
+        let revision = crate::revision::GraphRevisionOptions::new(
+            crate::revision::ExistingGraphTarget::PourRoot(crate::BeadId::new("proj-1").unwrap()),
+            crate::revision::UncommittedPolicy::Refuse,
+        );
+        let execution = crate::BeadExecutionOptions {
+            render_by: crate::BeadRenderBy::ScCompose,
+            strict: false,
+        };
+        let error = super::execute_graph_revision_with_options_and_runner(
+            &request,
+            &revision,
+            &execution,
+            &FakeRunner::default(),
+        )
+        .expect_err("invalid key must be checked on revision route");
+        assert!(
+            matches!(error, BeadComposeError::BeadVariableKeyInvalid { ref key } if key == "1bad"),
+            "{error}"
+        );
+        fs::remove_dir_all(root).expect("cleanup workspace");
+    }
 
     #[cfg(windows)]
     #[test]

@@ -132,10 +132,9 @@ fn graph_error_context(error: &BeadComposeError) -> Option<(Value, &'static str)
 
 fn revision_error_context(error: &BeadComposeError) -> Option<(Value, &'static str)> {
     match error {
-        BeadComposeError::GraphPlanChanged { reason, changes } => Some((
-            json!({ "reason": reason, "changes": changes }),
-            "Run repour to apply the requested graph changes.",
-        )),
+        BeadComposeError::GraphPlanChanged { reason, changes } => {
+            Some((json!({ "reason": reason, "changes": changes }), ""))
+        }
         BeadComposeError::GraphDirty => Some((
             json!({"reason": "dirty"}),
             "Run bd dolt commit or use --allow-uncommitted.",

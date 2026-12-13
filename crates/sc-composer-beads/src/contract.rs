@@ -366,6 +366,24 @@ pub struct BeadStageReceipt {
     pub outcome: BeadStageOutcome,
 }
 
+impl BeadStageReceipt {
+    pub(crate) fn no_process(
+        stage: BeadStage,
+        stderr_excerpt: String,
+        outcome: BeadStageOutcome,
+    ) -> Self {
+        Self {
+            stage,
+            argv: Vec::new(),
+            exit_status: None,
+            elapsed_ms: 0,
+            stdout_excerpt: String::new(),
+            stderr_excerpt,
+            outcome,
+        }
+    }
+}
+
 /// Final operation outcome.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

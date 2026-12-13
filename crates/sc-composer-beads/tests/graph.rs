@@ -773,10 +773,8 @@ fn read_and_apply_launch_errors_preserve_invoke_classification() {
         .expect_err("apply launch error must be a typed error");
     assert!(matches!(
         apply_error,
-        BeadComposeError::ProcessOutputLimitExceeded {
-            stage: BeadStage::Attach,
-            limit_bytes: sc_composer_beads::runner::PROCESS_OUTPUT_LIMIT_BYTES,
-        }
+        BeadComposeError::BdUnavailable { ref executable }
+            if executable == &PathBuf::from("fake-bd")
     ));
 }
 #[test]

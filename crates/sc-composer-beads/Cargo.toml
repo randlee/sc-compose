@@ -30,9 +30,3 @@ process-wrap = { version = "=10.0.1", default-features = false, features = ["std
 
 [lints]
 workspace = true
-
-[[bin]]
-name = "sc-composer-beads-runner-fixture"
-path = "tests/fixtures/runner_orphan_fixture.rs"
-test = false
-bench = false

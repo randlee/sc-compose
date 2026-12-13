@@ -276,14 +276,10 @@ fn mark_repour(v: &ValidatedGraph, existing: &Existing, pending: &mut PendingCre
                 status,
                 remove_command: format!("bd delete -- {}", crate::error::shell_quote(id.as_str())),
             });
-        if !row
-            .get("labels")
-            .and_then(Value::as_array)
-            .is_some_and(|labels| labels.iter().any(|label| label == "repour:removed"))
-        {
+        if !repour::has_removed_label(row) {
             pending.updates.push(NodeUpdate {
                 id: id.clone(),
-                calls: vec![vec!["--add-label=repour:removed".into()]],
+                calls: vec![vec![format!("--add-label={}", repour::REMOVED_LABEL)]],
             });
         }
         pending.graph.nodes.push(BeadGraphNode {
@@ -460,11 +456,7 @@ fn create_step(
         Value::Object(metadata) => {
             metadata.insert(PROVENANCE_KEY.into(), provenance);
         }
-        metadata => {
-            let mut object = Map::new();
-            object.insert(PROVENANCE_KEY.into(), provenance);
-            *metadata = Value::Object(object);
-        }
+        _ => unreachable!("validated metadata is always an object"),
     }
     (key, Value::Object(fields))
 }

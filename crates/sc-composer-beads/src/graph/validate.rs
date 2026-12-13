@@ -98,7 +98,7 @@ impl ValidatedGraph {
             parent: self.parent.clone(),
             reference: self.reference.clone(),
             step: step.map(|item| item.id.clone()),
-            node_definition: json_digest(&bytes),
+            node_definition: digest(&bytes).expect("serde_json emits valid UTF-8"),
             revision: self.revision.clone(),
             inputs: self.inputs.clone(),
         }
@@ -150,14 +150,6 @@ fn nonempty(value: &Value) -> bool {
         Value::String(v) => !v.is_empty(),
         _ => true,
     }
-}
-
-fn json_digest(bytes: &[u8]) -> Sha256Digest {
-    let hash = calculate_hash(HashInput::TextFileBytes {
-        utf8_file_bytes: bytes,
-    })
-    .expect("serde_json emits valid UTF-8");
-    Sha256Digest::new(format!("sha256:{}", hash.template())).expect("SHA-256 digest is valid")
 }
 
 pub(super) fn digest(bytes: &[u8]) -> Result<Sha256Digest, BeadComposeError> {

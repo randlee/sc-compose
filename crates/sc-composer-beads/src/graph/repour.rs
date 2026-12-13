@@ -17,6 +17,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(super) const REMOVED_LABEL: &str = "repour:removed";
+
 /// The ownership fields shared by provenance v1 and v2.
 #[derive(Deserialize)]
 struct Owner {
@@ -311,7 +313,7 @@ pub(super) fn node_updates(v: &ValidatedGraph, existing: &Existing) -> Vec<NodeU
             if calls.is_empty() {
                 calls.push(Vec::new());
             }
-            calls[0].push("--remove-label=repour:removed".into());
+            calls[0].push(format!("--remove-label={REMOVED_LABEL}"));
         }
         let mut after = row.clone();
         after["metadata"] = Value::Object(stored);
@@ -330,10 +332,10 @@ pub(super) fn node_updates(v: &ValidatedGraph, existing: &Existing) -> Vec<NodeU
     updates
 }
 
-fn has_removed_label(row: &Value) -> bool {
+pub(super) fn has_removed_label(row: &Value) -> bool {
     row.get("labels")
         .and_then(Value::as_array)
-        .is_some_and(|labels| labels.iter().any(|label| label == "repour:removed"))
+        .is_some_and(|labels| labels.iter().any(|label| label == REMOVED_LABEL))
 }
 
 fn provenance(value: &impl serde::Serialize) -> Map<String, Value> {
@@ -430,10 +432,10 @@ fn append_restored_label(result: &mut Vec<crate::GraphChange>, id: &BeadId, row:
         .cloned()
         .unwrap_or_else(|| Value::Array(Vec::new()));
     if let Some(crate::GraphChange::FieldChange { after, .. }) = result.iter_mut().find(|change| matches!(change, crate::GraphChange::FieldChange { bead, field: GraphField::Labels, .. } if bead == id)) {
-        if let Some(labels) = after.as_array_mut() { labels.retain(|label| label != "repour:removed"); }
+        if let Some(labels) = after.as_array_mut() { labels.retain(|label| label != REMOVED_LABEL); }
     } else {
         let mut after = before.as_array().cloned().unwrap_or_default();
-        after.retain(|label| label != "repour:removed");
+        after.retain(|label| label != REMOVED_LABEL);
         result.push(crate::GraphChange::FieldChange { bead: id.clone(), status: row_status(row), field: GraphField::Labels, before, after: Value::Array(after) });
     }
 }

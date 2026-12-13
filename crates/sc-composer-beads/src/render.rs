@@ -49,11 +49,13 @@ pub(crate) fn render_formula_in_root(
     compose_variables: &Map<String, serde_json::Value>,
     working_directory: &Path,
 ) -> Result<(), BeadComposeError> {
+    let working_directory =
+        fs::canonicalize(working_directory).map_err(|error| render_error(&error))?;
     render_formula_with_options(
         template,
         rendered_formula,
         compose_variables,
-        working_directory,
+        &working_directory,
         false,
         false,
         &[],
@@ -160,11 +162,11 @@ fn compose_request(
     working_directory: &Path,
     allowed_roots: &[PathBuf],
 ) -> Result<sc_composer::ComposeRequest, BeadComposeError> {
-    let root =
-        sc_composer::ConfiningRoot::new(working_directory).map_err(|error| render_error(&error))?;
+    let root = sc_composer::ConfiningRoot::from_path_buf(working_directory.to_path_buf());
     let allowed_roots = allowed_roots
         .iter()
-        .filter_map(|path| sc_composer::ConfiningRoot::new(path).ok())
+        .cloned()
+        .map(sc_composer::ConfiningRoot::from_path_buf)
         .collect();
     Ok(sc_composer::ComposeRequest {
         runtime: None,
@@ -174,12 +176,14 @@ fn compose_request(
         root,
         vars_input: variables
             .iter()
-            .filter_map(|(name, value)| {
+            .map(|(name, value)| {
                 sc_composer::VariableName::new(name.as_str())
-                    .ok()
                     .map(|name| (name, value.clone()))
+                    .map_err(|error| BeadComposeError::RenderFailed {
+                        message: format!("invalid compose variable `{name}`: {error}"),
+                    })
             })
-            .collect(),
+            .collect::<Result<_, _>>()?,
         vars_env: BTreeMap::new(),
         vars_defaults: BTreeMap::new(),
         guidance_block: None,
@@ -361,6 +365,20 @@ fn escape_mode(template: &Path, advanced: bool) -> sc_composer::TemplateEscapeMo
 mod tests {
     use std::fs;
     use std::path::PathBuf;
+
+    #[test]
+    fn invalid_compose_variable_is_reported_instead_of_dropped() {
+        let root = temporary_directory();
+        let template = root.join("template.formula.toml.j2");
+        fs::write(&template, "formula = 'test'\n").expect("template");
+        let variables = Map::from_iter([("bad name".to_owned(), json!("x"))]);
+        let error = super::compose_request(&template, &variables, &root, &[])
+            .expect_err("invalid variable names must be rejected");
+        assert!(
+            matches!(error, crate::BeadComposeError::RenderFailed { message } if message.contains("bad name"))
+        );
+        fs::remove_dir_all(root).expect("cleanup");
+    }
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use serde_json::{Map, json};
@@ -831,6 +849,6 @@ mod tests {
             std::process::id()
         ));
         fs::create_dir_all(&root).expect("create test directory");
-        root
+        fs::canonicalize(root).expect("canonical test directory")
     }
 }

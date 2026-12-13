@@ -57,11 +57,14 @@ fn apply_updates_and_edges(
                     call.iter().any(|arg| {
                         arg.starts_with(&format!("{}=", field.as_flag()))
                             || (*field == crate::GraphField::Labels
-                                && arg == "--remove-label=repour:removed")
+                                && arg == &format!("--remove-label={}", repour::REMOVED_LABEL))
                     })
                 }
                 crate::GraphChange::MarkRemovedNode { bead, .. } => {
-                    bead == &update.id && call.iter().any(|arg| arg == "--add-label=repour:removed")
+                    bead == &update.id
+                        && call
+                            .iter()
+                            .any(|arg| arg == &format!("--add-label={}", repour::REMOVED_LABEL))
                 }
                 _ => false,
             });
@@ -138,7 +141,7 @@ impl PendingCreate {
                     && u.calls
                         .iter()
                         .flatten()
-                        .any(|flag| flag == "--add-label=repour:removed")
+                        .any(|flag| flag == &format!("--add-label={}", repour::REMOVED_LABEL))
             }),
             _ => true,
         });

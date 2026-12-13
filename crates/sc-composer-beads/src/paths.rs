@@ -6,6 +6,26 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::BeadStageReceipt;
+
+pub(crate) fn present_snapshot_paths(
+    stages: &mut [BeadStageReceipt],
+    snapshot: &Path,
+    source: &Path,
+) {
+    let snapshot = public_path_display(snapshot);
+    let source = public_path_display(source);
+    for stage in stages {
+        for argument in &mut stage.argv {
+            if argument == snapshot.as_str() {
+                argument.clone_from(&source);
+            }
+        }
+        stage.stderr_excerpt = stage.stderr_excerpt.replace(snapshot.as_str(), &source);
+        stage.stdout_excerpt = stage.stdout_excerpt.replace(snapshot.as_str(), &source);
+    }
+}
+
 #[cfg(windows)]
 pub(crate) fn public_path_display(path: &Path) -> String {
     use std::{

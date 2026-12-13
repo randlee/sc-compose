@@ -8,15 +8,16 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sc_composer_beads::runner::PROCESS_OUTPUT_LIMIT_BYTES;
 use sc_composer_beads::{CommandSpec, ProcessRunner, StdProcessRunner};
 
-const FIXTURE: &str = env!("CARGO_BIN_EXE_sc-composer-beads-runner-fixture");
+#[path = "fixtures/runner_orphan_fixture.rs"]
+mod fixture;
 static NEXT_TEMPORARY_DIRECTORY: AtomicU64 = AtomicU64::new(0);
 
 #[test]
 fn normal_nonzero_exit_status_is_preserved() {
     let root = temporary_directory();
     let spec = CommandSpec {
-        executable: PathBuf::from(FIXTURE),
-        args: vec!["exit".to_owned(), "9".to_owned()],
+        executable: std::env::current_exe().expect("test executable"),
+        args: fixture_args(vec!["exit".into(), "9".into()]),
         working_directory: root.clone(),
     };
 
@@ -40,16 +41,24 @@ fn windows_job_object_terminates_a_pipe_holding_descendant() {
     assert_contained_descendant_is_terminated();
 }
 
+#[test]
+fn process_fixture_entry() {
+    let arguments: Vec<_> = std::env::args().collect();
+    if arguments.iter().any(|argument| argument == "--") {
+        fixture::run().expect("run process fixture");
+    }
+}
+
 fn assert_contained_descendant_is_terminated() {
     let root = temporary_directory();
     let state_file = root.join("descendant-state");
     let spec = CommandSpec {
-        executable: PathBuf::from(FIXTURE),
-        args: vec![
-            "root".to_owned(),
+        executable: std::env::current_exe().expect("test executable"),
+        args: fixture_args(vec![
+            "root".into(),
             (PROCESS_OUTPUT_LIMIT_BYTES + 1).to_string(),
-            state_file.display().to_string(),
-        ],
+            state_file.to_string_lossy().into_owned(),
+        ]),
         working_directory: root.clone(),
     };
 
@@ -66,6 +75,18 @@ fn assert_contained_descendant_is_terminated() {
         "started"
     );
     fs::remove_dir_all(root).expect("cleanup fixture directory");
+}
+
+fn fixture_args(arguments: Vec<String>) -> Vec<String> {
+    [
+        "--exact".to_owned(),
+        "process_fixture_entry".to_owned(),
+        "--nocapture".to_owned(),
+        "--".to_owned(),
+    ]
+    .into_iter()
+    .chain(arguments)
+    .collect()
 }
 
 fn temporary_directory() -> PathBuf {

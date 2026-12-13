@@ -1,4 +1,4 @@
-//! Helper binary for process-tree containment regression coverage.
+//! Process fixture helpers used by the integration test executable.
 
 use std::fs;
 use std::io::{self, Read, Write};
@@ -9,8 +9,10 @@ use std::sync::mpsc;
 const READY_MARKER: &[u8] = b"\x1esc-compose-descendant-ready\x1f";
 const MAX_READINESS_DIAGNOSTICS: usize = 1024;
 
-fn main() -> io::Result<()> {
-    let mut arguments = std::env::args().skip(1);
+pub fn run() -> io::Result<()> {
+    let mut arguments = std::env::args()
+        .skip_while(|argument| argument != "--")
+        .skip(1);
     match arguments.next().as_deref() {
         Some("root") => run_root(arguments),
         Some("descendant") => run_descendant(arguments),
@@ -41,7 +43,13 @@ fn run_root(mut arguments: impl Iterator<Item = String>) -> io::Result<()> {
     let executable = std::env::current_exe()?;
 
     let mut descendant = Command::new(executable)
-        .arg("descendant")
+        .args([
+            "--exact",
+            "process_fixture_entry",
+            "--nocapture",
+            "--",
+            "descendant",
+        ])
         .arg(state_file)
         .stdout(Stdio::inherit())
         .stderr(Stdio::piped())

@@ -5,12 +5,39 @@ mod presentation;
 pub use crate::revision::GraphConflictReason;
 pub use presentation::{escape_human_text, shell_quote};
 
+use std::io;
 use std::path::PathBuf;
 
 use thiserror::Error;
 
 use crate::contract::{BeadId, BeadStage, GraphDependencyType, MissingEdge};
 use serde::{Deserialize, Serialize};
+
+pub(crate) fn process_output_diagnostic(output: &crate::ProcessOutput) -> &str {
+    if output.stderr.trim().is_empty() {
+        &output.stdout
+    } else {
+        &output.stderr
+    }
+}
+
+pub(crate) fn spawn_error(
+    stage: BeadStage,
+    executable: PathBuf,
+    error: &io::Error,
+    present_message: impl FnOnce(&str) -> String,
+) -> BeadComposeError {
+    if let Some(limit_bytes) = crate::runner::output_limit_bytes(error) {
+        BeadComposeError::ProcessOutputLimitExceeded { stage, limit_bytes }
+    } else if error.kind() == io::ErrorKind::InvalidInput {
+        BeadComposeError::ProcessArgumentInvalid {
+            executable,
+            message: present_message(&error.to_string()),
+        }
+    } else {
+        BeadComposeError::BdUnavailable { executable }
+    }
+}
 
 /// Closed wire vocabulary for graph identifier and scope fields (ADR-0023).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

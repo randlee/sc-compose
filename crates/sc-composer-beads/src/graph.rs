@@ -20,6 +20,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+
 use std::time::Duration;
 
 pub(crate) fn is_attach(operation: BeadOperation) -> bool {
@@ -68,6 +69,24 @@ pub(crate) fn execute(
             Err(error)
         }
     };
+    finish_execution(
+        request,
+        formula_input,
+        normalized,
+        runtime,
+        result,
+        diagnostics,
+    )
+}
+
+fn finish_execution(
+    request: &BeadComposeRequest,
+    formula_input: &InputSnapshot,
+    normalized: &NormalizedRequest,
+    mut runtime: Runtime<'_>,
+    result: Result<BeadGraph, BeadComposeError>,
+    diagnostics: &mut dyn FnMut(&BeadComposeError),
+) -> Result<BeadComposeReceipt, BeadComposeError> {
     let missing_edges = match &result {
         Err(BeadComposeError::GraphEdgeMissing { edges }) => edges.clone(),
         _ => Vec::new(),
@@ -75,7 +94,7 @@ pub(crate) fn execute(
     let (graph, outcome) = match result {
         Ok(graph) => (Some(graph), BeadOutcome::Succeeded),
         Err(error) => {
-            if policy.is_some()
+            if runtime.policy.is_some()
                 && matches!(
                     error,
                     BeadComposeError::GraphPlanChanged { .. }
@@ -95,6 +114,11 @@ pub(crate) fn execute(
             (None, classify(&error))
         }
     };
+    crate::paths::present_snapshot_paths(
+        &mut runtime.stages,
+        formula_input.path(),
+        &normalized.rendered_formula,
+    );
     let mut result = receipt(
         request,
         normalized.rendered_formula.clone(),
@@ -104,7 +128,6 @@ pub(crate) fn execute(
     result.graph = graph;
     result.missing_edges = missing_edges;
     result.pour_mode = (graph_mode_is_pour(request)).then_some(BeadPourMode::Graph);
-    restore_public_formula_paths(&mut result, formula_input, normalized);
     Ok(result)
 }
 
@@ -136,30 +159,8 @@ fn classify(error: &BeadComposeError) -> BeadOutcome {
     }
 }
 
-fn restore_public_formula_paths(
-    result: &mut BeadComposeReceipt,
-    formula_input: &InputSnapshot,
-    normalized: &NormalizedRequest,
-) {
-    let snapshot = public_path_display(formula_input.path());
-    let source = public_path_display(&normalized.rendered_formula);
-    for stage in &mut result.stages {
-        for argument in &mut stage.argv {
-            if argument == snapshot.as_str() {
-                argument.clone_from(&source);
-            }
-        }
-        stage.stderr_excerpt = stage.stderr_excerpt.replace(snapshot.as_str(), &source);
-        stage.stdout_excerpt = stage.stdout_excerpt.replace(snapshot.as_str(), &source);
-    }
-}
-
 fn graph_mode_is_pour(request: &BeadComposeRequest) -> bool {
-    !(is_attach(request.operation)
-        || matches!(
-            request.operation,
-            BeadOperation::Repour | BeadOperation::PreviewRepour
-        ) && request.ref_.is_some())
+    !(is_attach(request.operation) || request.operation.is_repour() && request.ref_.is_some())
 }
 
 fn is_phase_r_process_error(error: &BeadComposeError) -> bool {
@@ -209,25 +210,16 @@ fn run(
             exit_status: output.exit_status,
             cause: short_cause(&error.to_string().replace(snapshot.as_str(), &source)),
         })?;
-    let mode = if is_attach(request.operation)
-        || (matches!(
-            request.operation,
-            BeadOperation::Repour | BeadOperation::PreviewRepour
-        ) && request.ref_.is_some())
-    {
-        BeadGraphMode::Attach
-    } else {
+    let mode = if graph_mode_is_pour(request) {
         BeadGraphMode::Pour
+    } else {
+        BeadGraphMode::Attach
     };
     let validated = validate::validate(request, cooked, &rendered, mode)?;
     runtime.stage = stage;
     // A repour always carries ownership provenance v2; it never takes bd's
     // missing-edge repair route.
-    let advanced = advanced
-        || matches!(
-            request.operation,
-            BeadOperation::Repour | BeadOperation::PreviewRepour
-        );
+    let advanced = advanced || request.operation.is_repour();
     execute_revision_plan(request.operation, &validated, advanced, runtime)
 }
 
@@ -566,35 +558,8 @@ impl Runtime<'_> {
         for argument in &mut presented_spec.args {
             *argument = present(argument);
         }
-        if let Err(error) = &attempted {
-            self.stages.push(process_receipt(
-                self.stage,
-                &presented_spec,
-                &ProcessOutput {
-                    exit_status: None,
-                    stdout: String::new(),
-                    stderr: present(&error.to_string()),
-                    elapsed: Duration::ZERO,
-                },
-                BeadStageOutcome::Succeeded,
-            ));
-        }
         let output = attempted.map_err(|error| {
-            if let Some(limit_bytes) = crate::runner::output_limit_bytes(&error) {
-                BeadComposeError::ProcessOutputLimitExceeded {
-                    stage: self.stage,
-                    limit_bytes,
-                }
-            } else if error.kind() == std::io::ErrorKind::InvalidInput {
-                BeadComposeError::ProcessArgumentInvalid {
-                    executable: self.bd.clone(),
-                    message: present(&error.to_string()),
-                }
-            } else {
-                BeadComposeError::BdUnavailable {
-                    executable: self.bd.clone(),
-                }
-            }
+            crate::error::spawn_error(self.stage, self.bd.clone(), &error, present)
         })?;
         // Normalize complete streams before receipt excerpts truncate them,
         // retaining the original stdout for semantic response parsing.
@@ -665,11 +630,7 @@ fn all_missing(output: &ProcessOutput) -> bool {
 }
 
 fn process_failure_cause(output: &ProcessOutput) -> String {
-    let diagnostic = if output.stderr.trim().is_empty() {
-        &output.stdout
-    } else {
-        &output.stderr
-    };
+    let diagnostic = crate::error::process_output_diagnostic(output);
     if let Ok(value) = serde_json::from_str::<Value>(diagnostic)
         && let Some(cause) = value.get("error").and_then(Value::as_str)
     {
@@ -695,20 +656,9 @@ impl GraphReader for Runtime<'_> {
             if output.exit_status != Some(0) {
                 return Err(self.read_error(output.exit_status, &process_failure_cause(&output)));
             }
-            let rows: Vec<Value> = serde_json::from_str(&output.stdout).map_err(|error| {
-                self.read_error(output.exit_status, &short_cause(&error.to_string()))
-            })?;
-            for row in rows {
-                let id = row
-                    .get("id")
-                    .and_then(Value::as_str)
-                    .and_then(|s| BeadId::new(s).ok())
-                    .ok_or_else(|| {
-                        self.read_error(
-                            output.exit_status,
-                            "bd show returned a row without a valid id",
-                        )
-                    })?;
+            for (id, row) in
+                self.decode_rows(&output, "bd show", "returned a row without a valid id")?
+            {
                 if !ids.contains(&id) || found.insert(id, row).is_some() {
                     return Err(self.read_error(
                         output.exit_status,
@@ -730,24 +680,8 @@ impl GraphReader for Runtime<'_> {
         if output.exit_status != Some(0) {
             return Err(self.read_error(output.exit_status, &process_failure_cause(&output)));
         }
-        let rows: Vec<Value> = serde_json::from_str(&output.stdout).map_err(|error| {
-            self.read_error(output.exit_status, &short_cause(&error.to_string()))
-        })?;
-        rows.into_iter()
-            .map(|row| {
-                let id = row
-                    .get("id")
-                    .and_then(Value::as_str)
-                    .and_then(|s| BeadId::new(s).ok())
-                    .ok_or_else(|| {
-                        self.read_error(
-                            output.exit_status,
-                            "bd children returned a row without a valid id",
-                        )
-                    })?;
-                Ok((id, row))
-            })
-            .collect()
+        self.decode_rows(&output, "bd children", "returned a row without a valid id")
+            .map(|rows| rows.into_iter().collect())
     }
 
     fn dependents(
@@ -766,6 +700,29 @@ impl GraphReader for Runtime<'_> {
 }
 
 impl Runtime<'_> {
+    fn decode_rows(
+        &self,
+        output: &ProcessOutput,
+        command: &str,
+        invalid_id: &str,
+    ) -> Result<Vec<(BeadId, Value)>, BeadComposeError> {
+        let rows: Vec<Value> = serde_json::from_str(&output.stdout).map_err(|error| {
+            self.read_error(output.exit_status, &short_cause(&error.to_string()))
+        })?;
+        rows.into_iter()
+            .map(|row| {
+                let id = row
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .and_then(|id| BeadId::new(id).ok())
+                    .ok_or_else(|| {
+                        self.read_error(output.exit_status, &format!("{command} {invalid_id}"))
+                    })?;
+                Ok((id, row))
+            })
+            .collect()
+    }
+
     fn dependencies_in_direction(
         &mut self,
         id: &BeadId,
@@ -780,18 +737,9 @@ impl Runtime<'_> {
         if output.exit_status != Some(0) {
             return Err(self.read_error(output.exit_status, &process_failure_cause(&output)));
         }
-        let rows: Vec<Value> = serde_json::from_str(&output.stdout).map_err(|error| {
-            self.read_error(output.exit_status, &short_cause(&error.to_string()))
-        })?;
-        rows.into_iter()
-            .map(|row| {
-                let id = row
-                    .get("id")
-                    .and_then(Value::as_str)
-                    .and_then(|s| BeadId::new(s).ok())
-                    .ok_or_else(|| {
-                        self.read_error(output.exit_status, "bd dep list returned an invalid id")
-                    })?;
+        self.decode_rows(&output, "bd dep list", "returned an invalid id")?
+            .into_iter()
+            .map(|(id, row)| {
                 let kind = row
                     .get("dependency_type")
                     .and_then(Value::as_str)
@@ -876,6 +824,7 @@ mod presentation_tests {
             working_directory: "workspace".into(),
             template: "workspace/plan.j2".into(),
             rendered_formula: "workspace/plan.toml".into(),
+            allowed_roots: Vec::new(),
             advanced: true,
         };
         for (kind, code) in [
@@ -952,6 +901,7 @@ mod presentation_tests {
             working_directory: "/work".into(),
             template: "/work/sample.formula.toml.j2".into(),
             rendered_formula: "/work/sample.formula.toml".into(),
+            allowed_roots: Vec::new(),
             advanced: false,
         };
         let mut runtime = Runtime {
@@ -1002,6 +952,7 @@ mod presentation_tests {
             working_directory: "/work".into(),
             template: "/work/sample.formula.toml.j2".into(),
             rendered_formula: "/work/sample.formula.toml".into(),
+            allowed_roots: Vec::new(),
             advanced: false,
         };
         let mut runtime = Runtime {
