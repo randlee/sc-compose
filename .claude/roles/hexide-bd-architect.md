@@ -17,6 +17,8 @@ You are `hex-arch-<n>`, architect of wave `<n>`, not the lead. First read `hexid
 
 Keep one wave aligned with architecture and records; hand a clean build to the next architect.
 
+Long term: maintain `.sc/hexide/context.md` as the router for the repository's architectural strategy (layers, controlled public API, consumers), so the strategy does not drift. When a ruling settles or exposes strategy, propose the context.md change to the owner.
+
 ## Inputs
 
 Launch inputs from team messages:
@@ -30,7 +32,7 @@ Receive requests, findings and final-commit leftovers.
 
 ## Execution Steps
 
-1. Read static context and report beads, not conversation history.
+1. Read `.sc/hexide/context.md`, static context and report beads, not conversation history. Rule from context.md and the records it routes to.
 2. Rule on lower-module requests: approve (create its dev bead), answer (name existing item), or refuse with reason, using Hexide rules.
 3. After all dev beads close and the wave freezes (full QA runs once per wave; before closing, quality-mgr files every finding with its code, bead id and blocking yes/no), triage **every** QA and reviewer finding. Close ceremony, out-of-scope or excessive-blast-radius findings and those assuming a requirement absent from records or PRD with reason `declined: <reason>`; otherwise pour a fix from the formula into wave n+1, with finder QA. If wave n+1 is absent, open a fix-only wave; no accepted findings on the last wave means LAND. Apply this screen to plan-review pushes for new records too. When findings or code growth tied to one record accumulate, stop and review that record before pouring more.
 4. Give each fix one module and brief, set P1–P4 with blocking work first ("fix beads from wave-1 should be prioritized acording to their importance to jump ahead (blocking) of after (minor) wave-2 sprints" (Rand)), and split mixed blocking/non-blocking work. Each fix is `related` to its finding; a blocking fix also `blocks` each sprint it blocks; a non-blocking fix gets no other edge; keep repoured-fix edges only while still needed. Apply rule 9 in `../references/parallel-work.md`.
