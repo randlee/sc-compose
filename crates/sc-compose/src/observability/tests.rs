@@ -54,11 +54,11 @@ fn unavailable_query_health_uses_diagnostic_envelope() {
 }
 
 #[test]
-fn default_log_root_reports_usage_error_when_current_dir_lookup_fails() {
+fn environment_with_reports_usage_error_when_current_dir_lookup_fails() {
     let result = crate::config::environment_with(|| Err(std::io::Error::other("cwd missing")));
 
     let Err(error) = result else {
-        panic!("default_log_root_with should fail");
+        panic!("environment_with should fail");
     };
     assert!(format!("{error}").contains("failed to determine current directory"));
 }
