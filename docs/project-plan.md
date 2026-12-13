@@ -53,10 +53,10 @@ Library API changes are listed in the `CHANGELOG.md` Unreleased section.
 - Deferred work is allowed only when it is explicitly out of scope for the
   initial release and does not reduce production readiness.
 - `sc-composer` remains a pure library.
-- `sc-compose` may depend on `sc-composer`, `sc-composer-beads`, and
-  standalone observability crates only.
+- `sc-compose` may depend on `sc-composer`, `sc-composer-beads`,
+  `sc-compose-config`, and standalone observability crates.
 - `bindings/python` is a Python-facing adapter package that may depend on
-  `sc-composer` only.
+  `sc-composer` and `sc-compose-config`.
 - `bindings/python` must not depend on `sc-compose`, `sc-observability`, or
   ATM-specific crates.
 - `sc-composer` must not depend on `bindings/python`.
