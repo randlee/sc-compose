@@ -1340,3 +1340,9 @@ def test_schema_less_boolean_values_keep_lowercase(tmp_path: Path) -> None:
             template_name="boolean.md.j2", template_text=source, context=variables
         )
         assert sc_compose.render_loaded_template(loaded).rendered == expected
+
+
+@pytest.mark.parametrize("mode", ["auto", "legacy"])
+def test_policy_repr_uses_json_escape_mode_spelling(mode):
+    policy = sc_compose.ComposePolicy(json_escape_mode=mode)
+    assert f"json_escape_mode={policy.json_escape_mode}" in repr(policy)

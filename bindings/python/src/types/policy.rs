@@ -69,10 +69,9 @@ pub(crate) fn compose_policy_repr(py: Python<'_>, policy: &ComposePolicy) -> PyR
         }
         .__repr__(),
         policy.passes.len(),
-        policy.json_escape_mode.map_or_else(
-            || "None".to_owned(),
-            |mode| format!("{mode:?}").to_lowercase(),
-        )
+        policy
+            .json_escape_mode
+            .map_or_else(|| "None".to_owned(), enum_string)
     ))
 }
 
