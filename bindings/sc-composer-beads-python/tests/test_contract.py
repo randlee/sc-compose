@@ -52,6 +52,27 @@ def _isolate_bd_environment(directory: Path, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setenv("BD_DOLT_LOCAL_ONLY", "true")
 
 
+def test_pytest_user_and_beads_environment_is_isolated(tmp_path: Path) -> None:
+    for name in (
+        "HOME",
+        "USERPROFILE",
+        "APPDATA",
+        "XDG_CONFIG_HOME",
+        "XDG_CACHE_HOME",
+        "XDG_DATA_HOME",
+        "XDG_STATE_HOME",
+        "XDG_RUNTIME_DIR",
+        "XDG_CONFIG_DIRS",
+        "XDG_DATA_DIRS",
+        "BEADS_DIR",
+    ):
+        assert Path(os.environ[name]).is_relative_to(tmp_path)
+    assert os.environ["BEADS_NO_DAEMON"] == "1"
+    assert os.environ["BD_DOLT_AUTO_PUSH"] == "false"
+    assert os.environ["BD_DOLT_LOCAL_ONLY"] == "true"
+    assert "BD_DOLT_DATABASE" not in os.environ
+
+
 def test_bd_init_timeout_reports_captured_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def stalled_init(command, **options):
         assert options["timeout"] == BD_INIT_HANG_GUARD_SECONDS
