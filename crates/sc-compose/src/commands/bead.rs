@@ -582,7 +582,7 @@ fn resolve_direct_formula(root: &Path, operand: &str, executable: &Path) -> Opti
         directories.push(active);
     }
     directories.push(root.join(".beads/formulas"));
-    if let Some(home) = platform_home_directory() {
+    if let Some(home) = std::env::home_dir() {
         directories.push(home.join(".beads/formulas"));
     }
     if let Some(shared) = std::env::var_os("GT_ROOT") {
@@ -606,10 +606,6 @@ fn resolve_direct_formula(root: &Path, operand: &str, executable: &Path) -> Opti
         }
     }
     native
-}
-
-fn platform_home_directory() -> Option<PathBuf> {
-    std::env::home_dir()
 }
 
 fn native_formula_source_with_runner(
