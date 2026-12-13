@@ -12,6 +12,7 @@ mod input_limits;
 mod json;
 mod raw;
 pub(crate) mod raw_text;
+mod structural;
 mod toml;
 mod xml;
 mod xml_prefix;

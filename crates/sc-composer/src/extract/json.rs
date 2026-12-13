@@ -1,16 +1,13 @@
 //! Deterministic structural matching for known-template JSON.
 
-use std::fmt::Write as _;
-
 use serde::de::{self, DeserializeSeed, Deserializer, Error as _, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
 
 use crate::diagnostics::DiagnosticCode;
 use crate::frontmatter::parse_template_document;
-use crate::types::VariableName;
 
 use super::error::JSON as ERRORS;
-use super::{ExtractError, ExtractRequest, ExtractionReport, raw_text};
+use super::{ExtractError, ExtractRequest, ExtractionReport, structural};
 
 #[path = "json_limits.rs"]
 mod limits;
@@ -44,18 +41,6 @@ pub enum JsonExtractionSource {
 /// JSON report alias over the generic extraction report.
 pub type JsonExtractionReport = ExtractionReport<JsonPathSegment, JsonExtractionSource>;
 
-#[derive(Clone, Debug)]
-struct Capture {
-    variable: VariableName,
-    path: Vec<JsonPathSegment>,
-    rendered_text: String,
-}
-
-#[derive(Default)]
-struct Evidence {
-    compared_values: usize,
-}
-
 pub(crate) fn extract_json(
     request: &ExtractRequest<'_>,
 ) -> Result<JsonExtractionReport, ExtractError> {
@@ -68,30 +53,36 @@ pub(crate) fn extract_json(
     })?;
     let template_source = parsed_template.body();
     limits::validate_parse_depth(template_source)?;
-    if template_source.contains("{%") || template_source.contains("{#") {
-        return Err(ERRORS
-            .template
-            .error("JSON extraction does not support Jinja statements or comments"));
-    }
+    structural::Format::Json.reject_statements(template_source)?;
     let template = parse_document(template_source, true)?;
     limits::validate_parse_depth(request.rendered)?;
     let rendered = parse_document(request.rendered, false)?;
-    let mut captures = Vec::new();
-    let mut evidence = Evidence::default();
-    match_json(&template, &rendered, &[], &mut captures, &mut evidence)?;
+    let matched = structural::match_document(
+        &structural::Node::json(&template),
+        &structural::Node::json(&rendered),
+        structural::Format::Json,
+        MAX_JSON_OCCURRENCES,
+    )?;
 
     let (values, occurrences) = super::collect_captures(
         request,
-        captures.into_iter().map(|capture| {
+        matched.captures.into_iter().map(|capture| {
             (
                 capture.variable,
-                capture.path,
+                capture
+                    .path
+                    .into_iter()
+                    .map(|segment| match segment {
+                        structural::Segment::Key(key) => JsonPathSegment::ObjectKey { key },
+                        structural::Segment::Index(index) => JsonPathSegment::ArrayIndex { index },
+                    })
+                    .collect(),
                 JsonExtractionSource::StringValue,
                 capture.rendered_text,
             )
         }),
     );
-    let confidence = if evidence.compared_values == 0 {
+    let confidence = if matched.compared_values == 0 {
         0.0
     } else {
         1.0
@@ -103,149 +94,6 @@ pub(crate) fn extract_json(
         Vec::new(),
         DiagnosticCode::ErrExtractJsonAmbiguous,
     )
-}
-
-fn match_json(
-    template: &serde_json::Value,
-    rendered: &serde_json::Value,
-    path: &[JsonPathSegment],
-    captures: &mut Vec<Capture>,
-    evidence: &mut Evidence,
-) -> Result<(), ExtractError> {
-    match (template, rendered) {
-        (serde_json::Value::Object(template), serde_json::Value::Object(rendered)) => {
-            for (key, template_value) in template {
-                reject_dynamic_key(key, path)?;
-                let rendered_value = rendered
-                    .get(key)
-                    .ok_or_else(|| ERRORS.missing_path(&format_path(path), key))?;
-                let child_path = path
-                    .iter()
-                    .cloned()
-                    .chain([JsonPathSegment::ObjectKey { key: key.clone() }])
-                    .collect::<Vec<_>>();
-                match_json(
-                    template_value,
-                    rendered_value,
-                    &child_path,
-                    captures,
-                    evidence,
-                )?;
-            }
-            if rendered.keys().any(|key| !template.contains_key(key)) {
-                return Err(ERRORS.shape(
-                    &format_path(path),
-                    "JSON object keys do not match the known template",
-                ));
-            }
-        }
-        (serde_json::Value::Array(template), serde_json::Value::Array(rendered)) => {
-            validate_array_length(template.len(), rendered.len(), path)?;
-            for (index, (template_value, rendered_value)) in
-                template.iter().zip(rendered).enumerate()
-            {
-                let child_path = path
-                    .iter()
-                    .cloned()
-                    .chain([JsonPathSegment::ArrayIndex { index }])
-                    .collect::<Vec<_>>();
-                match_json(
-                    template_value,
-                    rendered_value,
-                    &child_path,
-                    captures,
-                    evidence,
-                )?;
-            }
-        }
-        (serde_json::Value::String(template), serde_json::Value::String(rendered)) => {
-            match_json_string(template, rendered, path, captures, evidence)?;
-        }
-        (serde_json::Value::String(_), _) => {
-            return Err(ERRORS.shape(&format_path(path), "JSON string value changed type"));
-        }
-        (template, rendered) if template == rendered => {
-            evidence.compared_values += 1;
-        }
-        (serde_json::Value::Null, _) => {
-            return Err(ERRORS.shape(
-                &format_path(path),
-                "JSON null value does not match the known template",
-            ));
-        }
-        (_, _) => {
-            return Err(ERRORS.shape(
-                &format_path(path),
-                "JSON value does not match the known template",
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn validate_array_length(
-    template: usize,
-    rendered: usize,
-    path: &[JsonPathSegment],
-) -> Result<(), ExtractError> {
-    if template != rendered {
-        return Err(ERRORS.shape(
-            &format_path(path),
-            "JSON array length does not match the known template",
-        ));
-    }
-    Ok(())
-}
-
-fn match_json_string(
-    template: &str,
-    rendered: &str,
-    path: &[JsonPathSegment],
-    captures: &mut Vec<Capture>,
-    evidence: &mut Evidence,
-) -> Result<(), ExtractError> {
-    let segments = raw_text::parse_raw_text_segments(template)
-        .map_err(|error| ERRORS.map_raw_text(error, &format_path(path)))?;
-    let matched = raw_text::match_raw_text(&raw_text::RawTextMatchInput {
-        segments: &segments,
-        rendered_candidate: rendered,
-    })
-    .map_err(|error| ERRORS.map_raw_text(error, &format_path(path)))?;
-    evidence.compared_values += 1;
-    if let Some(ambiguity) = matched.ambiguity {
-        return Err(ERRORS.ambiguity.error(raw_text::format_diagnostic_message(
-            &ambiguity.message,
-            ambiguity.span,
-        )));
-    }
-    for capture in matched.captures {
-        if captures.len() >= MAX_JSON_OCCURRENCES {
-            return Err(ERRORS.input_limit.error(format!(
-                "JSON extraction exceeded the maximum of {MAX_JSON_OCCURRENCES} occurrences"
-            )));
-        }
-        debug_assert_eq!(&rendered[capture.span.clone()], capture.rendered_text);
-        captures.push(Capture {
-            variable: capture.variable,
-            path: path.to_owned(),
-            rendered_text: capture.rendered_text,
-        });
-    }
-    Ok(())
-}
-
-fn reject_dynamic_key(key: &str, path: &[JsonPathSegment]) -> Result<(), ExtractError> {
-    let segments = raw_text::parse_raw_text_segments(key)
-        .map_err(|error| ERRORS.map_raw_text(error, &format_path(path)))?;
-    if segments
-        .iter()
-        .any(|segment| matches!(segment, raw_text::RawTextSegment::Variable(_)))
-    {
-        return Err(ERRORS.value.error(
-            "JSON object keys must be static strings; placeholders in keys are unsupported",
-        ));
-    }
-    Ok(())
 }
 
 fn parse_document(source: &str, template: bool) -> Result<serde_json::Value, ExtractError> {
@@ -287,21 +135,6 @@ fn parse_document(source: &str, template: bool) -> Result<serde_json::Value, Ext
         }
     })?;
     Ok(value.0)
-}
-
-fn format_path(path: &[JsonPathSegment]) -> String {
-    let mut result = String::from("$");
-    for segment in path {
-        match segment {
-            JsonPathSegment::ObjectKey { key } => {
-                let _ = write!(result, ".{key}");
-            }
-            JsonPathSegment::ArrayIndex { index } => {
-                let _ = write!(result, "[{index}]");
-            }
-        }
-    }
-    result
 }
 
 #[derive(Clone, Debug)]
