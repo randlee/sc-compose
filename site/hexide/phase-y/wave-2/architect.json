@@ -149,12 +149,12 @@
    "outcome": "open"
   },
   {
-   "id": "comp-4b8y/F2",
-   "severity": "minor",
+   "id": "comp-oklb",
+   "severity": "important",
    "location": "crates/sc-compose/src/commands/compose_render.rs:329",
    "summary": "--variable-delimiters / --brace-count run a second composition pipeline in the CLI: own context precedence, built-in variables, username/date formatting, variable-source map and CRLF handling, all of which sc-composer already owns. The copies have diverged: an @<include> frontmatter default is never",
-   "net_line_delta": 0,
-   "outcome": "declined"
+   "net_line_delta": -190,
+   "outcome": "open"
   },
   {
    "id": "comp-gz6r",
@@ -237,12 +237,12 @@
    "outcome": "open"
   },
   {
-   "id": "comp-4b8y/F13",
-   "severity": "minor",
+   "id": "comp-ibrt",
+   "severity": "important",
    "location": "crates/sc-compose/src/commands/extract.rs:250",
    "summary": "Occurrence, path-segment, source and diagnostic JSON is hand-serialized although sc-composer's extraction types derive Serialize; each new variant needs a second encoding (and the Python binding keeps its own kind strings).",
-   "net_line_delta": 0,
-   "outcome": "declined"
+   "net_line_delta": -82,
+   "outcome": "open"
   },
   {
    "id": "comp-vfew",
@@ -341,20 +341,20 @@
    "outcome": "open"
   },
   {
-   "id": "comp-4b8y/F26",
-   "severity": "minor",
+   "id": "comp-ncx3",
+   "severity": "important",
    "location": "crates/sc-compose/src/cli/pass_input.rs:21",
    "summary": "A second argv parser (plus filtered_args_for_clap) sits beside clap, which exposes occurrence positions through ArgMatches::indices_of.",
-   "net_line_delta": 0,
-   "outcome": "declined"
+   "net_line_delta": -90,
+   "outcome": "open"
   },
   {
-   "id": "comp-4b8y/F27",
-   "severity": "minor",
+   "id": "comp-o900",
+   "severity": "important",
    "location": "crates/sc-compose/src/commands/verify.rs:18",
    "summary": "Commands re-read std::env::args_os() and re-parse it deep in the call tree (also compose_request.rs:58 and template_init.rs:74) after main already collected it.",
-   "net_line_delta": 0,
-   "outcome": "declined"
+   "net_line_delta": -10,
+   "outcome": "open"
   },
   {
    "id": "comp-afcs",
@@ -557,12 +557,12 @@
    "outcome": "declined"
   },
   {
-   "id": "comp-0jq7/F3",
-   "severity": "minor",
+   "id": "comp-7v3v",
+   "severity": "important",
    "location": "crates/sc-composer-beads/src/execute.rs:42",
    "summary": "No caller was found in the workspace for execute_bead_request_with_diagnostics, not even in tests. render_formula (render.rs:33) with its helper render_formula_in_root (render.rs:46), BeadGraph::new (contract.rs:707), GraphApplyPartial::new (revision.rs) and the plain or runner execute_graph_revisio",
-   "net_line_delta": 0,
-   "outcome": "decision"
+   "net_line_delta": -60,
+   "outcome": "open"
   },
   {
    "id": "comp-q7z6",
@@ -637,20 +637,20 @@
    "outcome": "open"
   },
   {
-   "id": "comp-0jq7/F13",
-   "severity": "minor",
+   "id": "comp-gmvl",
+   "severity": "important",
    "location": "crates/sc-composer-beads/src/error.rs:523",
    "summary": "Stable error ids are a table written as code: a constant list, then separate match statements in stage(), class() and code(), plus GRAPH_CODES. Adding one error edits four or five places, and three codes are bare literals with no constant.",
-   "net_line_delta": 0,
-   "outcome": "declined"
+   "net_line_delta": -110,
+   "outcome": "open"
   },
   {
-   "id": "comp-0jq7/F14",
-   "severity": "minor",
+   "id": "comp-c6yu",
+   "severity": "important",
    "location": "crates/sc-composer-beads/src/contract.rs:66",
    "summary": "Wire names are stated twice, by serde rename attributes and by hand-written as_str or Display tables (contract.rs:66, 90, 309, 341, 391, 559, 858, plus GraphField, GraphIdField and the reason enums). The two can drift.",
-   "net_line_delta": 0,
-   "outcome": "declined"
+   "net_line_delta": -70,
+   "outcome": "open"
   },
   {
    "id": "comp-fc3i",
@@ -701,12 +701,12 @@
    "outcome": "decision"
   },
   {
-   "id": "comp-0jq7/F21",
-   "severity": "minor",
+   "id": "comp-s7bp",
+   "severity": "important",
    "location": "crates/sc-composer-beads/src/runner.rs:170",
    "summary": "A private trait with two implementations and a third platform fallback spawn wraps what the process-wrap child already offers on the supported unix and windows targets. CaptureState and CaptureTracker (runner.rs:290) are a state machine for waiting on two reader results.",
-   "net_line_delta": 0,
-   "outcome": "declined"
+   "net_line_delta": -90,
+   "outcome": "open"
   },
   {
    "id": "comp-4eo8",
@@ -1133,7 +1133,7 @@
    "outcome": "decision"
   }
  ],
- "net_line_delta": -1166,
+ "net_line_delta": -1868,
  "triage": [
   {
    "finding": "comp-z2vn",
@@ -1204,9 +1204,10 @@
    "reason": "Real defect; fix with a deterministic test. (comp-4b8y F1)"
   },
   {
-   "finding": "comp-4b8y/F2",
-   "call": "declined",
-   "reason": "Moves logic into another crate and adds public API there (lines_added_elsewhere); a cross-crate refactor outside ADR-0027 scope, no defect shown. Not needed to meet the limits."
+   "finding": "comp-oklb",
+   "call": "fix",
+   "reason": "Owner ruling 2026-12-13 (Rand): must fix. Initial call was declined as a move/rewrite; overruled.",
+   "fix_bead": "comp-9cdl"
   },
   {
    "finding": "comp-gz6r",
@@ -1261,9 +1262,10 @@
    "reason": "Measured removal toward the crate and workspace limits; behaviour and public API unchanged. (comp-4b8y F12)"
   },
   {
-   "finding": "comp-4b8y/F13",
-   "call": "declined",
-   "reason": "Moves logic into another crate and adds public API there (lines_added_elsewhere); a cross-crate refactor outside ADR-0027 scope, no defect shown. Not needed to meet the limits. Also changes JSON output shape risk."
+   "finding": "comp-ibrt",
+   "call": "fix",
+   "reason": "Owner ruling 2026-12-13 (Rand): must fix. Initial call was declined as a move/rewrite; overruled.",
+   "fix_bead": "comp-9cdl"
   },
   {
    "finding": "comp-vfew",
@@ -1332,14 +1334,16 @@
    "reason": "Measured removal toward the crate and workspace limits; behaviour and public API unchanged. (comp-4b8y F25)"
   },
   {
-   "finding": "comp-4b8y/F26",
-   "call": "declined",
-   "reason": "Large rewrite of working, tested code with behaviour risk (process, argument parsing or write ordering); its estimate is not needed to meet the limits and phase-x showed rewrite estimates land at a fraction."
+   "finding": "comp-ncx3",
+   "call": "fix",
+   "reason": "Owner ruling 2026-12-13 (Rand): must fix. Initial call was declined as a move/rewrite; overruled.",
+   "fix_bead": "comp-9cdl"
   },
   {
-   "finding": "comp-4b8y/F27",
-   "call": "declined",
-   "reason": "Depends on F26 (declined)."
+   "finding": "comp-o900",
+   "call": "fix",
+   "reason": "Owner ruling 2026-12-13 (Rand): must fix. Initial call was declined as a move/rewrite; overruled.",
+   "fix_bead": "comp-9cdl"
   },
   {
    "finding": "comp-afcs",
@@ -1477,9 +1481,10 @@
    "reason": "Changes or removes shipped public API with no request or defect behind it; the architect role forbids public API changes outside the request."
   },
   {
-   "finding": "comp-0jq7/F3",
-   "call": "decision",
-   "reason": "Owner question with no record or defect behind it; recorded as a decision for the owner, no bead. Deleting exports is a public API removal."
+   "finding": "comp-7v3v",
+   "call": "fix",
+   "reason": "Owner ruling 2026-12-13 (Rand): must fix. Initial call was declined as a move/rewrite; overruled.",
+   "fix_bead": "comp-jpgf"
   },
   {
    "finding": "comp-q7z6",
@@ -1535,14 +1540,16 @@
    "reason": "Measured removal toward the crate and workspace limits; behaviour and public API unchanged. (comp-0jq7 F12)"
   },
   {
-   "finding": "comp-0jq7/F13",
-   "call": "declined",
-   "reason": "Replaces error tables with a declarative macro: new abstraction, no defect; not needed for the limits."
+   "finding": "comp-gmvl",
+   "call": "fix",
+   "reason": "Owner ruling 2026-12-13 (Rand): must fix. Initial call was declined as a move/rewrite; overruled.",
+   "fix_bead": "comp-jpgf"
   },
   {
-   "finding": "comp-0jq7/F14",
-   "call": "declined",
-   "reason": "New wire_enum macro is an added abstraction with no observed drift; declined."
+   "finding": "comp-c6yu",
+   "call": "fix",
+   "reason": "Owner ruling 2026-12-13 (Rand): must fix. Initial call was declined as a move/rewrite; overruled.",
+   "fix_bead": "comp-jpgf"
   },
   {
    "finding": "comp-fc3i",
@@ -1578,9 +1585,10 @@
    "reason": "Owner question with no record or defect behind it; recorded as a decision for the owner, no bead."
   },
   {
-   "finding": "comp-0jq7/F21",
-   "call": "declined",
-   "reason": "Large rewrite of working, tested code with behaviour risk (process, argument parsing or write ordering); its estimate is not needed to meet the limits and phase-x showed rewrite estimates land at a fraction."
+   "finding": "comp-s7bp",
+   "call": "fix",
+   "reason": "Owner ruling 2026-12-13 (Rand): must fix. Initial call was declined as a move/rewrite; overruled.",
+   "fix_bead": "comp-jpgf"
   },
   {
    "finding": "comp-4eo8",
@@ -1921,5 +1929,5 @@
   }
  ],
  "removal_accounting": "| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| bindings/python | 210 | 0 | 0 | 0 | 210 |\n| bindings/sc-composer-beads-python | 104 | 0 | 0 | 0 | 104 |\n| crates/sc-compose | 556 | 0 | 0 | 0 | 556 |\n| crates/sc-compose-config | 36 | 0 | 0 | 0 | 36 |\n| crates/sc-composer-beads | 260 | 0 | 0 | 0 | 260 |\n2026-12-13T01:27:39.277409Z INFO compose.command started command started\n2026-12-13T01:27:39.277545Z INFO compose.resolve attempt resolve attempt\n2026-12-13T01:27:39.27762Z INFO compose.resolve resolved resolve completed\n2026-12-13T01:27:39.277759Z INFO compose.include_expand expanded include expansion completed\n2026-12-13T01:27:39.277831Z INFO compose.validate completed validation completed\n2026-12-13T01:27:39.278314Z INFO compose.render completed render completed\n2026-12-13T01:27:39.278342Z INFO compose.command completed command completed\n",
- "summary": "The wave delivered the requested config roots in every surface, but over budget: the workspace is 424 over, mostly the config crate at nearly twice its design size. Hexide planned well on structure but badly on size: the design's removal estimates were not measured, and the dev beads added a second resolve pass and duplicate canonicalization the design did not ask for. The aggressive reviewers covered whole crates, not the wave diff, so most of 135 findings are pre-existing; 61 were accepted (19 real defects, the rest in-crate removals with no public API change), 74 declined or left as owner decisions, mainly cross-crate moves that add API elsewhere. The accepted estimates total 1166 lines against 424 needed; phase-x realized well under estimate, so the wave-3 result must be measured, not assumed."
+ "summary": "The wave delivered the requested config roots in every surface, but over budget: the workspace is 424 over, mostly the config crate at nearly twice its design size. Hexide planned well on structure but badly on size: the design's removal estimates were not measured, and the dev beads added a second resolve pass and duplicate canonicalization the design did not ask for. The aggressive reviewers covered whole crates, not the wave diff, so most of 135 findings are pre-existing; 61 were accepted (19 real defects, the rest in-crate removals with no public API change), 74 declined or left as owner decisions, mainly cross-crate moves that add API elsewhere. The accepted estimates total 1166 lines against 424 needed; phase-x realized well under estimate, so the wave-3 result must be measured, not assumed. Owner overruled eight declines (CLI F2 F13 F26 F27, beads F3 F13 F14 F21) as must-fix; the architect had been too conservative on net-negative rewrites."
 }
