@@ -29,25 +29,13 @@ pub(super) fn execute_render_with_expanded(
     expanded: ExpandedTemplate,
     extra_warnings: Vec<Diagnostic>,
 ) -> Result<i32, CommandError> {
-    let resolved_path = resolve_result.resolved_path.clone();
     let result = sc_composer::compose_with_observer_and_expanded(
         request,
         observer,
         resolve_result,
         expanded,
     )
-    .map_err(|error| {
-        let mut error = CommandError::compose(error);
-        for diagnostic in &mut error.diagnostics {
-            if diagnostic.path.is_none()
-                && diagnostic.code == sc_composer::DiagnosticCode::ErrRenderRaised
-                && diagnostic.message.contains("of the pass ")
-            {
-                diagnostic.path = Some(resolved_path.clone());
-            }
-        }
-        error
-    })?;
+    .map_err(CommandError::compose)?;
     finish_render(request, args, result, extra_warnings)
 }
 

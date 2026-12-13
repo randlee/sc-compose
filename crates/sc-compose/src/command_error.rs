@@ -241,6 +241,8 @@ fn render_diagnostic(render: &sc_composer::RenderError) -> Diagnostic {
             .with_include_chain(location.include_chain.clone());
         diagnostic.line = Some(location.line);
         diagnostic.column = render.column();
+    } else if let Some(path) = render.pass_input_path() {
+        diagnostic = diagnostic.with_path(path.to_owned());
     }
     diagnostic
 }

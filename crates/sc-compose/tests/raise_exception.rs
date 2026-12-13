@@ -88,6 +88,42 @@ fn bare_raise_exception_is_undefined_and_strictly_undeclared() {
 }
 
 #[test]
+fn later_pass_path_is_present_without_all_and_for_checked_validate() {
+    let root = temp_root("pass-raise-all-entrypoints")
+        .canonicalize()
+        .unwrap();
+    write_file(
+        &root.join("multi.j2"),
+        "---\npass: 1\n---\n---\npass: 2\n---\nx\n{{{ raise_exception('pass2') }}}\n",
+    );
+    for command in ["render", "validate"] {
+        let mut cli = sc_compose();
+        cli.args([command, "--root"])
+            .arg(&root)
+            .args(["--file", "multi.j2", "--json"]);
+        if command == "validate" {
+            cli.arg("--check-render");
+        }
+        let output = cli.output().unwrap();
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let diagnostic = json["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["code"] == "ERR_RENDER_RAISED")
+            .unwrap_or_else(|| panic!("{json}"));
+        assert_eq!(
+            diagnostic["path"],
+            root.join("multi.j2").display().to_string(),
+            "{json}"
+        );
+        assert!(diagnostic["line"].is_null());
+        assert!(diagnostic["column"].is_null());
+    }
+}
+
+#[test]
 fn later_pass_raise_exception_json_includes_pass_location() {
     let root = temp_root("pass-raise").canonicalize().unwrap();
     write_file(

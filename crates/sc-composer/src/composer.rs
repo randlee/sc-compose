@@ -220,7 +220,7 @@ fn render_expanded(
         let passes = render_all_with_observer(
             &parsed,
             &contexts,
-            &template_name,
+            (&template_name, Some(resolved_path)),
             observer,
             &locate,
             crate::resolve_json_escape_mode(
@@ -306,7 +306,7 @@ pub fn render_all(
     render_all_with_observer(
         parsed,
         contexts,
-        "inline",
+        ("inline", None),
         &mut observer,
         &|error| error,
         crate::JsonEscapeMode::Auto,
@@ -508,12 +508,13 @@ fn build_pass_contexts(
 fn render_all_with_observer(
     parsed: &ParsedTemplate,
     contexts: &[(u8, BTreeMap<VariableName, InputValue>)],
-    template_name: &str,
+    template: (&str, Option<&Path>),
     observer: &mut dyn CompositionObserver,
     locate_first_pass: &dyn Fn(crate::RenderError) -> crate::RenderError,
     json_escape_mode: crate::JsonEscapeMode,
     output_options: (Option<OutputFormat>, bool),
 ) -> Result<PassRenderResult, ComposeError> {
+    let (template_name, template_path) = template;
     let (output_format, preserve_crlf) = output_options;
     if contexts.len() != parsed.passes().len() {
         return Err(ConfigError::new(
@@ -563,7 +564,7 @@ fn render_all_with_observer(
                 if first_pass {
                     locate_first_pass(error)
                 } else {
-                    error.in_pass_input(header_pass_number)
+                    error.in_pass_input(header_pass_number, template_path)
                 }
             })
             .inspect_err(|error| {
