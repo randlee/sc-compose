@@ -9,7 +9,7 @@ use crate::contract::{
     BeadOutcome, BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, PourAuthorization,
 };
 use crate::error::{BeadComposeError, short_cause};
-use crate::paths::{present_snapshot_paths, public_path_buf, public_path_display};
+use crate::paths::{Presented, public_path_buf, public_path_display};
 use crate::render::{render_formula_with_options, validate_output_destination};
 use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner, StdProcessRunner};
 use crate::snapshot::InputSnapshot;
@@ -237,11 +237,11 @@ fn execute_formula(
         working_directory: normalized.working_directory.clone(),
     };
     let cook_result = run_stage(runner, StageFailure::Cook, &cook, &mut stages)?;
-    present_snapshot_paths(
-        &mut stages,
-        formula_input.path(),
-        &normalized.rendered_formula,
-    );
+    Presented {
+        private: public_path_display(formula_input.path()),
+        public: public_path_display(&normalized.rendered_formula),
+    }
+    .stages(&mut stages);
     if let Some(failed) = cook_result {
         return Ok(receipt(
             request,
@@ -759,24 +759,16 @@ pub(crate) fn receipt(
         .into_os_string()
         .to_string_lossy()
         .into_owned();
+    let presented = Presented {
+        private: private_rendered_formula,
+        public: public_rendered_formula,
+    };
     let mut stages = stages;
-    for stage in &mut stages {
-        for argument in &mut stage.argv {
-            if argument == private_rendered_formula.as_str() {
-                argument.clone_from(&public_rendered_formula);
-            }
-        }
-        stage.stderr_excerpt = stage
-            .stderr_excerpt
-            .replace(private_rendered_formula.as_str(), &public_rendered_formula);
-        stage.stdout_excerpt = stage
-            .stdout_excerpt
-            .replace(private_rendered_formula.as_str(), &public_rendered_formula);
-    }
+    presented.stages(&mut stages);
     BeadComposeReceipt {
         schema: BEADS_SCHEMA_V1.to_owned(),
         operation: request.operation,
-        rendered_formula: PathBuf::from(public_rendered_formula),
+        rendered_formula: PathBuf::from(presented.public),
         stages,
         outcome,
         pour_mode: None,
@@ -1863,7 +1855,11 @@ mod fuzz_055_tests {
                 code: "BEADS_COOK_FAILED".into(),
             },
         }];
-        present_snapshot_paths(&mut stages, snapshot, source);
+        Presented {
+            private: public_path_display(snapshot),
+            public: public_path_display(source),
+        }
+        .stages(&mut stages);
         let evidence = format!("{:?}", stages[0]);
         assert!(evidence.contains("rendered.formula.toml"));
         assert!(!evidence.contains(".sc-compose-input-"));

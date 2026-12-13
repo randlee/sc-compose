@@ -6,23 +6,34 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::BeadStageReceipt;
+use crate::{BeadStageReceipt, ProcessOutput};
 
-pub(crate) fn present_snapshot_paths(
-    stages: &mut [BeadStageReceipt],
-    snapshot: &Path,
-    source: &Path,
-) {
-    let snapshot = public_path_display(snapshot);
-    let source = public_path_display(source);
-    for stage in stages {
-        for argument in &mut stage.argv {
-            if argument == snapshot.as_str() {
-                argument.clone_from(&source);
+pub(crate) struct Presented {
+    pub(crate) private: String,
+    pub(crate) public: String,
+}
+
+impl Presented {
+    pub(crate) fn text(&self, text: &str) -> String {
+        text.replace(self.private.as_str(), &self.public)
+    }
+
+    pub(crate) fn output(&self, mut output: ProcessOutput) -> ProcessOutput {
+        output.stdout = self.text(&output.stdout);
+        output.stderr = self.text(&output.stderr);
+        output
+    }
+
+    pub(crate) fn stages(&self, stages: &mut [BeadStageReceipt]) {
+        for stage in stages {
+            for argument in &mut stage.argv {
+                if argument == self.private.as_str() {
+                    argument.clone_from(&self.public);
+                }
             }
+            stage.stderr_excerpt = self.text(&stage.stderr_excerpt);
+            stage.stdout_excerpt = self.text(&stage.stdout_excerpt);
         }
-        stage.stderr_excerpt = stage.stderr_excerpt.replace(snapshot.as_str(), &source);
-        stage.stdout_excerpt = stage.stdout_excerpt.replace(snapshot.as_str(), &source);
     }
 }
 
@@ -91,6 +102,44 @@ mod tests {
     use std::path::Path;
 
     use super::public_path_display;
+
+    #[test]
+    fn snapshot_presentation_matches_whole_arguments_but_rewrites_stream_substrings() {
+        let mut stages = vec![crate::BeadStageReceipt {
+            stage: crate::BeadStage::Validate,
+            argv: vec![
+                "private".into(),
+                "--file=private".into(),
+                "private/child".into(),
+            ],
+            exit_status: Some(7),
+            elapsed_ms: 17,
+            stdout_excerpt: "prefix private/child".into(),
+            stderr_excerpt: "private error".into(),
+            outcome: crate::BeadStageOutcome::Failed {
+                code: "TEST".into(),
+            },
+        }];
+        super::Presented {
+            private: public_path_display(Path::new("private")),
+            public: public_path_display(Path::new("public")),
+        }
+        .stages(&mut stages);
+        assert_eq!(
+            stages[0].argv,
+            ["public", "--file=private", "private/child"]
+        );
+        assert_eq!(stages[0].stdout_excerpt, "prefix public/child");
+        assert_eq!(stages[0].stderr_excerpt, "public error");
+        assert_eq!(stages[0].exit_status, Some(7));
+        assert_eq!(stages[0].elapsed_ms, 17);
+        assert_eq!(
+            stages[0].outcome,
+            crate::BeadStageOutcome::Failed {
+                code: "TEST".into()
+            }
+        );
+    }
 
     #[cfg(windows)]
     #[test]

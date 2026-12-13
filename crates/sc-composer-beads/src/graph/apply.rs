@@ -6,6 +6,7 @@ use super::{
     InputSnapshot, PendingCreate, PlanKey, Runtime, Value, graph_plan_path, partial_error,
     process_failure_cause, short_cause, write,
 };
+use crate::paths::Presented;
 
 impl PendingCreate {
     pub(super) fn preview(
@@ -104,21 +105,17 @@ impl PendingCreate {
         }
         .argv();
         let output = runtime.invoke_presenting(args, Some((plan_input.path(), &public_path)))?;
-        let present = |text: &str| {
-            text.replace(
-                plan_input.path().to_string_lossy().as_ref(),
-                public_path.to_string_lossy().as_ref(),
-            )
+        let present = Presented {
+            private: plan_input.path().to_string_lossy().into_owned(),
+            public: public_path.to_string_lossy().into_owned(),
         };
         let failure = |cause: String| BeadComposeError::GraphApplyFailed {
             command: command.clone(),
             status: output.exit_status,
-            cause: short_cause(&present(&cause)),
+            cause: short_cause(&present.text(&cause)),
         };
         if output.exit_status != Some(0) {
-            let mut presented_output = output.clone();
-            presented_output.stdout = present(&output.stdout);
-            presented_output.stderr = present(&output.stderr);
+            let presented_output = present.output(output.clone());
             return Err(failure(process_failure_cause(&presented_output)));
         }
         if preview {
@@ -127,7 +124,7 @@ impl PendingCreate {
         // bd exited 0: its transaction may have committed, so from here on a
         // failure must not claim that nothing was written.
         self.record_created(&output.stdout)
-            .map_err(|cause| self.unconfirmed(command, &present(&cause)))
+            .map_err(|cause| self.unconfirmed(command, &present.text(&cause)))
     }
 
     /// Consume an exit-0 apply response, returning the cause it is unusable.

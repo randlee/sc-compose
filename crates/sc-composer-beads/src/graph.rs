@@ -12,7 +12,7 @@ use crate::contract::{
 };
 use crate::error::{BeadComposeError, short_cause};
 use crate::execute::{NormalizedRequest, process_receipt, receipt};
-use crate::paths::{public_path_buf, public_path_display};
+use crate::paths::{Presented, public_path_buf, public_path_display};
 use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner};
 use crate::snapshot::InputSnapshot;
 use plan::{GraphPlan, GraphReader, PendingCreate, PlanKey};
@@ -105,11 +105,11 @@ fn finish_execution(
             (None, classify(&error))
         }
     };
-    crate::paths::present_snapshot_paths(
-        &mut runtime.stages,
-        formula_input.path(),
-        &normalized.rendered_formula,
-    );
+    Presented {
+        private: public_path_display(formula_input.path()),
+        public: public_path_display(&normalized.rendered_formula),
+    }
+    .stages(&mut runtime.stages);
     let mut result = receipt(
         request,
         normalized.rendered_formula.clone(),
@@ -185,12 +185,12 @@ fn run(
     let output = runtime.invoke(args)?;
     // Map the private snapshot path to its public source before the typed
     // cause exists; the raw output is only parsed, never reported.
-    let snapshot = public_path_display(formula_input.path());
-    let source = public_path_display(&runtime.normalized.rendered_formula);
+    let present = Presented {
+        private: public_path_display(formula_input.path()),
+        public: public_path_display(&runtime.normalized.rendered_formula),
+    };
     if output.exit_status != Some(0) {
-        let mut presented = output.clone();
-        presented.stdout = presented.stdout.replace(snapshot.as_str(), &source);
-        presented.stderr = presented.stderr.replace(snapshot.as_str(), &source);
+        let presented = present.output(output.clone());
         return Err(BeadComposeError::CookFailed {
             exit_status: output.exit_status,
             cause: process_failure_cause(&presented),
@@ -199,7 +199,7 @@ fn run(
     let cooked =
         serde_json::from_str(&output.stdout).map_err(|error| BeadComposeError::CookFailed {
             exit_status: output.exit_status,
-            cause: short_cause(&error.to_string().replace(snapshot.as_str(), &source)),
+            cause: short_cause(&present.text(&error.to_string())),
         })?;
     let mode = if graph_mode_is_pour(request) {
         BeadGraphMode::Pour
@@ -509,16 +509,14 @@ impl Runtime<'_> {
         args: Vec<String>,
         source: Option<(&Path, &Path)>,
     ) -> Result<ProcessOutput, BeadComposeError> {
+        let source = source.map(|(private, public)| Presented {
+            private: private.to_string_lossy().into_owned(),
+            public: public.to_string_lossy().into_owned(),
+        });
         let present = |text: &str| {
-            source.map_or_else(
-                || text.to_owned(),
-                |(private, public)| {
-                    text.replace(
-                        private.to_string_lossy().as_ref(),
-                        public.to_string_lossy().as_ref(),
-                    )
-                },
-            )
+            source
+                .as_ref()
+                .map_or_else(|| text.to_owned(), |paths| paths.text(text))
         };
         let spec = CommandSpec {
             executable: self.bd.clone(),
@@ -535,9 +533,9 @@ impl Runtime<'_> {
         })?;
         // Normalize complete streams before receipt excerpts truncate them,
         // retaining the original stdout for semantic response parsing.
-        let mut presented_output = output.clone();
-        presented_output.stdout = present(&output.stdout);
-        presented_output.stderr = present(&output.stderr);
+        let presented_output = source
+            .as_ref()
+            .map_or_else(|| output.clone(), |paths| paths.output(output.clone()));
         self.stages.push(process_receipt(
             self.stage,
             &presented_spec,
