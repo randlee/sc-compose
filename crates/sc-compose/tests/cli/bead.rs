@@ -23,6 +23,37 @@ use crate::support::fake_exec;
 const BEADS_SCHEMA: &str = "sc-compose/beads/v1";
 
 #[test]
+fn bead_request_loads_project_roots_from_working_directory() {
+    let fixture = TempFixture::new("bead-config-working-dir");
+    let project = fixture.path.join("project");
+    let other = fixture.path.join("other");
+    let peer = fixture.path.join("peer");
+    fs::create_dir_all(&other).unwrap();
+    write_file(
+        &project.join(".sc/sc-compose.toml"),
+        "[allowed_roots]\npeer = '../peer'\n",
+    );
+    write_file(&peer.join("template.toml.j2"), "title = 'ok'\n");
+    let request = fixture.path.join("request.json");
+    write_file(&request, &json!({
+        "schema": BEADS_SCHEMA, "operation": "render", "working_directory": project,
+        "template": peer.join("template.toml.j2"), "rendered_formula": project.join("output.formula.toml"),
+        "compose_variables": {}, "formula_name": null, "bead_variables": {},
+        "bd_executable": null, "pour_authorization": null
+    }).to_string());
+    for cwd in [&project, &other] {
+        let output = isolated_sc_compose()
+            .args(["bead", "render", "--request"])
+            .arg(&request)
+            .arg("--json")
+            .current_dir(cwd)
+            .bounded_output()
+            .unwrap();
+        assert!(output.status.success(), "cwd {}: {output:?}", cwd.display());
+    }
+}
+
+#[test]
 fn blocked_graph_plan_reports_its_path_before_bd() {
     let fixture = TempFixture::new("bead-graph-plan-diagnostic");
     let root = &fixture.path;
@@ -2012,23 +2043,29 @@ fn configured_roots_and_bd_default_apply_without_overriding_request() {
         &std::env::var_os("PATH").unwrap_or_default(),
     )))
     .unwrap();
-    let run = || {
+    let run = |cwd: &Path| {
         sc_compose()
             .env("PATH", &path)
             .args(["bead", "validate", "--request"])
             .arg(&request)
             .arg("--json")
-            .current_dir(&project)
+            .current_dir(cwd)
             .bounded_output()
             .unwrap()
     };
-    let first = run();
+    let first = run(&project);
     assert!(first.status.success(), "{first:?}");
     assert_eq!(trace_stages(&configured_trace), ["cook"]);
+    let same_request_elsewhere = run(&alternate);
+    assert!(
+        same_request_elsewhere.status.success(),
+        "{same_request_elsewhere:?}"
+    );
+    assert_eq!(trace_stages(&configured_trace), ["cook", "cook"]);
     document["bd_executable"] = json!(explicit_bd);
     write_file(&request, &document.to_string());
-    let second = run();
+    let second = run(&alternate);
     assert!(second.status.success(), "{second:?}");
-    assert_eq!(trace_stages(&configured_trace), ["cook"]);
+    assert_eq!(trace_stages(&configured_trace), ["cook", "cook"]);
     assert_eq!(trace_stages(&explicit_trace), ["cook"]);
 }
