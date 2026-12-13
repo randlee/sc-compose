@@ -20,10 +20,8 @@ pub(super) trait GraphReader {
     ) -> Result<Vec<(BeadId, GraphDependencyType)>, BeadComposeError>;
     fn dependents(
         &mut self,
-        _id: &BeadId,
-    ) -> Result<Vec<(BeadId, GraphDependencyType)>, BeadComposeError> {
-        Ok(Vec::new())
-    }
+        id: &BeadId,
+    ) -> Result<Vec<(BeadId, GraphDependencyType)>, BeadComposeError>;
     /// The stored rows of the direct children of `root`, keyed by bead id.
     fn children(&mut self, root: &BeadId) -> Result<BTreeMap<BeadId, Value>, BeadComposeError>;
 }
