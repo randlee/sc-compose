@@ -302,10 +302,18 @@ pub fn render_all(
     parsed: &ParsedTemplate,
     contexts: &[(u8, BTreeMap<VariableName, InputValue>)],
 ) -> Result<String, ComposeError> {
+    let contexts = contexts
+        .iter()
+        .enumerate()
+        .map(|(index, (number, variables))| {
+            let defaults = parsed.passes().get(index).map(Frontmatter::defaults);
+            (*number, pass_render_context(defaults, variables, None))
+        })
+        .collect::<Vec<_>>();
     let mut observer = NoopObserver;
     render_all_with_observer(
         parsed,
-        contexts,
+        &contexts,
         ("inline", None),
         &mut observer,
         &|error| error,
@@ -445,53 +453,34 @@ fn build_pass_contexts(
     pass_configs: &[PassConfig],
     state: &mut crate::validation::ValidationState,
     template_path: &Path,
-) -> Vec<(u8, BTreeMap<VariableName, InputValue>)> {
+) -> Vec<(u8, BTreeMap<String, InputValue>)> {
     crate::validation::inject_builtin_vars(state, template_path);
-    let frontmatter_defaults = passes
-        .iter()
-        .map(|pass| (pass.pass_number(), pass.defaults().clone()))
-        .collect::<BTreeMap<_, _>>();
-
-    if !pass_configs.is_empty() {
-        return pass_configs
-            .iter()
-            .map(|pass| {
-                let mut context = frontmatter_defaults
-                    .get(&pass.pass_number)
-                    .cloned()
-                    .unwrap_or_default();
-                // Multi-pass contexts currently receive the full flattened validation context.
-                // That is intentionally harmless today because each render pass only resolves
-                // its own brace width, so same-name values from other passes stay inert unless
-                // we ever add a cross-pass surface that ignores delimiter isolation.
-                for (name, value) in &state.context {
-                    context.insert(name.clone(), value.clone());
-                }
-                for (name, value) in &pass.defaults {
-                    context.insert(name.clone(), value.clone());
-                }
-                (pass.pass_number, context)
-            })
-            .collect();
-    }
-
     passes
         .iter()
-        .map(|pass| {
-            let mut context = pass.defaults().clone();
-            // See note above: whole-context merging is loose, but currently inert because
-            // lower/higher pass delimiters prevent cross-pass names from resolving here.
-            for (name, value) in &state.context {
-                context.insert(name.clone(), value.clone());
-            }
-            (pass.pass_number(), context)
+        .filter(|_| pass_configs.is_empty())
+        .map(|pass| (pass.pass_number(), Some(pass.defaults()), None))
+        .chain(pass_configs.iter().map(|pass| {
+            (
+                pass.pass_number,
+                passes
+                    .iter()
+                    .rfind(|frontmatter| frontmatter.pass_number() == pass.pass_number)
+                    .map(Frontmatter::defaults),
+                Some(&pass.defaults),
+            )
+        }))
+        .map(|(number, defaults, overrides)| {
+            (
+                number,
+                pass_render_context(defaults, &state.context, overrides),
+            )
         })
         .collect()
 }
 
 fn render_all_with_observer(
     parsed: &ParsedTemplate,
-    contexts: &[(u8, BTreeMap<VariableName, InputValue>)],
+    contexts: &[(u8, BTreeMap<String, InputValue>)],
     template: (&str, Option<&Path>),
     observer: &mut dyn CompositionObserver,
     locate_first_pass: &dyn Fn(crate::RenderError) -> crate::RenderError,
@@ -536,11 +525,10 @@ fn render_all_with_observer(
             Renderer::with_delimiters_and_json_escape_mode(&open, &close, json_escape_mode)?
                 .preserve_trailing_newline(preserve_crlf);
         let protected_body = protect_higher_braces(&body, brace_count);
-        let render_context = pass_render_context(frontmatter, variables);
 
         observer.on_pass_start(&PassStartEvent::new(header_pass_number));
         body = renderer
-            .render_named(template_name, &protected_body, render_context)
+            .render_named(template_name, &protected_body, variables)
             .map_err(|error| {
                 // Only the first pass renders the expanded source text; later
                 // passes render the previous pass's output.
@@ -570,16 +558,16 @@ fn render_all_with_observer(
 }
 
 fn pass_render_context(
-    frontmatter: &Frontmatter,
+    defaults: Option<&BTreeMap<VariableName, InputValue>>,
     variables: &BTreeMap<VariableName, InputValue>,
+    overrides: Option<&BTreeMap<VariableName, InputValue>>,
 ) -> BTreeMap<String, InputValue> {
-    let mut merged = frontmatter.defaults().clone();
-    for (name, value) in variables {
-        merged.insert(name.clone(), value.clone());
-    }
-    merged
+    defaults
         .into_iter()
-        .map(|(name, value)| (name.to_string(), value))
+        .flatten()
+        .chain(variables)
+        .chain(overrides.into_iter().flatten())
+        .map(|(name, value)| (name.to_string(), value.clone()))
         .collect()
 }
 
@@ -955,5 +943,61 @@ mod tests {
             fs::create_dir_all(parent).unwrap();
         }
         fs::write(path, contents).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod pass_context_tests {
+    use super::build_pass_contexts;
+    use crate::validation::ValidationState;
+    use crate::{PassConfig, VariableName, parse_template_document};
+    use serde_json::json;
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    #[test]
+    fn pass_context_precedence_order_and_omitted_defaults_are_preserved() {
+        let parsed = parse_template_document("---\npass: 1\ndefaults: {value: front1, front_only: kept}\n---\n---\npass: 2\ndefaults: {value: front2, front_only: kept}\n---\nbody").unwrap();
+        let mut state = ValidationState::default();
+        state
+            .context
+            .insert(VariableName::new("value").unwrap(), json!("state"));
+        let configs = [
+            PassConfig {
+                pass_number: 2,
+                defaults: BTreeMap::from([(VariableName::new("value").unwrap(), json!("config"))]),
+                ..PassConfig::default()
+            },
+            PassConfig {
+                pass_number: 1,
+                ..PassConfig::default()
+            },
+        ];
+        let contexts = build_pass_contexts(
+            parsed.passes(),
+            &configs,
+            &mut state,
+            Path::new("template.md.j2"),
+        );
+        let contexts = serde_json::to_value(contexts).unwrap();
+        assert_eq!(contexts[0][0], 2);
+        assert_eq!(contexts[1][0], 1);
+        assert_eq!(contexts[0][1]["value"], "config");
+        assert_eq!(contexts[1][1]["value"], "state");
+        assert_eq!(contexts[0][1]["front_only"], "kept");
+
+        let parsed = parse_template_document(
+            "---\ndefaults: {value: first}\n---\n---\ndefaults: {value: second}\n---\nbody",
+        )
+        .unwrap();
+        let contexts = build_pass_contexts(
+            parsed.passes(),
+            &[],
+            &mut ValidationState::default(),
+            Path::new("template.md.j2"),
+        );
+        let contexts = serde_json::to_value(contexts).unwrap();
+        assert_eq!(contexts[0][1]["value"], "first");
+        assert_eq!(contexts[1][1]["value"], "second");
     }
 }

@@ -610,3 +610,18 @@ fn raw_marker_in_statement_string_does_not_disable_later_pass_protection() {
         "A B"
     );
 }
+
+#[test]
+fn render_all_rejects_extra_contexts_before_rendering() {
+    let parsed = parse_template_document("---\npass: 1\n---\nbody").unwrap();
+    let error = render_all(&parsed, &[(1, BTreeMap::new()), (2, BTreeMap::new())]).unwrap_err();
+    assert_eq!(
+        error.code(),
+        Some(sc_composer::DiagnosticCode::ErrConfigParse)
+    );
+    assert!(
+        error
+            .to_string()
+            .contains("expected 1 render contexts, got 2")
+    );
+}
