@@ -27,3 +27,10 @@ unparseable
 
 # Truncated "mapping" in generated hexide phase report text (site/hexide/phase-x).
 mapp
+
+# Truncated "wrong" in generated hexide phase report text (site/hexide/phase-y).
+wron
+# Truncated "render" in generated hexide phase report text (site/hexide/phase-y).
+rende
+# Rust statics, quoted in hexide review findings (site/hexide/phase-y).
+statics
