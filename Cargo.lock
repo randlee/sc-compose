@@ -736,7 +736,7 @@ dependencies = [
  "serde",
  "serde_json",
  "time",
- "toml 0.8.23",
+ "toml 0.9.8",
  "ulid",
  "yaml_serde",
 ]
@@ -773,7 +773,7 @@ dependencies = [
  "similar",
  "thiserror",
  "time",
- "toml 0.8.23",
+ "toml 0.9.8",
  "yaml_serde",
 ]
 
@@ -787,7 +787,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror",
- "toml 0.8.23",
+ "toml 0.9.8",
 ]
 
 [[package]]
