@@ -330,7 +330,27 @@ mod tests {
             &ComposePolicy::default(),
         )
         .unwrap();
+        let root_path = fs::canonicalize(root.join("root.md.j2")).unwrap();
+        let a_path = fs::canonicalize(root.join("a.md")).unwrap();
+        let b_path = fs::canonicalize(root.join("b.md")).unwrap();
+        let shared_path = fs::canonicalize(root.join("shared.md")).unwrap();
+        assert_eq!(
+            expanded.resolved_files,
+            [
+                root_path.clone(),
+                a_path.clone(),
+                shared_path.clone(),
+                b_path
+            ]
+        );
+        assert_eq!(
+            expanded.include_chains[&shared_path],
+            [root_path, a_path, shared_path.clone()]
+        );
+        assert_eq!(expanded.frontmatters.len(), 4);
+        assert_eq!(expanded.source_texts.len(), 4);
         let fingerprint = expanded.composition_fingerprint.unwrap();
+        assert_eq!(fingerprint.resolved_files, expanded.resolved_files);
         assert_eq!(fingerprint.manifest.nodes.len(), 4);
         assert_eq!(fingerprint.manifest.edges.len(), 4);
         assert_eq!(

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -10,23 +10,6 @@ use crate::error::{ComposeError, IncludeError};
 use crate::frontmatter::parse_template_document;
 use crate::types::{ComposePolicy, ConfiningRoot, IncludeDepth};
 use sc_sha::{CanonicalSource, HashInput, TemplateSha256, calculate_hash};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-struct CurrentIncludeDepth(u16);
-
-impl CurrentIncludeDepth {
-    const fn root() -> Self {
-        Self(0)
-    }
-
-    const fn get(self) -> u16 {
-        self.0
-    }
-
-    const fn next(self) -> Self {
-        Self(self.0.saturating_add(1))
-    }
-}
 
 /// Include chain from the root template to one source file, inclusive.
 pub(super) type SourceChain = Arc<[PathBuf]>;
@@ -155,7 +138,6 @@ const MAX_SAFE_INCLUDE_DEPTH: u16 = 128;
 #[derive(Default)]
 pub(super) struct ExpansionState {
     pub(super) resolved_files: Vec<PathBuf>,
-    resolved_seen: BTreeSet<PathBuf>,
     pub(super) frontmatters: Vec<(PathBuf, Vec<crate::frontmatter::Frontmatter>)>,
     pub(super) include_chains: BTreeMap<PathBuf, Vec<PathBuf>>,
     pub(super) source_texts: BTreeMap<PathBuf, String>,
@@ -187,7 +169,7 @@ pub(super) fn expand(
         root.as_path(),
         &policy.allowed_roots,
         effective_max_depth,
-        CurrentIncludeDepth::root(),
+        IncludeDepth::new(0),
         &mut Vec::new(),
         &mut state,
     )?;
@@ -200,7 +182,7 @@ fn expand_file(
     root: &Path,
     allowed_roots: &[ConfiningRoot],
     max_depth: IncludeDepth,
-    depth: CurrentIncludeDepth,
+    depth: IncludeDepth,
     stack: &mut Vec<PathBuf>,
     state: &mut ExpansionState,
 ) -> Result<ExpandedText, ComposeError> {
@@ -224,14 +206,9 @@ fn expand_file(
         .into());
     }
 
-    let is_new = !state.resolved_seen.contains(&path_buf);
+    let is_new = !state.include_chains.contains_key(&path_buf);
     stack.push(path_buf.clone());
     state.active_chain.clone_from(stack);
-
-    if is_new {
-        state.resolved_files.push(path_buf.clone());
-        state.include_chains.insert(path_buf.clone(), stack.clone());
-    }
 
     let raw = read_and_hash_source(path, root, allowed_roots, stack, state, is_new)?;
     let parsed = parse_template_document(&raw).map_err(|error| match error {
@@ -239,13 +216,12 @@ fn expand_file(
         other => other,
     })?;
     if is_new {
+        state.resolved_files.push(path_buf.clone());
+        state.include_chains.insert(path_buf, stack.clone());
         state.source_texts.insert(path.to_path_buf(), raw.clone());
         state
             .frontmatters
             .push((path.to_path_buf(), parsed.passes().to_vec()));
-    }
-    if is_new {
-        state.resolved_seen.insert(path_buf);
     }
 
     // File line of the first body line: the body follows the frontmatter.
@@ -272,7 +248,7 @@ struct ExpansionContext<'a> {
     root: &'a Path,
     allowed_roots: &'a [ConfiningRoot],
     max_depth: IncludeDepth,
-    depth: CurrentIncludeDepth,
+    depth: IncludeDepth,
     stack: &'a mut Vec<PathBuf>,
     state: &'a mut ExpansionState,
 }
@@ -351,7 +327,7 @@ impl ExpansionContext<'_> {
             self.root,
             self.allowed_roots,
             self.max_depth,
-            self.depth.next(),
+            IncludeDepth::new(self.depth.get().saturating_add(1)),
             self.stack,
             self.state,
         )
