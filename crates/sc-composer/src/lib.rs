@@ -274,3 +274,5 @@ mod tests {
 }
 
 mod json_depth;
+
+mod jinja_lexer;

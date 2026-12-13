@@ -23,48 +23,47 @@ pub fn next_jinja_variable_expression(
     source: &str,
     mut search_start: usize,
 ) -> Option<JinjaVariableExpressionSpan> {
-    while search_start < source.len() {
-        let remainder = &source[search_start..];
-        let variable = remainder.find("{{");
-        let comment = remainder.find("{#");
-        let statement = remainder.find("{% ").or_else(|| remainder.find("{%"));
-        if variable.is_none() && comment.is_none() && statement.is_none() {
-            return None;
+    while let Some(tag) = crate::jinja_lexer::next_rendering_tag(source, search_start) {
+        if tag.kind == crate::jinja_lexer::TagKind::Variable {
+            return Some(JinjaVariableExpressionSpan {
+                open: tag.open,
+                expression_start: tag.open + 2,
+                close: tag.end - 2,
+            });
         }
-
-        let variable_offset = variable.map(|offset| search_start + offset);
-        let comment_offset = comment.map(|offset| search_start + offset);
-        let statement_offset = statement.map(|offset| search_start + offset);
-        let next = [variable_offset, comment_offset, statement_offset]
-            .into_iter()
-            .flatten()
-            .min()?;
-
-        if Some(next) == comment_offset {
-            let end = source[next + 2..].find("#}")?;
-            search_start = next + 2 + end + 2;
-            continue;
-        }
-
-        if Some(next) == statement_offset {
-            let end = source[next + 2..].find("%}")?;
-            let statement_text = source[next + 2..next + 2 + end].trim();
-            if statement_text == "raw" {
-                let raw_end = source[next + 2 + end + 2..].find("{% endraw %}")?;
-                search_start = next + 2 + end + 2 + raw_end + "{% endraw %}".len();
-            } else {
-                search_start = next + 2 + end + 2;
-            }
-            continue;
-        }
-
-        let expression_start = next + 2;
-        let close = expression_start + source[expression_start..].find("}}")?;
-        return Some(JinjaVariableExpressionSpan {
-            open: next,
-            expression_start,
-            close,
-        });
+        search_start = tag.end;
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::next_jinja_variable_expression;
+
+    #[test]
+    fn variable_scan_skips_marked_raw_blocks_and_quoted_closing_delimiters() {
+        for source in [
+            r#"{{ "}}" }} {{ shown }}"#,
+            r#"{%- raw -%}{{ hidden }}{% endraw %}{{ "}}" }} {{ shown }}"#,
+        ] {
+            let first = next_jinja_variable_expression(source, 0).unwrap();
+            assert_eq!(&source[first.open..first.close + 2], r#"{{ "}}" }}"#);
+            let second = next_jinja_variable_expression(source, first.close + 2).unwrap();
+            assert_eq!(&source[second.open..second.close + 2], "{{ shown }}");
+            assert!(next_jinja_variable_expression(source, second.close + 2).is_none());
+        }
+    }
+}
+
+#[cfg(test)]
+mod conservative_tests {
+    #[test]
+    fn escaped_quote_syntax_remains_visible_to_conservative_scans() {
+        let source = r#"{"value": "{{ value.foo[\"key\"] }}"}"#;
+        let span = super::next_jinja_variable_expression(source, 0).unwrap();
+        assert_eq!(
+            &source[span.open..span.close + 2],
+            r#"{{ value.foo[\"key\"] }}"#
+        );
+    }
 }

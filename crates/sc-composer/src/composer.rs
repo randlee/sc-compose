@@ -332,21 +332,24 @@ pub fn protect_higher_braces(text: &str, brace_count: usize) -> String {
     let mut cursor = 0;
     while cursor < text.len() {
         let rest = &text[cursor..];
-        let raw_open_end = rest.strip_prefix("{%").and_then(|tag| {
-            let end = tag.find("%}")?;
-            (tag[..end].trim().trim_matches(['-', '+']).trim() == "raw").then_some(end + 4)
-        });
-        if let Some(open_end) = raw_open_end {
-            if let Some(end) = crate::discovery::find_endraw(&rest[open_end..]) {
-                result.push_str(&rest[..open_end + end]);
-                cursor += open_end + end;
+        let raw_open = rest
+            .starts_with("{%")
+            .then(|| crate::jinja_lexer::tag_at(text, cursor))
+            .flatten()
+            .filter(|tag| {
+                crate::jinja_lexer::keyword(&text[tag.open + 2..tag.end - 2]) == Some("raw")
+            });
+        if let Some(tag) = raw_open {
+            if let Some(end) = crate::jinja_lexer::raw_end(text, tag.end) {
+                result.push_str(&text[cursor..end]);
+                cursor = end;
             } else {
                 result.push_str(rest);
                 break;
             }
         } else if rest.starts_with(&open_delim) {
             let after_open = cursor + open_delim.len();
-            let Some(end) = quoted_aware_close(text, after_open, &close_delim) else {
+            let Some(end) = crate::jinja_lexer::quoted_close(text, after_open, &close_delim) else {
                 result.push_str(rest);
                 break;
             };
@@ -367,7 +370,8 @@ pub fn protect_higher_braces(text: &str, brace_count: usize) -> String {
             }
             cursor = end;
         } else if rest.starts_with(&lower_open) {
-            let Some(end) = quoted_aware_close(text, cursor + lower_open.len(), &lower_close)
+            let Some(end) =
+                crate::jinja_lexer::quoted_close(text, cursor + lower_open.len(), &lower_close)
             else {
                 result.push_str(rest);
                 break;
@@ -381,25 +385,6 @@ pub fn protect_higher_braces(text: &str, brace_count: usize) -> String {
         }
     }
     result
-}
-
-fn quoted_aware_close(text: &str, start: usize, close: &str) -> Option<usize> {
-    let mut quote = None;
-    let mut escaped = false;
-    for (offset, ch) in text[start..].char_indices() {
-        let index = start + offset;
-        if let Some(delimiter) = quote {
-            if ch == delimiter && !escaped {
-                quote = None;
-            }
-            escaped = ch == '\\' && !escaped;
-        } else if matches!(ch, '\'' | '"') {
-            quote = Some(ch);
-        } else if text[index..].starts_with(close) {
-            return Some(index + close.len());
-        }
-    }
-    None
 }
 
 fn resolve_attempt_label(request: &ComposeRequest) -> String {

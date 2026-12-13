@@ -7,7 +7,6 @@ use crate::types::VariableName;
 
 mod identifiers;
 mod scanner;
-pub(crate) use scanner::find_endraw;
 mod scope;
 
 use identifiers::collect_identifiers;
