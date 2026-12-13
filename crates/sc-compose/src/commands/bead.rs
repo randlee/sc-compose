@@ -40,7 +40,7 @@ pub(crate) fn run_bead(
         Ok(prepared) => prepared,
         Err(response) => return response,
     };
-    let env = crate::config::environment_with(std::env::current_dir)?;
+    let env = crate::config::environment()?;
     let request_settings = (request.working_directory != env.current_dir)
         .then(|| sc_compose_config::load(&request.working_directory, &env));
     let settings = request_settings.as_ref().unwrap_or(settings);

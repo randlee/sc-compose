@@ -6,25 +6,18 @@ use sc_composer::ComposePolicy;
 use crate::cli::{Cli, Command};
 use crate::commands::reports::ReportsSubcommand;
 
-pub(crate) fn environment_with(
-    current_dir: impl FnOnce() -> std::io::Result<std::path::PathBuf>,
-) -> Result<Environment, crate::CommandError> {
-    let mut env = Environment::from_process().map_err(|error| {
-        crate::CommandError::usage(
-            anyhow::anyhow!(error).context("failed to determine current directory"),
-        )
-    })?;
-    let current_dir = current_dir().map_err(|error| {
-        crate::CommandError::usage(
-            anyhow::anyhow!(error).context("failed to determine current directory"),
-        )
-    })?;
-    env.current_dir = current_dir;
-    Ok(env)
+pub(crate) fn environment() -> Result<Environment, crate::CommandError> {
+    Environment::from_process().map_err(current_dir_error)
+}
+
+pub(crate) fn current_dir_error(error: std::io::Error) -> crate::CommandError {
+    crate::CommandError::usage(
+        anyhow::anyhow!(error).context("failed to determine current directory"),
+    )
 }
 
 pub(crate) fn load(cli: &Cli) -> Result<Settings, crate::CommandError> {
-    let env = environment_with(std::env::current_dir)?;
+    let env = environment()?;
     let root = match &cli.command {
         Command::Render(args) => &args.common.root,
         Command::Resolve(args) => &args.common.root,

@@ -54,12 +54,8 @@ fn unavailable_query_health_uses_diagnostic_envelope() {
 }
 
 #[test]
-fn environment_with_reports_usage_error_when_current_dir_lookup_fails() {
-    let result = crate::config::environment_with(|| Err(std::io::Error::other("cwd missing")));
-
-    let Err(error) = result else {
-        panic!("environment_with should fail");
-    };
+fn current_dir_error_reports_usage_error_when_lookup_fails() {
+    let error = crate::config::current_dir_error(std::io::Error::other("cwd missing"));
     assert!(format!("{error}").contains("failed to determine current directory"));
 }
 
