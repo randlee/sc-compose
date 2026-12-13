@@ -331,7 +331,8 @@ mod tests {
 
     #[test]
     fn invalid_compose_variable_is_reported_instead_of_dropped() {
-        let root = temporary_directory();
+        let directory = tempfile::tempdir().expect("isolated fixture");
+        let root = fs::canonicalize(directory.path()).expect("canonical fixture");
         let template = root.join("template.formula.toml.j2");
         fs::write(&template, "formula = 'test'\n").expect("template");
         let variables = Map::from_iter([("bad name".to_owned(), json!("x"))]);
@@ -340,7 +341,6 @@ mod tests {
         assert!(
             matches!(error, crate::BeadComposeError::RenderFailed { message } if message.contains("bad name"))
         );
-        fs::remove_dir_all(root).expect("cleanup");
     }
     use std::time::{SystemTime, UNIX_EPOCH};
 
