@@ -703,7 +703,7 @@ def test_compose_variables_reject_non_finite_floats(tmp_path: Path, value: float
 
     assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
     assert raised.value.stage == "request"
-    assert raised.value.message == "ValueError: Out of range float values are not JSON compliant"
+    assert raised.value.message == "compose_variables floating-point values must be finite"
 
 
 @pytest.mark.skipif(

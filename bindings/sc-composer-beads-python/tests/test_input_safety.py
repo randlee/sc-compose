@@ -25,7 +25,7 @@ try:
     beads.BeadComposeRequest(sys.argv[1], 'template', 'output', **options)
 except beads.BeadComposeError as error:
     assert error.code == 'BEADS_REQUEST_DESERIALIZATION_FAILED'
-    assert 'Circular reference detected' in error.message
+    assert error.message == sys.argv[2] + ' exceeds maximum nesting depth of 128'
 else:
     raise AssertionError('cyclic mapping accepted')
 """
@@ -53,7 +53,7 @@ try:
     beads.BeadComposeRequest(sys.argv[1], 'template', 'output', **options)
 except beads.BeadComposeError as error:
     assert error.code == 'BEADS_REQUEST_DESERIALIZATION_FAILED'
-    assert 'RecursionError' in error.message
+    assert error.message == sys.argv[2] + ' exceeds maximum nesting depth of 128'
 else:
     raise AssertionError('deep input accepted')
 """

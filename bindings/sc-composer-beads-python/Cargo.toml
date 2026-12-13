@@ -25,7 +25,7 @@ pyo3 = "0.30"
 sc-composer-beads.workspace = true
 sc-compose-config.workspace = true
 serde.workspace = true
-serde_json = { workspace = true, features = ["unbounded_depth"] }
+serde_json.workspace = true
 
 [lints]
 workspace = true

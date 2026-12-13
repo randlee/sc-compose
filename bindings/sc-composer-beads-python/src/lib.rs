@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
-use pyo3::types::{PyDict, PyInt, PyList, PyTuple, PyType};
+use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyTuple, PyType};
 #[cfg(test)]
 use sc_composer_beads::execute_bead_request;
 use sc_composer_beads::{
@@ -16,7 +16,6 @@ use sc_composer_beads::{
     execute_bead_request_with_options, execute_graph_revision_with_options,
     revision_options_for_request,
 };
-use serde::Deserialize;
 use serde_json::Value;
 
 const REQUEST_STAGE: &str = "request";
@@ -191,64 +190,84 @@ fn rust_error_details(error_kind: &RustBeadComposeError) -> Option<BTreeMap<Stri
     ]))
 }
 
-fn validate_json_input(
+fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>, field: &str) -> PyResult<Value> {
+    py_to_json_at_depth(py, value, field, 0)
+}
+
+fn py_to_json_at_depth(
     py: Python<'_>,
     value: &Bound<'_, PyAny>,
     field: &str,
     depth: usize,
-) -> PyResult<()> {
+) -> PyResult<Value> {
     if depth > 128 {
         return Err(request_error(
             py,
             format!("{field} exceeds maximum nesting depth of 128"),
         ));
     }
-    if value.is_instance_of::<PyInt>()
-        && value.extract::<i64>().is_err()
-        && value.extract::<u64>().is_err()
-    {
-        return Err(request_error(
-            py,
-            format!("{field} integer values must fit in signed or unsigned 64-bit range"),
-        ));
+    if value.is_none() {
+        return Ok(Value::Null);
     }
-    if let Ok(dict) = value.cast::<PyDict>() {
-        for (key, item) in dict.iter() {
-            key.extract::<String>().map_err(|_error| {
+    if value.is_instance_of::<PyBool>() {
+        return Ok(Value::Bool(value.extract()?));
+    }
+    if value.is_instance_of::<PyInt>() {
+        return value
+            .extract::<i64>()
+            .map(|number| Value::Number(number.into()))
+            .or_else(|_| {
+                value
+                    .extract::<u64>()
+                    .map(|number| Value::Number(number.into()))
+            })
+            .map_err(|_error| {
+                request_error(
+                    py,
+                    format!("{field} integer values must fit in signed or unsigned 64-bit range"),
+                )
+            });
+    }
+    if value.is_instance_of::<PyFloat>() {
+        let number = serde_json::Number::from_f64(value.extract()?).ok_or_else(|| {
+            request_error(py, format!("{field} floating-point values must be finite"))
+        })?;
+        return Ok(Value::Number(number));
+    }
+    if let Ok(string) = value.extract::<String>() {
+        return Ok(Value::String(string));
+    }
+    if let Ok(items) = value.cast::<PyDict>() {
+        let mut object = serde_json::Map::new();
+        for (key, item) in items.iter() {
+            let key = key.extract::<String>().map_err(|_error| {
                 request_error(py, format!("{field} object keys must be strings"))
             })?;
-            validate_json_input(py, &item, field, depth + 1)?;
+            object.insert(key, py_to_json_at_depth(py, &item, field, depth + 1)?);
         }
-    } else if let Ok(items) = value.cast::<PyList>() {
-        for item in items.iter() {
-            validate_json_input(py, &item, field, depth + 1)?;
-        }
-    } else if let Ok(items) = value.cast::<PyTuple>() {
-        for item in items.iter() {
-            validate_json_input(py, &item, field, depth + 1)?;
-        }
+        return Ok(Value::Object(object));
     }
-    Ok(())
-}
-
-fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>, field: &str) -> PyResult<Value> {
-    let json = py
-        .import("json")
-        .map_err(|error| request_error(py, error.to_string()))?;
-    let options = PyDict::new(py);
-    options.set_item("allow_nan", false)?;
-    let serialized = json
-        .call_method("dumps", (value,), Some(&options))
-        .map_err(|error| request_error(py, error.to_string()))?
-        .extract::<String>()
-        .map_err(|error| request_error(py, error.to_string()))?;
-    validate_json_input(py, value, field, 0)?;
-    let mut parser = serde_json::Deserializer::from_str(&serialized);
-    // The native walk above already enforced our 128-level bound.
-    parser.disable_recursion_limit();
-    Value::deserialize(&mut parser)
-        .and_then(|value| parser.end().map(|()| value))
-        .map_err(|error| request_error(py, error.to_string()))
+    if let Ok(items) = value.cast::<PyList>() {
+        return items
+            .iter()
+            .map(|item| py_to_json_at_depth(py, &item, field, depth + 1))
+            .collect::<PyResult<Vec<_>>>()
+            .map(Value::Array);
+    }
+    if let Ok(items) = value.cast::<PyTuple>() {
+        return items
+            .iter()
+            .map(|item| py_to_json_at_depth(py, &item, field, depth + 1))
+            .collect::<PyResult<Vec<_>>>()
+            .map(Value::Array);
+    }
+    Err(request_error(
+        py,
+        format!(
+            "{field} has unsupported Python value type {}",
+            value.get_type().name()?
+        ),
+    ))
 }
 
 fn json_to_py<T: serde::Serialize + ?Sized>(py: Python<'_>, value: &T) -> PyResult<Py<PyAny>> {
