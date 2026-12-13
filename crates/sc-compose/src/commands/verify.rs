@@ -1,7 +1,7 @@
 use anyhow::anyhow;
 use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 
-use crate::cli::{CommonArgs, VerifyArgs, parse_pass_inputs};
+use crate::cli::{CommonArgs, PassGroups, VerifyArgs};
 use crate::commands::compose::compose_request::pass_inputs_parse_error;
 use crate::observer_impl::CliObserver;
 use crate::path_utils::to_forward_slash;
@@ -12,16 +12,19 @@ pub(crate) fn run_verify(
     args: &VerifyArgs,
     observer: &mut CliObserver,
     roots: &sc_compose_config::EffectiveRoots,
+    groups: &PassGroups,
 ) -> Result<i32, CommandError> {
     let common = effective_common_args(args)?;
     let result = if args.all {
-        let pass_inputs =
-            parse_pass_inputs(std::env::args_os(), "verify").map_err(pass_inputs_parse_error)?;
+        if let Some(error) = &groups.error {
+            return Err(pass_inputs_parse_error(error.clone()));
+        }
+        let pass_inputs = &groups.groups;
         let mut request = build_multi_pass_request(
             &common,
             (None, None),
             std::collections::BTreeMap::default(),
-            &pass_inputs,
+            pass_inputs,
         )?;
         request.policy = crate::config::confined_policy(request.policy, roots);
         apply_builtin_overrides(&mut request, &args.builtin_vars)?;

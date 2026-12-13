@@ -4,8 +4,7 @@ mod schema;
 
 pub(crate) use capability::command_wants_json;
 pub(crate) use pass_input::{
-    PassInputArgs, filtered_args_for_clap, parse_cli_from, parse_pass_inputs, parse_var,
-    raw_args_want_json,
+    PassGroups, PassInputArgs, parse_cli_from, parse_var, raw_args_want_json,
 };
 pub(crate) use schema::*;
 
@@ -33,23 +32,22 @@ mod tests {
 
     #[test]
     fn parse_pass_inputs_accepts_mixed_syntax_and_preserves_order() {
-        let parsed = parse_pass_inputs(
-            os_args(&[
-                "sc-compose",
-                "render",
-                "--pass",
-                "1",
-                "--var",
-                "first=one",
-                "--var-file=one.json",
-                "--pass=2",
-                "--var=second=two",
-                "--var-file",
-                "two.yaml",
-            ]),
+        let parsed = parse_cli_from(os_args(&[
+            "sc-compose",
             "render",
-        )
-        .expect("pass groups parse");
+            "--pass",
+            "1",
+            "--var",
+            "first=one",
+            "--var-file=one.json",
+            "--pass=2",
+            "--var=second=two",
+            "--var-file",
+            "two.yaml",
+        ]))
+        .expect("pass groups parse")
+        .pass_inputs
+        .groups;
 
         assert_eq!(
             parsed,
@@ -70,54 +68,75 @@ mod tests {
 
     #[test]
     fn parse_pass_inputs_rejects_malformed_and_misplaced_arguments() {
+        for args in [
+            vec!["sc-compose", "render", "--pass"],
+            vec!["sc-compose", "render", "--pass", "1", "--var"],
+        ] {
+            assert!(
+                parse_cli_from(os_args(&args))
+                    .unwrap_err()
+                    .to_string()
+                    .contains("a value is required")
+            );
+        }
+        let cli = parse_cli_from(os_args(&["sc-compose", "render", "--var=orphan=value"])).unwrap();
         assert_eq!(
-            parse_pass_inputs(os_args(&["sc-compose", "render", "--pass"]), "render"),
-            Err("--pass requires a numeric pass number".to_owned())
-        );
-        assert_eq!(
-            parse_pass_inputs(
-                os_args(&["sc-compose", "render", "--pass", "1", "--var"]),
-                "render"
-            ),
-            Err("--var requires key=value".to_owned())
-        );
-        assert_eq!(
-            parse_pass_inputs(
-                os_args(&["sc-compose", "render", "--var=orphan=value"]),
-                "render"
-            ),
-            Err("--var must appear after --pass".to_owned())
+            cli.pass_inputs.error.as_deref(),
+            Some("--var must appear after --pass")
         );
         assert!(
-            parse_pass_inputs(os_args(&["sc-compose", "render", "--pass=bad"]), "render")
+            parse_cli_from(os_args(&["sc-compose", "render", "--pass=bad"]))
                 .unwrap_err()
-                .starts_with("invalid pass number `bad`:")
+                .to_string()
+                .contains("invalid value 'bad'")
         );
     }
 
     #[test]
     fn parse_pass_inputs_rejects_misplaced_var_file_arguments() {
-        assert_eq!(
-            parse_pass_inputs(
-                os_args(&["sc-compose", "render", "--var-file", "orphan.json"]),
-                "render"
-            ),
-            Err("--var-file must appear after --pass".to_owned())
-        );
-        assert_eq!(
-            parse_pass_inputs(
-                os_args(&["sc-compose", "render", "--var-file=orphan.json"]),
-                "render"
-            ),
-            Err("--var-file must appear after --pass".to_owned())
-        );
+        for args in [
+            vec!["sc-compose", "render", "--var-file", "orphan.json"],
+            vec!["sc-compose", "render", "--var-file=orphan.json"],
+        ] {
+            let cli = parse_cli_from(os_args(&args)).unwrap();
+            assert_eq!(
+                cli.pass_inputs.error.as_deref(),
+                Some("--var-file must appear after --pass")
+            );
+        }
     }
 
     #[test]
-    fn filtered_args_for_clap_removes_only_pass_scoped_arguments() {
-        let filtered = filtered_args_for_clap(os_args(&[
+    fn clap_indices_preserve_global_vars_after_intervening_options() {
+        let cli = parse_cli_from(os_args(&[
             "sc-compose",
             "render",
+            "--pass",
+            "1",
+            "--var",
+            "scoped=one",
+            "--file",
+            "template.j2",
+            "--var",
+            "global=two",
+        ]))
+        .unwrap();
+        let Command::Render(args) = cli.command else {
+            panic!("render command");
+        };
+        assert_eq!(
+            args.common.input.vars,
+            vec![("global".into(), "two".into())]
+        );
+        assert_eq!(cli.pass_inputs.groups[0].vars.len(), 2);
+    }
+
+    #[test]
+    fn clap_indices_group_passes_across_other_arguments() {
+        let cli = parse_cli_from(os_args(&[
+            "sc-compose",
+            "render",
+            "--all",
             "--pass=1",
             "--var=first=one",
             "--file",
@@ -127,11 +146,23 @@ mod tests {
             "--var",
             "second=two",
             "--json",
-        ]));
-
+        ]))
+        .unwrap();
+        assert!(cli.pass_inputs.error.is_none());
         assert_eq!(
-            filtered,
-            os_args(&["sc-compose", "render", "--file", "template.j2", "--json",])
+            cli.pass_inputs.groups,
+            vec![
+                PassInputArgs {
+                    pass_number: 1,
+                    vars: vec![("first".into(), "one".into())],
+                    var_files: vec![]
+                },
+                PassInputArgs {
+                    pass_number: 2,
+                    vars: vec![("second".into(), "two".into())],
+                    var_files: vec![]
+                },
+            ]
         );
     }
 }

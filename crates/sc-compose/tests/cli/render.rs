@@ -3332,3 +3332,61 @@ fn render_all_reads_pass_stdin_once() {
         "deploy test for wyvern"
     );
 }
+
+#[test]
+fn custom_delimiters_resolve_included_frontmatter_defaults() {
+    let root = temp_root("custom-delimiter-include-default");
+    write_file(&root.join("template.md.j2"), "@<fragment.md.j2>\n");
+    write_file(
+        &root.join("fragment.md.j2"),
+        "---\ndefaults:\n  who: included-default\n---\nhi << who >>\n",
+    );
+    let output = sc_compose()
+        .args(["render", "--mode", "file", "--root"])
+        .arg(&root)
+        .args([
+            "--file",
+            "template.md.j2",
+            "--variable-delimiters",
+            "<<",
+            ">>",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).trim(),
+        "hi included-default"
+    );
+}
+
+#[test]
+fn missing_pass_group_values_preserve_json_flag() {
+    let root = temp_root("pass-group-missing-values");
+    write_file(&root.join("template.j2"), "hello\n");
+    for option in ["--pass", "--var", "--var-file"] {
+        let mut command = sc_compose();
+        command
+            .args(["render", "--all", "--root"])
+            .arg(&root)
+            .args(["--file", "template.j2"]);
+        if option != "--pass" {
+            command.args(["--pass", "1"]);
+        }
+        let output = command.args([option, "--json"]).output().unwrap();
+        assert_eq!(output.status.code(), Some(3), "{option}: {output:?}");
+        assert!(output.stderr.is_empty(), "{option}: {output:?}");
+        let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(
+            envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE",
+            "{option}"
+        );
+        assert!(
+            envelope["diagnostics"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("a value is required"),
+            "{option}: {envelope}"
+        );
+    }
+}

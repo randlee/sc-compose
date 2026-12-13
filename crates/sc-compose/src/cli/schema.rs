@@ -17,6 +17,8 @@ pub(crate) use crate::commands::reports::{
 pub(crate) struct Cli {
     #[command(subcommand)]
     pub(crate) command: Command,
+    #[arg(skip)]
+    pub(crate) pass_inputs: super::PassGroups,
 }
 
 #[derive(Debug, Subcommand)]
@@ -363,6 +365,8 @@ pub(crate) struct ResolveArgs {
     reason = "CLI flags are independent user-facing switches"
 )]
 pub(crate) struct ValidateArgs {
+    #[arg(long = "pass", hide = true, action = clap::ArgAction::Append)]
+    pub(crate) pass: Vec<u8>,
     #[command(flatten)]
     pub(crate) common: CommonArgs,
     #[arg(long, help = "Validate all stacked template passes")]
@@ -383,6 +387,8 @@ pub(crate) struct ValidateArgs {
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct RenderArgs {
+    #[arg(long = "pass", hide = true, action = clap::ArgAction::Append)]
+    pub(crate) pass: Vec<u8>,
     #[command(flatten)]
     pub(crate) common: CommonArgs,
     #[arg(long, help = "Render all stacked template passes")]
@@ -408,6 +414,8 @@ pub(crate) struct RenderArgs {
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct VerifyArgs {
+    #[arg(long = "pass", hide = true, action = clap::ArgAction::Append)]
+    pub(crate) pass: Vec<u8>,
     #[command(flatten)]
     pub(crate) common: CommonArgs,
     #[arg(long, help = "Template path in file mode")]
@@ -498,6 +506,12 @@ impl From<ExtractFormatArg> for sc_composer::ExtractFormat {
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct TemplateInitArgs {
+    #[arg(long = "pass", hide = true, action = clap::ArgAction::Append)]
+    pub(crate) pass: Vec<u8>,
+    #[arg(long = "var", hide = true, value_parser = super::parse_var, action = clap::ArgAction::Append)]
+    pub(crate) vars: Vec<(String, String)>,
+    #[arg(long = "var-file", hide = true, action = clap::ArgAction::Append)]
+    pub(crate) var_file: Vec<String>,
     #[arg(help = "Concrete file to convert into a template")]
     pub(crate) file: PathBuf,
     #[arg(long)]

@@ -4,9 +4,8 @@ use std::path::Path;
 use anyhow::anyhow;
 use sc_composer::{
     Diagnostic, DiagnosticCode, DiagnosticSeverity, ExtractError, ExtractionDiagnostic,
-    ExtractionDiagnosticKind, ExtractionPathSegment, ExtractionReport, ExtractionSource,
-    RawExtractionSource, RawPathSegment, RecoveryHint, RecoveryHintKind, XmlExtractionSource,
-    XmlPathSegment,
+    ExtractionPathSegment, ExtractionReport, ExtractionSource, RawExtractionSource, RawPathSegment,
+    RecoveryHint, RecoveryHintKind, XmlExtractionSource, XmlPathSegment,
 };
 
 use crate::cli::ExtractArgs;
@@ -110,11 +109,6 @@ fn emit_json(
     args: &ExtractArgs,
     report: &ExtractionReport<ExtractionPathSegment, ExtractionSource>,
 ) -> anyhow::Result<()> {
-    let warnings = report
-        .diagnostics
-        .iter()
-        .map(extraction_diagnostic_json)
-        .collect::<Vec<_>>();
     print_json(
         serde_json::json!({
             "template": to_forward_slash(&args.template),
@@ -125,9 +119,9 @@ fn emit_json(
                 .iter()
                 .map(|(name, value)| (name.to_string(), value.clone()))
                 .collect::<std::collections::BTreeMap<_, _>>(),
-            "occurrences": report.occurrences.iter().map(extraction_occurrence_json).collect::<Vec<_>>(),
+            "occurrences": report.occurrences.iter().map(OccurrenceView::from).collect::<Vec<_>>(),
             "confidence": report.confidence,
-            "warnings": warnings,
+            "warnings": report.diagnostics,
         }),
         report
             .diagnostics
@@ -236,87 +230,134 @@ fn format_source(source: &ExtractionSource) -> &'static str {
     }
 }
 
-fn extraction_occurrence_json(
-    occurrence: &sc_composer::ExtractionOccurrence<ExtractionPathSegment, ExtractionSource>,
-) -> serde_json::Value {
-    serde_json::json!({
-        "variable": occurrence.variable.to_string(),
-        "path": occurrence.path.iter().map(path_segment_json).collect::<Vec<_>>(),
-        "source": source_json(&occurrence.source),
-        "rendered_text": occurrence.rendered_text,
-    })
+#[derive(serde::Serialize)]
+struct OccurrenceView<'a> {
+    variable: &'a sc_composer::VariableName,
+    path: Vec<PathSegmentView<'a>>,
+    source: SourceView<'a>,
+    rendered_text: &'a Option<String>,
 }
 
-fn path_segment_json(segment: &ExtractionPathSegment) -> serde_json::Value {
-    match segment {
-        ExtractionPathSegment::Xml(XmlPathSegment::Element { name, ordinal }) => {
-            serde_json::json!({"kind": "element", "name": name, "ordinal": ordinal})
-        }
-        ExtractionPathSegment::Xml(XmlPathSegment::Attribute { name }) => {
-            serde_json::json!({"kind": "attribute", "name": name})
-        }
-        ExtractionPathSegment::Json(sc_composer::JsonPathSegment::ObjectKey { key }) => {
-            serde_json::json!({"kind": "object_key", "key": key})
-        }
-        ExtractionPathSegment::Json(sc_composer::JsonPathSegment::ArrayIndex { index })
-        | ExtractionPathSegment::Toml(sc_composer::TomlPathSegment::ArrayIndex { index }) => {
-            serde_json::json!({"kind": "array_index", "index": index})
-        }
-        ExtractionPathSegment::Yaml(sc_composer::YamlPathSegment::MappingKey { key }) => {
-            serde_json::json!({"kind": "mapping_key", "key": key})
-        }
-        ExtractionPathSegment::Yaml(sc_composer::YamlPathSegment::SequenceIndex { index }) => {
-            serde_json::json!({"kind": "sequence_index", "index": index})
-        }
-        ExtractionPathSegment::Toml(sc_composer::TomlPathSegment::TableKey { key }) => {
-            serde_json::json!({"kind": "table_key", "key": key})
-        }
-        ExtractionPathSegment::Raw(RawPathSegment {
-            byte_start,
-            byte_end,
-            line,
-            column,
-        }) => serde_json::json!({
-            "kind": "text_span",
-            "byte_start": byte_start,
-            "byte_end": byte_end,
-            "line": line,
-            "column": column,
-        }),
-    }
+#[derive(serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum PathSegmentView<'a> {
+    Element {
+        name: &'a str,
+        ordinal: usize,
+    },
+    Attribute {
+        name: &'a str,
+    },
+    ObjectKey {
+        key: &'a str,
+    },
+    ArrayIndex {
+        index: usize,
+    },
+    MappingKey {
+        key: &'a str,
+    },
+    SequenceIndex {
+        index: usize,
+    },
+    TableKey {
+        key: &'a str,
+    },
+    TextSpan {
+        byte_start: usize,
+        byte_end: usize,
+        line: usize,
+        column: usize,
+    },
 }
 
-fn source_json(source: &ExtractionSource) -> serde_json::Value {
-    match source {
-        ExtractionSource::Xml(XmlExtractionSource::Attribute { name }) => {
-            serde_json::json!({"kind": "attribute", "name": name})
-        }
-        ExtractionSource::Xml(XmlExtractionSource::TextNode) => {
-            serde_json::json!({"kind": "text_node"})
-        }
-        ExtractionSource::Xml(XmlExtractionSource::ElementContent) => {
-            serde_json::json!({"kind": "element_content"})
-        }
-        ExtractionSource::Json(sc_composer::JsonExtractionSource::StringValue)
-        | ExtractionSource::Toml(sc_composer::TomlExtractionSource::StringValue) => {
-            serde_json::json!({"kind": "string_value"})
-        }
-        ExtractionSource::Yaml(sc_composer::YamlExtractionSource::StringScalar) => {
-            serde_json::json!({"kind": "string_scalar"})
-        }
-        ExtractionSource::Raw(RawExtractionSource::TextSpan) => {
-            serde_json::json!({"kind": "text_span"})
+#[derive(serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum SourceView<'a> {
+    Attribute { name: &'a str },
+    TextNode,
+    ElementContent,
+    StringValue,
+    StringScalar,
+    TextSpan,
+}
+
+impl<'a> From<&'a sc_composer::ExtractionOccurrence<ExtractionPathSegment, ExtractionSource>>
+    for OccurrenceView<'a>
+{
+    fn from(
+        occurrence: &'a sc_composer::ExtractionOccurrence<ExtractionPathSegment, ExtractionSource>,
+    ) -> Self {
+        Self {
+            variable: &occurrence.variable,
+            path: occurrence.path.iter().map(PathSegmentView::from).collect(),
+            source: SourceView::from(&occurrence.source),
+            rendered_text: &occurrence.rendered_text,
         }
     }
 }
 
-fn extraction_diagnostic_json(diagnostic: &ExtractionDiagnostic) -> serde_json::Value {
-    serde_json::json!({
-        "code": diagnostic.code.as_str(),
-        "kind": diagnostic_kind(diagnostic.kind),
-        "message": diagnostic.message,
-        "occurrence": diagnostic.occurrence.map(|index| index.0),
-    })
+impl<'a> From<&'a ExtractionPathSegment> for PathSegmentView<'a> {
+    fn from(segment: &'a ExtractionPathSegment) -> Self {
+        match segment {
+            ExtractionPathSegment::Xml(XmlPathSegment::Element { name, ordinal }) => {
+                Self::Element {
+                    name,
+                    ordinal: *ordinal,
+                }
+            }
+            ExtractionPathSegment::Xml(XmlPathSegment::Attribute { name }) => {
+                Self::Attribute { name }
+            }
+            ExtractionPathSegment::Json(sc_composer::JsonPathSegment::ObjectKey { key }) => {
+                Self::ObjectKey { key }
+            }
+            ExtractionPathSegment::Json(sc_composer::JsonPathSegment::ArrayIndex { index })
+            | ExtractionPathSegment::Toml(sc_composer::TomlPathSegment::ArrayIndex { index }) => {
+                Self::ArrayIndex { index: *index }
+            }
+            ExtractionPathSegment::Yaml(sc_composer::YamlPathSegment::MappingKey { key }) => {
+                Self::MappingKey { key }
+            }
+            ExtractionPathSegment::Yaml(sc_composer::YamlPathSegment::SequenceIndex { index }) => {
+                Self::SequenceIndex { index: *index }
+            }
+            ExtractionPathSegment::Toml(sc_composer::TomlPathSegment::TableKey { key }) => {
+                Self::TableKey { key }
+            }
+            ExtractionPathSegment::Raw(RawPathSegment {
+                byte_start,
+                byte_end,
+                line,
+                column,
+            }) => Self::TextSpan {
+                byte_start: *byte_start,
+                byte_end: *byte_end,
+                line: *line,
+                column: *column,
+            },
+        }
+    }
+}
+
+impl<'a> From<&'a ExtractionSource> for SourceView<'a> {
+    fn from(source: &'a ExtractionSource) -> Self {
+        match source {
+            ExtractionSource::Xml(XmlExtractionSource::Attribute { name }) => {
+                Self::Attribute { name }
+            }
+            ExtractionSource::Xml(XmlExtractionSource::TextNode) => Self::TextNode,
+            ExtractionSource::Xml(XmlExtractionSource::ElementContent) => Self::ElementContent,
+            ExtractionSource::Json(sc_composer::JsonExtractionSource::StringValue)
+            | ExtractionSource::Toml(sc_composer::TomlExtractionSource::StringValue) => {
+                Self::StringValue
+            }
+            ExtractionSource::Yaml(sc_composer::YamlExtractionSource::StringScalar) => {
+                Self::StringScalar
+            }
+            ExtractionSource::Raw(RawExtractionSource::TextSpan) => Self::TextSpan,
+        }
+    }
 }
 
 fn extraction_diagnostic(diagnostic: &ExtractionDiagnostic) -> Diagnostic {
@@ -327,21 +368,19 @@ fn extraction_diagnostic(diagnostic: &ExtractionDiagnostic) -> Diagnostic {
     )
 }
 
-fn diagnostic_kind(kind: ExtractionDiagnosticKind) -> &'static str {
-    match kind {
-        ExtractionDiagnosticKind::Unsupported => "unsupported",
-        ExtractionDiagnosticKind::Ambiguous => "ambiguous",
-        ExtractionDiagnosticKind::NotObserved => "not_observed",
-        ExtractionDiagnosticKind::Malformed => "malformed",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::json_output_error;
     use crate::exit_codes::USAGE_FAIL;
     use anyhow::anyhow;
     use sc_composer::DiagnosticCode;
+
+    #[test]
+    fn diagnostic_codes_keep_the_cli_wire_spelling() {
+        for code in sc_composer::DiagnosticCode::ALL {
+            assert_eq!(serde_json::to_value(code).unwrap(), code.as_str());
+        }
+    }
 
     #[test]
     fn json_output_error_preserves_diagnostic_and_recovery_metadata() {

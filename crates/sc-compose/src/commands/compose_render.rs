@@ -3,14 +3,12 @@ use std::path::Path;
 
 use anyhow::anyhow;
 use sc_composer::{
-    ComposeRequest, CompositionObserver, Diagnostic, ExpandedTemplate, Frontmatter, ParsedTemplate,
-    RenderOutcomeEvent, Renderer, ResolveResult,
+    ComposeRequest, CompositionObserver, Diagnostic, ExpandedTemplate, ResolveResult,
 };
 
 use super::compose_output::emit_render_output;
 use super::context_summary;
 use crate::cli::{RenderArgs, RenderBehaviorArgs};
-use crate::path_utils::to_forward_slash;
 use crate::{CommandError, exit_codes};
 
 pub(crate) fn execute_render(
@@ -75,147 +73,10 @@ pub(super) fn execute_custom_delimiter_render(
     observer: &mut dyn CompositionObserver,
 ) -> Result<i32, CommandError> {
     let (open, close) = custom_variable_delimiters(args)?;
-    let (report, expanded) = sc_composer::validate_with_observer_and_delimiters_with_expansion(
-        request,
-        observer,
-        Some((&open, &close)),
-    )
-    .map_err(CommandError::compose)?;
-    if !report.ok {
-        return Err(validation_report_error(report.errors));
-    }
-    let resolve_result = report.resolve_result;
-    let rendered_text = render_with_custom_delimiters(
-        request,
-        observer,
-        &expanded,
-        &resolve_result,
-        &open,
-        &close,
-    )?;
-    finish_custom_render(
-        request,
-        &args.render,
-        &resolve_result.resolved_path,
-        &expanded,
-        &rendered_text,
-        report.warnings,
-    )
-}
-
-/// Render the validated expanded body with the caller's delimiters, locating
-/// engine errors in their source file (ADR-0026 D10).
-fn render_with_custom_delimiters(
-    request: &ComposeRequest,
-    observer: &mut dyn CompositionObserver,
-    expanded: &ExpandedTemplate,
-    resolve_result: &ResolveResult,
-    open: &str,
-    close: &str,
-) -> Result<String, CommandError> {
-    let root_passes = expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| (path == &resolve_result.resolved_path).then(|| passes.clone()))
-        .unwrap_or_default();
-    let parsed = ParsedTemplate::from_parts_validated(root_passes.clone(), expanded.text.clone())
-        .map_err(CommandError::compose)?;
-    let template_name = resolve_result
-        .resolved_path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("inline")
-        .to_owned();
-    let json_escape_mode = sc_composer::resolve_json_escape_mode(
-        request.policy.json_escape_mode,
-        root_passes
-            .first()
-            .and_then(sc_composer::Frontmatter::json_escape_mode),
-    );
-    let template_body = custom_template_body(parsed.body(), expanded);
-    let rendered_text =
-        Renderer::with_delimiters_and_json_escape_mode(open, close, json_escape_mode)
-            .map_err(|error| {
-                CommandError::usage_with_code(
-                    anyhow!(error),
-                    sc_composer::DiagnosticCode::ErrConfigParse,
-                )
-            })?
-            .render_named(
-                &template_name,
-                &template_body,
-                build_custom_render_context(request, &resolve_result.resolved_path, &root_passes),
-            )
-            .map_err(|error| {
-                error.located_in(
-                    expanded,
-                    &resolve_result.resolved_path,
-                    &request.root,
-                    &request.policy,
-                )
-            })
-            .inspect_err(|error| {
-                observer.on_render_outcome(&RenderOutcomeEvent {
-                    rendered_bytes: None,
-                    code: error.code(),
-                });
-            })
-            .map_err(|error| CommandError::compose(error.into()))?;
-    observer.on_render_outcome(&RenderOutcomeEvent {
-        rendered_bytes: Some(rendered_text.len()),
-        code: None,
-    });
-    Ok(rendered_text)
-}
-
-fn custom_template_body(body: &str, expanded: &ExpandedTemplate) -> String {
-    if expanded.resolved_files.len() > 1 && body.ends_with("\r\n") {
-        // An empty comment keeps the lexer from stripping the preceding CRLF.
-        format!("{body}{{# D8 #}}")
-    } else {
-        body.to_owned()
-    }
-}
-
-fn finish_custom_render(
-    request: &ComposeRequest,
-    args: &RenderBehaviorArgs,
-    resolved_path: &Path,
-    expanded: &ExpandedTemplate,
-    rendered_text: &str,
-    warnings: Vec<Diagnostic>,
-) -> Result<i32, CommandError> {
-    let preserve_crlf = expanded.resolved_files.len() > 1
-        && expanded.text.ends_with("\r\n")
-        && request.guidance_block.as_deref().is_none_or(str::is_empty)
-        && request.user_prompt.as_deref().is_none_or(str::is_empty);
-    let rendered_text = if preserve_crlf && rendered_text.ends_with("\r\n") {
-        format!("{}\r\n", rendered_text.trim_end())
-    } else {
-        sc_composer::assemble_output(
-            rendered_text,
-            request.guidance_block.as_deref(),
-            request.user_prompt.as_deref(),
-        )
-    };
-    let (checked_output, render_check) = checked_render_output(
-        request,
-        resolved_path,
-        &rendered_text,
-        args,
-        None,
-        &custom_variable_sources(request, expanded, resolved_path),
-    )?;
-    emit_render_output(
-        request,
-        args,
-        resolved_path,
-        &checked_output,
-        warnings,
-        render_check,
-        expanded.resolved_files.len() > 1,
-    )?;
-    Ok(exit_codes::SUCCESS)
+    let result =
+        sc_composer::compose_with_observer_and_delimiters(request, observer, Some((&open, &close)))
+            .map_err(CommandError::compose)?;
+    finish_render(request, &args.render, result, Vec::new())
 }
 
 fn checked_render_output(
@@ -257,39 +118,6 @@ fn checked_render_output(
     Ok((checked, Some(report)))
 }
 
-fn custom_variable_sources(
-    request: &ComposeRequest,
-    expanded: &ExpandedTemplate,
-    resolved_path: &Path,
-) -> BTreeMap<sc_composer::VariableName, sc_composer::VariableSource> {
-    let mut sources = BTreeMap::new();
-    for (path, frontmatters) in &expanded.frontmatters {
-        let source = if path == resolved_path {
-            sc_composer::VariableSource::FrontmatterDefault
-        } else {
-            sc_composer::VariableSource::IncludedDefault
-        };
-        for frontmatter in frontmatters {
-            for name in frontmatter.defaults().keys() {
-                sources.entry(name.clone()).or_insert(source.clone());
-            }
-        }
-    }
-    for name in request.vars_defaults.keys() {
-        sources.insert(
-            name.clone(),
-            sc_composer::VariableSource::TemplateInputDefault,
-        );
-    }
-    for name in request.vars_env.keys() {
-        sources.insert(name.clone(), sc_composer::VariableSource::Environment);
-    }
-    for name in request.vars_input.keys() {
-        sources.insert(name.clone(), sc_composer::VariableSource::ExplicitInput);
-    }
-    sources
-}
-
 fn custom_variable_delimiters(args: &RenderArgs) -> Result<(String, String), CommandError> {
     if let Some(brace_count) = args.brace_count {
         let brace_count = usize::from(brace_count);
@@ -305,101 +133,4 @@ fn custom_variable_delimiters(args: &RenderArgs) -> Result<(String, String), Com
         )
     })?;
     Ok((delimiters[0].clone(), delimiters[1].clone()))
-}
-
-fn build_custom_render_context(
-    request: &ComposeRequest,
-    resolved_path: &Path,
-    root_passes: &[Frontmatter],
-) -> BTreeMap<String, serde_json::Value> {
-    let mut context = BTreeMap::new();
-    if let Some(frontmatter) = root_passes.first() {
-        for (name, value) in frontmatter.defaults() {
-            context.insert(name.to_string(), value.clone());
-        }
-    }
-    for (name, value) in &request.vars_defaults {
-        context.insert(name.to_string(), value.clone());
-    }
-    context.insert(
-        "TEMPLATE_NAME".to_owned(),
-        serde_json::Value::String(to_forward_slash(resolved_path)),
-    );
-    context.insert(
-        "HOSTNAME".to_owned(),
-        serde_json::Value::String(
-            std::env::var("HOSTNAME")
-                .or_else(|_| std::env::var("COMPUTERNAME"))
-                .unwrap_or_else(|_| "unknown".to_owned()),
-        ),
-    );
-    context.insert(
-        "USERNAME".to_owned(),
-        serde_json::Value::String(current_username()),
-    );
-    let now = time::OffsetDateTime::now_utc();
-    context.insert(
-        "RENDER_DATE".to_owned(),
-        serde_json::Value::String(
-            now.format(time::macros::format_description!("[year]-[month]-[day]"))
-                .unwrap_or_else(|_| {
-                    format!(
-                        "{:04}-{:02}-{:02}",
-                        now.year(),
-                        u8::from(now.month()),
-                        now.day()
-                    )
-                }),
-        ),
-    );
-    context.insert(
-        "RENDER_TIMESTAMP".to_owned(),
-        serde_json::Value::String(
-            now.format(&time::format_description::well_known::Rfc3339)
-                .unwrap_or_else(|_| {
-                    format!(
-                        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-                        now.year(),
-                        u8::from(now.month()),
-                        now.day(),
-                        now.hour(),
-                        now.minute(),
-                        now.second()
-                    )
-                }),
-        ),
-    );
-    for (name, value) in &request.vars_env {
-        context.insert(name.to_string(), value.clone());
-    }
-    for (name, value) in &request.vars_input {
-        context.insert(name.to_string(), value.clone());
-    }
-    context
-}
-
-fn current_username() -> String {
-    environment_value("USER")
-        .or_else(|| environment_value("USERNAME"))
-        .and_then(|value| value.into_string().ok())
-        .unwrap_or_else(|| "unknown".to_owned())
-}
-
-fn environment_value(name: &str) -> Option<std::ffi::OsString> {
-    std::env::vars_os().find_map(|(key, value)| (key == name).then_some(value))
-}
-
-fn validation_report_error(errors: Vec<sc_composer::Diagnostic>) -> CommandError {
-    let diagnostic_code = errors.first().map(|diagnostic| diagnostic.code);
-    let message = errors.first().map_or_else(
-        || "render request failed validation".to_owned(),
-        |diagnostic| diagnostic.message.clone(),
-    );
-    CommandError {
-        exit_code: exit_codes::VALIDATION_OR_RENDER_FAIL,
-        diagnostic_code,
-        diagnostics: errors,
-        recovery_hints: Vec::new(),
-        error: anyhow!(message),
-    }
 }

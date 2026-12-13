@@ -6,7 +6,7 @@ use sc_composer::{
 };
 
 use crate::CommandError;
-use crate::cli::{RenderArgs, ValidateArgs, parse_pass_inputs};
+use crate::cli::{PassGroups, RenderArgs, ValidateArgs};
 use crate::render_request::{
     build_multi_pass_request, build_request, read_block_pair,
     read_block_pair_with_extra_stdin_reads,
@@ -53,9 +53,12 @@ pub(super) fn build_validate_request(
 }
 
 pub(super) fn parse_pass_input_groups(
-    command: &str,
-) -> Result<Vec<crate::cli::PassInputArgs>, CommandError> {
-    parse_pass_inputs(std::env::args_os(), command).map_err(pass_inputs_parse_error)
+    groups: &PassGroups,
+) -> Result<&[crate::cli::PassInputArgs], CommandError> {
+    if let Some(error) = &groups.error {
+        return Err(pass_inputs_parse_error(error.clone()));
+    }
+    Ok(&groups.groups)
 }
 
 pub(super) fn preflight_template(

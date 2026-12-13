@@ -40,6 +40,21 @@ pub fn compose_with_observer(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
 ) -> Result<ComposeResult, ComposeError> {
+    compose_with_observer_and_delimiters(request, observer, None)
+}
+
+/// Compose using optional variable delimiters for validation and rendering.
+///
+/// Custom delimiters render the template in one pass, including when its
+/// frontmatter contains multiple pass declarations.
+///
+/// # Errors
+/// Returns an error for resolution, validation, or rendering failures.
+pub fn compose_with_observer_and_delimiters(
+    request: &ComposeRequest,
+    observer: &mut dyn CompositionObserver,
+    variable_delimiters: Option<(&str, &str)>,
+) -> Result<ComposeResult, ComposeError> {
     observer.on_resolve_attempt(&ResolveAttemptEvent {
         template: resolve_attempt_label(request),
     });
@@ -71,7 +86,13 @@ pub fn compose_with_observer(
         code: None,
     });
 
-    compose_expanded(request, observer, resolve_result, expanded)
+    compose_expanded(
+        request,
+        observer,
+        resolve_result,
+        expanded,
+        variable_delimiters,
+    )
 }
 
 /// Compose using a template expansion that was already resolved and read.
@@ -103,7 +124,7 @@ pub fn compose_with_observer_and_expanded(
         code: None,
     });
 
-    compose_expanded(request, observer, resolve_result, expanded)
+    compose_expanded(request, observer, resolve_result, expanded, None)
 }
 
 fn compose_expanded(
@@ -111,9 +132,18 @@ fn compose_expanded(
     observer: &mut dyn CompositionObserver,
     resolve_result: crate::ResolveResult,
     expanded: crate::ExpandedTemplate,
+    variable_delimiters: Option<(&str, &str)>,
 ) -> Result<ComposeResult, ComposeError> {
-    let (mut validation_report, mut validation_state) =
-        crate::validation::validate_expanded(request, &expanded, resolve_result);
+    let (mut validation_report, mut validation_state) = if variable_delimiters.is_some() {
+        crate::validation::validate_expanded_with_delimiters(
+            request,
+            &expanded,
+            resolve_result,
+            variable_delimiters,
+        )
+    } else {
+        crate::validation::validate_expanded(request, &expanded, resolve_result)
+    };
     let validation_outcome = ValidationOutcomeEvent {
         warnings: std::mem::take(&mut validation_report.warnings),
         errors: std::mem::take(&mut validation_report.errors),
@@ -127,6 +157,7 @@ fn compose_expanded(
         &expanded,
         &mut validation_state,
         &validation_report.resolve_result.resolved_path,
+        variable_delimiters,
     )?;
     report_rendered_bytes(observer, rendered_text.len());
     let rendered_text = assemble_composed_output(
@@ -175,6 +206,7 @@ fn render_expanded(
     expanded: &crate::ExpandedTemplate,
     validation_state: &mut crate::validation::ValidationState,
     resolved_path: &Path,
+    variable_delimiters: Option<(&str, &str)>,
 ) -> Result<(String, Option<u8>), ComposeError> {
     let preserve_crlf = expanded.resolved_files.len() > 1 && expanded.text.ends_with("\r\n");
     let parsed = parsed_root_template(expanded, resolved_path);
@@ -182,7 +214,7 @@ fn render_expanded(
     let locate = |error: crate::RenderError| {
         error.located_in(expanded, resolved_path, &request.root, &request.policy)
     };
-    let rendered = if parsed.passes().len() > 1 {
+    let rendered = if parsed.passes().len() > 1 && variable_delimiters.is_none() {
         let contexts = build_pass_contexts(
             parsed.passes(),
             &request.policy.passes,
@@ -206,10 +238,23 @@ fn render_expanded(
         )?;
         (passes.body, passes.failing_pass)
     } else {
-        let renderer = Renderer::with_json_escape_mode(crate::resolve_json_escape_mode(
+        let mode = crate::resolve_json_escape_mode(
             request.policy.json_escape_mode,
             parsed.frontmatter().and_then(Frontmatter::json_escape_mode),
-        ))
+        );
+        let renderer = if let Some((open, close)) = variable_delimiters {
+            Renderer::with_delimiters_and_json_escape_mode(open, close, mode).map_err(|error| {
+                ConfigError::new(
+                    DiagnosticCode::ErrConfigParse,
+                    match std::error::Error::source(&error) {
+                        Some(source) => format!("{error}: {source}"),
+                        None => error.to_string(),
+                    },
+                )
+            })?
+        } else {
+            Renderer::with_json_escape_mode(mode)
+        }
         .preserve_trailing_newline(preserve_crlf);
         (
             renderer

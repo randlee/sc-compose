@@ -28,6 +28,7 @@ pub(crate) fn run(
     observer: &mut CliObserver,
     settings: &sc_compose_config::Settings,
 ) -> Result<i32, CommandError> {
+    let pass_inputs = cli.pass_inputs;
     match cli.command {
         Command::Reference(args) => {
             observe_command(observer, "reference", args.json, |_observer| {
@@ -45,24 +46,24 @@ pub(crate) fn run(
         Command::Help(args) => run_help(&args),
         Command::Render(args) => {
             observe_command(observer, "render", args.render.json, |observer| {
-                run_render(&args, observer, &settings.roots)
+                run_render(&args, observer, &settings.roots, &pass_inputs)
             })
         }
         Command::Resolve(args) => observe_command(observer, "resolve", args.json, |observer| {
             run_resolve(&args, observer, &settings.roots)
         }),
         Command::Validate(args) => observe_command(observer, "validate", args.json, |observer| {
-            run_validate(&args, observer, &settings.roots)
+            run_validate(&args, observer, &settings.roots, &pass_inputs)
         }),
         Command::Verify(args) => observe_command(observer, "verify", args.json, |observer| {
-            run_verify(&args, observer, &settings.roots)
+            run_verify(&args, observer, &settings.roots, &pass_inputs)
         }),
         Command::Extract(args) => observe_command(observer, "extract", args.json, |_observer| {
             run_extract(&args)
         }),
         Command::TemplateInit(args) => {
             observe_command(observer, "template-init", args.json, |_observer| {
-                run_template_init(&args)
+                run_template_init(&args, &pass_inputs)
             })
         }
         Command::FrontmatterInit(args) => {

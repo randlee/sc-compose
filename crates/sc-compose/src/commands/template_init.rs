@@ -8,7 +8,7 @@ use sc_composer::{
     is_json_template_path, parse_template_document,
 };
 
-use crate::cli::{FrontmatterInitArgs, TemplateInitArgs, parse_pass_inputs};
+use crate::cli::{FrontmatterInitArgs, PassGroups, TemplateInitArgs};
 use crate::path_utils::to_forward_slash;
 use crate::render_request::{invalid_var_name_error, normalize_pass_number};
 use crate::{CommandError, print_json};
@@ -71,9 +71,14 @@ pub(crate) fn run_frontmatter_init(args: &FrontmatterInitArgs) -> Result<i32, Co
     Ok(crate::exit_codes::SUCCESS)
 }
 
-pub(crate) fn run_template_init(args: &TemplateInitArgs) -> Result<i32, CommandError> {
-    let pass_inputs = parse_pass_inputs(std::env::args_os(), "template-init")
-        .map_err(template_init_parse_error)?;
+pub(crate) fn run_template_init(
+    args: &TemplateInitArgs,
+    groups: &PassGroups,
+) -> Result<i32, CommandError> {
+    if let Some(error) = &groups.error {
+        return Err(template_init_parse_error(error.clone()));
+    }
+    let pass_inputs = &groups.groups;
     if pass_inputs.is_empty() {
         return Err(CommandError::usage_with_code_and_hints(
             anyhow!("template-init requires at least one --pass N group"),

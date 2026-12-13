@@ -28,11 +28,12 @@ pub(crate) fn run_render(
     args: &RenderArgs,
     observer: &mut dyn CompositionObserver,
     roots: &sc_compose_config::EffectiveRoots,
+    groups: &crate::cli::PassGroups,
 ) -> Result<i32, CommandError> {
     if args.all {
-        let pass_inputs = parse_pass_input_groups("render")?;
+        let pass_inputs = parse_pass_input_groups(groups)?;
         let request = crate::config::confined_request(
-            build_multi_pass_render_request(args, &pass_inputs)?,
+            build_multi_pass_render_request(args, pass_inputs)?,
             roots,
         );
         let (resolve_result, expanded, root_passes) = preflight_template(&request)?;
@@ -113,26 +114,10 @@ pub(crate) fn run_validate(
     args: &ValidateArgs,
     observer: &mut dyn CompositionObserver,
     roots: &sc_compose_config::EffectiveRoots,
+    groups: &crate::cli::PassGroups,
 ) -> Result<i32, CommandError> {
-    let request = if args.all {
-        let pass_inputs = parse_pass_input_groups("validate")?;
-        let request =
-            crate::config::confined_request(build_validate_request(args, &pass_inputs)?, roots);
-        let (_, _, root_passes) = preflight_template(&request)?;
-        if root_passes.len() <= 1 {
-            emit_single_pass_all_warning(observer);
-        }
-        (request, root_passes.len() <= 1)
-    } else {
-        (
-            crate::config::confined_request(
-                build_request(&args.common, (None, None), BTreeMap::default())?,
-                roots,
-            ),
-            false,
-        )
-    };
-    let (request, single_pass_fallback) = request;
+    let (request, single_pass_fallback) =
+        validate_request_for_command(args, observer, roots, groups)?;
     let mut report =
         sc_composer::validate_with_observer(&request, observer).map_err(CommandError::compose)?;
     if single_pass_fallback {
@@ -187,6 +172,33 @@ pub(crate) fn run_validate(
     } else {
         crate::exit_codes::VALIDATION_OR_RENDER_FAIL
     })
+}
+
+fn validate_request_for_command(
+    args: &ValidateArgs,
+    observer: &mut dyn CompositionObserver,
+    roots: &sc_compose_config::EffectiveRoots,
+    groups: &crate::cli::PassGroups,
+) -> Result<(sc_composer::ComposeRequest, bool), CommandError> {
+    let request = if args.all {
+        let pass_inputs = parse_pass_input_groups(groups)?;
+        let request =
+            crate::config::confined_request(build_validate_request(args, pass_inputs)?, roots);
+        let (_, _, root_passes) = preflight_template(&request)?;
+        if root_passes.len() <= 1 {
+            emit_single_pass_all_warning(observer);
+        }
+        (request, root_passes.len() <= 1)
+    } else {
+        (
+            crate::config::confined_request(
+                build_request(&args.common, (None, None), BTreeMap::default())?,
+                roots,
+            ),
+            false,
+        )
+    };
+    Ok(request)
 }
 
 fn run_checked_validate(
