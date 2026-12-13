@@ -1,6 +1,6 @@
 //! Read-only conflict planning; only a pending create can reach the writer.
 
-use super::repour::{self, Existing, NodeUpdate};
+use super::repour::{self, Existing};
 use super::validate::{ProvenanceV2, Step, ValidatedGraph};
 use crate::contract::{
     BeadDependencyType, BeadEdgeAction, BeadEndpoint, BeadGraph, BeadGraphEdge, BeadGraphMode,
@@ -40,11 +40,61 @@ pub(super) struct PendingCreate {
     pub(super) payload: Value,
     pub(super) keys: BTreeMap<PlanKey, Option<StepId>>,
     pub(super) endpoints: Vec<(PlannedEndpoint, PlannedEndpoint)>,
-    /// Missing edges between two existing beads; `bd create --graph` cannot add them.
-    pub(super) dep_adds: Vec<(BeadId, BeadId, GraphDependencyType)>,
-    pub(super) dep_removes: Vec<(BeadId, BeadId, GraphDependencyType)>,
-    /// Field updates of existing beads (repour only).
-    pub(super) updates: Vec<NodeUpdate>,
+    pub(super) writes: Vec<PlannedWrite>,
+}
+
+pub(super) struct PlannedWrite {
+    pub args: Vec<String>,
+    pub changes: Vec<crate::GraphChange>,
+    pub kind: WriteKind,
+    pub phase: WritePhase,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum WriteKind {
+    Command,
+    CreateGraph,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum WritePhase {
+    Remove,
+    Create,
+    Update,
+    Add,
+}
+
+impl PlannedWrite {
+    pub(super) fn command(
+        args: Vec<String>,
+        changes: Vec<crate::GraphChange>,
+        phase: WritePhase,
+    ) -> Self {
+        Self {
+            args,
+            changes,
+            kind: WriteKind::Command,
+            phase,
+        }
+    }
+
+    fn create(changes: Vec<crate::GraphChange>) -> Self {
+        Self {
+            args: vec!["bd create --graph".into()],
+            changes,
+            kind: WriteKind::CreateGraph,
+            phase: WritePhase::Create,
+        }
+    }
+}
+
+impl PendingCreate {
+    fn create_write_mut(&mut self) -> &mut PlannedWrite {
+        self.writes
+            .iter_mut()
+            .find(|write| matches!(write.kind, WriteKind::CreateGraph))
+            .expect("planned endpoint requires a create write")
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -132,16 +182,27 @@ impl EdgePlanner<'_> {
     ) -> Result<bool, BeadComposeError> {
         self.pending.endpoints.push((from.planned(), to.planned()));
         let existing = check_edge(from, to, kind, self.existing_edges, self.absent)?;
-        note_edge(from, to, kind, existing, self.pending, self.declared);
-        if *kind != GraphDependencyType::ParentChild && !existing && self.repoured {
-            self.pending
-                .graph
-                .changes
-                .push(crate::GraphChange::AddEdge {
-                    from: from.display().clone(),
-                    to: to.display().clone(),
-                    kind: kind.clone(),
-                });
+        note_edge(
+            from,
+            to,
+            kind,
+            existing,
+            self.repoured,
+            self.pending,
+            self.declared,
+        );
+        if *kind != GraphDependencyType::ParentChild
+            && !existing
+            && self.repoured
+            && (matches!(from, Endpoint::Planned { .. }) || matches!(to, Endpoint::Planned { .. }))
+        {
+            let change = crate::GraphChange::AddEdge {
+                from: from.display().clone(),
+                to: to.display().clone(),
+                kind: kind.clone(),
+            };
+            self.pending.graph.changes.push(change.clone());
+            self.pending.create_write_mut().changes.push(change);
         }
         self.pending.graph.edges.push(BeadGraphEdge {
             from: from.display().clone(),
@@ -245,11 +306,8 @@ pub(super) fn plan(
     if let Some(existing) = existing {
         mark_repour(v, &existing, &mut pending);
     }
-    if pending.keys.is_empty()
-        && pending.dep_adds.is_empty()
-        && pending.dep_removes.is_empty()
-        && pending.updates.is_empty()
-    {
+    pending.writes.sort_by_key(|write| write.phase);
+    if pending.writes.is_empty() {
         Ok(GraphPlan::Noop(pending.graph))
     } else {
         Ok(GraphPlan::Create(pending))
@@ -302,37 +360,45 @@ fn check_relation_endpoints(
 
 /// Record a repour's field updates, retained nodes and backup on the plan.
 fn mark_repour(v: &ValidatedGraph, existing: &Existing, pending: &mut PendingCreate) {
-    pending.updates = repour::node_updates(v, existing);
-    pending
-        .graph
-        .changes
-        .extend(repour::field_changes(v, existing));
-    for update in &pending.updates {
+    let updates = repour::node_updates(v, existing);
+    pending.graph.changes.extend(
+        updates
+            .iter()
+            .flat_map(|(_, write)| write.changes.iter().cloned()),
+    );
+    for (id, _) in &updates {
         if let Some(node) = pending
             .graph
             .nodes
             .iter_mut()
-            .find(|node| node.id.as_ref() == Some(&update.id))
+            .find(|node| node.id.as_ref() == Some(id))
         {
             node.action = BeadNodeAction::Update;
         }
     }
+    pending
+        .writes
+        .extend(updates.into_iter().map(|(_, write)| write));
     for (step, id) in &existing.retained {
         let row = &existing.rows[id];
         let status = repour::row_status(row);
-        pending
-            .graph
-            .changes
-            .push(crate::GraphChange::MarkRemovedNode {
-                bead: id.clone(),
-                status,
-                remove_command: format!("bd delete -- {}", crate::error::shell_quote(id.as_str())),
-            });
+        let change = crate::GraphChange::MarkRemovedNode {
+            bead: id.clone(),
+            status,
+            remove_command: format!("bd delete -- {}", crate::error::shell_quote(id.as_str())),
+        };
+        pending.graph.changes.push(change.clone());
         if !repour::has_removed_label(row) {
-            pending.updates.push(NodeUpdate {
-                id: id.clone(),
-                calls: vec![vec![format!("--add-label={}", repour::REMOVED_LABEL)]],
-            });
+            pending.writes.push(PlannedWrite::command(
+                vec![
+                    "update".into(),
+                    format!("--add-label={}", repour::REMOVED_LABEL),
+                    "--".into(),
+                    id.to_string(),
+                ],
+                vec![change],
+                WritePhase::Update,
+            ));
         }
         pending.graph.nodes.push(BeadGraphNode {
             step: Some(step.clone()),
@@ -458,13 +524,16 @@ fn create_nodes(
             keys.insert(key, Some(step.id.clone()));
         }
     }
+    let writes = if keys.is_empty() {
+        Vec::new()
+    } else {
+        vec![PlannedWrite::create(graph.changes.clone())]
+    };
     PendingCreate {
         graph,
         payload: json!({"nodes": nodes}),
         endpoints: Vec::new(),
-        dep_adds: Vec::new(),
-        dep_removes: Vec::new(),
-        updates: Vec::new(),
+        writes,
         keys,
     }
 }
@@ -565,17 +634,23 @@ fn note_revision_edges(
         let inside_from = owned.contains(from);
         let inside_to = owned.contains(to);
         if inside_from && inside_to && !declared.contains(&(from.clone(), to.clone())) {
-            pending
-                .dep_removes
-                .push((from.clone(), to.clone(), kind.clone()));
-            pending
-                .graph
-                .changes
-                .push(crate::GraphChange::RemoveInternalEdge {
-                    from: from.clone(),
-                    to: to.clone(),
-                    kind: kind.clone(),
-                });
+            let change = crate::GraphChange::RemoveInternalEdge {
+                from: from.clone(),
+                to: to.clone(),
+                kind: kind.clone(),
+            };
+            pending.graph.changes.push(change.clone());
+            pending.writes.push(PlannedWrite::command(
+                vec![
+                    "dep".into(),
+                    "remove".into(),
+                    "--".into(),
+                    from.to_string(),
+                    to.to_string(),
+                ],
+                vec![change],
+                WritePhase::Remove,
+            ));
         } else if inside_from != inside_to {
             pending
                 .graph
@@ -621,6 +696,7 @@ fn note_edge(
     to: &Endpoint,
     kind: &GraphDependencyType,
     existing: bool,
+    repoured: bool,
     pending: &mut PendingCreate,
     declared: &mut BTreeSet<(BeadId, BeadId)>,
 ) {
@@ -629,9 +705,30 @@ fn note_edge(
             declared.insert((from.clone(), to.clone()));
         }
         if !existing {
-            pending
-                .dep_adds
-                .push((from.clone(), to.clone(), kind.clone()));
+            let change = crate::GraphChange::AddEdge {
+                from: crate::GraphEndpoint::Bead(from.clone()),
+                to: crate::GraphEndpoint::Bead(to.clone()),
+                kind: kind.clone(),
+            };
+            let changes = if repoured && *kind != GraphDependencyType::ParentChild {
+                pending.graph.changes.push(change.clone());
+                vec![change]
+            } else {
+                Vec::new()
+            };
+            pending.writes.push(PlannedWrite::command(
+                vec![
+                    "dep".into(),
+                    "add".into(),
+                    "--type".into(),
+                    kind.to_string(),
+                    "--".into(),
+                    from.to_string(),
+                    to.to_string(),
+                ],
+                changes,
+                WritePhase::Add,
+            ));
         }
     }
 }
@@ -698,9 +795,15 @@ fn validate_post_delta_cycles(
         )
     };
     let removed: BTreeSet<_> = pending
-        .dep_removes
+        .graph
+        .changes
         .iter()
-        .map(|(from, to, _)| (from.clone(), to.clone()))
+        .filter_map(|change| match change {
+            crate::GraphChange::RemoveInternalEdge { from, to, .. } => {
+                Some((from.clone(), to.clone()))
+            }
+            _ => None,
+        })
         .collect();
     let mut edges: BTreeMap<CycleNode, BTreeSet<CycleNode>> = BTreeMap::new();
     for ((from, to), kind) in existing {

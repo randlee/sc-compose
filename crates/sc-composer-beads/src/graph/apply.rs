@@ -1,98 +1,11 @@
 //! Ordered application of a planned graph revision.
 
+use super::plan::WriteKind;
 use super::{
     BTreeMap, BeadComposeError, BeadEdgeAction, BeadGraph, BeadId, BeadNodeAction, CommandSpec,
-    GraphDependencyType, InputSnapshot, PendingCreate, PlanKey, Runtime, Value, graph_plan_path,
-    partial_error, process_failure_cause, repour, short_cause, take_changes, write,
+    InputSnapshot, PendingCreate, PlanKey, Runtime, Value, graph_plan_path, partial_error,
+    process_failure_cause, short_cause, write,
 };
-
-fn apply_removals(
-    runtime: &mut Runtime<'_>,
-    removals: Vec<(BeadId, BeadId, GraphDependencyType)>,
-    done: &mut Vec<crate::GraphChange>,
-    pending: &mut Vec<crate::GraphChange>,
-    applied_count: &mut usize,
-    total: usize,
-) -> Result<(), BeadComposeError> {
-    for (from, to, _) in removals {
-        let args = vec![
-            "dep".into(),
-            "remove".into(),
-            "--".into(),
-            from.to_string(),
-            to.to_string(),
-        ];
-        write(runtime, args.clone()).map_err(|error| {
-            partial_error(error, done, pending, &args, *applied_count, total, runtime)
-        })?;
-        take_changes(
-            pending,
-            done,
-            |change| matches!(change, crate::GraphChange::RemoveInternalEdge { from: f, to: t, .. } if f == &from && t == &to),
-        );
-        *applied_count += 1;
-    }
-    Ok(())
-}
-
-fn apply_updates_and_edges(
-    runtime: &mut Runtime<'_>,
-    updates: Vec<repour::NodeUpdate>,
-    dep_adds: Vec<(BeadId, BeadId, GraphDependencyType)>,
-    done: &mut Vec<crate::GraphChange>,
-    pending: &mut Vec<crate::GraphChange>,
-    applied_count: &mut usize,
-    total: usize,
-) -> Result<(), BeadComposeError> {
-    for update in updates {
-        for call in update.calls {
-            let mut args = vec!["update".into()];
-            args.extend(call.clone());
-            args.extend(["--".into(), update.id.to_string()]);
-            write(runtime, args.clone()).map_err(|error| {
-                partial_error(error, done, pending, &args, *applied_count, total, runtime)
-            })?;
-            take_changes(pending, done, |change| match change {
-                crate::GraphChange::FieldChange { bead, field, .. } if bead == &update.id => {
-                    call.iter().any(|arg| {
-                        arg.starts_with(&format!("{}=", field.as_flag()))
-                            || (*field == crate::GraphField::Labels
-                                && arg == &format!("--remove-label={}", repour::REMOVED_LABEL))
-                    })
-                }
-                crate::GraphChange::MarkRemovedNode { bead, .. } => {
-                    bead == &update.id
-                        && call
-                            .iter()
-                            .any(|arg| arg == &format!("--add-label={}", repour::REMOVED_LABEL))
-                }
-                _ => false,
-            });
-            *applied_count += 1;
-        }
-    }
-    for (from, to, kind) in dep_adds {
-        let args = vec![
-            "dep".into(),
-            "add".into(),
-            "--type".into(),
-            kind.to_string(),
-            "--".into(),
-            from.to_string(),
-            to.to_string(),
-        ];
-        write(runtime, args.clone()).map_err(|error| {
-            partial_error(error, done, pending, &args, *applied_count, total, runtime)
-        })?;
-        take_changes(
-            pending,
-            done,
-            |change| matches!(change, crate::GraphChange::AddEdge { from: crate::GraphEndpoint::Bead(f), to: crate::GraphEndpoint::Bead(t), .. } if f == &from && t == &to),
-        );
-        *applied_count += 1;
-    }
-    Ok(())
-}
 
 impl PendingCreate {
     pub(super) fn preview(
@@ -114,55 +27,35 @@ impl PendingCreate {
         mut self,
         runtime: &mut Runtime<'_>,
     ) -> Result<BeadGraph, BeadComposeError> {
-        let creation_count = usize::from(!self.keys.is_empty());
-        let updates = std::mem::take(&mut self.updates);
-        let dep_adds = std::mem::take(&mut self.dep_adds);
-        let dep_removes = std::mem::take(&mut self.dep_removes);
-        let total = creation_count
-            + updates
-                .iter()
-                .map(|update| update.calls.len())
-                .sum::<usize>()
-            + dep_adds.len()
-            + dep_removes.len();
-        let mut applied_count = 0;
+        let writes = std::mem::take(&mut self.writes);
+        let total = writes.len();
         let mut done = Vec::new();
-        let mut pending: Vec<_> = self
-            .graph
-            .changes
-            .iter()
-            .filter(|change| !matches!(change, crate::GraphChange::RetainExternalEdge { .. }))
-            .cloned()
-            .collect();
-        // Already-marked removed nodes are reports, not outstanding writes.
-        pending.retain(|change| match change {
-            crate::GraphChange::MarkRemovedNode { bead, .. } => updates.iter().any(|u| {
-                &u.id == bead
-                    && u.calls
-                        .iter()
-                        .flatten()
-                        .any(|flag| flag == &format!("--add-label={}", repour::REMOVED_LABEL))
-            }),
-            _ => true,
-        });
-        apply_removals(
-            runtime,
-            dep_removes,
-            &mut done,
-            &mut pending,
-            &mut applied_count,
-            total,
-        )?;
-        self.apply_creation(runtime, &mut done, &mut pending, &mut applied_count, total)?;
-        apply_updates_and_edges(
-            runtime,
-            updates,
-            dep_adds,
-            &mut done,
-            &mut pending,
-            &mut applied_count,
-            total,
-        )?;
+        for (index, planned) in writes.iter().enumerate() {
+            let result = match planned.kind {
+                WriteKind::Command => write(runtime, planned.args.clone()),
+                WriteKind::CreateGraph => self.create(runtime, false),
+            };
+            if let Err(error) = result {
+                let pending: Vec<_> = writes[index..]
+                    .iter()
+                    .flat_map(|write| write.changes.iter().cloned())
+                    .collect();
+                return Err(partial_error(
+                    error,
+                    &done,
+                    &pending,
+                    &planned.args,
+                    index,
+                    total,
+                    runtime,
+                ));
+            }
+            done.extend(planned.changes.iter().cloned());
+        }
+        if self.keys.is_empty() {
+            self.mark_created()
+                .map_err(|cause| self.unconfirmed(Vec::new(), cause))?;
+        }
         runtime.applied_changes = done;
         for node in &mut self.graph.nodes {
             if node.action == BeadNodeAction::Update {
@@ -170,52 +63,6 @@ impl PendingCreate {
             }
         }
         Ok(self.graph)
-    }
-
-    fn apply_creation(
-        &mut self,
-        runtime: &mut Runtime<'_>,
-        done: &mut Vec<crate::GraphChange>,
-        pending: &mut Vec<crate::GraphChange>,
-        applied_count: &mut usize,
-        total: usize,
-    ) -> Result<(), BeadComposeError> {
-        if self.keys.is_empty() {
-            self.mark_created()
-                .map_err(|cause| self.unconfirmed(Vec::new(), cause))?;
-        } else {
-            let created: Vec<_> = self
-                .graph
-                .nodes
-                .iter()
-                .filter(|node| node.action == BeadNodeAction::Create)
-                .cloned()
-                .collect();
-            self.create(runtime, false).map_err(|error| {
-                partial_error(
-                    error,
-                    done,
-                    pending,
-                    &["bd create --graph".into()],
-                    *applied_count,
-                    total,
-                    runtime,
-                )
-            })?;
-            take_changes(pending, done, |change| match change {
-                crate::GraphChange::AddNode { .. } => true,
-                crate::GraphChange::AddEdge { from, to, .. } => created.iter().any(|node| {
-                    [from, to].iter().any(|endpoint| match endpoint {
-                        crate::GraphEndpoint::Step(step) => node.step.as_ref() == Some(step),
-                        crate::GraphEndpoint::Bead(id) => node.id.as_ref() == Some(id),
-                        _ => false,
-                    })
-                }),
-                _ => false,
-            });
-            *applied_count += 1;
-        }
-        Ok(())
     }
 
     fn unconfirmed(&self, command: Vec<String>, cause: &str) -> BeadComposeError {

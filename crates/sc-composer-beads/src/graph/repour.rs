@@ -8,7 +8,7 @@
 //! and every field the plan does not mention are never read as drift and never
 //! written.
 
-use super::plan::GraphReader;
+use super::plan::{GraphReader, PlannedWrite, WritePhase};
 use super::validate::{Owner, ValidatedGraph};
 use crate::GraphField;
 use crate::contract::{BeadGraphMode, BeadId, PROVENANCE_KEY, StepId};
@@ -146,14 +146,6 @@ fn attach_identity(v: &ValidatedGraph, owner: &Owner, step: Option<&StepId>) -> 
     *owner == v.owner(step.cloned())
 }
 
-/// Plan-owned writes for one existing bead, in the order they must run.
-pub(super) struct NodeUpdate {
-    pub id: BeadId,
-    /// `bd update` argument lists: the plan fields first, the refreshed
-    /// provenance last. Each flag is in `--flag=value` form.
-    pub calls: Vec<Vec<String>>,
-}
-
 /// A plan-owned edit, shared by command construction and change reporting.
 struct FieldEdit {
     field: GraphField,
@@ -264,7 +256,7 @@ fn merge_metadata(row: &Value, want: Option<&Map<String, Value>>) -> (Map<String
 /// Provenance is written after the plan fields in a call of its own. A bead
 /// whose fields changed but whose provenance did not yet catch up is
 /// recognised as out of date by the next run, which finishes it.
-pub(super) fn node_updates(v: &ValidatedGraph, existing: &Existing) -> Vec<NodeUpdate> {
+pub(super) fn node_updates(v: &ValidatedGraph, existing: &Existing) -> Vec<(BeadId, PlannedWrite)> {
     let mut targets = Vec::new();
     if let Some(root) = &v.root {
         let mut molecule = Map::new();
@@ -282,35 +274,42 @@ pub(super) fn node_updates(v: &ValidatedGraph, existing: &Existing) -> Vec<NodeU
         let Some(row) = existing.rows.get(id) else {
             continue;
         };
-        let (mut calls, stored) = {
-            let (edits, merged) = field_edits(&fields, row);
-            let args: Vec<_> = edits.iter().map(FieldEdit::arg).collect();
-            let calls = if args.is_empty() { vec![] } else { vec![args] };
-            (calls, merged)
-        };
+        let (edits, stored) = field_edits(&fields, row);
+        let mut args: Vec<_> = edits.iter().map(FieldEdit::arg).collect();
+        let mut changes = Vec::new();
+        append_field_changes(&mut changes, id, row, &fields, &edits, &stored);
         let active_step = v
             .steps
             .iter()
             .any(|step| existing.ids.get(&step.id) == Some(id));
         if active_step && has_removed_label(row) {
-            if calls.is_empty() {
-                calls.push(Vec::new());
-            }
-            calls[0].push(format!("--remove-label={REMOVED_LABEL}"));
+            args.push(format!("--remove-label={REMOVED_LABEL}"));
+            append_restored_label(&mut changes, id, row);
+        }
+        let mut writes = Vec::new();
+        if !args.is_empty() {
+            let mut command = vec!["update".into()];
+            command.extend(args);
+            command.extend(["--".into(), id.to_string()]);
+            writes.push(PlannedWrite::command(command, changes, WritePhase::Update));
         }
         let mut after = row.clone();
         after["metadata"] = Value::Object(stored);
         let want = provenance(&expected);
         let (merged, stale) = merge_metadata(&after, Some(&want));
         if stale {
-            calls.push(vec![format!("--metadata={}", Value::Object(merged))]);
+            writes.push(PlannedWrite::command(
+                vec![
+                    "update".into(),
+                    format!("--metadata={}", Value::Object(merged)),
+                    "--".into(),
+                    id.to_string(),
+                ],
+                Vec::new(),
+                WritePhase::Update,
+            ));
         }
-        if !calls.is_empty() {
-            updates.push(NodeUpdate {
-                id: id.clone(),
-                calls,
-            });
-        }
+        updates.extend(writes.into_iter().map(|write| (id.clone(), write)));
     }
     updates
 }
@@ -331,44 +330,15 @@ fn provenance(value: &impl serde::Serialize) -> Map<String, Value> {
 }
 
 /// The plan-owned field differences of existing nodes.
-pub(super) fn field_changes(v: &ValidatedGraph, existing: &Existing) -> Vec<crate::GraphChange> {
-    let mut result = Vec::new();
-    let mut targets = Vec::new();
-    if let Some(root) = &v.root {
-        let mut fields = Map::new();
-        fields.insert("title".into(), Value::String(v.formula.to_string()));
-        fields.insert("description".into(), Value::String(v.description.clone()));
-        targets.push((root, fields));
-    }
-    for step in &v.steps {
-        if let Some(id) = existing.ids.get(&step.id) {
-            targets.push((id, step.fields.clone()));
-        }
-    }
-    for (id, fields) in targets {
-        let Some(row) = existing.rows.get(id) else {
-            continue;
-        };
-        append_field_changes(&mut result, id, row, &fields);
-        if v.steps
-            .iter()
-            .any(|step| existing.ids.get(&step.id) == Some(id))
-            && has_removed_label(row)
-        {
-            append_restored_label(&mut result, id, row);
-        }
-    }
-    result
-}
-
 fn append_field_changes(
     result: &mut Vec<crate::GraphChange>,
     id: &BeadId,
     row: &Value,
     fields: &Map<String, Value>,
+    edits: &[FieldEdit],
+    merged_metadata: &Map<String, Value>,
 ) {
     let status = row_status(row);
-    let (edits, merged_metadata) = field_edits(fields, row);
     for edit in edits {
         let field = edit.field;
         let before = row.get(field.as_str()).cloned().unwrap_or(Value::Null);
@@ -392,7 +362,7 @@ fn append_field_changes(
             }
             Value::Array(labels)
         } else if field == GraphField::Priority {
-            edit.value
+            edit.value.clone()
         } else {
             fields.get(field.as_str()).cloned().unwrap_or(Value::Null)
         };

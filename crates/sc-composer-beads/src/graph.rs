@@ -377,22 +377,6 @@ fn with_progress(error: BeadComposeError, applied: usize, total: usize) -> BeadC
     }
 }
 
-fn take_changes(
-    pending: &mut Vec<crate::GraphChange>,
-    applied: &mut Vec<crate::GraphChange>,
-    predicate: impl Fn(&crate::GraphChange) -> bool,
-) {
-    let mut remaining = Vec::new();
-    for change in pending.drain(..) {
-        if predicate(&change) {
-            applied.push(change);
-        } else {
-            remaining.push(change);
-        }
-    }
-    *pending = remaining;
-}
-
 fn partial_error(
     error: BeadComposeError,
     applied: &[crate::GraphChange],
