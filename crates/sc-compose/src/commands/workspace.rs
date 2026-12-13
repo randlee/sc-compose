@@ -65,7 +65,11 @@ pub(crate) fn run_observability_health(
 ) -> Result<i32, CommandError> {
     let health = observer.health();
     if args.json {
-        print_json(health_payload(&health), Vec::new()).map_err(CommandError::usage)?;
+        print_json(
+            health_payload(&health).map_err(|error| CommandError::usage(error.into()))?,
+            Vec::new(),
+        )
+        .map_err(CommandError::usage)?;
     } else {
         observability::print_observability_health(&health);
     }
@@ -102,6 +106,6 @@ fn actual_init_created_files(prompts_dir_missing: bool, gitignore_updated: bool)
 
 pub(crate) fn health_payload(
     health: &sc_observability_types::LoggingHealthReport,
-) -> serde_json::Value {
-    serde_json::json!({ "logging": observability::health_json_value(health) })
+) -> Result<serde_json::Value, serde_json::Error> {
+    Ok(serde_json::json!({ "logging": observability::health_json_value(health)? }))
 }
