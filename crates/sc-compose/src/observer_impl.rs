@@ -1,7 +1,6 @@
 use serde_json::{Map, Value, json};
 use std::sync::LazyLock;
 
-use crate::observability::validated_service_name;
 use crate::path_utils::to_forward_slash;
 use sc_composer::{
     CompositionObserver, IncludeOutcomeEvent, ObservationEvent, ObservationSink,
@@ -117,10 +116,11 @@ pub(crate) struct CliObserver {
 impl CliObserver {
     pub fn new(logger: Logger) -> Self {
         initialize_event_labels();
+        let service = logger.service_name().clone();
         Self {
             logger,
             stopped: false,
-            service: service_name(),
+            service,
         }
     }
 
@@ -483,19 +483,6 @@ fn schema_version() -> SchemaVersion {
     }
 }
 
-/// Return the static service name used for CLI observations.
-///
-/// # Panics
-///
-/// Panics only if the crate-owned `SERVICE_NAME` constant stops satisfying
-/// `sc-observability` service-name validation.
-fn service_name() -> ServiceName {
-    match validated_service_name() {
-        Ok(value) => value,
-        Err(error) => panic!("invalid observability service name: {error}"),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -518,11 +505,29 @@ mod tests {
         CommandLifecycleObserver, CommandStartEvent, INCLUDE_EXPANDED, INCLUDE_FAILED, LogRecord,
         RENDER_COMPLETED, RENDER_FAILED, RESOLVE_ATTEMPT, RESOLVE_FAILED, RESOLVE_RESOLVED,
         RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent, VALIDATE_COMPLETED,
-        VALIDATE_FAILED, ValidationOutcomeEvent, schema_version, service_name,
+        VALIDATE_FAILED, ValidationOutcomeEvent, schema_version,
     };
     use sc_composer::{
         CompositionObserver, Diagnostic, DiagnosticCode, DiagnosticSeverity, IncludeOutcomeEvent,
     };
+
+    fn service_name() -> sc_observability::ServiceName {
+        crate::observability::validated_service_name().expect("valid service name constant")
+    }
+
+    #[test]
+    fn observer_uses_logger_service_name() {
+        let service =
+            sc_observability::ServiceName::new("alternate-service").expect("valid service");
+        let config = LoggerConfig::default_for(service.clone(), temp_root("observer-service"));
+        let logger = Logger::builder(config)
+            .expect("logger builder")
+            .build()
+            .expect("logger");
+        let mut observer = CliObserver::new(logger);
+        assert_eq!(observer.service, service);
+        observer.shutdown();
+    }
 
     #[test]
     fn static_schema_and_service_satisfy_released_validation() {
