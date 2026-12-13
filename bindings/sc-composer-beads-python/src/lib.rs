@@ -701,59 +701,35 @@ mod py_operations {
     use super::{BeadOperation, PyBeadComposeReceipt, PyBeadComposeRequest, run};
     use pyo3::prelude::{PyRef, PyResult, Python, pyfunction};
 
-    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-    pub(super) fn execute(
-        py: Python<'_>,
-        request: PyRef<'_, PyBeadComposeRequest>,
-        render_by: &str,
-        strict: bool,
-    ) -> PyResult<PyBeadComposeReceipt> {
-        run(
-            py,
-            &request,
-            request.inner.operation,
-            render_by,
-            strict,
-            None,
-            false,
-        )
+    macro_rules! rootless_operation {
+        ($name:ident, $operation:expr) => {
+            #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
+            pub(super) fn $name(
+                py: Python<'_>,
+                request: PyRef<'_, PyBeadComposeRequest>,
+                render_by: &str,
+                strict: bool,
+            ) -> PyResult<PyBeadComposeReceipt> {
+                run(
+                    py,
+                    &request,
+                    ($operation)(&*request),
+                    render_by,
+                    strict,
+                    None,
+                    false,
+                )
+            }
+        };
     }
 
-    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-    pub(super) fn render(
-        py: Python<'_>,
-        request: PyRef<'_, PyBeadComposeRequest>,
-        render_by: &str,
-        strict: bool,
-    ) -> PyResult<PyBeadComposeReceipt> {
-        run(
-            py,
-            &request,
-            BeadOperation::Render,
-            render_by,
-            strict,
-            None,
-            false,
-        )
-    }
-
-    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-    pub(super) fn validate(
-        py: Python<'_>,
-        request: PyRef<'_, PyBeadComposeRequest>,
-        render_by: &str,
-        strict: bool,
-    ) -> PyResult<PyBeadComposeReceipt> {
-        run(
-            py,
-            &request,
-            BeadOperation::Validate,
-            render_by,
-            strict,
-            None,
-            false,
-        )
-    }
+    rootless_operation!(execute, |request: &PyBeadComposeRequest| request
+        .inner
+        .operation);
+    rootless_operation!(render, |_: &PyBeadComposeRequest| { BeadOperation::Render });
+    rootless_operation!(validate, |_: &PyBeadComposeRequest| {
+        BeadOperation::Validate
+    });
 
     #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None))]
     pub(super) fn preview_pour(
@@ -798,40 +774,10 @@ mod py_operations {
         )
     }
 
-    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-    pub(super) fn preview_attach(
-        py: Python<'_>,
-        request: PyRef<'_, PyBeadComposeRequest>,
-        render_by: &str,
-        strict: bool,
-    ) -> PyResult<PyBeadComposeReceipt> {
-        run(
-            py,
-            &request,
-            BeadOperation::PreviewAttach,
-            render_by,
-            strict,
-            None,
-            false,
-        )
-    }
-    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-    pub(super) fn attach(
-        py: Python<'_>,
-        request: PyRef<'_, PyBeadComposeRequest>,
-        render_by: &str,
-        strict: bool,
-    ) -> PyResult<PyBeadComposeReceipt> {
-        run(
-            py,
-            &request,
-            BeadOperation::Attach,
-            render_by,
-            strict,
-            None,
-            false,
-        )
-    }
+    rootless_operation!(preview_attach, |_: &PyBeadComposeRequest| {
+        BeadOperation::PreviewAttach
+    });
+    rootless_operation!(attach, |_: &PyBeadComposeRequest| { BeadOperation::Attach });
 
     #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, dry_run=false, allow_uncommitted=false))]
     pub(super) fn repour(
