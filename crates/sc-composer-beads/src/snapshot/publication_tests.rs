@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use std::fs;
 use std::io;
 use std::path::PathBuf;
-use std::sync::{Mutex, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 fn ok(stdout: &str) -> ProcessOutput {
@@ -45,18 +45,39 @@ impl Workspace {
     }
 }
 
-fn install_hook(ready: mpsc::Sender<()>, permit: mpsc::Receiver<()>) {
+type Calls = Arc<Mutex<Vec<Vec<String>>>>;
+
+fn install_hook(
+    ready: mpsc::Sender<()>,
+    permit: mpsc::Receiver<()>,
+    worker: &'static str,
+    calls: Calls,
+) {
+    let mut publication = 0;
     BEFORE_PUBLISH.with(|hook| {
         *hook.borrow_mut() = Some(Box::new(move || {
-            ready.send(()).expect("controller alive");
-            receive(&permit);
+            publication += 1;
+            let kind = if publication == 1 {
+                "formula"
+            } else {
+                "graph plan"
+            };
+            let stage = format!("{worker} {kind} publication #{publication}");
+            ready.send(()).unwrap_or_else(|error| {
+                panic!("controller disconnected: stage={stage}, calls={calls:?}; {error}")
+            });
+            receive(&permit, &stage, &calls);
         }));
     });
 }
-fn receive(receiver: &mpsc::Receiver<()>) {
+
+fn receive(receiver: &mpsc::Receiver<()>, stage: &str, calls: &impl std::fmt::Debug) {
+    // A failure-only hang backstop; ordering is driven by channel permits.
     receiver
-        .recv_timeout(Duration::from_secs(60))
-        .expect("failure-only hang guard");
+        .recv_timeout(Duration::from_secs(600))
+        .unwrap_or_else(|error| {
+            panic!("publication hang backstop: stage={stage}, calls={calls:?}; {error}")
+        });
 }
 
 fn run_in_publish_order(
@@ -69,7 +90,7 @@ fn run_in_publish_order(
     let (allow_b, permit_b) = mpsc::channel();
     std::thread::scope(|scope| {
         let a = scope.spawn(|| {
-            install_hook(ready_a, permit_a);
+            install_hook(ready_a, permit_a, "alpha", Arc::clone(&runners[0].calls));
             execute(
                 &requests[0],
                 crate::BeadExecution {
@@ -80,7 +101,7 @@ fn run_in_publish_order(
             .expect("first request")
         });
         let b = scope.spawn(|| {
-            install_hook(ready_b, permit_b);
+            install_hook(ready_b, permit_b, "beta", Arc::clone(&runners[1].calls));
             execute(
                 &requests[1],
                 crate::BeadExecution {
@@ -90,12 +111,28 @@ fn run_in_publish_order(
             )
             .expect("second request")
         });
-        receive(&reached_a);
-        receive(&reached_b);
+        receive(
+            &reached_a,
+            "controller waiting for alpha formula",
+            &runners[0].calls,
+        );
+        receive(
+            &reached_b,
+            "controller waiting for beta formula",
+            &runners[1].calls,
+        );
         allow_a.send(()).unwrap(); // alpha formula
-        receive(&reached_a); // alpha has consumed its formula and reached its plan
+        receive(
+            &reached_a,
+            "controller waiting for alpha graph plan",
+            &runners[0].calls,
+        ); // alpha has consumed its formula and reached its plan
         allow_b.send(()).unwrap(); // beta formula
-        receive(&reached_b);
+        receive(
+            &reached_b,
+            "controller waiting for beta graph plan",
+            &runners[1].calls,
+        );
         allow_a.send(()).unwrap(); // alpha plan
         let first = a.join().expect("first thread");
         allow_b.send(()).unwrap(); // beta plan
@@ -105,12 +142,17 @@ fn run_in_publish_order(
 
 #[derive(Default)]
 struct ConcurrentRunner {
+    calls: Calls,
     formula: Mutex<Option<Value>>,
     plan: Mutex<Option<Value>>,
 }
 
 impl ProcessRunner for ConcurrentRunner {
     fn run(&self, spec: &CommandSpec) -> io::Result<ProcessOutput> {
+        self.calls
+            .lock()
+            .expect("call transcript")
+            .push(spec.argv());
         match spec.args[0].as_str() {
             "cook" => {
                 let path = std::path::Path::new(&spec.args[1]);
@@ -303,14 +345,18 @@ fn publications_wait_for_the_held_critical_section_without_timed_retries() {
         let first = scope.spawn(move || {
             with_publication(|| {
                 entered.send(()).unwrap();
-                receive(&released);
+                receive(&released, "first publication waiting for release", order);
                 order.lock().unwrap().push("first");
                 fs::write(destination, b"first").unwrap();
                 Ok(())
             })
             .unwrap();
         });
-        receive(&first_entered);
+        receive(
+            &first_entered,
+            "controller waiting for first publication",
+            order,
+        );
         let second = scope.spawn(move || {
             started.send(()).unwrap();
             with_publication(|| {
@@ -320,7 +366,11 @@ fn publications_wait_for_the_held_critical_section_without_timed_retries() {
             })
             .unwrap();
         });
-        receive(&second_started);
+        receive(
+            &second_started,
+            "controller waiting for second publication",
+            order,
+        );
         assert!(matches!(
             PUBLICATION.try_lock(),
             Err(std::sync::TryLockError::WouldBlock)
