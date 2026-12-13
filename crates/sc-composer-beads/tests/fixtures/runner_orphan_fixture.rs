@@ -15,7 +15,7 @@ pub fn run() -> io::Result<()> {
         .skip(1);
     match arguments.next().as_deref() {
         Some("root") => run_root(arguments),
-        Some("descendant") => run_descendant(arguments),
+        Some("descendant") => run_descendant(),
         Some("exit") => exit_with(arguments),
         _ => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -40,6 +40,7 @@ fn run_root(mut arguments: impl Iterator<Item = String>) -> io::Result<()> {
         .parse::<usize>()
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
     let state_file = next_path(&mut arguments, "missing descendant state path")?;
+    fs::write(&state_file, format!("{}\n", std::process::id()))?;
     let executable = std::env::current_exe()?;
 
     let mut descendant = Command::new(executable)
@@ -50,10 +51,12 @@ fn run_root(mut arguments: impl Iterator<Item = String>) -> io::Result<()> {
             "--",
             "descendant",
         ])
-        .arg(state_file)
         .stdout(Stdio::inherit())
         .stderr(Stdio::piped())
         .spawn()?;
+
+    let mut state = fs::OpenOptions::new().append(true).open(&state_file)?;
+    writeln!(state, "{}", descendant.id())?;
 
     wait_for_ready_marker(
         descendant
@@ -67,9 +70,7 @@ fn run_root(mut arguments: impl Iterator<Item = String>) -> io::Result<()> {
     stdout.flush()
 }
 
-fn run_descendant(mut arguments: impl Iterator<Item = String>) -> io::Result<()> {
-    let state_file = next_path(&mut arguments, "missing descendant state path")?;
-    fs::write(state_file, "started")?;
+fn run_descendant() -> io::Result<()> {
     io::stderr().write_all(READY_MARKER)?;
     io::stderr().flush()?;
 
