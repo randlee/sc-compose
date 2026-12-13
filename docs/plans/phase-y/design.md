@@ -213,6 +213,19 @@ Commands for every bead: `CARGO_BUILD_JOBS=6 just lint` and `just test`. Python 
 - CLI flags, a `config` subcommand, a Python effective-roots query, a system layer, and changes to sc-config.
 - Write confinement; `sc-sha` and its adapters.
 - Drop-in writers in atm-bd and hexide-bd (atm repository).
-- Moving the workspace to `toml` 0.9.
+
+
+## 11. Workspace `toml` 0.9 (in Y4; ruling 2026-12-13)
+
+`sc-config` pulls in `toml` 0.9. With the workspace on 0.8, clippy `multiple_crate_versions` fails on `toml`, `serde_spanned` and `toml_datetime`. Y4 (comp, who owns the root Cargo files) moves the workspace dependency to `toml = "0.9"`.
+
+The workspace only parses TOML (`toml::from_str`, `toml::Value`, `toml::map::Map` in `sc-composer` extract, beads render, and CLI reporting). It never serializes TOML, so rendered output cannot change.
+
+Conditions:
+- no test expectation or golden changes;
+- no `allowed-duplicate-crates` and no lint suppression;
+- any compile fixes stay in the call sites listed above.
+
+If a test expectation would have to change, stop and escalate; do not regenerate.
 
 -- arch-comp@sc-compose
