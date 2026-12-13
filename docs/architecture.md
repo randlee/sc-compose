@@ -94,8 +94,7 @@ dependency on `sc-observability`.
   define, import, or mutate manual-topic metadata.
 
 Every other feature (pack discovery, storage and metadata, `templates add`,
-`--var-file`, `render --append` I/O validation, `template-init`, reports, the
-sc-lint runner, template-contracts lint) is owned by the library named in
+`--var-file`, `render --append` I/O validation, `template-init`, reports) is owned by the library named in
 [CLI feature ownership](#cli-feature-ownership).
 
 ### 3.3 `bindings/python`
@@ -1378,22 +1377,19 @@ Schema notes:
 
 ### 13.2 JSON Template Contract Lint
 
-`validate --lint` and the repository-level `template-contracts` target share
-the source scanner in `crates/sc-composer/src/template_scanner.rs`.
+`validate --lint` and the source scanner lives in `crates/sc-composer/src/template_scanner.rs`.
 The scanner expands includes through `sc-composer`, classifies JSON templates
 using the shared suffix helper, and reports source paths, include chains,
 line/column locations, effective mode, and canonical diagnostics. The
-repository target is an allowlisted local `sc-compose` target registered in
-`.sc/sc-lint/targets/template-contracts.toml`; it does not invoke a second
-Python or shell parser. Its normal sc-lint report materializes both the JSON
-raw artifact and the HTML index, and records whether a context-backed render
-was available. Static source findings never claim that an unrendered dynamic
+`sc-compose lint` command and its repository
+`template-contracts` target are RETIRED (Rand ruling 2026-12-13: "We don't
+add sc-lint to product."). Static source findings never claim that an unrendered dynamic
 branch has been proven safe.
 
-`just lint` keeps the existing external sc-lint profile and runs
-`template-contracts` as the final full-profile step. A missing repository
-root, unreadable template, or include failure is reported as a configuration
-failure rather than a green pass.
+`just lint` runs the installed `sc-lint` tool directly through `.sc-lint/` and
+its target TOMLs; sc-compose has no runner or integration code for it. A
+missing root, unreadable template, or include failure under `validate --lint`
+is reported as a failure rather than a green pass.
 
 ## CLI feature ownership
 
@@ -1407,8 +1403,9 @@ through the same call (FR-31). Crates:
   alternative is module `sc-composer::packs`). Edges: packs -> `sc-composer`
   (`VariableName`, `InputValue` for `TemplatePack::input_defaults`), packs ->
   `sc-compose-config` (`templates_dir`, `data_dir`). No edge to `sc-compose`.
-- `sc-compose-reports`: non-production crate (owner, 2026-12-13) for reports,
-  the sc-lint runner and the template-contracts target. Edge: reports ->
+- `sc-compose-reports`: non-production crate (owner, 2026-12-13) for reports
+  only; the sc-lint runner and template-contracts target are retired (Rand
+  ruling, 2026-12-13). Edge: reports ->
   `sc-composer` (analyzer). Edges `sc-compose` -> reports and
   `bindings/python` -> reports are **pending Rand**; FR-31 needs the wheel edge
   if the answer is yes.
@@ -1438,8 +1435,8 @@ family. Library function names below are targets the library beads define.
 | PT-008 | render `--pass` / `--all` | `sc-composer::renderer` | `sc_compose` | existing `render_all` | `sc_composer::render_all` |
 | PT-009 | resolve | `sc-composer::resolver` | `sc_compose` | existing `resolve_profile`, `resolve_template_path` | `sc_composer::resolve_profile` |
 | PT-010 | validate (`--check-render`, `--lint`) | `sc-composer::validate` | `sc_compose` | existing `validate(request)` | `sc_composer::validate` |
-| PT-011 | lint `--target template-contracts` | `sc-compose-reports::template_contracts` | `sc_compose` | to add `lint_template_contracts(root: str \| PathLike, *, templates: Sequence[str] = ()) -> LintReport` | `sc_compose_reports::lint_template_contracts` |
-| PT-012 | lint (sc-lint runner) | `sc-compose-reports::sc_lint` | `sc_compose` | to add `run_sc_lint(root: str \| PathLike, *, target: str \| None = None, config: str \| PathLike \| None = None) -> LintReport` | `sc_compose_reports::run_sc_lint` |
+| PT-011 | RETIRED (Rand ruling 2026-12-13): lint `--target template-contracts` | `sc-compose-reports::template_contracts` | `sc_compose` | to add `lint_template_contracts(root: str \| PathLike, *, templates: Sequence[str] = ()) -> LintReport` | `sc_compose_reports::lint_template_contracts` |
+| PT-012 | RETIRED (Rand ruling 2026-12-13): lint (sc-lint runner) | `sc-compose-reports::sc_lint` | `sc_compose` | to add `run_sc_lint(root: str \| PathLike, *, target: str \| None = None, config: str \| PathLike \| None = None) -> LintReport` | `sc_compose_reports::run_sc_lint` |
 | PT-013 | verify (`--against`, `--builtin-var`) | `sc-composer::verify` | `sc_compose` | existing `verify(...)` | `sc_composer::verify` |
 | PT-014 | extract | `sc-composer::extract` | `sc_compose` | existing `extract_variables(template, rendered, *, format="xml", include=None, exclude=None)` | `sc_composer::extract_variables` |
 | PT-015 | template-init | `sc-composer::template_init` | `sc_compose` | to add `template_init(path: str \| PathLike, *, force: bool = False, dry_run: bool = False, brace_count: int = 2) -> TemplateInitResult` | `sc_composer::template_init` |
@@ -1473,7 +1470,7 @@ lines per new result wrapper class):
 | composer | PT-003, 004, 005, 006, 007, 015 | `write_composed`, `compose_with_guidance`, `collect_variables`, `load_var_file`, `template_init` (5 x 25) + `WriteResult`, `TemplateInitResult` (30) | ~155 |
 | beads | PT-029, PT-030 (beads) | `pour_formula` (30), `load_allowed_roots` (25) | ~55 |
 | packs | PT-018, 019, 020 | `list_examples`, `get_example`, `list_templates`, `add_template` (4 x 25) + `TemplateMeta`, `TemplatePack`, `TemplateAddResult` (45) | ~145 |
-| reports | PT-011, 012, 021-026 | `lint_template_contracts`, `run_sc_lint`, `reports_init`, `reports_smoke`, `reports_index`, `reports_verify`, `report_render_many`, `report_catalog` (8 x 25) + `LintReport`, `ReportsResult`, `ReportCatalog` (45) | ~245 |
+| reports | PT-021-026 (PT-011, PT-012 retired) | `reports_init`, `reports_smoke`, `reports_index`, `reports_verify`, `report_render_many`, `report_catalog` (8 x 25) + `ReportsResult`, `ReportCatalog` (45) | ~245 |
 | config | PT-030 (sc_compose) | `load_allowed_roots` (25) + `EffectiveRoots` (15) | ~40 |
 
 Total about 640 wheel lines; the pending-Rand reports edge removes the reports
@@ -1792,7 +1789,7 @@ the reference `Justfile` producer surface.
 
 Runtime proof direction:
 
-- lint/test/smoke producers remain repo-local commands while using the shared
+- lint/test/smoke producers remain repo-local commands (sc-lint itself is an installed tool, not product code) while using the shared
   artifact, sidecar, archive, verification, and publish-manifest runtime
 - state-machine and SQL-query diagrams render through the same shared model
   without inventing a diagram-only publication contract

@@ -10,18 +10,19 @@ Canonical list of every stable diagnostic code (`ERR_*`, `WARN_*`, `BEADS_*`, `C
 - New codes are added here; other records link here instead of restating codes.
 - New codes require automated tests.
 
-### sc-lint CLI Integration Classes
+### sc-lint CLI Integration Classes (RETIRED)
 
-The `CLI.*` classes are stable diagnostics from the sc-lint subprocess
-boundary. They are distinct from the `ERR_*` codes emitted by the
-sc-composer library and are normalized by the shared lint runner.
+Retired with the `sc-compose lint` runner (Rand ruling 2026-12-13: "We don't add sc-lint to product." and "I question why we are writing sc-lint rust code at all. We should just use sc-lint as a tool.") The only emitter of the `CLI.*`
+classes below is the runner (`crates/sc-compose/src/commands/sc_lint.rs`;
+`CLI.*` has no other emitter in `crates/`), so they are removed with it. The
+table is kept as history; do not emit these codes.
 
 | Code | Error family | Severity | Trigger condition | Expected primary emitter |
 | --- | --- | --- | --- | --- |
-| `CLI.CONFIG_ERROR` | `ScLintOutcome::ConfigError` | error | repository configuration or a required sc-lint utility is missing or malformed | sc-lint integration runner |
-| `CLI.CAPABILITY_ERROR` | `ScLintOutcome::CapabilityError` | error | repository configuration is valid but the host lacks a required lint capability | sc-lint integration runner |
-| `CLI.BACKEND_EXEC_FAILURE` | `ScLintOutcome::Failed` | error | an allowlisted sc-lint workflow step exits unsuccessfully | sc-lint integration runner |
-| `CLI.BACKEND_PROTOCOL_ERROR` | `ScLintOutcome::Failed` or `ConfigError` | error | sc-lint returns malformed adapter JSON; missing view utilities are normalized to `CLI.CONFIG_ERROR` | sc-lint integration runner |
+| `CLI.CONFIG_ERROR` (retired) | `ScLintOutcome::ConfigError` | error | repository configuration or a required sc-lint utility is missing or malformed | sc-lint integration runner |
+| `CLI.CAPABILITY_ERROR` (retired) | `ScLintOutcome::CapabilityError` | error | repository configuration is valid but the host lacks a required lint capability | sc-lint integration runner |
+| `CLI.BACKEND_EXEC_FAILURE` (retired) | `ScLintOutcome::Failed` | error | an allowlisted sc-lint workflow step exits unsuccessfully | sc-lint integration runner |
+| `CLI.BACKEND_PROTOCOL_ERROR` (retired) | `ScLintOutcome::Failed` or `ConfigError` | error | sc-lint returns malformed adapter JSON; missing view utilities are normalized to `CLI.CONFIG_ERROR` | sc-lint integration runner |
 
 ## Canonical Codes
 
@@ -93,6 +94,7 @@ sc-composer library and are normalized by the shared lint runner.
 | `ERR_EXTRACT_XML_CONTROL_FLOW_UNSUPPORTED` | `ExtractError` | error | known XML template requires unsupported control-flow reconstruction in a block/mixed-content placeholder | Phase I.3 XML block/mixed-content extraction |
 | `ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME` | `ExtractError` | error | known XML template uses a dynamic element name outside the supported fixed-name structure | Phase I.3 XML block/mixed-content extraction |
 | `ERR_EXTRACT_XML_STATIC_MISMATCH` | `ExtractError` | error | rendered XML static content does not match the known template's static content during value matching | XML extraction engine |
+| `ERR_EXTRACT_RAW_STATIC_MISMATCH` | `ExtractError` | error | rendered raw text static content does not match the known template's static content (phase Z Q5) | raw-text extraction |
 | `ERR_EXTRACT_XML_NAMESPACE_UNSUPPORTED` | `ExtractError` | error | rendered or known XML uses qualified names or namespace declarations outside the unambiguous extraction subset | XML extraction rejection |
 | `WARN_EXTRACT_NOT_OBSERVED` | `ExtractionReport` | warning | a declared scalar occurrence is absent from the rendered XML | XML extraction engine |
 | `WARN_EXTRACT_LOW_CONFIDENCE` | `ExtractionReport` | warning | structural or static evidence is insufficient for a high-confidence report | XML extraction engine; Phase I/I.2 raw-text mode |

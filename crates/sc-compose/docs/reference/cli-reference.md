@@ -277,7 +277,11 @@ Usage: sc-compose init [OPTIONS]
 - `--json`
 - `--root <ROOT>` — default: `.`
 
-### `sc-compose lint`
+### `sc-compose lint` (RETIRED)
+
+Removed (Rand ruling 2026-12-13: "We don't add sc-lint to product." and "I question why we are writing sc-lint rust code at all. We should just use sc-lint as a tool.") Run the installed `sc-lint` tool directly.
+
+Historical (v1.9.0) description follows.
 
 Run an allowlisted sc-lint target and write its report
 

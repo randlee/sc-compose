@@ -2,7 +2,11 @@
 
 ## Status
 
-Accepted
+Accepted; superseded in part (2026-12-13) by the owner ruling below.
+
+## Supersession (2026-12-13)
+
+Rand ruling 2026-12-13: "We don't add sc-lint to product." and "I question why we are writing sc-lint rust code at all. We should just use sc-lint as a tool." The sc-compose integration decided here (the sc-lint runner, `sc-compose lint`, `CLI.*` classes, report materialization from sc-lint envelopes) is withdrawn. sc-lint remains an installed developer tool run directly via `.sc-lint/` and its target TOMLs. The version-pin and "do not vendor sc-lint utilities" decisions stand only for the installed tool. History below is kept unchanged.
 
 ## Context
 

@@ -89,8 +89,8 @@ This repo is intentionally independent from ATM. Do not introduce
     `sc-composer-beads`, a foreign-language adapter, or ATM code. It may be
     depended on by `sc-compose` and `bindings/python`.
 16. `sc-compose-reports` (planned; phase Z; non-production per owner,
-    2026-12-13) owns reports, the sc-lint runner, and the template-contracts
-    target. It may depend on `sc-composer` and approved serde/error
+    2026-12-13) owns reports. It does not own an sc-lint runner: sc-lint is an
+    installed dev tool, not product (Rand ruling, 2026-12-13). It may depend on `sc-composer` and approved serde/error
     dependencies. It must not depend on `sc-compose`, a foreign-language
     adapter, or ATM code. Whether `sc-compose` and `bindings/python` may depend
     on it is pending Rand.

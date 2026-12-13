@@ -38,7 +38,7 @@ The product layers are:
 - Domain library: `sc-composer-beads`
 - Config: `sc-compose-config`
 - Packs: `sc-compose-packs` (template/example packs; pending owner confirmation)
-- Reports: `sc-compose-reports` (non-production; reports, sc-lint runner, template-contracts)
+- Reports: `sc-compose-reports` (non-production; reports only; no sc-lint runner per Rand ruling 2026-12-13)
 - Pure computation: `sc-sha`
 - Adapters: `sc-compose` (CLI), `bindings/*`
 
@@ -1036,14 +1036,17 @@ Schema rules:
 
 ### FR-8b: Repository template-contract lint
 
-- `sc-compose lint --target template-contracts --json` uses the same
-  library-owned source scanner as `validate --lint` and reports the effective
-  mode, template path, source location, diagnostic code, migration
-  recommendation, and `context_backed_render` state for every finding.
-- The target is allowlisted through `.sc/sc-lint/targets/template-contracts.toml`
-  and remains a local sc-compose capability; it must not duplicate scanner
-  logic in Python or shell. Missing roots, unreadable templates, and include
-  failures are explicit configuration failures, never green passes.
+- RETIRED (superseded by Rand ruling 2026-12-13): the `sc-compose lint`
+  command (sc-lint runner, public since v1.9.0), including its
+  `--target template-contracts` form, is removed. Rand ruling 2026-12-13: "We don't add sc-lint to product." and "I question why we are writing sc-lint rust code at all. We should just use sc-lint as a tool." Template-contract
+  linting is available through `validate --lint` only (same library-owned
+  source scanner; findings carry effective mode, template path, source
+  location, diagnostic code and migration recommendation). Missing roots,
+  unreadable templates, and include failures remain explicit failures, never
+  green passes. The repository-wide `template-contracts` sweep is run, if
+  needed, by the installed `sc-lint` tool through `.sc-lint/` and its target
+  TOMLs, not by an sc-compose command. (Open decision: whether a repository
+  sweep of `validate --lint` is still wanted as an sc-compose feature.)
 
 `init --json`
 
