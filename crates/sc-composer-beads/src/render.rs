@@ -1,31 +1,23 @@
 //! Fixed-delimiter formula rendering.
 
 use std::collections::BTreeMap;
-use std::fs::{self, OpenOptions};
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Map;
 
 use crate::error::BeadComposeError;
-use crate::paths::public_path_buf;
 
 const OPEN_DELIMITER: &str = "{{{";
 const CLOSE_DELIMITER: &str = "}}}";
 
-static TEMPORARY_OUTPUT_SEQUENCE: AtomicU64 = AtomicU64::new(0);
-
 pub(crate) fn render_formula_with_options(
     template: &Path,
-    rendered_formula: &Path,
     compose_variables: &Map<String, serde_json::Value>,
     working_directory: &Path,
     advanced: bool,
     strict: bool,
     allowed_roots: &[PathBuf],
-) -> Result<(), BeadComposeError> {
+) -> Result<String, BeadComposeError> {
     let mut request = compose_request(
         template,
         compose_variables,
@@ -94,8 +86,7 @@ pub(crate) fn render_formula_with_options(
                 .join("; "),
         });
     }
-    let rendered = render_expanded(template, &expanded.text, context, advanced)?;
-    atomic_write(rendered_formula, rendered.as_bytes())
+    render_expanded(template, &expanded.text, context, advanced)
 }
 
 fn render_expanded(
@@ -158,154 +149,10 @@ fn compose_request(
     })
 }
 
-/// Reject a final output component that would redirect a renderer write.
-///
-/// The caller must invoke this after normalizing the output parent directory.
-/// The subsequent write uses a fresh sibling temporary file and rename, so it
-/// never follows the final path component.
-pub(crate) fn validate_output_destination(path: &Path) -> Result<(), BeadComposeError> {
-    match retry_delete_pending(|| fs::symlink_metadata(path)) {
-        Ok(metadata) if metadata.file_type().is_symlink() => {
-            Err(BeadComposeError::OutputPathSymlink {
-                path: public_path_buf(path),
-            })
-        }
-        Ok(metadata) if metadata.is_file() => Ok(()),
-        Ok(_) => Err(BeadComposeError::OutputPathInvalid {
-            path: public_path_buf(path),
-            rule: "destination must be a regular file or a nonexistent path".into(),
-        }),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(BeadComposeError::OutputPathInvalid {
-            path: public_path_buf(path),
-            rule: format!("cannot inspect output destination: {error}"),
-        }),
-    }
-}
+pub(crate) use crate::snapshot::validate_output_destination;
 
-pub(crate) fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), BeadComposeError> {
-    validate_output_destination(path)?;
-    let temporary = temporary_output_path(path)?;
-    let result = (|| {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)
-            .map_err(|error| render_error(&error))?;
-        file.write_all(contents)
-            .map_err(|error| render_error(&error))?;
-        file.sync_all().map_err(|error| render_error(&error))?;
-        drop(file);
-        replace_output(&temporary, path)
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&temporary);
-    }
-    result
-}
-
-fn temporary_output_path(path: &Path) -> Result<std::path::PathBuf, BeadComposeError> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
-            path: public_path_buf(path),
-        })?;
-    let name = path
-        .file_name()
-        .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
-            path: public_path_buf(path),
-        })?;
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|error| BeadComposeError::RenderFailed {
-            message: error.to_string(),
-        })?
-        .as_nanos();
-    let sequence = TEMPORARY_OUTPUT_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    Ok(parent.join(format!(
-        ".{}.sc-compose-{}-{timestamp}-{sequence}.tmp",
-        name.to_string_lossy(),
-        std::process::id(),
-    )))
-}
-
-#[cfg(unix)]
-pub(crate) fn replace_output(temporary: &Path, path: &Path) -> Result<(), BeadComposeError> {
-    fs::rename(temporary, path).map_err(|error| render_error(&error))
-}
-
-#[cfg(windows)]
-pub(crate) fn replace_output(temporary: &Path, path: &Path) -> Result<(), BeadComposeError> {
-    // `std::fs::rename` replaces an existing destination on Windows
-    // (`MOVEFILE_REPLACE_EXISTING`), so the old output is never unlinked
-    // first: a failed or interrupted replace leaves the previous bytes intact.
-    // Rechecking the final component still prevents following a symbolic
-    // link; a racing replacement causes rename to fail instead of redirecting
-    // the temporary file write.
-    validate_output_destination(path)?;
-    retry_delete_pending(|| fs::rename(temporary, path)).map_err(|error| render_error(&error))
-}
-
-/// `ERROR_ACCESS_DENIED`: the path's delete is pending until the last handle
-/// closes.
-#[cfg(any(windows, test))]
-const WINDOWS_ACCESS_DENIED: i32 = 5;
-/// `ERROR_SHARING_VIOLATION`: another handle holds the file without sharing.
-#[cfg(any(windows, test))]
-const WINDOWS_SHARING_VIOLATION: i32 = 32;
-
-/// Whether `error` is a transient Windows refusal worth retrying.
-///
-/// Only the delete-pending and sharing OS errors qualify; every other
-/// `PermissionDenied` (a read-only destination, a real ACL denial) is final.
-#[cfg(any(windows, test))]
-fn is_transient_replace_error(error: &std::io::Error) -> bool {
-    matches!(
-        error.raw_os_error(),
-        Some(WINDOWS_ACCESS_DENIED | WINDOWS_SHARING_VIOLATION)
-    )
-}
-
-/// Run `operation`, retrying up to `attempts` times with `delay` between
-/// tries while the failure is [`is_transient_replace_error`].
-#[cfg(any(windows, test))]
-fn retry_transient<T>(
-    attempts: u32,
-    delay: std::time::Duration,
-    mut operation: impl FnMut() -> std::io::Result<T>,
-) -> std::io::Result<T> {
-    let mut attempt = 1;
-    loop {
-        match operation() {
-            Err(error) if is_transient_replace_error(&error) && attempt < attempts => {
-                attempt += 1;
-                std::thread::sleep(delay);
-            }
-            result => return result,
-        }
-    }
-}
-
-/// Retry a file operation that Windows refuses while a concurrent writer's
-/// replacement of the same path is still settling.
-///
-/// The window is short, so a bounded retry resolves it; any other error, or a
-/// refusal that persists, is returned unchanged.
-#[cfg(windows)]
-fn retry_delete_pending<T>(operation: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
-    retry_transient(50, std::time::Duration::from_millis(10), operation)
-}
-
-#[cfg(not(windows))]
-fn retry_delete_pending<T>(operation: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<T> {
-    operation()
-}
-
-fn render_error(error: &std::io::Error) -> BeadComposeError {
-    BeadComposeError::RenderFailed {
-        message: error.to_string(),
-    }
-}
+#[cfg(test)]
+use crate::snapshot::{is_transient_replace_error, replace_output, retry_transient};
 
 fn escape_mode(template: &Path, advanced: bool) -> sc_composer::TemplateEscapeMode {
     if template.to_string_lossy().ends_with(".formula.json.j2")
@@ -346,7 +193,25 @@ mod tests {
 
     use serde_json::{Map, json};
 
-    use super::render_formula_with_options;
+    fn render_formula_with_options(
+        template: &Path,
+        output: &Path,
+        variables: &Map<String, serde_json::Value>,
+        root: &Path,
+        advanced: bool,
+        strict: bool,
+        allowed_roots: &[PathBuf],
+    ) -> Result<(), crate::BeadComposeError> {
+        let rendered = super::render_formula_with_options(
+            template,
+            variables,
+            root,
+            advanced,
+            strict,
+            allowed_roots,
+        )?;
+        crate::snapshot::InputSnapshot::publish_bytes(output, rendered.as_bytes())
+    }
 
     fn render_formula_for_test(
         template: &Path,

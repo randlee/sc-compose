@@ -305,17 +305,16 @@ fn render_stage(
 ) -> Result<(InputSnapshot, Vec<BeadStageReceipt>), Box<BeadComposeReceipt>> {
     let render_started = Instant::now();
     let rendered = (|| {
-        let input = InputSnapshot::reserve(&normalized.rendered_formula)
-            .map_err(|error| reserve_error(&normalized.rendered_formula, error))?;
-        render_formula_with_options(
+        let rendered = render_formula_with_options(
             &normalized.template,
-            input.path(),
             &request.compose_variables,
             &normalized.working_directory,
             options.render_by == BeadRenderBy::ScCompose,
             options.strict,
             &normalized.allowed_roots,
         )?;
+        let input = InputSnapshot::write(&normalized.rendered_formula, rendered.as_bytes())
+            .map_err(|error| reserve_error(&normalized.rendered_formula, error))?;
         // Every operation writes the rendered formula exactly once and keeps
         // the private input until bd has read it. A pour destination outside
         // `working_directory` is permitted only in the active registry, which
