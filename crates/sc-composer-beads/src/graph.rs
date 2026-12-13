@@ -21,13 +21,6 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub(crate) fn is_attach(operation: BeadOperation) -> bool {
-    matches!(
-        operation,
-        BeadOperation::PreviewAttach | BeadOperation::Attach
-    )
-}
-
 pub(crate) fn execute(
     request: &BeadComposeRequest,
     runner: &dyn ProcessRunner,
@@ -42,7 +35,7 @@ pub(crate) fn execute(
     diagnostics: &mut dyn FnMut(&BeadComposeError),
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
     let (stages, policy, compare_only) = staging;
-    let attach = is_attach(request.operation);
+    let attach = request.operation.is_attach();
     let stage = operation_stage(request.operation);
     let mut runtime = Runtime {
         runner,
@@ -158,7 +151,7 @@ fn classify(error: &BeadComposeError) -> BeadOutcome {
 }
 
 fn graph_mode_is_pour(request: &BeadComposeRequest) -> bool {
-    !(is_attach(request.operation) || request.operation.is_repour() && request.ref_.is_some())
+    !(request.operation.is_attach() || request.operation.is_repour() && request.ref_.is_some())
 }
 
 fn is_phase_r_process_error(error: &BeadComposeError) -> bool {
@@ -288,10 +281,7 @@ fn check_revision_preflight(
                 changes,
             });
         }
-    } else if matches!(
-        operation,
-        BeadOperation::Repour | BeadOperation::PreviewRepour
-    ) {
+    } else if operation.is_repour() {
         check_dirty(runtime)?;
     }
     Ok(())

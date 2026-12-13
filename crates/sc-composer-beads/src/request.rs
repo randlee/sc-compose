@@ -128,10 +128,7 @@ pub(crate) fn parse_request_as(
     }
     // Request shape and authorization take precedence over identifier grammar.
     let shape = request_shape_as(input, operation)?;
-    let attach_family = matches!(
-        shape.operation,
-        BeadOperation::Attach | BeadOperation::PreviewAttach
-    );
+    let attach_family = shape.operation.is_attach();
     let identifiers = (|| {
         if let Some(parent) = preflight.parent.as_str() {
             BeadId::new(parent)?;
@@ -143,10 +140,7 @@ pub(crate) fn parse_request_as(
     })();
     if let Err(error) = identifiers {
         if matches!(&error, BeadComposeError::GraphIdInvalid { .. })
-            && matches!(
-                shape.operation,
-                BeadOperation::Attach | BeadOperation::Pour | BeadOperation::Repour
-            )
+            && shape.operation.writes_beads()
             && shape.pour_authorization.is_none()
         {
             return Err(BeadComposeError::PourAuthorizationRequired);
@@ -213,10 +207,7 @@ pub(crate) fn parse_request_with_outcome(
                 return Err(error);
             };
             let shape = request_shape_as(input, operation)?;
-            if !matches!(
-                shape.operation,
-                BeadOperation::Attach | BeadOperation::PreviewAttach
-            ) {
+            if !shape.operation.is_attach() {
                 return Err(error);
             }
             let rendered_formula = refused_formula_path(&shape)?;
@@ -320,10 +311,7 @@ fn deserialize_request(
                     .and_then(|name| serde_json::from_value(name.clone()).ok())
             });
             if let (Some(name), Some(effective)) = (legacy_name, effective)
-                && !matches!(
-                    effective,
-                    BeadOperation::Attach | BeadOperation::PreviewAttach
-                )
+                && !effective.is_attach()
             {
                 value
                     .as_object_mut()

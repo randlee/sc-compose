@@ -84,17 +84,11 @@ pub fn execute_graph_revision_with_options_and_runner(
         return Err(BeadComposeError::PourAuthorizationRequired);
     }
     let original_operation = request.operation;
-    let compare_only = matches!(
-        original_operation,
-        BeadOperation::Pour | BeadOperation::PreviewPour
-    );
+    let compare_only = original_operation.is_pour();
     if compare_only {
         request.operation = BeadOperation::PreviewRepour;
     }
-    if !matches!(
-        request.operation,
-        BeadOperation::Repour | BeadOperation::PreviewRepour
-    ) {
+    if !request.operation.is_repour() {
         return Err(BeadComposeError::DirectRequestInvalid {
             message: "graph revision requires pour, preview_pour, repour, or preview_repour".into(),
         });
@@ -171,7 +165,7 @@ fn execute_with_options_runner_and_diagnostics(
     let mut effective = request.clone();
     prepare_request(&mut effective, options)?;
     let request = &effective;
-    if crate::graph::is_attach(request.operation) || request.operation.is_repour() {
+    if request.operation.is_attach() || request.operation.is_repour() {
         execute_graph(request, options, runner, diagnostics, None, false)
     } else {
         execute_formula(request, options, runner, diagnostics)
@@ -254,7 +248,7 @@ fn execute_formula(
     }
 
     let bd = bd_executable(request);
-    let cook_input = if is_pour(request.operation) {
+    let cook_input = if request.operation.is_pour() {
         formula_input.path()
     } else {
         normalized.rendered_formula.as_path()
@@ -365,13 +359,9 @@ fn bd_executable(request: &BeadComposeRequest) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("bd"))
 }
 
-fn is_pour(operation: BeadOperation) -> bool {
-    matches!(operation, BeadOperation::PreviewPour | BeadOperation::Pour)
-}
-
 impl NormalizedRequest {
     pub(crate) fn defers_publish(&self, operation: BeadOperation) -> bool {
-        is_pour(operation) && !self.rendered_formula.starts_with(&self.working_directory)
+        operation.is_pour() && !self.rendered_formula.starts_with(&self.working_directory)
     }
 }
 
@@ -490,20 +480,13 @@ fn validate_request_preamble(
             actual: request.schema.clone(),
         });
     }
-    if matches!(
-        request.operation,
-        BeadOperation::PreviewPour
-            | BeadOperation::Pour
-            | BeadOperation::Repour
-            | BeadOperation::PreviewRepour
-    ) && request.formula_name.is_none()
+    if (request.operation.is_pour() || request.operation.is_repour())
+        && request.formula_name.is_none()
     {
         return Err(BeadComposeError::FormulaNameRequired);
     }
-    if matches!(
-        request.operation,
-        BeadOperation::Pour | BeadOperation::Attach | BeadOperation::Repour
-    ) && request.pour_authorization != Some(PourAuthorization::CreatePersistentBeads)
+    if request.operation.writes_beads()
+        && request.pour_authorization != Some(PourAuthorization::CreatePersistentBeads)
     {
         return Err(BeadComposeError::PourAuthorizationRequired);
     }

@@ -60,13 +60,7 @@ pub fn revision_options_for_request(
     root: Option<BeadId>,
     allow_uncommitted: bool,
 ) -> Option<GraphRevisionOptions> {
-    if !matches!(
-        request.operation,
-        crate::BeadOperation::Pour
-            | crate::BeadOperation::PreviewPour
-            | crate::BeadOperation::Repour
-            | crate::BeadOperation::PreviewRepour
-    ) {
+    if !(request.operation.is_pour() || request.operation.is_repour()) {
         return None;
     }
     if let Some(root) = root {

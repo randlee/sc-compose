@@ -114,6 +114,18 @@ wire_enum! {
 }
 
 impl BeadOperation {
+    pub(crate) const fn is_attach(self) -> bool {
+        matches!(self, Self::Attach | Self::PreviewAttach)
+    }
+
+    pub(crate) const fn is_pour(self) -> bool {
+        matches!(self, Self::Pour | Self::PreviewPour)
+    }
+
+    pub(crate) const fn writes_beads(self) -> bool {
+        matches!(self, Self::Attach | Self::Pour | Self::Repour)
+    }
+
     pub(crate) const fn is_repour(self) -> bool {
         matches!(self, Self::Repour | Self::PreviewRepour)
     }
@@ -513,12 +525,7 @@ impl FormulaName {
     ) -> Result<Option<Self>, BeadComposeError> {
         match Self::new(value.clone()) {
             Ok(name) => Ok(Some(name)),
-            Err(_)
-                if !matches!(
-                    operation,
-                    BeadOperation::Attach | BeadOperation::PreviewAttach
-                ) =>
-            {
+            Err(_) if !operation.is_attach() => {
                 Ok((!value.is_empty()).then(|| Self::legacy(value)))
             }
             Err(error) => Err(error),
@@ -924,4 +931,31 @@ pub struct BeadGraphProvenance {
     pub ref_: Option<GraphRef>,
     /// Formula step, absent on a pour root.
     pub step: Option<StepId>,
+}
+
+#[cfg(test)]
+mod operation_tests {
+    use super::BeadOperation;
+
+    #[test]
+    fn operation_families_preserve_preview_and_write_boundaries() {
+        use BeadOperation::{
+            Attach, Pour, PreviewAttach, PreviewPour, PreviewRepour, Render, Repour, Validate,
+        };
+        for (operation, attach, pour, repour, writes) in [
+            (Render, false, false, false, false),
+            (Validate, false, false, false, false),
+            (PreviewPour, false, true, false, false),
+            (Pour, false, true, false, true),
+            (PreviewAttach, true, false, false, false),
+            (Attach, true, false, false, true),
+            (Repour, false, false, true, true),
+            (PreviewRepour, false, false, true, false),
+        ] {
+            assert_eq!(operation.is_attach(), attach, "{operation:?}");
+            assert_eq!(operation.is_pour(), pour, "{operation:?}");
+            assert_eq!(operation.is_repour(), repour, "{operation:?}");
+            assert_eq!(operation.writes_beads(), writes, "{operation:?}");
+        }
+    }
 }
