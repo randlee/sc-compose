@@ -66,12 +66,11 @@ pub(crate) fn run_render(
 
     reject_pass_scoped_inputs(groups)?;
 
+    let request = crate::config::confined_request(build_render_request(args)?, roots);
     if args.brace_count.is_some() || args.variable_delimiters.is_some() {
-        let request = crate::config::confined_request(build_render_request(args)?, roots);
         return compose_render::execute_custom_delimiter_render(json, &request, args, observer);
     }
 
-    let request = crate::config::confined_request(build_render_request(args)?, roots);
     compose_render::execute_render(json, &request, &args.render, observer)
 }
 
