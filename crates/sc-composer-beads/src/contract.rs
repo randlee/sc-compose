@@ -662,18 +662,15 @@ impl TryFrom<String> for BeadEndpoint {
 
 impl From<BeadEndpoint> for String {
     fn from(endpoint: BeadEndpoint) -> Self {
-        match endpoint {
-            BeadEndpoint::Bead(id) => encode_endpoint("bead:", id.as_str()),
-            BeadEndpoint::Step(id) => encode_endpoint("step:", id.as_str()),
-        }
+        endpoint.to_string()
     }
 }
 
 impl std::fmt::Display for BeadEndpoint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Bead(id) => write_endpoint(f, "bead:", id.as_ref()),
-            Self::Step(id) => write_endpoint(f, "step:", id.as_ref()),
+            Self::Bead(id) => write!(f, "bead:{id}"),
+            Self::Step(id) => write!(f, "step:{id}"),
         }
     }
 }
@@ -759,30 +756,13 @@ impl TryFrom<String> for GraphEndpoint {
     }
 }
 
-impl GraphEndpoint {
-    pub(crate) fn encoded(&self) -> String {
-        match self {
-            Self::Bead(id) => encode_endpoint("", id.as_str()),
-            Self::Step(id) => encode_endpoint("step:", id.as_str()),
-            Self::Root => "_root".to_owned(),
-        }
-    }
-}
-
-fn encode_endpoint(prefix: &str, id: &str) -> String {
-    let mut encoded = String::new();
-    write_endpoint(&mut encoded, prefix, id).expect("writing to a String cannot fail");
-    encoded
-}
-
-fn write_endpoint(output: &mut impl std::fmt::Write, prefix: &str, id: &str) -> std::fmt::Result {
-    output.write_str(prefix)?;
-    output.write_str(id)
-}
-
 impl std::fmt::Display for GraphEndpoint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.encoded())
+        match self {
+            Self::Bead(id) => write!(f, "{id}"),
+            Self::Step(id) => write!(f, "step:{id}"),
+            Self::Root => f.write_str("_root"),
+        }
     }
 }
 

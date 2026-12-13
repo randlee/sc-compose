@@ -1613,3 +1613,51 @@ fn rendered_destination_equal_to_source_is_refused_before_writes() {
     );
     assert!(runner.calls.lock().unwrap().is_empty());
 }
+
+#[test]
+fn endpoint_display_owned_string_and_json_preserve_exact_wire_text() {
+    use sc_composer_beads::GraphEndpoint;
+    use serde_json::json;
+    for (value, text) in [
+        (
+            BeadEndpoint::Step(StepId::new("build_1").unwrap()),
+            "step:build_1",
+        ),
+        (
+            BeadEndpoint::Bead(BeadId::new("proj/42").unwrap()),
+            "bead:proj/42",
+        ),
+        (
+            BeadEndpoint::Bead(BeadId::new("step:literal").unwrap()),
+            "bead:step:literal",
+        ),
+    ] {
+        assert_eq!(value.to_string(), text);
+        assert_eq!(String::from(value.clone()), text);
+        assert_eq!(serde_json::to_value(&value).unwrap(), json!(text));
+        assert_eq!(
+            serde_json::from_value::<BeadEndpoint>(json!(text)).unwrap(),
+            value
+        );
+    }
+    for (value, text) in [
+        (GraphEndpoint::Root, "_root"),
+        (
+            GraphEndpoint::Step(StepId::new("build_1").unwrap()),
+            "step:build_1",
+        ),
+        (
+            GraphEndpoint::Bead(BeadId::new("proj/42").unwrap()),
+            "proj/42",
+        ),
+        (GraphEndpoint::Bead(BeadId::new("_root").unwrap()), "_root"),
+        (
+            GraphEndpoint::Bead(BeadId::new("step:literal").unwrap()),
+            "step:literal",
+        ),
+    ] {
+        assert_eq!(value.to_string(), text);
+        assert_eq!(String::from(value.clone()), text);
+        assert_eq!(serde_json::to_value(&value).unwrap(), json!(text));
+    }
+}
