@@ -3,6 +3,7 @@ use std::ffi::CString;
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
+#[cfg(test)]
 use pyo3::types::PyType;
 use sc_composer::{
     ComposeError, ConfigError, DiagnosticCode, ExtractError, OutputCheckError, RecoveryHintKind,
@@ -63,10 +64,6 @@ fn exception_module(py: Python<'_>) -> PyResult<&Py<PyModule>> {
             c"<sc-compose-exceptions>",
             c"sc_compose._native_exception_helpers",
         )?;
-        // Cache nothing unless every registered exception is a class.
-        for kind in ExceptionType::ALL {
-            helpers.getattr(kind.name())?.cast_into::<PyType>()?;
-        }
         Ok(helpers.unbind())
     })
 }
@@ -242,33 +239,10 @@ impl ExceptionType {
                     ))
                 })
                 .map_or_else(
-                    |construction_error| fallback_exception(py, message, code, &construction_error),
+                    |error| error,
                     |instance| PyErr::from_value(instance.into_any()),
                 )
         })
-    }
-}
-
-/// The adapter's one fallback when a typed class cannot be loaded or
-/// constructed: a plain `Exception` that still carries the stable `code` and
-/// `message` as attributes and in its text, with the construction failure.
-fn fallback_exception(
-    py: Python<'_>,
-    message: &str,
-    code: Option<&str>,
-    construction_error: &PyErr,
-) -> PyErr {
-    let label = code.map_or_else(String::new, |code| format!(" [{code}]"));
-    let error = PyException::new_err(format!(
-        "{message}{label} (typed exception construction failed: {construction_error})"
-    ));
-    let value = error.value(py);
-    match value
-        .setattr("message", message)
-        .and_then(|()| value.setattr("code", code))
-    {
-        Ok(()) => error,
-        Err(attribute_error) => attribute_error,
     }
 }
 
@@ -316,49 +290,6 @@ mod tests {
 
     fn unique_missing_template() -> PathBuf {
         std::env::temp_dir().join(format!("sc-compose-missing-{}.md.j2", std::process::id()))
-    }
-
-    /// A class that cannot be loaded is simulated with a controlled
-    /// construction error; the fallback keeps code and message.
-    #[test]
-    fn fallback_exception_keeps_code_and_message() {
-        Python::initialize();
-        Python::attach(|py| {
-            let cause = pyo3::exceptions::PyImportError::new_err("helper import failed");
-            let error = fallback_exception(py, "bad input", Some("ERR_VAL_EMPTY"), &cause);
-            let value = error.value(py);
-            assert_eq!(value.get_type().name().unwrap(), "Exception");
-            assert_eq!(
-                value
-                    .getattr("message")
-                    .unwrap()
-                    .extract::<String>()
-                    .unwrap(),
-                "bad input"
-            );
-            assert_eq!(
-                value
-                    .getattr("code")
-                    .unwrap()
-                    .extract::<Option<String>>()
-                    .unwrap(),
-                Some("ERR_VAL_EMPTY".to_owned())
-            );
-            let text = value.str().unwrap().to_string();
-            assert!(text.starts_with("bad input [ERR_VAL_EMPTY]"), "{text}");
-            assert!(text.contains("helper import failed"), "{text}");
-
-            let error = fallback_exception(py, "no code", None, &cause);
-            let value = error.value(py);
-            assert!(value.getattr("code").unwrap().is_none());
-            assert!(
-                value
-                    .str()
-                    .unwrap()
-                    .to_string()
-                    .starts_with("no code (typed")
-            );
-        });
     }
 
     /// The table loads all six classes from `exceptions.py` at once; every

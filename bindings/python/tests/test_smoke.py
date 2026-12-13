@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import subprocess
+import sys
 import textwrap
 from pathlib import Path
 
@@ -19,6 +21,27 @@ FIXTURE_ROOT = (
 TEAM_LEAD_SENDER = (FIXTURE_ROOT / "team-lead-sender.txt").read_text(
     encoding="utf-8"
 ).strip()
+
+
+def test_exception_construction_failure_preserves_original_error() -> None:
+    script = """
+import sys
+import sc_compose
+helpers = sys.modules['sc_compose._native_exception_helpers']
+def fail(*args):
+    raise RuntimeError('controlled construction failure')
+helpers.ScValidationError = fail
+try:
+    sc_compose.PassConfig(1, required_variables=[42])
+except RuntimeError as error:
+    assert str(error) == 'controlled construction failure'
+else:
+    raise AssertionError('construction failure was not returned')
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, timeout=60, check=False
+    )
+    assert result.returncode == 0, f"stdout={result.stdout!r}; stderr={result.stderr!r}"
 
 
 def write(path: Path, contents: str) -> None:
