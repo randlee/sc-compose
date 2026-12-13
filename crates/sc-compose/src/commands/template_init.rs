@@ -10,7 +10,7 @@ use sc_composer::{
 
 use crate::cli::{FrontmatterInitArgs, PassGroups, TemplateInitArgs};
 use crate::path_utils::to_forward_slash;
-use crate::render_request::{invalid_var_name_error, normalize_pass_number};
+use crate::render_request::{normalize_pass_number, parse_var_name};
 use crate::{CommandError, print_json};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -101,9 +101,7 @@ pub(crate) fn run_template_init(
                 .vars
                 .iter()
                 .map(|(name, value)| {
-                    VariableName::new(name.clone())
-                        .map(|validated| (validated, value.clone()))
-                        .map_err(|error| invalid_var_name_error(name, &error))
+                    parse_var_name(name).map(|validated| (validated, value.clone()))
                 })
                 .collect::<Result<Vec<_>, CommandError>>()?;
             Ok(InitPass {

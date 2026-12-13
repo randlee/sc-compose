@@ -26,6 +26,44 @@ fn template_init_rejects_empty_value() {
     assert_eq!(json["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
 }
 
+#[test]
+fn render_and_template_init_share_invalid_variable_diagnostic() {
+    let root = temp_root("invalid-var-name-parity");
+    let file = root.join("template.md.j2");
+    write_file(&file, "hello world\n");
+    let render = isolated_sc_compose()
+        .args(["render", "--root"])
+        .arg(&root)
+        .args([
+            "--file",
+            "template.md.j2",
+            "--var",
+            "bad/name=world",
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    let init = isolated_sc_compose()
+        .arg("template-init")
+        .arg(&file)
+        .args([
+            "--pass",
+            "1",
+            "--var",
+            "bad/name=world",
+            "--dry-run",
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(render.status.code(), Some(3), "{render:?}");
+    assert_eq!(init.status.code(), Some(3), "{init:?}");
+    let render: Value = serde_json::from_slice(&render.stdout).unwrap();
+    let init: Value = serde_json::from_slice(&init.stdout).unwrap();
+    assert_eq!(render["diagnostics"], init["diagnostics"]);
+    assert_eq!(render["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+}
+
 fn sprint_report_html_sample_vars() -> PathBuf {
     repo_root()
         .join("examples")

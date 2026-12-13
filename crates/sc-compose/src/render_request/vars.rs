@@ -117,17 +117,17 @@ fn load_var_source(path: &str) -> Result<BTreeMap<VariableName, InputValue>, Com
     }
 }
 
-pub(crate) fn invalid_var_name_error(
-    key: &str,
-    error: &sc_composer::InvalidVariableNameError,
-) -> CommandError {
-    CommandError::usage_with_code_and_hints(
-        anyhow!("invalid `--var` name `{key}`: {error}"),
-        DiagnosticCode::ErrConfigParse,
-        vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-            key: "use variable names containing only ASCII letters, digits, ., _, or -".to_owned(),
-        })],
-    )
+pub(crate) fn parse_var_name(key: &str) -> Result<VariableName, CommandError> {
+    VariableName::new(key.to_owned()).map_err(|error| {
+        CommandError::usage_with_code_and_hints(
+            anyhow!("invalid `--var` name `{key}`: {error}"),
+            DiagnosticCode::ErrConfigParse,
+            vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+                key: "use variable names containing only ASCII letters, digits, ., _, or -"
+                    .to_owned(),
+            })],
+        )
+    })
 }
 
 fn load_cli_vars(
@@ -136,7 +136,7 @@ fn load_cli_vars(
 ) -> Result<(), CommandError> {
     for (key, value) in entries {
         vars.insert(
-            VariableName::new(key.clone()).map_err(|error| invalid_var_name_error(key, &error))?,
+            parse_var_name(key)?,
             serde_json::Value::String(value.clone()),
         );
     }
