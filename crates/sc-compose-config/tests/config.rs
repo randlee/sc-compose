@@ -807,6 +807,35 @@ fn fuzz_bp_1214_003_bad_later_entry_keeps_earlier_root_and_neighbor() {
 }
 
 #[test]
+fn invalid_environment_root_keeps_file_root_and_reports_skipped_entry() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home/r1", "project/.sc", "bin"]);
+    write(
+        root,
+        "home/.sc/sc-compose.toml",
+        "[allowed_roots]\na = '~/r1'\n",
+    );
+    let mut environment = env(root);
+    environment
+        .vars
+        .push(("SC_COMPOSE__ALLOWED_ROOTS__A".into(), "relative".into()));
+    let settings = load(&root.join("project"), &environment);
+    let retained = get(&settings.roots, "a");
+    assert_eq!(retained.path, root.join("home/r1").canonicalize().unwrap());
+    assert!(retained.source.contains("sc-compose.toml"));
+    assert!(settings.roots.skipped.iter().any(|entry| entry.name == "a"
+        && entry.source.contains("SC_COMPOSE__ALLOWED_ROOTS__A")));
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("allowed_roots.a")
+                && warning.contains("SC_COMPOSE__ALLOWED_ROOTS__A"))
+    );
+}
+
+#[test]
 fn bad_entry_after_explicit_disable_does_not_restore_older_root() {
     let temp = TempDir::new().unwrap();
     let root = temp.path();
