@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Layered TOML configuration for named `allowed_roots` extends the paths the
+  CLI and Python adapter may read. Configuration also supports template, data,
+  log and Beads executable overrides; existing environment and request
+  overrides retain precedence. See ADR-0027.
+- `BeadComposeRequest` accepts `allowed_roots` for confined reads.
+
+### Changed
+
+- The minimum supported Rust version is 1.98.1.
+- The Rust `sc-composer-beads` API's `render` module is now private. The
+  convenience functions `execute_bead_request_with_diagnostics`,
+  `execute_graph_revision`, and `execute_graph_revision_with_runner` were
+  removed; use their `*_with_options` variants instead.
+
 ## [1.9.0] - 2026-11-16
 
 ### Added
