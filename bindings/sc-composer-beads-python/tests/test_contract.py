@@ -36,6 +36,22 @@ def _init_bd(executable: Path, directory: Path) -> None:
         )
 
 
+def _isolate_bd_environment(directory: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep Beads state and configuration inside this test's temporary directory."""
+    home = directory / ".home"
+    (home / ".config").mkdir(parents=True, exist_ok=True)
+    for name in tuple(os.environ):
+        if name.startswith(("BEADS_", "BD_DOLT_")):
+            monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
+    monkeypatch.setenv("BEADS_DIR", str(directory / ".beads"))
+    monkeypatch.setenv("BEADS_NO_DAEMON", "1")
+    monkeypatch.setenv("BD_DOLT_AUTO_PUSH", "false")
+    monkeypatch.setenv("BD_DOLT_LOCAL_ONLY", "true")
+
+
 def test_bd_init_timeout_reports_captured_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def stalled_init(command, **options):
         assert options["timeout"] == BD_INIT_HANG_GUARD_SECONDS
@@ -697,7 +713,13 @@ def test_compose_variables_reject_non_finite_floats(tmp_path: Path, value: float
 def test_installed_wheel_runs_the_pinned_beads_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Exercise the installed wheel with the same canonical fixture as R.1/R.2."""
     executable = Path(os.environ["BD_EXECUTABLE"])
-    monkeypatch.setenv("BEADS_NO_DAEMON", "1")
+    monkeypatch.setenv("BEADS_DIR", str(tmp_path.parent / "shared-beads"))
+    monkeypatch.setenv("BD_DOLT_DATABASE", "shared-store")
+    _isolate_bd_environment(tmp_path, monkeypatch)
+
+    assert os.environ["BEADS_DIR"] == str(tmp_path / ".beads")
+    assert "BD_DOLT_DATABASE" not in os.environ
+    assert os.environ["HOME"] == str(tmp_path / ".home")
     _init_bd(executable, tmp_path)
 
     receipt = beads.preview_pour(_request(tmp_path, executable, operation="preview_pour"))
