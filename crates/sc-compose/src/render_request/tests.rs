@@ -2,7 +2,8 @@ use super::blocks::{read_block_pair_with_extra_stdin_reads, read_optional_block_
 use super::mode::{build_mode, build_root};
 use super::request::{build_named_request, build_request};
 use super::vars::{
-    build_pass_configs, load_cli_and_file_vars, load_prefixed_env_vars_from, merge_pass_defaults,
+    build_pass_configs, compose_policy, load_cli_and_file_vars, load_prefixed_env_vars_from,
+    merge_pass_defaults,
 };
 use std::collections::BTreeMap;
 use std::fs;
@@ -46,6 +47,21 @@ fn input_args() -> InputArgs {
         env_prefix: None,
         strict: false,
         unknown_var_mode: UnknownVarMode::Ignore,
+    }
+}
+
+#[test]
+fn unknown_variable_mode_sets_both_policy_fields() {
+    for (mode, expected) in [
+        (UnknownVarMode::Error, UnknownVariablePolicy::Error),
+        (UnknownVarMode::Warn, UnknownVariablePolicy::Warn),
+        (UnknownVarMode::Ignore, UnknownVariablePolicy::Ignore),
+    ] {
+        let mut input = input_args();
+        input.unknown_var_mode = mode;
+        let policy = compose_policy(&input);
+        assert_eq!(policy.unknown_variable_policy, expected);
+        assert_eq!(policy.unbound_variable_policy, Some(expected));
     }
 }
 
