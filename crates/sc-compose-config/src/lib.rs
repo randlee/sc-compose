@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use sc_config::{Resolved, ResolvedRow};
+use sc_config::ResolvedRow;
 use serde_json::json;
 
 mod defaults;
@@ -178,17 +178,15 @@ fn setting(
 }
 
 fn collect_roots(
-    resolved: Option<Resolved>,
+    rows: Vec<ResolvedRow>,
     env: &Environment,
     templates: &Path,
     data: &Path,
     warnings: &mut Vec<String>,
 ) -> EffectiveRoots {
     let mut roots = EffectiveRoots::default();
-    let Some(resolved) = resolved else {
-        return roots;
-    };
-    for row in resolved.rows() {
+    let mut decided = std::collections::BTreeSet::new();
+    for row in rows {
         let Some(key) = row.path.first().map(String::as_str) else {
             continue;
         };
@@ -212,7 +210,11 @@ fn collect_roots(
         }
         let name = row.path[1].clone();
         let source = row.source.to_string();
+        if decided.contains(&name) {
+            continue;
+        }
         if row.value == false {
+            decided.insert(name);
             continue;
         }
         let default_path = if matches!(row.source.kind, sc_config::SourceKind::Default) {
@@ -234,7 +236,10 @@ fn collect_roots(
             |path| paths::directory(&path),
         );
         match result {
-            Ok(path) => roots.roots.push(AllowedRoot { name, path, source }),
+            Ok(path) => {
+                decided.insert(name.clone());
+                roots.roots.push(AllowedRoot { name, path, source });
+            }
             Err(reason) => {
                 warnings.push(format!("{source} allowed_roots.{name}: {reason}"));
                 roots.skipped.push(Skipped {
@@ -253,7 +258,7 @@ fn collect_roots(
 pub fn load(start: &Path, env: &Environment) -> Settings {
     let shared = layers::Warnings::default();
     let mut warnings = Vec::new();
-    let resolved = match layers::resolve(
+    let rows = match layers::resolve(
         start,
         env,
         json!({"allowed_roots": {
@@ -262,13 +267,12 @@ pub fn load(start: &Path, env: &Environment) -> Settings {
         }}),
         &shared,
     ) {
-        Ok(resolved) => Some(resolved),
+        Ok(rows) => rows,
         Err(error) => {
             warnings.push(error.to_string());
-            None
+            Vec::new()
         }
     };
-    let rows = resolved.as_ref().map_or_else(Vec::new, Resolved::rows);
     let [templates, data, log, bd_executable] = [
         ("templates_dir", Some(defaults::TEMPLATE_DIR_ENV), false),
         ("data_dir", Some(defaults::DATA_DIR_ENV), false),
@@ -281,7 +285,7 @@ pub fn load(start: &Path, env: &Environment) -> Settings {
     let templates_dir = templates.unwrap_or_else(|| defaults::templates(env));
     let data_dir = data.unwrap_or_else(|| defaults::data(env));
     let log_root = log.unwrap_or_else(|| defaults::log(env));
-    let roots = collect_roots(resolved, env, &templates_dir, &data_dir, &mut warnings);
+    let roots = collect_roots(rows, env, &templates_dir, &data_dir, &mut warnings);
     warnings.extend(shared.borrow().iter().cloned());
     Settings {
         roots,

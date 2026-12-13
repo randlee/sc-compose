@@ -110,3 +110,16 @@ def test_64_bit_integer_boundaries_are_preserved(tmp_path):
     request = beads.BeadComposeRequest(tmp_path, "template", "output", values)
     assert request.compose_variables == values
     assert all(isinstance(value, int) for value in request.compose_variables.values())
+
+
+def test_fuzz_shape_r2_001_accepts_128_levels_and_rejects_129(tmp_path):
+    value = 1
+    for _ in range(127):
+        value = [value]
+    accepted = beads.BeadComposeRequest(tmp_path, "template", "output", {"x": value})
+    assert accepted.compose_variables == {"x": value}
+    with pytest.raises(beads.BeadComposeError) as raised:
+        beads.BeadComposeRequest(tmp_path, "template", "output", {"x": [value]})
+    assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
+    assert raised.value.stage == "request"
+    assert raised.value.message == "compose_variables exceeds maximum nesting depth of 128"

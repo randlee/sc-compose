@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use sc_config::{
-    ConfigError, EnvSource, FileSource, Layer, LayerSource, Layers, Source, ValueSource,
+    ConfigError, EnvSource, FileSource, Layer, LayerSource, Layers, Resolved, ResolvedRow, Source,
+    ValueSource,
 };
 use serde_json::Value;
 
@@ -103,13 +104,25 @@ fn resolve_files(
     layers.resolve()
 }
 
+fn remember_roots(history: &mut Vec<ResolvedRow>, resolved: &Resolved) {
+    for row in resolved
+        .rows()
+        .into_iter()
+        .filter(|row| row.path.first().is_some_and(|key| key == "allowed_roots"))
+    {
+        history.retain(|older| older.path != row.path || older.source != row.source);
+        history.push(row);
+    }
+}
+
 pub(crate) fn resolve(
     start: &std::path::Path,
     env: &Environment,
     defaults: Value,
     warnings: &Warnings,
-) -> Result<sc_config::Resolved, ConfigError> {
+) -> Result<Vec<ResolvedRow>, ConfigError> {
     let mut accepted = Vec::new();
+    let mut history = Vec::new();
     for path in files(start, env, warnings) {
         accepted.push(path);
         loop {
@@ -118,7 +131,10 @@ pub(crate) fn resolve(
                 .rows()
                 .into_iter()
                 .find(|row| row.path == ["allowed_roots"] && !row.value.is_object());
-            let Some(row) = invalid else { break };
+            let Some(row) = invalid else {
+                remember_roots(&mut history, &resolved);
+                break;
+            };
             warnings.borrow_mut().push(format!(
                 "{}: allowed_roots must be a table; layer skipped",
                 row.source
@@ -134,5 +150,15 @@ pub(crate) fn resolve(
             }
         }
     }
-    resolve_files(&accepted, env, defaults, warnings)
+    let resolved = resolve_files(&accepted, env, defaults, warnings)?;
+    remember_roots(&mut history, &resolved);
+    let mut rows: Vec<_> = resolved
+        .rows()
+        .into_iter()
+        .filter(|row| row.path.first().is_none_or(|key| key != "allowed_roots"))
+        .collect();
+    rows.extend(history.into_iter().rev());
+    // Stable sorting preserves newest-first priority for the same key.
+    rows.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(rows)
 }

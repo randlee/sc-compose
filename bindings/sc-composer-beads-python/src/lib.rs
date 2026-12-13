@@ -16,6 +16,7 @@ use sc_composer_beads::{
     execute_bead_request_with_options, execute_graph_revision_with_options,
     revision_options_for_request,
 };
+use serde::Deserialize;
 use serde_json::Value;
 
 const REQUEST_STAGE: &str = "request";
@@ -242,7 +243,12 @@ fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>, field: &str) -> PyResult
         .extract::<String>()
         .map_err(|error| request_error(py, error.to_string()))?;
     validate_json_input(py, value, field, 0)?;
-    serde_json::from_str(&serialized).map_err(|error| request_error(py, error.to_string()))
+    let mut parser = serde_json::Deserializer::from_str(&serialized);
+    // The native walk above already enforced our 128-level bound.
+    parser.disable_recursion_limit();
+    Value::deserialize(&mut parser)
+        .and_then(|value| parser.end().map(|()| value))
+        .map_err(|error| request_error(py, error.to_string()))
 }
 
 fn json_to_py<T: serde::Serialize + ?Sized>(py: Python<'_>, value: &T) -> PyResult<Py<PyAny>> {

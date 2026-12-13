@@ -666,3 +666,72 @@ fn scalar_root_map_between_valid_layers_does_not_erase_lower_roots() {
                 && warning.contains("sc-compose.toml"))
     );
 }
+
+#[test]
+fn fuzz_bp_1214_003_bad_later_entry_keeps_earlier_root_and_neighbor() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home/r1", "project/.sc", "neighbor", "bin"]);
+    write(
+        root,
+        "home/.sc/sc-compose.d/a.toml",
+        "[allowed_roots]\na = '~/r1'\n",
+    );
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "[allowed_roots]\na = ''\nneighbor = '../neighbor'\n",
+    );
+
+    let settings = load(&root.join("project"), &env(root));
+
+    assert_eq!(
+        get(&settings.roots, "a").path,
+        root.join("home/r1").canonicalize().unwrap()
+    );
+    assert!(get(&settings.roots, "a").source.contains("a.toml"));
+    assert_eq!(
+        get(&settings.roots, "neighbor").path,
+        root.join("neighbor").canonicalize().unwrap()
+    );
+    assert!(settings.roots.skipped.iter().any(|entry| entry.name == "a"
+        && entry.source.contains("project")
+        && entry.reason == "empty path"));
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("allowed_roots.a")
+                && warning.contains("project")
+                && warning.contains("empty path"))
+    );
+}
+
+#[test]
+fn bad_entry_after_explicit_disable_does_not_restore_older_root() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home/r1", "project/.sc", "bin"]);
+    write(
+        root,
+        "home/.sc/sc-compose.d/a.toml",
+        "[allowed_roots]\na = '~/r1'\n",
+    );
+    write(
+        root,
+        "home/.sc/sc-compose.toml",
+        "[allowed_roots]\na = false\n",
+    );
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "[allowed_roots]\na = ''\n",
+    );
+
+    let settings = load(&root.join("project"), &env(root));
+
+    assert!(!settings.roots.roots.iter().any(|entry| entry.name == "a"));
+    assert!(settings.roots.skipped.iter().any(|entry| entry.name == "a"
+        && entry.source.contains("project")
+        && entry.reason == "empty path"));
+}
