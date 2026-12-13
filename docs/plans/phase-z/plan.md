@@ -32,12 +32,12 @@ Resolves every conflict found in the records scan:
 | Z1.4 | sc-composer | template-init into library (`template_init.rs:173-441`) | CLI −270, lib +250 |
 | Z1.5 | sc-composer-beads | Direct-form pour resolution (`bead.rs:186-635`) into library; delete dup `\\?\` strip (`bead.rs:243-259`) | CLI −450, lib +380 |
 | Z1.6 | new crate sc-compose-packs (pending) | Template/example packs (`template_store.rs`, `commands/templates.rs`, `examples`) | CLI −700, lib +650 |
-| Z1.7 | new crate sc-compose-reports | Reports subsystem `reporting/*` + sc-lint runner + template-contracts target | CLI −3,100, lib +2,900 |
+| Z1.7 | new non-production crate sc-compose-reports (Rand 2026-12-13) | Reports subsystem `reporting/*` + sc-lint runner + template-contracts target move out of the CLI into the crate. Whether the shipped `reports`/`sc-lint` CLI commands keep calling it (crate linked into the CLI) or are removed from the shipped CLI is **pending Rand**; the move is the same either way, only the CLI's dependency edge differs | CLI −3,100; crate +2,900 outside production budget |
 | Z1.8 | sc-compose-config | Build crate fresh per ADR-0027 + boundary file + edges (not phase-y's) | +~450 |
 | Z1.9 | bindings/python, beads-python | Expose Z1.1–Z1.8 in wheels; parity test per R9 row | py +~400 |
 | Z1.10 | all tests | Per `test-pins.md`: drop 148 wording pins (~450 lines), rewrite 91 to codes/`--json` fields (~190), keep 83 (rendered output, record-stated, crash/security guards) | tests −~450 |
 
-Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after its library bead. Net production lines: CLI ~−5,900, libraries ~+5,500, wheel +400; duplicates removed: 5.
+Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after its library bead. Net production lines: CLI ~−5,900, production libraries ~+2,600, wheel +400 (sc-compose-reports +2,900 is non-production, outside the budget); duplicates removed: 5.
 
 ### Wave 1 — redundant-code cleanup (wave-6/7 aggressive findings mapped to develop)
 
@@ -72,7 +72,7 @@ Quirks Q1, Q5, Q6, Q8, Q10, Q11 (fix); Q2, Q3, Q7 (remove); Q4 remove; Q9 fix (`
 ## Defaults pending Rand's ruling (plan written to these)
 1. R1: ruled by Rand 2026-12-13 — FR-24.2/FR-24.24 parity covers rendered output and the bd command line only (applied, 6ca8409c).
 2. R4: sc-compose-config written from scratch (Rand 2026-12-13); design in comp-phase-z.2.8.
-3. Z1.6 / Z1.7: two new library crates, `sc-compose-packs` and `sc-compose-reports` (default, pending).
+3. Z1.6: new library crate `sc-compose-packs` (default, pending). Z1.7: `sc-compose-reports` is a non-production crate (Rand 2026-12-13); whether the shipped `reports`/`sc-lint` commands depend on it is pending Rand.
 4. Q4 = A: remove per-format confidence differences (default, pending).
 5. Q9 = A: `--json` errors gain optional `cause` chain and `hints[]` from the library error (default, pending).
 6. ANC-009 "cleanup in the first wave, then fixes" (default, pending lock).
