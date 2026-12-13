@@ -477,3 +477,18 @@ fn init_missing_root_json_reports_config_parse() {
     assert_envelope(&value);
     assert_first_code(&value, "ERR_CONFIG_PARSE");
 }
+
+#[test]
+fn templates_without_name_reports_json_usage_diagnostic() {
+    let output = sc_compose().args(["templates", "--json"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(3));
+    let value = parse_stdout(&output);
+    assert_envelope(&value);
+    assert_eq!(value["diagnostics"][0]["code"], "ERR_CLI_USAGE");
+    assert!(
+        value["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("missing template pack name")
+    );
+}

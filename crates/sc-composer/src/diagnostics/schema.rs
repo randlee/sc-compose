@@ -132,6 +132,8 @@ diagnostic_codes! {
     ErrRenderAppendNoFinalNewline => "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
     /// A write was refused because the target was read-only.
     ErrConfigReadonly => "ERR_CONFIG_READONLY",
+    /// An otherwise uncategorized CLI usage or startup error occurred.
+    ErrCliUsage => "ERR_CLI_USAGE",
     /// A command or helper was invoked in an incompatible mode.
     ErrConfigMode => "ERR_CONFIG_MODE",
     /// JSON escape mode was declared for a non-JSON template.
@@ -320,6 +322,7 @@ mod tests {
                 "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
             ),
             (ErrConfigReadonly, "ERR_CONFIG_READONLY"),
+            (ErrCliUsage, "ERR_CLI_USAGE"),
             (ErrConfigMode, "ERR_CONFIG_MODE"),
             (ErrJsonEscapeModeNonJson, "ERR_JSON_ESCAPE_MODE_NON_JSON"),
             (ErrJsonLegacyNonString, "ERR_JSON_LEGACY_NON_STRING"),
@@ -428,7 +431,7 @@ mod tests {
             (ErrExtractTomlAmbiguous, "ERR_EXTRACT_TOML_AMBIGUOUS"),
         ];
 
-        assert_eq!(codes.len(), 88);
+        assert_eq!(codes.len(), 89);
         assert_eq!(DiagnosticCode::ALL.len(), codes.len());
         for (code, spelling) in codes {
             match code {
@@ -471,6 +474,7 @@ mod tests {
                 | ErrRenderAppendNotObject
                 | ErrRenderAppendNoFinalNewline
                 | ErrConfigReadonly
+                | ErrCliUsage
                 | ErrConfigMode
                 | ErrJsonEscapeModeNonJson
                 | ErrJsonLegacyNonString

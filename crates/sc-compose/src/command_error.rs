@@ -19,7 +19,11 @@ impl CommandError {
         Self {
             exit_code: crate::exit_codes::USAGE_FAIL,
             diagnostic_code: None,
-            diagnostics: Vec::new(),
+            diagnostics: vec![Diagnostic::new(
+                DiagnosticSeverity::Error,
+                DiagnosticCode::ErrCliUsage,
+                format!("{error:#}"),
+            )],
             recovery_hints: Vec::new(),
             error,
         }
@@ -252,5 +256,19 @@ fn compose_error_recovery_hints(error: &ComposeError) -> Vec<RecoveryHint> {
         ComposeError::Validation(error) => error.recovery_hints().to_vec(),
         ComposeError::Config(error) => error.recovery_hints().to_vec(),
         ComposeError::Resolve(_) | ComposeError::Include(_) | ComposeError::Render(_) => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn usage_diagnostic_keeps_error_chain_without_changing_text_display() {
+        let error = CommandError::usage(anyhow!("root cause").context("operation failed"));
+        assert_eq!(error.to_string(), "operation failed: root cause");
+        assert_eq!(error.diagnostics.len(), 1);
+        assert_eq!(error.diagnostics[0].code, DiagnosticCode::ErrCliUsage);
+        assert_eq!(error.diagnostics[0].message, "operation failed: root cause");
     }
 }
