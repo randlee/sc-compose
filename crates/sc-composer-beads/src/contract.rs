@@ -159,11 +159,8 @@ impl<'de> Deserialize<'de> for PourAuthorization {
     where
         D: Deserializer<'de>,
     {
-        let value = Value::deserialize(deserializer)?;
-        value
-            .as_str()
-            .and_then(|value| Self::try_from(value).ok())
-            .ok_or_else(|| D::Error::custom(BeadComposeError::PourAuthorizationInvalid))
+        let value = String::deserialize(deserializer)?;
+        Self::try_from(value.as_str()).map_err(D::Error::custom)
     }
 }
 
