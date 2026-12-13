@@ -54,18 +54,7 @@ pub(crate) fn run_frontmatter_init(
     let result = sc_composer::frontmatter_init(&args.file, args.force, args.dry_run)
         .map_err(CommandError::compose)?;
     if json && args.dry_run {
-        print_json(
-            serde_json::json!({
-                "action": "frontmatter-init",
-                "would_affect": [to_forward_slash(&result.target_path)],
-                "changed": result.changed,
-                "would_change": result.would_change,
-                "skipped": !result.would_change,
-                "vars": result.discovered_variables,
-            }),
-            Vec::new(),
-        )
-        .map_err(CommandError::usage)?;
+        print_json_init_dry_run("frontmatter-init", &result).map_err(CommandError::usage)?;
     } else if json {
         print_json_frontmatter_init(&result).map_err(CommandError::usage)?;
     } else if args.dry_run {
@@ -120,18 +109,7 @@ pub(crate) fn run_template_init(
 
     let result = template_init_file(&args.file, &init_passes, args.force, args.dry_run)?;
     if json && args.dry_run {
-        print_json(
-            serde_json::json!({
-                "action": "template-init",
-                "would_affect": [to_forward_slash(&result.target_path)],
-                "changed": result.changed,
-                "would_change": result.would_change,
-                "skipped": !result.would_change,
-                "vars": result.discovered_variables,
-            }),
-            Vec::new(),
-        )
-        .map_err(CommandError::usage)?;
+        print_json_init_dry_run("template-init", &result).map_err(CommandError::usage)?;
     } else if json {
         print_json(
             serde_json::json!({
@@ -148,6 +126,20 @@ pub(crate) fn run_template_init(
     }
 
     Ok(crate::exit_codes::SUCCESS)
+}
+
+fn print_json_init_dry_run(action: &str, result: &FrontmatterInitResult) -> anyhow::Result<()> {
+    print_json(
+        serde_json::json!({
+            "action": action,
+            "would_affect": [to_forward_slash(&result.target_path)],
+            "changed": result.changed,
+            "would_change": result.would_change,
+            "skipped": !result.would_change,
+            "vars": result.discovered_variables,
+        }),
+        Vec::new(),
+    )
 }
 
 fn print_json_frontmatter_init(result: &sc_composer::FrontmatterInitResult) -> anyhow::Result<()> {
@@ -204,13 +196,6 @@ fn template_init_file(
             DiagnosticCode::ErrConfigReadonly,
         ));
     }
-    if passes.is_empty() {
-        return Err(CommandError::usage_with_code(
-            anyhow!("template-init requires at least one --pass N group"),
-            DiagnosticCode::ErrConfigParse,
-        ));
-    }
-
     let replacements = plan_replacements(passes);
     let rewritten_body =
         apply_replacements(&contents, &replacements, is_json_template_path(&canonical))?;

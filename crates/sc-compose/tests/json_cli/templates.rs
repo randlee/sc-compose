@@ -492,3 +492,44 @@ fn templates_without_name_reports_json_usage_diagnostic() {
             .contains("missing template pack name")
     );
 }
+
+#[test]
+fn template_init_dry_run_reports_payload_and_requires_a_pass() {
+    let root = temp_root("template-init-dry-run-parity");
+    let path = root.join("template.md");
+    write_file(&path, "deploy test");
+    let output = sc_compose()
+        .arg("template-init")
+        .arg(&path)
+        .args(["--json", "--dry-run", "--pass", "1", "--var", "task=test"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let value = parse_stdout(&output);
+    assert_envelope(&value);
+    assert_eq!(value["payload"]["action"], "template-init");
+    assert_eq!(
+        value["payload"]["would_affect"][0],
+        normalize_path_str(fs::canonicalize(&path).unwrap())
+    );
+    assert_eq!(value["payload"]["changed"], false);
+    assert_eq!(value["payload"]["would_change"], true);
+    assert_eq!(value["payload"]["skipped"], false);
+    assert_eq!(value["payload"]["vars"][0], "task");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "deploy test");
+    let missing = sc_compose()
+        .arg("template-init")
+        .arg(&path)
+        .args(["--json", "--dry-run"])
+        .output()
+        .unwrap();
+    assert_eq!(missing.status.code(), Some(3), "{missing:?}");
+    let value = parse_stdout(&missing);
+    assert_eq!(value["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    assert!(
+        value["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("at least one --pass")
+    );
+}
