@@ -114,7 +114,11 @@ fn escape_message(message: &str, code: DiagnosticCode, roots: &str) -> String {
     reason = "These helpers accept owned error values from map_err and enum matching."
 )]
 pub(crate) fn validation_error_to_pyerr(error: ValidationError) -> PyErr {
-    ExceptionType::Validation.error(error.message(), Some(error.code().as_str()))
+    ExceptionType::Validation.with_details(
+        error.message(),
+        Some(error.code().as_str()),
+        recovery_details(error.recovery_hints()),
+    )
 }
 
 /// Raise a checked-render rejection with the CLI's diagnostic code
@@ -148,7 +152,11 @@ pub(crate) fn render_error_to_pyerr(error: RenderError) -> PyErr {
     reason = "These helpers accept owned error values from map_err and enum matching."
 )]
 pub(crate) fn config_error_to_pyerr(error: ConfigError) -> PyErr {
-    ExceptionType::Config.error(error.message(), Some(error.code().as_str()))
+    ExceptionType::Config.with_details(
+        error.message(),
+        Some(error.code().as_str()),
+        recovery_details(error.recovery_hints()),
+    )
 }
 
 #[allow(
@@ -280,6 +288,13 @@ fn extraction_diagnostic_kind(kind: sc_composer::ExtractionDiagnosticKind) -> St
         sc_composer::ExtractionDiagnosticKind::Malformed => "malformed",
     }
     .to_owned()
+}
+
+fn recovery_details(hints: &[sc_composer::RecoveryHint]) -> ExceptionDetails {
+    ExceptionDetails {
+        recovery_hints: hints.iter().map(recovery_hint_description).collect(),
+        ..ExceptionDetails::default()
+    }
 }
 
 fn recovery_hint_description(hint: &sc_composer::RecoveryHint) -> String {

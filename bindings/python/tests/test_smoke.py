@@ -1154,6 +1154,20 @@ def test_headerless_templates_keep_phase_c_behavior() -> None:
     assert parsed.passes == []
 
 
+def test_frontmatter_errors_expose_library_recovery_hints() -> None:
+    with pytest.raises(sc_compose.ScConfigError) as config:
+        sc_compose.parse_template_document("---\nrequired_variables: [\n---\nbody\n")
+    assert config.value.code == "ERR_CONFIG_PARSE"
+    assert config.value.recovery_hints == ["review configuration: frontmatter"]
+
+    with pytest.raises(sc_compose.ScValidationError) as validation:
+        sc_compose.parse_template_document(
+            "---\nrequired_variables:\n  - name\n  - name\n---\nbody\n"
+        )
+    assert validation.value.code == "ERR_VAL_DUPLICATE"
+    assert validation.value.recovery_hints == ["review configuration: required_variables"]
+
+
 @pytest.mark.parametrize(
     ("factory", "exc_type", "expected_code"),
     [
