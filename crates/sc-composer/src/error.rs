@@ -2,8 +2,6 @@
 
 use crate::diagnostics::DiagnosticCode;
 
-use std::fmt;
-
 mod common;
 mod config;
 mod display;
@@ -20,21 +18,24 @@ pub use render::RenderError;
 pub use resolve::ResolveError;
 pub use validation::ValidationError;
 
-use std::error::Error as StdError;
-
 /// Top-level failure returned from compose, validate, and helper entry points.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ComposeError {
     /// Profile or file resolution failed.
-    Resolve(ResolveError),
+    #[error(transparent)]
+    Resolve(#[from] ResolveError),
     /// Include expansion failed.
-    Include(IncludeError),
+    #[error(transparent)]
+    Include(#[from] IncludeError),
     /// Validation failed.
+    #[error(transparent)]
     Validation(Box<ValidationError>),
     /// Rendering failed.
-    Render(RenderError),
+    #[error(transparent)]
+    Render(#[from] RenderError),
     /// Configuration or parsing failed.
-    Config(ConfigError),
+    #[error(transparent)]
+    Config(#[from] ConfigError),
 }
 
 impl ComposeError {
@@ -51,57 +52,9 @@ impl ComposeError {
     }
 }
 
-impl fmt::Display for ComposeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Resolve(error) => fmt::Display::fmt(error, f),
-            Self::Include(error) => fmt::Display::fmt(error, f),
-            Self::Validation(error) => fmt::Display::fmt(error, f),
-            Self::Render(error) => fmt::Display::fmt(error, f),
-            Self::Config(error) => fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-impl StdError for ComposeError {
-    fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        match self {
-            Self::Resolve(error) => error.source(),
-            Self::Include(error) => error.source(),
-            Self::Validation(error) => error.source(),
-            Self::Render(error) => error.source(),
-            Self::Config(error) => error.source(),
-        }
-    }
-}
-
-impl From<ResolveError> for ComposeError {
-    fn from(value: ResolveError) -> Self {
-        Self::Resolve(value)
-    }
-}
-
-impl From<IncludeError> for ComposeError {
-    fn from(value: IncludeError) -> Self {
-        Self::Include(value)
-    }
-}
-
 impl From<ValidationError> for ComposeError {
     fn from(value: ValidationError) -> Self {
         Self::Validation(Box::new(value))
-    }
-}
-
-impl From<RenderError> for ComposeError {
-    fn from(value: RenderError) -> Self {
-        Self::Render(value)
-    }
-}
-
-impl From<ConfigError> for ComposeError {
-    fn from(value: ConfigError) -> Self {
-        Self::Config(value)
     }
 }
 
@@ -341,6 +294,46 @@ mod source_contract_tests {
             assert_eq!(source.to_string(), "cause");
             assert!(source.source().is_none());
             assert_eq!(error.to_string().matches("caused by:").count(), 1);
+        }
+    }
+}
+
+#[cfg(test)]
+mod compose_source_contract_tests {
+    use super::{ComposeError, ConfigError, IncludeError, ResolveError};
+    use crate::DiagnosticCode;
+    use std::error::Error as _;
+    use std::io::{Error, ErrorKind};
+
+    #[test]
+    fn compose_error_transparently_preserves_original_typed_source() {
+        let errors = [
+            ComposeError::from(
+                ConfigError::new(DiagnosticCode::ErrConfigRead, "config")
+                    .with_source(Error::new(ErrorKind::PermissionDenied, "cause")),
+            ),
+            ComposeError::from(
+                IncludeError::new(
+                    DiagnosticCode::ErrIncludePermissionDenied,
+                    "include",
+                    vec![],
+                )
+                .with_source(Error::new(ErrorKind::PermissionDenied, "cause")),
+            ),
+            ComposeError::from(
+                ResolveError::new(DiagnosticCode::ErrResolveNotFound, "resolve", vec![])
+                    .with_source(Error::new(ErrorKind::PermissionDenied, "cause")),
+            ),
+        ];
+        for error in errors {
+            let source = error.source().unwrap();
+            assert_eq!(
+                source.downcast_ref::<Error>().unwrap().kind(),
+                ErrorKind::PermissionDenied
+            );
+            assert!(source.source().is_none());
+            assert_eq!(error.to_string().matches("caused by:").count(), 1);
+            assert_eq!(source.to_string(), "cause");
         }
     }
 }
