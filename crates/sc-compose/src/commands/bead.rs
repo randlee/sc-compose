@@ -163,7 +163,7 @@ fn request_from_args(
     settings: &sc_compose_config::Settings,
 ) -> Result<(BeadComposeRequest, Option<DirectStaging>), Result<i32, CommandError>> {
     let mut staging = None;
-    let mut request = if let Some(request_path) = &args.request {
+    let request = if let Some(request_path) = &args.request {
         let input = match fs::read_to_string(request_path) {
             Ok(input) => input,
             Err(error) => {
@@ -176,8 +176,7 @@ fn request_from_args(
         };
         match parse_request_for_operation(&input, operation) {
             Ok(RequestParseOutcome::Ready(request)) => request,
-            Ok(RequestParseOutcome::Refused(mut receipt)) => {
-                receipt.receipt.operation = operation;
+            Ok(RequestParseOutcome::Refused(receipt)) => {
                 return Err(print_refused_receipt(&receipt, json, &[]));
             }
             // An identifier error that survives parsing is outside the attach
@@ -202,7 +201,6 @@ fn request_from_args(
             Err(error) => return Err(print_direct_error(&error, operation, json)),
         }
     };
-    request.operation = operation;
     Ok((request, staging))
 }
 

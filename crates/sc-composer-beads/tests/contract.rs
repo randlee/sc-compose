@@ -1724,3 +1724,25 @@ fn endpoint_display_owned_string_and_json_preserve_exact_wire_text() {
         assert_eq!(serde_json::to_value(&value).unwrap(), json!(text));
     }
 }
+
+#[test]
+fn caller_operation_governs_ready_and_refused_requests() {
+    use sc_composer_beads::{RequestParseOutcome, parse_request_for_operation};
+    let mut input: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/beads/request.json")).unwrap();
+    let RequestParseOutcome::Ready(request) =
+        parse_request_for_operation(&input.to_string(), BeadOperation::Render).unwrap()
+    else {
+        panic!("expected ready request")
+    };
+    assert_eq!(request.operation, BeadOperation::Render);
+    input["parent"] = serde_json::json!("bad id");
+    input["ref"] = serde_json::json!("valid");
+    let RequestParseOutcome::Refused(receipt) =
+        parse_request_for_operation(&input.to_string(), BeadOperation::PreviewAttach).unwrap()
+    else {
+        panic!("expected refused attach")
+    };
+    assert_eq!(receipt.receipt.operation, BeadOperation::PreviewAttach);
+    assert_eq!(receipt.error.code, "BEADS_GRAPH_ID_INVALID");
+}

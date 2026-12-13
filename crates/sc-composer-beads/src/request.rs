@@ -127,7 +127,7 @@ pub(crate) fn parse_request_as(
         PourAuthorization::try_from(token)?;
     }
     // Request shape and authorization take precedence over identifier grammar.
-    let shape = request_shape_as(input, operation)?;
+    let shape = request_shape(input, operation)?;
     let attach_family = shape.operation.is_attach();
     let identifiers = (|| {
         if let Some(parent) = preflight.parent.as_str() {
@@ -147,22 +147,7 @@ pub(crate) fn parse_request_as(
         }
         return Err(error);
     }
-    let mut request = deserialize_request(input, operation)?;
-    if let Some(operation) = operation {
-        request.operation = operation;
-    }
-    Ok(request)
-}
-
-fn request_shape_as(
-    input: &str,
-    operation: Option<BeadOperation>,
-) -> Result<BeadComposeRequest, BeadComposeError> {
-    let mut shape = request_shape(input, operation)?;
-    if let Some(operation) = operation {
-        shape.operation = operation;
-    }
-    Ok(shape)
+    deserialize_request(input, operation)
 }
 
 fn request_shape(
@@ -206,7 +191,7 @@ pub(crate) fn parse_request_with_outcome(
             let Some(diagnostic) = BeadDiagnostic::graph_id_invalid(&error) else {
                 return Err(error);
             };
-            let shape = request_shape_as(input, operation)?;
+            let shape = request_shape(input, operation)?;
             if !shape.operation.is_attach() {
                 return Err(error);
             }
