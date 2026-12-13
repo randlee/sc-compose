@@ -89,6 +89,8 @@ defaults:
     <dt>Techniques that helped</dt><dd>{{ pm.helped | e }}</dd>
     <dt>Real issues</dt><dd>{{ pm.real_issues | e }}</dd>
     <dt>Recommendations for next time</dt><dd>{{ pm.recommendations | e }}</dd>
+    <dt>Churn analysis</dt><dd>{{ pm.churn | e }}</dd>
+    <dt>Proposed context.md changes</dt><dd>{{ pm.context_changes | e }}</dd>
     <dt>Process-improvement beads</dt><dd>{% for group in pm.beads %}{{ group.ids | join(", ") | e }} ({{ group.repo | e }}){% if not loop.last %}; {% endif %}{% endfor %}</dd>
   </dl>
 {% endfor %}

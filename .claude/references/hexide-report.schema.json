@@ -84,9 +84,11 @@
     "summary": {"type": "string", "minLength": 1, "description": "Architect: critical evaluation of how hexide performed this wave or phase"},
     "retrospective": {
       "type": "object",
-      "required": ["went_sideways", "helped", "real_issues", "recommendations", "beads"],
+      "required": ["went_sideways", "helped", "real_issues", "recommendations", "churn", "context_changes", "beads"],
       "properties": {
         "went_sideways": {"type": "string", "minLength": 1},
+        "churn": {"type": "string", "minLength": 1},
+        "context_changes": {"type": "string", "minLength": 1},
         "helped": {"type": "string", "minLength": 1},
         "real_issues": {"type": "string", "minLength": 1},
         "recommendations": {"type": "string", "minLength": 1},
