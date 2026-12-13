@@ -19,6 +19,8 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 FIXTURE_ROOT = Path(__file__).resolve().parent / "fixtures"
 GRAPH_FIXTURE_ROOT = FIXTURE_ROOT / "graph"
 BD_INIT_HANG_GUARD_SECONDS = 5 * 60
+PINNED_BEADS_PREVIEW_TIMEOUT_SECONDS = 10 * 60
+PINNED_BEADS_PREVIEW_CHILD_ENV = "SC_COMPOSER_BEADS_PINNED_PREVIEW_CHILD"
 
 
 def _init_bd(executable: Path, directory: Path) -> None:
@@ -704,6 +706,36 @@ def test_compose_variables_reject_non_finite_floats(tmp_path: Path, value: float
 )
 def test_installed_wheel_runs_the_pinned_beads_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Exercise the installed wheel with the same canonical fixture as R.1/R.2."""
+    if os.environ.get(PINNED_BEADS_PREVIEW_CHILD_ENV) != "1":
+        child_environment = os.environ.copy()
+        child_environment[PINNED_BEADS_PREVIEW_CHILD_ENV] = "1"
+        try:
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "-q",
+                    f"{Path(__file__).resolve()}::test_installed_wheel_runs_the_pinned_beads_fixture",
+                ],
+                cwd=REPOSITORY_ROOT,
+                env=child_environment,
+                capture_output=True,
+                text=True,
+                timeout=PINNED_BEADS_PREVIEW_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            pytest.fail(
+                f"pinned Beads preview hit the {PINNED_BEADS_PREVIEW_TIMEOUT_SECONDS}s "
+                f"failure-only hang guard; stdout={exc.stdout!r}; stderr={exc.stderr!r}"
+            )
+        assert completed.returncode == 0, (
+            f"pinned Beads preview child failed with exit {completed.returncode}; "
+            f"stdout={completed.stdout!r}; stderr={completed.stderr!r}"
+        )
+        return
+
     executable = Path(os.environ["BD_EXECUTABLE"])
     monkeypatch.setenv("BEADS_DIR", str(tmp_path.parent / "shared-beads"))
     monkeypatch.setenv("BD_DOLT_DATABASE", "shared-store")
