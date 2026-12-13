@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::io::Read;
 
 use anyhow::anyhow;
 use sc_composer::{
@@ -10,6 +9,8 @@ use sc_composer::{
 use crate::CommandError;
 use crate::cli::{InputArgs, PassInputArgs, UnknownVarMode};
 use crate::var_file::{load_var_file, parse_var_file_contents};
+
+use super::blocks::read_stdin_to_string;
 
 pub(super) fn compose_policy(input: &InputArgs) -> sc_composer::ComposePolicy {
     sc_composer::ComposePolicy {
@@ -105,13 +106,7 @@ pub(super) fn merge_pass_defaults(passes: &[PassConfig]) -> BTreeMap<VariableNam
 
 fn load_var_source(path: &str) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
     if path == "-" {
-        let mut input = String::new();
-        std::io::stdin()
-            .read_to_string(&mut input)
-            .map_err(|error| {
-                CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-            })?;
-        parse_var_file_contents(&input)
+        parse_var_file_contents(&read_stdin_to_string()?)
     } else {
         load_var_file(std::path::Path::new(path))
     }
