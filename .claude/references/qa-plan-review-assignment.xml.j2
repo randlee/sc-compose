@@ -24,7 +24,7 @@ metadata:
   <steps>
     <step id="a"><![CDATA[`bd update {{ task_id | string | cdata_escape }} --claim`, then `atm task start {{ task_id | string | cdata_escape }}`. Read the architect's plan (its notes):
 ```
-bd list -l stage:plan --json
+bd list -l phase-<x> -l stage:plan --json
 ```
 ]]></step>
     <step id="b"><![CDATA[Review the plan against the issues, the records and the current code. Screen every finding with `ceremony-finding-screen`. File each finding under the phase root (`[plugin] root` in `.atm-bd/phase-<x>.toml`), no dependency edges:
