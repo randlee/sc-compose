@@ -6,6 +6,8 @@ import sys
 import pytest
 import sc_composer_beads as beads
 
+INPUT_VALIDATION_HANG_GUARD_SECONDS = 5 * 60
+
 
 def test_allowed_roots_rejects_a_string(tmp_path):
     with pytest.raises(TypeError):
@@ -29,7 +31,12 @@ except beads.BeadComposeError as error:
 else:
     raise AssertionError('cyclic mapping accepted')
 """
-    result = subprocess.run([sys.executable, "-c", script, str(tmp_path), field], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path), field],
+        capture_output=True,
+        text=True,
+        timeout=INPUT_VALIDATION_HANG_GUARD_SECONDS,
+    )
     assert result.returncode == 0, result.stderr
 
 
@@ -57,7 +64,12 @@ except beads.BeadComposeError as error:
 else:
     raise AssertionError('deep input accepted')
 """
-    result = subprocess.run([sys.executable, "-c", script, str(tmp_path), field], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path), field],
+        capture_output=True,
+        text=True,
+        timeout=INPUT_VALIDATION_HANG_GUARD_SECONDS,
+    )
     assert result.returncode == 0, result.stderr
 
 
@@ -92,7 +104,12 @@ thread.join()
 assert results == [('BEADS_REQUEST_DESERIALIZATION_FAILED', 'request',
                     sys.argv[2] + ' exceeds maximum nesting depth of 128')], results
 """
-    result = subprocess.run([sys.executable, "-c", script, str(tmp_path), field], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path), field],
+        capture_output=True,
+        text=True,
+        timeout=INPUT_VALIDATION_HANG_GUARD_SECONDS,
+    )
     assert result.returncode == 0, result.stderr
 
 
