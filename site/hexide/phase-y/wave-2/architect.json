@@ -28,7 +28,7 @@
   {
    "crate": "sc-sha-go",
    "lines": 267,
-   "limit": 256
+   "limit": 267
   },
   {
    "crate": "bindings/python",
@@ -48,7 +48,7 @@
   {
    "crate": "workspace",
    "lines": 35728,
-   "limit": 35293
+   "limit": 35304
   }
  ],
  "findings": [
@@ -1879,7 +1879,7 @@
    "over_designed": "Yes: a second resolve pass, duplicate path helpers and re-canonicalization in each adapter (comp-0l75 F1-F4, comp-4b8y F39).",
    "wrong_layer": "No new wrong-layer code from this phase; the reviewer's large move findings are pre-existing.",
    "missed_in_plan": "The design budget relied on unmeasured removal estimates (TemplateStore -40..-60) that did not land.",
-   "action": "new beads comp-03xm comp-9cdl comp-jpgf comp-4si9 comp-clea (wave 3); 1166 estimated, 435 needed; re-measure at wave-3 end, owner escalation if still over."
+   "action": "new beads comp-03xm comp-9cdl comp-jpgf comp-4si9 comp-clea (wave 3); 1166 estimated, 424 needed; re-measure at wave-3 end, owner escalation if still over."
   },
   {
    "crate": "sc-compose",
@@ -1904,17 +1904,22 @@
    "wrong_layer": "No.",
    "missed_in_plan": "Wrapper fold savings did not land.",
    "action": "new bead comp-4si9"
-  },
-  {
-   "crate": "sc-sha-go",
-   "plan_followed": "Untouched in this phase (no diff base..head).",
-   "over_designed": "No.",
-   "wrong_layer": "No.",
-   "missed_in_plan": "No; 267 vs 256 is a measurement difference.",
-   "action": "message: team-lead to re-measure with the same counter as the limit; no bead"
   }
  ],
- "limit_changes": [],
+ "limit_changes": [
+  {
+   "crate": "sc-sha-go",
+   "from": 256,
+   "to": 267,
+   "reason": "PR #1168 (Rust 1.98.1, e59f5adf) narrowed the UniFFI allow after limits were measured at ea1fc2e9; develop measures 267 (team-lead)."
+  },
+  {
+   "crate": "workspace",
+   "from": 35293,
+   "to": 35304,
+   "reason": "Follows the sc-sha-go correction."
+  }
+ ],
  "removal_accounting": "| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| bindings/python | 210 | 0 | 0 | 0 | 210 |\n| bindings/sc-composer-beads-python | 104 | 0 | 0 | 0 | 104 |\n| crates/sc-compose | 556 | 0 | 0 | 0 | 556 |\n| crates/sc-compose-config | 36 | 0 | 0 | 0 | 36 |\n| crates/sc-composer-beads | 260 | 0 | 0 | 0 | 260 |\n2026-12-13T01:27:39.277409Z INFO compose.command started command started\n2026-12-13T01:27:39.277545Z INFO compose.resolve attempt resolve attempt\n2026-12-13T01:27:39.27762Z INFO compose.resolve resolved resolve completed\n2026-12-13T01:27:39.277759Z INFO compose.include_expand expanded include expansion completed\n2026-12-13T01:27:39.277831Z INFO compose.validate completed validation completed\n2026-12-13T01:27:39.278314Z INFO compose.render completed render completed\n2026-12-13T01:27:39.278342Z INFO compose.command completed command completed\n",
- "summary": "The wave delivered the requested config roots in every surface, but over budget: the workspace is 435 over, mostly the config crate at nearly twice its design size. Hexide planned well on structure but badly on size: the design's removal estimates were not measured, and the dev beads added a second resolve pass and duplicate canonicalization the design did not ask for. The aggressive reviewers covered whole crates, not the wave diff, so most of 135 findings are pre-existing; 61 were accepted (19 real defects, the rest in-crate removals with no public API change), 74 declined or left as owner decisions, mainly cross-crate moves that add API elsewhere. The accepted estimates total 1166 lines against 435 needed; phase-x realized well under estimate, so the wave-3 result must be measured, not assumed."
+ "summary": "The wave delivered the requested config roots in every surface, but over budget: the workspace is 424 over, mostly the config crate at nearly twice its design size. Hexide planned well on structure but badly on size: the design's removal estimates were not measured, and the dev beads added a second resolve pass and duplicate canonicalization the design did not ask for. The aggressive reviewers covered whole crates, not the wave diff, so most of 135 findings are pre-existing; 61 were accepted (19 real defects, the rest in-crate removals with no public API change), 74 declined or left as owner decisions, mainly cross-crate moves that add API elsewhere. The accepted estimates total 1166 lines against 424 needed; phase-x realized well under estimate, so the wave-3 result must be measured, not assumed."
 }
