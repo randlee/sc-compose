@@ -204,10 +204,18 @@ impl CompositionObserver for CliObserver {
     }
 
     fn on_resolve_outcome(&mut self, event: &ResolveOutcomeEvent) {
-        let labels = if event.code.is_some() {
-            EventLabels::new("compose.resolve", "failed", Some("failure"))
+        let (labels, level, message) = if event.code.is_some() {
+            (
+                EventLabels::new("compose.resolve", "failed", Some("failure")),
+                Level::Error,
+                "resolve failed",
+            )
         } else {
-            EventLabels::new("compose.resolve", "resolved", Some("success"))
+            (
+                EventLabels::new("compose.resolve", "resolved", Some("success")),
+                Level::Info,
+                "resolve completed",
+            )
         };
         let mut fields = Map::new();
         fields.insert(
@@ -228,16 +236,8 @@ impl CompositionObserver for CliObserver {
         }
         self.emit_record(LogRecord::new(
             labels,
-            if event.code.is_some() {
-                Level::Error
-            } else {
-                Level::Info
-            },
-            if event.code.is_some() {
-                "resolve failed"
-            } else {
-                "resolve completed"
-            },
+            level,
+            message,
             event
                 .code
                 .map(|code| event_diagnostic(code.as_str(), "resolve failed", &fields)),
@@ -246,10 +246,18 @@ impl CompositionObserver for CliObserver {
     }
 
     fn on_include_outcome(&mut self, event: &IncludeOutcomeEvent) {
-        let labels = if event.code.is_some() {
-            EventLabels::new("compose.include_expand", "failed", Some("failure"))
+        let (labels, level, message) = if event.code.is_some() {
+            (
+                EventLabels::new("compose.include_expand", "failed", Some("failure")),
+                Level::Error,
+                "include expansion failed",
+            )
         } else {
-            EventLabels::new("compose.include_expand", "expanded", Some("success"))
+            (
+                EventLabels::new("compose.include_expand", "expanded", Some("success")),
+                Level::Info,
+                "include expansion completed",
+            )
         };
         let mut fields = Map::new();
         fields.insert(
@@ -277,16 +285,8 @@ impl CompositionObserver for CliObserver {
         }
         self.emit_record(LogRecord::new(
             labels,
-            if event.code.is_some() {
-                Level::Error
-            } else {
-                Level::Info
-            },
-            if event.code.is_some() {
-                "include expansion failed"
-            } else {
-                "include expansion completed"
-            },
+            level,
+            message,
             event
                 .code
                 .map(|code| event_diagnostic(code.as_str(), "include expansion failed", &fields)),
@@ -298,6 +298,16 @@ impl CompositionObserver for CliObserver {
         let failed = !event.errors.is_empty();
         let warnings = event.warnings.len();
         let errors = event.errors.len();
+        let (action, outcome, level, message) = match (failed, warnings > 0) {
+            (true, _) => ("failed", "failure", Level::Error, "validation failed"),
+            (false, true) => (
+                "completed",
+                "success",
+                Level::Warn,
+                "validation completed with warnings",
+            ),
+            (false, false) => ("completed", "success", Level::Info, "validation completed"),
+        };
         let mut fields = Map::new();
         fields.insert("warning_count".to_owned(), json!(warnings));
         fields.insert("error_count".to_owned(), json!(errors));
@@ -312,25 +322,9 @@ impl CompositionObserver for CliObserver {
             );
         }
         self.emit_record(LogRecord::new(
-            if failed {
-                EventLabels::new("compose.validate", "failed", Some("failure"))
-            } else {
-                EventLabels::new("compose.validate", "completed", Some("success"))
-            },
-            if failed {
-                Level::Error
-            } else if warnings > 0 {
-                Level::Warn
-            } else {
-                Level::Info
-            },
-            if failed {
-                "validation failed"
-            } else if warnings > 0 {
-                "validation completed with warnings"
-            } else {
-                "validation completed"
-            },
+            EventLabels::new("compose.validate", action, Some(outcome)),
+            level,
+            message,
             event
                 .errors
                 .first()
@@ -341,7 +335,19 @@ impl CompositionObserver for CliObserver {
     }
 
     fn on_render_outcome(&mut self, event: &RenderOutcomeEvent) {
-        let failed = event.code.is_some();
+        let (labels, level, message) = if event.code.is_some() {
+            (
+                EventLabels::new("compose.render", "failed", Some("failure")),
+                Level::Error,
+                "render failed",
+            )
+        } else {
+            (
+                EventLabels::new("compose.render", "completed", Some("success")),
+                Level::Info,
+                "render completed",
+            )
+        };
         let mut fields = Map::new();
         if let Some(rendered_bytes) = event.rendered_bytes {
             fields.insert("rendered_bytes".to_owned(), json!(rendered_bytes));
@@ -350,17 +356,9 @@ impl CompositionObserver for CliObserver {
             fields.insert("diagnostic_code".to_owned(), json!(code.as_str()));
         }
         self.emit_record(LogRecord::new(
-            if failed {
-                EventLabels::new("compose.render", "failed", Some("failure"))
-            } else {
-                EventLabels::new("compose.render", "completed", Some("success"))
-            },
-            if failed { Level::Error } else { Level::Info },
-            if failed {
-                "render failed"
-            } else {
-                "render completed"
-            },
+            labels,
+            level,
+            message,
             event
                 .code
                 .map(|code| event_diagnostic(code.as_str(), "render failed", &fields)),
@@ -793,6 +791,19 @@ mod tests {
         observer.shutdown();
         let lines = read_log_lines(&observer.health().active_log_path);
         assert_eq!(lines.len(), cases.len());
+        for (line, (level, message)) in lines[1..9].iter().zip([
+            ("Info", "resolve completed"),
+            ("Error", "resolve failed"),
+            ("Info", "include expansion completed"),
+            ("Error", "include expansion failed"),
+            ("Info", "validation completed"),
+            ("Error", "validation failed"),
+            ("Info", "render completed"),
+            ("Error", "render failed"),
+        ]) {
+            assert_eq!(line["level"], level);
+            assert_eq!(line["message"], message);
+        }
         for (line, (target_text, action_text, outcome_text)) in lines.iter().zip(cases) {
             assert_eq!(line["target"], target_text);
             assert_eq!(line["action"], action_text);
