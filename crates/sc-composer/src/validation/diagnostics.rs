@@ -44,22 +44,18 @@ pub(super) fn collect_policy_diagnostics(
     errors.extend(super::required_paths::required_path_diagnostics(state));
 
     for variable in undeclared_referenced_variables(state) {
-        let diagnostic = Diagnostic::new(
+        push_by_policy(
             if request.policy.strict_undeclared_variables {
-                DiagnosticSeverity::Error
+                UnknownVariablePolicy::Error
             } else {
-                DiagnosticSeverity::Warning
+                UnknownVariablePolicy::Warn
             },
             DiagnosticCode::ErrValUndeclaredToken,
             format!("undeclared referenced token: {variable}"),
-        )
-        .with_path(resolved_path.to_path_buf());
-
-        if request.policy.strict_undeclared_variables {
-            errors.push(diagnostic);
-        } else {
-            warnings.push(diagnostic);
-        }
+            resolved_path,
+            &mut warnings,
+            &mut errors,
+        );
     }
 
     push_extra_input_diagnostics(request, state, resolved_path, &mut warnings, &mut errors);
@@ -241,23 +237,31 @@ fn push_unbound_variable_diagnostics(
             continue;
         }
 
-        let diagnostic = Diagnostic::new(
-            match policy {
-                UnknownVariablePolicy::Error => DiagnosticSeverity::Error,
-                UnknownVariablePolicy::Warn => DiagnosticSeverity::Warning,
-                UnknownVariablePolicy::Ignore => unreachable!(),
-            },
+        push_by_policy(
+            policy,
             DiagnosticCode::ErrValUnboundVariable,
             format!("unbound variable: {variable}"),
-        )
-        .with_path(resolved_path.to_path_buf());
-
-        match policy {
-            UnknownVariablePolicy::Error => errors.push(diagnostic),
-            UnknownVariablePolicy::Warn => warnings.push(diagnostic),
-            UnknownVariablePolicy::Ignore => unreachable!(),
-        }
+            resolved_path,
+            warnings,
+            errors,
+        );
     }
+}
+
+fn push_by_policy(
+    policy: UnknownVariablePolicy,
+    code: DiagnosticCode,
+    message: String,
+    path: &Path,
+    warnings: &mut Vec<Diagnostic>,
+    errors: &mut Vec<Diagnostic>,
+) {
+    let (severity, diagnostics) = match policy {
+        UnknownVariablePolicy::Ignore => return,
+        UnknownVariablePolicy::Warn => (DiagnosticSeverity::Warning, warnings),
+        UnknownVariablePolicy::Error => (DiagnosticSeverity::Error, errors),
+    };
+    diagnostics.push(Diagnostic::new(severity, code, message).with_path(path.to_path_buf()));
 }
 
 fn is_builtin_variable(variable: &VariableName) -> bool {
@@ -294,22 +298,14 @@ fn push_extra_input_diagnostics(
         .cloned()
         .collect::<Vec<_>>()
     {
-        let diagnostic = Diagnostic::new(
-            match request.policy.unknown_variable_policy {
-                UnknownVariablePolicy::Error => DiagnosticSeverity::Error,
-                UnknownVariablePolicy::Warn => DiagnosticSeverity::Warning,
-                UnknownVariablePolicy::Ignore => continue,
-            },
+        push_by_policy(
+            request.policy.unknown_variable_policy,
             DiagnosticCode::ErrValExtraInput,
             format!("extra provided variable: {variable}"),
-        )
-        .with_path(resolved_path.to_path_buf());
-
-        match request.policy.unknown_variable_policy {
-            UnknownVariablePolicy::Error => errors.push(diagnostic),
-            UnknownVariablePolicy::Warn => warnings.push(diagnostic),
-            UnknownVariablePolicy::Ignore => {}
-        }
+            resolved_path,
+            warnings,
+            errors,
+        );
     }
 }
 
