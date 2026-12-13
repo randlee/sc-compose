@@ -168,7 +168,7 @@ fn prepare_request(
     options: &BeadExecutionOptions,
 ) -> Result<(), BeadComposeError> {
     let advanced = options.render_by == BeadRenderBy::ScCompose;
-    validate_request_preamble(request, advanced, !advanced)?;
+    validate_request_preamble(request, advanced)?;
     if advanced {
         merge_bead_variables(request)?;
     }
@@ -468,7 +468,6 @@ fn canonical_template_roots(working_directory: &Path, allowed_roots: &[PathBuf])
 fn validate_request_preamble(
     request: &BeadComposeRequest,
     advanced: bool,
-    values_passed_to_bd: bool,
 ) -> Result<(), BeadComposeError> {
     if request.schema != BEADS_SCHEMA_V1 {
         return Err(BeadComposeError::UnknownSchema {
@@ -486,79 +485,50 @@ fn validate_request_preamble(
         return Err(BeadComposeError::PourAuthorizationRequired);
     }
     validate_shape(request, advanced)?;
-    for key in request.bead_variables.keys() {
+    let mut invalid_value = None;
+    for (key, value) in &request.bead_variables {
         if !valid_bead_key(key) {
             return Err(BeadComposeError::BeadVariableKeyInvalid { key: key.clone() });
         }
-    }
-    for (key, value) in &request.bead_variables {
-        if values_passed_to_bd && value.contains('\0') {
-            return Err(BeadComposeError::BeadVariableValueInvalid {
-                key: key.clone(),
-                value: value.clone(),
-            });
+        if !advanced && value.contains('\0') && invalid_value.is_none() {
+            invalid_value = Some((key, value));
         }
     }
+    if let Some((key, value)) = invalid_value {
+        return Err(BeadComposeError::BeadVariableValueInvalid {
+            key: key.clone(),
+            value: value.clone(),
+        });
+    }
+
     Ok(())
 }
 
 fn validate_shape(request: &BeadComposeRequest, advanced: bool) -> Result<(), BeadComposeError> {
-    match request.operation {
+    let message = match request.operation {
         BeadOperation::PreviewAttach | BeadOperation::Attach => {
-            if advanced {
-                validate_attach_shape_advanced(request)
+            if request.parent.is_none() {
+                Some("attach requires parent")
+            } else if request.ref_.is_none() {
+                Some("attach requires ref")
+            } else if !advanced && !request.bead_variables.is_empty() {
+                Some("attach forbids bead_variables")
             } else {
-                validate_attach_shape(request)
+                None
             }
         }
         BeadOperation::Repour | BeadOperation::PreviewRepour => {
-            if advanced {
-                validate_repour_shape_advanced(request)
+            if request.parent.is_none() {
+                Some("repour requires parent (the pour root, or the attach parent with ref)")
+            } else if !advanced && !request.bead_variables.is_empty() {
+                Some("repour forbids bead_variables")
             } else {
-                validate_repour_shape(request)
+                None
             }
         }
-        _ => validate_formula_shape(request),
-    }
-}
-
-fn validate_attach_shape(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    let shape_error = if request.parent.is_none() {
-        Some("attach requires parent")
-    } else if request.ref_.is_none() {
-        Some("attach requires ref")
-    } else if !request.bead_variables.is_empty() {
-        Some("attach forbids bead_variables")
-    } else {
-        None
+        _ => return validate_formula_shape(request),
     };
-    shape_result(shape_error)
-}
-
-fn validate_attach_shape_advanced(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    if request.parent.is_none() {
-        shape_result(Some("attach requires parent"))
-    } else if request.ref_.is_none() {
-        shape_result(Some("attach requires ref"))
-    } else {
-        Ok(())
-    }
-}
-
-/// A repour names its target as `parent`: the pour root alone, or the attach
-/// parent together with the attachment `ref`.
-fn validate_repour_shape_advanced(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    shape_result(
-        request
-            .parent
-            .is_none()
-            .then_some("repour requires parent (the pour root, or the attach parent with ref)"),
-    )
-}
-
-fn validate_repour_shape(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    validate_repour_shape_advanced(request)?;
-    shape_result((!request.bead_variables.is_empty()).then_some("repour forbids bead_variables"))
+    shape_result(message)
 }
 
 fn validate_formula_shape(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
@@ -1772,6 +1742,70 @@ pub(crate) mod tests {
         assert!(runner.calls.lock().expect("calls lock").is_empty());
         fs::remove_dir_all(root).expect("cleanup root");
         fs::remove_dir_all(outside).expect("cleanup outside");
+    }
+
+    #[test]
+    fn invalid_bead_key_precedes_earlier_invalid_value() {
+        let root = workspace();
+        let mut request = request(&root, BeadOperation::Validate);
+        request.bead_variables = BTreeMap::from([
+            ("a".to_owned(), "bad\0value".to_owned()),
+            ("z!bad".to_owned(), "ok".to_owned()),
+        ]);
+        let error = super::validate_request_preamble(&request, false).unwrap_err();
+        assert!(
+            matches!(error, BeadComposeError::BeadVariableKeyInvalid { ref key } if key == "z!bad")
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn shape_validation_keeps_required_fields_before_legacy_variable_restriction() {
+        let root = workspace();
+        for operation in [
+            BeadOperation::Attach,
+            BeadOperation::PreviewAttach,
+            BeadOperation::Repour,
+            BeadOperation::PreviewRepour,
+        ] {
+            let mut request = request(&root, operation);
+            let attach = matches!(
+                operation,
+                BeadOperation::Attach | BeadOperation::PreviewAttach
+            );
+            let parent_message = if attach {
+                "attach requires parent"
+            } else {
+                "repour requires parent (the pour root, or the attach parent with ref)"
+            };
+            for advanced in [false, true] {
+                let error = super::validate_shape(&request, advanced).unwrap_err();
+                assert!(
+                    matches!(error, BeadComposeError::RequestDeserializationFailed { ref message } if message == parent_message)
+                );
+            }
+            request.parent = Some(crate::BeadId::new("proj-1").unwrap());
+            if attach {
+                for advanced in [false, true] {
+                    let error = super::validate_shape(&request, advanced).unwrap_err();
+                    assert!(
+                        matches!(error, BeadComposeError::RequestDeserializationFailed { ref message } if message == "attach requires ref")
+                    );
+                }
+                request.ref_ = Some(crate::GraphRef::new("chain").unwrap());
+            }
+            let legacy_message = if attach {
+                "attach forbids bead_variables"
+            } else {
+                "repour forbids bead_variables"
+            };
+            let error = super::validate_shape(&request, false).unwrap_err();
+            assert!(
+                matches!(error, BeadComposeError::RequestDeserializationFailed { ref message } if message == legacy_message)
+            );
+            super::validate_shape(&request, true).expect("advanced shape accepts bead variables");
+        }
+        fs::remove_dir_all(root).unwrap();
     }
 
     // FUZZ-4177-ENC-01 (adversarial fuzz campaign 20260817-2, path-encoding-probe):
