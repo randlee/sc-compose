@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use sc_config::{Source, SourceKind};
+use sc_config::{ResolvedRow, Source, SourceKind};
 
 use crate::Environment;
 
@@ -16,9 +16,9 @@ pub(crate) fn project(start: &Path, home: Option<&Path>) -> Option<PathBuf> {
 
 pub(crate) fn resolve(value: &str, source: &Source, env: &Environment) -> Result<PathBuf, String> {
     let value = Path::new(value);
-    let expanded = if value == Path::new("~") || value.starts_with("~") {
+    let expanded = if let Ok(rest) = value.strip_prefix("~") {
         let home = env.home.as_ref().ok_or("home directory is unavailable")?;
-        home.join(value.strip_prefix("~").map_err(|error| error.to_string())?)
+        home.join(rest)
     } else {
         value.to_path_buf()
     };
@@ -54,4 +54,13 @@ pub(crate) fn directory(path: &Path) -> Result<PathBuf, String> {
     } else {
         Err("path is not a directory".into())
     }
+}
+
+pub(crate) fn directory_of(row: &ResolvedRow, env: &Environment) -> Result<PathBuf, String> {
+    let value = row
+        .value
+        .as_str()
+        .ok_or_else(|| "expected a path string".to_owned())?;
+    let path = resolve(value, &row.source, env)?;
+    directory(&path)
 }

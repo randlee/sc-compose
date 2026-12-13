@@ -1,6 +1,5 @@
 //! Existing adapter defaults, evaluated from an injected environment.
 
-use std::ffi::OsStr;
 use std::path::PathBuf;
 
 use crate::Environment;
@@ -12,7 +11,17 @@ pub(crate) const LOG_ROOT_ENV: &str = "SC_LOG_ROOT";
 pub(crate) fn var(env: &Environment, name: &str) -> Option<std::ffi::OsString> {
     env.vars
         .iter()
-        .find(|(key, _)| key == OsStr::new(name))
+        .find(|(key, _)| {
+            #[cfg(windows)]
+            {
+                key.to_str()
+                    .is_some_and(|key| key.eq_ignore_ascii_case(name))
+            }
+            #[cfg(not(windows))]
+            {
+                key == std::ffi::OsStr::new(name)
+            }
+        })
         .map(|(_, value)| value.clone())
 }
 

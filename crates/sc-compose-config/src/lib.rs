@@ -25,18 +25,22 @@ pub struct Environment {
 
 impl Environment {
     /// Capture the current process inputs once.
-    #[must_use]
-    pub fn from_process() -> Self {
+    ///
+    /// # Errors
+    ///
+    /// Returns the operating system error if the current directory cannot be read.
+    pub fn from_process() -> std::io::Result<Self> {
         let vars: Vec<_> = std::env::vars_os().collect();
         let home = std::env::home_dir();
-        Self {
+        let current_dir = std::env::current_dir()?;
+        Ok(Self {
             home,
             vars,
             exe_dir: std::env::current_exe()
                 .ok()
                 .and_then(|path| path.parent().map(Path::to_path_buf)),
-            current_dir: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
-        }
+            current_dir,
+        })
     }
 }
 
@@ -134,42 +138,36 @@ fn setting(
         && (name != defaults::LOG_ROOT_ENV || !value.is_empty())
     {
         let path = PathBuf::from(value);
-        let path = if path.is_absolute() || name == defaults::LOG_ROOT_ENV {
-            path
-        } else {
-            env.current_dir.join(path)
-        };
         return Some(if name == defaults::LOG_ROOT_ENV {
             path
         } else {
-            path.canonicalize().unwrap_or(path)
+            env.current_dir.join(path)
         });
     }
     let row = rows.iter().find(|row| row.path == [key])?;
     let source = &row.source;
-    let value = row
-        .value
-        .as_str()
-        .map(str::to_owned)
-        .ok_or_else(|| "expected a path string".to_owned());
-    let result = value.and_then(|value| {
-        if executable && !value.is_empty() && !value.contains(['/', '\\']) && value != "~" {
-            return Ok(PathBuf::from(value));
-        }
-        if value.is_empty() {
-            return Err("empty path".into());
-        }
-        let path = paths::resolve(&value, source, env)?;
-        if executable {
-            let path = path.canonicalize().map_err(|error| error.to_string())?;
-            if !path.is_file() {
-                return Err("not a file".into());
-            }
-            Ok(path)
-        } else {
-            paths::directory(&path)
-        }
-    });
+    let result = if executable {
+        row.value
+            .as_str()
+            .ok_or_else(|| "expected a path string".to_owned())
+            .and_then(|value| {
+                if !value.is_empty() && !value.contains(['/', '\\']) && value != "~" {
+                    Ok(PathBuf::from(value))
+                } else if value.is_empty() {
+                    Err("empty path".to_owned())
+                } else {
+                    let path = paths::resolve(value, source, env)?;
+                    let path = path.canonicalize().map_err(|error| error.to_string())?;
+                    if path.is_file() {
+                        Ok(path)
+                    } else {
+                        Err("not a file".to_owned())
+                    }
+                }
+            })
+    } else {
+        paths::directory_of(row, env)
+    };
     match result {
         Ok(path) => Some(path),
         Err(error) => {
@@ -231,17 +229,10 @@ fn collect_roots(
         }) {
             continue;
         }
-        let result = default_path
-            .map_or_else(
-                || {
-                    row.value
-                        .as_str()
-                        .ok_or_else(|| "expected a path string or false".to_owned())
-                        .and_then(|value| paths::resolve(value, &row.source, env))
-                },
-                Ok,
-            )
-            .and_then(|path| paths::directory(&path));
+        let result = default_path.map_or_else(
+            || paths::directory_of(&row, env),
+            |path| paths::directory(&path),
+        );
         match result {
             Ok(path) => roots.roots.push(AllowedRoot { name, path, source }),
             Err(reason) => {
@@ -261,9 +252,23 @@ fn collect_roots(
 #[must_use]
 pub fn load(start: &Path, env: &Environment) -> Settings {
     let shared = layers::Warnings::default();
-    let first = layers::resolve(start, env, json!({}), &shared);
-    let rows = first.as_ref().map_or_else(Vec::new, Resolved::rows);
     let mut warnings = Vec::new();
+    let resolved = match layers::resolve(
+        start,
+        env,
+        json!({"allowed_roots": {
+            "sc-compose-templates": true,
+            "sc-compose-examples": true
+        }}),
+        &shared,
+    ) {
+        Ok(resolved) => Some(resolved),
+        Err(error) => {
+            warnings.push(error.to_string());
+            None
+        }
+    };
+    let rows = resolved.as_ref().map_or_else(Vec::new, Resolved::rows);
     let [templates, data, log, bd_executable] = [
         ("templates_dir", Some(defaults::TEMPLATE_DIR_ENV), false),
         ("data_dir", Some(defaults::DATA_DIR_ENV), false),
@@ -276,18 +281,8 @@ pub fn load(start: &Path, env: &Environment) -> Settings {
     let templates_dir = templates.unwrap_or_else(|| defaults::templates(env));
     let data_dir = data.unwrap_or_else(|| defaults::data(env));
     let log_root = log.unwrap_or_else(|| defaults::log(env));
-    let resolved = layers::resolve(
-        start,
-        env,
-        layers::root_defaults(&templates_dir, &data_dir),
-        &shared,
-    );
     let roots = collect_roots(resolved, env, &templates_dir, &data_dir, &mut warnings);
-    for warning in shared.borrow().iter() {
-        if !warnings.contains(warning) {
-            warnings.push(warning.clone());
-        }
-    }
+    warnings.extend(shared.borrow().iter().cloned());
     Settings {
         roots,
         templates_dir,

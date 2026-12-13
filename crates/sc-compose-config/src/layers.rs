@@ -7,11 +7,13 @@ use std::rc::Rc;
 use sc_config::{
     ConfigError, EnvSource, FileSource, Layer, LayerSource, Layers, Source, ValueSource,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::{Environment, paths};
 
 pub(crate) type Warnings = Rc<RefCell<Vec<String>>>;
+
+const ALLOWED_ROOTS_PREFIX: &[u8] = b"SC_COMPOSE__ALLOWED_ROOTS__";
 
 struct Lenient<S> {
     inner: S,
@@ -25,10 +27,7 @@ impl<S: LayerSource> LayerSource for Lenient<S> {
             Ok(layer) => Ok(layer),
             Err(error) => {
                 let warning = format!("{}: {error}", self.label);
-                let mut warnings = self.warnings.borrow_mut();
-                if !warnings.contains(&warning) {
-                    warnings.push(warning);
-                }
+                self.warnings.borrow_mut().push(warning);
                 Ok(None)
             }
         }
@@ -48,7 +47,7 @@ pub(crate) fn resolve(
     env: &Environment,
     defaults: Value,
     warnings: &Warnings,
-) -> Option<sc_config::Resolved> {
+) -> Result<sc_config::Resolved, ConfigError> {
     let mut layers = Layers::new().push(ValueSource::new(Source::default("sc-compose"), defaults));
     if let Some(home) = &env.home {
         let sc = home.join(".sc");
@@ -87,10 +86,7 @@ pub(crate) fn resolve(
     let variables = env
         .vars
         .iter()
-        .filter(|(name, _)| {
-            name.to_str()
-                .is_none_or(|key| !key.eq_ignore_ascii_case("SC_COMPOSE__BD_EXECUTABLE"))
-        })
+        .filter(|(name, _)| name.as_encoded_bytes().starts_with(ALLOWED_ROOTS_PREFIX))
         .cloned()
         .collect();
     layers = layers.push(Lenient {
@@ -98,18 +94,5 @@ pub(crate) fn resolve(
         label: "SC_COMPOSE__ environment".into(),
         warnings: Rc::clone(warnings),
     });
-    match layers.resolve() {
-        Ok(value) => Some(value),
-        Err(error) => {
-            warnings.borrow_mut().push(error.to_string());
-            None
-        }
-    }
-}
-
-pub(crate) fn root_defaults(templates: &std::path::Path, data: &std::path::Path) -> Value {
-    json!({"allowed_roots": {
-        "sc-compose-templates": templates.to_str().unwrap_or_default(),
-        "sc-compose-examples": data.join("examples").to_str().unwrap_or_default()
-    }})
+    layers.resolve()
 }

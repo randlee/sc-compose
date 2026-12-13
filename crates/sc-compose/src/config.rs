@@ -9,12 +9,16 @@ use crate::commands::reports::ReportsSubcommand;
 pub(crate) fn environment_with(
     current_dir: impl FnOnce() -> std::io::Result<std::path::PathBuf>,
 ) -> Result<Environment, crate::CommandError> {
+    let mut env = Environment::from_process().map_err(|error| {
+        crate::CommandError::usage(
+            anyhow::anyhow!(error).context("failed to determine current directory"),
+        )
+    })?;
     let current_dir = current_dir().map_err(|error| {
         crate::CommandError::usage(
             anyhow::anyhow!(error).context("failed to determine current directory"),
         )
     })?;
-    let mut env = Environment::from_process();
     env.current_dir = current_dir;
     Ok(env)
 }

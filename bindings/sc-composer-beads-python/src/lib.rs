@@ -540,10 +540,12 @@ fn configured_paths(
     allowed_roots: Option<&Bound<'_, PyAny>>,
     bd_executable: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<(Vec<PathBuf>, Option<PathBuf>, String)> {
-    let settings = sc_compose_config::load(
-        working_directory,
-        &sc_compose_config::Environment::from_process(),
-    );
+    let environment = sc_compose_config::Environment::from_process().map_err(|error| {
+        pyo3::exceptions::PyOSError::new_err(format!(
+            "failed to determine current directory: {error}"
+        ))
+    })?;
+    let settings = sc_compose_config::load(working_directory, &environment);
     for warning in &settings.warnings {
         py.import("warnings")?.call_method1("warn", (warning,))?;
     }

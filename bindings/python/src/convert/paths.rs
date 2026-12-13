@@ -37,29 +37,21 @@ pub(crate) fn effective_policy(
     root: &ConfiningRoot,
     policy: Option<&PyComposePolicy>,
 ) -> PyResult<(ComposePolicy, String)> {
-    let mut settings = load(root.as_path(), &Environment::from_process());
+    let environment = Environment::from_process().map_err(|error| {
+        config_error(
+            format!("failed to determine current directory: {error}"),
+            Some("ERR_CONFIG_PARSE"),
+        )
+    })?;
+    let settings = load(root.as_path(), &environment);
     let mut policy = policy.map_or_else(ComposePolicy::default, |policy| policy.inner.clone());
-    let mut accepted = Vec::new();
-    for entry in settings.roots.roots.drain(..) {
-        match ConfiningRoot::new(&entry.path) {
-            Ok(root) => {
-                policy.allowed_roots.push(root);
-                accepted.push(entry);
-            }
-            Err(error) => {
-                settings.warnings.push(format!(
-                    "{} allowed_roots.{}: {error}",
-                    entry.source, entry.name
-                ));
-                settings.roots.skipped.push(sc_compose_config::Skipped {
-                    name: entry.name,
-                    source: entry.source,
-                    reason: error.to_string(),
-                });
-            }
-        }
-    }
-    settings.roots.roots = accepted;
+    policy.allowed_roots.extend(
+        settings
+            .roots
+            .paths()
+            .into_iter()
+            .map(ConfiningRoot::from_path_buf),
+    );
     let warnings = py.import("warnings")?;
     for message in &settings.warnings {
         warnings.call_method1(

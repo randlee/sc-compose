@@ -209,22 +209,17 @@ fn file_overrides_feed_roots_and_existing_environment_variables_win() {
             .vars
             .push((OsString::from(key), root.join(path).into_os_string()));
     }
+    environment.vars.push((
+        OsString::from("SC_COMPOSE__TEMPLATES_DIR"),
+        root.join("ignored-templates").into_os_string(),
+    ));
     let overridden = load(&root.join("project"), &environment);
-    assert_eq!(
-        overridden.templates_dir,
-        root.join("env-templates").canonicalize().unwrap()
-    );
-    assert_eq!(
-        overridden.data_dir,
-        root.join("env-data").canonicalize().unwrap()
-    );
-    assert_eq!(
-        overridden.log_root.canonicalize().unwrap(),
-        root.join("env-log").canonicalize().unwrap()
-    );
+    assert_eq!(overridden.templates_dir, root.join("env-templates"));
+    assert_eq!(overridden.data_dir, root.join("env-data"));
+    assert_eq!(overridden.log_root, root.join("env-log"));
     assert_eq!(
         get(&overridden.roots, "sc-compose-templates").path,
-        overridden.templates_dir
+        overridden.templates_dir.canonicalize().unwrap()
     );
     assert_eq!(
         get(&overridden.roots, "sc-compose-examples").path,
@@ -428,6 +423,63 @@ fn environment_bd_key_does_not_override_file_only_setting() {
     assert_eq!(
         load(&root.join("project"), &environment).bd_executable,
         Some(PathBuf::from("my-bd"))
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn d5_environment_directory_names_are_case_insensitive_on_windows() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(
+        root,
+        &[
+            "home",
+            "project",
+            "bin",
+            "lower-templates",
+            "lower-data",
+            "lower-log",
+        ],
+    );
+    let mut environment = env(root);
+    for (key, path) in [
+        ("sc_compose_template_dir", "lower-templates"),
+        ("sc_compose_data_dir", "lower-data"),
+        ("sc_log_root", "lower-log"),
+    ] {
+        environment
+            .vars
+            .push((key.into(), root.join(path).into_os_string()));
+    }
+
+    let settings = load(&root.join("project"), &environment);
+
+    assert_eq!(settings.templates_dir, root.join("lower-templates"));
+    assert_eq!(settings.data_dir, root.join("lower-data"));
+    assert_eq!(settings.log_root, root.join("lower-log"));
+}
+
+#[test]
+fn tilde_component_resolves_home_and_nested_paths() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home/ok", "project/.sc", "bin"]);
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "[allowed_roots]\nhome = '~'\nnested = '~/ok'\n",
+    );
+
+    let settings = load(&root.join("project"), &env(root));
+
+    assert_eq!(
+        get(&settings.roots, "home").path,
+        root.join("home").canonicalize().unwrap()
+    );
+    assert_eq!(
+        get(&settings.roots, "nested").path,
+        root.join("home/ok").canonicalize().unwrap()
     );
 }
 
