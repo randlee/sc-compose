@@ -53,10 +53,10 @@ Library API changes are listed in the `CHANGELOG.md` Unreleased section.
 - Deferred work is allowed only when it is explicitly out of scope for the
   initial release and does not reduce production readiness.
 - `sc-composer` remains a pure library.
-- `sc-compose` may depend on `sc-composer`, `sc-composer-beads`, and
-  standalone observability crates only.
+- `sc-compose` may depend on `sc-composer`, `sc-composer-beads`,
+  `sc-compose-config`, and standalone observability crates only.
 - `bindings/python` is a Python-facing adapter package that may depend on
-  `sc-composer` only.
+  `sc-composer` and `sc-compose-config` only.
 - `bindings/python` must not depend on `sc-compose`, `sc-observability`, or
   ATM-specific crates.
 - `sc-composer` must not depend on `bindings/python`.
@@ -65,9 +65,11 @@ Library API changes are listed in the `CHANGELOG.md` Unreleased section.
   dependency. It must not depend on the CLI, a foreign-language adapter, Beads
   source/database libraries, or ATM/runtime code.
 - `bindings/sc-composer-beads-python` may depend only on
-  `sc-composer-beads` plus approved PyO3/maturin/serde dependencies; it must
-  not depend on the CLI, `sc-composer`, Beads source/database libraries, or
-  ATM/runtime code.
+  `sc-composer-beads`, `sc-compose-config`, plus approved PyO3/maturin/serde
+  dependencies; it must not depend on the CLI, `sc-composer`, Beads
+  source/database libraries, or ATM/runtime code.
+- `sc-compose-config` may depend only on `sc-config` plus approved serde/error
+  dependencies; `sc-composer` and `sc-composer-beads` must not depend on it.
 - No ATM-specific runtime assumptions may enter code or manifests.
 
 ## Release Blocker Inventory
