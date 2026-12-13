@@ -3,12 +3,28 @@
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::error::BeadComposeError;
 use crate::paths::public_path_buf;
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+static PUBLICATION: Mutex<()> = Mutex::new(());
+
+#[cfg(test)]
+std::thread_local! {
+    static BEFORE_PUBLISH: std::cell::RefCell<Option<Box<dyn FnMut()>>> = const { std::cell::RefCell::new(None) };
+}
+
+fn with_publication<T>(
+    operation: impl FnOnce() -> Result<T, BeadComposeError>,
+) -> Result<T, BeadComposeError> {
+    let _guard = PUBLICATION
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    operation()
+}
 
 pub(crate) struct InputSnapshot {
     path: PathBuf,
@@ -113,7 +129,11 @@ pub(crate) fn output_error(destination: &Path, error: BeadComposeError) -> BeadC
 /// The subsequent write uses a fresh sibling temporary file and rename, so it
 /// never follows the final path component.
 pub(crate) fn validate_output_destination(path: &Path) -> Result<(), BeadComposeError> {
-    match retry_delete_pending(|| fs::symlink_metadata(path)) {
+    with_publication(|| inspect_output_destination(path))
+}
+
+fn inspect_output_destination(path: &Path) -> Result<(), BeadComposeError> {
+    match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_symlink() => {
             Err(BeadComposeError::OutputPathSymlink {
                 path: public_path_buf(path),
@@ -132,77 +152,24 @@ pub(crate) fn validate_output_destination(path: &Path) -> Result<(), BeadCompose
     }
 }
 
-#[cfg(unix)]
 pub(crate) fn replace_output(temporary: &Path, path: &Path) -> Result<(), BeadComposeError> {
-    fs::rename(temporary, path).map_err(|error| render_error(&error))
-}
-
-#[cfg(windows)]
-pub(crate) fn replace_output(temporary: &Path, path: &Path) -> Result<(), BeadComposeError> {
-    // `std::fs::rename` replaces an existing destination on Windows
-    // (`MOVEFILE_REPLACE_EXISTING`), so the old output is never unlinked
-    // first: a failed or interrupted replace leaves the previous bytes intact.
-    // Rechecking the final component still prevents following a symbolic
-    // link; a racing replacement causes rename to fail instead of redirecting
-    // the temporary file write.
-    validate_output_destination(path)?;
-    retry_delete_pending(|| fs::rename(temporary, path)).map_err(|error| render_error(&error))
-}
-
-/// `ERROR_ACCESS_DENIED`: the path's delete is pending until the last handle
-/// closes.
-#[cfg(any(windows, test))]
-pub(crate) const WINDOWS_ACCESS_DENIED: i32 = 5;
-/// `ERROR_SHARING_VIOLATION`: another handle holds the file without sharing.
-#[cfg(any(windows, test))]
-pub(crate) const WINDOWS_SHARING_VIOLATION: i32 = 32;
-
-/// Whether `error` is a transient Windows refusal worth retrying.
-///
-/// Only the delete-pending and sharing OS errors qualify; every other
-/// `PermissionDenied` (a read-only destination, a real ACL denial) is final.
-#[cfg(any(windows, test))]
-pub(crate) fn is_transient_replace_error(error: &std::io::Error) -> bool {
-    matches!(
-        error.raw_os_error(),
-        Some(WINDOWS_ACCESS_DENIED | WINDOWS_SHARING_VIOLATION)
-    )
-}
-
-/// Run `operation`, retrying up to `attempts` times with `delay` between
-/// tries while the failure is [`is_transient_replace_error`].
-#[cfg(any(windows, test))]
-pub(crate) fn retry_transient<T>(
-    attempts: u32,
-    delay: std::time::Duration,
-    mut operation: impl FnMut() -> std::io::Result<T>,
-) -> std::io::Result<T> {
-    let mut attempt = 1;
-    loop {
-        match operation() {
-            Err(error) if is_transient_replace_error(&error) && attempt < attempts => {
-                attempt += 1;
-                std::thread::sleep(delay);
-            }
-            result => return result,
+    #[cfg(test)]
+    BEFORE_PUBLISH.with(|hook| {
+        if let Some(hook) = hook.borrow_mut().as_mut() {
+            hook();
         }
-    }
+    });
+    // Inspect and replace under the same lock: an in-process publisher cannot
+    // leave a Windows delete-pending handle racing the next inspection/rename.
+    // rename replaces the destination atomically without first unlinking it.
+    with_publication(|| {
+        inspect_output_destination(path)?;
+        fs::rename(temporary, path).map_err(render_error)
+    })
 }
 
-/// Retry a file operation that Windows refuses while a concurrent writer's
-/// replacement of the same path is still settling.
-///
-/// The window is short, so a bounded retry resolves it; any other error, or a
-/// refusal that persists, is returned unchanged.
-#[cfg(windows)]
-fn retry_delete_pending<T>(operation: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
-    retry_transient(50, std::time::Duration::from_millis(10), operation)
-}
-
-#[cfg(not(windows))]
-fn retry_delete_pending<T>(operation: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<T> {
-    operation()
-}
+#[cfg(test)]
+mod publication_tests;
 
 #[cfg(test)]
 mod tests {

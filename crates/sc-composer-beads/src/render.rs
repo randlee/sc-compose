@@ -152,7 +152,7 @@ fn compose_request(
 pub(crate) use crate::snapshot::validate_output_destination;
 
 #[cfg(test)]
-use crate::snapshot::{is_transient_replace_error, replace_output, retry_transient};
+use crate::snapshot::replace_output;
 
 fn escape_mode(template: &Path, advanced: bool) -> sc_composer::TemplateEscapeMode {
     if template.to_string_lossy().ends_with(".formula.json.j2")
@@ -459,55 +459,6 @@ mod tests {
             json!({ "title": "fallback", "owner": "ada" })
         );
         fs::remove_dir_all(root).expect("cleanup");
-    }
-
-    #[test]
-    fn only_delete_pending_and_sharing_errors_are_retried() {
-        use std::io::{Error, ErrorKind};
-        assert!(super::is_transient_replace_error(
-            &Error::from_raw_os_error(5)
-        ));
-        assert!(super::is_transient_replace_error(
-            &Error::from_raw_os_error(32)
-        ));
-        assert!(!super::is_transient_replace_error(
-            &Error::from_raw_os_error(2)
-        ));
-        assert!(!super::is_transient_replace_error(&Error::from(
-            ErrorKind::PermissionDenied
-        )));
-    }
-
-    #[test]
-    fn retry_is_bounded_and_skips_non_transient_errors() {
-        use std::io::Error;
-        use std::time::Duration;
-        let mut calls = 0;
-        let result: std::io::Result<()> = super::retry_transient(3, Duration::ZERO, || {
-            calls += 1;
-            Err(Error::from_raw_os_error(32))
-        });
-        assert!(result.is_err());
-        assert_eq!(calls, 3, "a persistent transient error stops at the bound");
-
-        let mut calls = 0;
-        let result: std::io::Result<()> = super::retry_transient(3, Duration::ZERO, || {
-            calls += 1;
-            Err(Error::from_raw_os_error(2))
-        });
-        assert!(result.is_err());
-        assert_eq!(calls, 1, "other errors are not retried");
-
-        let mut calls = 0;
-        let result = super::retry_transient(3, Duration::ZERO, || {
-            calls += 1;
-            if calls < 2 {
-                Err(Error::from_raw_os_error(5))
-            } else {
-                Ok(calls)
-            }
-        });
-        assert_eq!(result.expect("second attempt succeeds"), 2);
     }
 
     #[test]
