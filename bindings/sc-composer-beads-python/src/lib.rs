@@ -142,11 +142,27 @@ fn rust_error_stage(error_kind: &RustBeadComposeError) -> &'static str {
 }
 
 fn rust_error_to_pyerr(py: Python<'_>, error_kind: &RustBeadComposeError) -> PyErr {
+    rust_error_to_pyerr_with_roots(py, error_kind, "")
+}
+
+fn rust_error_to_pyerr_with_roots(
+    py: Python<'_>,
+    error_kind: &RustBeadComposeError,
+    roots_description: &str,
+) -> PyErr {
+    let message = match error_kind {
+        RustBeadComposeError::TemplateOutsideWorkingDirectory { .. }
+            if !roots_description.is_empty() =>
+        {
+            format!("{error_kind}{roots_description}")
+        }
+        _ => error_kind.to_string(),
+    };
     let error = error_with_details(
         py,
         error_kind.code(),
         Some(rust_error_stage(error_kind)),
-        &error_kind.to_string(),
+        &message,
         rust_error_details(error_kind),
     );
     if matches!(
@@ -515,12 +531,44 @@ impl PyBeadComposeReceipt {
 #[derive(Clone, Debug)]
 struct PyBeadComposeRequest {
     inner: BeadComposeRequest,
+    roots_description: String,
+}
+
+fn configured_paths(
+    py: Python<'_>,
+    working_directory: &std::path::Path,
+    allowed_roots: Option<&Bound<'_, PyAny>>,
+    bd_executable: Option<&Bound<'_, PyAny>>,
+) -> PyResult<(Vec<PathBuf>, Option<PathBuf>, String)> {
+    let settings = sc_compose_config::load(
+        working_directory,
+        &sc_compose_config::Environment::from_process(),
+    );
+    for warning in &settings.warnings {
+        py.import("warnings")?.call_method1("warn", (warning,))?;
+    }
+    let roots_description = settings.roots.describe();
+    let mut roots = allowed_roots
+        .map(|values| {
+            values
+                .try_iter()?
+                .map(|value| coerce_path(py, &value?, "allowed_roots"))
+                .collect::<PyResult<Vec<_>>>()
+        })
+        .transpose()?
+        .unwrap_or_default();
+    roots.extend(settings.roots.paths());
+    let bd_executable = bd_executable
+        .map(|value| coerce_path(py, value, "bd_executable"))
+        .transpose()?
+        .or(settings.bd_executable);
+    Ok((roots, bd_executable, roots_description))
 }
 
 #[pymethods]
 impl PyBeadComposeRequest {
     #[new]
-    #[pyo3(signature = (working_directory, template, rendered_formula, compose_variables, *, operation=BeadOperation::Render.as_str(), formula_name=None, bead_variables=None, bd_executable=None, pour_authorization=None, parent=None, r#ref=None, relations=None, schema=BEADS_SCHEMA_V1))]
+    #[pyo3(signature = (working_directory, template, rendered_formula, compose_variables, *, operation=BeadOperation::Render.as_str(), formula_name=None, bead_variables=None, bd_executable=None, allowed_roots=None, pour_authorization=None, parent=None, r#ref=None, relations=None, schema=BEADS_SCHEMA_V1))]
     #[allow(
         clippy::too_many_arguments,
         reason = "The Python constructor mirrors the complete versioned Rust request contract."
@@ -535,6 +583,7 @@ impl PyBeadComposeRequest {
         formula_name: Option<String>,
         bead_variables: Option<&Bound<'_, PyAny>>,
         bd_executable: Option<&Bound<'_, PyAny>>,
+        allowed_roots: Option<&Bound<'_, PyAny>>,
         pour_authorization: Option<&str>,
         parent: Option<String>,
         r#ref: Option<String>,
@@ -551,25 +600,27 @@ impl PyBeadComposeRequest {
             .transpose()
             .map_err(|error| rust_error_to_pyerr(py, &error))?;
         let operation = operation_from_str(py, operation)?;
+        let working_directory = coerce_path(py, working_directory, "working_directory")?;
+        let (roots, bd_executable, roots_description) =
+            configured_paths(py, &working_directory, allowed_roots, bd_executable)?;
         let formula_name = formula_name
             .map(|name| sc_composer_beads::FormulaName::for_operation(operation, name))
             .transpose()
             .map_err(|error| rust_error_to_pyerr(py, &error))?
             .flatten();
         Ok(Self {
+            roots_description,
             inner: BeadComposeRequest {
                 schema: schema.to_owned(),
                 operation,
-                working_directory: coerce_path(py, working_directory, "working_directory")?,
-                allowed_roots: Vec::new(),
+                working_directory,
+                allowed_roots: roots,
                 template: coerce_path(py, template, "template")?,
                 rendered_formula: coerce_path(py, rendered_formula, "rendered_formula")?,
                 compose_variables,
                 formula_name,
                 bead_variables: parse_bead_variables(py, bead_variables)?,
-                bd_executable: bd_executable
-                    .map(|value| coerce_path(py, value, "bd_executable"))
-                    .transpose()?,
+                bd_executable,
                 pour_authorization,
                 parent: parent
                     .map(sc_composer_beads::BeadId::new)
@@ -676,13 +727,14 @@ fn execute_with_operation(
         _ => return Err(request_error(py, "render_by must be sc-compose or bd")),
     };
     let options = BeadExecutionOptions { render_by, strict };
+    let roots_description = &request.roots_description;
     let mut request = request.inner.clone();
     if let Some(operation) = operation {
         request.operation = operation;
     }
     let receipt = py
         .detach(|| execute_bead_request_with_options(&request, &options))
-        .map_err(|error_kind| rust_error_to_pyerr(py, &error_kind))?;
+        .map_err(|error_kind| rust_error_to_pyerr_with_roots(py, &error_kind, roots_description))?;
     PyBeadComposeReceipt::from_rust(py, receipt)
 }
 
@@ -721,202 +773,179 @@ fn execute_revision(
     let options = BeadExecutionOptions { render_by, strict };
     let receipt = py
         .detach(|| execute_graph_revision_with_options(&inner, &revision, &options))
-        .map_err(|error| rust_error_to_pyerr(py, &error))?;
+        .map_err(|error| rust_error_to_pyerr_with_roots(py, &error, &request.roots_description))?;
     PyBeadComposeReceipt::from_rust(py, receipt)
 }
 
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
-fn execute(
-    py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
-    render_by: &str,
-    strict: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_revision(
-        py,
-        &request,
-        request.inner.operation,
-        render_by,
-        strict,
-        None,
-        false,
-    )
-}
+mod py_operations {
+    #![allow(
+        clippy::needless_pass_by_value,
+        reason = "PyO3 extracts each Python-owned request through a PyRef argument."
+    )]
 
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
-fn render(
-    py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
-    render_by: &str,
-    strict: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_with_operation(py, &request, Some(BeadOperation::Render), render_by, strict)
-}
-
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
-fn validate(
-    py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
-    render_by: &str,
-    strict: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_with_operation(
-        py,
-        &request,
-        Some(BeadOperation::Validate),
-        render_by,
-        strict,
-    )
-}
-
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
-fn preview_pour(
-    py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
-    render_by: &str,
-    strict: bool,
-    root: Option<&str>,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_revision(
-        py,
-        &request,
-        BeadOperation::PreviewPour,
-        render_by,
-        strict,
-        root,
-        false,
-    )
-}
-
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, dry_run=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
-fn pour(
-    py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
-    render_by: &str,
-    strict: bool,
-    root: Option<&str>,
-    dry_run: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_revision(
-        py,
-        &request,
-        if dry_run {
-            BeadOperation::PreviewPour
-        } else {
-            BeadOperation::Pour
-        },
-        render_by,
-        strict,
-        root,
-        false,
-    )
-}
-
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
-fn preview_attach(
-    py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
-    render_by: &str,
-    strict: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_with_operation(
-        py,
-        &request,
-        Some(BeadOperation::PreviewAttach),
-        render_by,
-        strict,
-    )
-}
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
-fn attach(
-    py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
-    render_by: &str,
-    strict: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_with_operation(py, &request, Some(BeadOperation::Attach), render_by, strict)
-}
-
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, dry_run=false, allow_uncommitted=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
-fn repour(
-    py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
-    render_by: &str,
-    strict: bool,
-    root: Option<&str>,
-    dry_run: bool,
-    allow_uncommitted: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    let operation = if dry_run {
-        BeadOperation::PreviewRepour
-    } else {
-        BeadOperation::Repour
+    use super::{
+        BeadOperation, PyBeadComposeReceipt, PyBeadComposeRequest, execute_revision,
+        execute_with_operation,
     };
-    execute_revision(
-        py,
-        &request,
-        operation,
-        render_by,
-        strict,
-        root,
-        allow_uncommitted,
-    )
-}
+    use pyo3::prelude::{PyRef, PyResult, Python, pyfunction};
 
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, allow_uncommitted=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
-fn preview_repour(
-    py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
-    render_by: &str,
-    strict: bool,
-    root: Option<&str>,
-    allow_uncommitted: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_revision(
-        py,
-        &request,
-        BeadOperation::PreviewRepour,
-        render_by,
-        strict,
-        root,
-        allow_uncommitted,
-    )
+    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
+    pub(super) fn execute(
+        py: Python<'_>,
+        request: PyRef<'_, PyBeadComposeRequest>,
+        render_by: &str,
+        strict: bool,
+    ) -> PyResult<PyBeadComposeReceipt> {
+        execute_revision(
+            py,
+            &request,
+            request.inner.operation,
+            render_by,
+            strict,
+            None,
+            false,
+        )
+    }
+
+    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
+    pub(super) fn render(
+        py: Python<'_>,
+        request: PyRef<'_, PyBeadComposeRequest>,
+        render_by: &str,
+        strict: bool,
+    ) -> PyResult<PyBeadComposeReceipt> {
+        execute_with_operation(py, &request, Some(BeadOperation::Render), render_by, strict)
+    }
+
+    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
+    pub(super) fn validate(
+        py: Python<'_>,
+        request: PyRef<'_, PyBeadComposeRequest>,
+        render_by: &str,
+        strict: bool,
+    ) -> PyResult<PyBeadComposeReceipt> {
+        execute_with_operation(
+            py,
+            &request,
+            Some(BeadOperation::Validate),
+            render_by,
+            strict,
+        )
+    }
+
+    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None))]
+    pub(super) fn preview_pour(
+        py: Python<'_>,
+        request: PyRef<'_, PyBeadComposeRequest>,
+        render_by: &str,
+        strict: bool,
+        root: Option<&str>,
+    ) -> PyResult<PyBeadComposeReceipt> {
+        execute_revision(
+            py,
+            &request,
+            BeadOperation::PreviewPour,
+            render_by,
+            strict,
+            root,
+            false,
+        )
+    }
+
+    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, dry_run=false))]
+    pub(super) fn pour(
+        py: Python<'_>,
+        request: PyRef<'_, PyBeadComposeRequest>,
+        render_by: &str,
+        strict: bool,
+        root: Option<&str>,
+        dry_run: bool,
+    ) -> PyResult<PyBeadComposeReceipt> {
+        execute_revision(
+            py,
+            &request,
+            if dry_run {
+                BeadOperation::PreviewPour
+            } else {
+                BeadOperation::Pour
+            },
+            render_by,
+            strict,
+            root,
+            false,
+        )
+    }
+
+    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
+    pub(super) fn preview_attach(
+        py: Python<'_>,
+        request: PyRef<'_, PyBeadComposeRequest>,
+        render_by: &str,
+        strict: bool,
+    ) -> PyResult<PyBeadComposeReceipt> {
+        execute_with_operation(
+            py,
+            &request,
+            Some(BeadOperation::PreviewAttach),
+            render_by,
+            strict,
+        )
+    }
+    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
+    pub(super) fn attach(
+        py: Python<'_>,
+        request: PyRef<'_, PyBeadComposeRequest>,
+        render_by: &str,
+        strict: bool,
+    ) -> PyResult<PyBeadComposeReceipt> {
+        execute_with_operation(py, &request, Some(BeadOperation::Attach), render_by, strict)
+    }
+
+    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, dry_run=false, allow_uncommitted=false))]
+    pub(super) fn repour(
+        py: Python<'_>,
+        request: PyRef<'_, PyBeadComposeRequest>,
+        render_by: &str,
+        strict: bool,
+        root: Option<&str>,
+        dry_run: bool,
+        allow_uncommitted: bool,
+    ) -> PyResult<PyBeadComposeReceipt> {
+        let operation = if dry_run {
+            BeadOperation::PreviewRepour
+        } else {
+            BeadOperation::Repour
+        };
+        execute_revision(
+            py,
+            &request,
+            operation,
+            render_by,
+            strict,
+            root,
+            allow_uncommitted,
+        )
+    }
+
+    #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, allow_uncommitted=false))]
+    pub(super) fn preview_repour(
+        py: Python<'_>,
+        request: PyRef<'_, PyBeadComposeRequest>,
+        render_by: &str,
+        strict: bool,
+        root: Option<&str>,
+        allow_uncommitted: bool,
+    ) -> PyResult<PyBeadComposeReceipt> {
+        execute_revision(
+            py,
+            &request,
+            BeadOperation::PreviewRepour,
+            render_by,
+            strict,
+            root,
+            allow_uncommitted,
+        )
+    }
 }
 
 #[pymodule]
@@ -938,15 +967,15 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyBeadStageReceipt>()?;
     module.add_class::<PyBeadComposeReceipt>()?;
     module.add_class::<PyBeadComposeRequest>()?;
-    module.add_function(wrap_pyfunction!(execute, module)?)?;
-    module.add_function(wrap_pyfunction!(render, module)?)?;
-    module.add_function(wrap_pyfunction!(validate, module)?)?;
-    module.add_function(wrap_pyfunction!(preview_pour, module)?)?;
-    module.add_function(wrap_pyfunction!(pour, module)?)?;
-    module.add_function(wrap_pyfunction!(preview_attach, module)?)?;
-    module.add_function(wrap_pyfunction!(attach, module)?)?;
-    module.add_function(wrap_pyfunction!(repour, module)?)?;
-    module.add_function(wrap_pyfunction!(preview_repour, module)?)?;
+    module.add_function(wrap_pyfunction!(py_operations::execute, module)?)?;
+    module.add_function(wrap_pyfunction!(py_operations::render, module)?)?;
+    module.add_function(wrap_pyfunction!(py_operations::validate, module)?)?;
+    module.add_function(wrap_pyfunction!(py_operations::preview_pour, module)?)?;
+    module.add_function(wrap_pyfunction!(py_operations::pour, module)?)?;
+    module.add_function(wrap_pyfunction!(py_operations::preview_attach, module)?)?;
+    module.add_function(wrap_pyfunction!(py_operations::attach, module)?)?;
+    module.add_function(wrap_pyfunction!(py_operations::repour, module)?)?;
+    module.add_function(wrap_pyfunction!(py_operations::preview_repour, module)?)?;
     Ok(())
 }
 
@@ -1117,6 +1146,7 @@ mod tests {
                 py,
                 &PyBeadComposeRequest {
                     inner: request.clone(),
+                    roots_description: String::new(),
                 },
                 Some(BeadOperation::Render),
                 "sc-compose",

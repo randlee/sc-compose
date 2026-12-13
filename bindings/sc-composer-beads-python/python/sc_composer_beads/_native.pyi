@@ -100,6 +100,7 @@ class BeadComposeRequest:
         formula_name: str | None = None,
         bead_variables: Mapping[str, str] | None = None,
         bd_executable: str | PathLike[str] | None = None,
+        allowed_roots: list[str | PathLike[str]] | None = None,
         pour_authorization: str | None = None,
         parent: str | None = None,
         ref: str | None = None,
