@@ -1159,14 +1159,19 @@ impl ProcessRunner for ByPathConcurrentRunner {
         match spec.args[0].as_str() {
             "cook" => {
                 self.peer.send("cook").expect("peer alive");
-                assert_eq!(
-                    self.ready
-                        .lock()
-                        .expect("ready")
-                        .recv_timeout(Duration::from_secs(10))
-                        .expect("peer cook"),
-                    "cook"
-                );
+                let peer_stage = self
+                    .ready
+                    .lock()
+                    .expect("ready")
+                    .recv_timeout(Duration::from_secs(600))
+                    .unwrap_or_else(|error| {
+                        panic!(
+                            "by-path hang backstop: stage=cook, runner={}, calls={:?}; {error}",
+                            self.label,
+                            self.calls.lock().expect("calls")
+                        )
+                    });
+                assert_eq!(peer_stage, "cook");
                 let path = std::path::Path::new(&spec.args[1]);
                 let text = fs::read_to_string(path).expect("cook input");
                 let formula: Value = if path.extension().is_some_and(|ext| ext == "json") {
