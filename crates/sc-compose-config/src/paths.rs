@@ -29,21 +29,12 @@ pub(crate) fn resolve(value: &str, source: &Source, env: &Environment) -> Result
         return Ok(expanded);
     }
     let base = match source.kind {
-        SourceKind::File => {
-            let path = Path::new(&source.name);
-            let parent = path.parent().ok_or("configuration file has no parent")?;
-            if parent
-                .file_name()
-                .is_some_and(|name| name == "sc-compose.d")
-            {
-                env.home.clone().ok_or("home directory is unavailable")?
-            } else {
-                parent
-                    .parent()
-                    .ok_or("configuration directory has no parent")?
-                    .to_path_buf()
-            }
-        }
+        SourceKind::File => Path::new(&source.name)
+            .ancestors()
+            .find(|path| path.file_name().is_some_and(|name| name == ".sc"))
+            .and_then(Path::parent)
+            .ok_or("configuration file is not under .sc")?
+            .to_path_buf(),
         SourceKind::Default => env.current_dir.clone(),
         _ => return Err("environment path must be absolute or begin with ~".into()),
     };
@@ -66,4 +57,33 @@ pub(crate) fn directory_of(row: &ResolvedRow, env: &Environment) -> Result<PathB
         .ok_or_else(|| "expected a path string".to_owned())?;
     let path = resolve(value, &row.source, env)?;
     directory(&path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_paths_resolve_from_declaring_sc_parent() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let root = temp.path();
+        let env = Environment {
+            home: Some(root.join("different-home")),
+            vars: Vec::new(),
+            exe_dir: None,
+            current_dir: root.join("cwd"),
+        };
+        for name in [".sc/sc-compose.toml", ".sc/sc-compose.d/dropin.toml"] {
+            let source = Source::file(root.join(name));
+            assert_eq!(
+                resolve("relative", &source, &env).unwrap(),
+                root.join("relative")
+            );
+        }
+        let outside = Source::file(root.join("other/config.toml"));
+        assert_eq!(
+            resolve("relative", &outside, &env).unwrap_err(),
+            "configuration file is not under .sc"
+        );
+    }
 }
