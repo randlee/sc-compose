@@ -171,8 +171,7 @@ fn errors_expose_canonical_codes_and_recovery_hints() {
         extract(&xml_request("<x>{{ first }}{{ second }}</x>", "<x>AB</x>")).unwrap_err();
     assert!(matches!(
         &ambiguous.recovery_hints()[0].kind,
-        RecoveryHintKind::DisambiguateOccurrences { description }
-            if description.contains("adjacent")
+        RecoveryHintKind::DisambiguateOccurrences { .. }
     ));
 
     let duplicate = ExtractError::ambiguous(

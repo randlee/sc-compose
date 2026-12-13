@@ -253,13 +253,7 @@ fn map_raw_text_error(error: raw_text::RawTextMatchError, path: &[XmlPathSegment
                 .error(format!("{message} at {}", format_path(path)))
         }
         raw_text::RawTextMatchError::AmbiguousDelimiter { span, message } => {
-            if message.contains("adjacent variable") {
-                ExtractError::ambiguous_delimiter(
-                    "adjacent XML variable expressions have no structural delimiter",
-                )
-            } else {
-                ExtractError::ambiguous(raw_text::format_diagnostic_message(&message, span), None)
-            }
+            ExtractError::ambiguous(raw_text::format_diagnostic_message(&message, span), None)
         }
     }
 }
