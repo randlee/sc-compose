@@ -1620,3 +1620,46 @@ fn structured_depth_boundary_and_quoted_brackets_stay_distinct() {
         assert_eq!(report.values[&variable("value")], value, "{format:?}");
     }
 }
+
+#[test]
+fn all_structural_formats_share_the_exact_input_byte_boundary() {
+    const MAX_BYTES: usize = 1_048_576;
+    for (format, name, template, prefix, suffix) in [
+        (ExtractFormat::Json, "JSON", r#""{{ value }}""#, "\"", "\""),
+        (ExtractFormat::Yaml, "YAML", r#""{{ value }}""#, "\"", "\""),
+        (
+            ExtractFormat::Toml,
+            "TOML",
+            "value = '{{ value }}'",
+            "value = '",
+            "'",
+        ),
+        (
+            ExtractFormat::Xml,
+            "XML",
+            "<x>{{ value }}</x>",
+            "<x>",
+            "</x>",
+        ),
+    ] {
+        let value = "x".repeat(MAX_BYTES - prefix.len() - suffix.len());
+        let rendered = format!("{prefix}{value}{suffix}");
+        assert_eq!(rendered.len(), MAX_BYTES);
+        let report = extract(&ExtractRequest::new(template, &rendered, format, &[], &[])).unwrap();
+        assert_eq!(report.values[&variable("value")], value, "{name}");
+        let oversized = format!("{prefix}{value}x{suffix}");
+        let error =
+            extract(&ExtractRequest::new(template, &oversized, format, &[], &[])).unwrap_err();
+        assert_eq!(
+            error.code(),
+            sc_composer::DiagnosticCode::ErrExtractInputLimit,
+            "{name}"
+        );
+        assert!(
+            error.to_string().contains(&format!(
+                "{name} rendered {name} input is 1048577 bytes; maximum is 1048576 bytes"
+            )),
+            "{error}"
+        );
+    }
+}
