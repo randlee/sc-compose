@@ -675,6 +675,7 @@ def test_attach_request_rejects_invalid_parent_and_ref(
 
     assert raised.value.code == "BEADS_GRAPH_ID_INVALID"
     assert raised.value.stage == "validate"
+    assert raised.value.recovery == "Correct the identifier according to the named field's grammar."
     if parent != "proj-100":
         assert raised.value.details == {"field": "bead", "value": parent, "rule": "bead ids are non-empty and contain no whitespace or control characters"}
         assert "bead ids are non-empty and contain no whitespace or control characters" in str(raised.value)

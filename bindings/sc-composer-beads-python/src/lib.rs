@@ -9,9 +9,9 @@ use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyTuple, PyType};
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError as RustBeadComposeError, BeadComposeReceipt,
-    BeadComposeRequest, BeadErrorClass, BeadExecution, BeadExecutionOptions, BeadId, BeadOperation,
-    BeadOutcome, BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, PourAuthorization,
-    execute, revision_options_for_request,
+    BeadComposeRequest, BeadDiagnostic, BeadErrorClass, BeadExecution, BeadExecutionOptions,
+    BeadId, BeadOperation, BeadOutcome, BeadRenderBy, BeadStage, BeadStageOutcome,
+    BeadStageReceipt, PourAuthorization, execute, revision_options_for_request,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -48,37 +48,11 @@ fn error(
     stage: Option<&str>,
     message: impl Into<String>,
 ) -> PyErr {
-    error_with_details(py, &code.into(), stage, &message.into(), None)
-}
-
-/// Build the typed `BeadComposeError` from the registered exception class.
-fn error_with_details(
-    py: Python<'_>,
-    code: &str,
-    stage: Option<&str>,
-    message: &str,
-    details: Option<BTreeMap<String, String>>,
-) -> PyErr {
     match bead_error_type(py) {
-        Ok(class) => match details {
-            Some(details) => PyErr::from_type(
-                class,
-                (
-                    code.to_owned(),
-                    message.to_owned(),
-                    stage.map(str::to_owned),
-                    details,
-                ),
-            ),
-            None => PyErr::from_type(
-                class,
-                (
-                    code.to_owned(),
-                    message.to_owned(),
-                    stage.map(str::to_owned),
-                ),
-            ),
-        },
+        Ok(class) => PyErr::from_type(
+            class,
+            (code.into(), message.into(), stage.map(str::to_owned)),
+        ),
         Err(construction_error) => construction_error,
     }
 }
@@ -134,61 +108,35 @@ fn rust_error_to_pyerr_with_roots(
         }
         _ => error_kind.to_string(),
     };
-    let error = error_with_details(
+    let envelope = BeadDiagnostic::graph_id_invalid(error_kind)
+        .map_or_else(|| serde_json::to_value(error_kind), serde_json::to_value);
+    let error = error(
         py,
         error_kind.code(),
         rust_error_stage(error_kind),
         &message,
-        rust_error_details(error_kind),
     );
-    if matches!(
-        error_kind,
-        RustBeadComposeError::GraphPlanChanged { .. }
-            | RustBeadComposeError::GraphPlanPathInvalid { .. }
-            | RustBeadComposeError::GraphDirty
-            | RustBeadComposeError::GraphDirtyUnknown { .. }
-            | RustBeadComposeError::GraphApplyPartial { .. }
-    ) && let Ok(envelope) = serde_json::to_value(error_kind)
-    {
-        let value = error.value(py);
-        if let Some(details) = envelope.get("details") {
-            let details = match json_to_py(py, details) {
-                Ok(details) => details,
-                Err(error) => return error,
-            };
-            if let Err(error) = value.setattr("_details", details) {
-                return error;
-            }
-        }
-        if let Some(recovery) = envelope.get("recovery").and_then(Value::as_str)
-            && let Err(error) = value.setattr("_recovery", recovery)
-        {
-            return error;
-        }
+    let Ok(envelope) = envelope else {
+        return error;
+    };
+    let value = error.value(py);
+    let details = match envelope.get("details").filter(|details| !details.is_null()) {
+        Some(details) => match json_to_py(py, details) {
+            Ok(details) => details,
+            Err(error) => return error,
+        },
+        None => py.None(),
+    };
+    if let Err(error) = value.setattr("_details", details) {
+        return error;
+    }
+    if let Err(error) = value.setattr(
+        "_recovery",
+        envelope.get("recovery").and_then(Value::as_str),
+    ) {
+        return error;
     }
     error
-}
-
-/// Structured `details` of the errors that name an offending field value.
-fn rust_error_details(error_kind: &RustBeadComposeError) -> Option<BTreeMap<String, String>> {
-    let (field, value, rule) = match error_kind {
-        RustBeadComposeError::OutputPathInvalid { path, rule } => (
-            "rendered_formula".to_owned(),
-            path.to_string_lossy().into_owned(),
-            rule.clone(),
-        ),
-        RustBeadComposeError::GraphIdInvalid { field, value } => (
-            field.as_str().to_owned(),
-            value.clone(),
-            field.rule().to_owned(),
-        ),
-        _ => return None,
-    };
-    Some(BTreeMap::from([
-        ("field".to_owned(), field),
-        ("value".to_owned(), value),
-        ("rule".to_owned(), rule),
-    ]))
 }
 
 fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>, field: &str) -> PyResult<Value> {
@@ -937,37 +885,87 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::*;
-    use sc_composer_beads::BeadPourMode;
+    use sc_composer_beads::{
+        BeadPourMode, GraphConflictReason, GraphDependencyType, GraphIdField, MissingEdge,
+    };
     use serde_json::json;
 
-    /// Both detail-bearing errors share one branch and keep their exact
-    /// `details`; other errors carry none.
+    fn assert_python_error_envelope(py: Python<'_>, error: &RustBeadComposeError) {
+        let envelope = BeadDiagnostic::graph_id_invalid(error)
+            .map_or_else(|| serde_json::to_value(error), serde_json::to_value)
+            .unwrap();
+        let value = rust_error_to_pyerr(py, error).into_value(py).into_bound(py);
+        let details = value.getattr("_details").unwrap();
+        let details = py_to_json(py, &details, "details").unwrap();
+        assert_eq!(details, envelope["details"]);
+        assert_eq!(
+            value
+                .getattr("_recovery")
+                .unwrap()
+                .extract::<Option<String>>()
+                .unwrap(),
+            envelope
+                .get("recovery")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        );
+    }
+
+    /// Every core error in F1 uses the serialized diagnostic; graph-id
+    /// refusals use the canonical rule-bearing diagnostic.
     #[test]
-    fn typed_errors_keep_details_through_one_branch() {
+    fn rust_errors_keep_core_details_and_recovery_in_python() {
         Python::initialize();
         Python::attach(|py| {
-            let output = RustBeadComposeError::OutputPathInvalid {
-                path: PathBuf::from("out.formula.toml"),
-                rule: "must be inside".to_owned(),
-            };
-            let value = rust_error_to_pyerr(py, &output)
-                .into_value(py)
-                .into_bound(py);
-            assert_eq!(value.get_type().name().unwrap(), "BeadComposeError");
-            assert_eq!(
-                value.getattr("code").unwrap().extract::<String>().unwrap(),
-                output.code()
-            );
-            let details: BTreeMap<String, String> =
-                value.getattr("details").unwrap().extract().unwrap();
-            assert_eq!(
-                details,
-                BTreeMap::from([
-                    ("field".to_owned(), "rendered_formula".to_owned()),
-                    ("rule".to_owned(), "must be inside".to_owned()),
-                    ("value".to_owned(), "out.formula.toml".to_owned()),
-                ])
-            );
+            let parent = BeadId::new("proj-1").unwrap();
+            let child = BeadId::new("proj-1.ref-build").unwrap();
+            let blocks = GraphDependencyType::try_from("blocks".to_owned()).unwrap();
+            let validates = GraphDependencyType::try_from("validates".to_owned()).unwrap();
+            let errors = [
+                RustBeadComposeError::GraphApplyUnconfirmed {
+                    command: vec!["bd".to_owned(), "create".to_owned(), "--graph".to_owned()],
+                    cause: "response is missing ids".to_owned(),
+                    ids: vec![parent.clone()],
+                },
+                RustBeadComposeError::GraphApplyFailed {
+                    command: vec!["bd".to_owned(), "create".to_owned()],
+                    status: Some(1),
+                    cause: "injected apply failure".to_owned(),
+                },
+                RustBeadComposeError::GraphReadFailed {
+                    command: vec!["bd".to_owned(), "show".to_owned()],
+                    status: Some(1),
+                    cause: "injected read failure".to_owned(),
+                },
+                RustBeadComposeError::GraphEdgeMissing {
+                    edges: vec![MissingEdge {
+                        from: child.clone(),
+                        to: parent.clone(),
+                        kind: blocks.clone(),
+                    }],
+                },
+                RustBeadComposeError::GraphEdgeConflict {
+                    from: child,
+                    to: parent.clone(),
+                    existing: blocks,
+                    requested: validates,
+                },
+                RustBeadComposeError::GraphConflict {
+                    id: parent,
+                    reason: GraphConflictReason::NotOwned,
+                },
+                RustBeadComposeError::GraphIdInvalid {
+                    field: GraphIdField::Ref,
+                    value: "bad.ref".to_owned(),
+                },
+                RustBeadComposeError::OutputPathInvalid {
+                    path: PathBuf::from("out.formula.toml"),
+                    rule: "must be inside".to_owned(),
+                },
+            ];
+            for error in &errors {
+                assert_python_error_envelope(py, error);
+            }
             let plain = request_error(py, "bad").into_value(py).into_bound(py);
             assert!(plain.getattr("details").unwrap().is_none());
             assert_eq!(
