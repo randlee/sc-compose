@@ -166,13 +166,15 @@ fn scan_templates_recursive(
             )
             .with_source(error)
         })?;
+        if file_type.is_symlink() && path.is_dir() {
+            continue;
+        }
         if file_type.is_dir() {
             scan_templates_recursive(root, &path, templates)?;
-        } else if file_type.is_file()
-            && path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| crate::template_ext::strip_all_template_suffixes(name) != name)
+        } else if path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| crate::template_ext::strip_all_template_suffixes(name) != name)
         {
             templates.push(path);
         }
@@ -231,6 +233,29 @@ mod tests {
             }
         }
         assert_eq!(super::scan_templates(root.path()).unwrap(), vec![template]);
+    }
+
+    #[test]
+    fn scan_preserves_file_symlinks() {
+        let root = tempfile::tempdir().unwrap();
+        let target = root.path().join("contents.txt");
+        let link = root.path().join("linked.j2");
+        fs::write(&target, "hello").unwrap();
+        #[cfg(unix)]
+        let result = std::os::unix::fs::symlink(&target, &link);
+        #[cfg(windows)]
+        let result = std::os::windows::fs::symlink_file(&target, &link);
+        if let Err(error) = result {
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::Unsupported
+            ) {
+                eprintln!("symlink creation unavailable: {error}");
+                return;
+            }
+            panic!("symlink creation failed: {error}");
+        }
+        assert_eq!(super::scan_templates(root.path()).unwrap(), vec![link]);
     }
 
     #[test]
