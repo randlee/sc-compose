@@ -9,6 +9,7 @@ use crate::render_request::{build_multi_pass_request, build_request};
 use crate::{CommandError, print_json};
 
 pub(crate) fn run_verify(
+    json: bool,
     args: &VerifyArgs,
     observer: &mut CliObserver,
     roots: &sc_compose_config::EffectiveRoots,
@@ -39,7 +40,7 @@ pub(crate) fn run_verify(
             .map_err(CommandError::compose)?
     };
 
-    if args.json {
+    if json {
         print_json(
             serde_json::json!({
                 "clean": result.clean,

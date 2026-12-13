@@ -12,18 +12,20 @@ use crate::template_store::{AddError, GetTemplateError, TemplateStore};
 use crate::{CommandError, print_json};
 
 pub(crate) fn run_templates_list(
-    args: &ListArgs,
+    json: bool,
+    _args: &ListArgs,
     settings: &sc_compose_config::Settings,
 ) -> Result<i32, CommandError> {
     let store = TemplateStore::templates(&settings.templates_dir);
     let packs = store
         .list()
         .map_err(|error| CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse))?;
-    print_pack_list(&packs, args.json).map_err(CommandError::usage)?;
+    print_pack_list(&packs, json).map_err(CommandError::usage)?;
     Ok(crate::exit_codes::SUCCESS)
 }
 
 pub(crate) fn run_templates_render(
+    json: bool,
     args: &TemplatesArgs,
     observer: &mut dyn CompositionObserver,
     settings: &sc_compose_config::Settings,
@@ -58,10 +60,11 @@ pub(crate) fn run_templates_render(
         read_block_pair(&args.input, &args.render)?,
     )?;
     let request = crate::config::confined_request(request, &settings.roots);
-    execute_render(&request, &args.render, observer)
+    execute_render(json, &request, &args.render, observer)
 }
 
 pub(crate) fn run_templates_add(
+    json: bool,
     args: &TemplatesAddArgs,
     settings: &sc_compose_config::Settings,
 ) -> Result<i32, CommandError> {
@@ -78,7 +81,7 @@ pub(crate) fn run_templates_add(
             ));
         }
     };
-    if args.json {
+    if json {
         print_json(
             serde_json::json!({
                 "name": result.name,

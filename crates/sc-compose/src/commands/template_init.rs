@@ -47,10 +47,13 @@ struct MultiPassHeader {
     json_escape_mode: Option<&'static str>,
 }
 
-pub(crate) fn run_frontmatter_init(args: &FrontmatterInitArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_frontmatter_init(
+    json: bool,
+    args: &FrontmatterInitArgs,
+) -> Result<i32, CommandError> {
     let result = sc_composer::frontmatter_init(&args.file, args.force, args.dry_run)
         .map_err(CommandError::compose)?;
-    if args.json && args.dry_run {
+    if json && args.dry_run {
         print_json(
             serde_json::json!({
                 "action": "frontmatter-init",
@@ -63,7 +66,7 @@ pub(crate) fn run_frontmatter_init(args: &FrontmatterInitArgs) -> Result<i32, Co
             Vec::new(),
         )
         .map_err(CommandError::usage)?;
-    } else if args.json {
+    } else if json {
         print_json_frontmatter_init(&result).map_err(CommandError::usage)?;
     } else if args.dry_run {
         println!("{}", result.frontmatter_text);
@@ -72,6 +75,7 @@ pub(crate) fn run_frontmatter_init(args: &FrontmatterInitArgs) -> Result<i32, Co
 }
 
 pub(crate) fn run_template_init(
+    json: bool,
     args: &TemplateInitArgs,
     groups: &PassGroups,
 ) -> Result<i32, CommandError> {
@@ -110,7 +114,7 @@ pub(crate) fn run_template_init(
         .collect::<Result<Vec<_>, CommandError>>()?;
 
     let result = template_init_file(&args.file, &init_passes, args.force, args.dry_run)?;
-    if args.json && args.dry_run {
+    if json && args.dry_run {
         print_json(
             serde_json::json!({
                 "action": "template-init",
@@ -123,7 +127,7 @@ pub(crate) fn run_template_init(
             Vec::new(),
         )
         .map_err(CommandError::usage)?;
-    } else if args.json {
+    } else if json {
         print_json(
             serde_json::json!({
                 "template_path": to_forward_slash(&result.target_path),

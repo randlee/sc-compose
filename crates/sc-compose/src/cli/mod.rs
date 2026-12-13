@@ -1,8 +1,8 @@
-mod capability;
+#[cfg(test)]
+mod capability_tests;
 mod pass_input;
 mod schema;
 
-pub(crate) use capability::command_wants_json;
 pub(crate) use pass_input::{
     PassGroups, PassInputArgs, parse_cli_from, parse_var, raw_args_want_json,
 };

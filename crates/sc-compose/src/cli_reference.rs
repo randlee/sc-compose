@@ -43,7 +43,8 @@ struct ArgumentModel {
 }
 
 pub(crate) fn model() -> Value {
-    let command = Cli::command();
+    let mut command = Cli::command();
+    command.build();
     json!(command_model(&command, command.get_name()))
 }
 

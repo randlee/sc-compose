@@ -2,9 +2,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand, ValueEnum};
 
-pub(crate) use crate::commands::reports::{
-    ReportCatalogArgs, ReportRenderManyArgs, ReportsArgs, ReportsSubcommand,
-};
+pub(crate) use crate::commands::reports::{ReportCatalogArgs, ReportRenderManyArgs, ReportsArgs};
 
 #[derive(Debug, clap::Parser)]
 #[command(name = "sc-compose")]
@@ -15,6 +13,8 @@ pub(crate) use crate::commands::reports::{
     after_help = "Detailed feature manuals ship with this CLI — run `sc-compose help` (or `sc-compose help <topic>`) to read them, starting from the exit-code contract."
 )]
 pub(crate) struct Cli {
+    #[arg(long, global = true, help = "Emit machine-readable JSON output")]
+    pub(crate) json: bool,
     #[command(subcommand)]
     pub(crate) command: Command,
     #[arg(skip)]
@@ -65,13 +65,7 @@ pub(crate) enum Command {
 }
 
 #[derive(Debug, Clone, Args)]
-pub(crate) struct ReferenceArgs {
-    #[arg(
-        long,
-        help = "Emit the reference model in the diagnostic JSON envelope"
-    )]
-    pub(crate) json: bool,
-}
+pub(crate) struct ReferenceArgs;
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct BeadArgs {
@@ -190,11 +184,6 @@ pub(crate) struct BeadRequestArgs {
     pub(crate) render_by: BeadRenderByArg,
     #[arg(long, help = "Enable schema-scoped undeclared-variable validation")]
     pub(crate) strict: bool,
-    #[arg(
-        long,
-        help = "Emit the Beads receipt in the standard diagnostic JSON envelope"
-    )]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -213,8 +202,6 @@ pub(crate) struct HelpArgs {
     pub(crate) topic: Option<String>,
     #[arg(long, conflicts_with = "topic", help = "List available manual topics")]
     pub(crate) list: bool,
-    #[arg(long, help = "Emit the manual response as a diagnostic JSON envelope")]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -223,8 +210,6 @@ pub(crate) struct ScLintArgs {
     pub(crate) target: String,
     #[arg(long, default_value = ".", help = "Repository root passed to sc-lint")]
     pub(crate) root: PathBuf,
-    #[arg(long, help = "Emit the sc-lint envelope as machine-readable JSON")]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -340,8 +325,6 @@ pub(crate) struct RenderBehaviorArgs {
     pub(crate) prompt: Option<String>,
     #[arg(long, help = "Read the user prompt block from a file or stdin")]
     pub(crate) prompt_file: Option<String>,
-    #[arg(long, help = "Emit machine-readable JSON output")]
-    pub(crate) json: bool,
     #[arg(long, help = "Report the derived output target without writing files")]
     pub(crate) dry_run: bool,
     #[arg(
@@ -355,8 +338,6 @@ pub(crate) struct RenderBehaviorArgs {
 pub(crate) struct ResolveArgs {
     #[command(flatten)]
     pub(crate) common: CommonArgs,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -381,8 +362,6 @@ pub(crate) struct ValidateArgs {
         help = "Render in memory and check the exact output without emitting a body or file"
     )]
     pub(crate) check_render: bool,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -431,8 +410,6 @@ pub(crate) struct VerifyArgs {
         help = "Override one builtin variable as key=value for deterministic verification"
     )]
     pub(crate) builtin_vars: Vec<(String, String)>,
-    #[arg(long, help = "Emit machine-readable JSON output")]
-    pub(crate) json: bool,
     #[arg(help = "Concrete deployed file to compare against")]
     pub(crate) deployed: PathBuf,
 }
@@ -464,11 +441,6 @@ pub(crate) struct ExtractArgs {
         help = "Exclude this variable; repeat for multiple names"
     )]
     pub(crate) exclude: Vec<String>,
-    #[arg(
-        long,
-        help = "Emit machine-readable JSON output (format is XML by default)"
-    )]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -517,8 +489,6 @@ pub(crate) struct TemplateInitArgs {
     #[arg(long)]
     pub(crate) force: bool,
     #[arg(long)]
-    pub(crate) json: bool,
-    #[arg(long)]
     pub(crate) dry_run: bool,
 }
 
@@ -529,8 +499,6 @@ pub(crate) struct FrontmatterInitArgs {
     #[arg(long)]
     pub(crate) force: bool,
     #[arg(long)]
-    pub(crate) json: bool,
-    #[arg(long)]
     pub(crate) dry_run: bool,
 }
 
@@ -539,16 +507,11 @@ pub(crate) struct InitArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
     #[arg(long)]
-    pub(crate) json: bool,
-    #[arg(long)]
     pub(crate) dry_run: bool,
 }
 
 #[derive(Debug, Clone, Args)]
-pub(crate) struct ObservabilityHealthArgs {
-    #[arg(long)]
-    pub(crate) json: bool,
-}
+pub(crate) struct ObservabilityHealthArgs;
 
 #[derive(Debug, Clone, Args)]
 #[command(args_conflicts_with_subcommands = true)]
@@ -591,10 +554,7 @@ pub(crate) enum TemplatesSubcommand {
 }
 
 #[derive(Debug, Clone, Args)]
-pub(crate) struct ListArgs {
-    #[arg(long, help = "Emit machine-readable JSON output")]
-    pub(crate) json: bool,
-}
+pub(crate) struct ListArgs;
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct TemplatesAddArgs {
@@ -602,8 +562,6 @@ pub(crate) struct TemplatesAddArgs {
     pub(crate) src: PathBuf,
     /// Optional pack name override.
     pub(crate) name: Option<String>,
-    #[arg(long, help = "Emit machine-readable JSON output")]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]

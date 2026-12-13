@@ -22,7 +22,7 @@ use mimalloc::MiMalloc;
 use sc_composer::{Diagnostic, DiagnosticCode};
 use serde::Serialize;
 
-use crate::cli::{Cli, command_wants_json, parse_cli_from, raw_args_want_json};
+use crate::cli::{Cli, parse_cli_from, raw_args_want_json};
 pub(crate) use crate::command_error::CommandError;
 use sc_observability::v2::Logger;
 
@@ -74,7 +74,7 @@ fn run_cli(cli: Cli) -> i32 {
     let settings = match config::load(&cli) {
         Ok(settings) => settings,
         Err(error) => {
-            report_error(&error, command_wants_json(&cli.command));
+            report_error(&error, cli.json);
             return error.exit_code;
         }
     };
@@ -104,7 +104,7 @@ fn run_cli_with_settings<F>(
 where
     F: FnOnce(bool) -> Result<Logger, CommandError>,
 {
-    let wants_json = command_wants_json(&cli.command);
+    let wants_json = cli.json;
     let logger = match build_logger(wants_json) {
         Ok(logger) => logger,
         Err(error) => {

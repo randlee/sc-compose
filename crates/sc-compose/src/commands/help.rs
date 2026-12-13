@@ -11,10 +11,10 @@ fn print_topic_index_json(topics: &[&'static str]) -> Result<(), CommandError> {
     print_json(serde_json::json!({ "topics": topics }), Vec::new()).map_err(CommandError::usage)
 }
 
-pub(crate) fn run_help(args: &HelpArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_help(json: bool, args: &HelpArgs) -> Result<i32, CommandError> {
     if args.list {
         let topics = help_topics::topic_names();
-        if args.json {
+        if json {
             print_topic_index_json(&topics)?;
         } else {
             for topic in topics {
@@ -26,7 +26,7 @@ pub(crate) fn run_help(args: &HelpArgs) -> Result<i32, CommandError> {
 
     if let Some(topic) = args.topic.as_deref() {
         if let Some(manual) = help_topics::find(topic) {
-            if args.json {
+            if json {
                 print_json(
                     serde_json::json!({ "topic": topic, "manual": manual }),
                     Vec::new(),
@@ -50,7 +50,7 @@ pub(crate) fn run_help(args: &HelpArgs) -> Result<i32, CommandError> {
         ));
     }
 
-    if args.json {
+    if json {
         let topics = help_topics::topic_names();
         print_topic_index_json(&topics)?;
     } else {

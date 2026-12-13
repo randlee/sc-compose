@@ -8,7 +8,10 @@ use crate::reporting::output::{FinalizeReportRequest, finalize_report_outputs};
 use crate::reporting::publish_manifest::write_publish_manifest;
 use crate::{CommandError, print_json};
 
-pub(crate) fn run_reports_finalize(args: &ReportsFinalizeArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_reports_finalize(
+    json: bool,
+    args: &ReportsFinalizeArgs,
+) -> Result<i32, CommandError> {
     let result = finalize_report_outputs(
         &args.root,
         &FinalizeReportRequest {
@@ -24,7 +27,7 @@ pub(crate) fn run_reports_finalize(args: &ReportsFinalizeArgs) -> Result<i32, Co
         CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
     })?;
 
-    if args.json {
+    if json {
         print_json(&result, Vec::new()).map_err(CommandError::usage)?;
     } else {
         super::print_materialized_report(&result);
@@ -33,12 +36,13 @@ pub(crate) fn run_reports_finalize(args: &ReportsFinalizeArgs) -> Result<i32, Co
 }
 
 pub(crate) fn run_reports_publish_manifest(
+    json: bool,
     args: &ReportsPublishManifestArgs,
 ) -> Result<i32, CommandError> {
     let result = write_publish_manifest(&args.root).map_err(|error| {
         CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
     })?;
-    if args.json {
+    if json {
         print_json(&result, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!("manifest: {}", to_forward_slash(&result.manifest_path));

@@ -12,16 +12,18 @@ use crate::cli::{RenderArgs, RenderBehaviorArgs};
 use crate::{CommandError, exit_codes};
 
 pub(crate) fn execute_render(
+    json: bool,
     request: &ComposeRequest,
     args: &RenderBehaviorArgs,
     observer: &mut dyn CompositionObserver,
 ) -> Result<i32, CommandError> {
     let result =
         sc_composer::compose_with_observer(request, observer).map_err(CommandError::compose)?;
-    finish_render(request, args, result, Vec::new())
+    finish_render(json, request, args, result, Vec::new())
 }
 
 pub(super) fn execute_render_with_expanded(
+    json: bool,
     request: &ComposeRequest,
     args: &RenderBehaviorArgs,
     observer: &mut dyn CompositionObserver,
@@ -36,10 +38,11 @@ pub(super) fn execute_render_with_expanded(
         expanded,
     )
     .map_err(CommandError::compose)?;
-    finish_render(request, args, result, extra_warnings)
+    finish_render(json, request, args, result, extra_warnings)
 }
 
 fn finish_render(
+    json: bool,
     request: &ComposeRequest,
     args: &RenderBehaviorArgs,
     result: sc_composer::ComposeResult,
@@ -55,19 +58,20 @@ fn finish_render(
         &result.variable_sources,
     )?;
     emit_render_output(
+        (json, result.resolved_files.len() > 1),
         request,
         args,
         &result.resolve_result.resolved_path,
         &checked_output,
         extra_warnings,
         render_check,
-        result.resolved_files.len() > 1,
     )?;
 
     Ok(exit_codes::SUCCESS)
 }
 
 pub(super) fn execute_custom_delimiter_render(
+    json: bool,
     request: &ComposeRequest,
     args: &RenderArgs,
     observer: &mut dyn CompositionObserver,
@@ -76,7 +80,7 @@ pub(super) fn execute_custom_delimiter_render(
     let result =
         sc_composer::compose_with_observer_and_delimiters(request, observer, Some((&open, &close)))
             .map_err(CommandError::compose)?;
-    finish_render(request, &args.render, result, Vec::new())
+    finish_render(json, request, &args.render, result, Vec::new())
 }
 
 fn checked_render_output(

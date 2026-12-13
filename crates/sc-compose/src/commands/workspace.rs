@@ -7,7 +7,7 @@ use crate::{CommandError, observability, print_diagnostic_messages, print_json};
 use anyhow::Result;
 use sc_composer::{RecoveryHint, RecoveryHintKind};
 
-pub(crate) fn run_init(args: &InitArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_init(json: bool, args: &InitArgs) -> Result<i32, CommandError> {
     let canonical_root =
         crate::reporting::path::canonical_workspace_root(&args.root).map_err(|mut error| {
             error
@@ -21,7 +21,7 @@ pub(crate) fn run_init(args: &InitArgs) -> Result<i32, CommandError> {
     let planned_changes = planned_init_changes(&canonical_root)?;
     let result =
         sc_composer::init_workspace(&args.root, args.dry_run).map_err(CommandError::compose)?;
-    if args.json {
+    if json {
         let payload = if args.dry_run {
             serde_json::json!({
                 "action": "init",
@@ -60,11 +60,12 @@ pub(crate) fn run_init(args: &InitArgs) -> Result<i32, CommandError> {
 }
 
 pub(crate) fn run_observability_health(
-    args: &ObservabilityHealthArgs,
+    json: bool,
+    _args: &ObservabilityHealthArgs,
     observer: &mut CliObserver,
 ) -> Result<i32, CommandError> {
     let health = observer.health();
-    if args.json {
+    if json {
         print_json(
             health_payload(&health).map_err(|error| CommandError::usage(error.into()))?,
             Vec::new(),

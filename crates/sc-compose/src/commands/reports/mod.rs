@@ -40,8 +40,6 @@ pub(crate) enum ReportsSubcommand {
 pub(crate) struct ReportsInitArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -54,8 +52,6 @@ pub(crate) struct ReportsSmokeArgs {
     pub(crate) vars: PathBuf,
     #[arg(long)]
     pub(crate) archive: bool,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -74,8 +70,6 @@ pub(crate) struct ReportsFinalizeArgs {
     pub(crate) artifacts: Vec<PathBuf>,
     #[arg(long)]
     pub(crate) archive: bool,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -86,40 +80,30 @@ pub(crate) struct ReportsRenderSpecArgs {
     pub(crate) spec_path: PathBuf,
     #[arg(long)]
     pub(crate) archive: bool,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct ReportsIndexArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct ReportsVerifyArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct ReportsPublishManifestArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct ReportCatalogArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -136,8 +120,6 @@ pub(crate) struct ReportRenderManyArgs {
     pub(crate) template_family: Option<String>,
     #[arg(long = "output-dir")]
     pub(crate) output_dir: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 fn print_materialized_report(result: &crate::reporting::output::MaterializedReport) {

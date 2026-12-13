@@ -9,9 +9,12 @@ use crate::reporting::render_many::{RenderManyRequest, SourceSetDefinition, rend
 use crate::reporting::spec::run_render_spec_report;
 use crate::{CommandError, print_json};
 
-pub(crate) fn run_reports_render_spec(args: &ReportsRenderSpecArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_reports_render_spec(
+    json: bool,
+    args: &ReportsRenderSpecArgs,
+) -> Result<i32, CommandError> {
     let (result, warnings) = run_render_spec_report(&args.root, &args.spec_path, args.archive)?;
-    if args.json {
+    if json {
         print_json(&result, warnings).map_err(CommandError::usage)?;
     } else {
         super::print_materialized_report(&result);
@@ -19,12 +22,15 @@ pub(crate) fn run_reports_render_spec(args: &ReportsRenderSpecArgs) -> Result<i3
     Ok(exit_codes::SUCCESS)
 }
 
-pub(crate) fn run_report_catalog(args: &ReportCatalogArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_report_catalog(
+    json: bool,
+    args: &ReportCatalogArgs,
+) -> Result<i32, CommandError> {
     let catalog = ReportCatalog::load(&args.root).map_err(|error| {
         CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
     })?;
 
-    if args.json {
+    if json {
         let payload = serde_json::json!({
             "catalog_path": to_forward_slash(&catalog.catalog_path),
             "report_count": catalog.reports.len(),
@@ -50,7 +56,10 @@ pub(crate) fn run_report_catalog(args: &ReportCatalogArgs) -> Result<i32, Comman
     Ok(exit_codes::SUCCESS)
 }
 
-pub(crate) fn run_report_render_many(args: &ReportRenderManyArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_report_render_many(
+    json: bool,
+    args: &ReportRenderManyArgs,
+) -> Result<i32, CommandError> {
     let template_selector = args.template.clone().unwrap_or_default();
     let request = RenderManyRequest {
         root: args.root.clone(),
@@ -66,7 +75,7 @@ pub(crate) fn run_report_render_many(args: &ReportRenderManyArgs) -> Result<i32,
         CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
     })?;
 
-    if args.json {
+    if json {
         let payload = serde_json::json!({
             "manifest_path": to_forward_slash(&result.manifest_path),
             "output_count": result.generated_outputs.len(),

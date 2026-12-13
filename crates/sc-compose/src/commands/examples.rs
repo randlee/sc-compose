@@ -11,16 +11,18 @@ use crate::template_store::TemplateStore;
 mod catalog;
 
 pub(crate) fn run_examples_list(
-    args: &ListArgs,
+    json: bool,
+    _args: &ListArgs,
     settings: &sc_compose_config::Settings,
 ) -> Result<i32, CommandError> {
     let store = TemplateStore::examples(&settings.data_dir);
     let packs = catalog::load(&store).map_err(pack_not_renderable_error)?;
-    catalog::print(&packs, args.json).map_err(CommandError::usage)?;
+    catalog::print(&packs, json).map_err(CommandError::usage)?;
     Ok(crate::exit_codes::SUCCESS)
 }
 
 pub(crate) fn run_examples_render(
+    json: bool,
     args: &ExamplesArgs,
     name: &str,
     observer: &mut dyn CompositionObserver,
@@ -37,7 +39,7 @@ pub(crate) fn run_examples_render(
         read_block_pair(&args.input, &args.render)?,
     )?;
     let request = crate::config::confined_request(request, &settings.roots);
-    execute_render(&request, &args.render, observer)
+    execute_render(json, &request, &args.render, observer)
 }
 
 fn example_not_found(store: &TemplateStore, name: &str) -> CommandError {

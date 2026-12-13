@@ -25,6 +25,7 @@ use compose_request::{
 };
 
 pub(crate) fn run_render(
+    json: bool,
     args: &RenderArgs,
     observer: &mut dyn CompositionObserver,
     roots: &sc_compose_config::EffectiveRoots,
@@ -53,6 +54,7 @@ pub(crate) fn run_render(
             Vec::new()
         };
         return execute_render_with_expanded(
+            json,
             &request,
             &args.render,
             observer,
@@ -75,14 +77,15 @@ pub(crate) fn run_render(
 
     if args.brace_count.is_some() || args.variable_delimiters.is_some() {
         let request = crate::config::confined_request(build_render_request(args)?, roots);
-        return compose_render::execute_custom_delimiter_render(&request, args, observer);
+        return compose_render::execute_custom_delimiter_render(json, &request, args, observer);
     }
 
     let request = crate::config::confined_request(build_render_request(args)?, roots);
-    compose_render::execute_render(&request, &args.render, observer)
+    compose_render::execute_render(json, &request, &args.render, observer)
 }
 
 pub(crate) fn run_resolve(
+    json: bool,
     args: &ResolveArgs,
     observer: &mut dyn CompositionObserver,
     roots: &sc_compose_config::EffectiveRoots,
@@ -101,7 +104,7 @@ pub(crate) fn run_resolve(
     let request = crate::config::confined_request(request, roots);
     let result = sc_composer::resolve_profile_with_observer(&request, observer)
         .map_err(CommandError::compose)?;
-    if args.json {
+    if json {
         let payload = serde_json::json!({
             "resolved_path": to_forward_slash(&result.resolved_path),
             "search_trace": result
@@ -122,6 +125,7 @@ pub(crate) fn run_resolve(
 }
 
 pub(crate) fn run_validate(
+    json: bool,
     args: &ValidateArgs,
     observer: &mut dyn CompositionObserver,
     roots: &sc_compose_config::EffectiveRoots,
@@ -151,6 +155,7 @@ pub(crate) fn run_validate(
     diagnostics.extend(lint_diagnostics);
     if args.check_render {
         return run_checked_validate(
+            json,
             &request,
             &report.resolve_result.resolved_path,
             args,
@@ -166,7 +171,7 @@ pub(crate) fn run_validate(
         ),
         diagnostics: diagnostics.clone(),
     };
-    if args.json {
+    if json {
         let mut payload = serde_json::to_value(render_report)
             .map_err(|error| CommandError::usage(anyhow!(error)))?;
         payload["valid"] = serde_json::Value::Bool(report.ok);
@@ -213,9 +218,10 @@ fn validate_request_for_command(
 }
 
 fn run_checked_validate(
+    json: bool,
     request: &sc_composer::ComposeRequest,
     resolved_path: &Path,
-    args: &ValidateArgs,
+    _args: &ValidateArgs,
     observer: &mut dyn CompositionObserver,
     mut diagnostics: Vec<sc_composer::Diagnostic>,
     roots: &sc_compose_config::EffectiveRoots,
@@ -275,7 +281,7 @@ fn run_checked_validate(
             }
         }
     };
-    present_checked_validation_report(&report, diagnostics, args.json)?;
+    present_checked_validation_report(&report, diagnostics, json)?;
     Ok(checked_validation_exit_code(&report))
 }
 

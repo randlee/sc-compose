@@ -10,9 +10,9 @@ use crate::reporting::index::{build_report_index, verify_required_reports};
 use crate::reporting::init::{init_report_scaffold, run_smoke_report};
 use crate::{CommandError, print_diagnostic_messages, print_json};
 
-pub(crate) fn run_reports_init(args: &ReportsInitArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_reports_init(json: bool, args: &ReportsInitArgs) -> Result<i32, CommandError> {
     let result = init_report_scaffold(&args.root)?;
-    if args.json {
+    if json {
         print_json(&result, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!(
@@ -27,6 +27,7 @@ pub(crate) fn run_reports_init(args: &ReportsInitArgs) -> Result<i32, CommandErr
 }
 
 pub(crate) fn run_reports_smoke(
+    json: bool,
     args: &ReportsSmokeArgs,
     observer: &mut dyn CompositionObserver,
     roots: &sc_compose_config::EffectiveRoots,
@@ -39,7 +40,7 @@ pub(crate) fn run_reports_smoke(
         observer,
         roots,
     )?;
-    if args.json {
+    if json {
         print_json(&result, warnings.clone()).map_err(CommandError::usage)?;
     } else {
         super::print_materialized_report(&result);
@@ -50,11 +51,11 @@ pub(crate) fn run_reports_smoke(
     Ok(exit_codes::SUCCESS)
 }
 
-pub(crate) fn run_reports_index(args: &ReportsIndexArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_reports_index(json: bool, args: &ReportsIndexArgs) -> Result<i32, CommandError> {
     let index = build_report_index(&args.root).map_err(|error| {
         CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
     })?;
-    if args.json {
+    if json {
         let payload = serde_json::json!({
             "report_count": index.entries.len(),
             "entries": index.entries,
@@ -82,11 +83,14 @@ pub(crate) fn run_reports_index(args: &ReportsIndexArgs) -> Result<i32, CommandE
     Ok(exit_codes::SUCCESS)
 }
 
-pub(crate) fn run_reports_verify(args: &ReportsVerifyArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_reports_verify(
+    json: bool,
+    args: &ReportsVerifyArgs,
+) -> Result<i32, CommandError> {
     let result = verify_required_reports(&args.root).map_err(|error| {
         CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
     })?;
-    if args.json {
+    if json {
         let payload = serde_json::json!({
             "required_count": result.required_count,
             "verified_count": result.verified_count,

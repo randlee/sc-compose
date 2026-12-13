@@ -21,11 +21,11 @@ use crate::print_json;
 
 /// Run one Beads request selected by the CLI subcommand.
 pub(crate) fn run_bead(
+    json: bool,
     args: &BeadArgs,
     settings: &sc_compose_config::Settings,
 ) -> Result<i32, CommandError> {
     let (args, operation, root, allow_uncommitted) = revision_arguments(args);
-    let json = args.json;
     let root = match root.map(ParsedBeadRoot::get).transpose() {
         Ok(root) => root,
         Err(error) => return print_bead_error(&error, operation, json),

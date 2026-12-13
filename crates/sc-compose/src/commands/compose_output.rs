@@ -12,14 +12,15 @@ use crate::path_utils::to_forward_slash;
 use crate::{CommandError, print_diagnostic_messages, print_json};
 
 pub(super) fn emit_render_output(
+    output_flags: (bool, bool),
     request: &ComposeRequest,
     args: &RenderBehaviorArgs,
     resolved_path: &Path,
     checked_output: &sc_composer::CheckedOutput,
     warnings: Vec<Diagnostic>,
     render_check: Option<sc_composer::RenderCheckReport>,
-    includes: bool,
 ) -> Result<(), CommandError> {
+    let (json, includes) = output_flags;
     let rendered_text = checked_output.body();
     let add_stdout_newline = !(includes
         && request.guidance_block.as_deref().is_none_or(str::is_empty)
@@ -44,7 +45,7 @@ pub(super) fn emit_render_output(
         Some(rendered_text.len() + usize::from(add_stdout_newline))
     };
 
-    if args.json {
+    if json {
         let payload = if args.dry_run {
             let mut payload = serde_json::json!({
                 "would_write": to_forward_slash(&derived_path),

@@ -1,6 +1,23 @@
 use crate::support::*;
 
 #[test]
+fn json_flag_is_global_before_and_after_subcommand() {
+    let before = sc_compose()
+        .args(["--json", "help", "--list"])
+        .output()
+        .unwrap();
+    let after = sc_compose()
+        .args(["help", "--json", "--list"])
+        .output()
+        .unwrap();
+    assert!(before.status.success(), "{before:?}");
+    assert!(after.status.success(), "{after:?}");
+    let before: serde_json::Value = serde_json::from_slice(&before.stdout).unwrap();
+    let after: serde_json::Value = serde_json::from_slice(&after.stdout).unwrap();
+    assert_eq!(before, after);
+}
+
+#[test]
 fn bead_help_describes_configured_executable_precedence() {
     assert_topic_contains(
         "bead",

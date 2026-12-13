@@ -330,13 +330,14 @@ fn parse_raw_payload(stdout: &str, stderr: &str, command_id: &str) -> (String, V
 }
 
 pub(crate) fn run_sc_lint_command(
+    json: bool,
     args: &ScLintArgs,
     roots: &sc_compose_config::EffectiveRoots,
 ) -> Result<i32, CommandError> {
     let command = ScLintCommand::load(&args.root, &args.target)?;
     let result = run_sc_lint(&args.root, command, roots)?;
     let exit_status = lint_exit_code(result.outcome);
-    if args.json {
+    if json {
         print_json(&result, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!(

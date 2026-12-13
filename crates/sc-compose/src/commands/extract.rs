@@ -12,7 +12,7 @@ use crate::cli::ExtractArgs;
 use crate::path_utils::to_forward_slash;
 use crate::{CommandError, print_json};
 
-pub(crate) fn run_extract(args: &ExtractArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_extract(json: bool, args: &ExtractArgs) -> Result<i32, CommandError> {
     let template = read_input(&args.template, "template")?;
     let rendered = read_input(&args.rendered, "rendered output")?;
     let include = parse_filter(&args.include, "include")?;
@@ -26,7 +26,7 @@ pub(crate) fn run_extract(args: &ExtractArgs) -> Result<i32, CommandError> {
     );
     let report = sc_composer::extract(&request).map_err(|error| extract_error(&error))?;
 
-    if args.json {
+    if json {
         emit_json(args, &report).map_err(json_output_error)?;
     } else {
         emit_text(args, &report);
