@@ -530,7 +530,7 @@ fn render_append_serializes_sixteen_concurrent_processes() {
     let mut children = Vec::new();
     for id in 0..16 {
         children.push(
-            Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+            isolated_sc_compose()
                 .args([
                     "render",
                     "--mode",

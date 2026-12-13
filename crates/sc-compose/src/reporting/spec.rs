@@ -115,8 +115,7 @@ pub(crate) enum ReportSpecError {
 }
 
 pub(crate) fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, ReportSpecError> {
-    let document = toml::from_str::<toml::Value>(raw_source)
-        .map_err(ReportSpecError::ParseToml)?;
+    let document = toml::from_str::<toml::Value>(raw_source).map_err(ReportSpecError::ParseToml)?;
     let Some(spec_table) = document.get("spec").and_then(toml::Value::as_table) else {
         return Ok(None);
     };

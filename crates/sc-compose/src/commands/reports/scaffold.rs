@@ -29,6 +29,7 @@ pub(crate) fn run_reports_init(args: &ReportsInitArgs) -> Result<i32, CommandErr
 pub(crate) fn run_reports_smoke(
     args: &ReportsSmokeArgs,
     observer: &mut dyn CompositionObserver,
+    roots: &sc_compose_config::EffectiveRoots,
 ) -> Result<i32, CommandError> {
     let result = run_smoke_report(
         &args.root,
@@ -36,6 +37,7 @@ pub(crate) fn run_reports_smoke(
         &args.vars,
         args.archive,
         observer,
+        roots,
     )?;
     if args.json {
         print_json(&result, result.warnings.clone()).map_err(CommandError::usage)?;

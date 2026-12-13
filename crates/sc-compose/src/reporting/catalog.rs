@@ -70,11 +70,10 @@ pub(crate) fn load_report_catalog_from_path(
         path: catalog_path.clone(),
         source,
     })?;
-    let document = toml::from_str::<Value>(&contents)
-        .map_err(|source| CatalogError::Parse {
-            path: catalog_path.clone(),
-            source: Box::new(source),
-        })?;
+    let document = toml::from_str::<Value>(&contents).map_err(|source| CatalogError::Parse {
+        path: catalog_path.clone(),
+        source: Box::new(source),
+    })?;
 
     let report_entries = document
         .get("report")

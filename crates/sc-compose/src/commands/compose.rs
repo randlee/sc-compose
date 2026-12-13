@@ -27,10 +27,14 @@ use compose_request::{
 pub(crate) fn run_render(
     args: &RenderArgs,
     observer: &mut dyn CompositionObserver,
+    roots: &sc_compose_config::EffectiveRoots,
 ) -> Result<i32, CommandError> {
     if args.all {
         let pass_inputs = parse_pass_input_groups("render")?;
-        let request = build_multi_pass_render_request(args, &pass_inputs)?;
+        let request = crate::config::confined_request(
+            build_multi_pass_render_request(args, &pass_inputs)?,
+            roots,
+        );
         let (resolve_result, expanded, root_passes) = preflight_template(&request)?;
         if root_passes.len() <= 1 {
             emit_single_pass_all_warning(observer);
@@ -63,17 +67,18 @@ pub(crate) fn run_render(
     }
 
     if args.brace_count.is_some() || args.variable_delimiters.is_some() {
-        let request = build_render_request(args)?;
+        let request = crate::config::confined_request(build_render_request(args)?, roots);
         return compose_render::execute_custom_delimiter_render(&request, args, observer);
     }
 
-    let request = build_render_request(args)?;
+    let request = crate::config::confined_request(build_render_request(args)?, roots);
     compose_render::execute_render(&request, &args.render, observer)
 }
 
 pub(crate) fn run_resolve(
     args: &ResolveArgs,
     observer: &mut dyn CompositionObserver,
+    roots: &sc_compose_config::EffectiveRoots,
 ) -> Result<i32, CommandError> {
     if matches!(args.common.mode, Mode::File) {
         return Err(CommandError::usage_with_code(
@@ -86,6 +91,7 @@ pub(crate) fn run_resolve(
         (None, None),
         std::collections::BTreeMap::default(),
     )?;
+    let request = crate::config::confined_request(request, roots);
     let result = sc_composer::resolve_profile_with_observer(&request, observer)
         .map_err(CommandError::compose)?;
     if args.json {
@@ -111,10 +117,12 @@ pub(crate) fn run_resolve(
 pub(crate) fn run_validate(
     args: &ValidateArgs,
     observer: &mut dyn CompositionObserver,
+    roots: &sc_compose_config::EffectiveRoots,
 ) -> Result<i32, CommandError> {
     let request = if args.all {
         let pass_inputs = parse_pass_input_groups("validate")?;
-        let request = build_validate_request(args, &pass_inputs)?;
+        let request =
+            crate::config::confined_request(build_validate_request(args, &pass_inputs)?, roots);
         let (_, _, root_passes) = preflight_template(&request)?;
         if root_passes.len() <= 1 {
             emit_single_pass_all_warning(observer);
@@ -122,7 +130,10 @@ pub(crate) fn run_validate(
         (request, root_passes.len() <= 1)
     } else {
         (
-            build_request(&args.common, (None, None), BTreeMap::default())?,
+            crate::config::confined_request(
+                build_request(&args.common, (None, None), BTreeMap::default())?,
+                roots,
+            ),
             false,
         )
     };
@@ -154,6 +165,7 @@ pub(crate) fn run_validate(
             args,
             observer,
             diagnostics,
+            roots,
         );
     }
     let render_report = sc_composer::RenderCheckReport::StaticOnly {
@@ -188,6 +200,7 @@ fn run_checked_validate(
     args: &ValidateArgs,
     observer: &mut dyn CompositionObserver,
     mut diagnostics: Vec<sc_composer::Diagnostic>,
+    roots: &sc_compose_config::EffectiveRoots,
 ) -> Result<i32, CommandError> {
     let meta = sc_composer::RenderCheckMeta::for_request(request, resolved_path);
     let report = match sc_composer::compose_with_observer(request, observer) {
@@ -216,7 +229,9 @@ fn run_checked_validate(
         }
         Err(error) => {
             let command_error = CommandError::compose(error);
-            diagnostics.extend(command_error.diagnostics.clone());
+            let mut errors = command_error.diagnostics.clone();
+            crate::config::decorate(&mut errors, roots);
+            diagnostics.extend(errors);
             let context_required = command_error.diagnostics.iter().any(|diagnostic| {
                 matches!(
                     diagnostic.code,

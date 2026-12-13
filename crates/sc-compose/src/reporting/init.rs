@@ -68,6 +68,7 @@ pub(crate) fn run_smoke_report(
     vars: &Path,
     archive: bool,
     observer: &mut dyn CompositionObserver,
+    roots: &sc_compose_config::EffectiveRoots,
 ) -> Result<ReportsSmokeResult, CommandError> {
     let workspace_root = fs::canonicalize(root).map_err(|error| {
         CommandError::usage_with_code(
@@ -112,7 +113,7 @@ pub(crate) fn run_smoke_report(
         vars_defaults: BTreeMap::new(),
         guidance_block: None,
         user_prompt: None,
-        policy: ComposePolicy::default(),
+        policy: crate::config::confined_policy(ComposePolicy::default(), roots),
     };
 
     let result = compose_with_observer(&request, observer).map_err(CommandError::compose)?;

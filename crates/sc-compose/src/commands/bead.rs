@@ -20,7 +20,10 @@ use crate::exit_codes;
 use crate::print_json;
 
 /// Run one Beads request selected by the CLI subcommand.
-pub(crate) fn run_bead(args: &BeadArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_bead(
+    args: &BeadArgs,
+    settings: &sc_compose_config::Settings,
+) -> Result<i32, CommandError> {
     let (args, operation, root, allow_uncommitted) = revision_arguments(args);
     let json = args.json;
     let root = match root.map(ParsedBeadRoot::get).transpose() {
@@ -34,10 +37,14 @@ pub(crate) fn run_bead(args: &BeadArgs) -> Result<i32, CommandError> {
         },
         strict: args.strict,
     };
-    let (mut request, staging) = match request_from_args(args, operation, root, json) {
+    let (mut request, staging) = match request_from_args(args, operation, root, json, settings) {
         Ok(prepared) => prepared,
         Err(response) => return response,
     };
+    request.allowed_roots.extend(settings.roots.paths());
+    if request.bd_executable.is_none() {
+        request.bd_executable.clone_from(&settings.bd_executable);
+    }
     let revision = revision_options_for_request(&mut request, root.cloned(), allow_uncommitted);
     let mut diagnostics = Vec::new();
     let mut refusal_diagnostic = None;
@@ -124,6 +131,7 @@ fn request_from_args(
     operation: BeadOperation,
     root: Option<&BeadId>,
     json: bool,
+    settings: &sc_compose_config::Settings,
 ) -> Result<(BeadComposeRequest, Option<DirectStaging>), Result<i32, CommandError>> {
     let mut staging = None;
     let mut request = if let Some(request_path) = &args.request {
@@ -157,7 +165,7 @@ fn request_from_args(
             Err(error) => return Err(print_bead_error(&error, operation, json)),
         }
     } else {
-        match direct_pour_request(args, operation, root) {
+        match direct_pour_request(args, operation, root, settings) {
             Ok((request, dir)) => {
                 staging = Some(dir);
                 request
@@ -305,8 +313,9 @@ fn direct_variables(
 fn resolve_direct_source(
     root: &Path,
     operand: &str,
+    executable: &Path,
 ) -> Result<(PathBuf, PathBuf), BeadComposeError> {
-    let source = resolve_direct_formula(root, operand).ok_or_else(|| {
+    let source = resolve_direct_formula(root, operand, executable).ok_or_else(|| {
         BeadComposeError::DirectSourceFailed {
             path: PathBuf::from(operand),
             source: Box::new(std::io::Error::new(
@@ -330,11 +339,12 @@ fn direct_rendered_formula(
     original_source: &Path,
     registry_file: &str,
     staged_output: PathBuf,
+    executable: &Path,
 ) -> PathBuf {
     if !matches!(args.render_by, BeadRenderByArg::Bd) {
         return staged_output;
     }
-    active_formulas(root)
+    active_formulas_with_runner(root, executable, &StdProcessRunner)
         .filter(|registry| {
             original_source
                 .parent()
@@ -348,6 +358,7 @@ fn direct_pour_request(
     args: &BeadRequestArgs,
     operation: BeadOperation,
     root: Option<&BeadId>,
+    settings: &sc_compose_config::Settings,
 ) -> Result<(BeadComposeRequest, DirectStaging), BeadComposeError> {
     let bad = |message: String| BeadComposeError::DirectRequestInvalid { message };
     let parent = direct_parent(operation, root)?;
@@ -360,7 +371,8 @@ fn direct_pour_request(
         .formula
         .as_deref()
         .ok_or_else(|| bad("formula is required".into()))?;
-    let (mut source, original_source) = resolve_direct_source(&root, operand)?;
+    let executable = settings.bd_executable.as_deref().unwrap_or(Path::new("bd"));
+    let (mut source, original_source) = resolve_direct_source(&root, operand, executable)?;
     let canonical_root =
         fs::canonicalize(&root).map_err(|error| BeadComposeError::DirectStagingFailed {
             path: root.clone(),
@@ -388,6 +400,7 @@ fn direct_pour_request(
         &original_source,
         &registry_file,
         dir.join(&registry_file),
+        executable,
     );
     let request = BeadComposeRequest {
         schema: BEADS_SCHEMA_V1.into(),
@@ -531,10 +544,6 @@ fn write_source_snapshot(
     Ok(snapshot_root.join(relative))
 }
 
-fn active_formulas(root: &Path) -> Option<PathBuf> {
-    active_formulas_with_runner(root, Path::new("bd"), &StdProcessRunner)
-}
-
 fn active_formulas_with_runner(
     root: &Path,
     executable: &Path,
@@ -557,7 +566,7 @@ fn active_formulas_with_runner(
         .map(|path| PathBuf::from(path).join("formulas"))
 }
 
-fn resolve_direct_formula(root: &Path, operand: &str) -> Option<PathBuf> {
+fn resolve_direct_formula(root: &Path, operand: &str, executable: &Path) -> Option<PathBuf> {
     let path = Path::new(operand);
     let explicit = if path.is_absolute() {
         path.to_path_buf()
@@ -570,7 +579,7 @@ fn resolve_direct_formula(root: &Path, operand: &str) -> Option<PathBuf> {
     if operand.contains(['/', '\\']) {
         return None;
     }
-    let active = active_formulas(root);
+    let active = active_formulas_with_runner(root, executable, &StdProcessRunner);
     let mut directories = Vec::new();
     if let Some(active) = active {
         directories.push(active);
@@ -582,7 +591,7 @@ fn resolve_direct_formula(root: &Path, operand: &str) -> Option<PathBuf> {
     if let Some(shared) = std::env::var_os("GT_ROOT") {
         directories.push(PathBuf::from(shared).join(".beads/formulas"));
     }
-    let native = native_formula_source(root, operand);
+    let native = native_formula_source_with_runner(root, operand, executable, &StdProcessRunner);
     for directory in directories {
         for suffix in ["formula.toml.j2", "formula.json.j2"] {
             let path = directory.join(format!("{operand}.{suffix}"));
@@ -604,10 +613,6 @@ fn resolve_direct_formula(root: &Path, operand: &str) -> Option<PathBuf> {
 
 fn platform_home_directory() -> Option<PathBuf> {
     std::env::home_dir()
-}
-
-fn native_formula_source(root: &Path, operand: &str) -> Option<PathBuf> {
-    native_formula_source_with_runner(root, operand, Path::new("bd"), &StdProcessRunner)
 }
 
 fn native_formula_source_with_runner(

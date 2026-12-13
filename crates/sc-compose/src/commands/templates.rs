@@ -4,17 +4,18 @@ use sc_composer::{CompositionObserver, DiagnosticCode};
 use crate::cli::{ListArgs, TemplatesAddArgs, TemplatesArgs};
 use crate::commands::compose::execute_render;
 use crate::commands::{
-    pack_not_found_error, pack_not_renderable_error, print_pack_list, store_root_error,
-    template_exists_error,
+    pack_not_found_error, pack_not_renderable_error, print_pack_list, template_exists_error,
 };
 use crate::path_utils::to_forward_slash;
 use crate::render_request::{build_named_request, read_block_pair};
 use crate::template_store::{AddError, GetTemplateError, TemplateStore};
 use crate::{CommandError, print_json};
 
-pub(crate) fn run_templates_list(args: &ListArgs) -> Result<i32, CommandError> {
-    let store = TemplateStore::templates()
-        .map_err(|error| store_root_error(error, crate::template_store::TEMPLATE_DIR_ENV))?;
+pub(crate) fn run_templates_list(
+    args: &ListArgs,
+    settings: &sc_compose_config::Settings,
+) -> Result<i32, CommandError> {
+    let store = TemplateStore::templates(&settings.templates_dir);
     let packs = store
         .list()
         .map_err(|error| CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse))?;
@@ -25,13 +26,13 @@ pub(crate) fn run_templates_list(args: &ListArgs) -> Result<i32, CommandError> {
 pub(crate) fn run_templates_render(
     args: &TemplatesArgs,
     observer: &mut dyn CompositionObserver,
+    settings: &sc_compose_config::Settings,
 ) -> Result<i32, CommandError> {
     let name = args
         .name
         .as_deref()
         .ok_or_else(|| CommandError::usage(anyhow!("missing template pack name")))?;
-    let store = TemplateStore::templates()
-        .map_err(|error| store_root_error(error, crate::template_store::TEMPLATE_DIR_ENV))?;
+    let store = TemplateStore::templates(&settings.templates_dir);
     let pack = match store.get_template(name) {
         Ok(Some(pack)) => pack,
         Ok(None) => {
@@ -56,12 +57,15 @@ pub(crate) fn run_templates_render(
         &args.input,
         read_block_pair(&args.input, &args.render)?,
     )?;
+    let request = crate::config::confined_request(request, &settings.roots);
     execute_render(&request, &args.render, observer)
 }
 
-pub(crate) fn run_templates_add(args: &TemplatesAddArgs) -> Result<i32, CommandError> {
-    let store = TemplateStore::templates()
-        .map_err(|error| store_root_error(error, crate::template_store::TEMPLATE_DIR_ENV))?;
+pub(crate) fn run_templates_add(
+    args: &TemplatesAddArgs,
+    settings: &sc_compose_config::Settings,
+) -> Result<i32, CommandError> {
+    let store = TemplateStore::templates(&settings.templates_dir);
     let result = match store.add(&args.src, args.name.as_deref()) {
         Ok(result) => result,
         Err(AddError::AlreadyExists { destination }) => {

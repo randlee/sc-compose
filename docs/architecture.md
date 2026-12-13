@@ -1469,10 +1469,12 @@ Root resolution:
 
 - bundled examples root:
   1. `SC_COMPOSE_DATA_DIR/examples`
-  2. install-relative `../share/sc-compose/examples/`
+  2. configured `data_dir/examples`
+  3. install-relative `../share/sc-compose/examples/`
 - user templates root:
   1. `SC_COMPOSE_TEMPLATE_DIR`
-  2. platform user-data directory joined with `sc-compose/templates/`
+  2. configured `templates_dir`
+  3. platform user-data directory joined with `sc-compose/templates/`
 
 Layout rules:
 

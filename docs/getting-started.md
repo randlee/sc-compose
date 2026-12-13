@@ -359,3 +359,19 @@ Every destination is a block in `release/sc-publish-consumer-input.json`. Re-run
 | `/prerelease` | `prerelease`, plus `scripts/prerelease_tag.py` | none | none | none |
 
 Every destination except `/prerelease` needs immutable releases enabled and the `develop`/`main` release-candidate flow. Edit a template only as a copy at a new path.
+
+## sc-compose configuration
+
+To allow templates in a sibling directory, add `.sc/sc-compose.toml` to your
+project:
+
+```toml
+[allowed_roots]
+shared = "../shared-templates"
+```
+
+The directory must exist. It permits reads there; output writes remain confined
+to the working root. Configuration can also set `templates_dir`, `data_dir`,
+`log_root`, and `bd_executable`. User and project files, installer drop-ins,
+environment overrides, and warning behavior are described in the
+[installation guide](install.md#configuration).

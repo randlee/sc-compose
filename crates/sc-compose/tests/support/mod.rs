@@ -181,8 +181,37 @@ impl ScComposeCommand {
 pub fn sc_compose() -> ScComposeCommand {
     let log_root = TempFixture::new("sc-compose-logs");
     let mut command = Command::new(env!("CARGO_BIN_EXE_sc-compose"));
+    isolate_cli_environment(&mut command, &log_root.path);
     command.env("SC_LOG_ROOT", &log_root.path);
     ScComposeCommand { command, log_root }
+}
+
+/// Construct an isolated CLI process for tests that need a raw Command.
+pub fn isolated_sc_compose() -> Command {
+    let home = temp_root("cli-home");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sc-compose"));
+    isolate_cli_environment(&mut command, &home);
+    command.env("SC_LOG_ROOT", &home);
+    command
+}
+
+fn isolate_cli_environment(command: &mut Command, home: &Path) {
+    for key in [
+        "HOME",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "XDG_DATA_HOME",
+    ] {
+        command.env(key, home);
+    }
+    for (key, _) in std::env::vars_os() {
+        if key.to_string_lossy().starts_with("SC_COMPOSE__") {
+            command.env_remove(key);
+        }
+    }
+    command.env_remove("SC_COMPOSE_TEMPLATE_DIR");
+    command.env_remove("SC_COMPOSE_DATA_DIR");
 }
 
 /// Put the verified release binary and installed wheel interpreter on PATH.

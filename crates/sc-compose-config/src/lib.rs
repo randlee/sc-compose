@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use sc_config::{Resolved, ResolvedRow, Source};
+use sc_config::{Resolved, ResolvedRow};
 use serde_json::json;
 
 mod defaults;
@@ -129,29 +129,29 @@ fn setting(
     env: &Environment,
     warnings: &mut Vec<String>,
 ) -> Option<PathBuf> {
-    let from_env = env_var.and_then(|name| {
-        defaults::var(env, name)
-            .filter(|value| !value.is_empty())
-            .map(|value| {
-                (
-                    value
-                        .into_string()
-                        .map_err(|_value| "value is not Unicode".to_owned()),
-                    Source::env(name),
-                )
-            })
-    });
-    let (value, source) = from_env.or_else(|| {
-        rows.iter().find(|row| row.path == [key]).map(|row| {
-            (
-                row.value
-                    .as_str()
-                    .map(str::to_owned)
-                    .ok_or_else(|| "expected a path string".to_owned()),
-                row.source.clone(),
-            )
-        })
-    })?;
+    if let Some(name) = env_var
+        && let Some(value) = defaults::var(env, name)
+        && (name != defaults::LOG_ROOT_ENV || !value.is_empty())
+    {
+        let path = PathBuf::from(value);
+        let path = if path.is_absolute() || name == defaults::LOG_ROOT_ENV {
+            path
+        } else {
+            env.current_dir.join(path)
+        };
+        return Some(if name == defaults::LOG_ROOT_ENV {
+            path
+        } else {
+            path.canonicalize().unwrap_or(path)
+        });
+    }
+    let row = rows.iter().find(|row| row.path == [key])?;
+    let source = &row.source;
+    let value = row
+        .value
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| "expected a path string".to_owned());
     let result = value.and_then(|value| {
         if executable && !value.is_empty() && !value.contains(['/', '\\']) && value != "~" {
             return Ok(PathBuf::from(value));
@@ -159,7 +159,7 @@ fn setting(
         if value.is_empty() {
             return Err("empty path".into());
         }
-        let path = paths::resolve(&value, &source, env)?;
+        let path = paths::resolve(&value, source, env)?;
         if executable {
             let path = path.canonicalize().map_err(|error| error.to_string())?;
             if !path.is_file() {
@@ -226,6 +226,11 @@ fn collect_roots(
         } else {
             None
         };
+        if default_path.as_ref().is_some_and(|path| {
+            std::fs::metadata(path).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+        }) {
+            continue;
+        }
         let result = default_path
             .map_or_else(
                 || {

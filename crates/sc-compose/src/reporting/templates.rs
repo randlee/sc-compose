@@ -135,8 +135,8 @@ fn lookup_family_selector(
     contents: &str,
     family: &str,
 ) -> Result<TemplateSelector, TemplateError> {
-    let document = toml::from_str::<TomlValue>(contents)
-        .map_err(|source| TemplateError::ParseCatalog {
+    let document =
+        toml::from_str::<TomlValue>(contents).map_err(|source| TemplateError::ParseCatalog {
             path: catalog_path.to_path_buf(),
             source: Box::new(source),
         })?;

@@ -7,7 +7,7 @@ use sc_observability_types::{
 use serde::Serialize;
 
 use super::json::{health_json_from_serialized, health_json_value};
-use super::logger::{build_logger_config, default_log_root_with};
+use super::logger::build_logger_config;
 use super::text::render_health_text_lines;
 
 #[test]
@@ -54,7 +54,7 @@ fn health_json_value_falls_back_when_serialization_fails() {
 
 #[test]
 fn default_log_root_reports_usage_error_when_current_dir_lookup_fails() {
-    let result = default_log_root_with(|| Err(std::io::Error::other("cwd missing")));
+    let result = crate::config::environment_with(|| Err(std::io::Error::other("cwd missing")));
 
     let Err(error) = result else {
         panic!("default_log_root_with should fail");

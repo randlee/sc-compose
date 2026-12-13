@@ -93,10 +93,37 @@ diagnostic envelope.
 
 ## Configuration
 
-| Variable | Purpose |
-|----------|---------|
-| `SC_COMPOSE_DATA_DIR` | Override bundled examples location (useful for `cargo install` and CI) |
-| `SC_COMPOSE_TEMPLATE_DIR` | Override user template store location |
+Settings are loaded in increasing precedence from built-in defaults, sorted
+`~/.sc/sc-compose.d/*.toml` drop-ins, `~/.sc/sc-compose.toml`,
+`~/.sc/sc-compose.local.toml`, the nearest project `.sc/sc-compose.toml`
+and `.sc/sc-compose.local.toml`, and `SC_COMPOSE__` environment variables.
+Tool installers can add a named `.toml` drop-in without editing the user's
+files. Project discovery walks up from the command's root (or current directory).
+
+For example, in a project `.sc/sc-compose.toml`:
+
+```toml
+templates_dir = "../my-templates"
+data_dir = "../assets"
+log_root = "../logs"
+bd_executable = "bd"
+
+[allowed_roots]
+shared = "../shared-templates"
+```
+
+Relative file paths are resolved from the directory containing `.sc` (home for
+user files and drop-ins). Environment paths must be absolute or begin with `~`.
+A named root can be disabled by setting it to `false`; for example,
+`SC_COMPOSE__ALLOWED_ROOTS__SHARED=false`. Environment values use JSON syntax.
+Allowed roots permit template reads; output writes remain confined to the
+command's working root. Unusable configured entries produce warnings on stderr
+and are skipped; absent built-in template and example directories are normal.
+
+`SC_COMPOSE_TEMPLATE_DIR`, `SC_COMPOSE_DATA_DIR`, and `SC_LOG_ROOT` override
+`templates_dir`, `data_dir`, and `log_root` respectively. The data directory
+contains `examples/`. An explicitly supplied bead request `bd_executable`
+takes precedence over the configured default.
 
 ## Next Steps
 

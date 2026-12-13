@@ -15,7 +15,7 @@ use std::process::Command;
 use sc_composer_beads::{BeadOperation, parse_request};
 use serde_json::json;
 
-use crate::support::{TempFixture, sc_compose, write_file};
+use crate::support::{TempFixture, isolated_sc_compose, sc_compose, write_file};
 
 #[cfg(unix)]
 use crate::support::fake_exec;
@@ -760,7 +760,7 @@ fn direct_plan_fix_pour_persists_values_and_declared_dependency() {
         bin.join(if cfg!(windows) { "bd.exe" } else { "bd" }),
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+    let output = isolated_sc_compose()
         .args([
             "bead",
             "pour",
@@ -831,7 +831,7 @@ fn assert_plan_fix_path_matches(
     review: &serde_json::Value,
     fix: &serde_json::Value,
 ) {
-    let output = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+    let output = isolated_sc_compose()
         .args([
             "bead",
             "pour",
@@ -887,7 +887,7 @@ fn assert_plan_fix_json_matches(
         "bd_executable": workspace.bd,
         "pour_authorization": "CreatePersistentBeads"
     }));
-    let json_output = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+    let json_output = isolated_sc_compose()
         .args(["bead", "pour", "--request"])
         .arg(&request)
         .arg("--json")
@@ -949,7 +949,7 @@ fn assert_direct_pour_refusals_preserve_state(workspace: &GraphCliWorkspace) {
         ],
     ];
     for args in refusal_cases {
-        let result = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+        let result = isolated_sc_compose()
             .args(*args)
             .current_dir(root)
             .env("PATH", workspace.fixture.path_with_fake_tools())
@@ -1180,7 +1180,7 @@ fn direct_pour_rejects_duplicate_mixed_and_missing_sources_before_staging() {
         &["bead", "pour", "missing-formula", "--var", "key=value"],
     ];
     for args in cases {
-        let output = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+        let output = isolated_sc_compose()
             .args(*args)
             .current_dir(&root.path)
             .bounded_output()
@@ -1193,7 +1193,7 @@ fn direct_pour_rejects_duplicate_mixed_and_missing_sources_before_staging() {
 #[test]
 fn missing_direct_formula_reports_typed_source_failure() {
     let root = TempFixture::new("direct-pour-missing-source");
-    let output = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+    let output = isolated_sc_compose()
         .args(["bead", "pour", "missing.formula.toml", "--json"])
         .current_dir(&root.path)
         .bounded_output()
@@ -1333,7 +1333,7 @@ fn direct_bd_owned_registry_pour_passes_variables_to_bd() {
             .join(if cfg!(windows) { "bd.exe" } else { "bd" }),
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+    let output = isolated_sc_compose()
         .args([
             "bead",
             "pour",
@@ -1440,7 +1440,7 @@ fn direct_named_user_registry_snapshots_confined_includes() {
     fs::create_dir_all(&active).unwrap();
     fs::write(active.join("priority.formula.toml"), "formula = \"priority\"\nversion = 1\ntype = \"workflow\"\n[[steps]]\nid = \"build\"\ntitle = \"Active source\"\n").unwrap();
     fs::write(registry.join("priority.formula.toml.j2"), "formula = \"priority\"\nversion = 1\ntype = \"workflow\"\n[[steps]]\nid = \"build\"\ntitle = \"User source\"\n").unwrap();
-    let priority = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+    let priority = isolated_sc_compose()
         .args(["bead", "pour", "priority", "--json"])
         .current_dir(&workspace.fixture.path)
         .env("PATH", workspace.fixture.path_with_fake_tools())
@@ -1464,7 +1464,7 @@ fn direct_named_user_registry_snapshots_confined_includes() {
     fs::write(registry.join("escape.formula.toml.j2"), "@<../secret.j2>\n").unwrap();
     fs::write(home.path.join(".beads/secret.j2"), "private").unwrap();
     let before = workspace.snapshot();
-    let refused = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+    let refused = isolated_sc_compose()
         .args(["bead", "pour", "escape", "--json"])
         .current_dir(&workspace.fixture.path)
         .env("PATH", workspace.fixture.path_with_fake_tools())
@@ -1480,7 +1480,7 @@ fn direct_named_user_registry_snapshots_confined_includes() {
 }
 
 fn run_external_registry_pour(workspace: &GraphCliWorkspace, home: &Path) -> serde_json::Value {
-    let output = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+    let output = isolated_sc_compose()
         .args([
             "bead",
             "pour",
@@ -1669,7 +1669,7 @@ fn advanced_graph_cli_with_args(
     request: &Path,
     extra_args: &[&str],
 ) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+    isolated_sc_compose()
         .args(["bead", operation, "--request"])
         .arg(request)
         .arg("--json")
@@ -1980,4 +1980,55 @@ fn revision_cli_reports_exact_graph_change_variants() {
     assert!(changes.contains(&json!({"change":"retain_external_edge", "from":"outside-1", "to":"proj-3", "kind":"blocks"})));
     assert!(changes.contains(&json!({"change":"retain_external_edge", "from":"proj-3", "to":"outside-2", "kind":"blocks"})));
     assert!(changes.contains(&json!({"change":"mark_removed_node", "bead":"proj-3", "status":"closed", "remove_command":"bd delete -- 'proj-3'"})));
+}
+
+#[test]
+fn configured_roots_and_bd_default_apply_without_overriding_request() {
+    let fixture = TempFixture::new("bead-config-roots");
+    let root = &fixture.path;
+    let project = root.join("project");
+    let peer = root.join("peer");
+    let alternate = root.join("alternate");
+    fs::create_dir_all(&project).unwrap();
+    fs::create_dir_all(&peer).unwrap();
+    fs::create_dir_all(&alternate).unwrap();
+    let template = copy_canonical_template(&peer, "toml-workflow.formula.toml.j2");
+    let output = project.join("workflow.formula.toml");
+    let (configured_bd, configured_trace) = write_fake_bd(root, 0, 0);
+    let (explicit_bd, explicit_trace) = write_fake_bd(&alternate, 0, 0);
+    write_file(
+        &project.join(".sc/sc-compose.toml"),
+        &format!(
+            "bd_executable = {:?}\n[allowed_roots]\npeer = '../peer'\n",
+            configured_bd.file_name().unwrap().to_string_lossy()
+        ),
+    );
+    let request = write_request(&project, &template, &output, &configured_bd, None);
+    let mut document: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&request).unwrap()).unwrap();
+    document["bd_executable"] = serde_json::Value::Null;
+    write_file(&request, &document.to_string());
+    let path = std::env::join_paths(std::iter::once(root.clone()).chain(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    )))
+    .unwrap();
+    let run = || {
+        sc_compose()
+            .env("PATH", &path)
+            .args(["bead", "validate", "--request"])
+            .arg(&request)
+            .arg("--json")
+            .current_dir(&project)
+            .bounded_output()
+            .unwrap()
+    };
+    let first = run();
+    assert!(first.status.success(), "{first:?}");
+    assert_eq!(trace_stages(&configured_trace), ["cook"]);
+    document["bd_executable"] = json!(explicit_bd);
+    write_file(&request, &document.to_string());
+    let second = run();
+    assert!(second.status.success(), "{second:?}");
+    assert_eq!(trace_stages(&configured_trace), ["cook"]);
+    assert_eq!(trace_stages(&explicit_trace), ["cook"]);
 }

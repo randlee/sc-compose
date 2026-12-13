@@ -219,7 +219,7 @@ fn file_overrides_feed_roots_and_existing_environment_variables_win() {
         root.join("env-data").canonicalize().unwrap()
     );
     assert_eq!(
-        overridden.log_root,
+        overridden.log_root.canonicalize().unwrap(),
         root.join("env-log").canonicalize().unwrap()
     );
     assert_eq!(
@@ -399,8 +399,13 @@ fn non_unicode_default_paths_do_not_panic() {
     let settings = load(&root.join("project"), &environment);
     assert!(
         settings
+            .templates_dir
+            .starts_with(environment.home.as_ref().unwrap())
+    );
+    assert!(
+        !settings
             .roots
-            .skipped
+            .roots
             .iter()
             .any(|entry| entry.name == "sc-compose-templates")
     );
@@ -453,5 +458,60 @@ fn non_unicode_environment_warns_without_discarding_file_roots() {
             .warnings
             .iter()
             .any(|warning| warning.contains("SC_COMPOSE__"))
+    );
+}
+
+#[test]
+fn explicit_environment_directories_can_be_created_later() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project", "bin"]);
+    let mut environment = env(root);
+    for (key, path) in [
+        ("SC_COMPOSE_TEMPLATE_DIR", "new/templates"),
+        ("SC_COMPOSE_DATA_DIR", "new/data"),
+        ("SC_LOG_ROOT", "new/logs"),
+    ] {
+        environment
+            .vars
+            .push((key.into(), root.join(path).into_os_string()));
+    }
+    let settings = load(&root.join("project"), &environment);
+    assert_eq!(settings.templates_dir, root.join("new/templates"));
+    assert_eq!(settings.data_dir, root.join("new/data"));
+    assert_eq!(settings.log_root, root.join("new/logs"));
+}
+
+#[test]
+fn missing_builtin_roots_are_silent_but_configured_roots_warn() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project/.sc", "bin"]);
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "[allowed_roots]\nmissing = '../absent'\n",
+    );
+    let settings = load(&root.join("project"), &env(root));
+    assert!(
+        settings
+            .roots
+            .skipped
+            .iter()
+            .any(|entry| entry.name == "missing")
+    );
+    assert!(
+        !settings
+            .roots
+            .skipped
+            .iter()
+            .any(|entry| entry.name.starts_with("sc-compose-"))
+    );
+    assert!(
+        !settings
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("sc-compose-examples")
+                || warning.contains("sc-compose-templates"))
     );
 }

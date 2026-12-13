@@ -10,6 +10,7 @@ use crate::{CommandError, print_json};
 pub(crate) fn run_verify(
     args: &VerifyArgs,
     observer: &mut CliObserver,
+    roots: &sc_compose_config::EffectiveRoots,
 ) -> Result<i32, CommandError> {
     let common = effective_common_args(args)?;
     let result = if args.all {
@@ -21,12 +22,14 @@ pub(crate) fn run_verify(
             std::collections::BTreeMap::default(),
             &pass_inputs,
         )?;
+        request.policy = crate::config::confined_policy(request.policy, roots);
         apply_builtin_overrides(&mut request, &args.builtin_vars)?;
         sc_composer::verify_with_observer(&request, &args.deployed, observer)
             .map_err(CommandError::compose)?
     } else {
         let mut request =
             build_request(&common, (None, None), std::collections::BTreeMap::default())?;
+        request.policy = crate::config::confined_policy(request.policy, roots);
         apply_builtin_overrides(&mut request, &args.builtin_vars)?;
         sc_composer::verify_with_observer(&request, &args.deployed, observer)
             .map_err(CommandError::compose)?

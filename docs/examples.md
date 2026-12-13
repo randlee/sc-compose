@@ -41,7 +41,8 @@ markup auto-escaping. The `evidence-report` example uses XML-compatible XHTML.
 
 The examples directory is located automatically from the binary path
 (`../share/sc-compose/examples/` relative to the binary, following Homebrew
-and FHS conventions). Override with `SC_COMPOSE_DATA_DIR`.
+and FHS conventions). Override with `data_dir` in configuration or
+`SC_COMPOSE_DATA_DIR`; see [configuration](install.md#configuration).
 
 ## Personal Templates
 
@@ -68,7 +69,7 @@ Templates are stored under the platform user-data root in
 - macOS: `~/Library/Application Support/sc-compose/templates/`
 - Windows: `%APPDATA%\sc-compose\templates\`
 
-Override with `SC_COMPOSE_TEMPLATE_DIR`.
+Override with `templates_dir` in configuration or `SC_COMPOSE_TEMPLATE_DIR`.
 
 ## AI Agent Profile Workflow
 

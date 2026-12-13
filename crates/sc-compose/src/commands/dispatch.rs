@@ -23,7 +23,11 @@ use crate::observer_impl::{
     CliObserver, CommandEndEvent, CommandLifecycleObserver, CommandStartEvent,
 };
 
-pub(crate) fn run(cli: Cli, observer: &mut CliObserver) -> Result<i32, CommandError> {
+pub(crate) fn run(
+    cli: Cli,
+    observer: &mut CliObserver,
+    settings: &sc_compose_config::Settings,
+) -> Result<i32, CommandError> {
     match cli.command {
         Command::Reference(args) => {
             observe_command(observer, "reference", args.json, |_observer| {
@@ -36,22 +40,22 @@ pub(crate) fn run(cli: Cli, observer: &mut CliObserver) -> Result<i32, CommandEr
             })
         }
         Command::Lint(args) => observe_command(observer, "lint", args.json, |_observer| {
-            run_sc_lint_command(&args)
+            run_sc_lint_command(&args, &settings.roots)
         }),
         Command::Help(args) => run_help(&args),
         Command::Render(args) => {
             observe_command(observer, "render", args.render.json, |observer| {
-                run_render(&args, observer)
+                run_render(&args, observer, &settings.roots)
             })
         }
         Command::Resolve(args) => observe_command(observer, "resolve", args.json, |observer| {
-            run_resolve(&args, observer)
+            run_resolve(&args, observer, &settings.roots)
         }),
         Command::Validate(args) => observe_command(observer, "validate", args.json, |observer| {
-            run_validate(&args, observer)
+            run_validate(&args, observer, &settings.roots)
         }),
         Command::Verify(args) => observe_command(observer, "verify", args.json, |observer| {
-            run_verify(&args, observer)
+            run_verify(&args, observer, &settings.roots)
         }),
         Command::Extract(args) => observe_command(observer, "extract", args.json, |_observer| {
             run_extract(&args)
@@ -74,10 +78,10 @@ pub(crate) fn run(cli: Cli, observer: &mut CliObserver) -> Result<i32, CommandEr
                 run_observability_health(&args, observer)
             })
         }
-        Command::Examples(args) => run_examples_command(&args, observer),
-        Command::Templates(args) => run_templates_command(&args, observer),
-        Command::Reports(args) => run_reports_command(&args, observer),
-        Command::Bead(args) => run_bead(&args),
+        Command::Examples(args) => run_examples_command(&args, observer, settings),
+        Command::Templates(args) => run_templates_command(&args, observer, settings),
+        Command::Reports(args) => run_reports_command(&args, observer, settings),
+        Command::Bead(args) => run_bead(&args, settings),
         Command::ReportRenderMany(args) => {
             observe_command(observer, "report-render-many", args.json, |_observer| {
                 run_report_render_many(&args)
@@ -94,6 +98,7 @@ pub(crate) fn run(cli: Cli, observer: &mut CliObserver) -> Result<i32, CommandEr
 fn run_reports_command(
     args: &ReportsArgs,
     observer: &mut CliObserver,
+    settings: &sc_compose_config::Settings,
 ) -> Result<i32, CommandError> {
     match &args.command {
         ReportsSubcommand::Init(init_args) => {
@@ -103,7 +108,7 @@ fn run_reports_command(
         }
         ReportsSubcommand::Smoke(smoke_args) => {
             observe_command(observer, "reports-smoke", smoke_args.json, |observer| {
-                run_reports_smoke(smoke_args, observer)
+                run_reports_smoke(smoke_args, observer, &settings.roots)
             })
         }
         ReportsSubcommand::Finalize(finalize_args) => observe_command(
@@ -179,6 +184,7 @@ where
 fn run_examples_command(
     args: &crate::cli::ExamplesArgs,
     observer: &mut CliObserver,
+    settings: &sc_compose_config::Settings,
 ) -> Result<i32, CommandError> {
     if args.render.append.is_some() {
         return Err(append_requires_render());
@@ -186,7 +192,7 @@ fn run_examples_command(
     match &args.command {
         Some(ExamplesSubcommand::List(list_args)) => {
             observe_command(observer, "examples", list_args.json, |_observer| {
-                run_examples_list(list_args)
+                run_examples_list(list_args, settings)
             })
         }
         None => observe_command(
@@ -194,10 +200,13 @@ fn run_examples_command(
             "examples",
             args.render.json,
             |observer| match args.name.as_deref() {
-                Some(name) => run_examples_render(args, name, observer),
-                None => run_examples_list(&crate::cli::ListArgs {
-                    json: args.render.json,
-                }),
+                Some(name) => run_examples_render(args, name, observer, settings),
+                None => run_examples_list(
+                    &crate::cli::ListArgs {
+                        json: args.render.json,
+                    },
+                    settings,
+                ),
             },
         ),
     }
@@ -206,6 +215,7 @@ fn run_examples_command(
 fn run_templates_command(
     args: &crate::cli::TemplatesArgs,
     observer: &mut CliObserver,
+    settings: &sc_compose_config::Settings,
 ) -> Result<i32, CommandError> {
     if args.render.append.is_some() {
         return Err(append_requires_render());
@@ -213,16 +223,16 @@ fn run_templates_command(
     match &args.command {
         Some(TemplatesSubcommand::List(list_args)) => {
             observe_command(observer, "templates", list_args.json, |_observer| {
-                run_templates_list(list_args)
+                run_templates_list(list_args, settings)
             })
         }
         Some(TemplatesSubcommand::Add(add_args)) => {
             observe_command(observer, "templates", add_args.json, |_observer| {
-                run_templates_add(add_args)
+                run_templates_add(add_args, settings)
             })
         }
         None => observe_command(observer, "templates", args.render.json, |observer| {
-            run_templates_render(args, observer)
+            run_templates_render(args, observer, settings)
         }),
     }
 }

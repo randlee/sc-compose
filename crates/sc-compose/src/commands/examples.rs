@@ -4,15 +4,17 @@ use sc_composer::{CompositionObserver, DiagnosticCode, RecoveryHint, RecoveryHin
 use crate::CommandError;
 use crate::cli::{ExamplesArgs, ListArgs};
 use crate::commands::compose::execute_render;
-use crate::commands::{pack_not_found_error, pack_not_renderable_error, store_root_error};
+use crate::commands::{pack_not_found_error, pack_not_renderable_error};
 use crate::render_request::{build_named_request, read_block_pair};
 use crate::template_store::TemplateStore;
 
 mod catalog;
 
-pub(crate) fn run_examples_list(args: &ListArgs) -> Result<i32, CommandError> {
-    let store = TemplateStore::examples()
-        .map_err(|error| store_root_error(error, crate::template_store::DATA_DIR_ENV))?;
+pub(crate) fn run_examples_list(
+    args: &ListArgs,
+    settings: &sc_compose_config::Settings,
+) -> Result<i32, CommandError> {
+    let store = TemplateStore::examples(&settings.data_dir);
     let packs = catalog::load(&store).map_err(pack_not_renderable_error)?;
     catalog::print(&packs, args.json).map_err(CommandError::usage)?;
     Ok(crate::exit_codes::SUCCESS)
@@ -22,9 +24,9 @@ pub(crate) fn run_examples_render(
     args: &ExamplesArgs,
     name: &str,
     observer: &mut dyn CompositionObserver,
+    settings: &sc_compose_config::Settings,
 ) -> Result<i32, CommandError> {
-    let store = TemplateStore::examples()
-        .map_err(|error| store_root_error(error, crate::template_store::DATA_DIR_ENV))?;
+    let store = TemplateStore::examples(&settings.data_dir);
     let pack = store
         .get_example(name)
         .map_err(pack_not_renderable_error)?
@@ -34,6 +36,7 @@ pub(crate) fn run_examples_render(
         &args.input,
         read_block_pair(&args.input, &args.render)?,
     )?;
+    let request = crate::config::confined_request(request, &settings.roots);
     execute_render(&request, &args.render, observer)
 }
 

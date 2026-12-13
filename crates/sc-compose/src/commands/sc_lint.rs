@@ -122,6 +122,7 @@ pub(crate) struct ScLintResult {
 pub(crate) fn run_sc_lint(
     root: &Path,
     command: ScLintCommand,
+    roots: &sc_compose_config::EffectiveRoots,
 ) -> Result<ScLintResult, CommandError> {
     let ScLintCommand {
         id,
@@ -129,7 +130,7 @@ pub(crate) fn run_sc_lint(
         local_template_contracts,
     } = command;
     let (stdout, stderr, raw_json, raw_payload, exit_status) = if local_template_contracts {
-        run_local_template_contracts(root)
+        run_local_template_contracts(root, roots)
     } else {
         run_external_sc_lint(root, &id, &args)?
     };
@@ -192,8 +193,11 @@ pub(crate) fn run_sc_lint(
     Ok(result)
 }
 
-fn run_local_template_contracts(root: &Path) -> (String, String, String, Value, Option<i32>) {
-    match crate::commands::template_lint::lint_repository_templates(root) {
+fn run_local_template_contracts(
+    root: &Path,
+    roots: &sc_compose_config::EffectiveRoots,
+) -> (String, String, String, Value, Option<i32>) {
+    match crate::commands::template_lint::lint_repository_templates(root, roots) {
         Ok(report) => (
             report.raw_json.clone(),
             String::new(),
@@ -314,9 +318,12 @@ fn parse_raw_payload(stdout: &str, stderr: &str, command_id: &str) -> (String, V
     )
 }
 
-pub(crate) fn run_sc_lint_command(args: &ScLintArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_sc_lint_command(
+    args: &ScLintArgs,
+    roots: &sc_compose_config::EffectiveRoots,
+) -> Result<i32, CommandError> {
     let command = ScLintCommand::load(&args.root, &args.target)?;
-    let result = run_sc_lint(&args.root, command)?;
+    let result = run_sc_lint(&args.root, command, roots)?;
     let exit_status = lint_exit_code(result.outcome);
     if args.json {
         print_json(&result, Vec::new()).map_err(CommandError::usage)?;

@@ -2,6 +2,7 @@ mod cli;
 mod cli_reference;
 mod command_error;
 mod commands;
+mod config;
 mod exit_codes;
 mod help_topics;
 mod json_output;
@@ -70,10 +71,36 @@ fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
 }
 
 fn run_cli(cli: Cli) -> i32 {
-    run_cli_with_logger(cli, observability::build_logger)
+    let settings = match config::load(&cli) {
+        Ok(settings) => settings,
+        Err(error) => {
+            report_error(&error, command_wants_json(&cli.command));
+            return error.exit_code;
+        }
+    };
+    for warning in &settings.warnings {
+        eprintln!("warning: {warning}");
+    }
+    let log_root = settings.log_root.clone();
+    run_cli_with_settings(cli, &settings, |json| {
+        observability::build_logger_for_root(log_root, json)
+    })
 }
 
+#[cfg(test)]
 fn run_cli_with_logger<F>(cli: Cli, build_logger: F) -> i32
+where
+    F: FnOnce(bool) -> Result<Logger, CommandError>,
+{
+    let settings = config::load(&cli).expect("test current directory");
+    run_cli_with_settings(cli, &settings, build_logger)
+}
+
+fn run_cli_with_settings<F>(
+    cli: Cli,
+    settings: &sc_compose_config::Settings,
+    build_logger: F,
+) -> i32
 where
     F: FnOnce(bool) -> Result<Logger, CommandError>,
 {
@@ -85,20 +112,36 @@ where
             return error.exit_code;
         }
     };
-    let (code, _observer) =
-        run_cli_with_observer(cli, wants_json, observer_impl::CliObserver::new(logger));
+    let (code, _observer) = run_cli_with_observer_and_settings(
+        cli,
+        wants_json,
+        observer_impl::CliObserver::new(logger),
+        settings,
+    );
     code
 }
 
+#[cfg(test)]
 fn run_cli_with_observer(
     cli: Cli,
     wants_json: bool,
+    observer: observer_impl::CliObserver,
+) -> (i32, observer_impl::CliObserver) {
+    let settings = config::load(&cli).expect("test current directory");
+    run_cli_with_observer_and_settings(cli, wants_json, observer, &settings)
+}
+
+fn run_cli_with_observer_and_settings(
+    cli: Cli,
+    wants_json: bool,
     mut observer: observer_impl::CliObserver,
+    settings: &sc_compose_config::Settings,
 ) -> (i32, observer_impl::CliObserver) {
     let code = CliRun {
         cli,
         observer: &mut observer,
         wants_json,
+        settings,
     }
     .execute();
     observer.shutdown();
@@ -109,14 +152,20 @@ struct CliRun<'a> {
     cli: Cli,
     observer: &'a mut observer_impl::CliObserver,
     wants_json: bool,
+    settings: &'a sc_compose_config::Settings,
 }
 
 impl CliRun<'_> {
     fn execute(self) -> i32 {
-        match commands::dispatch::run(self.cli, self.observer) {
+        match commands::dispatch::run(self.cli, self.observer, self.settings) {
             Ok(code) => code,
-            Err(error) => {
-                report_error(&error, self.wants_json);
+            Err(mut error) => {
+                let decorated = config::decorate(&mut error.diagnostics, &self.settings.roots);
+                if decorated && !self.wants_json {
+                    eprintln!("{error}{}", self.settings.roots.describe());
+                } else {
+                    report_error(&error, self.wants_json);
+                }
                 error.exit_code
             }
         }
