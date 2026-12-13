@@ -277,7 +277,15 @@ Usage: sc-compose init [OPTIONS]
 - `--json`
 - `--root <ROOT>` — default: `.`
 
-### `sc-compose lint` (RETIRED)
+### `sc-compose lint <TEMPLATE>...`
+
+Lints templates through the library analyzer (same as `validate --lint`; FR-8b). Rand 2026-12-13: "yes i would expect sc-compost lint <template> to lint templates".
+
+```text
+Usage: sc-compose lint [--json] <TEMPLATE>...
+```
+
+### Former `sc-compose lint --target` (RETIRED)
 
 Removed (Rand ruling 2026-12-13: "We don't add sc-lint to product." and "I question why we are writing sc-lint rust code at all. We should just use sc-lint as a tool.") Run the installed `sc-lint` tool directly.
 

@@ -7,7 +7,11 @@ All notable changes to this project will be documented in this file.
 
 ### Removed
 
-- `sc-compose lint` (sc-lint runner, public since v1.9.0) is removed; run the installed `sc-lint` tool directly (Rand, 2026-12-13).
+- `sc-compose lint --target` (sc-lint runner, public since v1.9.0) is removed; run the installed `sc-lint` tool directly (Rand, 2026-12-13).
+
+### Changed
+
+- `sc-compose lint <template>...` now lints templates through the library analyzer, the same as `validate --lint` (FR-8b).
 
 ## [1.9.0] - 2026-11-16
 

@@ -1,6 +1,6 @@
 # Z1.19 — remove sc-lint from the product
 
-Rand 2026-12-13: "We don't add sc-lint to product." "I question why we are writing sc-lint rust code at all. We should just use sc-lint as a tool." "Only sc-lint-attributes should be referenced." The whole `sc-compose lint` command goes, including `--target template-contracts` (FR-8b retired, 0325ecd9; no repository sweep is an sc-compose feature; decision bead comp-phase-z.8 moot). `validate --lint` stays (`template_lint::lint_request`, `lint_source`).
+Rand 2026-12-13: "We don't add sc-lint to product." "I question why we are writing sc-lint rust code at all. We should just use sc-lint as a tool." "Only sc-lint-attributes should be referenced." The sc-lint runner goes (`--target`, descriptors, wrappers). The `lint` subcommand stays, redefined as `sc-compose lint <template>` by Z1.20 (Rand 2026-12-13: "yes i would expect sc-compost lint <template> to lint templates") (FR-8b retired, 0325ecd9; no repository sweep is an sc-compose feature; decision bead comp-phase-z.8 moot). `validate --lint` stays (`template_lint::lint_request`, `lint_source`).
 
 ## Delete
 - `crates/sc-compose/src/commands/sc_lint.rs` (whole file, incl. `run_local_template_contracts`).
@@ -25,7 +25,7 @@ Report-catalog id strings `"sc-lint"` in report fixtures/tests (`cli/reports.rs`
 `ci.yml:257` installs pinned sc-lint; `ci.yml:298` runs `just lint full` (check-xwin, clippy-native/xwin, identity-literals, line-counts, sc-boundary, sc-portability, sc-runtime). No target loses coverage: the wrappers tested the runner against fixtures, not this repo.
 
 ## Done when
-No Rust source or Cargo manifest references sc-lint except `sc-lint-attributes` (report-id fixture strings excluded); `sc-compose lint` is an unknown subcommand (usage error, FR-7b); `just lint full` and CI pass.
+No Rust source or Cargo manifest references sc-lint except `sc-lint-attributes` (report-id fixture strings excluded); `sc-compose lint --target ...` is a usage error (FR-7b) until Z1.20 adds `lint <template>`; `just lint full` and CI pass.
 
 ## Lines
 Production −935 (sc_lint.rs 735 + template_lint sweep ~200); tests/fixtures/descriptors/justfile ≈ −5,000.

@@ -1034,7 +1034,19 @@ Schema rules:
   auto-mode contract error returns exit code `2`; warning-only legacy or
   ambiguous-expression findings preserve exit code `0`.
 
-### FR-8b: Repository template-contract lint
+### FR-8b: Template lint (`sc-compose lint <template>`)
+
+- `sc-compose lint <template>...` lints the named templates through the library
+  analyzer (`sc-composer`, the same code as `validate --lint`; Rand 2026-12-13: "yes i would expect sc-compost lint <template> to lint templates"). It
+  reports findings with effective mode, template path, source location,
+  diagnostic code and migration recommendation; `--json` emits them as fields.
+  Exit status follows FR-7b. The wheel exposes the same call (FR-31,
+  `sc_compose.lint_templates`, PT-031). `validate --lint` stays: it is shipped
+  and calls the same library function, so keeping it costs no code and removing
+  it would be an unrequested public change.
+- The previous `sc-compose lint` command (sc-lint runner with `--target`) is
+  replaced; see below.
+
 
 - RETIRED (superseded by Rand ruling 2026-12-13): the `sc-compose lint`
   command (sc-lint runner, public since v1.9.0), including its
