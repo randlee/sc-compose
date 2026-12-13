@@ -2,10 +2,7 @@
 
 use std::path::PathBuf;
 
-use sc_config::{
-    ConfigError, EnvSource, FileSource, Layers, Resolved, ResolvedRow, Source, ValueSource,
-};
-use serde_json::Value;
+use sc_config::{ConfigError, EnvSource, FileSource, Layers, Resolved, ResolvedRow};
 
 use crate::{Environment, paths};
 
@@ -76,18 +73,9 @@ fn append_layer(
 pub(crate) fn resolve(
     start: &std::path::Path,
     env: &Environment,
-    defaults: Value,
     warnings: &mut Vec<String>,
 ) -> Vec<ResolvedRow> {
     let mut rows = Vec::new();
-    append_layer(
-        &mut rows,
-        Layers::new()
-            .push(ValueSource::new(Source::default("sc-compose"), defaults))
-            .resolve(),
-        "sc-compose defaults",
-        warnings,
-    );
     for path in files(start, env, warnings) {
         let label = path.display().to_string();
         append_layer(

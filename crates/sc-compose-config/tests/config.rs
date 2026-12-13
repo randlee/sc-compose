@@ -939,3 +939,72 @@ fn empty_directory_overrides_do_not_grant_current_directory_roots() {
             .contains(&root.join("other/examples").canonicalize().unwrap())
     );
 }
+
+#[test]
+fn builtin_roots_keep_order_provenance_and_override_fallback() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(
+        root,
+        &[
+            "home",
+            "project/.sc",
+            "bin",
+            "templates",
+            "data/examples",
+            "extra",
+        ],
+    );
+    let mut environment = env(root);
+    environment.vars.push((
+        "SC_COMPOSE_TEMPLATE_DIR".into(),
+        root.join("templates").into_os_string(),
+    ));
+    environment.vars.push((
+        "SC_COMPOSE_DATA_DIR".into(),
+        root.join("data").into_os_string(),
+    ));
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "[allowed_roots]\na = '../extra'\nsc-compose-templates = ''\nz = '../extra'\n",
+    );
+    let settings = load(&root.join("project"), &environment);
+    let names: Vec<_> = settings
+        .roots
+        .roots
+        .iter()
+        .map(|root| root.name.as_str())
+        .collect();
+    assert_eq!(
+        names,
+        ["a", "sc-compose-examples", "sc-compose-templates", "z"]
+    );
+    for name in ["sc-compose-examples", "sc-compose-templates"] {
+        assert_eq!(get(&settings.roots, name).source, "default sc-compose");
+    }
+    assert!(
+        settings
+            .roots
+            .skipped
+            .iter()
+            .any(|row| row.name == "sc-compose-templates" && row.reason == "empty path")
+    );
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "[allowed_roots]\nsc-compose-templates = false\n",
+    );
+    let settings = load(&root.join("project"), &environment);
+    assert!(
+        !settings
+            .roots
+            .roots
+            .iter()
+            .any(|row| row.name == "sc-compose-templates")
+    );
+    assert_eq!(
+        get(&settings.roots, "sc-compose-examples").source,
+        "default sc-compose"
+    );
+}

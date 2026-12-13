@@ -4,7 +4,6 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use sc_config::ResolvedRow;
-use serde_json::json;
 
 mod defaults;
 mod layers;
@@ -246,24 +245,7 @@ fn collect_roots(
             decided.insert(name);
             continue;
         }
-        let default_path = if matches!(row.source.kind, sc_config::SourceKind::Default) {
-            match name.as_str() {
-                "sc-compose-templates" => Some(templates.to_path_buf()),
-                "sc-compose-examples" => Some(data.join("examples")),
-                _ => None,
-            }
-        } else {
-            None
-        };
-        if default_path.as_ref().is_some_and(|path| {
-            std::fs::metadata(path).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
-        }) {
-            continue;
-        }
-        let result = default_path.map_or_else(
-            || paths::directory_of(&row, env),
-            |path| paths::directory(&path),
-        );
+        let result = paths::directory_of(&row, env);
         match result {
             Ok(path) => {
                 decided.insert(name.clone());
@@ -279,22 +261,52 @@ fn collect_roots(
             }
         }
     }
+    add_builtin_roots(&mut roots, &decided, templates, data, warnings);
+    roots.roots.sort_by(|a, b| a.name.cmp(&b.name));
+    roots.skipped.sort_by(|a, b| a.name.cmp(&b.name));
     roots
+}
+
+fn add_builtin_roots(
+    roots: &mut EffectiveRoots,
+    decided: &std::collections::BTreeSet<String>,
+    templates: &Path,
+    data: &Path,
+    warnings: &mut Vec<String>,
+) {
+    for (name, path) in [
+        ("sc-compose-templates", templates.to_path_buf()),
+        ("sc-compose-examples", data.join("examples")),
+    ] {
+        if decided.contains(name)
+            || std::fs::metadata(&path)
+                .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+        {
+            continue;
+        }
+        match paths::directory(&path) {
+            Ok(path) => roots.roots.push(AllowedRoot {
+                name: name.to_owned(),
+                path,
+                source: "default sc-compose".to_owned(),
+            }),
+            Err(reason) => {
+                warnings.push(format!("default sc-compose allowed_roots.{name}: {reason}"));
+                roots.skipped.push(Skipped {
+                    name: name.to_owned(),
+                    source: "default sc-compose".to_owned(),
+                    reason,
+                });
+            }
+        }
+    }
 }
 
 /// Load settings from the configured layers; unusable entries become warnings.
 #[must_use]
 pub fn load(start: &Path, env: &Environment) -> Settings {
     let mut warnings = Vec::new();
-    let rows = layers::resolve(
-        start,
-        env,
-        json!({"allowed_roots": {
-            "sc-compose-templates": true,
-            "sc-compose-examples": true
-        }}),
-        &mut warnings,
-    );
+    let rows = layers::resolve(start, env, &mut warnings);
     let [templates, data, log, bd_executable] = [
         ("templates_dir", Some(defaults::TEMPLATE_DIR_ENV), false),
         ("data_dir", Some(defaults::DATA_DIR_ENV), false),

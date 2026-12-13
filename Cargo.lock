@@ -747,7 +747,6 @@ name = "sc-compose-config"
 version = "1.9.0"
 dependencies = [
  "sc-config",
- "serde_json",
  "tempfile",
 ]
 
