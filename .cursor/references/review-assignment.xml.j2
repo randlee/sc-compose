@@ -38,7 +38,7 @@ metadata:
 <atm-task id="{{ task_id }}" mode="hexide-wave-review">
   <agent>agents/hexide-bd-reviewer.md</agent>
   <launcher model="sonnet">skills/hexide-bd/scripts/review.py</launcher>
-  <inputs><![CDATA[{{ {"task_id": task_id, "worktree_path": worktree_path, "base_commit": base_commit, "revision": ("origin/" ~ branch), "phase_lead": phase_lead, "mode": mode, "reduce": reduce, "scope": scope, "consumers": consumers, "hexide_root": hexide_root, "records_root": records_root, "scenarios": scenarios, "report_bead": report_bead, "budgets": budgets, "builds_allowed": builds_allowed, "repository_name": repository_name, "consumer_name": consumer_name} | tojson | cdata_escape }}]]></inputs>
+  <inputs><![CDATA[{{ {"task_id": task_id, "branch": branch, "base_commit": base_commit, "revision": ("origin/" ~ branch), "phase_lead": phase_lead, "mode": mode, "reduce": reduce, "scope": scope, "consumers": consumers, "hexide_root": hexide_root, "records_root": records_root, "scenarios": scenarios, "report_bead": report_bead, "budgets": budgets, "builds_allowed": builds_allowed, "repository_name": repository_name, "consumer_name": consumer_name} | tojson | cdata_escape }}]]></inputs>
   <output-path><![CDATA[{{ (output_path or (worktree_path ~ "/.atm-bd/reviews/" ~ task_id ~ ".json")) | string | cdata_escape }}]]></output-path>
   <steps>
     <step id="a"><![CDATA[File every finding under the phase root (`[plugin] root` in `.atm-bd/phase-<x>.toml`) with no dependency edges. `bd update {{ task_id | string | cdata_escape }} --claim`, then `atm task start {{ task_id | string | cdata_escape }}`. Pin the frozen head with `git rev-parse --verify origin/{{ branch | string | cdata_escape }}^{commit}` and record its full SHA in the report.]]></step>

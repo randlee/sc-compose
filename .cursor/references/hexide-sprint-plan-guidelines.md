@@ -8,7 +8,7 @@ Independent work: the shortest critical path with the fewest beads. Beads with d
 
 ## Cut from the boundary map
 
-Before cutting, record every crate and boundary the phase changes, the contract change at each, and the dependency edges between them. On each wave bead set `phase`, `branch`, `worktree`, `module`, `paths`, `commands`, and `base_commit` metadata for the wave-end children to inherit. Cut from this map, never from the feature list.
+Before cutting, record every crate and boundary the phase changes, the contract change at each, and the dependency edges between them. On each wave bead set `phase`, `branch`, `module`, `paths`, `commands`, and `base_commit` metadata for the wave-end children to inherit. Cut from this map, never from the feature list.
 
 1. **Contract** (short, first): signatures, types, schema, wire fields, error codes, boundary files, records, test doubles, contract tests and shared registry files. Skip when no contract changes.
 2. **Boundary** (parallel): one bead per crate, implementing one side of a contract or consuming it against the test double. No stubs; behaviour reaching another crate is named under "Does not close" with the bead that closes it.

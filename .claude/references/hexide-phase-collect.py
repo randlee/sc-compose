@@ -9,7 +9,7 @@ Wave points are each wave-<n>/*.json frozen_head; final is origin/integrate/phas
 Everything is read from the sources; nothing is estimated. Missing data stays absent.
 """
 
-import argparse, collections, datetime as dt, json, re, subprocess, tomllib
+import argparse, collections, textwrap, datetime as dt, json, re, subprocess, tomllib
 from pathlib import Path
 
 ap = argparse.ArgumentParser()
@@ -44,10 +44,11 @@ def hours(a, b):
     return round((b - a).total_seconds() / 3600, 1) if a and b else 0.0
 
 
-plan = (
-    tomllib.loads((REPO / A.plan).read_text())
+# A hot-fix has no plan.toml or intent.md: both read as empty.
+plan = tomllib.loads(
+    (REPO / A.plan).read_text()
     if (REPO / A.plan).exists()
-    else tomllib.loads(sh("git", "show", f"HEAD:{A.plan}", cwd=REPO))
+    else git("show", f"HEAD:{A.plan}")
 )
 intent = git("show", f"HEAD:{A.intent}")
 beads = {
@@ -57,8 +58,11 @@ beads = {
     )
 }
 waves = {w["n"]: w for w in plan.get("waves", [])}
-# Wave roots: plan [beads] waves, in wave order.
-roots = {r: n for n, r in enumerate(plan.get("beads", {}).get("waves", []), start=1)}
+# Wave roots: plan [beads] waves, in wave order; else the phase file's [plugin] root (hot-fix).
+cfg = REPO / ".atm-bd" / f"phase-{PH}.toml"
+root = cfg.exists() and tomllib.loads(cfg.read_text())["plugin"]["root"]
+order = plan.get("beads", {}).get("waves") or [root]
+roots = {r: n for n, r in enumerate(order, start=1)}
 epic = f"run-phase-{PH}"
 
 
@@ -269,7 +273,12 @@ for r in crate_rows:
                 "crate": r["crate"],
                 "delta": r["delta"],
                 "top_growth": ", ".join(f"{k} (+{v})" for k, v in grow[:3]),
-                "top_title": (beads.get(grow[0][0]) or {}).get("title", "")[:90]
+                "top_title": textwrap.shorten(
+                    (beads.get(grow[0][0]) or {}).get("title", ""),
+                    90,
+                    placeholder="",
+                    break_on_hyphens=False,
+                )
                 if grow
                 else "",
             }
@@ -279,14 +288,20 @@ for r in crate_rows:
 site = Path(".")
 fam = collections.defaultdict(collections.Counter)
 locs, verify, caused = [], collections.Counter(), collections.Counter()
+
+
+def reports(wdir):  # names the wave-end steps write
+    return sorted(wdir.glob("hexide_wave_review_*.json")) + sorted(
+        wdir.glob("quality_wave_review.json")
+    )
+
+
 LOC = re.compile(r"([\w./{}*-]+\.\w+):(\d+)(?:[-–,](\d+))?")
 for wdir in sorted(site.glob("wave-*")):
     w = int(wdir.name.split("-")[1])
     frozen = None
-    for n in ("review", "quality"):
-        p = wdir / f"{n}.json"
-        if not p.exists():
-            continue
+    for p in reports(wdir):
+        n = "quality" if p.name.startswith("quality") else "review"
         d = json.loads(p.read_text())
         frozen = d.get("frozen_head") or frozen
         for f in d["findings"]:
@@ -361,9 +376,8 @@ fixes = [x for x in bars if x["stage"] == "fix"]
 allf = [
     f
     for w in sorted(site.glob("wave-*"))
-    for n in ("review", "quality")
-    if (w / f"{n}.json").exists()
-    for f in json.loads((w / f"{n}.json").read_text())["findings"]
+    for p in reports(w)
+    for f in json.loads(p.read_text())["findings"]
 ]
 rows = []
 for line in intent.splitlines():
@@ -405,7 +419,16 @@ out = {
     "repeats": repeats[:40],
     "verify": dict(verify),
     "caused": [
-        {"bead": k, "findings": v, "title": (beads.get(k) or {}).get("title", "")[:80]}
+        {
+            "bead": k,
+            "findings": v,
+            "title": textwrap.shorten(
+                (beads.get(k) or {}).get("title", ""),
+                80,
+                placeholder="",
+                break_on_hyphens=False,
+            ),
+        }
         for k, v in caused.most_common(10)
     ],
     "gantt": gantt,

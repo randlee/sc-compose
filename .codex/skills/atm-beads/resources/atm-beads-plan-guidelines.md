@@ -32,15 +32,11 @@ risk deferred to one late checkpoint. Both extremes are findings. See
 
 - The phase is one bead, normally of type `feature`, with every sprint bead
   of the phase under it as a `parent-child` child.
-- Each sprint is two beads: a dev bead and a sanity check bead. The dev
-  bead's description, design, acceptance criteria and metadata carry what
-  the sprint doc carried.
-- The sanity check bead is blocked by its dev bead and blocks every dev bead
-  that requires that sprint. What it verifies is defined in
-  [`dev-sanity.md`](dev-sanity.md).
-- A dev bead is blocked by the sanity check bead of each required
-  prerequisite (`must_follow`). `parallel_safe` sprints have no dependency
-  between them.
+- Each sprint is a container holding its goal, deliverables, acceptance criteria,
+  and metadata. The active profile's pour hook creates the execution beads and
+  defines their required dependencies.
+- A sprint's execution cannot begin until its hard prerequisites have completed.
+  `parallel_safe` sprints have no dependency between them.
 - A track is a `gh stack` on the phase integration branch. The stack is
   specified when the plan is written: each sprint bead's metadata records its
   `stack`, `layer` (1 = bottom), `branch`, `pr_target` and `worktree`, where

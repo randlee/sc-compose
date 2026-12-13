@@ -1,10 +1,10 @@
 ---
 name: plan-hardening
-version: 0.20.1
+version: 0.20.3
 description: >
   Harden a phase plan in beads before implementation: scope review, critical
   review and ceremony review, each followed by a planner fix pass, then the
-  plan gate. Use when a phase plan file exists and needs hardening, or when
+  plan gate. Use when a phase plan exists in beads and needs hardening, or when
   the user asks for /plan-hardening. Runs as a planner with subagents, a
   planner with teammates, or the phase lead adversarially to the planner.
 ---
@@ -37,8 +37,7 @@ Pick one and read only its reference:
 
 ## Assumptions
 
-- the plan is in beads: the plan file `docs/plans/phase-<phase>.jsonl` is
-  committed, though sprint beads may still be partial or missing
+- the plan is in beads; sprint beads may still be partial or missing
 - do not ask the user to explain detailed plan content; read the planning docs
   and references directly after they are created
 - the runner routes the process; only the planner rewrites the plan
