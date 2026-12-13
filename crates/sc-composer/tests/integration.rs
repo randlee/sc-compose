@@ -571,3 +571,42 @@ fn write_file(path: &Path, contents: &str) {
     }
     fs::write(path, contents).unwrap();
 }
+
+fn render_raw_marker_reproducer(prefix: &str) -> Result<String, sc_composer::ComposeError> {
+    let source = [
+        "---\npass: 1\n---\n---\npass: 2\n---\n",
+        prefix,
+        "{{ a }} {{{ b }}}",
+    ]
+    .concat();
+    let parsed = parse_template_document(&source)?;
+    render_all(
+        &parsed,
+        &[
+            (
+                1,
+                BTreeMap::from([(VariableName::new("a").unwrap(), json!("A"))]),
+            ),
+            (
+                2,
+                BTreeMap::from([(VariableName::new("b").unwrap(), json!("B"))]),
+            ),
+        ],
+    )
+}
+
+#[test]
+fn raw_marker_in_comment_does_not_disable_later_pass_protection() {
+    assert_eq!(
+        render_raw_marker_reproducer("{# {% raw %} #}").unwrap(),
+        "A B"
+    );
+}
+
+#[test]
+fn raw_marker_in_statement_string_does_not_disable_later_pass_protection() {
+    assert_eq!(
+        render_raw_marker_reproducer("{% set marker = '{% raw %}' %}").unwrap(),
+        "A B"
+    );
+}

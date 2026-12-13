@@ -332,21 +332,20 @@ pub fn protect_higher_braces(text: &str, brace_count: usize) -> String {
     let mut cursor = 0;
     while cursor < text.len() {
         let rest = &text[cursor..];
-        let raw_open = rest
-            .starts_with("{%")
-            .then(|| crate::jinja_lexer::tag_at(text, cursor))
-            .flatten()
-            .filter(|tag| {
-                crate::jinja_lexer::keyword(&text[tag.open + 2..tag.end - 2]) == Some("raw")
-            });
-        if let Some(tag) = raw_open {
-            if let Some(end) = crate::jinja_lexer::raw_end(text, tag.end) {
-                result.push_str(&text[cursor..end]);
-                cursor = end;
-            } else {
+        if rest.starts_with("{#") || rest.starts_with("{%") {
+            let Some(tag) = crate::jinja_lexer::tag_at(text, cursor) else {
                 result.push_str(rest);
                 break;
-            }
+            };
+            let end = if tag.kind == crate::jinja_lexer::TagKind::Block
+                && crate::jinja_lexer::keyword(&text[tag.open + 2..tag.end - 2]) == Some("raw")
+            {
+                crate::jinja_lexer::raw_end(text, tag.end).unwrap_or(text.len())
+            } else {
+                tag.end
+            };
+            result.push_str(&text[cursor..end]);
+            cursor = end;
         } else if rest.starts_with(&open_delim) {
             let after_open = cursor + open_delim.len();
             let Some(end) = crate::jinja_lexer::quoted_close(text, after_open, &close_delim) else {
