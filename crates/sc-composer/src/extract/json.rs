@@ -7,14 +7,11 @@ use serde::de::{self, DeserializeSeed, Deserializer, Error as _, MapAccess, SeqA
 use serde::{Deserialize, Serialize};
 
 use crate::diagnostics::DiagnosticCode;
-use crate::error::RecoveryHintKind;
 use crate::frontmatter::parse_template_document;
 use crate::types::VariableName;
 
-use super::{
-    ExtractError, ExtractRequest, ExtractionDiagnosticKind, ExtractionOccurrence, ExtractionReport,
-    raw_text,
-};
+use super::error::JSON as ERRORS;
+use super::{ExtractError, ExtractRequest, ExtractionOccurrence, ExtractionReport, raw_text};
 
 #[path = "json_limits.rs"]
 mod limits;
@@ -66,14 +63,16 @@ pub(crate) fn extract_json(
     limits::validate_input_size(request.template, "template")?;
     limits::validate_input_size(request.rendered, "rendered JSON")?;
     let parsed_template = parse_template_document(request.template).map_err(|error| {
-        template_error(format!("JSON template frontmatter is invalid: {error}"))
+        ERRORS
+            .template
+            .error(format!("JSON template frontmatter is invalid: {error}"))
     })?;
     let template_source = parsed_template.body();
     limits::validate_parse_depth(template_source)?;
     if template_source.contains("{%") || template_source.contains("{#") {
-        return Err(template_error(
-            "JSON extraction does not support Jinja statements or comments",
-        ));
+        return Err(ERRORS
+            .template
+            .error("JSON extraction does not support Jinja statements or comments"));
     }
     let template = parse_document(template_source, true)?;
     limits::validate_parse_depth(request.rendered)?;
@@ -133,7 +132,7 @@ fn match_json(
                 reject_dynamic_key(key, path)?;
                 let rendered_value = rendered
                     .get(key)
-                    .ok_or_else(|| missing_path_error(path, key))?;
+                    .ok_or_else(|| ERRORS.missing_path(&format_path(path), key))?;
                 let child_path = path
                     .iter()
                     .cloned()
@@ -148,8 +147,8 @@ fn match_json(
                 )?;
             }
             if rendered.keys().any(|key| !template.contains_key(key)) {
-                return Err(shape_error(
-                    path,
+                return Err(ERRORS.shape(
+                    &format_path(path),
                     "JSON object keys do not match the known template",
                 ));
             }
@@ -177,20 +176,20 @@ fn match_json(
             match_json_string(template, rendered, path, captures, evidence)?;
         }
         (serde_json::Value::String(_), _) => {
-            return Err(shape_error(path, "JSON string value changed type"));
+            return Err(ERRORS.shape(&format_path(path), "JSON string value changed type"));
         }
         (template, rendered) if template == rendered => {
             evidence.compared_values += 1;
         }
         (serde_json::Value::Null, _) => {
-            return Err(shape_error(
-                path,
+            return Err(ERRORS.shape(
+                &format_path(path),
                 "JSON null value does not match the known template",
             ));
         }
         (_, _) => {
-            return Err(shape_error(
-                path,
+            return Err(ERRORS.shape(
+                &format_path(path),
                 "JSON value does not match the known template",
             ));
         }
@@ -204,8 +203,8 @@ fn validate_array_length(
     path: &[JsonPathSegment],
 ) -> Result<(), ExtractError> {
     if template != rendered {
-        return Err(shape_error(
-            path,
+        return Err(ERRORS.shape(
+            &format_path(path),
             "JSON array length does not match the known template",
         ));
     }
@@ -220,22 +219,22 @@ fn match_json_string(
     evidence: &mut Evidence,
 ) -> Result<(), ExtractError> {
     let segments = raw_text::parse_raw_text_segments(template)
-        .map_err(|error| map_raw_text_error(error, path))?;
+        .map_err(|error| ERRORS.map_raw_text(error, &format_path(path)))?;
     let matched = raw_text::match_raw_text(&raw_text::RawTextMatchInput {
         segments: &segments,
         rendered_candidate: rendered,
     })
-    .map_err(|error| map_raw_text_error(error, path))?;
+    .map_err(|error| ERRORS.map_raw_text(error, &format_path(path)))?;
     evidence.compared_values += 1;
     if let Some(ambiguity) = matched.ambiguity {
-        return Err(ambiguity_error(raw_text::format_diagnostic_message(
+        return Err(ERRORS.ambiguity.error(raw_text::format_diagnostic_message(
             &ambiguity.message,
             ambiguity.span,
         )));
     }
     for capture in matched.captures {
         if captures.len() >= MAX_JSON_OCCURRENCES {
-            return Err(input_limit_error(format!(
+            return Err(ERRORS.input_limit.error(format!(
                 "JSON extraction exceeded the maximum of {MAX_JSON_OCCURRENCES} occurrences"
             )));
         }
@@ -250,13 +249,13 @@ fn match_json_string(
 }
 
 fn reject_dynamic_key(key: &str, path: &[JsonPathSegment]) -> Result<(), ExtractError> {
-    let segments =
-        raw_text::parse_raw_text_segments(key).map_err(|error| map_raw_text_error(error, path))?;
+    let segments = raw_text::parse_raw_text_segments(key)
+        .map_err(|error| ERRORS.map_raw_text(error, &format_path(path)))?;
     if segments
         .iter()
         .any(|segment| matches!(segment, raw_text::RawTextSegment::Variable(_)))
     {
-        return Err(value_error(
+        return Err(ERRORS.value.error(
             "JSON object keys must be static strings; placeholders in keys are unsupported",
         ));
     }
@@ -268,21 +267,21 @@ fn parse_document(source: &str, template: bool) -> Result<serde_json::Value, Ext
     let value = StrictJsonValue::deserialize(&mut deserializer).map_err(|error| {
         let message = error.to_string();
         if message.starts_with("JSON nesting depth exceeds the maximum") {
-            input_limit_error(message)
+            ERRORS.input_limit.error(message)
         } else if message.starts_with("duplicate JSON object key") {
-            duplicate_error_with_source(message, error)
+            ERRORS.duplicate.with_source(message, error)
         } else if template && source.contains("{{") {
-            value_error_with_source(
+            ERRORS.value.with_source(
                 "JSON placeholders are only supported in string values",
                 error,
             )
         } else if template {
-            template_error_with_source(
+            ERRORS.template.with_source(
                 format!("JSON template is not a supported known document: {message}"),
                 error,
             )
         } else {
-            malformed_error_with_source(
+            ERRORS.malformed.with_source(
                 format!("JSON parser rejected rendered input: {message}"),
                 error,
             )
@@ -290,169 +289,18 @@ fn parse_document(source: &str, template: bool) -> Result<serde_json::Value, Ext
     })?;
     deserializer.end().map_err(|error| {
         if template {
-            template_error_with_source(
+            ERRORS.template.with_source(
                 format!("JSON template contains trailing input: {error}"),
                 error,
             )
         } else {
-            malformed_error_with_source(
+            ERRORS.malformed.with_source(
                 format!("JSON rendered input contains trailing input: {error}"),
                 error,
             )
         }
     })?;
     Ok(value.0)
-}
-
-fn map_raw_text_error(
-    error: raw_text::RawTextMatchError,
-    path: &[JsonPathSegment],
-) -> ExtractError {
-    match error {
-        raw_text::RawTextMatchError::InvalidTemplate { span, message } => {
-            template_error(raw_text::format_diagnostic_message(&message, span))
-        }
-        raw_text::RawTextMatchError::StaticMismatch { span, message } => {
-            shape_error(path, raw_text::format_diagnostic_message(&message, span))
-        }
-        raw_text::RawTextMatchError::AmbiguousDelimiter { span, message } => {
-            ambiguity_error(raw_text::format_diagnostic_message(&message, span))
-        }
-    }
-}
-
-fn template_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractTemplateUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "use known-template JSON string values with scalar placeholders"
-                .to_owned(),
-        },
-    )
-}
-
-fn template_error_with_source(
-    message: impl Into<String>,
-    source: impl std::error::Error,
-) -> ExtractError {
-    ExtractError::format_error_with_source(
-        DiagnosticCode::ErrExtractTemplateUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "use known-template JSON string values with scalar placeholders"
-                .to_owned(),
-        },
-        source,
-    )
-}
-
-fn malformed_error_with_source(
-    message: impl Into<String>,
-    source: impl std::error::Error,
-) -> ExtractError {
-    ExtractError::format_error_with_source(
-        DiagnosticCode::ErrExtractJsonMalformed,
-        ExtractionDiagnosticKind::Malformed,
-        message,
-        RecoveryHintKind::InspectInput {
-            description: "inspect the rendered JSON for one well-formed value".to_owned(),
-        },
-        source,
-    )
-}
-
-pub(super) fn input_limit_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractInputLimit,
-        ExtractionDiagnosticKind::Malformed,
-        message,
-        RecoveryHintKind::InspectInput {
-            description: "reduce JSON input size, nesting depth, or occurrence count".to_owned(),
-        },
-    )
-}
-
-fn duplicate_error_with_source(
-    message: impl Into<String>,
-    source: impl std::error::Error,
-) -> ExtractError {
-    ExtractError::format_error_with_source(
-        DiagnosticCode::ErrExtractJsonDuplicateKey,
-        ExtractionDiagnosticKind::Malformed,
-        message,
-        RecoveryHintKind::InspectInput {
-            description: "remove duplicate JSON object keys".to_owned(),
-        },
-        source,
-    )
-}
-
-fn value_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractJsonValueUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "put placeholders in JSON string values rather than keys or typed values"
-                .to_owned(),
-        },
-    )
-}
-
-fn value_error_with_source(
-    message: impl Into<String>,
-    source: impl std::error::Error,
-) -> ExtractError {
-    ExtractError::format_error_with_source(
-        DiagnosticCode::ErrExtractJsonValueUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "put placeholders in JSON string values rather than keys or typed values"
-                .to_owned(),
-        },
-        source,
-    )
-}
-
-fn shape_error(path: &[JsonPathSegment], message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractJsonShapeMismatch,
-        ExtractionDiagnosticKind::Unsupported,
-        format!("{} at {}", message.into(), format_path(path)),
-        RecoveryHintKind::InspectInput {
-            description: "restore the rendered JSON object, array, and static-value shape"
-                .to_owned(),
-        },
-    )
-}
-
-fn missing_path_error(path: &[JsonPathSegment], key: &str) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractJsonPathMissing,
-        ExtractionDiagnosticKind::NotObserved,
-        format!(
-            "JSON path {} is missing object key {key}",
-            format_path(path)
-        ),
-        RecoveryHintKind::InspectInput {
-            description: "render the object key required by the known JSON template".to_owned(),
-        },
-    )
-}
-
-fn ambiguity_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractJsonAmbiguous,
-        ExtractionDiagnosticKind::Ambiguous,
-        message,
-        RecoveryHintKind::DisambiguateOccurrences {
-            description: "add static delimiters or use distinct JSON occurrence paths".to_owned(),
-        },
-    )
 }
 
 fn format_path(path: &[JsonPathSegment]) -> String {

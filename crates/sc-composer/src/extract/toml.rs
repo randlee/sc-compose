@@ -4,14 +4,11 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::diagnostics::DiagnosticCode;
-use crate::error::RecoveryHintKind;
 use crate::frontmatter::parse_template_document;
 use crate::types::VariableName;
 
-use super::{
-    ExtractError, ExtractRequest, ExtractionDiagnosticKind, ExtractionOccurrence, ExtractionReport,
-    raw_text,
-};
+use super::error::TOML as ERRORS;
+use super::{ExtractError, ExtractRequest, ExtractionOccurrence, ExtractionReport, raw_text};
 
 const MAX_TOML_INPUT_BYTES: usize = 1_048_576;
 const MAX_TOML_NESTING_DEPTH: usize = 64;
@@ -55,14 +52,16 @@ pub(crate) fn extract_toml(
     validate_input_size(request.template, "template")?;
     validate_input_size(request.rendered, "rendered TOML")?;
     let parsed_template = parse_template_document(request.template).map_err(|error| {
-        template_error(format!("TOML template frontmatter is invalid: {error}"))
+        ERRORS
+            .template
+            .error(format!("TOML template frontmatter is invalid: {error}"))
     })?;
     let template_source = parsed_template.body();
     validate_parse_depth(template_source)?;
     if template_source.contains("{%") || template_source.contains("{#") {
-        return Err(template_error(
-            "TOML extraction does not support Jinja statements or comments",
-        ));
+        return Err(ERRORS
+            .template
+            .error("TOML extraction does not support Jinja statements or comments"));
     }
     let template = parse_document(template_source, true)?;
     validate_parse_depth(request.rendered)?;
@@ -115,7 +114,7 @@ fn match_toml(
                 reject_dynamic_key(key, path)?;
                 let rendered_value = rendered
                     .get(key)
-                    .ok_or_else(|| missing_path_error(path, key))?;
+                    .ok_or_else(|| ERRORS.missing_path(&format_path(path), key))?;
                 let child_path = path
                     .iter()
                     .cloned()
@@ -124,8 +123,8 @@ fn match_toml(
                 match_toml(template_value, rendered_value, &child_path, captures)?;
             }
             if rendered.keys().any(|key| !template.contains_key(key)) {
-                return Err(shape_error(
-                    path,
+                return Err(ERRORS.shape(
+                    &format_path(path),
                     "TOML table keys do not match the known template",
                 ));
             }
@@ -135,21 +134,21 @@ fn match_toml(
         }
         (toml::Value::String(template), toml::Value::String(rendered)) => {
             let segments = raw_text::parse_raw_text_segments(template)
-                .map_err(|error| map_raw_text_error(error, path))?;
+                .map_err(|error| ERRORS.map_raw_text(error, &format_path(path)))?;
             let matched = raw_text::match_raw_text(&raw_text::RawTextMatchInput {
                 segments: &segments,
                 rendered_candidate: rendered,
             })
-            .map_err(|error| map_raw_text_error(error, path))?;
+            .map_err(|error| ERRORS.map_raw_text(error, &format_path(path)))?;
             if let Some(ambiguity) = matched.ambiguity {
-                return Err(ambiguity_error(raw_text::format_diagnostic_message(
+                return Err(ERRORS.ambiguity.error(raw_text::format_diagnostic_message(
                     &ambiguity.message,
                     ambiguity.span,
                 )));
             }
             for capture in matched.captures {
                 if captures.len() >= MAX_TOML_OCCURRENCES {
-                    return Err(input_limit_error(format!(
+                    return Err(ERRORS.input_limit.error(format!(
                         "TOML extraction exceeded the maximum of {MAX_TOML_OCCURRENCES} occurrences"
                     )));
                 }
@@ -161,12 +160,12 @@ fn match_toml(
             }
         }
         (toml::Value::String(_), _) => {
-            return Err(shape_error(path, "TOML string value changed type"));
+            return Err(ERRORS.shape(&format_path(path), "TOML string value changed type"));
         }
         (template, rendered) if template == rendered => {}
         (_, _) => {
-            return Err(shape_error(
-                path,
+            return Err(ERRORS.shape(
+                &format_path(path),
                 "TOML value does not match the known template",
             ));
         }
@@ -197,7 +196,7 @@ fn match_toml_array(
         } else {
             "TOML array length does not match the known template"
         };
-        return Err(shape_error(path, message));
+        return Err(ERRORS.shape(&format_path(path), message));
     }
 
     for (index, (template_value, rendered_value)) in template.iter().zip(rendered).enumerate() {
@@ -213,7 +212,7 @@ fn match_toml_array(
 
 fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
     if source.len() > MAX_TOML_INPUT_BYTES {
-        return Err(input_limit_error(format!(
+        return Err(ERRORS.input_limit.error(format!(
             "TOML {label} input is {} bytes; maximum is {MAX_TOML_INPUT_BYTES} bytes",
             source.len()
         )));
@@ -223,7 +222,7 @@ fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
 
 fn validate_value_limits(value: &toml::Value, depth: usize) -> Result<(), ExtractError> {
     if depth > MAX_TOML_NESTING_DEPTH {
-        return Err(input_limit_error(format!(
+        return Err(ERRORS.input_limit.error(format!(
             "TOML nesting depth exceeds the maximum of {MAX_TOML_NESTING_DEPTH}"
         )));
     }
@@ -248,13 +247,13 @@ fn validate_value_limits(value: &toml::Value, depth: usize) -> Result<(), Extrac
 }
 
 fn reject_dynamic_key(key: &str, path: &[TomlPathSegment]) -> Result<(), ExtractError> {
-    let segments =
-        raw_text::parse_raw_text_segments(key).map_err(|error| map_raw_text_error(error, path))?;
+    let segments = raw_text::parse_raw_text_segments(key)
+        .map_err(|error| ERRORS.map_raw_text(error, &format_path(path)))?;
     if segments
         .iter()
         .any(|segment| matches!(segment, raw_text::RawTextSegment::Variable(_)))
     {
-        return Err(value_error(
+        return Err(ERRORS.value.error(
             "TOML table and value keys must be static; placeholders in keys are unsupported",
         ));
     }
@@ -265,19 +264,19 @@ fn parse_document(source: &str, template: bool) -> Result<toml::Value, ExtractEr
     toml::from_str::<toml::Value>(source).map_err(|error| {
         let message = error.to_string();
         if message.contains("duplicate key") {
-            duplicate_error_with_source(message, error)
+            ERRORS.duplicate.with_source(message, error)
         } else if template && source.contains("{{") {
-            value_error_with_source(
+            ERRORS.value.with_source(
                 "TOML placeholders are only supported in basic or literal string values",
                 error,
             )
         } else if template {
-            template_error_with_source(
+            ERRORS.template.with_source(
                 format!("TOML template is not a supported known document: {message}"),
                 error,
             )
         } else {
-            malformed_error_with_source(
+            ERRORS.malformed.with_source(
                 format!("TOML parser rejected rendered input: {message}"),
                 error,
             )
@@ -328,7 +327,7 @@ fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
             b'{' | b'[' => {
                 depth += 1;
                 if depth > MAX_TOML_NESTING_DEPTH {
-                    return Err(input_limit_error(format!(
+                    return Err(ERRORS.input_limit.error(format!(
                         "TOML nesting depth exceeds the maximum of {MAX_TOML_NESTING_DEPTH}"
                     )));
                 }
@@ -342,155 +341,6 @@ fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
         }
     }
     Ok(())
-}
-
-fn map_raw_text_error(
-    error: raw_text::RawTextMatchError,
-    path: &[TomlPathSegment],
-) -> ExtractError {
-    match error {
-        raw_text::RawTextMatchError::InvalidTemplate { span, message } => {
-            template_error(raw_text::format_diagnostic_message(&message, span))
-        }
-        raw_text::RawTextMatchError::StaticMismatch { span, message } => {
-            shape_error(path, raw_text::format_diagnostic_message(&message, span))
-        }
-        raw_text::RawTextMatchError::AmbiguousDelimiter { span, message } => {
-            ambiguity_error(raw_text::format_diagnostic_message(&message, span))
-        }
-    }
-}
-
-fn template_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractTemplateUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "use known-template TOML string values with scalar placeholders"
-                .to_owned(),
-        },
-    )
-}
-
-fn template_error_with_source(
-    message: impl Into<String>,
-    source: impl std::error::Error,
-) -> ExtractError {
-    ExtractError::format_error_with_source(
-        DiagnosticCode::ErrExtractTemplateUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "use known-template TOML string values with scalar placeholders"
-                .to_owned(),
-        },
-        source,
-    )
-}
-
-fn malformed_error_with_source(
-    message: impl Into<String>,
-    source: impl std::error::Error,
-) -> ExtractError {
-    ExtractError::format_error_with_source(
-        DiagnosticCode::ErrExtractTomlMalformed,
-        ExtractionDiagnosticKind::Malformed,
-        message,
-        RecoveryHintKind::InspectInput {
-            description: "inspect the rendered TOML for one well-formed document".to_owned(),
-        },
-        source,
-    )
-}
-
-fn input_limit_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractInputLimit,
-        ExtractionDiagnosticKind::Malformed,
-        message,
-        RecoveryHintKind::InspectInput {
-            description: "reduce TOML input size, nesting depth, or occurrence count".to_owned(),
-        },
-    )
-}
-
-fn duplicate_error_with_source(
-    message: impl Into<String>,
-    source: impl std::error::Error,
-) -> ExtractError {
-    ExtractError::format_error_with_source(
-        DiagnosticCode::ErrExtractTomlDuplicateKey,
-        ExtractionDiagnosticKind::Malformed,
-        message,
-        RecoveryHintKind::InspectInput {
-            description: "remove duplicate TOML keys or table declarations".to_owned(),
-        },
-        source,
-    )
-}
-
-fn value_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractTomlValueUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "put placeholders in TOML basic or literal string values rather than keys or typed values"
-                .to_owned(),
-        },
-    )
-}
-
-fn value_error_with_source(
-    message: impl Into<String>,
-    source: impl std::error::Error,
-) -> ExtractError {
-    ExtractError::format_error_with_source(
-        DiagnosticCode::ErrExtractTomlValueUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "put placeholders in TOML basic or literal string values rather than keys or typed values"
-                .to_owned(),
-        },
-        source,
-    )
-}
-
-fn shape_error(path: &[TomlPathSegment], message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractTomlShapeMismatch,
-        ExtractionDiagnosticKind::Unsupported,
-        format!("{} at {}", message.into(), format_path(path)),
-        RecoveryHintKind::InspectInput {
-            description: "restore the rendered TOML table, array, and static-value shape"
-                .to_owned(),
-        },
-    )
-}
-
-fn missing_path_error(path: &[TomlPathSegment], key: &str) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractTomlPathMissing,
-        ExtractionDiagnosticKind::NotObserved,
-        format!("TOML path {} is missing table key {key}", format_path(path)),
-        RecoveryHintKind::InspectInput {
-            description: "render the table or value key required by the known TOML template"
-                .to_owned(),
-        },
-    )
-}
-
-fn ambiguity_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractTomlAmbiguous,
-        ExtractionDiagnosticKind::Ambiguous,
-        message,
-        RecoveryHintKind::DisambiguateOccurrences {
-            description: "add static delimiters or use distinct TOML occurrence paths".to_owned(),
-        },
-    )
 }
 
 fn format_path(path: &[TomlPathSegment]) -> String {

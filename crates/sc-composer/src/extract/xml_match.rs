@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use crate::error::RecoveryHintKind;
 
 use super::{
-    Capture, DiagnosticCode, Evidence, ExtractError, ExtractionDiagnosticKind, MAX_XML_OCCURRENCES,
-    XmlDocument, XmlElementId, XmlExtractionSource, XmlNode, XmlPathSegment, input_limit_error,
+    Capture, DiagnosticCode, ERRORS, Evidence, ExtractError, ExtractionDiagnosticKind,
+    MAX_XML_OCCURRENCES, XmlDocument, XmlElementId, XmlExtractionSource, XmlNode, XmlPathSegment,
     is_single_variable, map_raw_text_error, parse_value_segments,
 };
 use super::{raw_text, xml_serialize};
@@ -132,7 +132,7 @@ fn match_children(
             let segments = parse_value_segments(value.trim(), path)?;
             if let [raw_text::RawTextSegment::Variable(variable)] = segments.as_slice() {
                 if captures.len() >= MAX_XML_OCCURRENCES {
-                    return Err(input_limit_error(format!(
+                    return Err(ERRORS.input_limit.error(format!(
                         "XML extraction exceeded the maximum of {MAX_XML_OCCURRENCES} occurrences"
                     )));
                 }
@@ -269,7 +269,7 @@ fn match_full_content(
     }
     for capture in matched.captures {
         if captures.len() >= MAX_XML_OCCURRENCES {
-            return Err(input_limit_error(format!(
+            return Err(ERRORS.input_limit.error(format!(
                 "XML extraction exceeded the maximum of {MAX_XML_OCCURRENCES} occurrences"
             )));
         }
@@ -321,7 +321,7 @@ fn match_value(
     }
     for capture in matched.captures {
         if captures.len() >= MAX_XML_OCCURRENCES {
-            return Err(input_limit_error(format!(
+            return Err(ERRORS.input_limit.error(format!(
                 "XML extraction exceeded the maximum of {MAX_XML_OCCURRENCES} occurrences"
             )));
         }

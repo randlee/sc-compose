@@ -1,6 +1,6 @@
 //! Private JSON extraction input-limit validation.
 
-use super::{ExtractError, MAX_JSON_INPUT_BYTES, MAX_JSON_NESTING_DEPTH, input_limit_error};
+use super::{ERRORS, ExtractError, MAX_JSON_INPUT_BYTES, MAX_JSON_NESTING_DEPTH};
 
 pub(super) fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
     super::super::input_limits::validate_input_size(
@@ -8,7 +8,7 @@ pub(super) fn validate_input_size(source: &str, label: &str) -> Result<(), Extra
         label,
         "JSON",
         MAX_JSON_INPUT_BYTES,
-        input_limit_error,
+        |message| ERRORS.input_limit.error(message),
     )
 }
 
@@ -32,7 +32,7 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
             b'{' | b'[' => {
                 depth += 1;
                 if depth > MAX_JSON_NESTING_DEPTH {
-                    return Err(input_limit_error(format!(
+                    return Err(ERRORS.input_limit.error(format!(
                         "JSON nesting depth exceeds the maximum of {MAX_JSON_NESTING_DEPTH}"
                     )));
                 }
@@ -49,7 +49,7 @@ pub(super) fn validate_value_limits(
     depth: usize,
 ) -> Result<(), ExtractError> {
     if depth > MAX_JSON_NESTING_DEPTH {
-        return Err(input_limit_error(format!(
+        return Err(ERRORS.input_limit.error(format!(
             "JSON nesting depth exceeds the maximum of {MAX_JSON_NESTING_DEPTH}"
         )));
     }

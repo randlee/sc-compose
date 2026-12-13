@@ -1,8 +1,6 @@
 //! Private YAML extraction input-limit validation.
 
-use super::{
-    ExtractError, MAX_YAML_INPUT_BYTES, MAX_YAML_NESTING_DEPTH, YamlNode, input_limit_error,
-};
+use super::{ERRORS, ExtractError, MAX_YAML_INPUT_BYTES, MAX_YAML_NESTING_DEPTH, YamlNode};
 
 pub(super) fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
     super::super::input_limits::validate_input_size(
@@ -10,7 +8,7 @@ pub(super) fn validate_input_size(source: &str, label: &str) -> Result<(), Extra
         label,
         "YAML",
         MAX_YAML_INPUT_BYTES,
-        input_limit_error,
+        |message| ERRORS.input_limit.error(message),
     )
 }
 
@@ -37,7 +35,7 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
             }
         }
         if block_indents.len().saturating_sub(1) > MAX_YAML_NESTING_DEPTH {
-            return Err(input_limit_error(format!(
+            return Err(ERRORS.input_limit.error(format!(
                 "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
             )));
         }
@@ -58,7 +56,7 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
                 b'[' | b'{' => {
                     flow_depth += 1;
                     if flow_depth > MAX_YAML_NESTING_DEPTH {
-                        return Err(input_limit_error(format!(
+                        return Err(ERRORS.input_limit.error(format!(
                             "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
                         )));
                     }
@@ -73,7 +71,7 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
 
 pub(super) fn validate_value_limits(value: &YamlNode, depth: usize) -> Result<(), ExtractError> {
     if depth > MAX_YAML_NESTING_DEPTH {
-        return Err(input_limit_error(format!(
+        return Err(ERRORS.input_limit.error(format!(
             "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
         )));
     }

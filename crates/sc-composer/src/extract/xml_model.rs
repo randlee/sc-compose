@@ -5,7 +5,7 @@ use quick_xml::events::Event;
 use quick_xml::{Reader, XmlVersion};
 use std::collections::BTreeMap;
 
-use super::{ExtractError, input_limit_error};
+use super::{ERRORS, ExtractError};
 
 const MAX_XML_NESTING_DEPTH: usize = 64;
 
@@ -255,7 +255,7 @@ fn attach_text(
 
 fn validate_parse_depth(depth: usize) -> Result<(), ExtractError> {
     if depth > MAX_XML_NESTING_DEPTH {
-        return Err(input_limit_error(format!(
+        return Err(ERRORS.input_limit.error(format!(
             "XML nesting depth exceeds the maximum of {MAX_XML_NESTING_DEPTH}"
         )));
     }

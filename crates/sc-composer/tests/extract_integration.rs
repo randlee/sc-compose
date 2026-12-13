@@ -1526,3 +1526,58 @@ fn toml_occurrence_limit_is_a_durable_boundary() {
         sc_composer::DiagnosticCode::ErrExtractInputLimit
     );
 }
+
+#[test]
+fn malformed_format_errors_keep_parser_sources_and_recovery_contracts() {
+    use sc_composer::{DiagnosticCode, RecoveryHintKind};
+    use std::error::Error as _;
+
+    for (format, template, rendered, code, description) in [
+        (
+            ExtractFormat::Json,
+            r#"{"x":"{{ x }}"}"#,
+            "{",
+            DiagnosticCode::ErrExtractJsonMalformed,
+            "inspect the rendered JSON for one well-formed value",
+        ),
+        (
+            ExtractFormat::Yaml,
+            "x: '{{ x }}'",
+            "[",
+            DiagnosticCode::ErrExtractYamlMalformed,
+            "inspect the rendered YAML for one well-formed document",
+        ),
+        (
+            ExtractFormat::Toml,
+            "x = '{{ x }}'",
+            "x = [",
+            DiagnosticCode::ErrExtractTomlMalformed,
+            "inspect the rendered TOML for one well-formed document",
+        ),
+        (
+            ExtractFormat::Xml,
+            "<x>{{ x }}</x>",
+            "<x>",
+            DiagnosticCode::ErrExtractMalformed,
+            "inspect the rendered XML for well-formed elements and entities",
+        ),
+    ] {
+        let error =
+            extract(&ExtractRequest::new(template, rendered, format, &[], &[])).unwrap_err();
+        assert_eq!(error.code(), code, "{format:?}: {error}");
+        assert_eq!(
+            error.diagnostic().unwrap().kind,
+            ExtractionDiagnosticKind::Malformed
+        );
+        assert!(
+            matches!(&error.recovery_hints()[0].kind, RecoveryHintKind::InspectInput { description: actual } if actual == description),
+            "{format:?}: {:?}",
+            error.recovery_hints()
+        );
+        assert_eq!(
+            error.source().is_some(),
+            matches!(format, ExtractFormat::Json | ExtractFormat::Toml),
+            "{format:?}: parser source retention changed"
+        );
+    }
+}
