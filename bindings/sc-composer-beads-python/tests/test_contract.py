@@ -728,6 +728,77 @@ def test_compose_variables_reject_non_finite_floats(tmp_path: Path, value: float
     assert raised.value.message == "compose_variables floating-point values must be finite"
 
 
+@pytest.mark.parametrize("container_kind", ["dict", "list"])
+def test_compose_variables_subclass_depth_is_bounded_in_child(
+    tmp_path: Path, container_kind: str
+) -> None:
+    script = r"""
+import sys
+from pathlib import Path
+
+sys.setrecursionlimit(10_000)
+
+import sc_composer_beads as beads
+
+directory = Path(sys.argv[1])
+container_kind = sys.argv[2]
+nested = None
+if container_kind == "dict":
+    nested = {}
+    for _ in range(5_000):
+        nested = {"nested": nested}
+
+    class NestedDict(dict):
+        pass
+
+    variables = NestedDict(nested)
+else:
+    nested = []
+    for _ in range(5_000):
+        nested = [nested]
+
+    class NestedList(list):
+        def __iter__(self):
+            return iter((self.serialized_value,))
+
+    variables = {"nested": NestedList()}
+    variables["nested"].serialized_value = nested
+
+try:
+    beads.BeadComposeRequest(
+        directory,
+        directory / "template.toml.j2",
+        directory / "output.toml",
+        variables,
+    )
+except beads.BeadComposeError as error:
+    assert error.code == "BEADS_REQUEST_DESERIALIZATION_FAILED", error
+    assert error.stage == "request", error
+    assert error.message == "compose_variables exceeds maximum nesting depth of 128", error
+else:
+    raise AssertionError("deep subclass input unexpectedly constructed")
+"""
+    try:
+        completed = subprocess.run(
+            [sys.executable, "-c", script, str(tmp_path), container_kind],
+            cwd=REPOSITORY_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        pytest.fail(
+            "subclass depth guard hit the 60s failure-only hang guard; "
+            f"stdout={exc.stdout!r}; stderr={exc.stderr!r}"
+        )
+
+    assert completed.returncode == 0, (
+        f"{container_kind} subclass child exited {completed.returncode}; "
+        f"stdout={completed.stdout!r}; stderr={completed.stderr!r}"
+    )
+
+
 @pytest.mark.skipif(
     "BD_EXECUTABLE" not in os.environ,
     reason="the pinned Beads executable is configured by the CI wheel job",
