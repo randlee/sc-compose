@@ -206,33 +206,12 @@ fn insert_builtin_var(state: &mut ValidationState, raw_name: &'static str, value
 
 fn format_render_date(now: OffsetDateTime) -> String {
     now.format(RENDER_DATE_FORMAT)
-        .unwrap_or_else(|_| render_date_fallback(now))
+        .expect("fixed date format must support the current UTC clock")
 }
 
 fn format_render_timestamp(now: OffsetDateTime) -> String {
     now.format(&Rfc3339)
-        .unwrap_or_else(|_| render_timestamp_fallback(now))
-}
-
-fn render_date_fallback(now: OffsetDateTime) -> String {
-    format!(
-        "{:04}-{:02}-{:02}",
-        now.year(),
-        u8::from(now.month()),
-        now.day()
-    )
-}
-
-fn render_timestamp_fallback(now: OffsetDateTime) -> String {
-    format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-        now.year(),
-        u8::from(now.month()),
-        now.day(),
-        now.hour(),
-        now.minute(),
-        now.second()
-    )
+        .expect("RFC 3339 must support the current UTC clock")
 }
 
 fn current_hostname() -> String {
@@ -308,12 +287,24 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{collect_validation_state, inject_builtin_vars};
+    use super::{
+        collect_validation_state, format_render_date, format_render_timestamp, inject_builtin_vars,
+    };
     use crate::ExpandedTemplate;
     use crate::frontmatter::parse_template_document;
     use crate::types::{
         ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, VariableName, VariableSource,
     };
+
+    #[test]
+    fn builtin_clock_formats_preserve_date_and_fractional_seconds() {
+        let now = time::macros::datetime!(2024-02-29 23:59:58.123456789 UTC);
+        assert_eq!(format_render_date(now), "2024-02-29");
+        assert_eq!(
+            format_render_timestamp(now),
+            "2024-02-29T23:59:58.123456789Z"
+        );
+    }
 
     #[test]
     fn collect_validation_state_characterizes_i5_loop_context_maps() {
