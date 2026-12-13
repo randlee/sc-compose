@@ -343,7 +343,8 @@ pub fn check_rendered_output_with_meta(
         .map(|error| byte_offset_at(rendered, error.line(), error.column(), error.classify()));
     // Preserve the first failure: an earlier syntax error remains malformed,
     // while exceeding the supported depth is reported before later failures.
-    if let Some(byte_offset) = excessive_json_depth(rendered)
+    if let Some(byte_offset) =
+        crate::json_depth::excessive_json_depth(rendered, MAX_JSON_NESTING_DEPTH)
         && syntax_offset.is_none_or(|offset| byte_offset <= offset)
     {
         let prefix = &rendered[..byte_offset];
@@ -385,38 +386,6 @@ pub fn check_rendered_output_with_meta(
         },
         diagnostics: vec![diagnostic],
     })
-}
-
-// Identify the depth boundary without allocating a container stack. Braces
-// inside JSON strings (including escaped quotes) are data, not nesting.
-fn excessive_json_depth(text: &str) -> Option<usize> {
-    let mut depth = 0usize;
-    let mut in_string = false;
-    let mut escaped = false;
-    for (offset, byte) in text.bytes().enumerate() {
-        if in_string {
-            if escaped {
-                escaped = false;
-            } else if byte == b'\\' {
-                escaped = true;
-            } else if byte == b'"' {
-                in_string = false;
-            }
-        } else {
-            match byte {
-                b'"' => in_string = true,
-                b'{' | b'[' => {
-                    depth += 1;
-                    if depth > MAX_JSON_NESTING_DEPTH {
-                        return Some(offset);
-                    }
-                }
-                b'}' | b']' => depth = depth.saturating_sub(1),
-                _ => {}
-            }
-        }
-    }
-    None
 }
 
 fn byte_offset_at(

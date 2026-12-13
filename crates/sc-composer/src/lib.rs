@@ -272,3 +272,5 @@ mod tests {
         assert!(error.source().is_some());
     }
 }
+
+mod json_depth;

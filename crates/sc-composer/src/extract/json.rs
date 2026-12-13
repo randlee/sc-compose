@@ -77,8 +77,6 @@ pub(crate) fn extract_json(
     let template = parse_document(template_source, true)?;
     limits::validate_parse_depth(request.rendered)?;
     let rendered = parse_document(request.rendered, false)?;
-    limits::validate_value_limits(&template, 0)?;
-    limits::validate_value_limits(&rendered, 0)?;
     let mut captures = Vec::new();
     let mut evidence = Evidence::default();
     match_json(&template, &rendered, &[], &mut captures, &mut evidence)?;
@@ -411,11 +409,6 @@ impl<'de> Visitor<'de> for StrictVisitor {
     where
         A: SeqAccess<'de>,
     {
-        if self.depth > MAX_JSON_NESTING_DEPTH {
-            return Err(de::Error::custom(format!(
-                "JSON nesting depth exceeds the maximum of {MAX_JSON_NESTING_DEPTH}"
-            )));
-        }
         let mut values = Vec::new();
         while let Some(value) = seq.next_element_seed(StrictJsonSeed {
             depth: self.depth + 1,
@@ -429,11 +422,6 @@ impl<'de> Visitor<'de> for StrictVisitor {
     where
         A: MapAccess<'de>,
     {
-        if self.depth > MAX_JSON_NESTING_DEPTH {
-            return Err(de::Error::custom(format!(
-                "JSON nesting depth exceeds the maximum of {MAX_JSON_NESTING_DEPTH}"
-            )));
-        }
         let mut values = serde_json::Map::new();
         while let Some(key) = map.next_key::<String>()? {
             if values.contains_key(&key) {

@@ -138,11 +138,6 @@ impl<'de> Visitor<'de> for NodeVisitor {
     where
         A: MapAccess<'de>,
     {
-        if self.depth > MAX_YAML_NESTING_DEPTH {
-            return Err(de::Error::custom(format!(
-                "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
-            )));
-        }
         let mut entries = Vec::new();
         let mut keys = HashSet::new();
         while let Some(YamlKey(key)) = map.next_key::<YamlKey>()? {
@@ -165,11 +160,6 @@ impl<'de> Visitor<'de> for NodeVisitor {
     where
         A: SeqAccess<'de>,
     {
-        if self.depth > MAX_YAML_NESTING_DEPTH {
-            return Err(de::Error::custom(format!(
-                "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
-            )));
-        }
         let mut values = Vec::new();
         while let Some(value) = seq.next_element_seed(YamlNodeSeed {
             depth: self.depth + 1,
@@ -275,8 +265,6 @@ pub(crate) fn extract_yaml(
     let template = parse_document(template_source, true)?;
     limits::validate_parse_depth(request.rendered)?;
     let rendered = parse_document(request.rendered, false)?;
-    limits::validate_value_limits(&template, 0)?;
-    limits::validate_value_limits(&rendered, 0)?;
     let mut captures = Vec::new();
     match_yaml(&template, &rendered, &[], &mut captures)?;
 

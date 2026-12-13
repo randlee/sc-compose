@@ -1,6 +1,6 @@
 //! Private YAML extraction input-limit validation.
 
-use super::{ERRORS, ExtractError, MAX_YAML_INPUT_BYTES, MAX_YAML_NESTING_DEPTH, YamlNode};
+use super::{ERRORS, ExtractError, MAX_YAML_INPUT_BYTES, MAX_YAML_NESTING_DEPTH};
 
 pub(super) fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
     super::super::input_limits::validate_input_size(
@@ -65,28 +65,6 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
                 _ => {}
             }
         }
-    }
-    Ok(())
-}
-
-pub(super) fn validate_value_limits(value: &YamlNode, depth: usize) -> Result<(), ExtractError> {
-    if depth > MAX_YAML_NESTING_DEPTH {
-        return Err(ERRORS.input_limit.error(format!(
-            "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
-        )));
-    }
-    match value {
-        YamlNode::Mapping(values) => {
-            for (_, value) in values {
-                validate_value_limits(value, depth + 1)?;
-            }
-        }
-        YamlNode::Sequence(values) => {
-            for value in values {
-                validate_value_limits(value, depth + 1)?;
-            }
-        }
-        YamlNode::String(_) | YamlNode::Other(_) => {}
     }
     Ok(())
 }

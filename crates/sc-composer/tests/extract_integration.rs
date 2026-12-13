@@ -1581,3 +1581,42 @@ fn malformed_format_errors_keep_parser_sources_and_recovery_contracts() {
         );
     }
 }
+
+#[test]
+fn structured_depth_boundary_and_quoted_brackets_stay_distinct() {
+    for format in [ExtractFormat::Json, ExtractFormat::Yaml] {
+        for depth in [64, 65] {
+            let template = format!(
+                "{}\"{{{{ value }}}}\"{}",
+                "[".repeat(depth),
+                "]".repeat(depth)
+            );
+            let rendered = format!("{}\"Ada\"{}", "[".repeat(depth), "]".repeat(depth));
+            let result = extract(&ExtractRequest::new(&template, &rendered, format, &[], &[]));
+            if depth == 64 {
+                assert_eq!(
+                    result.unwrap().values[&variable("value")],
+                    "Ada",
+                    "{format:?}"
+                );
+            } else {
+                assert_eq!(
+                    result.unwrap_err().code(),
+                    sc_composer::DiagnosticCode::ErrExtractInputLimit,
+                    "{format:?}"
+                );
+            }
+        }
+        let value = format!("{}\\\"{}", "[".repeat(100), "]".repeat(100));
+        let rendered = serde_json::to_string(&value).unwrap();
+        let report = extract(&ExtractRequest::new(
+            r#""{{ value }}""#,
+            &rendered,
+            format,
+            &[],
+            &[],
+        ))
+        .unwrap();
+        assert_eq!(report.values[&variable("value")], value, "{format:?}");
+    }
+}
