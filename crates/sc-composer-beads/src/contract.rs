@@ -26,6 +26,11 @@ macro_rules! wire_enum {
             )+
         }
 
+        impl $name {
+            /// All stable wire names in declaration order.
+            pub const ALL: &[&'static str] = &[$($wire,)+];
+        }
+
         wire_enum!(@method $receiver $name; $( $variant $( { $(#[$field_meta])* $field: $field_type } )? => $wire, )+);
     };
     (@method value $name:ident; $( $variant:ident $( { $(#[$field_meta:meta])* $field:ident : $field_type:ty } )? => $wire:literal, )+) => {

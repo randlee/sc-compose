@@ -314,26 +314,6 @@ fn parse_bead_variables(
 #[pyclass(name = "BeadOperation")]
 struct PyBeadOperation;
 
-#[pymethods]
-impl PyBeadOperation {
-    #[classattr]
-    const RENDER: &'static str = BeadOperation::Render.as_str();
-    #[classattr]
-    const VALIDATE: &'static str = BeadOperation::Validate.as_str();
-    #[classattr]
-    const PREVIEW_POUR: &'static str = BeadOperation::PreviewPour.as_str();
-    #[classattr]
-    const POUR: &'static str = BeadOperation::Pour.as_str();
-    #[classattr]
-    const PREVIEW_ATTACH: &'static str = BeadOperation::PreviewAttach.as_str();
-    #[classattr]
-    const ATTACH: &'static str = BeadOperation::Attach.as_str();
-    #[classattr]
-    const REPOUR: &'static str = BeadOperation::Repour.as_str();
-    #[classattr]
-    const PREVIEW_REPOUR: &'static str = BeadOperation::PreviewRepour.as_str();
-}
-
 #[pyclass(name = "PourAuthorization")]
 struct PyPourAuthorization;
 
@@ -345,26 +325,6 @@ impl PyPourAuthorization {
 
 #[pyclass(name = "BeadStage")]
 struct PyBeadStage;
-
-#[pymethods]
-impl PyBeadStage {
-    #[classattr]
-    const RENDER: &'static str = BeadStage::Render.as_str();
-    #[classattr]
-    const VALIDATE: &'static str = BeadStage::Validate.as_str();
-    #[classattr]
-    const RESOLVE_ACTIVE_REGISTRY: &'static str = BeadStage::ResolveActiveRegistry.as_str();
-    #[classattr]
-    const PREVIEW_POUR: &'static str = BeadStage::PreviewPour.as_str();
-    #[classattr]
-    const POUR: &'static str = BeadStage::Pour.as_str();
-    #[classattr]
-    const PREVIEW_ATTACH: &'static str = BeadStage::PreviewAttach.as_str();
-    #[classattr]
-    const ATTACH: &'static str = BeadStage::Attach.as_str();
-    #[classattr]
-    const REPOUR: &'static str = BeadStage::Repour.as_str();
-}
 
 // RBP-F005 (documented non-fix): the enum-like receipt fields below
 // (`kind`, `stage`, `operation`, `pour_mode`) are deliberately plain Python
@@ -931,6 +891,15 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyBeadOperation>()?;
     module.add_class::<PyPourAuthorization>()?;
     module.add_class::<PyBeadStage>()?;
+    for (class_name, wire_names) in [
+        ("BeadOperation", BeadOperation::ALL),
+        ("BeadStage", BeadStage::ALL),
+    ] {
+        let enum_class = module.getattr(class_name)?;
+        for &wire_name in wire_names {
+            enum_class.setattr(wire_name.to_ascii_uppercase(), wire_name)?;
+        }
+    }
     module.add_class::<PyBeadStageOutcome>()?;
     module.add_class::<PyBeadOutcome>()?;
     module.add_class::<PyBeadStageReceipt>()?;

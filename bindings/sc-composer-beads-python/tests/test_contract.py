@@ -73,6 +73,30 @@ def test_pytest_user_and_beads_environment_is_isolated(tmp_path: Path) -> None:
     assert "BD_DOLT_DATABASE" not in os.environ
 
 
+@pytest.mark.parametrize(
+    ("class_name", "enum_type"),
+    [("BeadOperation", beads.BeadOperation), ("BeadStage", beads.BeadStage)],
+)
+def test_enum_class_attributes_match_handwritten_stub(class_name: str, enum_type: type) -> None:
+    stub = (
+        REPOSITORY_ROOT
+        / "bindings/sc-composer-beads-python/python/sc_composer_beads/_native.pyi"
+    ).read_text(encoding="utf-8")
+    declaration = f"class {class_name}:\n"
+    block = stub.split(declaration, maxsplit=1)[1].split("\n\n", maxsplit=1)[0]
+    stub_names = {
+        line.strip().split(":", maxsplit=1)[0]
+        for line in block.splitlines()
+        if line.startswith("    ") and ": str" in line
+    }
+    runtime_names = {name for name in dir(enum_type) if name.isupper()}
+
+    assert runtime_names == stub_names
+    assert {getattr(enum_type, name) for name in runtime_names} == {
+        name.lower() for name in stub_names
+    }
+
+
 def test_bd_init_timeout_reports_captured_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def stalled_init(command, **options):
         assert options["timeout"] == BD_INIT_HANG_GUARD_SECONDS
