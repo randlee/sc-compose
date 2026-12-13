@@ -87,15 +87,6 @@ fn run_cli(cli: Cli) -> i32 {
     })
 }
 
-#[cfg(test)]
-fn run_cli_with_logger<F>(cli: Cli, build_logger: F) -> i32
-where
-    F: FnOnce(bool) -> Result<Logger, CommandError>,
-{
-    let settings = config::load(&cli).expect("test current directory");
-    run_cli_with_settings(cli, &settings, build_logger)
-}
-
 fn run_cli_with_settings<F>(
     cli: Cli,
     settings: &sc_compose_config::Settings,
@@ -119,16 +110,6 @@ where
         settings,
     );
     code
-}
-
-#[cfg(test)]
-fn run_cli_with_observer(
-    cli: Cli,
-    wants_json: bool,
-    observer: observer_impl::CliObserver,
-) -> (i32, observer_impl::CliObserver) {
-    let settings = config::load(&cli).expect("test current directory");
-    run_cli_with_observer_and_settings(cli, wants_json, observer, &settings)
 }
 
 fn run_cli_with_observer_and_settings(

@@ -148,7 +148,7 @@ fn shutdown_marks_query_health_unavailable() {
 fn cli_runner_preserves_logger_startup_failure_code() {
     let cli = Cli::try_parse_from(["sc-compose", "resolve", "--mode", "file"])
         .expect("test CLI arguments");
-    let code = super::run_cli_with_logger(cli, |_wants_json| {
+    let code = super::run_cli_with_settings(cli, &test_settings(), |_wants_json| {
         Err(CommandError::usage(anyhow!("logger startup failed")))
     });
 
@@ -160,14 +160,16 @@ fn cli_runner_reports_text_and_json_command_errors() {
     let text_cli = Cli::try_parse_from(["sc-compose", "resolve", "--mode", "file"])
         .expect("test CLI arguments");
     let text_observer = test_observer("runner-text-error");
-    let (text_code, text_observer) = super::run_cli_with_observer(text_cli, false, text_observer);
+    let (text_code, text_observer) =
+        super::run_cli_with_observer_and_settings(text_cli, false, text_observer, &test_settings());
     assert_eq!(text_code, exit_codes::USAGE_FAIL);
     assert_observer_is_stopped(&text_observer);
 
     let json_cli = Cli::try_parse_from(["sc-compose", "resolve", "--mode", "file", "--json"])
         .expect("test CLI arguments");
     let json_observer = test_observer("runner-json-error");
-    let (json_code, json_observer) = super::run_cli_with_observer(json_cli, true, json_observer);
+    let (json_code, json_observer) =
+        super::run_cli_with_observer_and_settings(json_cli, true, json_observer, &test_settings());
     assert_eq!(json_code, exit_codes::USAGE_FAIL);
     assert_observer_is_stopped(&json_observer);
 }
@@ -184,10 +186,22 @@ fn cli_runner_shutdown_precedes_returning_success_code() {
     ])
     .expect("test CLI arguments");
     let observer = test_observer("runner-success");
-    let (code, observer) = super::run_cli_with_observer(cli, false, observer);
+    let (code, observer) =
+        super::run_cli_with_observer_and_settings(cli, false, observer, &test_settings());
 
     assert_eq!(code, exit_codes::SUCCESS);
     assert_observer_is_stopped(&observer);
+}
+
+fn test_settings() -> sc_compose_config::Settings {
+    sc_compose_config::Settings {
+        roots: sc_compose_config::EffectiveRoots::default(),
+        templates_dir: PathBuf::new(),
+        data_dir: PathBuf::new(),
+        log_root: PathBuf::new(),
+        bd_executable: None,
+        warnings: Vec::new(),
+    }
 }
 
 fn test_observer(label: &str) -> CliObserver {
