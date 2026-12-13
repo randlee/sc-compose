@@ -4,6 +4,7 @@ use crate::diagnostics::DiagnosticCode;
 
 use std::fmt;
 
+mod common;
 mod config;
 mod display;
 mod include;
@@ -301,5 +302,45 @@ mod tests {
         assert!(matches!(validation, ComposeError::Validation(_)));
         assert!(matches!(render, ComposeError::Render(_)));
         assert!(matches!(config, ComposeError::Config(_)));
+    }
+}
+
+#[cfg(test)]
+mod source_contract_tests {
+    use super::{ConfigError, IncludeError, ResolveError};
+    use crate::DiagnosticCode;
+    use std::error::Error;
+    use std::io::{Error as IoError, ErrorKind};
+
+    #[test]
+    fn family_source_chains_preserve_original_typed_cause() {
+        let errors: [Box<dyn Error>; 3] = [
+            Box::new(
+                ConfigError::new(DiagnosticCode::ErrConfigRead, "config")
+                    .with_source(IoError::new(ErrorKind::PermissionDenied, "cause")),
+            ),
+            Box::new(
+                IncludeError::new(
+                    DiagnosticCode::ErrIncludePermissionDenied,
+                    "include",
+                    vec![],
+                )
+                .with_source(IoError::new(ErrorKind::PermissionDenied, "cause")),
+            ),
+            Box::new(
+                ResolveError::new(DiagnosticCode::ErrResolveNotFound, "resolve", vec![])
+                    .with_source(IoError::new(ErrorKind::PermissionDenied, "cause")),
+            ),
+        ];
+        for error in errors {
+            let source = error.source().unwrap();
+            let io = source
+                .downcast_ref::<IoError>()
+                .expect("original typed source");
+            assert_eq!(io.kind(), ErrorKind::PermissionDenied);
+            assert_eq!(source.to_string(), "cause");
+            assert!(source.source().is_none());
+            assert_eq!(error.to_string().matches("caused by:").count(), 1);
+        }
     }
 }
