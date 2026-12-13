@@ -2110,3 +2110,61 @@ fn configured_roots_and_bd_default_apply_without_overriding_request() {
     assert_eq!(trace_stages(&configured_trace), ["cook", "cook"]);
     assert_eq!(trace_stages(&explicit_trace), ["cook"]);
 }
+
+#[test]
+fn bead_refused_reads_report_every_effective_root() {
+    let fixture = TempFixture::new("bead-refused-roots");
+    let project = fixture.path.join("project");
+    let configured = fixture.path.join("configured");
+    let explicit = fixture.path.join("explicit");
+    let outside = fixture.path.join("outside");
+    for path in [&project, &configured, &explicit, &outside] {
+        fs::create_dir_all(path).unwrap();
+    }
+    write_file(
+        &project.join(".sc/sc-compose.toml"),
+        "[allowed_roots]\npeer = '../configured'\n",
+    );
+    let outside_template = outside.join("outside.formula.toml.j2");
+    let inside_template = project.join("inside.formula.toml.j2");
+    write_file(&outside_template, "value = 1\n");
+    write_file(&inside_template, "@<../outside/outside.formula.toml.j2>\n");
+    for (template, expected_code) in [
+        (&outside_template, "BEADS_TEMPLATE_OUTSIDE_WORKING_DIR"),
+        (&inside_template, "BEADS_RENDER_FAILED"),
+    ] {
+        let request = fixture.path.join("request.json");
+        write_file(
+            &request,
+            &json!({
+                "schema": BEADS_SCHEMA, "operation": "render", "working_directory": project,
+                "template": template, "rendered_formula": project.join("out.formula.toml"),
+                "compose_variables": {}, "bead_variables": {}, "allowed_roots": [explicit],
+            })
+            .to_string(),
+        );
+        let output = isolated_sc_compose()
+            .args(["bead", "render", "--request"])
+            .arg(&request)
+            .arg("--json")
+            .bounded_output()
+            .unwrap();
+        assert!(!output.status.success(), "{output:?}");
+        let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let payload = &value["payload"];
+        let message = if expected_code == "BEADS_RENDER_FAILED" {
+            assert_eq!(payload["outcome"]["failed"]["code"], expected_code);
+            payload["stages"][0]["stderr_excerpt"].as_str().unwrap()
+        } else {
+            assert_eq!(payload["error"]["code"], expected_code);
+            payload["error"]["message"].as_str().unwrap()
+        };
+        for root in [&project, &configured, &explicit] {
+            assert!(
+                message.contains(&root.canonicalize().unwrap().display().to_string()),
+                "missing {} in {message}",
+                root.display()
+            );
+        }
+    }
+}

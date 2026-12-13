@@ -39,8 +39,16 @@ pub(crate) fn render_formula_with_options(
         &mut sc_composer::NoopObserver,
         Some((OPEN_DELIMITER, CLOSE_DELIMITER)),
     )
-    .map_err(|error| BeadComposeError::RenderFailed {
-        message: error.to_string(),
+    .map_err(|error| {
+        let mut message = error.to_string();
+        if matches!(&error, sc_composer::ComposeError::Include(include) if include.code() == sc_composer::DiagnosticCode::ErrIncludeEscape) {
+            message.push_str("\nEffective roots:");
+            for root in std::iter::once(working_directory).chain(allowed_roots.iter().map(PathBuf::as_path)) {
+                message.push_str("\n  ");
+                message.push_str(&root.display().to_string());
+            }
+        }
+        BeadComposeError::RenderFailed { message }
     })?;
     if advanced {
         expanded.text = crate::expressions::fold_bead_expressions(&expanded.text);

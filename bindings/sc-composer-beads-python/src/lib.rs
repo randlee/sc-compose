@@ -505,9 +505,18 @@ fn configured_paths(
     for warning in &settings.warnings {
         py.import("warnings")?.call_method1("warn", (warning,))?;
     }
-    let roots_description = settings.roots.describe();
+    let mut roots_description = settings.roots.describe();
     let mut roots = allowed_roots.unwrap_or_default();
     roots.extend(settings.roots.paths());
+    roots_description.push_str("\nEffective roots:");
+    for root in std::iter::once(working_directory).chain(roots.iter().map(PathBuf::as_path)) {
+        if let Ok(root) = std::fs::canonicalize(root)
+            && root.is_dir()
+        {
+            roots_description.push_str("\n  ");
+            roots_description.push_str(&root.display().to_string());
+        }
+    }
     let bd_executable = bd_executable.or(settings.bd_executable);
     Ok((roots, bd_executable, roots_description))
 }

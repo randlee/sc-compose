@@ -84,8 +84,25 @@ pub(crate) fn run_bead(
                 .map_err(|error| CommandError::usage(error.into()))?;
             print_receipt(&receipt, json, &diagnostics, &ephemeral)
         }
+        Err(error @ BeadComposeError::TemplateOutsideWorkingDirectory { .. }) => {
+            let roots = effective_roots(&request.working_directory, &request.allowed_roots);
+            let exit_code = bead_error_exit_code(&error);
+            print_bead_error_with_roots(&error, operation, json, exit_code, &roots)
+        }
         Err(error) => print_bead_error(&error, operation, json),
     }
+}
+
+fn effective_roots(working_directory: &Path, allowed_roots: &[PathBuf]) -> String {
+    let mut description = String::from("\nEffective roots:");
+    for root in std::iter::once(working_directory).chain(allowed_roots.iter().map(PathBuf::as_path))
+    {
+        if let Ok(root) = sc_composer::ConfiningRoot::new(root) {
+            description.push_str("\n  ");
+            description.push_str(&root.into_inner().display().to_string());
+        }
+    }
+    description
 }
 
 fn revision_arguments(
@@ -776,20 +793,38 @@ fn print_bead_error_with_exit(
     json: bool,
     exit_code: i32,
 ) -> Result<i32, CommandError> {
+    print_bead_error_with_roots(error, operation, json, exit_code, "")
+}
+
+fn print_bead_error_with_roots(
+    error: &BeadComposeError,
+    operation: BeadOperation,
+    json: bool,
+    exit_code: i32,
+    roots: &str,
+) -> Result<i32, CommandError> {
     if json {
+        let mut envelope =
+            serde_json::to_value(error).map_err(|error| CommandError::usage(error.into()))?;
+        if !roots.is_empty()
+            && let Some(message) = envelope["message"].as_str()
+        {
+            envelope["message"] = format!("{message}{roots}").into();
+        }
         print_json(
             serde_json::json!({
                 "schema": BEADS_SCHEMA_V1,
                 "operation": operation,
-                "error": error,
+                "error": envelope,
             }),
             Vec::new(),
         )
         .map_err(CommandError::usage)?;
     } else {
         eprintln!(
-            "{}",
-            human_bead_error(error).map_err(|error| CommandError::usage(error.into()))?
+            "{}{}",
+            human_bead_error(error).map_err(|error| CommandError::usage(error.into()))?,
+            escape_human_text(roots)
         );
     }
     Ok(exit_code)
