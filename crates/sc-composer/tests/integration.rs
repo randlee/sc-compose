@@ -146,7 +146,7 @@ fn render_all_errors_on_context_count_mismatch() {
     assert!(
         error
             .to_string()
-            .contains("expected 2 render contexts for 2 passes, got 1")
+            .contains("expected 2 render contexts, got 1")
     );
 }
 

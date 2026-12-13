@@ -520,8 +520,7 @@ fn render_all_with_observer(
         return Err(ConfigError::new(
             DiagnosticCode::ErrConfigParse,
             format!(
-                "expected {} render contexts for {} passes, got {}",
-                parsed.passes().len(),
+                "expected {} render contexts, got {}",
                 parsed.passes().len(),
                 contexts.len()
             ),
