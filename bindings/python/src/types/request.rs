@@ -24,19 +24,22 @@ impl PyComposeRequest {
     }
 }
 
-pub(crate) fn compose_request_repr(request: &ComposeRequest) -> String {
-    format!(
+pub(crate) fn compose_request_repr(py: Python<'_>, request: &ComposeRequest) -> PyResult<String> {
+    Ok(format!(
         "ComposeRequest(root={:?}, mode={}, runtime={}, vars_input={}, vars_env={}, vars_defaults={}, guidance_block={}, user_prompt={}, policy={})",
         request.root.as_path().display().to_string(),
-        compose_mode_repr(&request.mode),
-        python_option_string_repr(request.runtime.map(crate::enums::enum_string).as_deref()),
+        compose_mode_repr(py, &request.mode)?,
+        python_option_string_repr(
+            py,
+            request.runtime.map(crate::enums::enum_string).as_deref()
+        )?,
         request.vars_input.len(),
         request.vars_env.len(),
         request.vars_defaults.len(),
         python_bool_repr(request.guidance_block.is_some()),
         python_bool_repr(request.user_prompt.is_some()),
-        compose_policy_repr(&request.policy)
-    )
+        compose_policy_repr(py, &request.policy)?
+    ))
 }
 
 #[pymethods]
@@ -102,8 +105,8 @@ impl PyComposeRequest {
         }
     }
 
-    fn __repr__(&self) -> String {
-        compose_request_repr(&self.inner)
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        compose_request_repr(py, &self.inner)
     }
 }
 

@@ -625,6 +625,15 @@ def test_xml_block_dynamic_element_names_are_rejected() -> None:
     assert "dynamic XML element names" in str(caught.value)
 
 
+@pytest.mark.parametrize("name", ["line\nnext", "tab\titem", "single'quote", "nul\x00end"])
+def test_profile_repr_uses_python_string_escaping(tmp_path: Path, name: str) -> None:
+    mode = sc_compose.ComposeMode.profile(sc_compose.ProfileKind.AGENT, name)
+    expected = f"ComposeMode.profile(kind='agent', name={name!r})"
+    assert repr(mode) == expected
+    request = sc_compose.ComposeRequest(root=tmp_path, mode=mode)
+    assert f"mode={expected}" in repr(request)
+
+
 def test_repr_surface_is_informative(tmp_path: Path) -> None:
     mode = sc_compose.ComposeMode.profile(sc_compose.ProfileKind.AGENT, "reviewer")
     policy = sc_compose.ComposePolicy(

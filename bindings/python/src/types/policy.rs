@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::{PyDict, PyString};
 use sc_composer::{
     ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, PassConfig, ResolverPolicy,
     VariableName,
@@ -18,20 +18,23 @@ use crate::enums::{
 };
 use crate::errors::{compose_error_to_pyerr, config_error, validation_error};
 
-pub(crate) fn python_string_repr(value: &str) -> String {
-    format!("'{}'", value.replace('\\', "\\\\").replace('\'', "\\'"))
+pub(crate) fn python_string_repr(py: Python<'_>, value: &str) -> PyResult<String> {
+    PyString::new(py, value).repr()?.extract()
 }
 
-pub(crate) fn python_option_string_repr(value: Option<&str>) -> String {
-    value.map_or_else(|| "None".to_owned(), python_string_repr)
+pub(crate) fn python_option_string_repr(py: Python<'_>, value: Option<&str>) -> PyResult<String> {
+    value.map_or_else(
+        || Ok("None".to_owned()),
+        |value| python_string_repr(py, value),
+    )
 }
 
 pub(crate) fn python_bool_repr(value: bool) -> &'static str {
     if value { "True" } else { "False" }
 }
 
-pub(crate) fn compose_mode_repr(mode: &ComposeMode) -> String {
-    match mode {
+pub(crate) fn compose_mode_repr(py: Python<'_>, mode: &ComposeMode) -> PyResult<String> {
+    Ok(match mode {
         ComposeMode::File { template_path } => {
             format!(
                 "ComposeMode.file({:?})",
@@ -40,21 +43,21 @@ pub(crate) fn compose_mode_repr(mode: &ComposeMode) -> String {
         }
         ComposeMode::Profile { kind, name } => format!(
             "ComposeMode.profile(kind={}, name={})",
-            python_string_repr(&enum_string(*kind)),
-            python_string_repr(name.as_str())
+            python_string_repr(py, &enum_string(*kind))?,
+            python_string_repr(py, name.as_str())?
         ),
-    }
+    })
 }
 
-pub(crate) fn compose_policy_repr(policy: &ComposePolicy) -> String {
-    format!(
+pub(crate) fn compose_policy_repr(py: Python<'_>, policy: &ComposePolicy) -> PyResult<String> {
+    Ok(format!(
         "ComposePolicy(strict_undeclared_variables={}, unknown_variable_policy={}, unbound_variable_policy={}, max_include_depth={}, allowed_roots={:?}, resolver_policy={}, passes={}, json_escape_mode={})",
         python_bool_repr(policy.strict_undeclared_variables),
-        python_string_repr(&enum_string(policy.unknown_variable_policy)),
-        policy.unbound_variable_policy.map_or_else(
-            || "None".to_owned(),
-            |value| python_string_repr(&enum_string(value)),
-        ),
+        python_string_repr(py, &enum_string(policy.unknown_variable_policy))?,
+        python_option_string_repr(
+            py,
+            policy.unbound_variable_policy.map(enum_string).as_deref()
+        )?,
         policy.max_include_depth.get(),
         policy
             .allowed_roots
@@ -70,7 +73,7 @@ pub(crate) fn compose_policy_repr(policy: &ComposePolicy) -> String {
             || "None".to_owned(),
             |mode| format!("{mode:?}").to_lowercase(),
         )
-    )
+    ))
 }
 
 #[pyclass(name = "VariableName")]
@@ -226,8 +229,8 @@ impl PyComposeMode {
         }
     }
 
-    fn __repr__(&self) -> String {
-        compose_mode_repr(&self.inner)
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        compose_mode_repr(py, &self.inner)
     }
 }
 
@@ -312,8 +315,8 @@ impl PyComposePolicy {
         self.inner.json_escape_mode.map(enum_string)
     }
 
-    fn __repr__(&self) -> String {
-        compose_policy_repr(&self.inner)
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        compose_policy_repr(py, &self.inner)
     }
 }
 
@@ -406,9 +409,15 @@ mod tests {
 
     #[test]
     fn python_repr_helpers_match_python_style_output() {
-        assert_eq!(python_string_repr("claude"), "'claude'");
-        assert_eq!(python_option_string_repr(Some("claude")), "'claude'");
-        assert_eq!(python_option_string_repr(None), "None");
+        Python::initialize();
+        Python::attach(|py| {
+            assert_eq!(python_string_repr(py, "claude").unwrap(), "'claude'");
+            assert_eq!(
+                python_option_string_repr(py, Some("claude")).unwrap(),
+                "'claude'"
+            );
+            assert_eq!(python_option_string_repr(py, None).unwrap(), "None");
+        });
         assert_eq!(python_bool_repr(true), "True");
         assert_eq!(python_bool_repr(false), "False");
     }
@@ -445,17 +454,22 @@ mod tests {
             },
         };
 
-        assert_eq!(
-            mode.__repr__(),
-            "ComposeMode.profile(kind='agent', name='reviewer')"
-        );
-        assert!(
-            policy
-                .__repr__()
-                .contains("unknown_variable_policy='ignore'")
-        );
-        assert!(compose_request_repr(&request.inner).contains("runtime='claude'"));
-        assert!(compose_request_repr(&request.inner).contains("guidance_block=True"));
-        assert!(compose_request_repr(&request.inner).contains("user_prompt=True"));
+        Python::initialize();
+        Python::attach(|py| {
+            assert_eq!(
+                mode.__repr__(py).unwrap(),
+                "ComposeMode.profile(kind='agent', name='reviewer')"
+            );
+            assert!(
+                policy
+                    .__repr__(py)
+                    .unwrap()
+                    .contains("unknown_variable_policy='ignore'")
+            );
+            let repr = compose_request_repr(py, &request.inner).unwrap();
+            assert!(repr.contains("runtime='claude'"));
+            assert!(repr.contains("guidance_block=True"));
+            assert!(repr.contains("user_prompt=True"));
+        });
     }
 }
