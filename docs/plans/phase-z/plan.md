@@ -9,10 +9,10 @@ Resolves every conflict found in the records scan:
 
 | # | Change |
 |---|---|
-| R1 | FR-24.2 / FR-24.24: byte parity covers rendered output only (stdout/`--output`); diagnostics, messages and `--json` envelopes excluded. **Rand ruling** |
+| R1 | FR-24.2 / FR-24.24: byte parity covers rendered output only (stdout/`--output`); diagnostics, messages and `--json` envelopes excluded. |
 | R2 | architecture.md:2075 — `message` is not contract; tests assert codes/fields |
 | R3 | Dependency rules: CLAUDE.md + `boundaries/*.toml` only; delete architecture §3.8 lists and §3.3/§3.7 dup sentences; add sc-observability to cli-facade.toml; python-adapter forbidden edges per CLAUDE.md rule 4 |
-| R4 | ADR-0027 status "implementation phase Z wave 1"; context.md Config row "(planned)" until it lands. **Rand ruling** |
+| R4 | ADR-0027 status "implementation phase Z wave 1"; context.md Config row "(planned)" until it lands. |
 | R5 | architecture §3.2 rewritten: CLI = arg parsing, dispatch, formatting, exit mapping, observability wiring, help. Ownership table (R9) replaces the CLI feature list; arch:740/1036 (template-init), §15a reports, ADR-0017 sc-lint runner, FR-8b template-contracts updated to name library owners |
 | R6 | Exit codes: FR-7b only; delete architecture.md:1831-1835 and registry restatement |
 | R7 | ADR-0021 code table deleted → registry; registry scope sentence covers all prefixes; dup sc-lint section removed; "new codes update architecture.md" rule removed |
@@ -54,4 +54,4 @@ Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after it
 Quirks Q1, Q5, Q6, Q8, Q10, Q11 (fix); Q2, Q3, Q7 (remove); Q4, Q9 need Rand rulings (confidence per format; `--json` hints/cause). Remaining open phase-y finding beads re-triaged against wave-1 head.
 
 ## Rand rulings needed
-1. R1 (FR-24.2 scope). 2. R4 (config crate built fresh). 3. Z1.6/Z1.7: two new library crates vs folding packs/reports into sc-composer. 4. Q4, Q9.
+1. R1 (FR-24.2 scope). 2. (ruled: config from scratch, full design in bead comp-phase-z.2.8). 3. Z1.6/Z1.7: two new library crates vs folding packs/reports into sc-composer. 4. Q4, Q9.
