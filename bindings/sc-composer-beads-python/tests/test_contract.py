@@ -520,6 +520,34 @@ def test_execute_preserves_the_request_operation(tmp_path: Path) -> None:
     assert receipt.stages[-1].stage == "preview_pour"
 
 
+@pytest.mark.parametrize(
+    ("bead_variables", "message"),
+    [
+        ("not a mapping", "bead_variables: TypeError: 'str' object is not an instance of 'dict'"),
+        ({1: "value"}, "bead_variables: TypeError: 'int' object is not an instance of 'str'"),
+        ({"name": 1}, "bead_variables: TypeError: 'int' object is not an instance of 'str'"),
+    ],
+)
+def test_bead_variables_use_pyo3_extraction_errors(
+    tmp_path: Path, bead_variables: object, message: str
+) -> None:
+    executable, _trace = _write_fake_bd(tmp_path)
+
+    with pytest.raises(beads.BeadComposeError) as raised:
+        beads.BeadComposeRequest(
+            tmp_path,
+            tmp_path / "template.toml.j2",
+            tmp_path / "output.toml",
+            {},
+            bead_variables=bead_variables,
+            bd_executable=executable,
+        )
+
+    assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
+    assert raised.value.stage == "request"
+    assert raised.value.message == message
+
+
 def test_compose_variables_reject_unsupported_python_values(tmp_path: Path) -> None:
     executable, _trace = _write_fake_bd(tmp_path)
 

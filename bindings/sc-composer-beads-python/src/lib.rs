@@ -295,23 +295,14 @@ fn parse_bead_variables(
     py: Python<'_>,
     value: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<BTreeMap<String, String>> {
-    let Some(value) = value else {
-        return Ok(BTreeMap::new());
-    };
-    let dict = value
-        .cast::<PyDict>()
-        .map_err(|_error| request_error(py, "bead_variables must be a string mapping"))?;
-    let mut variables = BTreeMap::new();
-    for (key, value) in dict.iter() {
-        let key = key
-            .extract::<String>()
-            .map_err(|_error| request_error(py, "bead_variables keys must be strings"))?;
-        let value = value
-            .extract::<String>()
-            .map_err(|_error| request_error(py, "bead_variables values must be strings"))?;
-        variables.insert(key, value);
-    }
-    Ok(variables)
+    Ok(value
+        .map(|value| {
+            value
+                .extract::<BTreeMap<String, String>>()
+                .map_err(|error| request_error(py, format!("bead_variables: {error}")))
+        })
+        .transpose()?
+        .unwrap_or_default())
 }
 
 #[pyclass(name = "BeadOperation")]
