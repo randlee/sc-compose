@@ -1331,15 +1331,27 @@ fn allowed_roots_expand_template_reads_without_expanding_output_writes() {
         .insert("name".into(), serde_json::json!("allowed root"));
 
     let runner = AdvancedRunner::default();
-    let receipt =
-        sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner).unwrap();
+    let receipt = sc_composer_beads::execute(
+        &fixture.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
     assert!(runner.formula.lock().unwrap().contains("allowed root"));
 
     fixture.request.rendered_formula = allowed.path().join("outside.formula.toml");
     let runner = AdvancedRunner::default();
-    let error = sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner)
-        .expect_err("allowed roots must not permit output outside working_directory");
+    let error = sc_composer_beads::execute(
+        &fixture.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .expect_err("allowed roots must not permit output outside working_directory");
     assert!(matches!(
         error,
         BeadComposeError::OutputOutsideWorkingDirectory { .. }
@@ -1358,8 +1370,14 @@ fn advanced_graph_and_attach_accept_bead_inputs() {
         .bead_variables
         .insert("value".into(), "ready".into());
     let runner = AdvancedRunner::default();
-    let receipt =
-        sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner).unwrap();
+    let receipt = sc_composer_beads::execute(
+        &fixture.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
     assert!(runner.formula.lock().unwrap().contains("ready"));
     assert!(
@@ -1376,8 +1394,14 @@ fn advanced_graph_and_attach_accept_bead_inputs() {
     fixture.request.parent = None;
     fixture.request.ref_ = None;
     let runner = AdvancedRunner::default();
-    let receipt =
-        sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner).unwrap();
+    let receipt = sc_composer_beads::execute(
+        &fixture.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
     assert!(
         runner
@@ -1404,10 +1428,13 @@ fn bd_owned_graph_and_attach_retain_input_refusals() {
             .bead_variables
             .insert(key.into(), value.into());
         let runner = AdvancedRunner::default();
-        let error = sc_composer_beads::execute_bead_request_with_options_and_runner(
+        let error = sc_composer_beads::execute(
             &fixture.request,
-            &options,
-            &runner,
+            sc_composer_beads::BeadExecution {
+                options: options.clone(),
+                runner: Some(&runner),
+                ..sc_composer_beads::BeadExecution::default()
+            },
         )
         .unwrap_err();
         assert!(error.to_string().contains("attach forbids bead_variables"));
@@ -1424,10 +1451,13 @@ fn bd_owned_graph_and_attach_retain_input_refusals() {
     fixture.request.operation = BeadOperation::PreviewPour;
     fixture.request.parent = None;
     fixture.request.ref_ = None;
-    let receipt = sc_composer_beads::execute_bead_request_with_options_and_runner(
+    let receipt = sc_composer_beads::execute(
         &fixture.request,
-        &options,
-        &runner,
+        sc_composer_beads::BeadExecution {
+            options: options.clone(),
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
     )
     .unwrap();
     assert_eq!(
@@ -1474,8 +1504,14 @@ fn advanced_transport_renders_source_and_preserves_literal_data() {
         .bead_variables
         .insert("value".into(), "{{ literal }}".into());
     let runner = AdvancedRunner::default();
-    let receipt =
-        sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner).unwrap();
+    let receipt = sc_composer_beads::execute(
+        &fixture.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
     let formula = runner.formula.lock().unwrap();
     assert!(formula.contains("one {{ literal }}") && formula.contains("two {{ literal }}"));
@@ -1503,18 +1539,24 @@ fn strict_checks_require_explicit_policy_and_schema() {
         render_by: sc_composer_beads::BeadRenderBy::ScCompose,
         strict: true,
     };
-    let strict = sc_composer_beads::execute_bead_request_with_options_and_runner(
+    let strict = sc_composer_beads::execute(
         &fixture.request,
-        &options,
-        &runner,
+        sc_composer_beads::BeadExecution {
+            options: options.clone(),
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
     )
     .unwrap();
     assert!(matches!(strict.outcome, BeadOutcome::Failed { .. }));
     std::fs::write(&fixture.request.template, "title = \"{{ extra }}\"\n").unwrap();
-    let schema_less = sc_composer_beads::execute_bead_request_with_options_and_runner(
+    let schema_less = sc_composer_beads::execute(
         &fixture.request,
-        &options,
-        &runner,
+        sc_composer_beads::BeadExecution {
+            options: options.clone(),
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
     )
     .unwrap();
     assert_eq!(schema_less.outcome, BeadOutcome::Succeeded);
@@ -1529,10 +1571,13 @@ fn strict_checks_require_explicit_policy_and_schema() {
             format!("---\n{declaration}\n---\ntitle = \"{{{{ extra }}}}\"\n"),
         )
         .unwrap();
-        let explicit_empty = sc_composer_beads::execute_bead_request_with_options_and_runner(
+        let explicit_empty = sc_composer_beads::execute(
             &fixture.request,
-            &options,
-            &runner,
+            sc_composer_beads::BeadExecution {
+                options: options.clone(),
+                runner: Some(&runner),
+                ..sc_composer_beads::BeadExecution::default()
+            },
         )
         .unwrap();
         assert!(
@@ -1545,10 +1590,13 @@ fn strict_checks_require_explicit_policy_and_schema() {
         "---\nvariables:\n  extra:\n    required: false\n---\ntitle = \"{{ extra }}\"\n",
     )
     .unwrap();
-    let declared_optional = sc_composer_beads::execute_bead_request_with_options_and_runner(
+    let declared_optional = sc_composer_beads::execute(
         &fixture.request,
-        &options,
-        &runner,
+        sc_composer_beads::BeadExecution {
+            options: options.clone(),
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
     )
     .unwrap();
     assert_eq!(
@@ -1561,10 +1609,13 @@ fn strict_checks_require_explicit_policy_and_schema() {
         "---\nvariables:\n  other:\n    required: false\n---\ntitle = \"{{ extra }}\"\n",
     )
     .unwrap();
-    let undeclared = sc_composer_beads::execute_bead_request_with_options_and_runner(
+    let undeclared = sc_composer_beads::execute(
         &fixture.request,
-        &options,
-        &runner,
+        sc_composer_beads::BeadExecution {
+            options: options.clone(),
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
     )
     .unwrap();
     assert!(matches!(undeclared.outcome, BeadOutcome::Failed { .. }));
@@ -1586,8 +1637,14 @@ fn recovered_port_preserves_non_strict_default() {
         .compose_variables
         .insert("extra".into(), serde_json::json!("value"));
     let runner = AdvancedRunner::default();
-    let receipt =
-        sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner).unwrap();
+    let receipt = sc_composer_beads::execute(
+        &fixture.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
     assert!(
         std::fs::read_to_string(&fixture.request.rendered_formula)
@@ -1604,8 +1661,14 @@ fn rendered_destination_equal_to_source_is_refused_before_writes() {
     fixture.request.template = source.clone();
     fixture.request.rendered_formula = source.clone();
     let runner = AdvancedRunner::default();
-    let error =
-        sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner).unwrap_err();
+    let error = sc_composer_beads::execute(
+        &fixture.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap_err();
     assert_eq!(error.code(), "BEADS_OUTPUT_PATH_INVALID");
     assert_eq!(
         std::fs::read_to_string(&source).unwrap(),

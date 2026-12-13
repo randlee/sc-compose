@@ -7,10 +7,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use sc_composer_beads::error::{escape_human_text, shell_quote};
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadComposeRequest, BeadDiagnostic,
-    BeadEdgeAction, BeadErrorClass, BeadExecutionOptions, BeadId, BeadOperation, BeadOutcome,
-    BeadRenderBy, BeadStageOutcome, CommandSpec, FormulaName, PourAuthorization, ProcessRunner,
-    RefusedBeadComposeReceipt, RequestParseOutcome, StdProcessRunner,
-    execute_bead_request_with_options_and_diagnostics, execute_graph_revision_with_options,
+    BeadEdgeAction, BeadErrorClass, BeadExecution, BeadExecutionOptions, BeadId, BeadOperation,
+    BeadOutcome, BeadRenderBy, BeadStageOutcome, CommandSpec, FormulaName, PourAuthorization,
+    ProcessRunner, RefusedBeadComposeReceipt, RequestParseOutcome, StdProcessRunner, execute,
     parse_request_for_operation, revision_options_for_request,
 };
 
@@ -52,16 +51,20 @@ pub(crate) fn run_bead(
     let revision = revision_options_for_request(&mut request, root.cloned(), allow_uncommitted);
     let mut diagnostics = Vec::new();
     let mut refusal_diagnostic = None;
-    let result = if let Some(revision) = revision {
-        execute_graph_revision_with_options(&request, &revision, &options)
-    } else {
-        execute_bead_request_with_options_and_diagnostics(&request, &options, &mut |error| {
-            refusal_diagnostic = BeadDiagnostic::refused(error);
-            if !json {
-                diagnostics.push(serde_json::to_value(error));
-            }
-        })
-    };
+    let result = execute(
+        &request,
+        BeadExecution {
+            options,
+            revision,
+            diagnostics: Some(&mut |error| {
+                refusal_diagnostic = BeadDiagnostic::refused(error);
+                if !json {
+                    diagnostics.push(serde_json::to_value(error));
+                }
+            }),
+            ..BeadExecution::default()
+        },
+    );
     // The staged files are removed before the receipt is printed, so any
     // receipt path inside the staging directory is flagged as ephemeral.
     let ephemeral = match (&result, &staging) {

@@ -1,5 +1,6 @@
 //! Real pinned-`bd` integration coverage.
 
+use sc_composer_beads::execute;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
@@ -27,7 +28,6 @@ mod fake_exec;
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeRequest, BeadExecutionOptions, BeadOperation, BeadOutcome,
     BeadRenderBy, CommandSpec, PourAuthorization, ProcessOutput, ProcessRunner,
-    execute_bead_request_with_options_and_runner,
 };
 use serde_json::{Map, json};
 
@@ -71,7 +71,7 @@ fn pinned_bd_cooks_and_previews_rendered_toml_and_json_formulas() {
             .join(format!("{formula_name}.formula.{extension}"));
         let template = root.join("templates").join(fixture);
         copy_fixture(fixture, &template);
-        let receipt = execute_bead_request(&request(
+        let receipt = run_request(&request(
             &root,
             &template,
             output.clone(),
@@ -139,7 +139,7 @@ fn pinned_bd_missing_required_release_name_returns_a_failure_receipt() {
     missing_variable.bead_variables.clear();
     missing_variable.pour_authorization = Some(PourAuthorization::CreatePersistentBeads);
 
-    let receipt = execute_bead_request(&missing_variable)
+    let receipt = run_request(&missing_variable)
         .expect("a required Beads variable failure must return a receipt");
 
     assert_eq!(
@@ -153,17 +153,20 @@ fn pinned_bd_missing_required_release_name_returns_a_failure_receipt() {
     remove_temporary_workspace(&root).expect("remove temporary Beads workspace");
 }
 
-fn execute_bead_request(
+fn run_request(
     request: &BeadComposeRequest,
 ) -> Result<sc_composer_beads::BeadComposeReceipt, sc_composer_beads::BeadComposeError> {
-    execute_bead_request_with_options_and_runner(
+    execute(
         request,
-        &BeadExecutionOptions {
-            render_by: BeadRenderBy::Bd,
-            strict: false,
-        },
-        &BoundedRunner {
-            root: &request.working_directory,
+        sc_composer_beads::BeadExecution {
+            options: BeadExecutionOptions {
+                render_by: BeadRenderBy::Bd,
+                strict: false,
+            },
+            runner: Some(&BoundedRunner {
+                root: &request.working_directory,
+            }),
+            ..sc_composer_beads::BeadExecution::default()
         },
     )
 }
@@ -350,8 +353,8 @@ fn unauthorized_pour_does_not_start_the_pinned_beads_binary(root: &Path, bd: &Pa
     let mut request = request(root, &template, output, "unauthorized-pour", &probe);
     request.operation = BeadOperation::Pour;
 
-    let error = execute_bead_request(&request)
-        .expect_err("persistent pour without authorization must be refused");
+    let error =
+        run_request(&request).expect_err("persistent pour without authorization must be refused");
     assert_eq!(error.code(), "BEADS_POUR_AUTH_REQUIRED");
     assert!(
         !marker.exists(),
@@ -399,7 +402,7 @@ fn missing_executable_is_reported_before_any_real_beads_stage(root: &Path) {
         .join(".beads")
         .join("formulas")
         .join("unavailable.formula.toml");
-    let error = execute_bead_request(&request(
+    let error = run_request(&request(
         root,
         &template,
         output,
@@ -417,7 +420,7 @@ fn invalid_formula_fails_cook(root: &Path, bd: &Path) {
         .join(".beads")
         .join("formulas")
         .join("invalid.formula.toml");
-    let invalid = execute_bead_request(&request(
+    let invalid = run_request(&request(
         root,
         &invalid_template,
         invalid_output,
@@ -456,7 +459,7 @@ fn redirected_registry_is_resolved_by_bd_where(root: &Path, bd: &Path) {
         .join(".beads")
         .join("formulas")
         .join("redirect-workflow.formula.toml");
-    let receipt = execute_bead_request(&request(
+    let receipt = run_request(&request(
         &redirected_worktree,
         &template,
         output,
@@ -482,7 +485,7 @@ fn same_name_extension_shadowing_blocks_preview(root: &Path, bd: &Path) {
         .join(".beads")
         .join("formulas")
         .join("toml-workflow.formula.toml");
-    let receipt = execute_bead_request(&request(root, &template, output, "toml-workflow", bd))
+    let receipt = run_request(&request(root, &template, output, "toml-workflow", bd))
         .expect("shadowing creates a failure receipt");
     assert_eq!(
         receipt.outcome,

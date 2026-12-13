@@ -68,7 +68,14 @@ impl Workspace {
         }
     }
     fn run(&self, runner: &FakeRunner) -> BeadComposeReceipt {
-        execute_bead_request_with_runner(&self.req, runner).expect("request")
+        execute(
+            &self.req,
+            sc_composer_beads::BeadExecution {
+                runner: Some(runner),
+                ..sc_composer_beads::BeadExecution::default()
+            },
+        )
+        .expect("request")
     }
     fn plan(&self) -> Value {
         serde_json::from_slice(
@@ -264,13 +271,16 @@ fn request_shape_and_authorization_fail_before_render_or_bd() {
             _ => unreachable!(),
         }
         let runner = FakeRunner::new([]);
-        let err = execute_bead_request_with_options_and_runner(
+        let err = execute(
             &w.req,
-            &BeadExecutionOptions {
-                render_by: BeadRenderBy::Bd,
-                strict: false,
+            sc_composer_beads::BeadExecution {
+                options: BeadExecutionOptions {
+                    render_by: BeadRenderBy::Bd,
+                    strict: false,
+                },
+                runner: Some(&runner),
+                ..sc_composer_beads::BeadExecution::default()
             },
-            &runner,
         )
         .expect_err("shape refused");
         assert_eq!(err.code(), "BEADS_REQUEST_DESERIALIZATION_FAILED");
@@ -291,9 +301,15 @@ fn request_shape_and_authorization_fail_before_render_or_bd() {
     w.req.operation = BeadOperation::Attach;
     w.req.pour_authorization = None;
     assert_eq!(
-        execute_bead_request_with_runner(&w.req, &FakeRunner::new([]))
-            .expect_err("authorization")
-            .code(),
+        execute(
+            &w.req,
+            sc_composer_beads::BeadExecution {
+                runner: Some(&FakeRunner::new([])),
+                ..sc_composer_beads::BeadExecution::default()
+            }
+        )
+        .expect_err("authorization")
+        .code(),
         "BEADS_POUR_AUTH_REQUIRED"
     );
 }
@@ -459,13 +475,16 @@ fn existing(w: &Workspace) -> String {
 
 fn existing_bd_owned(w: &Workspace) -> String {
     let preview = FakeRunner::new([ok(COOKED), parent(), ok("{}")]);
-    let receipt = execute_bead_request_with_options_and_runner(
+    let receipt = execute(
         &w.req,
-        &BeadExecutionOptions {
-            render_by: BeadRenderBy::Bd,
-            strict: false,
+        sc_composer_beads::BeadExecution {
+            options: BeadExecutionOptions {
+                render_by: BeadRenderBy::Bd,
+                strict: false,
+            },
+            runner: Some(&preview),
+            ..sc_composer_beads::BeadExecution::default()
         },
-        &preview,
     )
     .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
@@ -491,13 +510,16 @@ fn edge_conflict_missing_edge_and_noop_preserve_the_prior_plan() {
         let mut dependencies = ok(deps);
         dependencies.stderr = "unrelated bd dep add forged source --type blocks".into();
         let runner = FakeRunner::new([ok(COOKED), ok(&rows), dependencies]);
-        let r = execute_bead_request_with_options_and_runner(
+        let r = execute(
             &w.req,
-            &BeadExecutionOptions {
-                render_by: BeadRenderBy::Bd,
-                strict: false,
+            sc_composer_beads::BeadExecution {
+                options: BeadExecutionOptions {
+                    render_by: BeadRenderBy::Bd,
+                    strict: false,
+                },
+                runner: Some(&runner),
+                ..sc_composer_beads::BeadExecution::default()
             },
-            &runner,
         )
         .unwrap();
         if code == Some("BEADS_GRAPH_EDGE_MISSING") {
@@ -754,8 +776,14 @@ fn unavailable_bd_on_attach_returns_the_phase_r_error() {
     let runner =
         FakeRunner::with_results([Err(io::Error::new(io::ErrorKind::NotFound, "bd not found"))]);
 
-    let error = execute_bead_request_with_runner(&w.req, &runner)
-        .expect_err("unavailable bd must be a typed error");
+    let error = execute(
+        &w.req,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .expect_err("unavailable bd must be a typed error");
 
     assert!(matches!(
         error,
@@ -774,8 +802,14 @@ fn read_and_apply_launch_errors_preserve_invoke_classification() {
             "argument cannot be represented",
         )),
     ]);
-    let read_error = execute_bead_request_with_runner(&w.req, &read_runner)
-        .expect_err("read launch error must be a typed error");
+    let read_error = execute(
+        &w.req,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&read_runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .expect_err("read launch error must be a typed error");
     assert!(matches!(
         read_error,
         BeadComposeError::ProcessArgumentInvalid { ref executable, ref message }
@@ -792,8 +826,14 @@ fn read_and_apply_launch_errors_preserve_invoke_classification() {
             "sc-composer-beads process output limit exceeded",
         )),
     ]);
-    let apply_error = execute_bead_request_with_runner(&w.req, &apply_runner)
-        .expect_err("apply launch error must be a typed error");
+    let apply_error = execute(
+        &w.req,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&apply_runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .expect_err("apply launch error must be a typed error");
     assert!(matches!(
         apply_error,
         BeadComposeError::BdUnavailable { ref executable }
@@ -943,13 +983,16 @@ fn graph_pour_forbids_runtime_variables_and_registry_pour_forbids_relations() {
     let where_output = json!({"path":w.root.join(".beads")}).to_string();
     let runner = FakeRunner::new([ok("{}"), ok(&where_output), ok(COOKED)]);
     refused_with_reason(
-        &execute_bead_request_with_options_and_runner(
+        &execute(
             &w.req,
-            &BeadExecutionOptions {
-                render_by: BeadRenderBy::Bd,
-                strict: false,
+            sc_composer_beads::BeadExecution {
+                options: BeadExecutionOptions {
+                    render_by: BeadRenderBy::Bd,
+                    strict: false,
+                },
+                runner: Some(&runner),
+                ..sc_composer_beads::BeadExecution::default()
             },
-            &runner,
         )
         .expect("bd-owned request"),
         "BEADS_GRAPH_FORMULA_UNSUPPORTED",
@@ -1029,7 +1072,14 @@ fn advanced_transport_renders_conditions_and_preserves_literal_delimiters() {
         inner: &fake,
         formula: Mutex::new(String::new()),
     };
-    let receipt = execute_bead_request_with_runner(&w.req, &runner).unwrap();
+    let receipt = execute(
+        &w.req,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
     let formula = runner.formula.lock().unwrap();
     assert!(formula.contains("one {{ data }} {% raw %}"));

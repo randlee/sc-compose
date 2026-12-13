@@ -7,14 +7,11 @@ use std::path::PathBuf;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyTuple, PyType};
-#[cfg(test)]
-use sc_composer_beads::execute_bead_request;
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError as RustBeadComposeError, BeadComposeReceipt,
-    BeadComposeRequest, BeadErrorClass, BeadExecutionOptions, BeadId, BeadOperation, BeadOutcome,
-    BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, PourAuthorization,
-    execute_bead_request_with_options, execute_graph_revision_with_options,
-    revision_options_for_request,
+    BeadComposeRequest, BeadErrorClass, BeadExecution, BeadExecutionOptions, BeadId, BeadOperation,
+    BeadOutcome, BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, PourAuthorization,
+    execute, revision_options_for_request,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -746,9 +743,15 @@ fn run(
     let revision = revision_options_for_request(&mut inner, root, allow_uncommitted);
     let options = BeadExecutionOptions { render_by, strict };
     let receipt = py
-        .detach(|| match revision {
-            Some(revision) => execute_graph_revision_with_options(&inner, &revision, &options),
-            None => execute_bead_request_with_options(&inner, &options),
+        .detach(|| {
+            execute(
+                &inner,
+                BeadExecution {
+                    options,
+                    revision,
+                    ..BeadExecution::default()
+                },
+            )
         })
         .map_err(|error| rust_error_to_pyerr_with_roots(py, &error, &request.roots_description))?;
     Ok(PyBeadComposeReceipt { inner: receipt })
@@ -1078,7 +1081,8 @@ mod tests {
             relations: Vec::new(),
         };
 
-        let rust_receipt = execute_bead_request(&request).expect("direct Rust render must succeed");
+        let rust_receipt =
+            execute(&request, BeadExecution::default()).expect("direct Rust render must succeed");
         Python::initialize();
         Python::attach(|py| {
             let python_receipt = run(

@@ -23,11 +23,14 @@ fn run_graph_revision_with_runner(
     options: &GraphRevisionOptions,
     runner: &dyn ProcessRunner,
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_graph_revision_with_options_and_runner(
+    execute(
         request,
-        options,
-        &BeadExecutionOptions::default(),
-        runner,
+        sc_composer_beads::BeadExecution {
+            revision: Some(options.clone()),
+            options: BeadExecutionOptions::default(),
+            runner: Some(runner),
+            ..sc_composer_beads::BeadExecution::default()
+        },
     )
 }
 
@@ -378,13 +381,27 @@ impl Workspace {
     fn pour(&mut self, bd: &FakeBd) -> BeadComposeReceipt {
         self.request.operation = BeadOperation::Pour;
         self.request.parent = None;
-        execute_bead_request_with_runner(&self.request, bd).unwrap()
+        execute(
+            &self.request,
+            sc_composer_beads::BeadExecution {
+                runner: Some(bd),
+                ..sc_composer_beads::BeadExecution::default()
+            },
+        )
+        .unwrap()
     }
 
     fn repour(&mut self, bd: &FakeBd, root: &str) -> BeadComposeReceipt {
         self.request.operation = BeadOperation::Repour;
         self.request.parent = Some(BeadId::new(root).unwrap());
-        execute_bead_request_with_runner(&self.request, bd).unwrap()
+        execute(
+            &self.request,
+            sc_composer_beads::BeadExecution {
+                runner: Some(bd),
+                ..sc_composer_beads::BeadExecution::default()
+            },
+        )
+        .unwrap()
     }
 
     /// Names of leftover temporary input snapshot files in the working directory.
@@ -816,7 +833,13 @@ fn repour_requires_authorization_and_a_target() {
     bd.cook(&plan_v1());
     w.request.operation = BeadOperation::Repour;
     w.request.parent = None;
-    let receipt = execute_bead_request_with_runner(&w.request, &bd);
+    let receipt = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&bd),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    );
     assert!(
         !matches!(&receipt, Ok(r) if r.outcome == BeadOutcome::Succeeded),
         "{receipt:?}"
@@ -842,7 +865,14 @@ impl Workspace {
         self.request.operation = BeadOperation::Attach;
         self.request.parent = Some(BeadId::new(parent).unwrap());
         self.request.ref_ = Some(GraphRef::new("rel").unwrap());
-        execute_bead_request_with_runner(&self.request, bd).unwrap()
+        execute(
+            &self.request,
+            sc_composer_beads::BeadExecution {
+                runner: Some(bd),
+                ..sc_composer_beads::BeadExecution::default()
+            },
+        )
+        .unwrap()
     }
 }
 
@@ -866,7 +896,14 @@ fn repour_by_parent_and_ref_updates_creates_and_adds_edges_in_one_run() {
     ]));
     w.request.operation = BeadOperation::Repour;
     bd.fail_nth_mutation(None);
-    let receipt = execute_bead_request_with_runner(&w.request, &bd).unwrap();
+    let receipt = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&bd),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
     assert_eq!(receipt.pour_mode, None, "attach repour has no pour mode");
     let store = bd.snapshot();
@@ -892,7 +929,14 @@ fn repour_by_parent_and_ref_updates_creates_and_adds_edges_in_one_run() {
         {"id":"ship","title":"Ship","needs":["verify","build"]},
         {"id":"docs","title":"Docs"}
     ]));
-    let receipt = execute_bead_request_with_runner(&w.request, &bd).unwrap();
+    let receipt = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&bd),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
     bd.cook(&json!([
         {"id":"build","title":"Build release","description":"compile"},
@@ -901,7 +945,14 @@ fn repour_by_parent_and_ref_updates_creates_and_adds_edges_in_one_run() {
         {"id":"docs","title":"Docs"}
     ]));
     bd.fail_nth_mutation(None);
-    let receipt = execute_bead_request_with_runner(&w.request, &bd).unwrap();
+    let receipt = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&bd),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
     assert!(
         bd.mutation_log()
@@ -918,7 +969,14 @@ fn repour_by_parent_and_ref_updates_creates_and_adds_edges_in_one_run() {
     // Replay writes nothing.
     bd.fail_nth_mutation(None);
     let before = bd.snapshot();
-    let replay = execute_bead_request_with_runner(&w.request, &bd).unwrap();
+    let replay = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&bd),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert_eq!(replay.outcome, BeadOutcome::Succeeded, "{replay:#?}");
     assert_eq!(bd.mutation_count(), 0);
     assert_eq!(bd.snapshot(), before);
@@ -943,7 +1001,14 @@ fn attach_repour_interrupted_at_every_boundary_completes_on_rerun() {
     };
     let (w, reference) = setup();
     reference.fail_nth_mutation(None);
-    let done = execute_bead_request_with_runner(&w.request, &reference).unwrap();
+    let done = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&reference),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert_eq!(done.outcome, BeadOutcome::Succeeded, "{done:#?}");
     let total = reference.mutation_count();
     let expected = reference.snapshot();
@@ -951,18 +1016,39 @@ fn attach_repour_interrupted_at_every_boundary_completes_on_rerun() {
     for boundary in 1..=total {
         let (w, bd) = setup();
         bd.fail_nth_mutation(Some(boundary));
-        let cut = execute_bead_request_with_runner(&w.request, &bd).unwrap();
+        let cut = execute(
+            &w.request,
+            sc_composer_beads::BeadExecution {
+                runner: Some(&bd),
+                ..sc_composer_beads::BeadExecution::default()
+            },
+        )
+        .unwrap();
         assert!(
             matches!(cut.outcome, BeadOutcome::Failed { .. }),
             "boundary {boundary}: {cut:#?}"
         );
         assert_eq!(w.leftovers(), Vec::<String>::new());
         bd.fail_nth_mutation(None);
-        let resumed = execute_bead_request_with_runner(&w.request, &bd).unwrap();
+        let resumed = execute(
+            &w.request,
+            sc_composer_beads::BeadExecution {
+                runner: Some(&bd),
+                ..sc_composer_beads::BeadExecution::default()
+            },
+        )
+        .unwrap();
         assert_eq!(resumed.outcome, BeadOutcome::Succeeded, "{boundary}");
         assert_eq!(bd.snapshot(), expected, "boundary {boundary}");
         bd.fail_nth_mutation(None);
-        execute_bead_request_with_runner(&w.request, &bd).unwrap();
+        execute(
+            &w.request,
+            sc_composer_beads::BeadExecution {
+                runner: Some(&bd),
+                ..sc_composer_beads::BeadExecution::default()
+            },
+        )
+        .unwrap();
         assert_eq!(bd.mutation_count(), 0, "boundary {boundary}: replay writes");
     }
 }
@@ -985,7 +1071,14 @@ fn attach_repour_refuses_foreign_and_unowned_planned_ids_before_any_write() {
     );
     bd.fail_nth_mutation(None);
     let before = bd.snapshot();
-    let receipt = execute_bead_request_with_runner(&w.request, &bd).unwrap();
+    let receipt = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&bd),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert!(
         matches!(&receipt.outcome, BeadOutcome::Refused { code } if code == "BEADS_GRAPH_CONFLICT"),
         "{receipt:#?}"
@@ -1010,7 +1103,14 @@ fn attach_repour_refuses_foreign_and_unowned_planned_ids_before_any_write() {
         .unwrap()
         .rows
         .insert("proj-1.rel-build".into(), foreign);
-    let receipt = execute_bead_request_with_runner(&w.request, &bd).unwrap();
+    let receipt = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&bd),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert!(
         matches!(&receipt.outcome, BeadOutcome::Refused { code } if code == "BEADS_GRAPH_CONFLICT"),
         "{receipt:#?}"
@@ -1111,7 +1211,14 @@ fn repour_without_persistent_bead_authorization_is_refused_before_any_bd_command
     w.request.operation = BeadOperation::Repour;
     w.request.parent = Some(BeadId::new(&root).unwrap());
     w.request.pour_authorization = None;
-    let error = execute_bead_request_with_runner(&w.request, &bd).unwrap_err();
+    let error = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&bd),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap_err();
     assert!(
         matches!(error, BeadComposeError::PourAuthorizationRequired),
         "{error:?}"
@@ -1138,7 +1245,14 @@ fn failed_readback_reports_possible_prior_writes() {
     bd.fail_nth_mutation(None);
     w.request.operation = BeadOperation::Repour;
     w.request.parent = Some(BeadId::new(&root).unwrap());
-    let receipt = execute_bead_request_with_runner(&w.request, &FailReadback(&bd)).unwrap();
+    let receipt = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&FailReadback(&bd)),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert!(
         matches!(&receipt.outcome, BeadOutcome::Failed { code } if code == "BEADS_GRAPH_APPLY_PARTIAL")
     );
@@ -1172,7 +1286,14 @@ fn failed_preview_reports_no_graph_write() {
     w.request.operation = BeadOperation::PreviewAttach;
     w.request.parent = Some(BeadId::new("proj-1").unwrap());
     w.request.ref_ = Some(GraphRef::new("rel").unwrap());
-    let receipt = execute_bead_request_with_runner(&w.request, &FailDryRun(&bd)).unwrap();
+    let receipt = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&FailDryRun(&bd)),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert!(
         matches!(&receipt.outcome, BeadOutcome::Failed { code } if code == "BEADS_GRAPH_APPLY_FAILED")
     );
@@ -1436,11 +1557,14 @@ fn revision_respects_explicit_bd_rendering_options() {
         render_by: BeadRenderBy::Bd,
         strict: true,
     };
-    let receipt = execute_graph_revision_with_options_and_runner(
+    let receipt = execute(
         &workspace.request,
-        &revision,
-        &execution,
-        &bd,
+        sc_composer_beads::BeadExecution {
+            revision: Some(revision.clone()),
+            options: execution.clone(),
+            runner: Some(&bd),
+            ..sc_composer_beads::BeadExecution::default()
+        },
     )
     .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
@@ -1460,7 +1584,14 @@ fn attached_pour_target_explains_plan_conflict_before_writes() {
     w.request.operation = BeadOperation::Attach;
     w.request.parent = Some(BeadId::new("proj-1").unwrap());
     w.request.ref_ = Some(GraphRef::new("rel").unwrap());
-    execute_bead_request_with_runner(&w.request, &bd).unwrap();
+    execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            runner: Some(&bd),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     bd.cook(&plan_v2());
     bd.fail_nth_mutation(None);
     let before = bd.snapshot();
@@ -1541,9 +1672,16 @@ fn explicit_sc_compose_revision_options_enforce_declared_schema_strictness() {
         render_by: BeadRenderBy::ScCompose,
         strict: true,
     };
-    let failed =
-        execute_graph_revision_with_options_and_runner(&w.request, &revision, &strict, &bd)
-            .unwrap();
+    let failed = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            revision: Some(revision.clone()),
+            options: strict.clone(),
+            runner: Some(&bd),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert!(
         matches!(failed.outcome, BeadOutcome::Failed { ref code } if code == "BEADS_RENDER_FAILED")
     );
@@ -1551,9 +1689,16 @@ fn explicit_sc_compose_revision_options_enforce_declared_schema_strictness() {
         strict: false,
         ..strict
     };
-    let success =
-        execute_graph_revision_with_options_and_runner(&w.request, &revision, &relaxed, &bd)
-            .unwrap();
+    let success = execute(
+        &w.request,
+        sc_composer_beads::BeadExecution {
+            revision: Some(revision.clone()),
+            options: relaxed.clone(),
+            runner: Some(&bd),
+            ..sc_composer_beads::BeadExecution::default()
+        },
+    )
+    .unwrap();
     assert_eq!(success.outcome, BeadOutcome::Succeeded);
     assert!(
         fs::read_to_string(&w.request.rendered_formula)

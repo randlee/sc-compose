@@ -16,10 +16,15 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - The minimum supported Rust version is 1.98.1.
-- The Rust `sc-composer-beads` API's `render` module is now private. The
-  convenience functions `execute_bead_request_with_diagnostics`,
-  `execute_graph_revision`, and `execute_graph_revision_with_runner` were
-  removed; use their `*_with_options` variants instead.
+- Breaking Rust `sc-composer-beads` API change: all seven `execute_bead_request*`
+  and `execute_graph_revision*` convenience exports are replaced by
+  `execute(&request, BeadExecution { ..Default::default() })`. The context holds
+  rendering options, an optional revision, runner, and typed diagnostic callback.
+  Revision execution now forwards that callback. CLI and Python operation names,
+  receipt fields, and diagnostic codes are unchanged.
+- The Rust `sc-composer-beads` API's `render` module is private;
+  `BeadGraph::new` and `GraphApplyPartial::new` are removed. Render a request with
+  the `render` operation instead. No version bump accompanies these removals.
 
 ## [1.9.0] - 2026-11-16
 

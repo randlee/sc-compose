@@ -70,11 +70,25 @@ fn run_in_publish_order(
     std::thread::scope(|scope| {
         let a = scope.spawn(|| {
             install_hook(ready_a, permit_a);
-            execute_bead_request_with_runner(&requests[0], &runners[0]).expect("first request")
+            execute(
+                &requests[0],
+                crate::BeadExecution {
+                    runner: Some(&runners[0]),
+                    ..crate::BeadExecution::default()
+                },
+            )
+            .expect("first request")
         });
         let b = scope.spawn(|| {
             install_hook(ready_b, permit_b);
-            execute_bead_request_with_runner(&requests[1], &runners[1]).expect("second request")
+            execute(
+                &requests[1],
+                crate::BeadExecution {
+                    runner: Some(&runners[1]),
+                    ..crate::BeadExecution::default()
+                },
+            )
+            .expect("second request")
         });
         receive(&reached_a);
         receive(&reached_b);

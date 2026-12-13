@@ -60,8 +60,15 @@ impl Case {
             render_by: mode,
             strict: false,
         };
-        let receipt =
-            execute_bead_request_with_options_and_runner(&request, &options, &NoBd).unwrap();
+        let receipt = execute(
+            &request,
+            sc_composer_beads::BeadExecution {
+                options: options.clone(),
+                runner: Some(&NoBd),
+                ..sc_composer_beads::BeadExecution::default()
+            },
+        )
+        .unwrap();
         assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:?}");
         fs::read_to_string(output).unwrap()
     }

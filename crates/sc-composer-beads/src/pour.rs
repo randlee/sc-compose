@@ -216,7 +216,7 @@ fn refuse_relations(
 #[cfg(test)]
 mod tests {
     use crate::execute::tests::{
-        FakeRunner, execute_bead_request_with_runner, request, success, where_output, workspace,
+        FakeRunner, request, run_request, success, where_output, workspace,
     };
     use crate::paths::public_path_display;
     use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner};
@@ -267,8 +267,8 @@ mod tests {
             request.pour_authorization = Some(PourAuthorization::CreatePersistentBeads);
             let runner = FakeRunner::with_outputs([success("{}"), where_output(&active_beads_dir)]);
 
-            let error = execute_bead_request_with_runner(&request, &runner)
-                .expect_err("outside output is a request error");
+            let error =
+                run_request(&request, &runner).expect_err("outside output is a request error");
             assert!(
                 matches!(
                     error,
@@ -314,7 +314,7 @@ mod tests {
             },
         };
 
-        let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let receipt = run_request(&request, &runner).expect("receipt");
         assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
         assert_eq!(receipt.pour_mode, Some(crate::BeadPourMode::Registry));
         assert!(destination.is_file());
@@ -340,7 +340,7 @@ mod tests {
             failed.exit_status = Some(1);
             let runner =
                 FakeRunner::with_outputs([success("{}"), where_output(&active_beads_dir), failed]);
-            let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+            let receipt = run_request(&request, &runner).expect("receipt");
             assert!(
                 matches!(receipt.outcome, BeadOutcome::Failed { .. }),
                 "{operation:?}: {:?}",
@@ -367,7 +367,7 @@ mod tests {
         let mut failed = success("{}");
         failed.exit_status = Some(1);
         let runner = FakeRunner::with_outputs([success("{}"), failed]);
-        let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let receipt = run_request(&request, &runner).expect("receipt");
         assert!(matches!(receipt.outcome, BeadOutcome::Failed { .. }));
         assert_eq!(receipt.pour_mode, None);
         fs::remove_dir_all(root).expect("cleanup");
@@ -399,7 +399,7 @@ mod tests {
             },
         };
 
-        let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let receipt = run_request(&request, &runner).expect("receipt");
         assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
         assert_eq!(
             receipt.stages.last().map(|s| s.stage),
@@ -421,7 +421,7 @@ mod tests {
         request.rendered_formula = active_registry.join("example.formula.toml");
         let runner = FakeRunner::with_outputs([success("{}"), success("{\"not_path\":true}")]);
 
-        let result = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let result = run_request(&request, &runner).expect("receipt");
         assert_eq!(
             result.outcome,
             BeadOutcome::Failed {
@@ -453,7 +453,7 @@ mod tests {
             success("{}"),
         ]);
 
-        let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let receipt = run_request(&request, &runner).expect("receipt");
         assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
         assert_eq!(receipt.stages.len(), 4);
         let calls = runner.calls.lock().expect("calls lock");
@@ -530,7 +530,7 @@ mod tests {
         request.rendered_formula = toml;
         let runner = FakeRunner::with_outputs([success("{}"), where_output(&active_beads_dir)]);
 
-        let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let receipt = run_request(&request, &runner).expect("receipt");
         assert_eq!(
             receipt.outcome,
             BeadOutcome::Failed {
@@ -557,7 +557,7 @@ mod tests {
         ]);
         let mut request = request(&root, BeadOperation::PreviewPour);
         request.bead_variables.clear();
-        let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let receipt = run_request(&request, &runner).expect("receipt");
         assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
         assert_eq!(receipt.pour_mode, Some(crate::BeadPourMode::Graph));
         let calls = runner.calls.lock().expect("calls lock");
