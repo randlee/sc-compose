@@ -1,6 +1,5 @@
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyTuple};
-use sc_composer::InputValue;
 
 use crate::errors::validation_error;
 
@@ -112,12 +111,4 @@ fn input_at_depth(value: &Bound<'_, PyAny>, depth: usize) -> PyResult<serde_json
         ),
         None,
     ))
-}
-
-pub(crate) fn validated_input_value(value: &Bound<'_, PyAny>) -> PyResult<InputValue> {
-    let json = py_to_json_value(value)?;
-    sc_composer::validate_input_value(&json).map_err(|error| {
-        validation_error(error.message().to_owned(), Some(error.code().as_str()))
-    })?;
-    Ok(json)
 }

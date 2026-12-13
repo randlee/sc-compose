@@ -11,7 +11,7 @@ use sc_composer::{
     YamlExtractionSource, YamlPathSegment,
 };
 
-use crate::convert::{json_to_py, path_strings, validated_input_value, wrap_all};
+use crate::convert::{json_to_py, path_strings, py_to_json_value, wrap_all};
 use crate::enums::enum_string;
 use crate::errors::{config_error, render_error_to_pyerr};
 use crate::types::PyVariableName;
@@ -771,7 +771,7 @@ impl PyRenderer {
 
     fn render(&self, template: &str, context: &Bound<'_, PyAny>) -> PyResult<String> {
         self.inner
-            .render(template, validated_input_value(context)?)
+            .render(template, py_to_json_value(context)?)
             .map_err(render_error_to_pyerr)
     }
 
@@ -782,7 +782,7 @@ impl PyRenderer {
         context: &Bound<'_, PyAny>,
     ) -> PyResult<String> {
         self.inner
-            .render_named(name, template, validated_input_value(context)?)
+            .render_named(name, template, py_to_json_value(context)?)
             .map_err(render_error_to_pyerr)
     }
 }

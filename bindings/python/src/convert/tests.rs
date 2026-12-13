@@ -6,9 +6,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use sc_composer::ConfiningRoot;
 
-use super::{
-    extract_allowed_roots, extract_string_map, extract_var_map, json_to_py, validated_input_value,
-};
+use super::{extract_allowed_roots, extract_string_map, extract_var_map, json_to_py};
 use crate::types::PyConfiningRoot;
 
 fn temp_root(label: &str) -> PathBuf {
@@ -140,13 +138,13 @@ fn extract_string_map_rejects_non_dict_and_accepts_recursive_values() {
 }
 
 #[test]
-fn validated_input_value_accepts_recursive_arrays() {
+fn py_to_json_value_accepts_recursive_arrays() {
     Python::initialize();
     Python::attach(|py| {
         let dict = PyDict::new(py);
         dict.set_item("items", vec![vec!["nope"]]).unwrap();
 
-        let extracted = validated_input_value(dict.as_any()).unwrap();
+        let extracted = py_to_json_value(dict.as_any()).unwrap();
         assert_eq!(extracted, serde_json::json!({"items": [["nope"]]}));
     });
 }

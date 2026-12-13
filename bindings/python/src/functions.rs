@@ -5,7 +5,7 @@ use pyo3::prelude::*;
 
 use crate::convert::{
     coerce_path_like, confining_root, effective_policy, extract_pass_contexts, json_to_py,
-    validated_input_value, wrap_all,
+    py_to_json_value, wrap_all,
 };
 use crate::enums::parse_extract_format;
 use crate::errors::{
@@ -82,7 +82,7 @@ fn resolve_profile(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyResolveRe
 
 #[pyfunction]
 fn render_template(template: &str, context: &Bound<'_, PyAny>) -> PyResult<String> {
-    sc_composer::render_template(template, validated_input_value(context)?)
+    sc_composer::render_template(template, py_to_json_value(context)?)
         .map_err(render_error_to_pyerr)
 }
 
@@ -221,7 +221,7 @@ fn init_workspace(root: &Bound<'_, PyAny>, dry_run: bool) -> PyResult<PyInitResu
 
 #[pyfunction]
 fn validate_input_value(value: &Bound<'_, PyAny>) -> PyResult<()> {
-    validated_input_value(value).map(|_| ())
+    py_to_json_value(value).map(|_| ())
 }
 
 #[pyfunction]
