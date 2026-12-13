@@ -1,4 +1,4 @@
-# Phase Z anchors — DRAFT, not locked (only Rand locks anchors)
+# Phase Z anchors — locked by Rand 2026-12-13 (ANC-001..ANC-009)
 
 ## ANC-001
 
