@@ -28,26 +28,6 @@ pub fn execute_bead_request(
     execute_bead_request_with_runner(request, &StdProcessRunner)
 }
 
-/// Execute a request and report typed graph failures retained in its receipt.
-///
-/// Diagnostic callbacks receive borrowed errors before they become receipt
-/// codes and stage excerpts. Receipt serialization is unchanged. Errors returned
-/// directly from this function remain available through its `Result`.
-///
-/// # Errors
-/// Returns the same request and process errors as [`execute_bead_request`].
-pub fn execute_bead_request_with_diagnostics(
-    request: &BeadComposeRequest,
-    diagnostics: &mut dyn FnMut(&BeadComposeError),
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_with_options_runner_and_diagnostics(
-        request,
-        &BeadExecutionOptions::default(),
-        &StdProcessRunner,
-        diagnostics,
-    )
-}
-
 /// Execute with explicit options and retain typed diagnostics for adapters.
 ///
 /// # Errors
@@ -73,38 +53,10 @@ pub fn execute_bead_request_with_runner(
     execute_bead_request_with_options_and_runner(request, &BeadExecutionOptions::default(), runner)
 }
 
-/// Compare or revise a named graph using the production process runner.
-///
-/// # Errors
-/// Returns the same request and process errors as [`execute_bead_request`].
-pub fn execute_graph_revision(
-    request: &BeadComposeRequest,
-    options: &crate::revision::GraphRevisionOptions,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_graph_revision_with_runner(request, options, &StdProcessRunner)
-}
-
-/// Compare or revise a named graph with an injected process runner.
-///
-/// # Errors
-/// Returns the same request and process errors as [`execute_bead_request`].
-pub fn execute_graph_revision_with_runner(
-    request: &BeadComposeRequest,
-    options: &crate::revision::GraphRevisionOptions,
-    runner: &dyn ProcessRunner,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_graph_revision_with_options_and_runner(
-        request,
-        options,
-        &BeadExecutionOptions::default(),
-        runner,
-    )
-}
-
 /// Revise a graph with explicit rendering options and the production runner.
 ///
 /// # Errors
-/// Returns the same errors as [`execute_graph_revision`].
+/// Returns the same request and process errors as [`execute_bead_request`].
 pub fn execute_graph_revision_with_options(
     request: &BeadComposeRequest,
     revision: &crate::revision::GraphRevisionOptions,
@@ -116,7 +68,7 @@ pub fn execute_graph_revision_with_options(
 /// Revise a graph with explicit rendering options and an injected runner.
 ///
 /// # Errors
-/// Returns the same errors as [`execute_graph_revision`].
+/// Returns the same request and process errors as [`execute_bead_request`].
 pub fn execute_graph_revision_with_options_and_runner(
     request: &BeadComposeRequest,
     options: &crate::revision::GraphRevisionOptions,

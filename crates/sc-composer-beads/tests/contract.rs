@@ -479,27 +479,6 @@ fn revision_errors_map_to_repour_and_partial_recovery_matches_uncertainty() {
     for error in errors {
         assert_eq!(error.stage(), Some(BeadStage::Repour), "{}", error.code());
     }
-    for uncertain in [false, true] {
-        let error = BeadComposeError::GraphApplyPartial {
-            details: Box::new(sc_composer_beads::GraphApplyPartial::new(
-                vec![],
-                vec![],
-                "update".into(),
-                "failed".into(),
-                "BD_FAILED".into(),
-                uncertain,
-            )),
-        };
-        assert_eq!(error.stage(), Some(BeadStage::Repour));
-        let value = serde_json::to_value(&error).unwrap();
-        let recovery = value["recovery"].as_str().unwrap();
-        assert_eq!(
-            recovery.contains("uncertain operation"),
-            uncertain,
-            "{recovery}"
-        );
-        assert!(recovery.contains("rerun repour"), "{recovery}");
-    }
 }
 
 #[test]

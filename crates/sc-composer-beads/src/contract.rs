@@ -9,6 +9,57 @@ use serde_json::{Map, Value};
 
 use crate::error::{BeadComposeError, GraphIdField};
 
+macro_rules! wire_enum {
+    (
+        ($receiver:ident)
+        $(#[$meta:meta])*
+        $visibility:vis enum $name:ident {
+            $( $(#[$variant_meta:meta])* $variant:ident $( { $(#[$field_meta:meta])* $field:ident : $field_type:ty } )? => $wire:literal, )+
+        }
+    ) => {
+        $(#[$meta])*
+        $visibility enum $name {
+            $(
+                $(#[$variant_meta])*
+                #[serde(rename = $wire)]
+                $variant $( { $(#[$field_meta])* $field: $field_type } )?,
+            )+
+        }
+
+        wire_enum!(@method $receiver $name; $( $variant $( { $(#[$field_meta])* $field: $field_type } )? => $wire, )+);
+    };
+    (@method value $name:ident; $( $variant:ident $( { $(#[$field_meta:meta])* $field:ident : $field_type:ty } )? => $wire:literal, )+) => {
+        impl $name {
+            /// Return the variant's stable wire name.
+            #[must_use]
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $(wire_enum!(@match_pattern $variant $(, $field)? ) => $wire,)+
+                }
+            }
+        }
+    };
+    (@method reference $name:ident; $( $variant:ident $( { $(#[$field_meta:meta])* $field:ident : $field_type:ty } )? => $wire:literal, )+) => {
+        impl $name {
+            /// Return the variant's stable wire name.
+            #[must_use]
+            pub const fn as_str(&self) -> &'static str {
+                match self {
+                    $(wire_enum!(@match_pattern $variant $(, $field)? ) => $wire,)+
+                }
+            }
+        }
+    };
+    (@match_pattern $variant:ident) => {
+        Self::$variant
+    };
+    (@match_pattern $variant:ident, $field:ident) => {
+        Self::$variant { .. }
+    };
+}
+
+pub(crate) use wire_enum;
+
 /// Stable schema identifier for the Beads composition protocol.
 pub const BEADS_SCHEMA_V1: &str = "sc-compose/beads/v1";
 
@@ -31,66 +82,45 @@ pub struct BeadExecutionOptions {
     pub strict: bool,
 }
 
-/// Requested Beads composition operation.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum BeadOperation {
-    /// Render a template without invoking Beads.
-    Render,
-    /// Render and validate the formula with `bd cook --dry-run`.
-    Validate,
-    /// Render, validate, and preview `bd mol pour --dry-run`.
-    PreviewPour,
-    /// Render, validate, and create persistent Beads state when authorized.
-    Pour,
-    /// Preview graph children under an existing parent.
-    PreviewAttach,
-    /// Atomically attach graph children under an existing parent.
-    Attach,
-    /// Converge the beads of an earlier graph pour onto the updated plan.
-    ///
-    /// The request's `parent` names the pour root; `ref` must be absent.
-    Repour,
-    /// Preview the changes of a graph revision without writing beads.
-    PreviewRepour,
+wire_enum! {
+    (value)
+    /// Requested Beads composition operation.
+    #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+    #[non_exhaustive]
+    pub enum BeadOperation {
+        /// Render a template without invoking Beads.
+        Render => "render",
+        /// Render and validate the formula with `bd cook --dry-run`.
+        Validate => "validate",
+        /// Render, validate, and preview `bd mol pour --dry-run`.
+        PreviewPour => "preview_pour",
+        /// Render, validate, and create persistent Beads state when authorized.
+        Pour => "pour",
+        /// Preview graph children under an existing parent.
+        PreviewAttach => "preview_attach",
+        /// Atomically attach graph children under an existing parent.
+        Attach => "attach",
+        /// Converge the beads of an earlier graph pour onto the updated plan.
+        /// The request's `parent` names the pour root; `ref` must be absent.
+        Repour => "repour",
+        /// Preview the changes of a graph revision without writing beads.
+        PreviewRepour => "preview_repour",
+    }
 }
 
 impl BeadOperation {
     pub(crate) const fn is_repour(self) -> bool {
         matches!(self, Self::Repour | Self::PreviewRepour)
     }
-
-    /// Return the operation's stable serde wire name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Render => "render",
-            Self::Validate => "validate",
-            Self::PreviewPour => "preview_pour",
-            Self::Pour => "pour",
-            Self::PreviewAttach => "preview_attach",
-            Self::Attach => "attach",
-            Self::Repour => "repour",
-            Self::PreviewRepour => "preview_repour",
-        }
-    }
 }
 
-/// Explicit authorization required for a persistent pour.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-pub enum PourAuthorization {
-    /// Permit exactly one persistent Beads creation operation.
-    CreatePersistentBeads,
-}
-
-impl PourAuthorization {
-    /// Stable wire token for this authorization.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::CreatePersistentBeads => "CreatePersistentBeads",
-        }
+wire_enum! {
+    (value)
+    /// Explicit authorization required for a persistent pour.
+    #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+    pub enum PourAuthorization {
+        /// Permit exactly one persistent Beads creation operation.
+        CreatePersistentBeads => "CreatePersistentBeads",
     }
 }
 
@@ -280,70 +310,45 @@ pub struct BeadComposeReceipt {
     pub missing_edges: Vec<MissingEdge>,
 }
 
-/// One discrete execution stage.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum BeadStage {
-    /// Template rendering.
-    Render,
-    /// `bd cook --dry-run` validation.
-    Validate,
-    /// `bd where --json` active-registry resolution.
-    ResolveActiveRegistry,
-    /// `bd mol pour --dry-run` preview.
-    PreviewPour,
-    /// Authorized persistent `bd mol pour`.
-    Pour,
-    /// Preview graph children under an existing parent.
-    PreviewAttach,
-    /// Atomically attach graph children under an existing parent.
-    Attach,
-    /// Converge an earlier graph pour onto its updated plan.
-    Repour,
-}
-
-impl BeadStage {
-    /// Return the stage's stable serde wire name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Render => "render",
-            Self::Validate => "validate",
-            Self::ResolveActiveRegistry => "resolve_active_registry",
-            Self::PreviewPour => "preview_pour",
-            Self::Pour => "pour",
-            Self::PreviewAttach => "preview_attach",
-            Self::Attach => "attach",
-            Self::Repour => "repour",
-        }
+wire_enum! {
+    (value)
+    /// One discrete execution stage.
+    #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+    #[non_exhaustive]
+    pub enum BeadStage {
+        /// Template rendering.
+        Render => "render",
+        /// `bd cook --dry-run` validation.
+        Validate => "validate",
+        /// `bd where --json` active-registry resolution.
+        ResolveActiveRegistry => "resolve_active_registry",
+        /// `bd mol pour --dry-run` preview.
+        PreviewPour => "preview_pour",
+        /// Authorized persistent `bd mol pour`.
+        Pour => "pour",
+        /// Preview graph children under an existing parent.
+        PreviewAttach => "preview_attach",
+        /// Atomically attach graph children under an existing parent.
+        Attach => "attach",
+        /// Converge an earlier graph pour onto its updated plan.
+        Repour => "repour",
     }
 }
 
-/// Outcome of a stage.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum BeadStageOutcome {
-    /// Stage completed successfully.
-    Succeeded,
-    /// Stage was intentionally not needed for the requested operation.
-    Skipped,
-    /// Stage failed with a stable error code.
-    Failed {
-        /// Stable `BEADS_*` error code.
-        code: String,
-    },
-}
-
-impl BeadStageOutcome {
-    /// Return the outcome variant's stable serde wire name.
-    #[must_use]
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Succeeded => "succeeded",
-            Self::Skipped => "skipped",
-            Self::Failed { .. } => "failed",
-        }
+wire_enum! {
+    (reference)
+    /// Outcome of a stage.
+    #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+    pub enum BeadStageOutcome {
+        /// Stage completed successfully.
+        Succeeded => "succeeded",
+        /// Stage was intentionally not needed for the requested operation.
+        Skipped => "skipped",
+        /// Stage failed with a stable error code.
+        Failed {
+            /// Stable `BEADS_*` error code.
+            code: String
+        } => "failed",
     }
 }
 
@@ -384,34 +389,24 @@ impl BeadStageReceipt {
     }
 }
 
-/// Final operation outcome.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum BeadOutcome {
-    /// All requested stages succeeded.
-    Succeeded,
-    /// A safe precondition refused the operation.
-    Refused {
-        /// Stable `BEADS_*` error code.
-        code: String,
-    },
-    /// A rendering or external-process stage failed.
-    Failed {
-        /// Stable `BEADS_*` error code.
-        code: String,
-    },
-}
-
-impl BeadOutcome {
-    /// Return the outcome variant's stable serde wire name.
-    #[must_use]
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Succeeded => "succeeded",
-            Self::Refused { .. } => "refused",
-            Self::Failed { .. } => "failed",
-        }
+wire_enum! {
+    (reference)
+    /// Final operation outcome.
+    #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+    #[non_exhaustive]
+    pub enum BeadOutcome {
+        /// All requested stages succeeded.
+        Succeeded => "succeeded",
+        /// A safe precondition refused the operation.
+        Refused {
+            /// Stable `BEADS_*` error code.
+            code: String
+        } => "refused",
+        /// A rendering or external-process stage failed.
+        Failed {
+            /// Stable `BEADS_*` error code.
+            code: String
+        } => "failed",
     }
 }
 
@@ -560,25 +555,16 @@ graph_string!(
             .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)))
 );
 
-/// How a formula is poured.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[serde(rename_all = "snake_case")]
-pub enum BeadPourMode {
-    /// Existing registry-based pour.
-    Registry,
-    /// Atomic graph construction.
-    Graph,
-}
-
-impl BeadPourMode {
-    /// Return the mode's stable serde wire name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Registry => "registry",
-            Self::Graph => "graph",
-        }
+wire_enum! {
+    (value)
+    /// How a formula is poured.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    #[non_exhaustive]
+    pub enum BeadPourMode {
+        /// Existing registry-based pour.
+        Registry => "registry",
+        /// Atomic graph construction.
+        Graph => "graph",
     }
 }
 
@@ -593,47 +579,49 @@ pub enum BeadGraphMode {
     Attach,
 }
 
-/// Well-known bd dependency types, excluding hierarchy-owned parent-child.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[serde(rename_all = "kebab-case")]
-pub enum BeadDependencyType {
-    /// The `Blocks` dependency type.
-    Blocks,
-    /// The `ConditionalBlocks` dependency type.
-    ConditionalBlocks,
-    /// The `WaitsFor` dependency type.
-    WaitsFor,
-    /// The `Related` dependency type.
-    Related,
-    /// The `DiscoveredFrom` dependency type.
-    DiscoveredFrom,
-    /// The `RepliesTo` dependency type.
-    RepliesTo,
-    /// The `RelatesTo` dependency type.
-    RelatesTo,
-    /// The `Duplicates` dependency type.
-    Duplicates,
-    /// The `Supersedes` dependency type.
-    Supersedes,
-    /// The `AuthoredBy` dependency type.
-    AuthoredBy,
-    /// The `AssignedTo` dependency type.
-    AssignedTo,
-    /// The `ApprovedBy` dependency type.
-    ApprovedBy,
-    /// The `Attests` dependency type.
-    Attests,
-    /// The `Tracks` dependency type.
-    Tracks,
-    /// The `Until` dependency type.
-    Until,
-    /// The `CausedBy` dependency type.
-    CausedBy,
-    /// The `Validates` dependency type.
-    Validates,
-    /// The `DelegatedFrom` dependency type.
-    DelegatedFrom,
+wire_enum! {
+    (value)
+    /// Well-known bd dependency types, excluding hierarchy-owned parent-child.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    #[non_exhaustive]
+    pub enum BeadDependencyType {
+        /// The `Blocks` dependency type.
+        Blocks => "blocks",
+        /// The `ConditionalBlocks` dependency type.
+        ConditionalBlocks => "conditional-blocks",
+        /// The `WaitsFor` dependency type.
+        WaitsFor => "waits-for",
+        /// The `Related` dependency type.
+        Related => "related",
+        /// The `DiscoveredFrom` dependency type.
+        DiscoveredFrom => "discovered-from",
+        /// The `RepliesTo` dependency type.
+        RepliesTo => "replies-to",
+        /// The `RelatesTo` dependency type.
+        RelatesTo => "relates-to",
+        /// The `Duplicates` dependency type.
+        Duplicates => "duplicates",
+        /// The `Supersedes` dependency type.
+        Supersedes => "supersedes",
+        /// The `AuthoredBy` dependency type.
+        AuthoredBy => "authored-by",
+        /// The `AssignedTo` dependency type.
+        AssignedTo => "assigned-to",
+        /// The `ApprovedBy` dependency type.
+        ApprovedBy => "approved-by",
+        /// The `Attests` dependency type.
+        Attests => "attests",
+        /// The `Tracks` dependency type.
+        Tracks => "tracks",
+        /// The `Until` dependency type.
+        Until => "until",
+        /// The `CausedBy` dependency type.
+        CausedBy => "caused-by",
+        /// The `Validates` dependency type.
+        Validates => "validates",
+        /// The `DelegatedFrom` dependency type.
+        DelegatedFrom => "delegated-from",
+    }
 }
 
 /// A step or existing bead endpoint, encoded as `step:<id>` or `bead:<id>`.
@@ -717,25 +705,6 @@ pub struct BeadGraph {
     /// Detailed changes planned or applied during graph revision.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changes: Vec<crate::revision::GraphChange>,
-}
-
-impl BeadGraph {
-    /// Start an empty graph receipt for a formula revision.
-    #[must_use]
-    pub fn new(mode: BeadGraphMode, formula: FormulaName, revision: Sha256Digest) -> Self {
-        Self {
-            mode,
-            formula,
-            revision,
-            parent: None,
-            ref_: None,
-            plan_path: None,
-            ids: BTreeMap::new(),
-            nodes: Vec::new(),
-            edges: Vec::new(),
-            changes: Vec::new(),
-        }
-    }
 }
 
 /// One planned or applied graph node.
@@ -867,33 +836,6 @@ impl std::fmt::Display for GraphDependencyType {
 impl From<GraphDependencyType> for String {
     fn from(value: GraphDependencyType) -> Self {
         value.to_string()
-    }
-}
-
-impl BeadDependencyType {
-    /// Return the stable bd wire name for this dependency type.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Blocks => "blocks",
-            Self::ConditionalBlocks => "conditional-blocks",
-            Self::WaitsFor => "waits-for",
-            Self::Related => "related",
-            Self::DiscoveredFrom => "discovered-from",
-            Self::RepliesTo => "replies-to",
-            Self::RelatesTo => "relates-to",
-            Self::Duplicates => "duplicates",
-            Self::Supersedes => "supersedes",
-            Self::AuthoredBy => "authored-by",
-            Self::AssignedTo => "assigned-to",
-            Self::ApprovedBy => "approved-by",
-            Self::Attests => "attests",
-            Self::Tracks => "tracks",
-            Self::Until => "until",
-            Self::CausedBy => "caused-by",
-            Self::Validates => "validates",
-            Self::DelegatedFrom => "delegated-from",
-        }
     }
 }
 

@@ -21,6 +21,27 @@ const PIPE_DRAIN_TEST_CHILD_ENV: &str = "SC_COMPOSER_GRAPH_BD_PIPE_DRAIN_CHILD";
 const PIPE_DRAIN_TEST_OUTPUT_BYTES: usize = 256 * 1024;
 const WORKSPACE_CHILD_ENV: &str = "SC_COMPOSER_GRAPH_BD_WORKSPACE_CHILD";
 const FORMULA: &str = "formula = \"release\"\nversion = 1\ntype = \"workflow\"\n[[steps]]\nid = \"build\"\ntitle = \"Build {{literal}}\"\n[[steps]]\nid = \"verify\"\ntitle = \"Verify\"\nneeds = [\"build\"]\n[[steps]]\nid = \"publish\"\ntitle = \"Publish\"\nneeds = [\"verify\"]\n";
+
+fn run_graph_revision(
+    request: &BeadComposeRequest,
+    options: &sc_composer_beads::GraphRevisionOptions,
+) -> Result<BeadComposeReceipt, sc_composer_beads::BeadComposeError> {
+    run_graph_revision_with_runner(request, options, &StdProcessRunner)
+}
+
+fn run_graph_revision_with_runner(
+    request: &BeadComposeRequest,
+    options: &sc_composer_beads::GraphRevisionOptions,
+    runner: &dyn ProcessRunner,
+) -> Result<BeadComposeReceipt, sc_composer_beads::BeadComposeError> {
+    sc_composer_beads::execute_graph_revision_with_options_and_runner(
+        request,
+        options,
+        &BeadExecutionOptions::default(),
+        runner,
+    )
+}
+
 // Go/Dolt interprets a Windows verbatim prefix as a network path. Rust can
 // keep canonical paths internally; only the bd environment needs this spelling.
 fn bd_environment_directory(path: &Path) -> PathBuf {
@@ -173,8 +194,7 @@ impl Workspace {
                 sc_composer_beads::ExistingGraphTarget::PourRoot(req.parent.clone().expect("root")),
                 sc_composer_beads::UncommittedPolicy::Allow,
             );
-            return sc_composer_beads::execute_graph_revision(req, &options)
-                .expect("valid revision");
+            return run_graph_revision(req, &options).expect("valid revision");
         }
         execute_bead_request_with_options(
             req,
@@ -1093,9 +1113,7 @@ fn repour_interrupted_at_a_controlled_boundary_completes_on_rerun() {
             seen: Mutex::new(0),
             fail_at: 2,
         };
-        let error =
-            sc_composer_beads::execute_graph_revision_with_runner(&request, &options, &runner)
-                .unwrap_err();
+        let error = run_graph_revision_with_runner(&request, &options, &runner).unwrap_err();
         assert_eq!(error.code(), "BEADS_GRAPH_APPLY_PARTIAL");
         assert_eq!(w.bead_count(), 5, "the create before the cut was applied");
         assert!(w.leftovers().is_empty());
@@ -1246,14 +1264,14 @@ fn repour_unknown_database_refuses_until_explicit_override() {
             sc_composer_beads::UncommittedPolicy::Refuse,
         );
         let before = w.snapshot();
-        let error = sc_composer_beads::execute_graph_revision(&request, &refuse).unwrap_err();
+        let error = run_graph_revision(&request, &refuse).unwrap_err();
         assert_eq!(error.code(), "BEADS_GRAPH_DIRTY_UNKNOWN", "{error}");
         assert_eq!(w.snapshot(), before);
         let allow = sc_composer_beads::GraphRevisionOptions::new(
             target,
             sc_composer_beads::UncommittedPolicy::Allow,
         );
-        let result = sc_composer_beads::execute_graph_revision(&request, &allow).unwrap();
+        let result = run_graph_revision(&request, &allow).unwrap();
         assert_eq!(result.outcome, BeadOutcome::Succeeded, "{result:#?}");
     });
 }
@@ -1263,7 +1281,6 @@ fn repour_unknown_database_refuses_until_explicit_override() {
 fn repour_flattens_and_reverses_edges_with_external_edges_intact() {
     use sc_composer_beads::{
         ExistingGraphTarget, GraphChange, GraphRevisionOptions, UncommittedPolicy,
-        execute_graph_revision,
     };
     with_workspace(|w| {
         let graph = w
@@ -1286,7 +1303,7 @@ fn repour_flattens_and_reverses_edges_with_external_edges_intact() {
         let mut request = w.repour_request(&root);
         request.operation = BeadOperation::PreviewRepour;
         let before = w.snapshot();
-        let preview = execute_graph_revision(&request, &options)
+        let preview = run_graph_revision(&request, &options)
             .unwrap()
             .graph
             .unwrap();
@@ -1308,7 +1325,7 @@ fn repour_flattens_and_reverses_edges_with_external_edges_intact() {
             2
         );
         request.operation = BeadOperation::Repour;
-        let applied = execute_graph_revision(&request, &options)
+        let applied = run_graph_revision(&request, &options)
             .unwrap()
             .graph
             .unwrap();
@@ -1321,13 +1338,13 @@ fn repour_flattens_and_reverses_edges_with_external_edges_intact() {
         w.set_plan("formula = \"release\"\nversion = 1\ntype = \"workflow\"\n[[steps]]\nid = \"build\"\ntitle = \"Build\"\n[[steps]]\nid = \"verify\"\ntitle = \"Verify\"\n[[steps]]\nid = \"publish\"\ntitle = \"Publish\"\n");
         request.operation = BeadOperation::PreviewRepour;
         let before = w.snapshot();
-        let preview = execute_graph_revision(&request, &options)
+        let preview = run_graph_revision(&request, &options)
             .unwrap()
             .graph
             .unwrap();
         assert_eq!(before, w.snapshot());
         request.operation = BeadOperation::Repour;
-        let applied = execute_graph_revision(&request, &options)
+        let applied = run_graph_revision(&request, &options)
             .unwrap()
             .graph
             .unwrap();
@@ -1344,9 +1361,7 @@ fn repour_flattens_and_reverses_edges_with_external_edges_intact() {
 #[ignore = "separate isolated database-mode qualification only"]
 /// A typed unknown is reported as unsupported, not as a qualified mode.
 fn repour_clean_dirty_database_mode() {
-    use sc_composer_beads::{
-        ExistingGraphTarget, GraphRevisionOptions, UncommittedPolicy, execute_graph_revision,
-    };
+    use sc_composer_beads::{ExistingGraphTarget, GraphRevisionOptions, UncommittedPolicy};
     with_workspace(|w| {
         let graph = w
             .success(&w.request(BeadOperation::Pour, None))
@@ -1362,7 +1377,7 @@ fn repour_clean_dirty_database_mode() {
         let refuse = GraphRevisionOptions::new(target.clone(), UncommittedPolicy::Refuse);
         let mut preview = request.clone();
         preview.operation = BeadOperation::PreviewRepour;
-        let clean = execute_graph_revision(&preview, &refuse);
+        let clean = run_graph_revision(&preview, &refuse);
         if let Err(error) = &clean
             && error.code() == "BEADS_GRAPH_DIRTY_UNKNOWN"
         {
@@ -1382,7 +1397,7 @@ fn repour_clean_dirty_database_mode() {
         );
         let build = graph.ids[&step_id("build")].to_string();
         assert_eq!(
-            execute_graph_revision(&request, &refuse).unwrap().outcome,
+            run_graph_revision(&request, &refuse).unwrap().outcome,
             BeadOutcome::Succeeded
         );
         assert_eq!(
@@ -1412,12 +1427,12 @@ fn repour_clean_dirty_database_mode() {
                 .is_empty(),
             "inspection must preserve dirty state"
         );
-        let error = execute_graph_revision(&request, &refuse).unwrap_err();
+        let error = run_graph_revision(&request, &refuse).unwrap_err();
         assert_eq!(error.code(), "BEADS_GRAPH_DIRTY", "{error}");
         assert_eq!(w.snapshot(), before);
         let allow = GraphRevisionOptions::new(target, UncommittedPolicy::Allow);
         assert_eq!(
-            execute_graph_revision(&request, &allow).unwrap().outcome,
+            run_graph_revision(&request, &allow).unwrap().outcome,
             BeadOutcome::Succeeded
         );
         assert_eq!(

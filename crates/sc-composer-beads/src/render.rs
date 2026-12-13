@@ -17,51 +17,6 @@ const CLOSE_DELIMITER: &str = "}}}";
 
 static TEMPORARY_OUTPUT_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-/// Render one Beads formula template with triple-brace composition delimiters.
-///
-/// Beads' ordinary `{{ runtime_var }}` expressions remain literal because
-/// only `{{{ compose_value }}}` is interpreted by `sc-composer`.
-///
-/// Includes are confined to the template's parent directory. Beads requests use
-/// their working directory as the confinement root instead.
-///
-/// # Errors
-///
-/// Returns [`BeadComposeError::RenderFailed`] when the input cannot be read,
-/// rendered, or written. Final-component symbolic links are rejected before
-/// the rendered data is written.
-pub fn render_formula(
-    template: &Path,
-    rendered_formula: &Path,
-    compose_variables: &Map<String, serde_json::Value>,
-) -> Result<(), BeadComposeError> {
-    let root = template
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    render_formula_in_root(template, rendered_formula, compose_variables, root)
-}
-
-/// Render with includes confined to the request's working directory.
-pub(crate) fn render_formula_in_root(
-    template: &Path,
-    rendered_formula: &Path,
-    compose_variables: &Map<String, serde_json::Value>,
-    working_directory: &Path,
-) -> Result<(), BeadComposeError> {
-    let working_directory =
-        fs::canonicalize(working_directory).map_err(|error| render_error(&error))?;
-    render_formula_with_options(
-        template,
-        rendered_formula,
-        compose_variables,
-        &working_directory,
-        false,
-        false,
-        &[],
-    )
-}
-
 pub(crate) fn render_formula_with_options(
     template: &Path,
     rendered_formula: &Path,
@@ -364,7 +319,7 @@ fn escape_mode(template: &Path, advanced: bool) -> sc_composer::TemplateEscapeMo
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     #[test]
     fn invalid_compose_variable_is_reported_instead_of_dropped() {
@@ -383,7 +338,27 @@ mod tests {
 
     use serde_json::{Map, json};
 
-    use super::{render_formula, render_formula_in_root, render_formula_with_options};
+    use super::render_formula_with_options;
+
+    fn render_formula_for_test(
+        template: &Path,
+        rendered_formula: &Path,
+        compose_variables: &Map<String, serde_json::Value>,
+    ) -> Result<(), crate::BeadComposeError> {
+        let root = template
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        render_formula_with_options(
+            template,
+            rendered_formula,
+            compose_variables,
+            root,
+            false,
+            false,
+            &[],
+        )
+    }
 
     #[test]
     fn advanced_render_resolves_source_once_and_keeps_literal_values() {
@@ -502,7 +477,7 @@ mod tests {
             "---\nrequired_variables:\n  - title\n---\n{ \"title\": \"{{{ title }}}\" }",
         )
         .expect("write template");
-        let error = render_formula(&template, &output, &Map::new())
+        let error = render_formula_for_test(&template, &output, &Map::new())
             .expect_err("missing required input must be refused");
         assert!(
             matches!(error, crate::BeadComposeError::RenderFailed { ref message } if message.contains("title")),
@@ -527,7 +502,7 @@ mod tests {
             let template = root.join(name);
             let output = root.join(name.trim_end_matches(".j2"));
             fs::write(&template, body).expect("write template");
-            let error = render_formula(&template, &output, &Map::new())
+            let error = render_formula_for_test(&template, &output, &Map::new())
                 .expect_err("undefined variable must be refused");
             assert!(
                 matches!(error, crate::BeadComposeError::RenderFailed { ref message } if message.contains("title")),
@@ -535,7 +510,7 @@ mod tests {
             );
             assert!(!output.exists(), "{name}: nothing is written on refusal");
 
-            render_formula(
+            render_formula_for_test(
                 &template,
                 &output,
                 &Map::from_iter([(String::from("title"), json!("set"))]),
@@ -560,7 +535,7 @@ mod tests {
             "formula = \"batch\"\n{% for i in range(1, 4) %}\n[[steps]]\nid = \"item_{{{ i }}}\"\n{% if i > 1 %}needs = [\"item_{{{ i - 1 }}}\"]\n{% endif %}{% endfor %}{% set local = 3 %}n = \"{{{ local }}}\"\n",
         )
         .expect("write template");
-        render_formula(&template, &output, &Map::new()).expect("loop locals are bound");
+        render_formula_for_test(&template, &output, &Map::new()).expect("loop locals are bound");
         let rendered = fs::read_to_string(&output).expect("read output");
         assert!(rendered.contains("id = \"item_3\""), "{rendered}");
         assert!(rendered.contains("needs = [\"item_2\"]"), "{rendered}");
@@ -578,7 +553,8 @@ mod tests {
             "---\ndefaults:\n  title: fallback\n---\ntitle = \"{{{ title }}}\"\nrun = \"{{ bead_var }}\"\n",
         )
         .expect("write template");
-        render_formula(&template, &output, &Map::new()).expect("default satisfies the variable");
+        render_formula_for_test(&template, &output, &Map::new())
+            .expect("default satisfies the variable");
         let rendered = fs::read_to_string(&output).expect("read output");
         assert!(rendered.contains("title = \"fallback\""), "{rendered}");
         assert!(
@@ -598,7 +574,7 @@ mod tests {
             "---\ndefaults:\n  title: fallback\n  owner: team\n---\n{ \"title\": \"{{{ title }}}\", \"owner\": \"{{{ owner }}}\" }",
         )
         .expect("write template");
-        render_formula(
+        render_formula_for_test(
             &template,
             &output,
             &Map::from_iter([(String::from("owner"), json!("ada"))]),
@@ -686,7 +662,7 @@ mod tests {
             r#"{ "title": "{{{ title }}}", "runtime": "{{ bead_var }}" }"#,
         )
         .expect("write template");
-        render_formula(
+        render_formula_for_test(
             &template,
             &output,
             &Map::from_iter([(String::from("title"), json!("café\nnext"))]),
@@ -716,7 +692,7 @@ mod tests {
         )
         .expect("write template");
         let hostile = "has \"quotes\" and \\backslash\nwith a second line";
-        render_formula(
+        render_formula_for_test(
             &template,
             &output,
             &Map::from_iter([(String::from("x"), json!(hostile))]),
@@ -749,7 +725,7 @@ mod tests {
         let unterminated = root.join("unterminated.formula.toml.j2");
         fs::write(&unterminated, "hello {{{ unterminated").expect("write template");
         let out1 = root.join("unterminated.formula.toml");
-        let err1 = render_formula(&unterminated, &out1, &vars)
+        let err1 = render_formula_for_test(&unterminated, &out1, &vars)
             .expect_err("unterminated expression must fail");
 
         let unknown_filter = root.join("unknown_filter.formula.toml.j2");
@@ -759,8 +735,8 @@ mod tests {
         )
         .expect("write template");
         let out2 = root.join("unknown_filter.formula.toml");
-        let err2 =
-            render_formula(&unknown_filter, &out2, &vars).expect_err("unknown filter must fail");
+        let err2 = render_formula_for_test(&unknown_filter, &out2, &vars)
+            .expect_err("unknown filter must fail");
 
         assert_ne!(err1.to_string(), err2.to_string());
         assert_ne!(
@@ -795,11 +771,14 @@ mod tests {
         fs::write(root.join("shared/root.toml.j2"), "root = true\n")
             .expect("root fallback include");
         let output = root.join("out.formula.toml");
-        render_formula_in_root(
+        render_formula_with_options(
             &template,
             &output,
             &Map::from_iter([(String::from("title"), json!("Included"))]),
             &root,
+            false,
+            false,
+            &[],
         )
         .expect("expand and render");
         assert_eq!(
@@ -824,8 +803,16 @@ mod tests {
             ("@<missing.toml.j2>\n", "include file not found"),
         ] {
             fs::write(&template, text).expect("template");
-            let error = render_formula_in_root(&template, &output, &Map::new(), &root)
-                .expect_err("invalid include");
+            let error = render_formula_with_options(
+                &template,
+                &output,
+                &Map::new(),
+                &root,
+                false,
+                false,
+                &[],
+            )
+            .expect_err("invalid include");
             assert!(error.to_string().contains(expected), "{error}");
             assert_eq!(
                 fs::read_to_string(&output).expect("output"),

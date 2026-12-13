@@ -18,6 +18,19 @@ use std::time::Duration;
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+fn run_graph_revision_with_runner(
+    request: &BeadComposeRequest,
+    options: &GraphRevisionOptions,
+    runner: &dyn ProcessRunner,
+) -> Result<BeadComposeReceipt, BeadComposeError> {
+    execute_graph_revision_with_options_and_runner(
+        request,
+        options,
+        &BeadExecutionOptions::default(),
+        runner,
+    )
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Store {
     rows: BTreeMap<String, Value>,
@@ -514,7 +527,7 @@ fn removed_nodes_are_marked_and_obsolete_internal_edges_removed() {
         UncommittedPolicy::Allow,
     );
     w.request.operation = BeadOperation::PreviewRepour;
-    let preview = execute_graph_revision_with_runner(&w.request, &options, &bd)
+    let preview = run_graph_revision_with_runner(&w.request, &options, &bd)
         .unwrap()
         .graph
         .unwrap();
@@ -586,7 +599,7 @@ fn restored_node_clears_removed_label_without_losing_other_labels() {
         UncommittedPolicy::Allow,
     );
     w.request.operation = BeadOperation::PreviewRepour;
-    let preview = execute_graph_revision_with_runner(&w.request, &options, &bd)
+    let preview = run_graph_revision_with_runner(&w.request, &options, &bd)
         .unwrap()
         .graph
         .unwrap();
@@ -1138,7 +1151,7 @@ fn revision_refuses_dirty_and_unknown_and_override_is_explicit() {
     *bd.sql.lock().unwrap() = (0, "[{\"table_name\":\"issues\"}]".into(), String::new());
     let before = bd.snapshot();
     let error =
-        execute_graph_revision_with_runner(&w.request, &options(UncommittedPolicy::Refuse), &bd)
+        run_graph_revision_with_runner(&w.request, &options(UncommittedPolicy::Refuse), &bd)
             .unwrap_err();
     assert_eq!(error.code(), "BEADS_GRAPH_DIRTY");
     assert_eq!(before, bd.snapshot());
@@ -1148,7 +1161,7 @@ fn revision_refuses_dirty_and_unknown_and_override_is_explicit() {
         "unsupported query\nadditional detail".into(),
     );
     let error =
-        execute_graph_revision_with_runner(&w.request, &options(UncommittedPolicy::Refuse), &bd)
+        run_graph_revision_with_runner(&w.request, &options(UncommittedPolicy::Refuse), &bd)
             .unwrap_err();
     assert_eq!(error.code(), "BEADS_GRAPH_DIRTY_UNKNOWN");
     let wire = serde_json::to_value(&error).unwrap();
@@ -1160,7 +1173,7 @@ fn revision_refuses_dirty_and_unknown_and_override_is_explicit() {
     );
     *bd.sql.lock().unwrap() = (0, "unreadable rows".into(), String::new());
     let malformed =
-        execute_graph_revision_with_runner(&w.request, &options(UncommittedPolicy::Refuse), &bd)
+        run_graph_revision_with_runner(&w.request, &options(UncommittedPolicy::Refuse), &bd)
             .unwrap_err();
     let malformed_wire = serde_json::to_value(&malformed).unwrap();
     assert_eq!(malformed_wire["code"], "BEADS_GRAPH_DIRTY_UNKNOWN");
@@ -1169,7 +1182,7 @@ fn revision_refuses_dirty_and_unknown_and_override_is_explicit() {
         "BEADS_GRAPH_READ_FAILED"
     );
     let result =
-        execute_graph_revision_with_runner(&w.request, &options(UncommittedPolicy::Allow), &bd)
+        run_graph_revision_with_runner(&w.request, &options(UncommittedPolicy::Allow), &bd)
             .unwrap();
     assert_eq!(result.outcome, BeadOutcome::Succeeded);
     assert_eq!(before, bd.snapshot());
@@ -1186,7 +1199,7 @@ fn explicit_pour_target_rejects_changed_plan_and_recommends_repour() {
     );
     for operation in [BeadOperation::Pour, BeadOperation::PreviewPour] {
         w.request.operation = operation;
-        let error = execute_graph_revision_with_runner(&w.request, &options, &bd).unwrap_err();
+        let error = run_graph_revision_with_runner(&w.request, &options, &bd).unwrap_err();
         assert_eq!(error.code(), "BEADS_GRAPH_CONFLICT");
         let json = serde_json::to_value(error).unwrap();
         assert_eq!(json["details"]["reason"], "plan_changed");
@@ -1245,7 +1258,7 @@ fn preview_and_apply_reverse_an_edge_and_keep_both_external_directions() {
     w.request.operation = BeadOperation::PreviewRepour;
     bd.fail_nth_mutation(None);
     let before = bd.snapshot();
-    let preview = execute_graph_revision_with_runner(&w.request, &options, &bd)
+    let preview = run_graph_revision_with_runner(&w.request, &options, &bd)
         .unwrap()
         .graph
         .unwrap();
@@ -1261,7 +1274,7 @@ fn preview_and_apply_reverse_an_edge_and_keep_both_external_directions() {
     );
     assert!(preview.changes.iter().any(|change| matches!(change, GraphChange::RemoveInternalEdge { from, to, .. } if from.as_str() == verify && to.as_str() == build)));
     w.request.operation = BeadOperation::Repour;
-    let applied = execute_graph_revision_with_runner(&w.request, &options, &bd)
+    let applied = run_graph_revision_with_runner(&w.request, &options, &bd)
         .unwrap()
         .graph
         .unwrap();
@@ -1297,7 +1310,7 @@ fn flattening_removes_internal_chain_edges_without_deleting_beads() {
         ExistingGraphTarget::PourRoot(BeadId::new(&root).unwrap()),
         UncommittedPolicy::Allow,
     );
-    let preview = execute_graph_revision_with_runner(&workspace.request, &options, &bd)
+    let preview = run_graph_revision_with_runner(&workspace.request, &options, &bd)
         .unwrap()
         .graph
         .unwrap();
@@ -1328,7 +1341,7 @@ fn revision_partial_error_carries_confirmed_and_pending_changes() {
         ExistingGraphTarget::PourRoot(BeadId::new(&root).unwrap()),
         UncommittedPolicy::Refuse,
     );
-    let error = execute_graph_revision_with_runner(&workspace.request, &options, &bd).unwrap_err();
+    let error = run_graph_revision_with_runner(&workspace.request, &options, &bd).unwrap_err();
     let GraphApplyPartial {
         applied,
         pending,
@@ -1409,7 +1422,7 @@ fn attached_pour_target_explains_plan_conflict_before_writes() {
     );
     for operation in [BeadOperation::Pour, BeadOperation::PreviewPour] {
         w.request.operation = operation;
-        let error = execute_graph_revision_with_runner(&w.request, &options, &bd).unwrap_err();
+        let error = run_graph_revision_with_runner(&w.request, &options, &bd).unwrap_err();
         let wire = serde_json::to_value(&error).unwrap();
         assert_eq!(wire["code"], "BEADS_GRAPH_CONFLICT");
         assert_eq!(wire["details"]["reason"], "plan_changed");
@@ -1437,7 +1450,7 @@ fn revision_priority_preview_reports_the_numeric_value_that_is_applied() {
         ExistingGraphTarget::PourRoot(BeadId::new(&root).unwrap()),
         UncommittedPolicy::Allow,
     );
-    let preview = execute_graph_revision_with_runner(&w.request, &options, &bd)
+    let preview = run_graph_revision_with_runner(&w.request, &options, &bd)
         .unwrap()
         .graph
         .unwrap();
@@ -1529,7 +1542,7 @@ fn pre_invocation_create_error_keeps_its_type_but_an_unconfirmed_write_is_partia
         UncommittedPolicy::Allow,
     );
     let before = bd.snapshot();
-    let error = execute_graph_revision_with_runner(
+    let error = run_graph_revision_with_runner(
         &w.request,
         &options,
         &CreateFailure {
@@ -1541,7 +1554,7 @@ fn pre_invocation_create_error_keeps_its_type_but_an_unconfirmed_write_is_partia
     assert!(matches!(error, BeadComposeError::BdUnavailable { .. }));
     assert_eq!(bd.snapshot(), before);
     assert_eq!(bd.mutation_count(), 0);
-    let error = execute_graph_revision_with_runner(
+    let error = run_graph_revision_with_runner(
         &w.request,
         &options,
         &CreateFailure {
@@ -1583,9 +1596,8 @@ fn local_plan_preparation_failure_is_not_an_uncertain_write() {
         UncommittedPolicy::Refuse,
     );
     let before = bd.snapshot();
-    let error =
-        execute_graph_revision_with_runner(&w.request, &options, &BlockPlanAfterPreflight(&bd))
-            .unwrap_err();
+    let error = run_graph_revision_with_runner(&w.request, &options, &BlockPlanAfterPreflight(&bd))
+        .unwrap_err();
     let wire = serde_json::to_value(&error).unwrap();
     assert_eq!(wire["code"], "BEADS_OUTPUT_PATH_INVALID");
     assert_eq!(wire["details"]["field"], "graph_plan");
@@ -1600,7 +1612,7 @@ fn local_plan_preparation_failure_is_not_an_uncertain_write() {
     assert!(!error.to_string().contains("uncertain"));
     // An initially blocked plan also retains the same diagnostic before any bd call.
     bd.calls.lock().unwrap().clear();
-    let error = execute_graph_revision_with_runner(&w.request, &options, &bd).unwrap_err();
+    let error = run_graph_revision_with_runner(&w.request, &options, &bd).unwrap_err();
     let wire = serde_json::to_value(&error).unwrap();
     assert_eq!(wire["details"]["field"], "graph_plan");
     assert!(bd.calls.lock().unwrap().is_empty());
@@ -1637,9 +1649,8 @@ fn readback_failure_reports_completed_writes_as_applied() {
         ExistingGraphTarget::PourRoot(BeadId::new(&root).unwrap()),
         UncommittedPolicy::Refuse,
     );
-    let error =
-        execute_graph_revision_with_runner(&workspace.request, &options, &FailReadback(&bd))
-            .unwrap_err();
+    let error = run_graph_revision_with_runner(&workspace.request, &options, &FailReadback(&bd))
+        .unwrap_err();
     let BeadComposeError::GraphApplyPartial { details } = error else {
         panic!("expected partial failure: {error:?}")
     };
@@ -1680,7 +1691,7 @@ fn spawn_failure_after_write_preserves_progress_and_typed_cause() {
         UncommittedPolicy::Refuse,
     );
     let error =
-        execute_graph_revision_with_runner(&workspace.request, &options, &FailSpawnAfterWrite(&bd))
+        run_graph_revision_with_runner(&workspace.request, &options, &FailSpawnAfterWrite(&bd))
             .unwrap_err();
     let BeadComposeError::GraphApplyPartial { details } = error else {
         panic!("expected partial failure: {error:?}")
