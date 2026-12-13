@@ -15,6 +15,9 @@ pub(crate) fn project(start: &Path, home: Option<&Path>) -> Option<PathBuf> {
 }
 
 pub(crate) fn resolve(value: &str, source: &Source, env: &Environment) -> Result<PathBuf, String> {
+    if value.is_empty() {
+        return Err("empty path".into());
+    }
     let value = Path::new(value);
     let expanded = if let Ok(rest) = value.strip_prefix("~") {
         let home = env.home.as_ref().ok_or("home directory is unavailable")?;

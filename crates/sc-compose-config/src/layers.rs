@@ -42,13 +42,8 @@ fn file(layers: Layers, path: PathBuf, warnings: &Warnings) -> Layers {
     })
 }
 
-pub(crate) fn resolve(
-    start: &std::path::Path,
-    env: &Environment,
-    defaults: Value,
-    warnings: &Warnings,
-) -> Result<sc_config::Resolved, ConfigError> {
-    let mut layers = Layers::new().push(ValueSource::new(Source::default("sc-compose"), defaults));
+fn files(start: &std::path::Path, env: &Environment, warnings: &Warnings) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
     if let Some(home) = &env.home {
         let sc = home.join(".sc");
         let dropins = sc.join("sc-compose.d");
@@ -67,21 +62,32 @@ pub(crate) fn resolve(
                     }
                 }
                 files.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
-                for path in files {
-                    layers = file(layers, path, warnings);
-                }
+                paths.extend(files);
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => warnings
                 .borrow_mut()
                 .push(format!("{}: {error}", dropins.display())),
         }
-        layers = file(layers, sc.join("sc-compose.toml"), warnings);
-        layers = file(layers, sc.join("sc-compose.local.toml"), warnings);
+        paths.push(sc.join("sc-compose.toml"));
+        paths.push(sc.join("sc-compose.local.toml"));
     }
     if let Some(project) = paths::project(start, env.home.as_deref()) {
-        layers = file(layers, project.join(".sc/sc-compose.toml"), warnings);
-        layers = file(layers, project.join(".sc/sc-compose.local.toml"), warnings);
+        paths.push(project.join(".sc/sc-compose.toml"));
+        paths.push(project.join(".sc/sc-compose.local.toml"));
+    }
+    paths
+}
+
+fn resolve_files(
+    files: &[PathBuf],
+    env: &Environment,
+    defaults: Value,
+    warnings: &Warnings,
+) -> Result<sc_config::Resolved, ConfigError> {
+    let mut layers = Layers::new().push(ValueSource::new(Source::default("sc-compose"), defaults));
+    for path in files {
+        layers = file(layers, path.clone(), warnings);
     }
     let variables = env
         .vars
@@ -95,4 +101,38 @@ pub(crate) fn resolve(
         warnings: Rc::clone(warnings),
     });
     layers.resolve()
+}
+
+pub(crate) fn resolve(
+    start: &std::path::Path,
+    env: &Environment,
+    defaults: Value,
+    warnings: &Warnings,
+) -> Result<sc_config::Resolved, ConfigError> {
+    let mut accepted = Vec::new();
+    for path in files(start, env, warnings) {
+        accepted.push(path);
+        loop {
+            let resolved = resolve_files(&accepted, env, defaults.clone(), &Warnings::default())?;
+            let invalid = resolved
+                .rows()
+                .into_iter()
+                .find(|row| row.path == ["allowed_roots"] && !row.value.is_object());
+            let Some(row) = invalid else { break };
+            warnings.borrow_mut().push(format!(
+                "{}: allowed_roots must be a table; layer skipped",
+                row.source
+            ));
+            let count = accepted.len();
+            accepted.retain(|path| Source::file(path) != row.source);
+            // Every retry removes a source; every prefix is checked before adding another.
+            if accepted.len() == count {
+                return Err(ConfigError::SourceFailed {
+                    origin: row.source,
+                    message: "cannot skip invalid allowed_roots source".into(),
+                });
+            }
+        }
+    }
+    resolve_files(&accepted, env, defaults, warnings)
 }

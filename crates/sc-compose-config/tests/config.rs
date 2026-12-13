@@ -567,3 +567,102 @@ fn missing_builtin_roots_are_silent_but_configured_roots_warn() {
                 || warning.contains("sc-compose-templates"))
     );
 }
+
+#[test]
+fn fuzz_bp_1213_001_empty_dropin_root_does_not_grant_home() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project/.sc", "bin"]);
+    write(root, "home/secret.md", "HOMESECRET\n");
+    write(
+        root,
+        "home/.sc/sc-compose.d/a.toml",
+        "[allowed_roots]\nx = ''\n",
+    );
+
+    let settings = load(&root.join("project"), &env(root));
+
+    assert!(settings.roots.roots.is_empty(), "{:?}", settings.roots);
+    assert!(settings.roots.skipped.iter().any(|entry| entry.name == "x"
+        && entry.source.contains("a.toml")
+        && entry.reason.contains("empty")));
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("allowed_roots.x")
+                && warning.contains("a.toml")
+                && warning.contains("empty"))
+    );
+}
+
+#[test]
+fn fuzz_bp_1213_002_scalar_root_map_keeps_earlier_named_roots() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project/.sc", "out", "bin"]);
+    write(
+        root,
+        "home/.sc/sc-compose.d/a.toml",
+        "[allowed_roots]\nout = '../out'\n",
+    );
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "allowed_roots = 'x'\nbd_executable = 'custom-bd'\n",
+    );
+
+    let settings = load(&root.join("project"), &env(root));
+
+    assert_eq!(settings.roots.roots.len(), 1, "{:?}", settings.roots);
+    let retained = get(&settings.roots, "out");
+    assert_eq!(retained.path, root.join("out").canonicalize().unwrap());
+    assert!(retained.source.contains("a.toml"));
+    assert_eq!(settings.bd_executable, None);
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("allowed_roots")
+                && warning.contains("project")
+                && warning.contains("sc-compose.toml"))
+    );
+}
+
+#[test]
+fn scalar_root_map_between_valid_layers_does_not_erase_lower_roots() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project/.sc", "one", "two", "bin"]);
+    write(
+        root,
+        "home/.sc/sc-compose.d/a.toml",
+        "[allowed_roots]\none = '../one'\n",
+    );
+    write(root, "home/.sc/sc-compose.toml", "allowed_roots = 'x'\n");
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "[allowed_roots]\ntwo = '../two'\n",
+    );
+
+    let settings = load(&root.join("project"), &env(root));
+
+    assert_eq!(settings.roots.roots.len(), 2, "{:?}", settings.roots);
+    assert_eq!(
+        get(&settings.roots, "one").path,
+        root.join("one").canonicalize().unwrap()
+    );
+    assert_eq!(
+        get(&settings.roots, "two").path,
+        root.join("two").canonicalize().unwrap()
+    );
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("allowed_roots")
+                && warning.contains("home")
+                && warning.contains("sc-compose.toml"))
+    );
+}
