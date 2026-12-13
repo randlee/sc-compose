@@ -75,11 +75,18 @@ publish = true
 publish_order = 3
 wait_after_publish_seconds = 30
 [[crates]]
+artifact = "sc-compose-config"
+package = "sc-compose-config"
+cargo_toml = "crates/sc-compose-config/Cargo.toml"
+publish = true
+publish_order = 4
+wait_after_publish_seconds = 30
+[[crates]]
 artifact = "sc-compose"
 package = "sc-compose"
 cargo_toml = "crates/sc-compose/Cargo.toml"
 publish = true
-publish_order = 4
+publish_order = 5
 wait_after_publish_seconds = 0
 
 [[release_binaries]]

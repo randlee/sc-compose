@@ -1,14 +1,16 @@
 # Release Checklist
 
-Use this checklist before every crates.io release of `sc-sha`, `sc-composer`, and `sc-compose`.
+Use this checklist before every crates.io release of `sc-sha`, `sc-composer`, `sc-composer-beads`, `sc-compose-config`, and `sc-compose`.
 
 ## Pre-Release: Version Alignment
 
 - [ ] Workspace `Cargo.toml` `[workspace.package] version` reflects the target release version
 - [ ] `crates/sc-sha/Cargo.toml` inherits or matches workspace version
 - [ ] `crates/sc-composer/Cargo.toml` inherits or matches workspace version
+- [ ] `crates/sc-composer-beads/Cargo.toml` inherits or matches workspace version
+- [ ] `crates/sc-compose-config/Cargo.toml` inherits or matches workspace version
 - [ ] `crates/sc-compose/Cargo.toml` inherits or matches workspace version
-- [ ] `release/publish-artifacts.toml` lists `sc-sha`, `sc-composer`, and `sc-compose`
+- [ ] `release/publish-artifacts.toml` lists `sc-sha`, `sc-composer`, `sc-composer-beads`, `sc-compose-config`, and `sc-compose`
       with correct `cargo_toml` paths and dependency-aware publish order
 - [ ] `bindings/python/pyproject.toml` and `bindings/sc-sha-python/pyproject.toml`
       match the workspace version, and their explicit Cargo path-dependency pins do too
@@ -43,11 +45,13 @@ Use this checklist before every crates.io release of `sc-sha`, `sc-composer`, an
   - run `cargo owner --list sc-sha` and confirm expected owners
 - [ ] Verify crate owners for `sc-composer` on crates.io:
   - run `cargo owner --list sc-composer` and confirm expected owners
+- [ ] Verify crate owners for `sc-composer-beads` and `sc-compose-config` on crates.io:
+  - run `cargo owner --list` for each and confirm expected owners
 - [ ] Verify crate owners for `sc-compose` on crates.io:
   - run `cargo owner --list sc-compose` and confirm expected owners
 - [ ] Confirm that the publish token (CARGO_REGISTRY_TOKEN) is configured in GitHub
       Actions secrets for the `release` environment
-- [ ] Confirm the token has permission to publish `sc-sha`, `sc-composer`, and `sc-compose`
+- [ ] Confirm the token has permission to publish `sc-sha`, `sc-composer`, `sc-composer-beads`, `sc-compose-config`, and `sc-compose`
 - [ ] Verify PyPI ownership for `sc-sha` and `sc-compose` before publishing their wheels
 - [ ] Confirm `HOMEBREW_TAP_TOKEN` is configured in repo secrets before running the
       release workflow
@@ -68,7 +72,13 @@ on crates.io, or the dependency graph will be broken.
 2. **`sc-composer`** — publish second (`publish_order = 2`)
    - `cargo publish -p sc-composer`
    - Wait at least 30 seconds for crates.io index propagation (`wait_after_publish_seconds = 30`)
-3. **`sc-compose`** — publish third (`publish_order = 3`)
+3. **`sc-composer-beads`** — publish third (`publish_order = 3`)
+   - `cargo publish -p sc-composer-beads`
+   - Wait at least 30 seconds for crates.io index propagation.
+4. **`sc-compose-config`** — publish fourth (`publish_order = 4`)
+   - `cargo publish -p sc-compose-config`
+   - Wait at least 30 seconds for crates.io index propagation.
+5. **`sc-compose`** — publish fifth (`publish_order = 5`)
    - `cargo publish -p sc-compose`
 
 The `.github/workflows/release.yml` workflow enforces this order automatically
@@ -101,6 +111,7 @@ failure.
 
 - [ ] Verify `sc-sha` is visible on crates.io at the expected version
 - [ ] Verify `sc-composer` is visible on crates.io at the expected version
+- [ ] Verify `sc-composer-beads` and `sc-compose-config` are visible on crates.io at the expected version
 - [ ] Verify `sc-compose` is visible on crates.io at the expected version
 - [ ] Run `cargo add sc-composer@<version>` in a scratch workspace to confirm the crate resolves
 - [ ] Run `cargo install sc-compose@<version>` to confirm the binary installs cleanly

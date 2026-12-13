@@ -23,7 +23,8 @@
     {"artifact": "sc-sha", "package": "sc-sha", "cargo_toml": "crates/sc-sha/Cargo.toml", "required": true, "publish": true, "publish_order": 1, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false},
     {"artifact": "sc-composer", "package": "sc-composer", "cargo_toml": "crates/sc-composer/Cargo.toml", "required": true, "publish": true, "publish_order": 2, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false},
     {"artifact": "sc-composer-beads", "package": "sc-composer-beads", "cargo_toml": "crates/sc-composer-beads/Cargo.toml", "required": true, "publish": true, "publish_order": 3, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false},
-    {"artifact": "sc-compose", "package": "sc-compose", "cargo_toml": "crates/sc-compose/Cargo.toml", "required": true, "publish": true, "publish_order": 4, "preflight_check": "locked", "wait_after_publish_seconds": 0, "verify_install": true}
+    {"artifact": "sc-compose-config", "package": "sc-compose-config", "cargo_toml": "crates/sc-compose-config/Cargo.toml", "required": true, "publish": true, "publish_order": 4, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false},
+    {"artifact": "sc-compose", "package": "sc-compose", "cargo_toml": "crates/sc-compose/Cargo.toml", "required": true, "publish": true, "publish_order": 5, "preflight_check": "locked", "wait_after_publish_seconds": 0, "verify_install": true}
   ],
   "release_binaries": [
     {"name": "sc-compose", "bundled_paths": [{"source": "examples", "destination": "share/sc-compose/examples", "homebrew_destination_components": ["pkgshare", "examples"], "stage_smoke_args": ["examples", "list"], "stage_smoke_line": "hello"}]}
