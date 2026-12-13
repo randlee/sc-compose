@@ -501,14 +501,11 @@ impl PyBeadComposeReceipt {
 }
 
 fn stage_outcome(inner: &BeadStageOutcome) -> PyBeadStageOutcome {
-    match inner {
-        BeadStageOutcome::Succeeded | BeadStageOutcome::Skipped => PyBeadStageOutcome {
-            kind: inner.as_str().to_owned(),
-            code: None,
-        },
-        BeadStageOutcome::Failed { code } => PyBeadStageOutcome {
-            kind: inner.as_str().to_owned(),
-            code: Some(code.clone()),
+    PyBeadStageOutcome {
+        kind: inner.as_str().to_owned(),
+        code: match inner {
+            BeadStageOutcome::Failed { code } => Some(code.clone()),
+            _ => None,
         },
     }
 }
@@ -526,13 +523,12 @@ fn stage_receipt(inner: &BeadStageReceipt) -> PyBeadStageReceipt {
 }
 
 fn outcome(inner: &BeadOutcome) -> PyBeadOutcome {
-    let code = match inner {
-        BeadOutcome::Refused { code } | BeadOutcome::Failed { code } => Some(code.clone()),
-        _ => None,
-    };
     PyBeadOutcome {
         kind: inner.as_str().to_owned(),
-        code,
+        code: match inner {
+            BeadOutcome::Refused { code } | BeadOutcome::Failed { code } => Some(code.clone()),
+            _ => None,
+        },
     }
 }
 
