@@ -1663,3 +1663,73 @@ fn all_structural_formats_share_the_exact_input_byte_boundary() {
         );
     }
 }
+
+#[test]
+fn report_adapters_keep_repeated_occurrence_order_sources_and_diagnostics() {
+    use sc_composer::DiagnosticCode;
+    for (format, template, rendered, code) in [
+        (
+            ExtractFormat::Json,
+            r#"{"a":"{{ name }}","b":"{{ name }}"}"#,
+            r#"{"a":"Ada","b":"Grace"}"#,
+            DiagnosticCode::ErrExtractJsonAmbiguous,
+        ),
+        (
+            ExtractFormat::Yaml,
+            "a: '{{ name }}'\nb: '{{ name }}'",
+            "a: Ada\nb: Grace",
+            DiagnosticCode::ErrExtractYamlAmbiguous,
+        ),
+        (
+            ExtractFormat::Toml,
+            "a = '{{ name }}'\nb = '{{ name }}'",
+            "a = 'Ada'\nb = 'Grace'",
+            DiagnosticCode::ErrExtractTomlAmbiguous,
+        ),
+        (
+            ExtractFormat::Xml,
+            "<root><a>{{ name }}</a><b>{{ name }}</b></root>",
+            "<root><a>Ada</a><b>Grace</b></root>",
+            DiagnosticCode::ErrExtractAmbiguous,
+        ),
+        (
+            ExtractFormat::Raw,
+            "a={{ name }};b={{ name }};",
+            "a=Ada;b=Grace;",
+            DiagnosticCode::ErrExtractAmbiguous,
+        ),
+    ] {
+        let report = extract(&ExtractRequest::new(template, rendered, format, &[], &[])).unwrap();
+        assert!(report.values.is_empty(), "{format:?}");
+        assert_eq!(report.confidence.to_bits(), 0.5_f64.to_bits(), "{format:?}");
+        assert_eq!(
+            report
+                .occurrences
+                .iter()
+                .map(|o| o.rendered_text.as_deref())
+                .collect::<Vec<_>>(),
+            [Some("Ada"), Some("Grace")],
+            "{format:?}"
+        );
+        assert!(
+            report.diagnostics.iter().any(|d| d.code == code
+                && d.kind == ExtractionDiagnosticKind::Ambiguous
+                && d.occurrence == Some(sc_composer::extract::OccurrenceIndex(1))),
+            "{format:?}: {:?}",
+            report.diagnostics
+        );
+        for occurrence in &report.occurrences {
+            assert!(
+                matches!(
+                    (format, &occurrence.source),
+                    (ExtractFormat::Json, ExtractionSource::Json(_))
+                        | (ExtractFormat::Yaml, ExtractionSource::Yaml(_))
+                        | (ExtractFormat::Toml, ExtractionSource::Toml(_))
+                        | (ExtractFormat::Xml, ExtractionSource::Xml(_))
+                        | (ExtractFormat::Raw, ExtractionSource::Raw(_))
+                ),
+                "{format:?}"
+            );
+        }
+    }
+}

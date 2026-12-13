@@ -375,16 +375,23 @@ pub fn extract(
 ) -> Result<ExtractionReport<ExtractionPathSegment, ExtractionSource>, ExtractError> {
     request.validate()?;
     match request.format {
-        ExtractFormat::Xml => xml::extract_xml(request).map(map_xml_report),
-        ExtractFormat::Json => json::extract_json(request).map(map_json_report),
-        ExtractFormat::Yaml => yaml::extract_yaml(request).map(map_yaml_report),
-        ExtractFormat::Toml => toml::extract_toml(request).map(map_toml_report),
-        ExtractFormat::Raw => raw::extract_raw(request).map(map_raw_report),
+        ExtractFormat::Xml => xml::extract_xml(request)
+            .map(|report| map_report(report, ExtractionPathSegment::Xml, ExtractionSource::Xml)),
+        ExtractFormat::Json => json::extract_json(request)
+            .map(|report| map_report(report, ExtractionPathSegment::Json, ExtractionSource::Json)),
+        ExtractFormat::Yaml => yaml::extract_yaml(request)
+            .map(|report| map_report(report, ExtractionPathSegment::Yaml, ExtractionSource::Yaml)),
+        ExtractFormat::Toml => toml::extract_toml(request)
+            .map(|report| map_report(report, ExtractionPathSegment::Toml, ExtractionSource::Toml)),
+        ExtractFormat::Raw => raw::extract_raw(request)
+            .map(|report| map_report(report, ExtractionPathSegment::Raw, ExtractionSource::Raw)),
     }
 }
 
-fn map_raw_report(
-    report: RawExtractionReport,
+fn map_report<P, S>(
+    report: ExtractionReport<P, S>,
+    map_path: impl Fn(P) -> ExtractionPathSegment,
+    map_source: impl Fn(S) -> ExtractionSource,
 ) -> ExtractionReport<ExtractionPathSegment, ExtractionSource> {
     ExtractionReport {
         values: report.values,
@@ -393,108 +400,8 @@ fn map_raw_report(
             .into_iter()
             .map(|occurrence| ExtractionOccurrence {
                 variable: occurrence.variable,
-                path: occurrence
-                    .path
-                    .into_iter()
-                    .map(ExtractionPathSegment::Raw)
-                    .collect(),
-                source: ExtractionSource::Raw(occurrence.source),
-                rendered_text: occurrence.rendered_text,
-            })
-            .collect(),
-        confidence: report.confidence,
-        diagnostics: report.diagnostics,
-    }
-}
-
-fn map_xml_report(
-    report: XmlExtractionReport,
-) -> ExtractionReport<ExtractionPathSegment, ExtractionSource> {
-    ExtractionReport {
-        values: report.values,
-        occurrences: report
-            .occurrences
-            .into_iter()
-            .map(|occurrence| ExtractionOccurrence {
-                variable: occurrence.variable,
-                path: occurrence
-                    .path
-                    .into_iter()
-                    .map(ExtractionPathSegment::Xml)
-                    .collect(),
-                source: ExtractionSource::Xml(occurrence.source),
-                rendered_text: occurrence.rendered_text,
-            })
-            .collect(),
-        confidence: report.confidence,
-        diagnostics: report.diagnostics,
-    }
-}
-
-fn map_json_report(
-    report: JsonExtractionReport,
-) -> ExtractionReport<ExtractionPathSegment, ExtractionSource> {
-    ExtractionReport {
-        values: report.values,
-        occurrences: report
-            .occurrences
-            .into_iter()
-            .map(|occurrence| ExtractionOccurrence {
-                variable: occurrence.variable,
-                path: occurrence
-                    .path
-                    .into_iter()
-                    .map(ExtractionPathSegment::Json)
-                    .collect(),
-                source: ExtractionSource::Json(occurrence.source),
-                rendered_text: occurrence.rendered_text,
-            })
-            .collect(),
-        confidence: report.confidence,
-        diagnostics: report.diagnostics,
-    }
-}
-
-fn map_yaml_report(
-    report: YamlExtractionReport,
-) -> ExtractionReport<ExtractionPathSegment, ExtractionSource> {
-    ExtractionReport {
-        values: report.values,
-        occurrences: report
-            .occurrences
-            .into_iter()
-            .map(|occurrence| ExtractionOccurrence {
-                variable: occurrence.variable,
-                path: occurrence
-                    .path
-                    .into_iter()
-                    .map(ExtractionPathSegment::Yaml)
-                    .collect(),
-                source: ExtractionSource::Yaml(occurrence.source),
-                rendered_text: occurrence.rendered_text,
-            })
-            .collect(),
-        confidence: report.confidence,
-        diagnostics: report.diagnostics,
-    }
-}
-
-fn map_toml_report(
-    report: TomlExtractionReport,
-) -> ExtractionReport<ExtractionPathSegment, ExtractionSource> {
-    ExtractionReport {
-        values: report.values,
-        occurrences: report
-            .occurrences
-            .into_iter()
-            .map(|occurrence| ExtractionOccurrence {
-                variable: occurrence.variable,
-                path: occurrence
-                    .path
-                    .into_iter()
-                    .map(ExtractionPathSegment::Toml)
-                    .collect(),
-                source: ExtractionSource::Toml(occurrence.source),
+                path: occurrence.path.into_iter().map(&map_path).collect(),
+                source: map_source(occurrence.source),
                 rendered_text: occurrence.rendered_text,
             })
             .collect(),
