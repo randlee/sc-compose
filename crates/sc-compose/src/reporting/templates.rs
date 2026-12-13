@@ -171,32 +171,28 @@ fn lookup_family_selector(
 }
 
 fn resolve_shared_family(family: &str) -> Result<ResolvedTemplate, TemplateError> {
-    if EVIDENCE_FAMILY_NAMES.contains(&family) || PUBLIC_INTERFACE_FAMILY_NAMES.contains(&family) {
-        return Ok(ResolvedTemplate {
-            template_name: BASE_REPORT_TEMPLATE_NAME.to_owned(),
-            template_text: BASE_REPORT_TEMPLATE_TEXT.to_owned(),
-            supporting_templates: supporting_templates(),
-            output_extension: "html".to_owned(),
-            uses_report_context: true,
+    let (name, text) = if EVIDENCE_FAMILY_NAMES.contains(&family)
+        || PUBLIC_INTERFACE_FAMILY_NAMES.contains(&family)
+    {
+        (BASE_REPORT_TEMPLATE_NAME, BASE_REPORT_TEMPLATE_TEXT)
+    } else if DIAGRAM_FAMILY_NAMES.contains(&family) {
+        (DIAGRAM_REPORT_TEMPLATE_NAME, DIAGRAM_REPORT_TEMPLATE_TEXT)
+    } else {
+        let mut supported = Vec::new();
+        supported.extend_from_slice(EVIDENCE_FAMILY_NAMES);
+        supported.extend_from_slice(PUBLIC_INTERFACE_FAMILY_NAMES);
+        supported.extend_from_slice(DIAGRAM_FAMILY_NAMES);
+        return Err(TemplateError::UnknownSharedFamily {
+            family: family.to_owned(),
+            supported,
         });
-    }
-    if DIAGRAM_FAMILY_NAMES.contains(&family) {
-        return Ok(ResolvedTemplate {
-            template_name: DIAGRAM_REPORT_TEMPLATE_NAME.to_owned(),
-            template_text: DIAGRAM_REPORT_TEMPLATE_TEXT.to_owned(),
-            supporting_templates: supporting_templates(),
-            output_extension: "html".to_owned(),
-            uses_report_context: true,
-        });
-    }
-
-    let mut supported = Vec::new();
-    supported.extend_from_slice(EVIDENCE_FAMILY_NAMES);
-    supported.extend_from_slice(PUBLIC_INTERFACE_FAMILY_NAMES);
-    supported.extend_from_slice(DIAGRAM_FAMILY_NAMES);
-    Err(TemplateError::UnknownSharedFamily {
-        family: family.to_owned(),
-        supported,
+    };
+    Ok(ResolvedTemplate {
+        template_name: name.to_owned(),
+        template_text: text.to_owned(),
+        supporting_templates: supporting_templates(),
+        output_extension: "html".to_owned(),
+        uses_report_context: true,
     })
 }
 
@@ -281,6 +277,44 @@ mod context_tests {
 
     use super::render_context_map;
     use crate::reporting::report_context::{ReportPanel, ReportTemplateContext};
+
+    #[test]
+    fn shared_family_templates_preserve_exact_assets_and_error_order() {
+        for family in [
+            "lint",
+            "test",
+            "smoke",
+            "public_api",
+            "cli",
+            "icd",
+            "diagram",
+            "state_machine",
+            "sql_query",
+        ] {
+            let diagram = ["diagram", "state_machine", "sql_query"].contains(&family);
+            let resolved = super::resolve_shared_family(family).expect("known family");
+            let (name, text) = if diagram {
+                (
+                    super::DIAGRAM_REPORT_TEMPLATE_NAME,
+                    super::DIAGRAM_REPORT_TEMPLATE_TEXT,
+                )
+            } else {
+                (
+                    super::BASE_REPORT_TEMPLATE_NAME,
+                    super::BASE_REPORT_TEMPLATE_TEXT,
+                )
+            };
+            assert_eq!(resolved.template_name, name);
+            assert_eq!(resolved.template_text.as_bytes(), text.as_bytes());
+            assert_eq!(resolved.supporting_templates, super::supporting_templates());
+            assert_eq!(resolved.output_extension, "html");
+            assert!(resolved.uses_report_context);
+        }
+        let error = super::resolve_shared_family("missing").unwrap_err();
+        assert!(
+            matches!(error, super::TemplateError::UnknownSharedFamily { ref family, ref supported } if family == "missing" && supported == &["lint", "test", "smoke", "public_api", "cli", "icd", "diagram", "state_machine", "sql_query"])
+        );
+    }
 
     #[test]
     fn template_context_preserves_fields_and_primary_body() {
