@@ -37,11 +37,11 @@ Resolves every conflict found in the records scan:
 | Z1.9 | bindings/python, beads-python | Expose Z1.1–Z1.8 in wheels; parity test per R9 row | py +~400 |
 | Z1.10 | all tests | Per `test-pins.md`: drop 148 wording pins (~450 lines), rewrite 91 to codes/`--json` fields (~190), keep 83 (rendered output, record-stated, crash/security guards) | tests −~450 |
 
-Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after its library bead. Net production lines: CLI ~−6,100 (incl. Z1.19 sc-lint removal −935), libraries ~+5,000, wheel ~+615 (Z1.9a–e); duplicates removed: 5.
+Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after its library bead. Net production lines: CLI ~−6,100 (incl. Z1.19 sc-lint removal −735), libraries ~+5,000, wheel ~+615 (Z1.9a–e); duplicates removed: 5.
 
 | Z1.9a–e | python | Wheel parity split per library (composer, beads, packs, reports, config); signatures and PT ids in architecture.md 'CLI feature ownership'; each depends only on its library bead | +155/+30/+145/+220/+65 |
-| Z1.20 | sc-composer, sc-compose, python | `sc-compose lint <template>...` through the library analyzer moved in Z1.3; wheel `sc_compose.lint_templates` (PT-031); `validate --lint` stays (shipped, same library call). After Z1.19 and Z1.3 | CLI +~40, py +~30 |
-| Z1.19 | sc-compose | Remove the sc-lint runner and every sc-lint reference except sc-lint-attributes (Rand 15:07, 15:09); inventory in sc-lint-removal.md; release note in CHANGELOG | CLI −935; tests/fixtures ≈ −5,000 |
+| Z1.20 | sc-compose | `sc-compose lint [template...]` routes to the existing template lint (named → `validate --lint` analyzer; none → existing repo sweep). No new logic, no new wheel function (named-template parity via `validate`, PT-010/031; sweep CLI-only). After Z1.19 and Z1.3 | CLI ±~20 |
+| Z1.19 | sc-compose | Remove the sc-lint runner and every sc-lint reference except sc-lint-attributes (Rand 15:07, 15:09); inventory in sc-lint-removal.md; release note in CHANGELOG | CLI −735; tests/fixtures ≈ −5,000 |
 
 Wave 1 rule (ANC-009, ANC-002): behaviour-preserving moves and removals; contract tests unchanged. Defects found go to Z3.3.
 Order: Z0 records → Z1.10 (pins keyed to develop lines) → Z1.1 → Z1.3 → Z1.7; Z1.8 → Z1.6; Z1.11/Z1.12 after Z1.1–Z1.4; Z1.16 after Z1.1, Z1.2, Z1.3, Z1.5, Z1.6, Z1.7, Z1.8, Z1.19. Z1.3 and Z1.6 after Z1.19 (shared template_lint.rs, mod.rs, dispatch.rs, schema.rs).

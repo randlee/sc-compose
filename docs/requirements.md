@@ -1034,31 +1034,22 @@ Schema rules:
   auto-mode contract error returns exit code `2`; warning-only legacy or
   ambiguous-expression findings preserve exit code `0`.
 
-### FR-8b: Template lint (`sc-compose lint <template>`)
+### FR-8b: Template lint (`sc-compose lint`)
 
-- `sc-compose lint <template>...` lints the named templates through the library
-  analyzer (`sc-composer`, the same code as `validate --lint`; Rand 2026-12-13: "yes i would expect sc-compost lint <template> to lint templates"). It
-  reports findings with effective mode, template path, source location,
-  diagnostic code and migration recommendation; `--json` emits them as fields.
-  Exit status follows FR-7b. The wheel exposes the same call (FR-31,
-  `sc_compose.lint_templates`, PT-031). `validate --lint` stays: it is shipped
-  and calls the same library function, so keeping it costs no code and removing
-  it would be an unrequested public change.
-- The previous `sc-compose lint` command (sc-lint runner with `--target`) is
-  replaced; see below.
-
-
-- RETIRED (superseded by Rand ruling 2026-12-13): the `sc-compose lint`
-  command (sc-lint runner, public since v1.9.0), including its
-  `--target template-contracts` form, is removed. Rand ruling 2026-12-13: "We don't add sc-lint to product." and "I question why we are writing sc-lint rust code at all. We should just use sc-lint as a tool." Template-contract
-  linting is available through `validate --lint` only (same library-owned
-  source scanner; findings carry effective mode, template path, source
-  location, diagnostic code and migration recommendation). Missing roots,
-  unreadable templates, and include failures remain explicit failures, never
-  green passes. The repository-wide `template-contracts` sweep is run, if
-  needed, by the installed `sc-lint` tool through `.sc-lint/` and its target
-  TOMLs, not by an sc-compose command. No repository-wide sweep is an
-  sc-compose feature (architect, from Rand's 2026-12-13 sc-lint rulings).
+- `sc-compose lint` is the entry point to the template lint that already
+  exists (Rand 2026-12-13: "template linting, if it exists, would be 'sc-compose lint'; if it does not exist do not expand scope"). `sc-compose lint <template>...` runs the analyzer
+  behind `validate --lint` on the named templates; `sc-compose lint` with no
+  template runs the existing repository template-contracts sweep under
+  `--root`. No new lint logic is added. Findings carry effective mode,
+  template path, source location, diagnostic code and migration
+  recommendation; `--json` emits them as fields; exit status follows FR-7b.
+  Missing roots, unreadable templates and include failures are failures,
+  never green passes. `validate --lint` stays (shipped; same library call).
+- The sc-lint runner form (`lint --target`, descriptors) is removed (Rand
+  2026-12-13: "We don't add sc-lint to product.").
+- Wheel: named-template lint is reachable through the existing
+  `sc_compose.validate` (PT-010). The repository sweep is CLI-only (FR-31
+  exception), because adding a wheel function would expand scope.
 
 `init --json`
 
@@ -2043,7 +2034,7 @@ remain required where the platform-delivery contract calls for them.
 
 Every CLI command and option is reachable from the `sc_compose` or
 `sc_composer_beads` wheel through the same library call; a wheel may expose
-more. CLI-only: `help`, `reference`, `observability-health`.
+more. CLI-only: `help`, `reference`, `observability-health`, the `lint` repository sweep (FR-8b).
 
 ### Phase HTML-Report Functional Requirements (FR-12 through FR-15)
 

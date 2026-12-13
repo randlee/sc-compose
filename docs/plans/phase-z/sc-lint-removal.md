@@ -9,8 +9,8 @@ Rand 2026-12-13: "We don't add sc-lint to product." "I question why we are writi
 - `.sc/sc-lint/targets/*.toml` (runner-only descriptors, incl. `template-contracts.toml`).
 
 ## Edit out
-- `commands/mod.rs` `mod sc_lint`; `commands/dispatch.rs` import + `Command::Lint` arm; `cli/schema.rs` `Lint` variant and `ScLintArgs`.
-- `commands/template_lint.rs`: `lint_repository_templates` (l.226) and its traversal helpers, and the `SC_COMPOSE_TEMPLATE_CONTRACTS_SCOPE` code (l.376).
+- `commands/mod.rs` `mod sc_lint`; `cli/schema.rs` `ScLintArgs` `--target`; the `Lint` arm is re-pointed by Z1.20.
+- `commands/template_lint.rs`: only the `SC_COMPOSE_TEMPLATE_CONTRACTS_SCOPE` code (l.376). `lint_repository_templates` stays: it is the existing sweep behind `sc-compose lint` (Z1.20).
 - `crates/sc-compose/Cargo.toml`: `external-lint-cli-tests` feature (l.15-17) and 15 `[[test]]` blocks (l.41-115).
 - `tests/support/mod.rs` sc-lint helpers and fake cargo/python/deny writers (~l.189-451); `tests/repo_boundaries.rs` external-sc-lint tests (l.24-127); `tests/json_cli/o4_templates.rs` descriptor copy and lint test (l.219-225).
 - `justfile`: recipes `ensure-lint-runtime`, `template-contracts`, `view`, `check`, `clippy`, `ci` (l.43-62), all of which call `sc-compose lint`.
@@ -28,4 +28,4 @@ Report-catalog id strings `"sc-lint"` in report fixtures/tests (`cli/reports.rs`
 No Rust source or Cargo manifest references sc-lint except `sc-lint-attributes` (report-id fixture strings excluded); `sc-compose lint --target ...` is a usage error (FR-7b) until Z1.20 adds `lint <template>`; `just lint full` and CI pass.
 
 ## Lines
-Production −935 (sc_lint.rs 735 + template_lint sweep ~200); tests/fixtures/descriptors/justfile ≈ −5,000.
+Production −735 (sc_lint.rs; the template sweep stays for `sc-compose lint`); tests/fixtures/descriptors/justfile ≈ −5,000.

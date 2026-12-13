@@ -11,7 +11,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- `sc-compose lint <template>...` now lints templates through the library analyzer, the same as `validate --lint` (FR-8b).
+- `sc-compose lint [template...]` is now the entry point to the existing template lint: named templates as `validate --lint` does, or the repository template-contracts sweep with no template (FR-8b).
 
 ## [1.9.0] - 2026-11-16
 

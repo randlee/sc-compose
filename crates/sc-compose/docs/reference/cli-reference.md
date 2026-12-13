@@ -277,12 +277,12 @@ Usage: sc-compose init [OPTIONS]
 - `--json`
 - `--root <ROOT>` — default: `.`
 
-### `sc-compose lint <TEMPLATE>...`
+### `sc-compose lint [TEMPLATE]...`
 
-Lints templates through the library analyzer (same as `validate --lint`; FR-8b). Rand 2026-12-13: "yes i would expect sc-compost lint <template> to lint templates".
+Lints templates with the existing template lint (FR-8b). With templates: the `validate --lint` analyzer on each. Without: the repository template-contracts sweep under `--root`.
 
 ```text
-Usage: sc-compose lint [--json] <TEMPLATE>...
+Usage: sc-compose lint [--root <ROOT>] [--json] [TEMPLATE]...
 ```
 
 ### Former `sc-compose lint --target` (RETIRED)
