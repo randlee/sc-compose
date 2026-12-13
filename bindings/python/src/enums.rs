@@ -205,6 +205,26 @@ mod tests {
         assert_eq!(enum_string(ProfileKind::Skill), "skill");
         assert_eq!(enum_string(UnknownVariablePolicy::Warn), "warn");
         assert_eq!(enum_string(sc_composer::DiagnosticSeverity::Info), "info");
+        for (kind, spelling) in [
+            (
+                sc_composer::ExtractionDiagnosticKind::Unsupported,
+                "unsupported",
+            ),
+            (
+                sc_composer::ExtractionDiagnosticKind::Ambiguous,
+                "ambiguous",
+            ),
+            (
+                sc_composer::ExtractionDiagnosticKind::NotObserved,
+                "not_observed",
+            ),
+            (
+                sc_composer::ExtractionDiagnosticKind::Malformed,
+                "malformed",
+            ),
+        ] {
+            assert_eq!(enum_string(kind), spelling);
+        }
         assert_eq!(
             enum_string(&sc_composer::VariableSource::TemplateInputDefault),
             "template_input_default"

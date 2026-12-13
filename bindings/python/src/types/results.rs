@@ -3,12 +3,12 @@ use std::collections::BTreeMap;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyType};
 use sc_composer::{
-    ComposeResult, Diagnostic, ExpandedTemplate, ExtractionDiagnostic, ExtractionDiagnosticKind,
-    ExtractionPathSegment, ExtractionReport, ExtractionSource, Frontmatter, FrontmatterInitResult,
-    InitResult, JsonExtractionSource, JsonPathSegment, ParsedTemplate, RawExtractionSource,
-    RawPathSegment, RenderedArtifact, Renderer, ResolveResult, TomlExtractionSource,
-    TomlPathSegment, ValidationReport, VerifyResult, XmlExtractionSource, XmlPathSegment,
-    YamlExtractionSource, YamlPathSegment,
+    ComposeResult, Diagnostic, ExpandedTemplate, ExtractionDiagnostic, ExtractionPathSegment,
+    ExtractionReport, ExtractionSource, Frontmatter, FrontmatterInitResult, InitResult,
+    JsonExtractionSource, JsonPathSegment, ParsedTemplate, RawExtractionSource, RawPathSegment,
+    RenderedArtifact, Renderer, ResolveResult, TomlExtractionSource, TomlPathSegment,
+    ValidationReport, VerifyResult, XmlExtractionSource, XmlPathSegment, YamlExtractionSource,
+    YamlPathSegment,
 };
 
 use crate::convert::{json_to_py, path_strings, py_to_json_value, wrap_all};
@@ -16,15 +16,6 @@ use crate::enums::enum_string;
 use crate::errors::{config_error, render_error_to_pyerr};
 use crate::types::PyVariableName;
 use crate::types::policy::python_bool_repr;
-
-fn extraction_diagnostic_kind_str(kind: ExtractionDiagnosticKind) -> &'static str {
-    match kind {
-        ExtractionDiagnosticKind::Unsupported => "unsupported",
-        ExtractionDiagnosticKind::Ambiguous => "ambiguous",
-        ExtractionDiagnosticKind::NotObserved => "not_observed",
-        ExtractionDiagnosticKind::Malformed => "malformed",
-    }
-}
 
 fn extraction_source_kind_str(source: &ExtractionSource) -> &'static str {
     match source {
@@ -113,8 +104,8 @@ impl PyExtractionDiagnostic {
     }
 
     #[getter]
-    fn kind(&self) -> &'static str {
-        extraction_diagnostic_kind_str(self.inner.kind)
+    fn kind(&self) -> String {
+        enum_string(self.inner.kind)
     }
 
     #[getter]
@@ -131,7 +122,7 @@ impl PyExtractionDiagnostic {
         format!(
             "ExtractionDiagnostic(code={:?}, kind={:?}, message={:?}, occurrence={:?})",
             self.inner.code.as_str(),
-            extraction_diagnostic_kind_str(self.inner.kind),
+            enum_string(self.inner.kind),
             self.inner.message,
             self.inner.occurrence.map(|index| index.0),
         )
