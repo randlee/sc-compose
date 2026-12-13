@@ -116,8 +116,9 @@ Relative file paths are resolved from the directory containing `.sc` (home for
 user files and drop-ins). Environment paths must be absolute or begin with `~`.
 A named root can be disabled by setting it to `false`; for example,
 `SC_COMPOSE__ALLOWED_ROOTS__SHARED=false`. Environment values use JSON syntax.
-Allowed roots permit template reads; output writes remain confined to the
-command's working root. Unusable configured entries produce warnings on stderr
+Allowed roots confine template reads. `render --output` and `render --append`
+write to the explicitly named destination, which may be outside those roots.
+Unusable configured entries produce warnings on stderr
 and are skipped; absent built-in template and example directories are normal.
 
 `SC_COMPOSE_TEMPLATE_DIR`, `SC_COMPOSE_DATA_DIR`, and `SC_LOG_ROOT` override
