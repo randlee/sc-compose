@@ -54,6 +54,56 @@ fn bead_request_loads_project_roots_from_working_directory() {
 }
 
 #[test]
+fn bead_request_reports_reloaded_config_warnings_once() {
+    let fixture = TempFixture::new("bead-config-reload-warnings");
+    let project = fixture.path.join("project");
+    let other = fixture.path.join("other");
+    fs::create_dir_all(&other).unwrap();
+    write_file(
+        &project.join(".sc/sc-compose.toml"),
+        "[allowed_roots]\nproject_missing = '../project-missing'\n",
+    );
+    let template = project.join("sample.formula.toml.j2");
+    write_file(&template, "formula = \"sample\"\n");
+    let request = fixture.path.join("request.json");
+    write_file(
+        &request,
+        &json!({
+            "schema": BEADS_SCHEMA, "operation": "render", "working_directory": project,
+            "template": template, "rendered_formula": project.join("out.formula.toml"),
+            "compose_variables": {}, "bead_variables": {}
+        })
+        .to_string(),
+    );
+    for cwd in [&project, &other] {
+        let output = isolated_sc_compose()
+            .args(["bead", "render", "--request"])
+            .arg(&request)
+            .arg("--json")
+            .current_dir(cwd)
+            .env(
+                "SC_COMPOSE__ALLOWED_ROOTS__COMMON_MISSING",
+                fixture.path.join("common-missing"),
+            )
+            .bounded_output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let _: serde_json::Value = serde_json::from_slice(&output.stdout).expect("JSON output");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            stderr.matches("allowed_roots.project_missing").count(),
+            1,
+            "{stderr}"
+        );
+        assert_eq!(
+            stderr.matches("allowed_roots.common_missing").count(),
+            1,
+            "{stderr}"
+        );
+    }
+}
+
+#[test]
 fn blocked_graph_plan_reports_its_path_before_bd() {
     let fixture = TempFixture::new("bead-graph-plan-diagnostic");
     let root = &fixture.path;

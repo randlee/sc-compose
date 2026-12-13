@@ -43,6 +43,7 @@ pub(crate) fn run_bead(
     let env = crate::config::environment()?;
     let request_settings = (request.working_directory != env.current_dir)
         .then(|| sc_compose_config::load(&request.working_directory, &env));
+    print_reload_warnings(settings, request_settings.as_ref());
     let settings = request_settings.as_ref().unwrap_or(settings);
     request.allowed_roots.extend(settings.roots.paths());
     if request.bd_executable.is_none() {
@@ -93,6 +94,23 @@ pub(crate) fn run_bead(
             print_bead_error_with_roots(&error, operation, json, exit_code, &roots)
         }
         Err(error) => print_bead_error(&error, operation, json),
+    }
+}
+
+fn print_reload_warnings(
+    settings: &sc_compose_config::Settings,
+    request_settings: Option<&sc_compose_config::Settings>,
+) {
+    if let Some(request_settings) = request_settings {
+        let mut reported = settings
+            .warnings
+            .iter()
+            .collect::<std::collections::HashSet<_>>();
+        for warning in &request_settings.warnings {
+            if reported.insert(warning) {
+                eprintln!("warning: {warning}");
+            }
+        }
     }
 }
 
