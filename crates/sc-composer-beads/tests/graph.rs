@@ -967,7 +967,7 @@ fn graph_pour_forbids_runtime_variables_and_registry_pour_forbids_relations() {
         &w.run(&runner),
         "BEADS_GRAPH_RELATION_INVALID",
         BeadStage::PreviewPour,
-        "relations are unavailable for registry pour",
+        "invalid graph relation 0: registry_pour; correct the relation",
     );
     assert_read_only(&runner);
 }

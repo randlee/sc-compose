@@ -3,7 +3,7 @@
 use crate::contract::{
     BeadComposeReceipt, BeadComposeRequest, BeadOperation, BeadOutcome, BeadStage, BeadStageReceipt,
 };
-use crate::error::BeadComposeError;
+use crate::error::{BeadComposeError, GraphRelationInvalidReason};
 use crate::execute::{
     NormalizedRequest, StageFailure, append_variables, failed_last_stage_receipt, receipt,
     run_stage, run_stage_with_output,
@@ -78,7 +78,7 @@ pub(crate) fn execute_pour(
         );
     }
     if !request.relations.is_empty() {
-        return Ok(refuse_registry_relations(request, normalized, stages));
+        return Ok(refuse_relations(request, normalized, stages, diagnostics));
     }
     if let Err(error) = validate_active_registry_path(
         formula_name,
@@ -182,19 +182,25 @@ fn validate_active_registry_path(
     Ok(())
 }
 
-fn refuse_registry_relations(
+fn refuse_relations(
     request: &BeadComposeRequest,
     normalized: NormalizedRequest,
     mut stages: Vec<BeadStageReceipt>,
+    diagnostics: &mut dyn FnMut(&BeadComposeError),
 ) -> BeadComposeReceipt {
-    let code = BeadComposeError::GRAPH_RELATION_INVALID_CODE.to_owned();
+    let error = BeadComposeError::GraphRelationInvalid {
+        index: 0,
+        reason: GraphRelationInvalidReason::RegistryPour,
+    };
+    diagnostics(&error);
+    let code = error.code().to_owned();
     stages.push(crate::BeadStageReceipt::no_process(
         if request.operation == BeadOperation::PreviewPour {
             BeadStage::PreviewPour
         } else {
             BeadStage::Pour
         },
-        "relations are unavailable for registry pour".into(),
+        error.to_string(),
         crate::BeadStageOutcome::Failed { code: code.clone() },
     ));
     let mut result = receipt(

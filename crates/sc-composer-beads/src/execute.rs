@@ -1040,6 +1040,76 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn registry_relations_emit_typed_diagnostic_and_preserve_refusal_receipt() {
+        for operation in [BeadOperation::PreviewPour, BeadOperation::Pour] {
+            let directory = tempfile::tempdir().expect("workspace");
+            let root = fs::canonicalize(directory.path()).unwrap();
+            let mut request = request(&root, operation);
+            request.pour_authorization = Some(crate::PourAuthorization::CreatePersistentBeads);
+            request.rendered_formula = root.join(".beads/formulas/example.formula.toml");
+            fs::create_dir_all(request.rendered_formula.parent().unwrap()).unwrap();
+            fs::write(&request.template, r#"formula = "example""#).unwrap();
+            request.relations = serde_json::from_value(json!([
+                {"from":"step:build","to":"bead:proj-2","type":"related"}
+            ]))
+            .unwrap();
+            let runner =
+                FakeRunner::with_outputs([success("{}"), where_output(&root.join(".beads"))]);
+            let mut diagnostics = Vec::new();
+            let receipt =
+                super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
+                    assert!(matches!(
+                        error,
+                        BeadComposeError::GraphRelationInvalid {
+                            index: 0,
+                            reason: crate::GraphRelationInvalidReason::RegistryPour,
+                        }
+                    ));
+                    diagnostics.push(serde_json::to_value(error).unwrap());
+                })
+                .unwrap();
+            assert_eq!(diagnostics.len(), 1);
+            assert_eq!(diagnostics[0]["code"], "BEADS_GRAPH_RELATION_INVALID");
+            assert_eq!(
+                diagnostics[0]["details"],
+                json!({"index":0,"reason":"registry_pour"})
+            );
+            assert_eq!(
+                receipt.outcome,
+                BeadOutcome::Refused {
+                    code: "BEADS_GRAPH_RELATION_INVALID".into()
+                }
+            );
+            assert_eq!(receipt.pour_mode, Some(crate::BeadPourMode::Registry));
+            let stage = receipt.stages.last().unwrap();
+            assert_eq!(
+                stage.stage,
+                if operation == BeadOperation::PreviewPour {
+                    crate::BeadStage::PreviewPour
+                } else {
+                    crate::BeadStage::Pour
+                }
+            );
+            assert_eq!(
+                stage.outcome,
+                crate::BeadStageOutcome::Failed {
+                    code: "BEADS_GRAPH_RELATION_INVALID".into()
+                }
+            );
+            assert!(stage.argv.is_empty());
+            assert_eq!(stage.exit_status, None);
+            assert_eq!(
+                stage.stderr_excerpt,
+                "invalid graph relation 0: registry_pour; correct the relation"
+            );
+            let calls = runner.calls.lock().unwrap();
+            assert_eq!(calls.len(), 2);
+            assert_eq!(calls[0].args[0], "cook");
+            assert_eq!(calls[1].args, ["where", "--json"]);
+        }
+    }
+
+    #[test]
     fn graph_cook_failure_diagnostic_names_public_source_not_private_snapshot() {
         struct FailingCook;
         impl ProcessRunner for FailingCook {
