@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use toml::Value;
 
-use crate::path_utils::is_normalized_relative_path;
+use crate::path_utils::validate_relative_path;
 
 pub(crate) const REPORT_CATALOG_RELATIVE_PATH: &str = "reports/catalog/reports.toml";
 
@@ -206,14 +206,11 @@ fn normalized_relative_path(
     report_id: &str,
     field: &str,
 ) -> Result<PathBuf, CatalogError> {
-    let path = PathBuf::from(value);
-    if !is_normalized_relative_path(&path) {
-        return Err(CatalogError::Invalid(format!(
+    validate_relative_path(Path::new(value)).map_err(|()| {
+        CatalogError::Invalid(format!(
             "report '{report_id}' field '{field}' must be a normalized relative path"
-        )));
-    }
-
-    Ok(path)
+        ))
+    })
 }
 
 fn resolve_catalog_path(repo_root: &Path, catalog_path: &Path) -> PathBuf {

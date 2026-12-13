@@ -38,12 +38,14 @@ where
     serializer.collect_seq(paths.iter().map(|path| to_forward_slash(path)))
 }
 
-pub(crate) fn is_normalized_relative_path(path: &Path) -> bool {
-    !path.as_os_str().is_empty()
+pub(crate) fn validate_relative_path(path: &Path) -> Result<PathBuf, ()> {
+    (!path.as_os_str().is_empty()
         && !path.is_absolute()
         && path
             .components()
-            .all(|component| matches!(component, std::path::Component::Normal(_)))
+            .all(|component| matches!(component, std::path::Component::Normal(_))))
+    .then(|| path.to_path_buf())
+    .ok_or(())
 }
 
 pub(crate) fn normalize_relative_path(path: &Path) -> Result<PathBuf, String> {
@@ -81,12 +83,12 @@ pub(crate) fn normalize_relative_path(path: &Path) -> Result<PathBuf, String> {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{is_normalized_relative_path, normalize_relative_path, serialize_path};
+    use super::{normalize_relative_path, serialize_path, validate_relative_path};
 
     #[test]
     fn normalized_relative_path_contract_covers_boundary_forms() {
         let normalized = Path::new("reports/latest/smoke/index.html");
-        assert!(is_normalized_relative_path(normalized));
+        assert_eq!(validate_relative_path(normalized), Ok(normalized.into()));
         assert_eq!(normalize_relative_path(normalized), Ok(normalized.into()));
 
         let absolute = std::env::current_dir().expect("current directory");
@@ -102,7 +104,7 @@ mod tests {
                 "path must not contain '.' segments",
             ),
         ] {
-            assert!(!is_normalized_relative_path(&path));
+            assert_eq!(validate_relative_path(&path), Err(()));
             assert_eq!(normalize_relative_path(&path), Err(expected.to_owned()));
         }
     }
@@ -116,8 +118,17 @@ mod tests {
             std::path::MAIN_SEPARATOR,
         ));
 
-        assert!(is_normalized_relative_path(&path));
+        assert_eq!(validate_relative_path(&path), Ok(path.clone()));
         assert_eq!(normalize_relative_path(&path), Ok(path));
+    }
+
+    #[test]
+    fn validation_preserves_original_spelling() {
+        let path = Path::new("reports//latest/index.html");
+        assert_eq!(
+            validate_relative_path(path).unwrap().as_os_str(),
+            path.as_os_str()
+        );
     }
 
     #[test]

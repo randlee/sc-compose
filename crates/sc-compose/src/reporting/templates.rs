@@ -9,7 +9,7 @@ use sc_composer::{
 use serde_json::Value;
 use toml::Value as TomlValue;
 
-use crate::path_utils::is_normalized_relative_path;
+use crate::path_utils::validate_relative_path;
 use crate::reporting::catalog::REPORT_CATALOG_RELATIVE_PATH;
 use crate::reporting::report_context::{ReportTemplateContext, stable_path_key};
 
@@ -202,7 +202,11 @@ fn resolve_repo_template(
     template_path: &Path,
     uses_report_context: bool,
 ) -> Result<ResolvedTemplate, TemplateError> {
-    let normalized = normalized_relative_path(template_path)?;
+    let normalized =
+        validate_relative_path(template_path).map_err(|()| TemplateError::InvalidTemplatePath {
+            path: template_path.to_path_buf(),
+            message: "template path must be a normalized relative path".to_owned(),
+        })?;
     let absolute = root.join(&normalized);
     let template_text =
         std::fs::read_to_string(&absolute).map_err(|source| TemplateError::ReadTemplate {
@@ -225,17 +229,6 @@ fn resolve_repo_template(
         output_extension,
         uses_report_context,
     })
-}
-
-fn normalized_relative_path(path: &Path) -> Result<PathBuf, TemplateError> {
-    if !is_normalized_relative_path(path) {
-        return Err(TemplateError::InvalidTemplatePath {
-            path: path.to_path_buf(),
-            message: "template path must be a normalized relative path".to_owned(),
-        });
-    }
-
-    Ok(path.to_path_buf())
 }
 
 fn output_extension_from_name(file_name: &str) -> Result<String, TemplateError> {
