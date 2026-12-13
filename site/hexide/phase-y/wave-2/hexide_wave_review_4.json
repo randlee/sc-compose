@@ -1,0 +1,186 @@
+{
+  "reviewer": "hexide-bd-reviewer comp-444x",
+  "mode": "aggressive",
+  "scope": [
+    "bindings/python"
+  ],
+  "frozen_head": "5cb6ad13c951024d3935c3a39513d59b68761308",
+  "crates": [
+    {
+      "crate": "bindings/python",
+      "lines": 2677,
+      "limit": 2778
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-nd5r",
+      "severity": "important",
+      "location": "bindings/python/src/convert/values.rs:59",
+      "summary": "Bad input is not returned as an error value. The recursion has no depth or cycle guard, so a list that contains itself overflows the native stack and kills the interpreter. A Python int outside the i64 and u64 ranges fails both extractions and is then accepted as f64, silently losing precision. Any iterable is accepted: bytes become a list of ints, a set becomes an array in unstable order, and an ",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-444x:F2",
+      "severity": "minor",
+      "location": "bindings/python/src/convert/values.rs:46",
+      "summary": "json_to_py and py_to_json_value are hand-written converters. The sibling binding does the same conversions through Python's json module and serde_json (bindings/sc-composer-beads-python/src/lib.rs:254-277), so the workspace has two behaviours for one job.",
+      "net_line_delta": -55
+    },
+    {
+      "id": "comp-pdu6",
+      "severity": "minor",
+      "location": "bindings/python/src/convert/paths.rs:43",
+      "summary": "sc_compose_config::load already returns only canonical, existing directories (paths::directory) and records the unusable ones in skipped. The binding canonicalizes them again and rebuilds the skipped list. The CLI repeats the same step with a silent filter_map (crates/sc-compose/src/config.rs:47-55).",
+      "net_line_delta": -18
+    },
+    {
+      "id": "comp-444x:F4",
+      "severity": "important",
+      "location": "bindings/python/src/errors.rs:128",
+      "summary": "The rule for which refusals list the configured roots is written here and again in the CLI (crates/sc-compose/src/config.rs, decorate).",
+      "net_line_delta": -3
+    },
+    {
+      "id": "comp-444x:F5",
+      "severity": "important",
+      "location": "bindings/python/src/types/policy.rs:138",
+      "summary": "The binding builds a fake ComposeRequest to get a confinement check, which is logic in a driving adapter that the library API does not offer. It uses a default policy, so ConfiningRoot.confine refuses paths that ComposeRequest accepts through configured allowed_roots.",
+      "net_line_delta": -2
+    },
+    {
+      "id": "comp-444x:F6",
+      "severity": "important",
+      "location": "bindings/python/src/functions.rs:34",
+      "summary": "The checked-render contract is assembled in the surface, here and again in render_loaded_template (lines 136-141). The CLI assembles it separately. A Rust caller cannot get the same checked result in one call.",
+      "net_line_delta": 2
+    },
+    {
+      "id": "comp-do6h",
+      "severity": "minor",
+      "location": "bindings/python/src/enums.rs:114",
+      "summary": "Five parse_* and five *_str functions retype spellings that sc-composer's serde derives (rename_all lowercase or snake_case) already define for these enums. json_escape_mode derives its spelling a third way, from the Debug output (types/policy.rs:322).",
+      "net_line_delta": -75
+    },
+    {
+      "id": "comp-444x:F8",
+      "severity": "important",
+      "location": "bindings/python/src/errors.rs:305",
+      "summary": "The same match is repeated as extraction_diagnostic_kind_str (types/results.rs:20) and as diagnostic_kind in crates/sc-compose/src/commands/extract.rs. The source-kind table (results.rs:29) is likewise a copy of format_source in the same CLI file.",
+      "net_line_delta": -10
+    },
+    {
+      "id": "comp-dord",
+      "severity": "minor",
+      "location": "bindings/python/src/types/results.rs:175",
+      "summary": "The __repr__ of ExtractionSource and of ExtractionPathSegment (from line 278) match every variant again and retype the kind strings that kind(), name() and ordinal() already return.",
+      "net_line_delta": -35
+    },
+    {
+      "id": "comp-444x:F10",
+      "severity": "minor",
+      "location": "bindings/python/src/types/results.rs:583",
+      "summary": "The defaults and metadata getters of Frontmatter are copies of those on PassConfig (types/policy.rs:376-398).",
+      "net_line_delta": -22
+    },
+    {
+      "id": "comp-6wc7",
+      "severity": "minor",
+      "location": "bindings/python/src/types/results.rs:477",
+      "summary": "The iter().cloned().map(wrap).collect() block and the path.display().to_string() list mapping are repeated across results.rs, policy.rs and functions.rs.",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-8nam",
+      "severity": "minor",
+      "location": "bindings/python/src/errors.rs:80",
+      "summary": "A six-field struct, a name table, a trait, a macro and five marker types exist only to pick one of six classes from one loaded module.",
+      "net_line_delta": -40
+    },
+    {
+      "id": "comp-yn0u",
+      "severity": "minor",
+      "location": "bindings/python/src/convert/values.rs:7",
+      "summary": "A second name for validated_input_value that adds nothing. validate_input_value in functions.rs repeats the same convert-then-validate steps.",
+      "net_line_delta": -5
+    },
+    {
+      "id": "comp-444x:F14",
+      "severity": "important",
+      "location": "bindings/python/src/types/policy.rs:348",
+      "summary": "The rule that pass 0 means the default pass is in sc-composer (types.rs, deserialize_pass_number) and is retyped in the binding.",
+      "net_line_delta": -1
+    },
+    {
+      "id": "comp-xt8y",
+      "severity": "minor",
+      "location": "bindings/python/src/functions.rs:108",
+      "summary": "The include and exclude filters carry identical closures that differ only by one word.",
+      "net_line_delta": -7
+    },
+    {
+      "id": "comp-444x:F16",
+      "severity": "minor",
+      "location": "bindings/python/src/types/policy.rs:22",
+      "summary": "This reimplements Python's str repr and gets newlines and control characters wrong. Other reprs in the same crate already use {:?}.",
+      "net_line_delta": -6
+    },
+    {
+      "id": "comp-vxhe",
+      "severity": "important",
+      "location": "bindings/python/src/enums.rs:102",
+      "summary": "The Rust registration, __init__.py and _native.pyi list the public surface separately and have drifted. JsonEscapeMode is not exported by sc_compose and is not in the stub. The stub's ComposePolicy lacks the json_escape_mode parameter and property that the class has.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-pwx8",
+      "severity": "important",
+      "location": "bindings/python/README.md:27",
+      "summary": "render_template returns a str, so the published example raises AttributeError.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-bvlf",
+      "severity": "important",
+      "location": "bindings/python/src/functions.rs:22",
+      "summary": "This doc comment describes render_all but sits on compose, so help(sc_compose.compose) is wrong and render_all has no docstring.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-444x:F20",
+      "severity": "important",
+      "location": "bindings/python/src/enums.rs:123",
+      "summary": "Diagnostic ids are retyped as string literals throughout the binding although DiagnosticCode is their registry, so a typo compiles.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-444x:F21",
+      "severity": "important",
+      "location": "bindings/python/src/convert/tests.rs:1",
+      "summary": "The counter does not follow '#[cfg(test)] mod tests;', so about 200 test lines count as production.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-444x:F22",
+      "severity": "minor",
+      "location": "bindings/python/src/types/policy.rs:164",
+      "summary": "The exported class has no constructor and no getters, only a repr of counts, and ComposePolicy always sets ResolverPolicy::default(). No requirement was found for it.",
+      "net_line_delta": -18
+    },
+    {
+      "id": "comp-444x:F23",
+      "severity": "minor",
+      "location": "bindings/python/src/functions.rs:34",
+      "summary": "Every operational failure raises an ScComposeError subclass. The guideline is not approved and this is the shipped public contract.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-444x:F24",
+      "severity": "minor",
+      "location": "bindings/python/src/exceptions.py:12",
+      "summary": "About 45 lines validate argument types and build a signature for exception classes that the adapter itself constructs. The file calls the constructor a public contract and a test asserts it, but no requirement or owner decision was found.",
+      "net_line_delta": -40
+    }
+  ],
+  "net_line_delta": -365
+}
