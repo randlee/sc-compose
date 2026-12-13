@@ -122,7 +122,7 @@ fn raw_error(error: RawTextMatchError) -> ExtractError {
         RawTextMatchError::InvalidTemplate { span, message } => ExtractError::format_error(
             DiagnosticCode::ErrExtractTemplateUnsupported,
             ExtractionDiagnosticKind::Unsupported,
-            with_span(&message, span),
+            raw_text::format_diagnostic_message(&message, span),
             RecoveryHintKind::UnsupportedConstruct {
                 description:
                     "use static text and double-brace scalar placeholders in the known template"
@@ -132,22 +132,15 @@ fn raw_error(error: RawTextMatchError) -> ExtractError {
         RawTextMatchError::StaticMismatch { span, message } => ExtractError::format_error(
             DiagnosticCode::ErrExtractUnsupported,
             ExtractionDiagnosticKind::Unsupported,
-            with_span(&message, span),
+            raw_text::format_diagnostic_message(&message, span),
             RecoveryHintKind::InspectInput {
                 description: "align rendered static text with the known template".to_owned(),
             },
         ),
         RawTextMatchError::AmbiguousDelimiter { span, message } => {
-            ExtractError::ambiguous_delimiter(with_span(&message, span))
+            ExtractError::ambiguous_delimiter(raw_text::format_diagnostic_message(&message, span))
         }
     }
-}
-
-fn with_span(message: &str, span: Option<std::ops::Range<usize>>) -> String {
-    span.map_or_else(
-        || message.to_owned(),
-        |span| format!("{message} (candidate bytes {}..{})", span.start, span.end),
-    )
 }
 
 #[cfg(test)]

@@ -1024,6 +1024,24 @@ fn raw_text_mismatch_diagnostics_preserve_utf8_candidate_byte_spans() {
     .unwrap_err();
     assert!(yaml.to_string().contains("candidate bytes 7..10"));
 
+    let toml = extract(&toml_request(
+        "[profile]\nname = \"prefix-{{ id }}-suffix\"\n",
+        "[profile]\nname = \"prefix-☃\"\n",
+    ))
+    .unwrap_err();
+    assert_eq!(
+        toml.code(),
+        sc_composer::DiagnosticCode::ErrExtractTomlShapeMismatch
+    );
+    assert!(toml.to_string().contains("candidate bytes 7..10"));
+
+    let raw = extract(&raw_request("prefix-{{ id }}-suffix", "prefix-☃")).unwrap_err();
+    assert_eq!(
+        raw.code(),
+        sc_composer::DiagnosticCode::ErrExtractUnsupported
+    );
+    assert!(raw.to_string().contains("candidate bytes 7..10"));
+
     let xml = extract(&request(
         "<root><profile><name>prefix-{{ id }}-suffix</name></profile></root>",
         "<root><profile><name>prefix-☃</name></profile></root>",

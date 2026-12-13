@@ -2,7 +2,6 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::ops::Range;
 
 use crate::diagnostics::DiagnosticCode;
 use crate::error::RecoveryHintKind;
@@ -143,7 +142,7 @@ fn match_toml(
             })
             .map_err(|error| map_raw_text_error(error, path))?;
             if let Some(ambiguity) = matched.ambiguity {
-                return Err(ambiguity_error(with_span(
+                return Err(ambiguity_error(raw_text::format_diagnostic_message(
                     &ambiguity.message,
                     ambiguity.span,
                 )));
@@ -349,33 +348,17 @@ fn map_raw_text_error(
     error: raw_text::RawTextMatchError,
     path: &[TomlPathSegment],
 ) -> ExtractError {
-    match error.scope() {
-        raw_text::RawTextErrorScope::Request => match error {
-            raw_text::RawTextMatchError::InvalidTemplate { span, message }
-            | raw_text::RawTextMatchError::StaticMismatch { span, message }
-            | raw_text::RawTextMatchError::AmbiguousDelimiter { span, message } => {
-                template_error(with_span(&message, span))
-            }
-        },
-        raw_text::RawTextErrorScope::Occurrence => match error {
-            raw_text::RawTextMatchError::InvalidTemplate { span, message } => {
-                template_error(with_span(&message, span))
-            }
-            raw_text::RawTextMatchError::StaticMismatch { span, message } => {
-                shape_error(path, with_span(&message, span))
-            }
-            raw_text::RawTextMatchError::AmbiguousDelimiter { span, message } => {
-                ambiguity_error(with_span(&message, span))
-            }
-        },
+    match error {
+        raw_text::RawTextMatchError::InvalidTemplate { span, message } => {
+            template_error(raw_text::format_diagnostic_message(&message, span))
+        }
+        raw_text::RawTextMatchError::StaticMismatch { span, message } => {
+            shape_error(path, raw_text::format_diagnostic_message(&message, span))
+        }
+        raw_text::RawTextMatchError::AmbiguousDelimiter { span, message } => {
+            ambiguity_error(raw_text::format_diagnostic_message(&message, span))
+        }
     }
-}
-
-fn with_span(message: &str, span: Option<Range<usize>>) -> String {
-    span.map_or_else(
-        || message.to_owned(),
-        |span| format!("{message} (candidate bytes {}..{})", span.start, span.end),
-    )
 }
 
 fn template_error(message: impl Into<String>) -> ExtractError {
