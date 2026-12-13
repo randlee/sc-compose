@@ -1037,7 +1037,7 @@ Command mapping:
 - `render` -> `compose`
 - `resolve` -> `resolve_profile`
 - `validate` -> `validate`
-- `bead` -> `execute_bead_request`
+- `bead` -> `execute_graph_revision_with_options` for graph revisions, otherwise `execute_bead_request_with_options_and_diagnostics`
 - `frontmatter-init` -> `frontmatter_init`
 - `template-init` -> CLI-owned `template_init_file` rewrite path
 - `init` -> `init_workspace`
