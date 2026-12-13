@@ -728,6 +728,7 @@ dependencies = [
  "glob",
  "mimalloc",
  "quick-xml",
+ "sc-compose-config",
  "sc-composer",
  "sc-composer-beads",
  "sc-observability",
@@ -754,6 +755,7 @@ name = "sc-compose-py"
 version = "1.9.0"
 dependencies = [
  "pyo3",
+ "sc-compose-config",
  "sc-composer",
  "serde_json",
  "yaml_serde",
@@ -793,6 +795,7 @@ name = "sc-composer-beads-python"
 version = "1.9.0"
 dependencies = [
  "pyo3",
+ "sc-compose-config",
  "sc-composer-beads",
  "serde_json",
 ]
