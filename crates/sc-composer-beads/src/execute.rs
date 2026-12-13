@@ -356,7 +356,7 @@ fn normalize_request(request: &BeadComposeRequest) -> Result<NormalizedRequest, 
             path: request.working_directory.clone(),
         }
     })?;
-    let allowed_roots = canonical_allowed_roots(&request.allowed_roots);
+    let allowed_roots = canonical_allowed_roots(&working_directory, &request.allowed_roots)?;
     let template_roots = canonical_template_roots(&working_directory, &allowed_roots);
     let template_path = if request.template.is_absolute() {
         request.template.clone()
@@ -430,13 +430,31 @@ fn within_any(path: &Path, roots: &[PathBuf]) -> bool {
     roots.iter().any(|root| path.starts_with(root))
 }
 
-fn canonical_allowed_roots(allowed_roots: &[PathBuf]) -> Vec<PathBuf> {
+fn canonical_allowed_roots(
+    working_directory: &Path,
+    allowed_roots: &[PathBuf],
+) -> Result<Vec<PathBuf>, BeadComposeError> {
     allowed_roots
         .iter()
-        .filter_map(|root| {
-            sc_composer::ConfiningRoot::new(root)
-                .ok()
-                .map(sc_composer::ConfiningRoot::into_inner)
+        .map(|root| {
+            let path = working_directory.join(root);
+            fs::canonicalize(&path)
+                .and_then(|canonical| {
+                    if canonical.is_dir() {
+                        Ok(canonical)
+                    } else {
+                        Err(std::io::Error::new(
+                            std::io::ErrorKind::InvalidInput,
+                            "not a directory",
+                        ))
+                    }
+                })
+                .map_err(|error| BeadComposeError::RequestDeserializationFailed {
+                    message: format!(
+                        "allowed_roots path `{}`: {error}",
+                        public_path_display(&path)
+                    ),
+                })
         })
         .collect()
 }
@@ -1609,6 +1627,46 @@ pub(crate) mod tests {
         );
 
         fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn relative_allowed_roots_use_request_working_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let work = temp.path().join("work");
+        let shared = temp.path().join("shared");
+        fs::create_dir(&work).unwrap();
+        fs::create_dir(&shared).unwrap();
+        let mut request = request(&work, BeadOperation::Render);
+        request.template = PathBuf::from("../shared/example.formula.toml.j2");
+        fs::write(work.join(&request.template), "name = \"example\"").unwrap();
+        for root in [PathBuf::from("../shared"), shared.clone()] {
+            request.allowed_roots = vec![root];
+            let runner = FakeRunner::default();
+            let receipt = run_request(&request, &runner).expect("allowed external template");
+            assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
+            assert!(runner.calls.lock().unwrap().is_empty());
+            assert!(request.rendered_formula.is_file());
+        }
+    }
+
+    #[test]
+    fn invalid_allowed_roots_are_request_errors_before_rendering() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut request = request(temp.path(), BeadOperation::Render);
+        let not_directory = temp.path().join("root-file");
+        fs::write(&not_directory, "file").unwrap();
+        for root in [PathBuf::from("missing-root"), not_directory] {
+            request.allowed_roots = vec![root.clone()];
+            let runner = FakeRunner::default();
+            let error = run_request(&request, &runner).expect_err("bad root must be refused");
+            assert!(
+                matches!(&error, BeadComposeError::RequestDeserializationFailed { message }
+                if message.contains("allowed_roots") && message.contains(&root.to_string_lossy().to_string()))
+            );
+            assert_eq!(error.code(), "BEADS_REQUEST_DESERIALIZATION_FAILED");
+            assert!(runner.calls.lock().unwrap().is_empty());
+            assert!(!request.rendered_formula.exists());
+        }
     }
 
     #[test]
