@@ -44,8 +44,8 @@ This repo is intentionally independent from ATM. Do not introduce
 ## Boundary Rules
 
 1. `sc-composer` must remain a pure library.
-2. `sc-compose` may depend on `sc-composer`, `sc-composer-beads`, `sc-compose-config`, and standalone observability crates only.
-3. `bindings/python` is a Python-facing adapter package that may depend on `sc-composer` and `sc-compose-config` only.
+2. `sc-compose` may depend on `sc-composer`, `sc-composer-beads`, `sc-compose-config`, `sc-compose-packs`, `sc-compose-reports` (the reports edge is pending Rand), and standalone observability crates only.
+3. `bindings/python` is a Python-facing adapter package that may depend on `sc-composer`, `sc-compose-config`, `sc-compose-packs`, and `sc-compose-reports` (the reports edge is pending Rand) only.
 4. `bindings/python` must not depend on `sc-compose`, `sc-observability`, or ATM-specific crates.
 5. `sc-composer` must not depend on `bindings/python`.
 6. Do not read `ATM_HOME`.
@@ -80,7 +80,20 @@ This repo is intentionally independent from ATM. Do not introduce
     depend only on `sc-config` plus approved serde/error dependencies. It must
     not depend on `sc-composer`, `sc-composer-beads`, a foreign-language
     adapter, or ATM code; `sc-composer` and `sc-composer-beads` must not depend
-    on it. See [ADR-0027](./docs/adrs/0027-cli-config-file-allowed-roots.md).
+    on it. It may be depended on by `sc-compose`, `sc-compose-packs`,
+    `bindings/python`, and `bindings/sc-composer-beads-python`. See
+    [ADR-0027](./docs/adrs/0027-cli-config-file-allowed-roots.md).
+15. `sc-compose-packs` (planned; phase Z; pending Rand) is the template/example
+    pack library. It may depend on `sc-composer`, `sc-compose-config`, and
+    approved serde/error dependencies. It must not depend on `sc-compose`,
+    `sc-composer-beads`, a foreign-language adapter, or ATM code. It may be
+    depended on by `sc-compose` and `bindings/python`.
+16. `sc-compose-reports` (planned; phase Z; non-production per owner,
+    2026-12-13) owns reports, the sc-lint runner, and the template-contracts
+    target. It may depend on `sc-composer` and approved serde/error
+    dependencies. It must not depend on `sc-compose`, a foreign-language
+    adapter, or ATM code. Whether `sc-compose` and `bindings/python` may depend
+    on it is pending Rand.
 
 ## Team Communication
 

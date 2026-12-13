@@ -37,6 +37,8 @@ The product layers are:
 - Core library: `sc-composer`
 - Domain library: `sc-composer-beads`
 - Config: `sc-compose-config`
+- Packs: `sc-compose-packs` (template/example packs; pending owner confirmation)
+- Reports: `sc-compose-reports` (non-production; reports, sc-lint runner, template-contracts)
 - Pure computation: `sc-sha`
 - Adapters: `sc-compose` (CLI), `bindings/*`
 
