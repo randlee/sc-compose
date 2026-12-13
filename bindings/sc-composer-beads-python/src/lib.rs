@@ -11,8 +11,8 @@ use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyTuple, PyType};
 use sc_composer_beads::execute_bead_request;
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError as RustBeadComposeError, BeadComposeReceipt,
-    BeadComposeRequest, BeadExecutionOptions, BeadId, BeadOperation, BeadOutcome, BeadRenderBy,
-    BeadStage, BeadStageOutcome, BeadStageReceipt, PourAuthorization,
+    BeadComposeRequest, BeadErrorClass, BeadExecutionOptions, BeadId, BeadOperation, BeadOutcome,
+    BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, PourAuthorization,
     execute_bead_request_with_options, execute_graph_revision_with_options,
     revision_options_for_request,
 };
@@ -112,8 +112,11 @@ fn receipt_deserialization_error(py: Python<'_>, message: impl Into<String>) -> 
     )
 }
 
-fn rust_error_stage(error_kind: &RustBeadComposeError) -> &'static str {
-    error_kind.stage().map_or(REQUEST_STAGE, BeadStage::as_str)
+fn rust_error_stage(error_kind: &RustBeadComposeError) -> Option<&'static str> {
+    error_kind
+        .stage()
+        .map(BeadStage::as_str)
+        .or_else(|| (error_kind.class() == BeadErrorClass::Request).then_some(REQUEST_STAGE))
 }
 
 fn rust_error_to_pyerr(py: Python<'_>, error_kind: &RustBeadComposeError) -> PyErr {
@@ -136,7 +139,7 @@ fn rust_error_to_pyerr_with_roots(
     let error = error_with_details(
         py,
         error_kind.code(),
-        Some(rust_error_stage(error_kind)),
+        rust_error_stage(error_kind),
         &message,
         rust_error_details(error_kind),
     );
@@ -973,6 +976,27 @@ mod tests {
                 plain.getattr("stage").unwrap().extract::<String>().unwrap(),
                 REQUEST_STAGE
             );
+        });
+    }
+
+    #[test]
+    fn execution_error_without_stage_remains_unstaged() {
+        Python::initialize();
+        Python::attach(|py| {
+            let graph_read_error = RustBeadComposeError::GraphReadFailed {
+                command: vec!["show".to_owned(), "--json".to_owned()],
+                status: Some(1),
+                cause: "injected graph read failure".to_owned(),
+            };
+            let value = rust_error_to_pyerr(py, &graph_read_error)
+                .into_value(py)
+                .into_bound(py);
+
+            assert_eq!(
+                value.getattr("code").unwrap().extract::<String>().unwrap(),
+                graph_read_error.code()
+            );
+            assert!(value.getattr("stage").unwrap().is_none());
         });
     }
 
