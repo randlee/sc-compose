@@ -13,7 +13,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 #[path = "../../test-support/bounded_command.rs"]
 mod bounded_command;
-use bounded_command::{run_command, try_run_command};
+#[path = "support/contained_command.rs"]
+mod contained_command;
+use contained_command::{run_command, try_run_command};
+
+#[path = "fixtures/runner_orphan_fixture.rs"]
+mod process_fixture;
 
 #[cfg(unix)]
 #[path = "../../test-support/fake_exec.rs"]
@@ -211,31 +216,51 @@ fn remove_temporary_workspace(root: &Path) -> io::Result<()> {
 }
 
 fn cleanup_once(root: &Path, remove: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<()> {
-    match remove(root) {
-        // A detached Windows file handle can defer cleanup; do not make the
-        // behavior test depend on how soon the OS releases it.
-        Err(error) if error.raw_os_error() == Some(32) => {
-            eprintln!("temporary workspace cleanup deferred: {}", root.display());
-            Ok(())
-        }
-        result => result,
-    }
+    remove(root)
 }
 
 #[test]
-fn cleanup_does_not_depend_on_lock_release_timing() {
-    let mut calls = 0;
-    cleanup_once(Path::new("temporary-workspace"), |_| {
-        calls += 1;
+fn cleanup_propagates_sharing_violations_and_permission_errors() {
+    let error = cleanup_once(Path::new("temporary-workspace"), |_| {
         Err(io::Error::from_raw_os_error(32))
     })
-    .unwrap();
-    assert_eq!(calls, 1);
+    .expect_err("a live handle must fail teardown");
+    assert_eq!(error.raw_os_error(), Some(32));
     let error = cleanup_once(Path::new("temporary-workspace"), |_| {
         Err(io::Error::from(io::ErrorKind::PermissionDenied))
     })
-    .unwrap_err();
+    .expect_err("permission errors must fail teardown");
     assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+}
+
+#[test]
+fn contained_commands_terminate_pipe_holding_descendants_after_leader_exit() {
+    let directory = tempfile::tempdir().expect("isolated process fixture");
+    let state = directory.path().join("descendant-state");
+    let output = run_command(Command::new(std::env::current_exe().unwrap()).args([
+        "--exact",
+        "process_fixture_entry",
+        "--nocapture",
+        "--",
+        "root",
+        "0",
+        state.to_str().unwrap(),
+    ]));
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        fs::read_to_string(&state).unwrap().lines().count(),
+        2,
+        "root waits for the descendant readiness marker before exiting"
+    );
+    remove_temporary_workspace(directory.path())
+        .expect("all process handles released before teardown");
+}
+
+#[test]
+fn process_fixture_entry() {
+    if std::env::args().any(|argument| argument == "--") {
+        process_fixture::run().expect("controlled process fixture");
+    }
 }
 
 // FTQ-001: a fork on another libtest thread can inherit a just-written
