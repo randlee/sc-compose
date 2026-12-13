@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::error::BeadComposeError;
-use crate::paths::public_path_buf;
+use crate::paths::{public_path_buf, public_path_display};
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 static PUBLICATION: Mutex<()> = Mutex::new(());
@@ -28,6 +28,7 @@ fn with_publication<T>(
 
 pub(crate) struct InputSnapshot {
     path: PathBuf,
+    destination: PathBuf,
 }
 
 impl InputSnapshot {
@@ -57,12 +58,15 @@ impl InputSnapshot {
             let mut file = match OpenOptions::new().write(true).create_new(true).open(&path) {
                 Ok(file) => file,
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(error) => return Err(render_error(error)),
+                Err(error) => return Err(render_error("create", destination, error)),
             };
-            let snapshot = Self { path };
+            let snapshot = Self {
+                path,
+                destination: destination.to_path_buf(),
+            };
             let result = file.write_all(contents).and_then(|()| file.sync_all());
             drop(file);
-            result.map_err(render_error)?;
+            result.map_err(|error| render_error("write/sync", destination, error))?;
             return Ok(snapshot);
         }
     }
@@ -72,7 +76,7 @@ impl InputSnapshot {
     }
 
     pub(crate) fn read(&self) -> Result<Vec<u8>, BeadComposeError> {
-        fs::read(&self.path).map_err(render_error)
+        fs::read(&self.path).map_err(|error| render_error("read", &self.destination, error))
     }
 
     /// Publish complete bytes without relinquishing the request-owned bd input.
@@ -107,9 +111,16 @@ impl Drop for InputSnapshot {
     }
 }
 
-fn render_error(error: impl std::fmt::Display) -> BeadComposeError {
+fn render_error(
+    operation: &str,
+    destination: &Path,
+    error: impl std::fmt::Display,
+) -> BeadComposeError {
     BeadComposeError::RenderFailed {
-        message: error.to_string(),
+        message: format!(
+            "cannot {operation} private input for `{}`: {error}",
+            public_path_display(destination)
+        ),
     }
 }
 
@@ -164,7 +175,7 @@ pub(crate) fn replace_output(temporary: &Path, path: &Path) -> Result<(), BeadCo
     // rename replaces the destination atomically without first unlinking it.
     with_publication(|| {
         inspect_output_destination(path)?;
-        fs::rename(temporary, path).map_err(render_error)
+        fs::rename(temporary, path).map_err(|error| render_error("publish", path, error))
     })
 }
 
@@ -200,5 +211,58 @@ mod tests {
         assert!(!second_path.exists());
         assert!(blocked.is_dir());
         assert_eq!(fs::read(&destination).unwrap(), b"second");
+    }
+
+    #[test]
+    fn snapshot_io_errors_identify_public_destination_and_operation() {
+        for operation in ["read", "publish"] {
+            let directory = tempfile::tempdir().expect("isolated directory");
+            let destination = directory.path().join("result.formula.toml");
+            let snapshot = InputSnapshot::write(&destination, b"input").unwrap();
+            fs::remove_file(snapshot.path()).unwrap();
+            let source = fs::read(snapshot.path())
+                .expect_err("removed input")
+                .to_string();
+            let error = if operation == "read" {
+                snapshot.read().map(|_| ()).expect_err("removed input")
+            } else {
+                snapshot.persist(&destination).expect_err("removed input")
+            };
+            assert_snapshot_error(error, operation, &destination, &source);
+        }
+    }
+
+    #[test]
+    fn snapshot_create_error_identifies_public_destination() {
+        let directory = tempfile::tempdir().expect("isolated directory");
+        let blocked = directory.path().join("blocked");
+        fs::write(&blocked, b"regular file").unwrap();
+        let destination = blocked.join("result.formula.toml");
+        let source = fs::write(&destination, b"input")
+            .expect_err("parent is a file")
+            .to_string();
+        let error = InputSnapshot::write(&destination, b"input")
+            .err()
+            .expect("parent is a file");
+        assert_snapshot_error(error, "create", &destination, &source);
+    }
+
+    fn assert_snapshot_error(
+        error: crate::error::BeadComposeError,
+        operation: &str,
+        destination: &std::path::Path,
+        source: &str,
+    ) {
+        assert_eq!(error.code(), "BEADS_RENDER_FAILED");
+        let crate::error::BeadComposeError::RenderFailed { message } = error else {
+            panic!("expected RenderFailed, got {error:?}");
+        };
+        assert!(message.contains(operation), "{message}");
+        assert!(
+            message.contains(&crate::paths::public_path_display(destination)),
+            "{message}"
+        );
+        assert!(message.contains(source), "{message}");
+        assert!(!message.contains(".sc-compose-input-"), "{message}");
     }
 }
