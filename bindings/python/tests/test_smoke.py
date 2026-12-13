@@ -890,6 +890,23 @@ def test_expanded_template_exposes_full_frontmatter_passes(tmp_path: Path) -> No
     assert "TEMPLATE_NAME" in sc_compose.BUILTIN_VARIABLE_NAMES
 
 
+@pytest.mark.parametrize("field", ["include", "exclude"])
+def test_extract_filter_invalid_entry_names_its_field(field: str) -> None:
+    with pytest.raises(sc_compose.ScConfigError) as raised:
+        sc_compose.extract_variables("hello", "hello", format="raw", **{field: [42]})
+    assert raised.value.code == "ERR_EXTRACT_INVALID_REQUEST"
+    assert f"{field} entries must be strings or VariableName instances" in raised.value.message
+    assert "required_variables" not in raised.value.message
+
+
+def test_required_variable_invalid_entry_keeps_its_message() -> None:
+    with pytest.raises(sc_compose.ScValidationError) as raised:
+        sc_compose.PassConfig(1, required_variables=[42])
+    assert raised.value.message == (
+        "required_variables entries must be strings or VariableName instances"
+    )
+
+
 def test_frontmatter_and_pass_config_map_getters_preserve_nested_values() -> None:
     parsed = sc_compose.parse_template_document(
         "---\ndefaults:\n  team: wyvern\n  count: 3\n"

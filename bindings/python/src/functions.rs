@@ -101,7 +101,7 @@ fn extract_filter(
     value: Option<&Bound<'_, PyAny>>,
     kind: &str,
 ) -> PyResult<Vec<sc_composer::VariableName>> {
-    crate::convert::extract_variable_names(value).map_err(|error| {
+    crate::convert::extract_variable_names(value, kind).map_err(|error| {
         config_error_with_recovery_hints(
             format!("invalid extraction {kind} filter: {error}"),
             Some("ERR_EXTRACT_INVALID_REQUEST"),
