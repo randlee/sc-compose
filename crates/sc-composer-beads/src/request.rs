@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::{
     BeadComposeError, BeadComposeRequest, BeadDiagnostic, BeadId, BeadOperation, BeadOutcome,
     BeadRelation, BeadStage, BeadStageOutcome, GraphRef, PourAuthorization,
-    RefusedBeadComposeReceipt, RequestParseOutcome, StepId,
+    RefusedBeadComposeReceipt, RequestParseOutcome,
 };
 
 #[derive(Default)]
@@ -333,15 +333,7 @@ fn validate_endpoint_prefixes(relations: &Value) -> Result<(), BeadComposeError>
         for relation in relations {
             for field in ["from", "to"] {
                 if let Some(value) = relation.get(field).and_then(Value::as_str) {
-                    if let Some(step) = value.strip_prefix("step:") {
-                        StepId::new(step)?;
-                    } else if let Some(bead) = value.strip_prefix("bead:") {
-                        BeadId::new(bead)?;
-                    } else {
-                        return Err(BeadComposeError::RelationEndpointInvalid {
-                            value: value.to_owned(),
-                        });
-                    }
+                    crate::BeadEndpoint::try_from(value.to_owned())?;
                 }
             }
         }
@@ -352,4 +344,37 @@ fn validate_endpoint_prefixes(relations: &Value) -> Result<(), BeadComposeError>
 pub(crate) fn parse_relations(value: Value) -> Result<Vec<BeadRelation>, BeadComposeError> {
     validate_endpoint_prefixes(&value)?;
     serde_json::from_value(value).map_err(|error| request_error(&error))
+}
+
+#[cfg(test)]
+mod endpoint_tests {
+    use super::validate_endpoint_prefixes;
+    use crate::{BeadComposeError, GraphIdField};
+    use serde_json::json;
+
+    #[test]
+    fn endpoint_preflight_preserves_typed_identifier_and_prefix_errors() {
+        for field in ["from", "to"] {
+            for endpoint in ["step:build", "bead:proj-1", "bead:path/name"] {
+                validate_endpoint_prefixes(&json!([{field: endpoint}])).expect("valid endpoint");
+            }
+            for (endpoint, expected_field) in [
+                ("step:", GraphIdField::Step),
+                ("step:bad/name", GraphIdField::Step),
+                ("bead:", GraphIdField::Bead),
+                ("bead:bad name", GraphIdField::Bead),
+            ] {
+                let error = validate_endpoint_prefixes(&json!([{field: endpoint}])).unwrap_err();
+                assert!(
+                    matches!(error, BeadComposeError::GraphIdInvalid { field, .. } if field == expected_field)
+                );
+            }
+            for endpoint in ["build", "other:build"] {
+                let error = validate_endpoint_prefixes(&json!([{field: endpoint}])).unwrap_err();
+                assert!(
+                    matches!(error, BeadComposeError::RelationEndpointInvalid { value } if value == endpoint)
+                );
+            }
+        }
+    }
 }
