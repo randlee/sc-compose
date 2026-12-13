@@ -32,7 +32,7 @@ metadata:
     <step id="report"><![CDATA[If `<repo>-worktrees/hexide-report/phase-<x>` is absent, run `git worktree add <repo>-worktrees/hexide-report/phase-<x> --detach origin/develop` from the repository root. Write the hexide-review report panel JSON to the path in this bead's `metadata.report` (`bd show {{ task_id | string | cdata_escape }} --json`) under `<repo>-worktrees/hexide-report/phase-<x>/<report_dir>/phase-<x>/` (skills/hexide-bd/SKILL.md, Reports), matching `references/hexide-report.schema.json`: reviewer, mode `triage`, scope, frozen_head (pinned full SHA), crates (sc-lint production lines and limit per reviewed crate), findings (every triaged finding bead id, severity, file:line, summary, net_line_delta of the smallest fix) and their summed net_line_delta. Add `triage` (one call per finding: fix, declined, ceremony, duplicate or decision, with fix_bead and reason), `overages` (each crate over its limit: plan_followed, over_designed, wrong_layer, missed_in_plan, action taken) and `limit_changes` (crate, from, to, reason); use [] when none. `summary` is your critical evaluation of how hexide performed this wave. This file is the architect panel of the wave's hexide-review report.]]></step>
     <step id="c"><![CDATA[Read/acknowledge all inbox messages; close the task with the triage report:
 ```
-atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/report-close.md.j2 --vars '{"report":"<report path or PR URL>"}'
+printf '%s\n' '{"report":"<report path or PR URL>"}' | atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/report-close.md.j2 --vars -
 ```
 ]]></step>
   </steps>
