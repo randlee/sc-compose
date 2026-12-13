@@ -37,7 +37,7 @@ pub(crate) fn render_formula_with_options(
             message.push_str("\nEffective roots:");
             for root in std::iter::once(working_directory).chain(allowed_roots.iter().map(PathBuf::as_path)) {
                 message.push_str("\n  ");
-                message.push_str(&root.display().to_string());
+                message.push_str(&crate::paths::public_path_display(root));
             }
         }
         BeadComposeError::RenderFailed { message }
@@ -610,6 +610,44 @@ mod tests {
             "title = \"Included\"\nruntime = \"{{ bead_var }}\"\nroot = true"
         );
         fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn escaped_include_lists_public_working_and_allowed_roots() {
+        struct MarkerGuard;
+        impl Drop for MarkerGuard {
+            fn drop(&mut self) {
+                crate::paths::PUBLIC_PATH_MARKER.with(|marker| *marker.borrow_mut() = None);
+            }
+        }
+        let root = temporary_directory();
+        let allowed = temporary_directory();
+        let template = root.join("main.formula.toml.j2");
+        fs::write(&template, "@<../outside-missing.toml.j2>\n").unwrap();
+        crate::paths::PUBLIC_PATH_MARKER
+            .with(|marker| *marker.borrow_mut() = Some("PUBLIC<>".into()));
+        let _guard = MarkerGuard;
+        let error = super::render_formula_with_options(
+            &template,
+            &Map::new(),
+            &root,
+            false,
+            false,
+            std::slice::from_ref(&allowed),
+        )
+        .unwrap_err();
+        let text = error.to_string();
+        assert!(
+            text.contains(&format!("\n  PUBLIC<>{}", root.display())),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!("\n  PUBLIC<>{}", allowed.display())),
+            "{text}"
+        );
+        fs::remove_dir_all(root).unwrap();
+        fs::remove_dir_all(allowed).unwrap();
     }
 
     #[test]
