@@ -44,9 +44,11 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
         match status {
             RequiredPathStatus::Satisfied => {}
             RequiredPathStatus::MissingTopLevel => {
-                diagnostics.push(missing_required_diagnostic(
+                diagnostics.push(required_path_diagnostic(
+                    DiagnosticCode::ErrValMissingRequired,
                     origin,
                     variable,
+                    format!("missing required variable: {variable}"),
                     include_chain.clone(),
                     source,
                 ));
@@ -113,25 +115,6 @@ fn json_type_name(value: &serde_json::Value) -> &'static str {
         serde_json::Value::String(_) => "string",
         serde_json::Value::Array(_) => "array",
         serde_json::Value::Object(_) => "object",
-    }
-}
-
-fn missing_required_diagnostic(
-    origin: &Path,
-    variable: &VariableName,
-    include_chain: Vec<PathBuf>,
-    source: Option<&str>,
-) -> Diagnostic {
-    let diagnostic = Diagnostic::new(
-        DiagnosticSeverity::Error,
-        DiagnosticCode::ErrValMissingRequired,
-        format!("missing required variable: {variable}"),
-    )
-    .with_path(origin.to_path_buf())
-    .with_include_chain(include_chain);
-    match required_variable_location(source, variable.as_str()) {
-        Some(location) => diagnostic.with_location(location.line, location.column),
-        None => diagnostic,
     }
 }
 
