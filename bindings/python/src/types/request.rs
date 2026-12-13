@@ -1,22 +1,27 @@
 use pyo3::prelude::*;
-use sc_composer::{
-    ComposePolicy, ComposeRequest, ConfiningRoot, LoadedTemplateRequest, NamedTemplateAsset,
-};
+use sc_composer::{ComposeRequest, LoadedTemplateRequest, NamedTemplateAsset};
 
 use super::policy::{
     PyComposeMode, PyComposePolicy, compose_mode_repr, compose_policy_repr, python_bool_repr,
     python_option_string_repr,
 };
 use crate::convert::{
-    coerce_path_like, extract_runtime_kind, extract_string_map, extract_supporting_templates,
-    extract_var_map,
+    confining_root, effective_policy, extract_runtime_kind, extract_string_map,
+    extract_supporting_templates, extract_var_map,
 };
-use crate::errors::config_error;
+use crate::errors::compose_error_with_roots;
 
 #[pyclass(name = "ComposeRequest")]
 #[derive(Clone, Debug)]
 pub(crate) struct PyComposeRequest {
     pub(crate) inner: ComposeRequest,
+    pub(crate) configured_roots: String,
+}
+
+impl PyComposeRequest {
+    pub(crate) fn map_error(&self, error: sc_composer::ComposeError) -> PyErr {
+        compose_error_with_roots(error, &self.configured_roots)
+    }
 }
 
 pub(crate) fn compose_request_repr(request: &ComposeRequest) -> String {
@@ -54,22 +59,22 @@ impl PyComposeRequest {
         policy: Option<PyRef<'_, PyComposePolicy>>,
         runtime: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
-        let root_string = coerce_path_like(root)?;
+        let confined_root = confining_root(root)?;
+        let (policy, configured_roots) =
+            effective_policy(root.py(), &confined_root, policy.as_deref())?;
         Ok(Self {
             inner: ComposeRequest {
                 runtime: extract_runtime_kind(runtime)?,
                 mode: mode.inner.clone(),
-                root: ConfiningRoot::new(&root_string)
-                    .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?,
+                root: confined_root,
                 vars_input: extract_var_map(vars_input)?,
                 vars_env: extract_var_map(vars_env)?,
                 vars_defaults: extract_var_map(vars_defaults)?,
                 guidance_block,
                 user_prompt,
-                policy: policy
-                    .as_ref()
-                    .map_or_else(ComposePolicy::default, |policy| policy.inner.clone()),
+                policy,
             },
+            configured_roots,
         })
     }
 

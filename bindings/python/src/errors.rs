@@ -5,8 +5,8 @@ use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::PyType;
 use sc_composer::{
-    ComposeError, ConfigError, DiagnosticCode, ExtractError, IncludeError, OutputCheckError,
-    RecoveryHintKind, RenderError, ResolveError, ValidationError,
+    ComposeError, ConfigError, DiagnosticCode, ExtractError, OutputCheckError, RecoveryHintKind,
+    RenderError, ValidationError,
 };
 
 #[derive(Default)]
@@ -106,29 +106,35 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 }
 
 pub(crate) fn compose_error_to_pyerr(error: ComposeError) -> PyErr {
+    compose_error_with_roots(error, "")
+}
+
+pub(crate) fn compose_error_with_roots(error: ComposeError, roots: &str) -> PyErr {
     match error {
-        ComposeError::Resolve(error) => resolve_error_to_pyerr(error),
-        ComposeError::Include(error) => include_error_to_pyerr(error),
+        ComposeError::Resolve(error) => exception_with_attrs::<ScResolveError>(
+            &escape_message(error.message(), error.code(), roots),
+            Some(error.code().as_str()),
+        ),
+        ComposeError::Include(error) => exception_with_attrs::<ScIncludeError>(
+            &escape_message(error.message(), error.code(), roots),
+            Some(error.code().as_str()),
+        ),
         ComposeError::Validation(error) => validation_error_to_pyerr(*error),
         ComposeError::Render(error) => render_error_to_pyerr(error),
         ComposeError::Config(error) => config_error_to_pyerr(error),
     }
 }
 
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn resolve_error_to_pyerr(error: ResolveError) -> PyErr {
-    exception_with_attrs::<ScResolveError>(error.message(), Some(error.code().as_str()))
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn include_error_to_pyerr(error: IncludeError) -> PyErr {
-    exception_with_attrs::<ScIncludeError>(error.message(), Some(error.code().as_str()))
+fn escape_message(message: &str, code: DiagnosticCode, roots: &str) -> String {
+    let roots = if matches!(
+        code,
+        DiagnosticCode::ErrResolveEscape | DiagnosticCode::ErrIncludeEscape
+    ) {
+        roots
+    } else {
+        ""
+    };
+    format!("{message}{roots}")
 }
 
 #[allow(

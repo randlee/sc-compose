@@ -9,8 +9,9 @@ use sc_composer::{
 };
 
 use crate::convert::{
-    coerce_path_like, extract_allowed_roots, extract_metadata_map, extract_pass_configs,
-    extract_profile_name, extract_var_map, extract_variable_names, json_to_py,
+    coerce_path_like, confining_root, extract_allowed_roots, extract_metadata_map,
+    extract_pass_configs, extract_profile_name, extract_var_map, extract_variable_names,
+    json_to_py,
 };
 use crate::enums::{
     parse_json_escape_mode, parse_profile_kind, parse_unknown_variable_policy, profile_kind_str,
@@ -131,10 +132,7 @@ pub(crate) struct PyConfiningRoot {
 impl PyConfiningRoot {
     #[new]
     fn new(path: &Bound<'_, PyAny>) -> PyResult<Self> {
-        let path = coerce_path_like(path)?;
-        ConfiningRoot::new(&path)
-            .map(|inner| Self { inner })
-            .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))
+        confining_root(path).map(|inner| Self { inner })
     }
 
     fn confine(&self, candidate: &Bound<'_, PyAny>) -> PyResult<String> {
@@ -445,6 +443,7 @@ mod tests {
             },
         };
         let request = PyComposeRequest {
+            configured_roots: String::new(),
             inner: ComposeRequest {
                 runtime: Some(sc_composer::RuntimeKind::Claude),
                 mode: mode.inner.clone(),
