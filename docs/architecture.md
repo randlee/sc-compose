@@ -1518,7 +1518,7 @@ Layout rules:
 
 `TemplateStore`
 
-- `TemplateStore` is owned by `sc-compose-packs` (pending Rand; see
+- `TemplateStore` is owned by `sc-compose-packs` (see
   [CLI feature ownership](#cli-feature-ownership)) and does not exist in
   `sc-composer` or the `sc-compose` CLI,
 - it owns discovery, named lookup, and user-template import for one source

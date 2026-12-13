@@ -18,7 +18,7 @@ they disagree with this file, the record wins and the gap is a finding.
 | Core library | `sc-composer` |
 | Domain library | `sc-composer-beads` (ADR-0021, ADR-0024) |
 | Config | `sc-compose-config` (planned, ADR-0027; phase Z) |
-| Packs | `sc-compose-packs` (planned, phase Z; pending Rand) |
+| Packs | `sc-compose-packs` (planned, phase Z) |
 | Reports | `sc-compose-reports` (planned, production, phase Z; reports only) |
 | Pure computation | `sc-sha` (ADR-0018) |
 | Adapters | `sc-compose` (CLI), `bindings/*` |

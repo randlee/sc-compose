@@ -83,7 +83,7 @@ This repo is intentionally independent from ATM. Do not introduce
     on it. It may be depended on by `sc-compose`, `sc-compose-packs`,
     `bindings/python`, and `bindings/sc-composer-beads-python`. See
     [ADR-0027](./docs/adrs/0027-cli-config-file-allowed-roots.md).
-15. `sc-compose-packs` (planned; phase Z; default pending Rand, as in rules 2 and 3) is the template/example
+15. `sc-compose-packs` (planned; phase Z) is the template/example
     pack library. It may depend on `sc-composer`, `sc-compose-config`, and
     approved serde/error dependencies. It must not depend on `sc-compose`,
     `sc-composer-beads`, a foreign-language adapter, or ATM code. It may be

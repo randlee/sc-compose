@@ -31,7 +31,7 @@ Resolves every conflict found in the records scan:
 | Z1.3 | sc-composer | `validate --check-render` report, `--lint` analyzer, `verify --against/--builtin-var`, output-path derivation, init planning (`workspace.rs:85-112` dup) into library | CLI −430, lib +300 |
 | Z1.4 | sc-composer | template-init into library (`template_init.rs:173-441`) | CLI −270, lib +250 |
 | Z1.5 | sc-composer-beads | Direct-form pour resolution (`bead.rs:186-635`) into library; delete dup `\\?\` strip (`bead.rs:243-259`) | CLI −450, lib +380 |
-| Z1.6 | new crate sc-compose-packs (pending) | Template/example packs (`template_store.rs`, `commands/templates.rs`, `examples`) | CLI −700, lib +650 |
+| Z1.6 | new crate sc-compose-packs | Template/example packs (`template_store.rs`, `commands/templates.rs`, `examples`) | CLI −700, lib +650 |
 | Z1.7 | new production crate sc-compose-reports (Rand 2026-12-13 15:10: 'reports are part of product they stay.') | Reports subsystem `reporting/*` and `commands/reports/*` logic move into the crate; shipped `reports` commands stay as thin CLI adapters. The sc-lint runner is deleted by Z1.19, not moved | CLI −2,600, lib +2,400 |
 | Z1.8 | sc-compose-config | Build crate fresh per ADR-0027 + boundary file + edges (not phase-y's) | +~450 |
 | Z1.9 | bindings/python, beads-python | Expose Z1.1–Z1.8 in wheels; parity test per R9 row | py +~400 |
@@ -79,16 +79,8 @@ Total ≈ −3,030 net production lines (reviewer estimates, upper bounds). Defe
 
 Quirks Q1, Q5, Q6, Q8, Q10, Q11 (fix); Q2, Q3, Q7 (remove); Q4 remove; Q9 fix (`--json` cause + hints). Remaining open phase-y finding beads re-triaged against wave-1 head.
 
-## Defaults pending Rand's ruling (plan written to these)
-1. R1: ruled by Rand 2026-12-13 — FR-24.2/FR-24.24 parity covers rendered output and the bd command line only (applied, 6ca8409c).
-2. R4: sc-compose-config written from scratch (Rand 2026-12-13); design in comp-phase-z.2.8.
-3. Z1.6: new library crate `sc-compose-packs` (default, pending). Z1.7: `sc-compose-reports` is production; reports commands stay (Rand 2026-12-13 15:10: 'reports are part of product they stay.'). sc-lint runner removed (Z1.19; Rand 15:07/15:09).
-4. Q4 = A: remove per-format confidence differences (default, pending).
-5. Q9 = A: `--json` errors gain optional `cause` chain and `hints[]` from the library error (default, pending).
-6. ANC-009 "cleanup in the first wave, then fixes" (default, pending lock).
-7. Five unrecorded questions are decision beads comp-phase-z.5–.9, out of scope until decided.
-
-| Z3.5 | sc-compose | Global `--json` flag (clap global), delete cli/capability.rs; FR-24.24 carve-out = Rand approval item 4; **not poured until Rand approves** | −~60 |
+## Rand rulings (2026-12-13, all approved)
+1. R1 FR-24.2/24.24 scope; 2. sc-compose-config from scratch; 3. sc-compose-packs crate; 4. reports are product; sc-lint runner removed; `sc-compose lint [template...]` routes to existing template lint, exposed in the wheel; `validate --lint` kept; 5. Q4 = A, Q9 = A; 6. FR-24.24 carve-outs (bd post-spawn failure code, `--json` cause/hints, `--json` any position) and FR-24.2 exceptions (Z2.1 if applicable, non-UTF-8 wheel paths) — recorded in requirements.md; 7. decision beads .5/.6/.7/.9 out of phase Z; 8. anchors ANC-001..009 locked.
 
 ## Q table (wave 3; verified on develop)
 
@@ -97,12 +89,12 @@ Quirks Q1, Q5, Q6, Q8, Q10, Q11 (fix); Q2, Q3, Q7 (remove); Q4 remove; Q9 fix (`
 | Q1 fix | `extract/yaml.rs:match_yaml:367-371` vs json.rs:179-181, toml.rs:162-164 | string placeholder rendered as a typed value → `ERR_EXTRACT_<FMT>_SHAPE_MISMATCH` in every format | `extract/tests.rs::string_placeholder_rendered_as_typed_value_is_shape_mismatch_in_every_format` | Z3.1 |
 | Q2 remove | json.rs:185-190, yaml.rs:378-383 null arms | fall through to generic shape-mismatch arm | `null_mismatch_uses_generic_shape_mismatch_code` | Z3.2 |
 | Q3 remove | toml.rs:match_toml_array:191-198 | one length branch | `toml_array_length_mismatch_has_one_code` | Z3.2 |
-| Q4 remove (default A, **pending Rand; not poured until ruled**) | json.rs:104-108, yaml.rs:297-303, toml.rs:93-99, raw.rs:85-99, xml.rs:154-171 | one shared evidence-ratio confidence rule (the XML rule) | `same_evidence_gives_same_confidence_across_formats` | Z3.4 |
+| Q4 remove (default A, **approved**) | json.rs:104-108, yaml.rs:297-303, toml.rs:93-99, raw.rs:85-99, xml.rs:154-171 | one shared evidence-ratio confidence rule (the XML rule) | `same_evidence_gives_same_confidence_across_formats` | Z3.4 |
 | Q5 fix | raw.rs:raw_error:131-138 | `ERR_EXTRACT_RAW_STATIC_MISMATCH` (registry row added in wave 0) | `raw::tests::raw_static_mismatch_uses_static_mismatch_code` | Z3.1 |
 | Q6 fix | raw.rs:140-142; map_raw_text_error json.rs:307-322, yaml.rs:566, toml.rs:348; dead `ambiguity` branch (raw_text.rs:47) | adjacency → `ERR_EXTRACT_AMBIGUOUS` everywhere; `*_AMBIGUOUS` only for repeated paths; dead field deleted | `adjacent_placeholders_are_err_extract_ambiguous_in_every_format` | Z3.1 |
 | Q7 remove | extract/error.rs:111-164 hard-coded XML hints; Display :270-285 | caller supplies hint; one `{code}: {message}` Display arm | `invalid_request_display_has_code_prefix`, `extract_error_hints_are_supplied_by_caller` | Z3.2 |
 | Q8 fix | sc-compose commands/extract.rs:71-107 drops source | library error kept as source; text shows cause | `tests/cli/extract.rs::extract_error_text_includes_library_cause` | Z3.1 |
-| Q9 fix (default A, **pending Rand; not poured until ruled**) | main.rs:print_json_error:143-155 | optional `cause` chain and `hints[]` in `--json` error envelope | `json_error_envelope_carries_cause_and_hints` | Z3.4 |
+| Q9 fix (default A, **approved**) | main.rs:print_json_error:143-155 | optional `cause` chain and `hints[]` in `--json` error envelope | `json_error_envelope_carries_cause_and_hints` | Z3.4 |
 | Q10 fix | sc-composer-beads execute.rs:validate_request:473-487 | working-directory failure keeps `BEADS_TEMPLATE_PATH_INVALID`, names the working directory and carries the io::Error source (code unchanged → inside FR-24.24 contract) | `validate_request_reports_working_directory_failure_with_io_cause` | Z3.1 |
 | Q11 fix | runner.rs:run_bounded:104-163; execute.rs:803-806; graph.rs:593-596 | spawn failure only → `BdUnavailable`; post-spawn capture failure → typed error with cause (new code; FR-24.24 carve-out item 2) | `capture_failure_after_spawn_is_not_bd_unavailable` | Z3.1 |
 
