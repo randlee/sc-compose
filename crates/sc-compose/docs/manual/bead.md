@@ -42,7 +42,7 @@ receipt. `pour`, `attach` and `repour` write, and only with the exact authorizat
 value itself: invoking that command authorizes creation of persistent beads.
 Direct `repour` likewise authorizes its planned writes; use `--dry-run` first.
 The JSON request form must provide the value explicitly. Direct-form discovery
-uses `bd` on `PATH`; `bd_executable` belongs to the mutually exclusive JSON
+uses the configured `bd_executable` when set, otherwise `bd` on `PATH`; the request-level `bd_executable` belongs to the mutually exclusive JSON
 request form.
 
 ## Two ways to build structure

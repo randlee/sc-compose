@@ -11,6 +11,79 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 #[test]
+fn render_rejects_pass_groups_without_all() {
+    let root = temp_root("render-pass-without-all");
+    write_file(&root.join("t.j2"), "Hello {{ name }}");
+    for (option, value) in [("--var", "name=x"), ("--var-file", "vars.json")] {
+        let output = sc_compose()
+            .args(["render", "--root"])
+            .arg(&root)
+            .args(["--file", "t.j2", "--pass", "1", option, value, "--json"])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(3), "{output:?}");
+        let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(json["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    }
+    let output = sc_compose()
+        .args(["render", "--root"])
+        .arg(&root)
+        .args(["--file", "t.j2", "--pass", "1"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+}
+
+#[test]
+fn later_pass_literals_and_user_raw_blocks_are_protected() {
+    let root = temp_root("later-pass-endraw");
+    for tag in [
+        "{% endraw %}",
+        "{%endraw%}",
+        "{%- endraw -%}",
+        "{%+ endraw +%}",
+    ] {
+        let body = format!("{{{{{{ '{tag}{{{{ s }}}}{{% raw %}}' }}}}}}\n");
+        write_file(
+            &root.join("t.j2"),
+            &format!("---\npass: 1\n---\n---\npass: 2\n---\n{body}"),
+        );
+        let output = sc_compose()
+            .args(["render", "--root"])
+            .arg(&root)
+            .args([
+                "--file", "t.j2", "--all", "--pass", "1", "--var", "s=LEAK", "--pass", "2",
+            ])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout).trim_end(),
+            format!("{tag}{{{{ s }}}}{{% raw %}}")
+        );
+    }
+    for (open, close) in [
+        ("{% raw %}", "{% endraw %}"),
+        ("{%- raw -%}", "{%- endraw -%}"),
+    ] {
+        write_file(
+            &root.join("t.j2"),
+            &format!("---\npass: 1\n---\n---\npass: 2\n---\n{open}{{{{{{ x }}}}}}{close}\n"),
+        );
+        let output = sc_compose()
+            .args(["render", "--root"])
+            .arg(&root)
+            .args([
+                "--file", "t.j2", "--all", "--pass", "1", "--pass", "2", "--var", "x=VALUE",
+            ])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim_end(), "VALUE");
+    }
+}
+
+#[test]
 fn render_append_writes_compact_json_line() {
     let root = temp_root("append-json-record");
     write_file(

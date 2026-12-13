@@ -1,5 +1,16 @@
 use crate::support::*;
 
+#[test]
+fn bead_help_describes_configured_executable_precedence() {
+    assert_topic_contains(
+        "bead",
+        &[
+            "uses the configured `bd_executable` when set",
+            "otherwise `bd` on `PATH`",
+        ],
+    );
+}
+
 fn assert_topic_contains(topic: &str, expected: &[&str]) {
     let output = sc_compose().args(["help", topic]).output().unwrap();
 

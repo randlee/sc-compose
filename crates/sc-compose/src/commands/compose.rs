@@ -62,6 +62,17 @@ pub(crate) fn run_render(
         );
     }
 
+    if groups
+        .groups
+        .iter()
+        .any(|group| !group.vars.is_empty() || !group.var_files.is_empty())
+    {
+        return Err(CommandError::usage_with_code(
+            anyhow!("pass-scoped inputs require --all"),
+            DiagnosticCode::ErrConfigParse,
+        ));
+    }
+
     if args.brace_count.is_some() || args.variable_delimiters.is_some() {
         let request = crate::config::confined_request(build_render_request(args)?, roots);
         return compose_render::execute_custom_delimiter_render(&request, args, observer);

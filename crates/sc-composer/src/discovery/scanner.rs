@@ -199,7 +199,7 @@ fn starts_quoted_dictionary_key(text: &str) -> bool {
 
 /// Return the offset just past the `{% endraw %}` tag (with optional
 /// whitespace-control markers) that closes a raw block.
-fn find_endraw(text: &str) -> Option<usize> {
+pub(crate) fn find_endraw(text: &str) -> Option<usize> {
     let mut search = 0;
     while let Some(open) = text[search..].find("{%") {
         let tag_start = search + open + 2;

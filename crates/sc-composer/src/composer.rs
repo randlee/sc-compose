@@ -332,19 +332,38 @@ pub fn protect_higher_braces(text: &str, brace_count: usize) -> String {
     let mut cursor = 0;
     while cursor < text.len() {
         let rest = &text[cursor..];
-        if rest.starts_with(&open_delim) {
+        let raw_open_end = rest.strip_prefix("{%").and_then(|tag| {
+            let end = tag.find("%}")?;
+            (tag[..end].trim().trim_matches(['-', '+']).trim() == "raw").then_some(end + 4)
+        });
+        if let Some(open_end) = raw_open_end {
+            if let Some(end) = crate::discovery::find_endraw(&rest[open_end..]) {
+                result.push_str(&rest[..open_end + end]);
+                cursor += open_end + end;
+            } else {
+                result.push_str(rest);
+                break;
+            }
+        } else if rest.starts_with(&open_delim) {
             let after_open = cursor + open_delim.len();
-            let Some(relative_end) = text[after_open..].find(&close_delim) else {
+            let Some(end) = quoted_aware_close(text, after_open, &close_delim) else {
                 result.push_str(rest);
                 break;
             };
-            let end = after_open + relative_end + close_delim.len();
-            result.push_str("{% raw %}");
-            result.push_str(&text[cursor..end]);
-            if text[end..].starts_with('\n') || text[end..].starts_with("\r\n") {
-                result.push_str("{% endraw +%}");
+            if text[cursor..end].contains("{%") {
+                result.push_str(&lower_open);
+                result.push(' ');
+                result.push_str(&serde_json::json!(&text[cursor..end]).to_string());
+                result.push_str(" | safe ");
+                result.push_str(&lower_close);
             } else {
-                result.push_str("{% endraw %}");
+                result.push_str("{% raw %}");
+                result.push_str(&text[cursor..end]);
+                if text[end..].starts_with('\n') || text[end..].starts_with("\r\n") {
+                    result.push_str("{% endraw +%}");
+                } else {
+                    result.push_str("{% endraw %}");
+                }
             }
             cursor = end;
         } else if rest.starts_with(&lower_open) {

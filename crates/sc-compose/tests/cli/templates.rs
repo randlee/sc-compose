@@ -10,6 +10,22 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[test]
+fn template_init_rejects_empty_value() {
+    let root = temp_root("template-init-empty-value");
+    let file = root.join("hang.yaml");
+    write_file(&file, "a: b\n");
+    let output = sc_compose()
+        .arg("template-init")
+        .arg(file)
+        .args(["--pass", "1", "--var", "a=", "--dry-run", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+}
+
 fn sprint_report_html_sample_vars() -> PathBuf {
     repo_root()
         .join("examples")

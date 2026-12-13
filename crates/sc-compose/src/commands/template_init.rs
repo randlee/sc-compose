@@ -339,6 +339,9 @@ fn find_available_spans(
     occupied: &[(usize, usize)],
     consume_json_string_quotes: bool,
 ) -> Vec<(usize, usize)> {
+    if needle.is_empty() {
+        return Vec::new();
+    }
     let mut spans = Vec::new();
     let mut search_from = 0;
     while let Some(relative_start) = haystack[search_from..].find(needle) {
@@ -431,6 +434,11 @@ mod tests {
     use super::{InitPass, normalize_pass_number, serialize_header, template_init_file};
     use sc_composer::{Renderer, VariableName, parse_template_document};
     use serde::ser::{Error as _, Serializer};
+
+    #[test]
+    fn empty_needle_has_no_spans() {
+        assert!(super::find_available_spans("a: b", "", &[], false).is_empty());
+    }
 
     #[test]
     fn template_init_builds_multi_pass_template() {

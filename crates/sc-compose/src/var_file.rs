@@ -54,6 +54,14 @@ pub(crate) fn parse_var_file_contents(
             })?;
         }
     } else {
+        if let Err(error) = json::parse_json_value_rejecting_duplicate_keys(contents)
+            && error.to_string().starts_with("number out of range")
+        {
+            return Err(CommandError::usage_with_code(
+                anyhow!("var-file numbers must be finite"),
+                DiagnosticCode::ErrConfigVarfile,
+            ));
+        }
         let value = serde_yaml::from_str::<serde_yaml::Value>(contents).map_err(|error| {
             VarFileDecodeError::InvalidFormat(anyhow!(error)).into_command_error()
         })?;
@@ -139,6 +147,19 @@ impl VarFileDecodeError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overflowing_json_number_is_not_a_yaml_string() {
+        for contents in [r#"{"x": 1e400}"#, r#"{"x": [1e400]}"#] {
+            let error = parse_var_file_contents(contents).unwrap_err();
+            assert_eq!(
+                error.diagnostic_code,
+                Some(DiagnosticCode::ErrConfigVarfile)
+            );
+        }
+        let vars = parse_var_file_contents(r#"{"x": "1e400"}"#).unwrap();
+        assert_eq!(vars.len(), 1);
+    }
 
     fn temp_path(label: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!("sc-compose-fix-252-{label}-{}", std::process::id()))

@@ -89,7 +89,7 @@ fn bare_raise_exception_is_undefined_and_strictly_undeclared() {
 
 #[test]
 fn later_pass_raise_exception_json_includes_pass_location() {
-    let root = temp_root("pass-raise");
+    let root = temp_root("pass-raise").canonicalize().unwrap();
     write_file(
         &root.join("multi.j2"),
         "---\npass: 1\n---\n---\npass: 2\n---\nx\n{{{ raise_exception('pass2') }}}\n",
@@ -110,6 +110,12 @@ fn later_pass_raise_exception_json_includes_pass_location() {
         .iter()
         .find(|d| d["code"] == "ERR_RENDER_RAISED")
         .unwrap();
+    assert_eq!(
+        diagnostic["path"],
+        root.join("multi.j2").display().to_string()
+    );
+    assert!(diagnostic["line"].is_null());
+    assert!(diagnostic["column"].is_null());
     assert!(
         diagnostic["message"]
             .as_str()
