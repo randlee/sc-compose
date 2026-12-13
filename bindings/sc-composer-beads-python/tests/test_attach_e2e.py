@@ -100,20 +100,15 @@ def test_attach_rejects_invalid_render_by_with_typed_request_error(
     assert raised.value.message == "render_by must be sc-compose or bd"
 
 
-def test_installed_wheel_attach_and_repeat_preserve_ids_and_existing_beads(tmp_path: Path) -> None:
+def test_installed_wheel_attach_and_repeat_preserve_ids_and_existing_beads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     bd = os.environ.get("BD_EXECUTABLE")
     if bd is None:
         pytest.skip("BD_EXECUTABLE is not configured")
-    # Configure only this process tree, so other pytest tests never inherit fixture state.
-    env = dict(os.environ, BEADS_DIR=str(tmp_path / ".beads"), BEADS_NO_DAEMON="1")
-    result = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve()), str(tmp_path), bd],
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=SUBPROCESS_TIMEOUT_SECONDS,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
+    monkeypatch.setenv("BEADS_DIR", str(tmp_path / ".beads"))
+    monkeypatch.setenv("BEADS_NO_DAEMON", "1")
+    _worker(tmp_path, bd)
 
 
 if __name__ == "__main__":
