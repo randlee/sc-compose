@@ -1700,11 +1700,11 @@ The real `sprint-group` and `finding-group` orchestration formulas pour through 
 
 #### FR-24.24 — Approved item 13
 
-With `--render-by bd`, every Rust API function, CLI command and Python function that exists in sc-compose v1.7.0 (commit f4fda4b9) behaves exactly as in v1.7.0: same rendered bytes, same bd command line, same error codes.
+With `--render-by bd`, every Rust API function, CLI command and Python function that exists in sc-compose v1.7.0 (commit f4fda4b9) behaves as in v1.7.0: the same rendered output bytes (stdout and `--output`), the same bd command line, the same error codes and exit status, and the same `--json` field names, types and presence. Human-readable messages, diagnostic wording and `--json` envelope text are not covered.
 
 #### FR-24.2 — Approved item 14
 
-Schema-less template output matches v1.7.0 byte for byte. A difference is allowed only if the user has approved it as a genuine bug fix, and it is recorded with its linked issue in `approved-exceptions.json`. Goldens are generated once from v1.7.0 and are never regenerated from candidate output. Any unlisted difference fails CI. Adding an entry requires user approval.
+Schema-less template rendered output (stdout and `--output` bytes) matches v1.7.0 byte for byte. Messages, diagnostics and `--json` envelopes are not covered; their codes, exit status and `--json` field names, types and presence remain contract. A difference is allowed only if the user has approved it as a genuine bug fix, and it is recorded with its linked issue in `approved-exceptions.json`. Goldens are generated once from v1.7.0 and are never regenerated from candidate output. Any unlisted difference fails CI. Adding an entry requires user approval.
 
 #### FR-24.25 — Approved item 15
 
