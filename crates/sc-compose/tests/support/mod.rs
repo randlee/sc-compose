@@ -162,19 +162,15 @@ impl ScComposeCommand {
     }
 
     pub fn status(&mut self) -> std::io::Result<std::process::ExitStatus> {
-        self.command.status()
+        self.output().map(|output| output.status)
     }
 
     pub fn output(&mut self) -> std::io::Result<std::process::Output> {
-        self.command.output()
+        bounded_command::try_run_command(&mut self.command)
     }
 
-    #[allow(
-        clippy::unnecessary_wraps,
-        reason = "matches the test command's output interface"
-    )]
     pub fn bounded_output(&mut self) -> std::io::Result<std::process::Output> {
-        Ok(bounded_command::run_command(&mut self.command))
+        self.output()
     }
 }
 
