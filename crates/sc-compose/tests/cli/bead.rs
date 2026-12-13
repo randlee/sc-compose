@@ -1308,6 +1308,43 @@ fn assert_receipt_paths_exist_or_are_ephemeral(payload: &serde_json::Value) -> V
     ephemeral
 }
 
+#[cfg(unix)]
+#[test]
+fn direct_where_failure_retains_human_stderr_without_changing_json() {
+    let fixture = TempFixture::new("direct-where-stderr");
+    fs::create_dir(fixture.path.join("fake-bin")).unwrap();
+    fake_exec::install(
+        &fixture.path.join("fake-bin/bd"),
+        "#!/bin/sh\nif [ \"$1\" = where ]; then echo registry-sentinel >&2; exit 7; fi\nexit 8\n",
+    );
+    let run = |json: bool| {
+        let mut command = isolated_sc_compose();
+        command
+            .args(["bead", "pour", "missing"])
+            .current_dir(&fixture.path)
+            .env("PATH", fixture.path_with_fake_tools());
+        if json {
+            command.arg("--json");
+        }
+        command.bounded_output().unwrap()
+    };
+    let human = run(false);
+    assert_eq!(human.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&human.stderr);
+    assert!(stderr.contains("BEADS_WHERE_FAILED"), "{stderr}");
+    assert!(stderr.contains("registry-sentinel"), "{stderr}");
+    let json = run(true);
+    assert_eq!(json.status.code(), Some(2));
+    let envelope: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(
+        envelope["payload"]["error"],
+        json!({
+            "code": "BEADS_WHERE_FAILED", "message": "active Beads registry resolution failed",
+            "details": null, "recovery": null
+        })
+    );
+}
+
 // Direct pour resolves `bd` from PATH, and only Unix finds a script there.
 #[cfg(unix)]
 #[test]

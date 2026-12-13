@@ -199,7 +199,7 @@ fn request_from_args(
                 staging = Some(dir);
                 request
             }
-            Err(error) => return Err(print_bead_error(&error, operation, json)),
+            Err(error) => return Err(print_direct_error(&error, operation, json)),
         }
     };
     request.operation = operation;
@@ -343,7 +343,7 @@ fn resolve_direct_source(
     root: &Path,
     operand: &str,
     executable: &Path,
-) -> Result<(PathBuf, PathBuf), BeadComposeError> {
+) -> anyhow::Result<(PathBuf, PathBuf)> {
     let source = resolve_direct_formula(root, operand, executable)?.ok_or_else(|| {
         BeadComposeError::DirectSourceFailed {
             path: PathBuf::from(operand),
@@ -390,7 +390,7 @@ fn direct_pour_request(
     operation: BeadOperation,
     root: Option<&BeadId>,
     settings: &sc_compose_config::Settings,
-) -> Result<(BeadComposeRequest, DirectStaging), BeadComposeError> {
+) -> anyhow::Result<(BeadComposeRequest, DirectStaging)> {
     let bad = |message: String| BeadComposeError::DirectRequestInvalid { message };
     let parent = direct_parent(operation, root)?;
     let variables = direct_variables(args)?;
@@ -604,20 +604,26 @@ fn active_formulas_with_runner(
     root: &Path,
     executable: &Path,
     runner: &dyn ProcessRunner,
-) -> Result<Option<PathBuf>, BeadComposeError> {
+) -> anyhow::Result<Option<PathBuf>> {
     let output = runner
         .run(&CommandSpec {
             executable: executable.to_path_buf(),
             args: vec!["where".into(), "--json".into()],
             working_directory: root.to_path_buf(),
         })
-        .map_err(|_error| BeadComposeError::BdUnavailable {
-            executable: executable.to_path_buf(),
+        .map_err(|source| {
+            anyhow::Error::new(BeadComposeError::BdUnavailable {
+                executable: executable.to_path_buf(),
+            })
+            .context(source)
         })?;
     if output.exit_status != Some(0) {
-        return Err(BeadComposeError::ActiveRegistryResolutionFailed {
-            exit_status: output.exit_status,
-        });
+        return Err(
+            anyhow::Error::new(BeadComposeError::ActiveRegistryResolutionFailed {
+                exit_status: output.exit_status,
+            })
+            .context(std::io::Error::other(output.stderr)),
+        );
     }
     let value: WhereOutput = serde_json::from_str(&output.stdout)
         .map_err(|source| direct_discovery_error("bd where", source))?;
@@ -638,7 +644,7 @@ fn resolve_direct_formula(
     root: &Path,
     operand: &str,
     executable: &Path,
-) -> Result<Option<PathBuf>, BeadComposeError> {
+) -> anyhow::Result<Option<PathBuf>> {
     let path = Path::new(operand);
     let explicit = if path.is_absolute() {
         path.to_path_buf()
@@ -692,21 +698,25 @@ fn native_formula_source_with_runner(
     operand: &str,
     executable: &Path,
     runner: &dyn ProcessRunner,
-) -> Result<Option<PathBuf>, BeadComposeError> {
+) -> anyhow::Result<Option<PathBuf>> {
     let output = runner
         .run(&CommandSpec {
             executable: executable.to_path_buf(),
             args: vec!["formula".into(), "list".into(), "--json".into()],
             working_directory: root.to_path_buf(),
         })
-        .map_err(|_error| BeadComposeError::BdUnavailable {
-            executable: executable.to_path_buf(),
+        .map_err(|source| {
+            anyhow::Error::new(BeadComposeError::BdUnavailable {
+                executable: executable.to_path_buf(),
+            })
+            .context(source)
         })?;
     if output.exit_status != Some(0) {
         return Err(direct_discovery_error(
             "bd formula list",
             std::io::Error::other(format!("exit {:?}: {}", output.exit_status, output.stderr)),
-        ));
+        )
+        .into());
     }
     let entries: Vec<FormulaListEntry> = serde_json::from_str(&output.stdout)
         .map_err(|source| direct_discovery_error("bd formula list", source))?;
@@ -776,6 +786,24 @@ fn print_receipt(
         print_human_receipt(receipt, diagnostics, ephemeral);
     }
     Ok(exit_code)
+}
+
+fn print_direct_error(
+    error: &anyhow::Error,
+    operation: BeadOperation,
+    json: bool,
+) -> Result<i32, CommandError> {
+    let Some(typed) = error.downcast_ref::<BeadComposeError>() else {
+        return Err(CommandError::usage(anyhow::anyhow!(error.to_string())));
+    };
+    let cause = if json {
+        String::new()
+    } else {
+        error
+            .downcast_ref::<std::io::Error>()
+            .map_or_else(String::new, |source| format!("\nCause: {source}"))
+    };
+    print_bead_error_with_roots(typed, operation, json, bead_error_exit_code(typed), &cause)
 }
 
 fn print_bead_error(
@@ -1031,6 +1059,58 @@ mod tests {
     }
 
     #[test]
+    fn active_registry_failure_keeps_stderr_and_spawn_cause() {
+        use sc_composer_beads::{CommandSpec, ProcessOutput, ProcessRunner};
+        use std::{io, time::Duration};
+        struct Fake(bool);
+        impl ProcessRunner for Fake {
+            fn run(&self, _: &CommandSpec) -> io::Result<ProcessOutput> {
+                if self.0 {
+                    return Err(io::Error::new(
+                        io::ErrorKind::PermissionDenied,
+                        "spawn-sentinel",
+                    ));
+                }
+                Ok(ProcessOutput {
+                    exit_status: Some(7),
+                    stdout: String::new(),
+                    stderr: "stderr-sentinel".into(),
+                    elapsed: Duration::ZERO,
+                })
+            }
+        }
+        let root = Path::new("/workspace");
+        let exe = Path::new("bd");
+        for (runner, expected, code) in [
+            (Fake(false), "stderr-sentinel", "BEADS_WHERE_FAILED"),
+            (Fake(true), "spawn-sentinel", "BEADS_BD_UNAVAILABLE"),
+        ] {
+            let error = super::active_formulas_with_runner(root, exe, &runner).unwrap_err();
+            let typed = error
+                .downcast_ref::<BeadComposeError>()
+                .expect("typed error retained");
+            assert_eq!(typed.code(), code);
+            let source = error
+                .downcast_ref::<io::Error>()
+                .expect("io source retained");
+            assert!(source.to_string().contains(expected), "{source}");
+        }
+        let error = super::native_formula_source_with_runner(root, "missing", exe, &Fake(true))
+            .unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<BeadComposeError>().unwrap().code(),
+            "BEADS_BD_UNAVAILABLE"
+        );
+        assert!(
+            error
+                .downcast_ref::<io::Error>()
+                .unwrap()
+                .to_string()
+                .contains("spawn-sentinel")
+        );
+    }
+
+    #[test]
     fn direct_discovery_reports_exit_and_decode_causes() {
         use sc_composer_beads::{CommandSpec, ProcessOutput, ProcessRunner};
         use std::{error::Error, io, time::Duration};
@@ -1055,8 +1135,10 @@ mod tests {
             stdout: "",
         };
         assert!(matches!(
-            super::active_formulas_with_runner(root, executable, &failed),
-            Err(BeadComposeError::ActiveRegistryResolutionFailed {
+            super::active_formulas_with_runner(root, executable, &failed)
+                .unwrap_err()
+                .downcast_ref::<BeadComposeError>(),
+            Some(BeadComposeError::ActiveRegistryResolutionFailed {
                 exit_status: Some(7)
             })
         ));
@@ -1064,6 +1146,8 @@ mod tests {
             .unwrap_err();
         assert!(
             error
+                .downcast_ref::<BeadComposeError>()
+                .unwrap()
                 .source()
                 .unwrap()
                 .to_string()
@@ -1074,9 +1158,14 @@ mod tests {
             stdout: "{",
         };
         for error in [
-            super::active_formulas_with_runner(root, executable, &malformed).unwrap_err(),
+            super::active_formulas_with_runner(root, executable, &malformed)
+                .unwrap_err()
+                .downcast::<BeadComposeError>()
+                .unwrap(),
             super::native_formula_source_with_runner(root, "missing", executable, &malformed)
-                .unwrap_err(),
+                .unwrap_err()
+                .downcast::<BeadComposeError>()
+                .unwrap(),
         ] {
             assert!(matches!(error, BeadComposeError::DirectSourceFailed { .. }));
             assert!(error.source().is_some());
@@ -1086,8 +1175,10 @@ mod tests {
             stdout: "{}",
         };
         assert!(matches!(
-            super::active_formulas_with_runner(root, executable, &pathless),
-            Err(BeadComposeError::DirectSourceFailed { .. })
+            super::active_formulas_with_runner(root, executable, &pathless)
+                .unwrap_err()
+                .downcast_ref::<BeadComposeError>(),
+            Some(BeadComposeError::DirectSourceFailed { .. })
         ));
         let source_missing = Fake {
             status: 0,
