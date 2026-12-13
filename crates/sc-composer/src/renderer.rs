@@ -395,39 +395,30 @@ impl Renderer {
     /// Create a renderer with additional environment configuration.
     #[must_use]
     pub(crate) fn with_options(configure: impl FnOnce(&mut Environment<'static>)) -> Self {
-        Self::try_with_json_escape_mode(JsonEscapeMode::Auto, |env| {
-            configure(env);
-            Ok(())
-        })
-        .expect("default renderer options must stay valid")
+        let mut renderer = Self::with_json_escape_mode(JsonEscapeMode::Auto);
+        configure(&mut renderer.env);
+        renderer
     }
 
-    fn try_with_json_escape_mode(
-        json_escape_mode: JsonEscapeMode,
-        configure: impl FnOnce(&mut Environment<'static>) -> Result<(), RenderError>,
-    ) -> Result<Self, RenderError> {
-        Self::try_with_escape_mode(TemplateEscapeMode::Json(json_escape_mode), configure)
+    fn with_escape_mode(escape_mode: TemplateEscapeMode) -> Self {
+        let mut env = Environment::new();
+        configure_environment(&mut env, escape_mode);
+        Self { env }
     }
 
     fn try_with_escape_mode(
         escape_mode: TemplateEscapeMode,
         configure: impl FnOnce(&mut Environment<'static>) -> Result<(), RenderError>,
     ) -> Result<Self, RenderError> {
-        let mut env = Environment::new();
-        configure_environment(&mut env, escape_mode);
-        configure(&mut env)?;
-        Ok(Self { env })
+        let mut renderer = Self::with_escape_mode(escape_mode);
+        configure(&mut renderer.env)?;
+        Ok(renderer)
     }
 
     /// Create a renderer using the requested JSON interpolation mode.
-    ///
-    /// # Panics
-    ///
-    /// Panics only if the renderer's built-in configuration becomes invalid.
     #[must_use]
     pub fn with_json_escape_mode(json_escape_mode: JsonEscapeMode) -> Self {
-        Self::try_with_json_escape_mode(json_escape_mode, |_| Ok(()))
-            .expect("default renderer options must stay valid")
+        Self::with_escape_mode(TemplateEscapeMode::Json(json_escape_mode))
     }
 
     /// Create a renderer with non-default variable delimiters.
@@ -453,7 +444,7 @@ impl Renderer {
     ) -> Result<Self, RenderError> {
         let open = open.to_owned();
         let close = close.to_owned();
-        Self::try_with_json_escape_mode(json_escape_mode, |env| {
+        Self::try_with_escape_mode(TemplateEscapeMode::Json(json_escape_mode), |env| {
             let syntax = minijinja::syntax::SyntaxConfig::builder()
                 .variable_delimiters(open, close)
                 .build()
@@ -1563,5 +1554,35 @@ mod tests {
 
         assert_eq!(error.code(), None);
         assert_eq!(error.to_string(), "template rendering failed");
+    }
+}
+
+#[cfg(test)]
+mod constructor_tests {
+    use super::{JsonEscapeMode, Renderer};
+
+    #[test]
+    fn default_builders_keep_json_formatting_and_custom_configuration() {
+        for renderer in [
+            Renderer::new(),
+            Renderer::default(),
+            Renderer::with_json_escape_mode(JsonEscapeMode::Auto),
+        ] {
+            let result = renderer
+                .render_named(
+                    "default.json.j2",
+                    r#"{"value": {{ value }}}"#,
+                    serde_json::json!({"value": "A\"B"}),
+                )
+                .unwrap();
+            assert_eq!(result, r#"{"value": "A\"B"}"#);
+        }
+        let renderer = Renderer::with_options(|env| env.add_global("configured", "custom"));
+        assert_eq!(
+            renderer
+                .render("{{ configured }}", serde_json::json!({}))
+                .unwrap(),
+            "custom"
+        );
     }
 }
