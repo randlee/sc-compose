@@ -6,6 +6,18 @@ import pytest
 import sc_compose
 
 
+@pytest.mark.parametrize("value", ["/", b"/"])
+def test_allowed_roots_rejects_scalar_strings_and_bytes(value):
+    with pytest.raises(sc_compose.ScConfigError, match="allowed_roots") as error:
+        sc_compose.ComposePolicy(allowed_roots=value)
+    assert error.value.code == "ERR_CONFIG_PARSE"
+
+
+def test_allowed_roots_accepts_path_iterables(tmp_path):
+    for roots in ([tmp_path], (tmp_path,), iter([tmp_path])):
+        assert len(sc_compose.ComposePolicy(allowed_roots=roots).allowed_roots) == 1
+
+
 @pytest.fixture
 def layout(tmp_path):
     project = tmp_path / "project"

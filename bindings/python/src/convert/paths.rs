@@ -1,4 +1,5 @@
 use pyo3::prelude::*;
+use pyo3::types::{PyBytes, PyString};
 use sc_compose_config::{Environment, load};
 use sc_composer::{ComposePolicy, ConfiningRoot};
 
@@ -12,6 +13,12 @@ pub(crate) fn extract_allowed_roots(
     let Some(value) = value else {
         return Ok(Vec::new());
     };
+    if value.is_instance_of::<PyString>() || value.is_instance_of::<PyBytes>() {
+        return Err(config_error(
+            "allowed_roots must be an iterable of paths, not a string or bytes".to_owned(),
+            Some("ERR_CONFIG_PARSE"),
+        ));
+    }
     let mut roots = Vec::new();
     for item in value.try_iter()? {
         roots.push(extract_allowed_root(&item?)?);
