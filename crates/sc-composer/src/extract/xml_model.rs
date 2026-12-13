@@ -68,16 +68,10 @@ pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ExtractError> {
                     },
                 )?;
             }
-            Event::End(end) => {
+            Event::End(_) => {
                 let (name, attributes, children) = stack
                     .pop()
                     .ok_or_else(|| super::malformed("unexpected XML closing tag".to_owned()))?;
-                let end_name = decode_name(end.name().as_ref())?;
-                if name != end_name {
-                    return Err(super::malformed(format!(
-                        "XML closing tag does not match opening tag: {name} != {end_name}"
-                    )));
-                }
                 attach_element(
                     &mut stack,
                     &mut root,
@@ -196,9 +190,6 @@ fn decode_attributes(
             super::malformed_with_source(format!("invalid XML attribute: {error}"), error)
         })?;
         let name = decode_name(attribute.key.as_ref())?;
-        if attributes.contains_key(&name) {
-            return Err(super::malformed(format!("duplicate XML attribute: {name}")));
-        }
         let value = attribute
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
             .map_err(|error| {
@@ -260,4 +251,25 @@ fn validate_parse_depth(depth: usize) -> Result<(), ExtractError> {
         )));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error;
+
+    use super::parse_xml;
+    use crate::DiagnosticCode;
+
+    #[test]
+    fn xml_parser_rejects_duplicate_attributes_and_mismatched_end_tags_with_sources() {
+        for (source, message) in [
+            ("<root a=\"1\" a=\"2\"/>", "invalid XML attribute"),
+            ("<root><child></root>", "XML parser rejected input"),
+        ] {
+            let error = parse_xml(source).unwrap_err();
+            assert_eq!(error.code(), DiagnosticCode::ErrExtractMalformed);
+            assert!(error.to_string().contains(message), "{error}");
+            assert!(error.source().is_some(), "{error}");
+        }
+    }
 }
