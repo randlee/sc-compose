@@ -1,41 +1,20 @@
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyTuple};
+use pyo3::types::{PyDict, PyFloat, PyInt, PyList, PyTuple};
 
-use crate::errors::validation_error;
+use crate::errors::{config_error, validation_error};
 
-pub(crate) fn json_to_py(py: Python<'_>, value: &serde_json::Value) -> PyResult<Py<PyAny>> {
-    match value {
-        serde_json::Value::Null => Ok(py.None()),
-        serde_json::Value::Bool(value) => {
-            Ok(PyBool::new(py, *value).to_owned().into_any().unbind())
-        }
-        serde_json::Value::Number(value) => {
-            if let Some(value) = value.as_i64() {
-                Ok(value.into_pyobject(py)?.unbind().into_any())
-            } else if let Some(value) = value.as_u64() {
-                Ok(value.into_pyobject(py)?.unbind().into_any())
-            } else if let Some(value) = value.as_f64() {
-                Ok(value.into_pyobject(py)?.unbind().into_any())
-            } else {
-                Ok(py.None())
-            }
-        }
-        serde_json::Value::String(value) => Ok(value.into_pyobject(py)?.unbind().into_any()),
-        serde_json::Value::Array(values) => {
-            let list = PyList::empty(py);
-            for value in values {
-                list.append(json_to_py(py, value)?)?;
-            }
-            Ok(list.into_any().unbind())
-        }
-        serde_json::Value::Object(values) => {
-            let dict = PyDict::new(py);
-            for (key, value) in values {
-                dict.set_item(key, json_to_py(py, value)?)?;
-            }
-            Ok(dict.into_any().unbind())
-        }
-    }
+pub(crate) fn json_to_py<T: serde::Serialize + ?Sized>(
+    py: Python<'_>,
+    value: &T,
+) -> PyResult<Py<PyAny>> {
+    let map_error =
+        |error: &dyn std::fmt::Display| config_error(error.to_string(), Some("ERR_CONFIG_PARSE"));
+    let serialized = serde_json::to_string(value).map_err(|error| map_error(&error))?;
+    let json = py.import("json").map_err(|error| map_error(&error))?;
+    Ok(json
+        .call_method1("loads", (serialized,))
+        .map_err(|error| map_error(&error))?
+        .unbind())
 }
 
 pub(crate) fn py_to_json_value(value: &Bound<'_, PyAny>) -> PyResult<serde_json::Value> {

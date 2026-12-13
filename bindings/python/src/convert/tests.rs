@@ -200,3 +200,45 @@ fn extract_var_map_rejects_invalid_variable_names() {
         assert_eq!(code, None);
     });
 }
+
+#[test]
+fn json_unsigned_integer_above_i64_remains_python_int() {
+    Python::initialize();
+    Python::attach(|py| {
+        let value = serde_json::json!(u64::MAX);
+        let converted = json_to_py(py, &value).unwrap();
+        assert!(converted.bind(py).is_instance_of::<pyo3::types::PyInt>());
+        assert_eq!(converted.bind(py).extract::<u64>().unwrap(), u64::MAX);
+    });
+}
+
+#[test]
+fn json_generic_serialization_preserves_large_integers_and_maps_errors() {
+    struct RefusesSerialization;
+    impl serde::Serialize for RefusesSerialization {
+        fn serialize<S: serde::Serializer>(&self, _serializer: S) -> Result<S::Ok, S::Error> {
+            Err(serde::ser::Error::custom(
+                "controlled serialization failure",
+            ))
+        }
+    }
+    Python::initialize();
+    Python::attach(|py| {
+        let converted = json_to_py(py, &u128::MAX).unwrap();
+        assert!(converted.bind(py).is_instance_of::<pyo3::types::PyInt>());
+        assert_eq!(
+            converted
+                .bind(py)
+                .str()
+                .unwrap()
+                .extract::<String>()
+                .unwrap(),
+            u128::MAX.to_string()
+        );
+        let error = json_to_py(py, &RefusesSerialization).unwrap_err();
+        let (kind, message, code) = py_error_details(py, &error);
+        assert_eq!(kind, "ScConfigError");
+        assert!(message.contains("controlled serialization failure"));
+        assert_eq!(code.as_deref(), Some("ERR_CONFIG_PARSE"));
+    });
+}

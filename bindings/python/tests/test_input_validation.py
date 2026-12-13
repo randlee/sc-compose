@@ -34,3 +34,26 @@ def test_non_json_iterables_are_rejected(value):
 
 def test_integer_boundaries_and_tuple_values_are_preserved():
     sc_compose.validate_input_value([-(2**63), 2**64 - 1, (True, None, 1.5)])
+
+
+def test_json_decoder_failure_uses_existing_config_error_in_child():
+    script = """
+import json
+import sc_compose
+
+def fail(_input):
+    raise ValueError("controlled decoder failure")
+
+json.loads = fail
+try:
+    sc_compose.input_value_from_yaml("value: 1")
+except sc_compose.ScConfigError as error:
+    assert error.code == "ERR_CONFIG_PARSE"
+    assert "controlled decoder failure" in str(error)
+else:
+    raise AssertionError("decoder failure was not propagated")
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, timeout=30
+    )
+    assert result.returncode == 0, result.stderr
