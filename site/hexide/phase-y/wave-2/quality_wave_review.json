@@ -1,0 +1,374 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "7a04ccc3f721fbca02d9c5b87c040df11f9808ea...47611a75b3836d8aa4f0e001da73a1c12a527267"
+ ],
+ "frozen_head": "47611a75b3836d8aa4f0e001da73a1c12a527267",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2496,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 11581,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12074,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6399,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 839,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-8yyu.1",
+   "severity": "blocking",
+   "location": "crates/sc-composer-beads/tests/runner_process_tree.rs:65",
+   "summary": "Process-containment test hangs forever instead of failing if containment regresses; orphan leaks; readiness read has no deadline",
+   "net_line_delta": 20,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.2",
+   "severity": "blocking",
+   "location": "bindings/sc-composer-beads-python/tests/test_input_safety.py:32",
+   "summary": "subprocess.run and child thread.join have no timeout in cycle/depth tests; a regression hangs the run",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.3",
+   "severity": "blocking",
+   "location": "bindings/python/tests/test_input_validation.py:14",
+   "summary": "Recursive-input child process has no timeout",
+   "net_line_delta": 3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.4",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/cli/render.rs:551",
+   "summary": "16-process append test relies on the scheduler to create lock contention; lock deadlock blocks child.wait forever; children not reaped on failure",
+   "net_line_delta": 40,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.5",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/support/mod.rs:168",
+   "summary": "ScComposeCommand output()/status() and one wait_with_output have no deadline; a CLI hang (see comp-rca3) blocks the suite",
+   "net_line_delta": -5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.6",
+   "severity": "blocking",
+   "location": "crates/sc-composer-beads/tests/fuzz_regressions.rs:1083",
+   "summary": "Concurrent-attach test leaves write overlap to the scheduler; publisher retry window of 50x10ms in src/render.rs can be exhausted under load",
+   "net_line_delta": 35,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.7",
+   "severity": "blocking",
+   "location": "crates/sc-composer-beads/tests/fuzz_regressions.rs:1023",
+   "summary": "10 s wall-clock rendezvous deadline can fail a correct run and reports no state",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.8",
+   "severity": "blocking",
+   "location": "bindings/sc-composer-beads-python/tests/test_contract.py:698",
+   "summary": "Real bd test inherits BEADS_DIR, BD_DOLT_* and HOME and can touch a real or shared store",
+   "net_line_delta": 12,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.9",
+   "severity": "blocking",
+   "location": "bindings/sc-composer-beads-python/tests/test_contract.py:701",
+   "summary": "preview_pour runs real bd in-process with no deadline",
+   "net_line_delta": 10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.10",
+   "severity": "blocking",
+   "location": "crates/sc-composer-beads/tests/bd_integration.rs:217",
+   "summary": "Teardown turns Windows sharing violation (os error 32) into success, hiding a live bd process; another test locks the swallow in",
+   "net_line_delta": -25,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.11",
+   "severity": "blocking",
+   "location": "crates/test-support/bounded_command.rs:89",
+   "summary": "Shared test runner polls try_wait with a 10 ms sleep up to a 600 s wall-clock limit",
+   "net_line_delta": 10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.12",
+   "severity": "important",
+   "location": "crates/sc-compose/src/command_error.rs:18",
+   "summary": "CommandError::usage emits a --json envelope with empty diagnostics, losing message and cause",
+   "net_line_delta": 5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.13",
+   "severity": "important",
+   "location": "crates/sc-compose/src/command_error.rs:13",
+   "summary": "Recovery hints are never serialized in --json output",
+   "net_line_delta": 20,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.14",
+   "severity": "important",
+   "location": "bindings/python/src/errors.rs:116",
+   "summary": "Python adapter drops validation and config recovery hints although exceptions have a recovery_hints slot",
+   "net_line_delta": 10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.15",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/bead.rs:540",
+   "summary": "Failures of the configured bd executable are swallowed with .ok()?, reported as formula source not found",
+   "net_line_delta": 25,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.16",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/paths.rs:17",
+   "summary": "sc-compose-config reports problems as bare strings with no code or recovery; warnings bypass the --json envelope",
+   "net_line_delta": 40,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.17",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/reports/publish.rs:24",
+   "summary": "All reporting failures, including I/O, are coded ERR_CONFIG_PARSE with no hint",
+   "net_line_delta": 30,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.18",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/renderer.rs:385",
+   "summary": "Infallible default constructors go through a fallible builder then expect()",
+   "net_line_delta": -4,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.19",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/sc_lint.rs:315",
+   "summary": "stdout parsed twice to recover a discarded error, using expect_err",
+   "net_line_delta": -6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.20",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/var_file_yaml.rs:99",
+   "summary": "Option<char> quote state needs an unreachable!() arm",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.21",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/layers.rs:14",
+   "summary": "Shared Rc<RefCell> warnings collector has no stated reason",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.22",
+   "severity": "important",
+   "location": "crates/sc-compose/src/config.rs:46",
+   "summary": "CLI bead commands load project config from process cwd, not the request working_directory; same request gets different allowed roots and bd_executable (reproduced on a partly edited build)",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.23",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/execute.rs:511",
+   "summary": "Relative request allowed_roots resolve against process cwd while template paths use working_directory; unresolvable roots silently dropped",
+   "net_line_delta": 12,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.24",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/bead.rs:698",
+   "summary": "Refused bead reads do not list configured roots (duplicate of ATM-QA-002)",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-8yyu.25",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/main.rs:95",
+   "summary": "Some tests read the developer's real HOME config; beads wheel suite has no autouse isolation",
+   "net_line_delta": 12,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.26",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/bead.rs:481",
+   "summary": "External source snapshot expands includes with default policy, ignoring configured roots (duplicate of ATM-QA-007)",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-8yyu.27",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/lib.rs:104",
+   "summary": "describe() prints canonical paths, showing verbatim \\\\?\\ prefixes on Windows (code reading only)",
+   "net_line_delta": 4,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.28",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/observability/tests.rs:88",
+   "summary": "Test name and panic message refer to deleted default_log_root",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.29",
+   "severity": "blocking",
+   "location": "release/publish-artifacts.toml:56",
+   "summary": "Publishable crate sc-compose-config, a =1.9.0 dependency of sc-compose, is in neither release inventory; publishing sc-compose would fail",
+   "net_line_delta": 14,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.30",
+   "severity": "blocking",
+   "location": "crates/sc-compose/src/commands/bead.rs:698",
+   "summary": "FR-4 and ADR-0027 D4: a refused read must list every effective root; CLI bead errors never do, and the beads wheel omits it for include escapes",
+   "net_line_delta": 20,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.31",
+   "severity": "important",
+   "location": "docs/project-plan.md:55",
+   "summary": "No Phase Y entry; dependency lists in project-plan and architecture omit sc-compose-config",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.32",
+   "severity": "important",
+   "location": "docs/install.md:119",
+   "summary": "Says output writes remain confined to the working root; FR-4 and ADR-0027 D6 say render --output/--append may write anywhere named",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.33",
+   "severity": "important",
+   "location": "CHANGELOG.md:6",
+   "summary": "Unreleased section empty: allowed_roots config, new request field, removed beads APIs, Rust 1.98.1 minimum",
+   "net_line_delta": 12,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.34",
+   "severity": "important",
+   "location": "bindings/python/src/convert/paths.rs:9",
+   "summary": "sc-compose wheel iterates a str passed as allowed_roots character by character; can grant filesystem root (reasoned from code)",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.35",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/bead.rs:478",
+   "summary": "capture_external_source uses ComposePolicy::default(), ignoring configured roots; design section 5 says confined_policy everywhere",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.36",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/layers.rs:112",
+   "summary": "Existing finding comp-z2vn still wrong: settings stack re-resolved after every file",
+   "net_line_delta": -5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.37",
+   "severity": "minor",
+   "location": "docs/architecture.md:1040",
+   "summary": "Says bead command calls execute_bead_request; CLI calls other entry points",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.38",
+   "severity": "minor",
+   "location": "(bead comp-9cdl):0",
+   "summary": "Per-finding line-count deltas were not recorded on finding beads",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-8yyu.39",
+   "severity": "important",
+   "location": "crates:0",
+   "summary": "Line budget, removal behaviour, wheel pytest and Windows cross-check not independently verified",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-8yyu.40",
+   "severity": "blocking",
+   "location": "crates/sc-composer-beads/src/runner.rs:475",
+   "summary": "Unit test depends on 50 ms and 1 s timeouts; timing-dependent tests are prohibited",
+   "net_line_delta": 5,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 336,
+ "summary": "FAIL: 37 open findings, 14 blocking. fmt, clippy and cargo test passed (1397 passed, 0 failed, 39 ignored) while another agent was editing the worktree; wheel pytest, Windows cross-check and CI were not run at this head. sc-compose-config has 486 production lines and no per-crate limit; workspace 34794 of 35293. net_line_delta values are quality-mgr estimates, not measurements."
+}

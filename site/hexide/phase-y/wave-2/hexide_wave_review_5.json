@@ -1,0 +1,144 @@
+{
+  "reviewer": "hexide-bd-reviewer comp-7rkn",
+  "mode": "aggressive",
+  "scope": [
+    "bindings/sc-composer-beads-python"
+  ],
+  "frozen_head": "5cb6ad13c951024d3935c3a39513d59b68761308",
+  "crates": [
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 892,
+      "limit": 866
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-qen0",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:551",
+      "summary": "allowed_roots is taken as any iterable. A Python str is iterable, so allowed_roots=\"/srv/x\" becomes one root per character, the first being \"/\". The library canonicalizes each entry (render.rs canonical roots, execute.rs:551 canonical_template_roots), so read confinement for templates and includes widens to the whole filesystem. A '.' character adds the process working directory. The stub promises",
+      "net_line_delta": -9
+    },
+    {
+      "id": "comp-67wf",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:227",
+      "summary": "validate_json_input recurses over dicts, lists and tuples with no cycle or depth check and runs before json.dumps. A self-referencing compose_variables or relations value (d['a'] = d) recurses until the native stack overflows, which kills the interpreter. json.dumps, which is called next, already detects cycles (ValueError) and depth (RecursionError), and with allow_nan=False it also rejects non-f",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-1wzx",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:218",
+      "summary": "PyO3 already extracts str and os.PathLike into PathBuf through os.fspath. coerce_path re-implements that and is applied by hand at five call sites (working_directory, template, rendered_formula, bd_executable, each allowed root).",
+      "net_line_delta": -14
+    },
+    {
+      "id": "comp-7rkn:F4",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:197",
+      "summary": "The library already owns the error envelope {code, message, details, recovery} (sc-composer-beads/src/error_json.rs, which builds the same OutputPathInvalid details, and BeadDiagnostic::graph_id_invalid, which adds the same rule). The adapter rebuilds details by hand for two variants, then keeps its own matches! list of five graph variants (lines 168-175) for which it serializes the envelope and s",
+      "net_line_delta": -26
+    },
+    {
+      "id": "comp-kisr",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:741",
+      "summary": "execute_revision and execute_with_operation repeat the render_by match, the request clone, the operation override, the options build, the detach/error mapping and the receipt conversion. The fallback also turns the parsed BeadRenderBy back into a string so the other function can parse it again (lines 766-769). The Option around operation is Some at every call site. revision_options_for_request ret",
+      "net_line_delta": -25
+    },
+    {
+      "id": "comp-7rkn:F6",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:724",
+      "summary": "The wire names 'sc-compose' and 'bd' of the library enum BeadRenderBy are spelled twice here (lines 724-728 and 750-754, plus the reverse map at 766-769) and again as clap names plus a match in sc-compose (cli/schema.rs:199, commands/bead.rs:35). BeadOperation, BeadStage and PourAuthorization own their tokens with as_str; BeadRenderBy does not.",
+      "net_line_delta": 6
+    },
+    {
+      "id": "comp-7rkn:F7",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:821",
+      "summary": "py_operations holds nine pyfunctions with the same signature and body shape that differ only in the BeadOperation constant and, for three of them, the root/dry_run/allow_uncommitted arguments.",
+      "net_line_delta": -35
+    },
+    {
+      "id": "comp-c0qm",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:415",
+      "summary": "The class keeps a serialized copy of the Rust receipt (wire) beside a field-by-field copy of the same receipt. to_json parses the string Rust just wrote, so its receipt_deserialization_error branch (lines 454-459) cannot be reached from input, and every receipt is serialized and converted eagerly.",
+      "net_line_delta": -15
+    },
+    {
+      "id": "comp-tdsw",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:504",
+      "summary": "serde_json::to_value, map_err to output_serialization_error, then json_to_py is written for graph, missing_edges (513-515) and relations (711-713); json_to_py then serializes the Value again. One generic conversion covers all of them.",
+      "net_line_delta": -10
+    },
+    {
+      "id": "comp-7hqk",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:92",
+      "summary": "The module initializer loads the class at line 961 (module.add(\"BeadComposeError\", bead_error_type(module.py())?)) and import fails if it cannot. The PyOnceLock is therefore filled before any Python call can raise, so the fallback is never taken. Its only caller besides error_with_details is its own Rust test. It was added by 21b49b75; no requirement for it was found in docs. Deleting it is safe f",
+      "net_line_delta": -20
+    },
+    {
+      "id": "comp-7rkn:F11",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/exception.py:14",
+      "summary": "About 35 lines hand-emulate the argument-count and type error messages of the earlier native class, plus a final-class guard, read-only properties and a synthetic __signature__. Every production construction comes from Rust with correct types. __module__ = \"builtins\" also makes the exception unpicklable (builtins.BeadComposeError does not exist), for example across multiprocessing. tests/test_cont",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-lsz9",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:284",
+      "summary": "A hand-kept second list of BeadOperation names that has already drifted: preview_repour is a valid operation and is missing. serde's unknown-variant error lists the variants from the enum itself. tests/test_contract.py pins the stale text.",
+      "net_line_delta": -3
+    },
+    {
+      "id": "comp-7rkn:F13",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:955",
+      "summary": "Three graph codes are typed again as literals in the adapter because the library returns them as literals from code() (error.rs:834-836) and GRAPH_CODES, documented as every BEADS_GRAPH_* code, omits them.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-7rkn:F14",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:560",
+      "summary": "The rule for merging configuration into a Beads request (append configured roots; an explicit bd_executable wins) is written here and in crates/sc-compose/src/commands/bead.rs:44-47. It cannot live in sc-composer-beads (boundary: no sc-compose-config dependency).",
+      "net_line_delta": 5
+    },
+    {
+      "id": "comp-7rkn:F15",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:867",
+      "summary": "Two ways to request the same operation: pour(dry_run=True) equals preview_pour, and repour(dry_run=True) equals preview_repour; request.operation with execute() is a third. The README documents them, and this is public API of a framework, so nothing here is evidence for deletion.",
+      "net_line_delta": -10
+    },
+    {
+      "id": "comp-7rkn:F16",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:736",
+      "summary": "The GIL is released around bd execution, but no cancellation or deadline is passed in and KeyboardInterrupt is not turned into cancellation. A hung bd blocks the calling thread and Ctrl-C is not seen until it returns. The library offers no cancellation input today (runner.rs), so the adapter cannot fix this alone.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-7rkn:F17",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:737",
+      "summary": "Operational failures (bd unavailable, render failed, graph conflict) raise BeadComposeError; the guideline asks for a result value and keeps exceptions for API misuse. The guideline is Proposed, and the raising form is shipped public API.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-7rkn:F18",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/pyproject.toml:7",
+      "summary": "The package version repeats the workspace version that the crate inherits (Cargo.toml version.workspace), and sc-lint version_sync exists to keep the copies equal. Maturin can take the version from Cargo.toml.",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -164
+}
