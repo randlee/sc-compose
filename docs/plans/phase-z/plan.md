@@ -39,6 +39,22 @@ Resolves every conflict found in the records scan:
 
 Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after its library bead. Net production lines: CLI ~−5,900, libraries ~+5,500, wheel +400; duplicates removed: 5.
 
+### Wave 1 — redundant-code cleanup (wave-6/7 aggressive findings mapped to develop)
+
+| Bead | Module | Est. |
+|---|---|---|
+| Z1.11 one extraction pipeline | sc-composer | −680 |
+| Z1.12 errors, frontmatter, lexer | sc-composer | −280 |
+| Z1.13 include/resolver/composer/validation internals (after Z1.1, Z1.3) | sc-composer | −170 |
+| Z1.14 execute/request/contract/errors/pour (after Z1.5) | sc-composer-beads | −215 |
+| Z1.15 graph/runner/render/snapshot (after Z1.14, Z1.5) | sc-composer-beads | −380 |
+| Z1.16 CLI observability, global `--json`, dups (after Z1.2, Z1.3, Z1.7) | sc-compose | −275 |
+| Z1.17 bindings/python internals (after Z1.9) | python | −145 |
+| Z1.18 beads-python internals (after Z1.9, Z1.14) | beads-python | −135 |
+| Additions folded into Z1.1–Z1.9 | various | −750 |
+
+Total ≈ −3,030 net production lines (reviewer estimates, upper bounds). Defects found in the sweep → Z3.3. Five unrecorded owner questions (mimalloc, report-catalog, `--id`, template-contracts scope env, subprocess deadlines) are decision beads under comp-phase-z, out of scope until decided.
+
 ## Wave 2 — trusted fixes (re-applied by hand, baseline-failing tests)
 
 | Bead | Defect | Note |
