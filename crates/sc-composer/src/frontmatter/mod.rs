@@ -7,6 +7,7 @@ mod parser;
 
 pub use model::{Frontmatter, ParsedTemplate};
 pub use parser::parse_template_document;
+pub(crate) use parser::required_variable_location;
 
 #[cfg(test)]
 mod tests {

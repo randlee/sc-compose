@@ -65,6 +65,82 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
     })
 }
 
+/// Locate a required declaration inside the parser's recognized header stack.
+pub(crate) fn required_variable_location(input: &str, variable: &str) -> Option<(usize, usize)> {
+    let input = input.strip_prefix('\u{feff}').unwrap_or(input);
+    let (headers, _) = split_frontmatter(input).ok()??;
+    for (header, block_line) in headers {
+        let raw: RawFrontmatter = serde_yaml::from_str(header).ok()?;
+        if !raw
+            .required_variables
+            .value
+            .iter()
+            .any(|name| name == variable)
+        {
+            if raw
+                .variables
+                .value
+                .get(variable)
+                .is_some_and(|declaration| declaration.required)
+            {
+                let (line, column) = declaration_key_line(header, "variables")?;
+                return Some((block_line + line, column));
+            }
+            continue;
+        }
+        let declaration = declaration_key_line(header, "required_variables");
+        if let Some((key_line, column)) = declaration {
+            let key_indent = header.lines().nth(key_line)?.len()
+                - header.lines().nth(key_line)?.trim_start().len();
+            for (index, line) in header.lines().enumerate().skip(key_line + 1) {
+                let trimmed = line.trim();
+                if let Some(item) = trimmed.strip_prefix("- ") {
+                    if serde_yaml::from_str::<String>(item).ok().as_deref() == Some(variable) {
+                        return Some((
+                            block_line + index,
+                            line.find(variable).map_or(column, |offset| offset + 1),
+                        ));
+                    }
+                } else if !trimmed.is_empty()
+                    && !trimmed.starts_with('#')
+                    && line.len() - line.trim_start().len() <= key_indent
+                {
+                    break;
+                }
+            }
+            return Some((block_line + key_line, column));
+        }
+    }
+    None
+}
+
+fn declaration_key_line(header: &str, key: &str) -> Option<(usize, usize)> {
+    let indentation = header
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
+        .map(|line| line.len() - line.trim_start().len())
+        .min()?;
+    header.lines().enumerate().find_map(|(index, line)| {
+        if line.len() - line.trim_start().len() != indentation {
+            return None;
+        }
+        let mapping_key = serde_yaml::from_str::<serde_yaml::Value>(line)
+            .ok()
+            .and_then(|value| {
+                value.as_mapping().map(|mapping| {
+                    mapping
+                        .keys()
+                        .any(|candidate| candidate.as_str() == Some(key))
+                })
+            })
+            .unwrap_or(false);
+        let block_key = line.split_once(':').is_some_and(|(candidate, _)| {
+            serde_yaml::from_str::<String>(candidate).ok().as_deref() == Some(key)
+        });
+        (mapping_key || block_key).then(|| (index, line.find(key).map_or(1, |offset| offset + 1)))
+    })
+}
+
 type FrontmatterSplit<'a> = (Vec<(&'a str, usize)>, &'a str);
 
 fn split_frontmatter(input: &str) -> Result<Option<FrontmatterSplit<'_>>, ComposeError> {
