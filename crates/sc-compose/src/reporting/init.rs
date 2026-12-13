@@ -14,9 +14,7 @@ use crate::reporting::output::{
     MaterializedReport, ReportOutputRequest, write_report_metadata_and_archive,
 };
 use crate::reporting::path::resolve_relative_path;
-use crate::reporting::scaffold::{
-    SMOKE_ENTRYPOINT_RELATIVE_PATH, SMOKE_METADATA_RELATIVE_PATH, write_report_scaffold,
-};
+use crate::reporting::scaffold::{SMOKE_ENTRYPOINT_RELATIVE_PATH, write_report_scaffold};
 use crate::var_file::load_var_file;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -110,7 +108,6 @@ fn write_smoke_outputs(
             kind: "smoke".to_owned(),
             status: "pass".to_owned(),
             entrypoint: PathBuf::from(SMOKE_ENTRYPOINT_RELATIVE_PATH),
-            metadata_path: PathBuf::from(SMOKE_METADATA_RELATIVE_PATH),
             latest_artifacts,
             archive,
         },

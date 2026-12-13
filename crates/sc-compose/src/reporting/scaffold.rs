@@ -15,7 +15,6 @@ pub(crate) const STARTER_SMOKE_FIXTURE_RELATIVE_PATH: &str =
     "reports/smoke/reference-template.html.j2";
 pub(crate) const STARTER_SMOKE_VARS_RELATIVE_PATH: &str = "reports/smoke/sample-vars.json";
 pub(crate) const SMOKE_ENTRYPOINT_RELATIVE_PATH: &str = "reports/latest/smoke/index.html";
-pub(crate) const SMOKE_METADATA_RELATIVE_PATH: &str = "reports/latest/smoke/report.json";
 
 const STARTER_REPORTS_TOML: &str = r#"[[report]]
 id = "smoke"

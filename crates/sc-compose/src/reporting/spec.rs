@@ -195,9 +195,6 @@ pub(crate) fn run_render_spec_report(
             kind: spec.kind_name().to_owned(),
             status: "pass".to_owned(),
             entrypoint: entrypoint.clone(),
-            metadata_path: PathBuf::from(crate::reporting::output::LATEST_ROOT_RELATIVE_PATH)
-                .join(spec.report_id())
-                .join("report.json"),
             latest_artifacts: vec![entrypoint],
             archive,
         },

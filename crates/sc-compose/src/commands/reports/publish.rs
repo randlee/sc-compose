@@ -4,7 +4,7 @@ use sc_composer::DiagnosticCode;
 use crate::commands::reports::{ReportsFinalizeArgs, ReportsPublishManifestArgs};
 use crate::exit_codes;
 use crate::path_utils::to_forward_slash;
-use crate::reporting::output::{FinalizeReportRequest, finalize_report_outputs};
+use crate::reporting::output::{ReportOutputRequest, finalize_report_outputs};
 use crate::reporting::publish_manifest::write_publish_manifest;
 use crate::{CommandError, print_json};
 
@@ -14,12 +14,12 @@ pub(crate) fn run_reports_finalize(
 ) -> Result<i32, CommandError> {
     let result = finalize_report_outputs(
         &args.root,
-        &FinalizeReportRequest {
+        &ReportOutputRequest {
             report_id: args.report_id.clone(),
             kind: args.kind.clone(),
             status: args.status.clone(),
             entrypoint: args.entrypoint.clone(),
-            artifacts: args.artifacts.clone(),
+            latest_artifacts: args.artifacts.clone(),
             archive: args.archive,
         },
     )

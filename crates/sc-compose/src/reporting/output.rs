@@ -15,7 +15,6 @@ pub(crate) struct ReportOutputRequest {
     pub(crate) kind: String,
     pub(crate) status: String,
     pub(crate) entrypoint: PathBuf,
-    pub(crate) metadata_path: PathBuf,
     pub(crate) latest_artifacts: Vec<PathBuf>,
     pub(crate) archive: bool,
 }
@@ -35,16 +34,6 @@ pub(crate) struct MaterializedReport {
     pub(crate) latest_artifacts: Vec<PathBuf>,
     #[serde(serialize_with = "crate::path_utils::serialize_paths")]
     pub(crate) archived_artifacts: Vec<PathBuf>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct FinalizeReportRequest {
-    pub(crate) report_id: String,
-    pub(crate) kind: String,
-    pub(crate) status: String,
-    pub(crate) entrypoint: PathBuf,
-    pub(crate) artifacts: Vec<PathBuf>,
-    pub(crate) archive: bool,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -79,12 +68,9 @@ pub(crate) fn write_report_metadata_and_archive(
 ) -> Result<MaterializedReport, OutputError> {
     let (produced_at, archive_label) = metadata::timestamp_pair()?;
     let latest_report_root = layout::latest_report_root(&request.entrypoint, &request.report_id)?;
-    let metadata = metadata::build(request, produced_at.clone());
-    materialization::write_metadata(
-        root,
-        &request.metadata_path,
-        metadata::serialize(&metadata)?,
-    )?;
+    let metadata_path = latest_report_root.join("report.json");
+    let metadata = metadata::build(request, &metadata_path, produced_at.clone());
+    materialization::write_metadata(root, &metadata_path, metadata::serialize(&metadata)?)?;
     let archived_artifacts = if request.archive {
         materialization::archive_artifacts(
             root,
@@ -93,7 +79,7 @@ pub(crate) fn write_report_metadata_and_archive(
             request
                 .latest_artifacts
                 .iter()
-                .chain(std::iter::once(&request.metadata_path))
+                .chain(std::iter::once(&metadata_path))
                 .map(PathBuf::as_path),
         )?
     } else {
@@ -106,12 +92,12 @@ pub(crate) fn write_report_metadata_and_archive(
         produced_at,
         status: request.status.clone(),
         entrypoint: request.entrypoint.clone(),
-        metadata: request.metadata_path.clone(),
+        metadata: metadata_path.clone(),
         latest_artifacts: request
             .latest_artifacts
             .iter()
             .cloned()
-            .chain(std::iter::once(request.metadata_path.clone()))
+            .chain(std::iter::once(metadata_path.clone()))
             .collect(),
         archived_artifacts,
     })
@@ -119,12 +105,12 @@ pub(crate) fn write_report_metadata_and_archive(
 
 pub(crate) fn finalize_report_outputs(
     root: &Path,
-    request: &FinalizeReportRequest,
+    request: &ReportOutputRequest,
 ) -> Result<MaterializedReport, OutputError> {
     let latest_report_root = layout::latest_report_root(&request.entrypoint, &request.report_id)?;
     let mut latest_artifacts = Vec::new();
     latest_artifacts.push(request.entrypoint.clone());
-    for artifact in &request.artifacts {
+    for artifact in &request.latest_artifacts {
         if artifact == &request.entrypoint {
             continue;
         }
@@ -140,18 +126,9 @@ pub(crate) fn finalize_report_outputs(
         latest_artifacts.push(artifact.clone());
     }
 
-    write_report_metadata_and_archive(
-        root,
-        &ReportOutputRequest {
-            report_id: request.report_id.clone(),
-            kind: request.kind.clone(),
-            status: request.status.clone(),
-            entrypoint: request.entrypoint.clone(),
-            metadata_path: latest_report_root.join("report.json"),
-            latest_artifacts,
-            archive: request.archive,
-        },
-    )
+    let mut request = request.clone();
+    request.latest_artifacts = latest_artifacts;
+    write_report_metadata_and_archive(root, &request)
 }
 
 #[cfg(test)]
@@ -160,9 +137,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    use super::{
-        FinalizeReportRequest, OutputError, ReportOutputRequest, write_report_metadata_and_archive,
-    };
+    use super::{OutputError, ReportOutputRequest, write_report_metadata_and_archive};
 
     static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
 
@@ -182,7 +157,6 @@ mod tests {
             kind: "smoke".to_owned(),
             status: "complete".to_owned(),
             entrypoint: PathBuf::from("reports/latest/demo/index.html"),
-            metadata_path: PathBuf::from("reports/latest/demo/report.json"),
             latest_artifacts: vec![
                 PathBuf::from("reports/latest/demo/index.html"),
                 PathBuf::from("reports/latest/demo/assets/style.css"),
@@ -252,12 +226,12 @@ mod tests {
     #[test]
     fn finalize_rejects_outside_artifacts_and_keeps_entrypoint_first() {
         let root = temp_root("containment");
-        let request = FinalizeReportRequest {
+        let request = ReportOutputRequest {
             report_id: "demo".to_owned(),
             kind: "smoke".to_owned(),
             status: "complete".to_owned(),
             entrypoint: PathBuf::from("reports/latest/demo/index.html"),
-            artifacts: vec![PathBuf::from("outside.txt")],
+            latest_artifacts: vec![PathBuf::from("outside.txt")],
             archive: false,
         };
         assert!(matches!(
@@ -265,15 +239,15 @@ mod tests {
             Err(OutputError::InvalidPath { .. })
         ));
 
-        let valid = FinalizeReportRequest {
-            artifacts: vec![
+        let valid = ReportOutputRequest {
+            latest_artifacts: vec![
                 request.entrypoint.clone(),
                 PathBuf::from("reports/latest/demo/second.html"),
             ],
             ..request
         };
         write_file(&root, &valid.entrypoint, "entrypoint");
-        write_file(&root, &valid.artifacts[1], "second");
+        write_file(&root, &valid.latest_artifacts[1], "second");
         let materialized = super::finalize_report_outputs(&root, &valid).unwrap();
         assert_eq!(
             materialized.latest_artifacts,
@@ -297,8 +271,10 @@ mod tests {
         fs::write(root.join(&request.latest_artifacts[0]), "v2").unwrap();
         write_report_metadata_and_archive(&root, &request).unwrap();
 
-        let metadata: serde_json::Value =
-            serde_json::from_slice(&fs::read(root.join(&request.metadata_path)).unwrap()).unwrap();
+        let metadata: serde_json::Value = serde_json::from_slice(
+            &fs::read(root.join("reports/latest/demo/report.json")).unwrap(),
+        )
+        .unwrap();
         assert_eq!(metadata["status"], "replaced");
         assert_eq!(metadata["artifacts"][0], "reports/latest/demo/index.html");
     }
