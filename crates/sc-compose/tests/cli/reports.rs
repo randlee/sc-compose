@@ -91,7 +91,7 @@ metadata = "reports/latest/sc-lint/report.json"
 
     assert_eq!(output.status.code(), Some(3));
     let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("missing required field 'producer'"));
+    assert!(stderr.contains("missing field `producer`"), "{stderr}");
 }
 
 #[test]

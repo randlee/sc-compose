@@ -79,9 +79,13 @@ metadata = "reports/latest/sc-lint/report.json"
     assert_envelope(&value);
     assert_eq!(value["payload"], serde_json::json!({}));
     assert_first_code(&value, "ERR_CONFIG_PARSE");
+    let detail = "TOML parse error at line 6, column 12\n  |\n6 | required = \"yes\"\n  |            ^^^^^\ninvalid type: string \"yes\", expected a boolean\n";
     assert_eq!(
         value["diagnostics"][0]["message"],
-        "report 'sc-lint' field 'required' must be true or false"
+        format!(
+            "failed to parse report catalog {}: {detail}: {detail}",
+            root.join("reports/catalog/reports.toml").display()
+        )
     );
 }
 
