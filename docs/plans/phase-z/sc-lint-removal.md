@@ -1,5 +1,7 @@
 # sc-lint runner removal (Phase Z)
 
+**Architect ruling (overrides any row below that keeps template-contracts):** the whole `sc-compose lint` command goes, including `--target template-contracts` (FR-8b retired, commit 0325ecd9; no repository sweep is an sc-compose feature). Delete `crates/sc-compose/src/commands/sc_lint.rs` entirely, the `Lint` variant and `ScLintArgs` in cli/schema.rs, the dispatch arm and `mod sc_lint`, and `template_lint::lint_repository_templates` (l.226) with its traversal helpers. Keep `template_lint::lint_request`/`lint_source` (`validate --lint`). Product Rust removed ≈ 735 + ~200.
+
 Rulings (Rand, 2026-12-13): "We don't add sc-lint to product." "We should just
 use sc-lint as a tool." "Only sc-lint-attributes should be referenced."
 
