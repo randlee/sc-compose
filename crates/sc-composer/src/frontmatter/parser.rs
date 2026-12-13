@@ -319,3 +319,17 @@ mod unknown_key_tests {
         assert_eq!(parsed.body(), "Hello\n");
     }
 }
+
+#[cfg(test)]
+mod stacked_duplicate_tests {
+    use super::parse_template_document;
+
+    #[test]
+    fn stacked_nested_duplicate_keys_retain_typed_parse_error() {
+        let source = "---\npass: 1\n---\n---\nmetadata: {nested: {key: 1, key: 2}}\n---\nbody";
+        let error = parse_template_document(source).unwrap_err();
+        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
+        assert!(error.to_string().contains("duplicate entry"), "{error}");
+        assert!(error.to_string().contains("line 5"), "{error}");
+    }
+}
