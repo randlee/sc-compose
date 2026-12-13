@@ -430,8 +430,8 @@ pub const PROVENANCE_KEY: &str = "sc_compose_graph";
 
 // The macro keeps validation identical at the Rust and serde boundaries.
 macro_rules! graph_string {
-    ($name:ident, $field:path, $rule:literal, $valid:expr) => {
-        #[doc = $rule]
+    ($(#[$doc:meta])* $name:ident, $field:path, $valid:expr) => {
+        $(#[$doc])*
         #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
         #[serde(try_from = "String", into = "String")]
         pub struct $name(String);
@@ -488,10 +488,10 @@ macro_rules! graph_string {
 }
 
 graph_string!(
+    /// A validated formula name. See [`GraphIdField::rule`] for its grammar.
     FormulaName,
     GraphIdField::Formula,
-    "A portable formula name: ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots.",
-    |s: &str| s
+        |s: &str| s
         .as_bytes()
         .first()
         .is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_')
@@ -532,34 +532,34 @@ impl FormulaName {
 }
 
 graph_string!(
+    /// A validated bead identifier. See [`GraphIdField::rule`] for its grammar.
     BeadId,
     GraphIdField::Bead,
-    "A non-empty bead id containing no whitespace.",
-    |s: &str| !s.is_empty()
+        |s: &str| !s.is_empty()
         && !s
             .chars()
             .any(|character| character.is_whitespace() || character.is_control())
 );
 graph_string!(
+    /// A validated attachment reference. See [`GraphIdField::rule`] for its grammar.
     GraphRef,
     GraphIdField::Ref,
-    "An attachment reference matching `[A-Za-z0-9_-]{1,32}`.",
-    |s: &str| (1..=32).contains(&s.len())
+        |s: &str| (1..=32).contains(&s.len())
         && s.bytes()
             .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
 );
 graph_string!(
+    /// A validated graph step identifier. See [`GraphIdField::rule`] for its grammar.
     StepId,
     GraphIdField::Step,
-    "A step id matching `[A-Za-z0-9_]{1,64}`; hyphens are forbidden.",
-    |s: &str| (1..=64).contains(&s.len())
+        |s: &str| (1..=64).contains(&s.len())
         && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
 );
 graph_string!(
+    /// A validated SHA-256 digest. See [`GraphIdField::rule`] for its grammar.
     Sha256Digest,
     GraphIdField::Digest,
-    "A `sha256:` prefix followed by exactly 64 lowercase hexadecimal digits.",
-    |s: &str| s.strip_prefix("sha256:").is_some_and(|hex| hex.len() == 64
+        |s: &str| s.strip_prefix("sha256:").is_some_and(|hex| hex.len() == 64
         && hex
             .bytes()
             .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)))
@@ -771,10 +771,10 @@ impl From<GraphEndpoint> for String {
 }
 
 graph_string!(
+    /// A validated custom dependency name. See [`GraphIdField::rule`] for its grammar.
     DependencyName,
     GraphIdField::DependencyType,
-    "A custom dependency token: an ASCII letter followed by ASCII letters, digits, underscores or hyphens.",
-    |s: &str| s.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+        |s: &str| s.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
         && s.bytes()
             .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
 );
