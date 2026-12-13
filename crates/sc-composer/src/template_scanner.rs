@@ -41,6 +41,20 @@ mod tests {
     use super::next_jinja_variable_expression;
 
     #[test]
+    fn variable_scan_skips_exact_unspaced_and_marked_raw_blocks() {
+        for raw in [
+            "{%raw%}{{ a }}{% endraw %}",
+            "{%- raw -%}{{ a }}{%- endraw -%}",
+        ] {
+            assert!(next_jinja_variable_expression(raw, 0).is_none());
+            let source = format!("{raw} {{{{ shown }}}}");
+            let span = next_jinja_variable_expression(&source, 0).unwrap();
+            assert_eq!(&source[span.open..span.close + 2], "{{ shown }}");
+            assert!(next_jinja_variable_expression(&source, span.close + 2).is_none());
+        }
+    }
+
+    #[test]
     fn variable_scan_skips_marked_raw_blocks_and_quoted_closing_delimiters() {
         for source in [
             r#"{{ "}}" }} {{ shown }}"#,
