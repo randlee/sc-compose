@@ -11,6 +11,35 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 #[test]
+fn overflowing_var_file_number_json_reports_location_and_recovery() {
+    let root = TempFixture::new("overflow-var-file");
+    write_file(&root.path.join("t.j2"), "Hello {{ x }}");
+    write_file(&root.path.join("vars.json"), "{\n  \"x\": 1e400\n}");
+    let output = sc_compose()
+        .args(["render", "--root"])
+        .arg(&root.path)
+        .args(["--file", "t.j2", "--var-file"])
+        .arg(root.path.join("vars.json"))
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(3));
+    let envelope: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let diagnostic = &envelope["diagnostics"][0];
+    assert_eq!(diagnostic["code"], "ERR_CONFIG_VARFILE");
+    assert_eq!(diagnostic["line"], 2);
+    assert!(
+        diagnostic["column"]
+            .as_u64()
+            .is_some_and(|column| column > 0)
+    );
+    let message = diagnostic["message"].as_str().unwrap();
+    assert!(message.contains("finite"));
+    assert!(message.contains("replace"));
+    assert!(message.contains("number out of range"));
+}
+
+#[test]
 fn render_rejects_global_input_before_pass_without_all() {
     let root = temp_root("render-global-before-pass");
     write_file(&root.join("t.j2"), "Hello {{ name }}");

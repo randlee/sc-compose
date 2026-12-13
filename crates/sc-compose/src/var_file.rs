@@ -35,7 +35,8 @@ pub(crate) fn parse_var_file_contents(
     contents: &str,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
     let mut vars = BTreeMap::new();
-    if let Ok(value) = json::parse_json_value_rejecting_duplicate_keys(contents) {
+    let json_result = json::parse_json_value_rejecting_duplicate_keys(contents);
+    if let Ok(value) = json_result {
         if let Some(value) = json::find_out_of_range_json_integer(contents) {
             return Err(VarFileDecodeError::OutOfRangeInteger { value }.into_command_error());
         }
@@ -54,13 +55,10 @@ pub(crate) fn parse_var_file_contents(
             })?;
         }
     } else {
-        if let Err(error) = json::parse_json_value_rejecting_duplicate_keys(contents)
+        if let Err(error) = json_result
             && error.to_string().starts_with("number out of range")
         {
-            return Err(CommandError::usage_with_code(
-                anyhow!("var-file numbers must be finite"),
-                DiagnosticCode::ErrConfigVarfile,
-            ));
+            return Err(VarFileDecodeError::NonFiniteJson(error).into_command_error());
         }
         let value = serde_yaml::from_str::<serde_yaml::Value>(contents).map_err(|error| {
             VarFileDecodeError::InvalidFormat(anyhow!(error)).into_command_error()
@@ -114,6 +112,7 @@ fn insert_var(
 #[derive(Debug)]
 enum VarFileDecodeError {
     InvalidFormat(anyhow::Error),
+    NonFiniteJson(serde_json::Error),
     OutOfRangeInteger { value: String },
     UnsupportedYamlMergeKey { line: usize, column: usize },
     NotAnObject,
@@ -126,6 +125,21 @@ impl VarFileDecodeError {
                 error.context("var-file must be valid JSON or YAML"),
                 DiagnosticCode::ErrConfigParse,
             ),
+            Self::NonFiniteJson(error) => {
+                let (line, column) = (error.line(), error.column());
+                let mut result = CommandError::usage_with_code_and_hints(
+                    anyhow!(error).context(
+                        "var-file numbers must be finite; replace the overflowing number with a finite value",
+                    ),
+                    DiagnosticCode::ErrConfigVarfile,
+                    vec![RecoveryHint::new(RecoveryHintKind::InspectInput {
+                        description: "replace the overflowing number with a finite value".to_owned(),
+                    })],
+                );
+                result.diagnostics[0].line = Some(line);
+                result.diagnostics[0].column = Some(column);
+                result
+            }
             Self::OutOfRangeInteger { value } => CommandError::usage_with_code(
                 anyhow!("JSON integer {value} is outside the representable range"),
                 DiagnosticCode::ErrConfigVarfile,
@@ -147,6 +161,28 @@ impl VarFileDecodeError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overflowing_json_number_retains_source_location_and_recovery() {
+        let contents = "{\n  \"x\": 1e400\n}";
+        let source = json::parse_json_value_rejecting_duplicate_keys(contents).unwrap_err();
+        let error = parse_var_file_contents(contents).unwrap_err();
+        assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
+        assert_eq!(
+            error.diagnostic_code,
+            Some(DiagnosticCode::ErrConfigVarfile)
+        );
+        assert!(error.error.downcast_ref::<serde_json::Error>().is_some());
+        assert_eq!(error.diagnostics[0].line, Some(source.line()));
+        assert_eq!(error.diagnostics[0].column, Some(source.column()));
+        assert!(error.diagnostics[0].message.contains("finite"));
+        assert!(!error.recovery_hints.is_empty());
+        assert!(error.diagnostics[0].message.contains("replace"));
+        let diagnostic = serde_json::to_value(&error.diagnostics[0]).unwrap();
+        assert_eq!(diagnostic["line"], source.line());
+        assert_eq!(diagnostic["column"], source.column());
+        assert!(diagnostic["message"].as_str().unwrap().contains("replace"));
+    }
 
     #[test]
     fn overflowing_json_number_is_not_a_yaml_string() {
