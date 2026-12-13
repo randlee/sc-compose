@@ -175,8 +175,6 @@ fn run(
 ) -> Result<BeadGraph, BeadComposeError> {
     validate::scope(request)?;
     let rendered = formula_input.read()?;
-    // Validate UTF-8 before handing bytes to bd's parser.
-    validate::digest(&rendered)?;
     let args = vec![
         "cook".into(),
         public_path_display(formula_input.path()),
