@@ -330,33 +330,65 @@ pub fn protect_higher_braces(text: &str, brace_count: usize) -> String {
         return text.to_owned();
     }
 
+    let lower_open = "{".repeat(brace_count);
+    let lower_close = "}".repeat(brace_count);
     let mut result = String::with_capacity(text.len());
-    let mut cursor = 0usize;
-    loop {
-        let Some(found) = text[cursor..].find(&open_delim) else {
-            result.push_str(&text[cursor..]);
-            break;
-        };
-        let absolute_start = cursor + found;
-        let after_open = absolute_start + open_delim.len();
-        let Some(relative_end) = text[after_open..].find(&close_delim) else {
-            result.push_str(&text[cursor..]);
-            break;
-        };
-        let absolute_end = after_open + relative_end + close_delim.len();
-        result.push_str(&text[cursor..absolute_start]);
-        result.push_str("{% raw %}");
-        result.push_str(&text[absolute_start..absolute_end]);
-        // The synthetic block must not consume the original following newline.
-        if text[absolute_end..].starts_with('\n') || text[absolute_end..].starts_with("\r\n") {
-            result.push_str("{% endraw +%}");
+    let mut cursor = 0;
+    while cursor < text.len() {
+        let rest = &text[cursor..];
+        if rest.starts_with(&open_delim) {
+            let after_open = cursor + open_delim.len();
+            let Some(relative_end) = text[after_open..].find(&close_delim) else {
+                result.push_str(rest);
+                break;
+            };
+            let end = after_open + relative_end + close_delim.len();
+            result.push_str("{% raw %}");
+            result.push_str(&text[cursor..end]);
+            if text[end..].starts_with('\n') || text[end..].starts_with("\r\n") {
+                result.push_str("{% endraw +%}");
+            } else {
+                result.push_str("{% endraw %}");
+            }
+            cursor = end;
+        } else if rest.starts_with(&lower_open) {
+            let after_open = cursor + lower_open.len();
+            if let Some(end) = quoted_aware_close(text, after_open, &lower_close) {
+                result.push_str(&text[cursor..end]);
+                cursor = end;
+            } else {
+                result.push_str(rest);
+                break;
+            }
         } else {
-            result.push_str("{% endraw %}");
+            let Some(ch) = rest.chars().next() else { break };
+            result.push(ch);
+            cursor += ch.len_utf8();
         }
-        cursor = absolute_end;
     }
-
     result
+}
+
+fn quoted_aware_close(text: &str, start: usize, close: &str) -> Option<usize> {
+    let mut quote = None;
+    let mut escaped = false;
+    for (offset, ch) in text[start..].char_indices() {
+        let index = start + offset;
+        if let Some(delimiter) = quote {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == delimiter {
+                quote = None;
+            }
+        } else if matches!(ch, '\'' | '"') {
+            quote = Some(ch);
+        } else if text[index..].starts_with(close) {
+            return Some(index + close.len());
+        }
+    }
+    None
 }
 
 fn resolve_attempt_label(request: &ComposeRequest) -> String {
@@ -595,6 +627,16 @@ mod tests {
     use crate::{
         ComposeError, DiagnosticCode, VariableName, VariableSource, compose, compose_with_observer,
     };
+
+    #[test]
+    fn higher_braces_inside_quoted_expressions_are_not_protected() {
+        let source = "{{ '{{{ b }}}' }}\nC";
+        assert_eq!(super::protect_higher_braces(source, 2), source);
+        assert_eq!(
+            super::protect_higher_braces("{{ value }} {{{ b }}}\nC", 2),
+            "{{ value }} {% raw %}{{{ b }}}{% endraw +%}\nC"
+        );
+    }
 
     #[derive(Default)]
     struct CapturingObserver {

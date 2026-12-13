@@ -3390,3 +3390,20 @@ fn missing_pass_group_values_preserve_json_flag() {
         );
     }
 }
+
+#[test]
+fn multi_pass_string_literal_can_generate_next_pass_expression() {
+    let root = temp_root("pass-string-braces");
+    write_file(
+        &root.join("multi.j2"),
+        "---\npass: 1\n---\n---\npass: 2\ndefaults: {b: B}\n---\n{{ '{{{ b }}}' }}\nC\n",
+    );
+    let output = sc_compose()
+        .args(["render", "--root"])
+        .arg(&root)
+        .args(["--file", "multi.j2", "--all", "--pass", "1", "--pass", "2"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "B\nC\n");
+}

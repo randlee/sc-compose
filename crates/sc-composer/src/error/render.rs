@@ -180,6 +180,11 @@ impl RenderError {
                 located.engine.template_name, located.engine.line
             );
             self.relocate_message(&replacement);
+            if self.code == Some(DiagnosticCode::ErrRenderRaised)
+                && !self.message.contains(&replacement)
+            {
+                self.message = format!("{} ({replacement})", self.message);
+            }
         }
         self
     }

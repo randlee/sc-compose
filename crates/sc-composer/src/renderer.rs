@@ -331,12 +331,34 @@ impl std::fmt::Display for RaisedException {
 
 impl std::error::Error for RaisedException {}
 
-fn raise_exception(message: String) -> Result<String, Error> {
-    Err(Error::new(minijinja::ErrorKind::InvalidOperation, message).with_source(RaisedException))
+#[derive(Debug)]
+struct RaiseException;
+
+impl minijinja::value::Object for RaiseException {
+    fn call(
+        self: &std::sync::Arc<Self>,
+        _state: &State<'_, '_>,
+        args: &[JinjaValue],
+    ) -> Result<JinjaValue, Error> {
+        let (message,): (String,) = minijinja::value::from_args(args)?;
+        Err(Error::new(minijinja::ErrorKind::InvalidOperation, message)
+            .with_source(RaisedException))
+    }
+
+    fn render(
+        self: &std::sync::Arc<Self>,
+        _formatter: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
+        Ok(())
+    }
+
+    fn is_true(self: &std::sync::Arc<Self>) -> bool {
+        false
+    }
 }
 
 fn configure_environment(env: &mut Environment<'static>, escape_mode: TemplateEscapeMode) {
-    env.add_function("raise_exception", raise_exception);
+    env.add_global("raise_exception", JinjaValue::from_object(RaiseException));
     env.set_trim_blocks(true);
     env.set_lstrip_blocks(true);
     // Keep sc-compose's historical extension policy when Minijinja's `json`
