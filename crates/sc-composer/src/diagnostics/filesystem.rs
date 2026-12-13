@@ -9,6 +9,42 @@ pub(crate) enum FilesystemErrorClass {
     NotFound,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum FilesystemOperation {
+    IncludeRead,
+    IncludeResolve,
+    TemplateResolve,
+    DeployedRead,
+}
+
+impl FilesystemErrorClass {
+    pub(crate) fn diagnostic(
+        self,
+        operation: FilesystemOperation,
+        noun: &str,
+        path: &Path,
+    ) -> (super::DiagnosticCode, String) {
+        use super::DiagnosticCode::{
+            ErrConfigParse, ErrConfigRead, ErrIncludeFilesystemLoop, ErrIncludeIsADirectory,
+            ErrIncludeNotFound, ErrIncludePermissionDenied, ErrResolveNotFound,
+        };
+        use FilesystemOperation::{DeployedRead, IncludeRead, TemplateResolve};
+        let (code, phrase) = match (operation, self) {
+            (DeployedRead, Self::NotFound) => (ErrResolveNotFound, "not found"),
+            (DeployedRead | IncludeRead, Self::InvalidData) => {
+                (ErrConfigRead, "is not valid UTF-8 text")
+            }
+            (DeployedRead, _) => (ErrConfigParse, "could not be read"),
+            (_, Self::PermissionDenied) => (ErrIncludePermissionDenied, "permission denied"),
+            (_, Self::FilesystemLoop) => (ErrIncludeFilesystemLoop, "is a filesystem symlink loop"),
+            (TemplateResolve, _) => (ErrResolveNotFound, "not found"),
+            (_, Self::IsADirectory) => (ErrIncludeIsADirectory, "is a directory, not a file"),
+            _ => (ErrIncludeNotFound, "not found"),
+        };
+        (code, format!("{noun} {phrase}: {}", path.display()))
+    }
+}
+
 pub(crate) fn classify_filesystem_error(
     path: &Path,
     error: &std::io::Error,
@@ -71,7 +107,8 @@ mod tests {
 
     #[test]
     fn classifies_stable_io_error_categories() {
-        let missing = std::env::temp_dir().join("sc-compose-diagnostics-missing");
+        let directory = tempfile::tempdir().unwrap();
+        let missing = directory.path().join("missing");
         assert_eq!(
             classify_filesystem_error(
                 &missing,
@@ -100,6 +137,73 @@ mod tests {
             ),
             FilesystemErrorClass::IsADirectory
         );
+    }
+
+    #[test]
+    fn filesystem_codes_preserve_operation_specific_contracts() {
+        use super::FilesystemOperation;
+        use crate::DiagnosticCode;
+        let operations = [
+            FilesystemOperation::IncludeRead,
+            FilesystemOperation::IncludeResolve,
+            FilesystemOperation::TemplateResolve,
+            FilesystemOperation::DeployedRead,
+        ];
+        for (class, expected) in [
+            (
+                FilesystemErrorClass::InvalidData,
+                [
+                    DiagnosticCode::ErrConfigRead,
+                    DiagnosticCode::ErrIncludeNotFound,
+                    DiagnosticCode::ErrResolveNotFound,
+                    DiagnosticCode::ErrConfigRead,
+                ],
+            ),
+            (
+                FilesystemErrorClass::PermissionDenied,
+                [
+                    DiagnosticCode::ErrIncludePermissionDenied,
+                    DiagnosticCode::ErrIncludePermissionDenied,
+                    DiagnosticCode::ErrIncludePermissionDenied,
+                    DiagnosticCode::ErrConfigParse,
+                ],
+            ),
+            (
+                FilesystemErrorClass::IsADirectory,
+                [
+                    DiagnosticCode::ErrIncludeIsADirectory,
+                    DiagnosticCode::ErrIncludeIsADirectory,
+                    DiagnosticCode::ErrResolveNotFound,
+                    DiagnosticCode::ErrConfigParse,
+                ],
+            ),
+            (
+                FilesystemErrorClass::FilesystemLoop,
+                [
+                    DiagnosticCode::ErrIncludeFilesystemLoop,
+                    DiagnosticCode::ErrIncludeFilesystemLoop,
+                    DiagnosticCode::ErrIncludeFilesystemLoop,
+                    DiagnosticCode::ErrConfigParse,
+                ],
+            ),
+            (
+                FilesystemErrorClass::NotFound,
+                [
+                    DiagnosticCode::ErrIncludeNotFound,
+                    DiagnosticCode::ErrIncludeNotFound,
+                    DiagnosticCode::ErrResolveNotFound,
+                    DiagnosticCode::ErrResolveNotFound,
+                ],
+            ),
+        ] {
+            for (operation, expected) in operations.into_iter().zip(expected) {
+                let (code, message) =
+                    class.diagnostic(operation, "target", std::path::Path::new("file"));
+                assert_eq!(code, expected);
+                assert!(message.starts_with("target "));
+                assert!(message.ends_with(": file"));
+            }
+        }
     }
 
     #[test]

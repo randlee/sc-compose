@@ -347,37 +347,6 @@ fn dynamic_include_error(stack: &[PathBuf]) -> ComposeError {
     .into()
 }
 
-fn classify_read_error(path: &Path, error: &std::io::Error) -> (DiagnosticCode, String) {
-    match crate::diagnostics::classify_filesystem_error(path, error) {
-        crate::diagnostics::FilesystemErrorClass::InvalidData => (
-            DiagnosticCode::ErrConfigRead,
-            format!("template file is not valid UTF-8: {}", path.display()),
-        ),
-        crate::diagnostics::FilesystemErrorClass::PermissionDenied => (
-            DiagnosticCode::ErrIncludePermissionDenied,
-            format!("permission denied reading include file: {}", path.display()),
-        ),
-        crate::diagnostics::FilesystemErrorClass::IsADirectory => (
-            DiagnosticCode::ErrIncludeIsADirectory,
-            format!(
-                "include target is a directory, not a file: {}",
-                path.display()
-            ),
-        ),
-        crate::diagnostics::FilesystemErrorClass::FilesystemLoop => (
-            DiagnosticCode::ErrIncludeFilesystemLoop,
-            format!(
-                "include target is a filesystem symlink loop: {}",
-                path.display()
-            ),
-        ),
-        crate::diagnostics::FilesystemErrorClass::NotFound => (
-            DiagnosticCode::ErrIncludeNotFound,
-            format!("include file not found: {}", path.display()),
-        ),
-    }
-}
-
 fn read_and_hash_source(
     path: &Path,
     root: &Path,
@@ -398,7 +367,12 @@ fn read_and_hash_source(
     }
 
     let raw_bytes = std::fs::read(path).map_err(|error| {
-        let (code, message) = classify_read_error(path, &error);
+        let (code, message) = crate::diagnostics::classify_filesystem_error(path, &error)
+            .diagnostic(
+                crate::diagnostics::FilesystemOperation::IncludeRead,
+                "include file",
+                path,
+            );
         IncludeError::new(code, message, stack.to_vec()).with_source(error)
     })?;
     let source = canonical_source(path, root, allowed_roots)?;
@@ -416,12 +390,13 @@ fn read_and_hash_source(
     .to_owned();
     add_node(&mut state.nodes, &mut state.source_hashes, source, hash);
     String::from_utf8(raw_bytes).map_err(|error| {
-        IncludeError::new(
-            DiagnosticCode::ErrConfigRead,
-            format!("template file is not valid UTF-8: {}", path.display()),
-            stack.to_vec(),
-        )
-        .with_source(error)
-        .into()
+        let (code, message) = crate::diagnostics::FilesystemErrorClass::InvalidData.diagnostic(
+            crate::diagnostics::FilesystemOperation::IncludeRead,
+            "include file",
+            path,
+        );
+        IncludeError::new(code, message, stack.to_vec())
+            .with_source(error)
+            .into()
     })
 }

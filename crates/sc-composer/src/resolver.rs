@@ -144,40 +144,15 @@ pub(crate) fn canonicalize_with_roots(
     match canonicalize_within_roots(path, &root, &containment_roots) {
         Ok(Canonicalization::Existing(canonical)) => Ok(canonical),
         Ok(Canonicalization::Missing { candidate, source }) => {
-            match crate::diagnostics::classify_filesystem_error(&candidate, &source) {
-                crate::diagnostics::FilesystemErrorClass::PermissionDenied => {
-                    return Err(ResolveError::new(
-                        DiagnosticCode::ErrIncludePermissionDenied,
-                        format!(
-                            "permission denied reading template path: {}",
-                            candidate.display()
-                        ),
-                        vec![candidate],
-                    )
-                    .with_source(source)
-                    .into());
-                }
-                crate::diagnostics::FilesystemErrorClass::FilesystemLoop => {
-                    return Err(ResolveError::new(
-                        DiagnosticCode::ErrIncludeFilesystemLoop,
-                        format!(
-                            "template path is a filesystem symlink loop: {}",
-                            candidate.display()
-                        ),
-                        vec![candidate],
-                    )
-                    .with_source(source)
-                    .into());
-                }
-                _ => {}
-            }
-            Err(ResolveError::new(
-                DiagnosticCode::ErrResolveNotFound,
-                format!("template path not found: {}", candidate.display()),
-                vec![candidate],
-            )
-            .with_source(source)
-            .into())
+            let (code, message) =
+                crate::diagnostics::classify_filesystem_error(&candidate, &source).diagnostic(
+                    crate::diagnostics::FilesystemOperation::TemplateResolve,
+                    "template path",
+                    &candidate,
+                );
+            Err(ResolveError::new(code, message, vec![candidate])
+                .with_source(source)
+                .into())
         }
         Err(ContainmentEscape { candidate }) => Err(ResolveError::new(
             DiagnosticCode::ErrResolveEscape,

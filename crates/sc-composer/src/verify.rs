@@ -5,7 +5,6 @@ use std::path::Path;
 
 use similar::TextDiff;
 
-use crate::diagnostics::DiagnosticCode;
 use crate::error::{ConfigError, RecoveryHint, RecoveryHintKind};
 use crate::observer::{CompositionObserver, NoopObserver, VerifyEndEvent, VerifyStartEvent};
 use crate::types::{ComposeRequest, VerifyResult};
@@ -67,23 +66,12 @@ pub fn verify_with_observer(
 
 fn read_deployed_text(deployed_path: &Path) -> Result<String, ComposeError> {
     fs::read_to_string(deployed_path).map_err(|error| {
-        let code = if error.kind() == std::io::ErrorKind::NotFound {
-            DiagnosticCode::ErrResolveNotFound
-        } else if error.kind() == std::io::ErrorKind::InvalidData {
-            DiagnosticCode::ErrConfigRead
-        } else {
-            DiagnosticCode::ErrConfigParse
-        };
-        let message = if code == DiagnosticCode::ErrResolveNotFound {
-            format!("deployed file not found: {}", deployed_path.display())
-        } else if code == DiagnosticCode::ErrConfigRead {
-            format!(
-                "deployed file is not valid UTF-8 text: {}",
-                deployed_path.display()
-            )
-        } else {
-            format!("failed to read deployed file: {}", deployed_path.display())
-        };
+        let (code, message) = crate::diagnostics::classify_filesystem_error(deployed_path, &error)
+            .diagnostic(
+                crate::diagnostics::FilesystemOperation::DeployedRead,
+                "deployed file",
+                deployed_path,
+            );
         ConfigError::new(code, message)
             .with_source(error)
             .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
