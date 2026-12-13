@@ -103,7 +103,7 @@ change is to remove the 5 recipes listed above. Optionally replace `view` with
 | Bucket | Lines removed |
 |---|---|
 | Prod Rust: `sc_lint.rs` non-test (~535 of 735, keeping ~60) + schema/dispatch/mod (~5) | ~480 |
-| Test Rust: 18 `tests/sc_lint_*.rs` files | 2,697 |
+| Test Rust: 18 `tests/sc_lint_*.rs` files | 2,699 |
 | Test Rust: `sc_lint.rs` `mod tests` | ~200 |
 | Test Rust: `support/mod.rs` sc-lint helpers + fakes | ~275 |
 | Test Rust: `repo_boundaries.rs` external sc-lint tests | ~104 |
