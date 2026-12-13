@@ -16,21 +16,11 @@ pub(crate) fn lint_request(request: &ComposeRequest) -> Result<Vec<Diagnostic>, 
         sc_composer::expand_includes(&resolved.resolved_path, &request.root, &request.policy)
             .map_err(CommandError::compose)?;
 
-    let mode = expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| {
-            (path == &resolved.resolved_path)
-                .then(|| {
-                    passes
-                        .first()
-                        .and_then(sc_composer::Frontmatter::json_escape_mode)
-                })
-                .flatten()
-        })
-        .map_or(JsonEscapeMode::Auto, |frontmatter_mode| {
-            resolve_json_escape_mode(request.policy.json_escape_mode, Some(frontmatter_mode))
-        });
+    let mode = template_json_escape_mode(
+        &resolved.resolved_path,
+        &expanded,
+        request.policy.json_escape_mode,
+    );
     let json_context = is_json_template_path(&resolved.resolved_path);
 
     Ok(expanded
@@ -226,10 +216,12 @@ impl TemplateContractsAccumulator {
 pub(crate) fn lint_repository_templates(
     root: &Path,
     roots: &sc_compose_config::EffectiveRoots,
+    excluded_directories: &[PathBuf],
 ) -> Result<TemplateContractsReport, CommandError> {
-    let templates = discover_repository_json_templates(root).map_err(|error| {
-        CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigRead)
-    })?;
+    let templates =
+        discover_repository_json_templates(root, excluded_directories).map_err(|error| {
+            CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigRead)
+        })?;
     let confining_root = ConfiningRoot::new(root).map_err(|error| {
         CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigMode)
     })?;
@@ -250,7 +242,7 @@ fn lint_repository_template(
     let policy = crate::config::confined_policy(ComposePolicy::default(), roots);
     let expanded =
         expand_includes(template, confining_root, &policy).map_err(CommandError::compose)?;
-    let mode = template_json_escape_mode(template, &expanded);
+    let mode = template_json_escape_mode(template, &expanded, None);
     let mode_name = match mode {
         JsonEscapeMode::Auto => "auto",
         JsonEscapeMode::Legacy => "legacy",
@@ -318,34 +310,38 @@ fn lint_repository_template(
 fn template_json_escape_mode(
     template: &Path,
     expanded: &sc_composer::ExpandedTemplate,
+    requested: Option<JsonEscapeMode>,
 ) -> JsonEscapeMode {
     let canonical_template = template
         .canonicalize()
         .unwrap_or_else(|_| template.to_path_buf());
-    expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| {
-            (path == template || path == &canonical_template)
-                .then(|| {
-                    passes
-                        .first()
-                        .and_then(sc_composer::Frontmatter::json_escape_mode)
-                })
-                .flatten()
-        })
-        .map_or(JsonEscapeMode::Auto, |declared| {
-            resolve_json_escape_mode(None, Some(declared))
-        })
+    let declared = expanded.frontmatters.iter().find_map(|(path, passes)| {
+        (path == template || path == &canonical_template)
+            .then(|| {
+                passes
+                    .first()
+                    .and_then(sc_composer::Frontmatter::json_escape_mode)
+            })
+            .flatten()
+    });
+    resolve_json_escape_mode(requested, declared)
 }
 
 /// Traverse the repository for JSON templates in the configured lint scope.
-fn discover_repository_json_templates(root: &Path) -> std::io::Result<Vec<PathBuf>> {
+fn discover_repository_json_templates(
+    root: &Path,
+    excluded_directories: &[PathBuf],
+) -> std::io::Result<Vec<PathBuf>> {
     let mut templates = Vec::new();
     visit_template_dir(
         root,
         &mut templates,
-        template_contracts_scope() == "production",
+        root,
+        if template_contracts_scope() == "production" {
+            excluded_directories
+        } else {
+            &[]
+        },
     )?;
     templates.sort();
     Ok(templates)
@@ -354,7 +350,8 @@ fn discover_repository_json_templates(root: &Path) -> std::io::Result<Vec<PathBu
 fn visit_template_dir(
     directory: &Path,
     templates: &mut Vec<PathBuf>,
-    production_only: bool,
+    root: &Path,
+    excluded_directories: &[PathBuf],
 ) -> std::io::Result<()> {
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
@@ -363,11 +360,13 @@ fn visit_template_dir(
         let name = name.to_string_lossy();
         if path.is_dir() {
             if matches!(name.as_ref(), ".git" | "target" | "reports" | ".sc")
-                || (production_only && is_non_production_fixture_directory(&path))
+                || excluded_directories
+                    .iter()
+                    .any(|excluded| path == root.join(excluded))
             {
                 continue;
             }
-            visit_template_dir(&path, templates, production_only)?;
+            visit_template_dir(&path, templates, root, excluded_directories)?;
         } else if path.is_file() && is_json_template_path(&path) {
             templates.push(path);
         }
@@ -380,12 +379,6 @@ fn template_contracts_scope() -> &'static str {
         Ok("production") => "production",
         _ => "all",
     }
-}
-
-fn is_non_production_fixture_directory(path: &Path) -> bool {
-    path.ends_with(Path::new(
-        "tests/fixtures/sc-lint/template-contracts/findings",
-    )) || path.ends_with(Path::new("crates/sc-composer/tests/fixtures"))
 }
 
 fn redundant_chain_offset(expression: &str) -> Option<usize> {
@@ -460,8 +453,7 @@ fn line_and_column(source: &str, offset: usize) -> (usize, usize) {
 #[cfg(test)]
 mod tests {
     use super::{
-        RepositoryTemplateLint, TemplateContractsAccumulator, is_non_production_fixture_directory,
-        lint_source, visit_template_dir,
+        RepositoryTemplateLint, TemplateContractsAccumulator, lint_source, visit_template_dir,
     };
     use sc_composer::DiagnosticCode;
     use serde_json::json;
@@ -501,11 +493,24 @@ mod tests {
             .expect("workspace root");
         let mut templates = Vec::new();
 
-        visit_template_dir(root, &mut templates, true).expect("scan repository templates");
+        let descriptor: toml::Value = toml::from_str(
+            &std::fs::read_to_string(root.join(".sc/sc-lint/targets/template-contracts.toml"))
+                .unwrap(),
+        )
+        .unwrap();
+        let exclusions: Vec<std::path::PathBuf> = descriptor["excluded_directories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().into())
+            .collect();
+        visit_template_dir(root, &mut templates, root, &exclusions)
+            .expect("scan repository templates");
 
         assert!(!templates.iter().any(|path| {
-            path.parent()
-                .is_some_and(is_non_production_fixture_directory)
+            exclusions
+                .iter()
+                .any(|excluded| path.starts_with(root.join(excluded)))
         }));
         assert!(!templates.iter().any(|path| {
             path.file_name()

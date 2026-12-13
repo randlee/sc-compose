@@ -2,6 +2,7 @@ use anyhow::anyhow;
 use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 
 use crate::cli::{CommonArgs, VerifyArgs, parse_pass_inputs};
+use crate::commands::compose::compose_request::pass_inputs_parse_error;
 use crate::observer_impl::CliObserver;
 use crate::path_utils::to_forward_slash;
 use crate::render_request::{build_multi_pass_request, build_request};
@@ -95,17 +96,6 @@ fn effective_common_args(args: &VerifyArgs) -> Result<CommonArgs, CommandError> 
         common.file.clone_from(&args.against);
     }
     Ok(common)
-}
-
-fn pass_inputs_parse_error(error: String) -> CommandError {
-    CommandError::usage_with_code_and_hints(
-        anyhow!(error),
-        DiagnosticCode::ErrConfigParse,
-        vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-            key: "when using --all, declare each --pass N group before its --var/--var-file arguments"
-                .to_owned(),
-        })],
-    )
 }
 
 fn apply_builtin_overrides(

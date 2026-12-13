@@ -1,9 +1,6 @@
 use serde::Deserializer;
 use serde::de::{DeserializeSeed, Error as DeError, MapAccess, SeqAccess, Visitor};
 
-use super::VarFileDecodeError;
-use super::decode::{DecodedVarEntry, DecodedVarKey, DecodedVarObject, DecodedVarValue};
-
 pub(super) fn find_out_of_range_json_integer(contents: &str) -> Option<String> {
     let bytes = contents.as_bytes();
     let mut index = 0;
@@ -61,23 +58,6 @@ pub(super) fn find_out_of_range_json_integer(contents: &str) -> Option<String> {
         }
     }
     None
-}
-
-pub(super) fn decode_json_object(
-    value: serde_json::Value,
-) -> Result<DecodedVarObject, VarFileDecodeError> {
-    let serde_json::Value::Object(object) = value else {
-        return Err(VarFileDecodeError::NotAnObject);
-    };
-    Ok(DecodedVarObject {
-        entries: object
-            .into_iter()
-            .map(|(key, value)| DecodedVarEntry {
-                key: DecodedVarKey::String(key),
-                value: DecodedVarValue::Json(value),
-            })
-            .collect(),
-    })
 }
 
 pub(super) fn parse_json_value_rejecting_duplicate_keys(

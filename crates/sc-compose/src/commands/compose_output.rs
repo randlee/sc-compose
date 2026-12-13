@@ -404,7 +404,7 @@ mod append_failure_tests {
             Err(Error::other("truncate failed")),
         );
         let envelope =
-            crate::json_output::envelope(serde_json::json!({}), error.diagnostics.clone());
+            crate::json_output::envelope(serde_json::json!({}), error.diagnostics.clone()).unwrap();
         assert_eq!(envelope["diagnostics"][0]["code"], "ERR_RENDER_WRITE");
         assert_eq!(
             envelope["diagnostics"][0]["path"],

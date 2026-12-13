@@ -5,6 +5,18 @@ use sc_composer::DiagnosticCode;
 
 use crate::CommandError;
 
+pub(crate) fn canonical_workspace_root(root: &Path) -> Result<PathBuf, CommandError> {
+    std::fs::canonicalize(root).map_err(|error| {
+        CommandError::usage_with_code(
+            anyhow!(error).context(format!(
+                "failed to canonicalize workspace root {}",
+                root.display()
+            )),
+            DiagnosticCode::ErrConfigParse,
+        )
+    })
+}
+
 pub(crate) fn resolve_relative_path(
     workspace_root: &Path,
     path: &Path,

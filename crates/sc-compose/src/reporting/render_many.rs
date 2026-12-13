@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::path_utils::to_forward_slash;
 use crate::reporting::report_context::{context_from_source_entry, entry_title};
-use crate::reporting::source_entry::{SourceEntry, SourceEntryError};
+use crate::reporting::source_entry::{SourceEntry, SourceEntryError, SourceEntryRecord};
 use crate::reporting::templates::{
     ResolvedTemplate, TemplateError, render_shared_report, resolve_template_family,
     resolve_template_selector,
@@ -30,15 +30,7 @@ pub(crate) struct RenderManyRequest {
     pub(crate) source_set: SourceSetDefinition,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct RenderManyManifestEntry {
-    #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) source_path: PathBuf,
-    #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) output_path: PathBuf,
-    pub(crate) metadata: BTreeMap<String, Value>,
-    pub(crate) sets: Option<Vec<String>>,
-}
+pub(crate) type RenderManyManifestEntry = SourceEntryRecord;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct RenderManyResult {
@@ -47,12 +39,6 @@ pub(crate) struct RenderManyResult {
     pub(crate) entries: Vec<RenderManyManifestEntry>,
     #[serde(serialize_with = "crate::path_utils::serialize_paths")]
     pub(crate) generated_outputs: Vec<PathBuf>,
-}
-
-#[derive(Debug)]
-struct RenderJob {
-    source_entry: SourceEntry,
-    rendered: RenderedArtifact,
 }
 
 #[derive(Debug)]
@@ -125,10 +111,14 @@ pub(crate) fn render_many(
     let mut generated_outputs = Vec::with_capacity(discovered.len() + 1);
 
     for source_entry in discovered {
-        let job = render_job(source_entry, &request.source_set.id, &resolved_template)?;
-        write_rendered_entry(&request.root, &job)?;
-        generated_outputs.push(job.source_entry.record.output_path.clone());
-        entries.push(manifest_entry_from_source(&job.source_entry));
+        let rendered = render_entry(&source_entry, &request.source_set.id, &resolved_template)
+            .map_err(|source| RenderManyError::Render {
+                source_path: source_entry.record.source_path.clone(),
+                source: Box::new(source),
+            })?;
+        write_rendered_entry(&request.root, &source_entry, &rendered)?;
+        generated_outputs.push(source_entry.record.output_path.clone());
+        entries.push(source_entry.record);
     }
 
     let manifest_path = write_manifest(&request.root, &request.source_set.output_dir, &entries)?;
@@ -180,46 +170,24 @@ fn discover_sources(
     Ok(entries)
 }
 
-fn render_job(
-    source_entry: SourceEntry,
-    template_name: &str,
-    template: &ResolvedTemplate,
-) -> Result<RenderJob, RenderManyError> {
-    let rendered = render_entry(&source_entry, template_name, template).map_err(|source| {
-        RenderManyError::Render {
-            source_path: source_entry.record.source_path.clone(),
-            source: Box::new(source),
-        }
-    })?;
-    Ok(RenderJob {
-        source_entry,
-        rendered,
-    })
-}
-
-fn write_rendered_entry(root: &Path, job: &RenderJob) -> Result<(), RenderManyError> {
-    let absolute_output = root.join(&job.source_entry.record.output_path);
+fn write_rendered_entry(
+    root: &Path,
+    source_entry: &SourceEntry,
+    rendered: &RenderedArtifact,
+) -> Result<(), RenderManyError> {
+    let absolute_output = root.join(&source_entry.record.output_path);
     if let Some(parent) = absolute_output.parent() {
         std::fs::create_dir_all(parent).map_err(|source| RenderManyError::CreateOutputDir {
             path: parent.to_path_buf(),
             source,
         })?;
     }
-    std::fs::write(&absolute_output, &job.rendered.rendered).map_err(|source| {
+    std::fs::write(&absolute_output, &rendered.rendered).map_err(|source| {
         RenderManyError::WriteOutput {
             path: absolute_output,
             source,
         }
     })
-}
-
-fn manifest_entry_from_source(source_entry: &SourceEntry) -> RenderManyManifestEntry {
-    RenderManyManifestEntry {
-        source_path: source_entry.record.source_path.clone(),
-        output_path: source_entry.record.output_path.clone(),
-        metadata: source_entry.record.metadata.clone(),
-        sets: source_entry.record.sets.clone(),
-    }
 }
 
 fn write_manifest(

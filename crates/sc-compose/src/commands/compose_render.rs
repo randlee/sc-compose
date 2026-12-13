@@ -18,37 +18,9 @@ pub(crate) fn execute_render(
     args: &RenderBehaviorArgs,
     observer: &mut dyn CompositionObserver,
 ) -> Result<i32, CommandError> {
-    execute_render_with_extra_warnings(request, args, observer, Vec::new())
-}
-
-pub(super) fn execute_render_with_extra_warnings(
-    request: &ComposeRequest,
-    args: &RenderBehaviorArgs,
-    observer: &mut dyn CompositionObserver,
-    mut extra_warnings: Vec<Diagnostic>,
-) -> Result<i32, CommandError> {
     let result =
         sc_composer::compose_with_observer(request, observer).map_err(CommandError::compose)?;
-    extra_warnings.extend(result.warnings);
-    let (checked_output, render_check) = checked_render_output(
-        request,
-        &result.resolve_result.resolved_path,
-        &result.rendered_text,
-        args,
-        result.failing_pass,
-        &result.variable_sources,
-    )?;
-    emit_render_output(
-        request,
-        args,
-        &result.resolve_result.resolved_path,
-        &checked_output,
-        extra_warnings,
-        render_check,
-        result.resolved_files.len() > 1,
-    )?;
-
-    Ok(exit_codes::SUCCESS)
+    finish_render(request, args, result, Vec::new())
 }
 
 pub(super) fn execute_render_with_expanded(
@@ -57,7 +29,7 @@ pub(super) fn execute_render_with_expanded(
     observer: &mut dyn CompositionObserver,
     resolve_result: ResolveResult,
     expanded: ExpandedTemplate,
-    mut extra_warnings: Vec<Diagnostic>,
+    extra_warnings: Vec<Diagnostic>,
 ) -> Result<i32, CommandError> {
     let result = sc_composer::compose_with_observer_and_expanded(
         request,
@@ -66,6 +38,15 @@ pub(super) fn execute_render_with_expanded(
         expanded,
     )
     .map_err(CommandError::compose)?;
+    finish_render(request, args, result, extra_warnings)
+}
+
+fn finish_render(
+    request: &ComposeRequest,
+    args: &RenderBehaviorArgs,
+    result: sc_composer::ComposeResult,
+    mut extra_warnings: Vec<Diagnostic>,
+) -> Result<i32, CommandError> {
     extra_warnings.extend(result.warnings);
     let (checked_output, render_check) = checked_render_output(
         request,

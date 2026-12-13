@@ -14,7 +14,7 @@ mod compose_output;
 #[path = "compose_render.rs"]
 mod compose_render;
 #[path = "compose_request.rs"]
-mod compose_request;
+pub(crate) mod compose_request;
 
 use compose_output::{emit_single_pass_all_warning, format_diagnostic, single_pass_all_warning};
 pub(crate) use compose_render::execute_render;
@@ -36,16 +36,9 @@ pub(crate) fn run_render(
             roots,
         );
         let (resolve_result, expanded, root_passes) = preflight_template(&request)?;
-        if root_passes.len() <= 1 {
+        let warnings = if root_passes.len() <= 1 {
             emit_single_pass_all_warning(observer);
-            return compose_render::execute_render_with_expanded(
-                &request,
-                &args.render,
-                observer,
-                resolve_result,
-                expanded,
-                vec![single_pass_all_warning()],
-            );
+            vec![single_pass_all_warning()]
         } else if pass_inputs.len() != root_passes.len() {
             return Err(CommandError::usage_with_code(
                 anyhow!(
@@ -55,14 +48,16 @@ pub(crate) fn run_render(
                 ),
                 DiagnosticCode::ErrConfigParse,
             ));
-        }
+        } else {
+            Vec::new()
+        };
         return execute_render_with_expanded(
             &request,
             &args.render,
             observer,
             resolve_result,
             expanded,
-            Vec::new(),
+            warnings,
         );
     }
 

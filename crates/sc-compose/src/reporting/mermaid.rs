@@ -1,8 +1,7 @@
-use std::fmt;
-
 use crate::reporting::spec::{ReportSpec, SqlQuerySpec, StateMachineSpec};
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("{message}")]
 pub(crate) struct MermaidRenderError {
     message: String,
 }
@@ -13,14 +12,6 @@ pub(crate) fn render_mermaid(spec: &ReportSpec) -> Result<String, MermaidRenderE
         ReportSpec::SqlQuery(spec) => render_sql_query(spec),
     }
 }
-
-impl fmt::Display for MermaidRenderError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl std::error::Error for MermaidRenderError {}
 
 fn render_state_machine(spec: &StateMachineSpec) -> Result<String, MermaidRenderError> {
     if spec.states.is_empty() {

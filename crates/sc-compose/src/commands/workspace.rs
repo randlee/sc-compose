@@ -4,22 +4,19 @@ use crate::cli::{InitArgs, ObservabilityHealthArgs};
 use crate::observer_impl::CliObserver;
 use crate::path_utils::to_forward_slash;
 use crate::{CommandError, observability, print_diagnostic_messages, print_json};
-use anyhow::{Result, anyhow};
-use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
+use anyhow::Result;
+use sc_composer::{RecoveryHint, RecoveryHintKind};
 
 pub(crate) fn run_init(args: &InitArgs) -> Result<i32, CommandError> {
-    let canonical_root = std::fs::canonicalize(&args.root).map_err(|error| {
-        CommandError::usage_with_code_and_hints(
-            anyhow!(error).context(format!(
-                "failed to canonicalize workspace root {}",
-                args.root.display()
-            )),
-            DiagnosticCode::ErrConfigParse,
-            vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: args.root.clone(),
-            })],
-        )
-    })?;
+    let canonical_root =
+        crate::reporting::path::canonical_workspace_root(&args.root).map_err(|mut error| {
+            error
+                .recovery_hints
+                .push(RecoveryHint::new(RecoveryHintKind::InspectPath {
+                    path: args.root.clone(),
+                }));
+            error
+        })?;
     let prompts_dir_missing = !canonical_root.join(".prompts").exists();
     let planned_changes = planned_init_changes(&canonical_root)?;
     let result =
@@ -66,16 +63,9 @@ pub(crate) fn run_observability_health(
     args: &ObservabilityHealthArgs,
     observer: &mut CliObserver,
 ) -> Result<i32, CommandError> {
-    if std::env::var_os("SC_COMPOSE_TEST_FORCE_QUERY_UNAVAILABLE").is_some() {
-        observer.shutdown();
-    }
     let health = observer.health();
     if args.json {
-        print_json(
-            serde_json::json!({ "logging": observability::health_json_value(&health) }),
-            Vec::new(),
-        )
-        .map_err(CommandError::usage)?;
+        print_json(health_payload(&health), Vec::new()).map_err(CommandError::usage)?;
     } else {
         observability::print_observability_health(&health);
     }
@@ -108,4 +98,10 @@ fn actual_init_created_files(prompts_dir_missing: bool, gitignore_updated: bool)
         created.push(".gitignore".to_owned());
     }
     created
+}
+
+pub(crate) fn health_payload(
+    health: &sc_observability_types::LoggingHealthReport,
+) -> serde_json::Value {
+    serde_json::json!({ "logging": observability::health_json_value(health) })
 }

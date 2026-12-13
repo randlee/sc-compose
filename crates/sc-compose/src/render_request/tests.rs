@@ -1,7 +1,9 @@
 use super::blocks::{read_block_pair_with_extra_stdin_reads, read_optional_block_with};
 use super::mode::{build_mode, build_root};
 use super::request::{build_multi_pass_request, build_named_request, build_request};
-use super::vars::{collect_pass_union, load_cli_and_file_vars, load_prefixed_env_vars_from};
+use super::vars::{
+    build_pass_configs, load_cli_and_file_vars, load_prefixed_env_vars_from, merge_pass_defaults,
+};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -212,7 +214,7 @@ fn load_env_uses_prefix_and_preserves_builtin_casing() {
 }
 
 #[test]
-fn collect_pass_union_reads_inline_and_var_file_values() {
+fn merge_pass_defaults_reads_inline_and_var_file_values() {
     let root = temp_root("collect-pass-union");
     let vars_path = root.join("pass.json");
     write_file(&vars_path, "{ \"branch\": \"develop\" }\n");
@@ -230,7 +232,7 @@ fn collect_pass_union_reads_inline_and_var_file_values() {
         },
     ];
 
-    let vars = collect_pass_union(&pass_inputs).unwrap();
+    let vars = merge_pass_defaults(&build_pass_configs(&pass_inputs).unwrap());
 
     assert_eq!(
         vars.get(&VariableName::new("name".to_owned()).unwrap()),
@@ -247,7 +249,7 @@ fn collect_pass_union_reads_inline_and_var_file_values() {
 }
 
 #[test]
-fn collect_pass_union_keeps_inline_values_ahead_of_var_files() {
+fn merge_pass_defaults_keeps_inline_values_ahead_of_var_files() {
     let root = temp_root("pass-inline-var-precedence");
     let first_file = root.join("first.json");
     write_file(&first_file, r#"{"x":"first-file","first_only":"retained"}"#);
@@ -265,7 +267,7 @@ fn collect_pass_union_keeps_inline_values_ahead_of_var_files() {
         ],
     }];
 
-    let vars = collect_pass_union(&pass_inputs).unwrap();
+    let vars = merge_pass_defaults(&build_pass_configs(&pass_inputs).unwrap());
 
     assert_eq!(
         vars.get(&VariableName::new("x".to_owned()).unwrap()),

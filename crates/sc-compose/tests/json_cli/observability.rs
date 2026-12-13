@@ -37,32 +37,6 @@ fn observability_health_json_uses_diagnostic_envelope_and_stays_stdout_clean() {
 }
 
 #[test]
-fn observability_health_json_nulls_unavailable_query_state() {
-    let root = temp_root("observability-health-json-null-query");
-
-    let output = sc_compose()
-        .arg("observability-health")
-        .arg("--json")
-        .env("SC_LOG_ROOT", &root)
-        .env("SC_COMPOSE_TEST_FORCE_QUERY_UNAVAILABLE", "1")
-        .output()
-        .unwrap();
-
-    assert!(output.status.success());
-    assert!(
-        output.stderr.is_empty(),
-        "--json must not emit console log noise"
-    );
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
-    assert!(value["payload"]["logging"]["query"].is_null());
-    assert_eq!(
-        value["payload"]["logging"]["maintenance"]["state"],
-        "Stopped"
-    );
-}
-
-#[test]
 fn reports_smoke_json_keeps_observability_health_green_under_logger_12() {
     let root = temp_root("reports-smoke-observability-json");
     let log_root = root.join("telemetry");

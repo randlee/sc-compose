@@ -29,12 +29,15 @@ pub(crate) struct ScLintCommand {
     id: String,
     args: Vec<String>,
     local_template_contracts: bool,
+    excluded_directories: Vec<PathBuf>,
 }
 
 #[derive(Debug, Deserialize)]
 struct TargetDescriptor {
     command: String,
     report_kind: String,
+    #[serde(default)]
+    excluded_directories: Vec<PathBuf>,
 }
 
 impl ScLintCommand {
@@ -72,6 +75,7 @@ impl ScLintCommand {
                 id: descriptor.command,
                 args: Vec::new(),
                 local_template_contracts: true,
+                excluded_directories: descriptor.excluded_directories,
             });
         }
         let args = command_args(&descriptor.command).ok_or_else(|| {
@@ -88,6 +92,7 @@ impl ScLintCommand {
             id: descriptor.command,
             args,
             local_template_contracts: false,
+            excluded_directories: Vec::new(),
         })
     }
 }
@@ -128,9 +133,10 @@ pub(crate) fn run_sc_lint(
         id,
         args,
         local_template_contracts,
+        excluded_directories,
     } = command;
     let (stdout, stderr, raw_json, raw_payload, exit_status) = if local_template_contracts {
-        run_local_template_contracts(root, roots)
+        run_local_template_contracts(root, roots, &excluded_directories)
     } else {
         run_external_sc_lint(root, &id, &args)?
     };
@@ -196,8 +202,13 @@ pub(crate) fn run_sc_lint(
 fn run_local_template_contracts(
     root: &Path,
     roots: &sc_compose_config::EffectiveRoots,
+    excluded_directories: &[PathBuf],
 ) -> (String, String, String, Value, Option<i32>) {
-    match crate::commands::template_lint::lint_repository_templates(root, roots) {
+    match crate::commands::template_lint::lint_repository_templates(
+        root,
+        roots,
+        excluded_directories,
+    ) {
         Ok(report) => (
             report.raw_json.clone(),
             String::new(),

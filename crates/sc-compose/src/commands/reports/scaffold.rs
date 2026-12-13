@@ -31,7 +31,7 @@ pub(crate) fn run_reports_smoke(
     observer: &mut dyn CompositionObserver,
     roots: &sc_compose_config::EffectiveRoots,
 ) -> Result<i32, CommandError> {
-    let result = run_smoke_report(
+    let (result, warnings) = run_smoke_report(
         &args.root,
         &args.fixture,
         &args.vars,
@@ -40,22 +40,11 @@ pub(crate) fn run_reports_smoke(
         roots,
     )?;
     if args.json {
-        print_json(&result, result.warnings.clone()).map_err(CommandError::usage)?;
+        print_json(&result, warnings.clone()).map_err(CommandError::usage)?;
     } else {
-        println!("report_id: {}", result.report_id);
-        println!("kind: {}", result.kind);
-        println!("produced_at: {}", result.produced_at);
-        println!("status: {}", result.status);
-        println!("entrypoint: {}", to_forward_slash(&result.entrypoint));
-        println!("metadata: {}", to_forward_slash(&result.metadata));
-        for artifact in &result.artifacts {
-            println!("artifact: {}", to_forward_slash(artifact));
-        }
-        for artifact in &result.archived_artifacts {
-            println!("archived: {}", to_forward_slash(artifact));
-        }
-        if !result.warnings.is_empty() {
-            print_diagnostic_messages(&result.warnings);
+        super::print_materialized_report(&result);
+        if !warnings.is_empty() {
+            print_diagnostic_messages(&warnings);
         }
     }
     Ok(exit_codes::SUCCESS)

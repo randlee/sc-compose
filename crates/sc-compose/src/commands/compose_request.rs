@@ -85,7 +85,7 @@ fn stdin_reads(pass_inputs: &[crate::cli::PassInputArgs]) -> usize {
         .count()
 }
 
-fn pass_inputs_parse_error(error: String) -> CommandError {
+pub(crate) fn pass_inputs_parse_error(error: String) -> CommandError {
     CommandError::usage_with_code_and_hints(
         anyhow!(error),
         sc_composer::DiagnosticCode::ErrConfigParse,

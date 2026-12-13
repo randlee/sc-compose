@@ -139,3 +139,19 @@ pub(crate) struct ReportRenderManyArgs {
     #[arg(long)]
     pub(crate) json: bool,
 }
+
+fn print_materialized_report(result: &crate::reporting::output::MaterializedReport) {
+    use crate::path_utils::to_forward_slash;
+    println!("report_id: {}", result.report_id);
+    println!("kind: {}", result.kind);
+    println!("produced_at: {}", result.produced_at);
+    println!("status: {}", result.status);
+    println!("entrypoint: {}", to_forward_slash(&result.entrypoint));
+    println!("metadata: {}", to_forward_slash(&result.metadata));
+    for artifact in &result.latest_artifacts {
+        println!("artifact: {}", to_forward_slash(artifact));
+    }
+    for artifact in &result.archived_artifacts {
+        println!("archived: {}", to_forward_slash(artifact));
+    }
+}

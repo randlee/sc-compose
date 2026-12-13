@@ -7,8 +7,8 @@ use crate::CommandError;
 use crate::cli::{CommonArgs, InputArgs, PassInputArgs};
 use crate::render_request::mode::{build_mode, build_root, runtime_kind};
 use crate::render_request::vars::{
-    build_pass_configs, collect_pass_union, compose_policy, load_cli_and_file_vars,
-    load_prefixed_env_vars,
+    build_pass_configs, compose_policy, load_cli_and_file_vars, load_prefixed_env_vars,
+    merge_pass_defaults,
 };
 use crate::template_store::TemplatePack;
 
@@ -44,10 +44,11 @@ pub(crate) fn build_multi_pass_request(
     let root = build_root(&args.root)?;
     let mode = build_mode(args)?;
 
-    let vars_input = collect_pass_union(pass_inputs)?;
+    let passes = build_pass_configs(pass_inputs)?;
+    let vars_input = merge_pass_defaults(&passes);
     let vars_env = load_prefixed_env_vars(&args.input)?;
     let mut policy = sc_composer::ComposePolicy {
-        passes: build_pass_configs(pass_inputs)?,
+        passes,
         ..compose_policy(&args.input)
     };
     policy.json_escape_mode = args.json_escape_mode.map(Into::into);

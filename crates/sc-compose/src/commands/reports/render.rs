@@ -10,22 +10,11 @@ use crate::reporting::spec::run_render_spec_report;
 use crate::{CommandError, print_json};
 
 pub(crate) fn run_reports_render_spec(args: &ReportsRenderSpecArgs) -> Result<i32, CommandError> {
-    let result = run_render_spec_report(&args.root, &args.spec_path, args.archive)?;
+    let (result, warnings) = run_render_spec_report(&args.root, &args.spec_path, args.archive)?;
     if args.json {
-        print_json(&result, result.warnings.clone()).map_err(CommandError::usage)?;
+        print_json(&result, warnings).map_err(CommandError::usage)?;
     } else {
-        println!("report_id: {}", result.report_id);
-        println!("kind: {}", result.kind);
-        println!("produced_at: {}", result.produced_at);
-        println!("status: {}", result.status);
-        println!("entrypoint: {}", to_forward_slash(&result.entrypoint));
-        println!("metadata: {}", to_forward_slash(&result.metadata));
-        for artifact in &result.artifacts {
-            println!("artifact: {}", to_forward_slash(artifact));
-        }
-        for artifact in &result.archived_artifacts {
-            println!("archived: {}", to_forward_slash(artifact));
-        }
+        super::print_materialized_report(&result);
     }
     Ok(exit_codes::SUCCESS)
 }

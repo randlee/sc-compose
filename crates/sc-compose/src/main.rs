@@ -184,7 +184,7 @@ pub(crate) fn print_json(
 ) -> Result<()> {
     println!(
         "{}",
-        serde_json::to_string_pretty(&json_output::envelope(payload, diagnostics))?
+        serde_json::to_string_pretty(&json_output::envelope(payload, diagnostics)?)?
     );
     Ok(())
 }

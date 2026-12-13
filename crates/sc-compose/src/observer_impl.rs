@@ -13,17 +13,6 @@ use sc_observability::{
     OBSERVATION_ENVELOPE_VERSION, OutcomeLabel, ProcessIdentity, Remediation, SchemaVersion,
     ServiceName, TargetCategory, Timestamp,
 };
-use sc_observability_types::ValueValidationError;
-
-const FALLBACK_TARGET: &str = "compose.observability";
-const FALLBACK_ACTION: &str = "degraded";
-const FALLBACK_OUTCOME: &str = "failure";
-
-#[cfg(test)]
-thread_local! {
-    static LABEL_NORMALIZATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
 struct LogRecord {
     level: Level,
     target: TargetCategory,
@@ -38,19 +27,15 @@ struct EventLabels {
     target: TargetCategory,
     action: ActionName,
     outcome: Option<OutcomeLabel>,
-    fields: Map<String, Value>,
 }
 
 impl EventLabels {
     fn new(target: &str, action: &str, outcome: Option<&str>) -> Self {
-        let mut fields = Map::new();
-        let (target, action, outcome) =
-            normalize_event_labels(target, action, outcome, &mut fields);
         Self {
-            target,
-            action,
-            outcome,
-            fields,
+            target: TargetCategory::new(target).expect("valid static event target"),
+            action: ActionName::new(action).expect("valid static event action"),
+            outcome: outcome
+                .map(|value| OutcomeLabel::new(value).expect("valid static event outcome")),
         }
     }
 }
@@ -87,9 +72,8 @@ impl LogRecord {
         level: Level,
         message: &'static str,
         diagnostic: Option<Diagnostic>,
-        mut fields: Map<String, Value>,
+        fields: Map<String, Value>,
     ) -> Self {
-        fields.extend(labels.fields.clone());
         Self {
             level,
             target: labels.target.clone(),
@@ -512,86 +496,6 @@ fn service_name() -> ServiceName {
     }
 }
 
-/// Normalize a static event target into the validated observability newtype.
-fn target_category(value: &str) -> Result<TargetCategory, ValueValidationError> {
-    TargetCategory::new(value)
-}
-
-/// Normalize a static event action into the validated observability newtype.
-fn action_name(value: &str) -> Result<ActionName, ValueValidationError> {
-    ActionName::new(value)
-}
-
-/// Normalize a static event outcome into the validated observability newtype.
-fn outcome_label(value: &str) -> Result<OutcomeLabel, ValueValidationError> {
-    OutcomeLabel::new(value)
-}
-
-fn fallback_target_category() -> TargetCategory {
-    match TargetCategory::new(FALLBACK_TARGET) {
-        Ok(value) => value,
-        Err(error) => panic!("invalid fallback target {FALLBACK_TARGET:?}: {error}"),
-    }
-}
-
-fn fallback_action_name() -> ActionName {
-    match ActionName::new(FALLBACK_ACTION) {
-        Ok(value) => value,
-        Err(error) => panic!("invalid fallback action {FALLBACK_ACTION:?}: {error}"),
-    }
-}
-
-fn fallback_outcome_label() -> OutcomeLabel {
-    match OutcomeLabel::new(FALLBACK_OUTCOME) {
-        Ok(value) => value,
-        Err(error) => panic!("invalid fallback outcome {FALLBACK_OUTCOME:?}: {error}"),
-    }
-}
-
-fn normalize_event_labels(
-    target: &str,
-    action: &str,
-    outcome: Option<&str>,
-    fields: &mut Map<String, Value>,
-) -> (TargetCategory, ActionName, Option<OutcomeLabel>) {
-    #[cfg(test)]
-    LABEL_NORMALIZATIONS.with(|count| count.set(count.get() + 1));
-    let mut errors = Vec::new();
-
-    let normalized_target = match target_category(target) {
-        Ok(value) => value,
-        Err(error) => {
-            fields.insert("requested_target".to_owned(), json!(target));
-            errors.push(format!("target {target:?}: {error}"));
-            fallback_target_category()
-        }
-    };
-
-    let normalized_action = match action_name(action) {
-        Ok(value) => value,
-        Err(error) => {
-            fields.insert("requested_action".to_owned(), json!(action));
-            errors.push(format!("action {action:?}: {error}"));
-            fallback_action_name()
-        }
-    };
-
-    let normalized_outcome = outcome.map(|value| match outcome_label(value) {
-        Ok(label) => label,
-        Err(error) => {
-            fields.insert("requested_outcome".to_owned(), json!(value));
-            errors.push(format!("outcome {value:?}: {error}"));
-            fallback_outcome_label()
-        }
-    });
-
-    if !errors.is_empty() {
-        fields.insert("label_validation_errors".to_owned(), json!(errors));
-    }
-
-    (normalized_target, normalized_action, normalized_outcome)
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -611,26 +515,19 @@ mod tests {
 
     use super::{
         COMMAND_COMPLETED, COMMAND_FAILED, COMMAND_STARTED, CliObserver, CommandEndEvent,
-        CommandLifecycleObserver, CommandStartEvent, EventLabels, INCLUDE_EXPANDED, INCLUDE_FAILED,
-        LABEL_NORMALIZATIONS, LogRecord, RENDER_COMPLETED, RENDER_FAILED, RESOLVE_ATTEMPT,
-        RESOLVE_FAILED, RESOLVE_RESOLVED, RenderOutcomeEvent, ResolveAttemptEvent,
-        ResolveOutcomeEvent, VALIDATE_COMPLETED, VALIDATE_FAILED, ValidationOutcomeEvent,
-        action_name, outcome_label, schema_version, service_name, target_category,
+        CommandLifecycleObserver, CommandStartEvent, INCLUDE_EXPANDED, INCLUDE_FAILED, LogRecord,
+        RENDER_COMPLETED, RENDER_FAILED, RESOLVE_ATTEMPT, RESOLVE_FAILED, RESOLVE_RESOLVED,
+        RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent, VALIDATE_COMPLETED,
+        VALIDATE_FAILED, ValidationOutcomeEvent, schema_version, service_name,
     };
     use sc_composer::{
         CompositionObserver, Diagnostic, DiagnosticCode, DiagnosticSeverity, IncludeOutcomeEvent,
     };
 
     #[test]
-    fn static_schema_and_fallback_labels_satisfy_released_validation() {
+    fn static_schema_and_service_satisfy_released_validation() {
         sc_observability::SchemaVersion::new(super::OBSERVATION_ENVELOPE_VERSION)
             .expect("valid schema version constant");
-        sc_observability::TargetCategory::new(super::FALLBACK_TARGET)
-            .expect("valid fallback target constant");
-        sc_observability::ActionName::new(super::FALLBACK_ACTION)
-            .expect("valid fallback action constant");
-        sc_observability::OutcomeLabel::new(super::FALLBACK_OUTCOME)
-            .expect("valid fallback outcome constant");
         crate::observability::validated_service_name().expect("valid service name constant");
     }
 
@@ -647,8 +544,6 @@ mod tests {
             panic!("preflight log: {error}");
         }
         let mut observer = CliObserver::new(logger);
-
-        LABEL_NORMALIZATIONS.with(|count| count.set(0));
 
         observer.on_command_start(&CommandStartEvent {
             command_name: "render".to_owned(),
@@ -682,14 +577,6 @@ mod tests {
             json_output: false,
             diagnostic_code: None,
             diagnostic_message: None,
-        });
-
-        LABEL_NORMALIZATIONS.with(|count| {
-            assert_eq!(
-                count.get(),
-                0,
-                "cached labels must not be revalidated during emission"
-            );
         });
 
         observer.shutdown();
@@ -852,43 +739,6 @@ mod tests {
             "partials/header.md.j2"
         );
         assert_eq!(lines[0]["fields"]["include_chain"][0], "template.md.j2");
-    }
-
-    #[test]
-    fn invalid_event_labels_degrade_to_fallback_log_values() {
-        let root = temp_root("observer-invalid-labels");
-        let mut config = LoggerConfig::default_for(service_name(), root.clone());
-        config.enable_console_sink = false;
-        let logger = match Logger::builder(config) {
-            Ok(builder) => builder.build().expect("logger build"),
-            Err(error) => panic!("logger builder: {error}"),
-        };
-        let mut observer = CliObserver::new(logger);
-
-        let labels = EventLabels::new("compose/invalid", "bad action", Some("bad outcome"));
-        observer.emit_record(LogRecord::new(
-            &labels,
-            Level::Info,
-            "invalid labels",
-            None,
-            Map::new(),
-        ));
-
-        observer.shutdown();
-        let lines = read_log_lines(&observer.health().active_log_path);
-        assert_eq!(lines.len(), 1);
-        assert_eq!(lines[0]["target"], "compose.observability");
-        assert_eq!(lines[0]["action"], "degraded");
-        assert_eq!(lines[0]["outcome"], "failure");
-        assert_eq!(lines[0]["fields"]["requested_target"], "compose/invalid");
-        assert_eq!(lines[0]["fields"]["requested_action"], "bad action");
-        assert_eq!(lines[0]["fields"]["requested_outcome"], "bad outcome");
-        assert_eq!(
-            lines[0]["fields"]["label_validation_errors"]
-                .as_array()
-                .map(Vec::len),
-            Some(3)
-        );
     }
 
     #[test]
@@ -1128,11 +978,11 @@ mod tests {
             timestamp: Timestamp::now_utc(),
             level: Level::Info,
             service: service_name(),
-            target: match target_category("compose.command") {
+            target: match sc_observability::TargetCategory::new("compose.command") {
                 Ok(value) => value,
                 Err(error) => panic!("valid target: {error}"),
             },
-            action: match action_name("preflight") {
+            action: match sc_observability::ActionName::new("preflight") {
                 Ok(value) => value,
                 Err(error) => panic!("valid action: {error}"),
             },
@@ -1141,7 +991,7 @@ mod tests {
             trace: None,
             request_id: None,
             correlation_id: None,
-            outcome: Some(match outcome_label("success") {
+            outcome: Some(match sc_observability::OutcomeLabel::new("success") {
                 Ok(value) => value,
                 Err(error) => panic!("valid outcome: {error}"),
             }),

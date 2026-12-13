@@ -1,6 +1,3 @@
-use super::VarFileDecodeError;
-use super::decode::{DecodedVarEntry, DecodedVarKey, DecodedVarObject, DecodedVarValue};
-
 pub(super) fn find_yaml_merge_key(contents: &str) -> Option<(usize, usize)> {
     let mut block_scalar_indent = None;
 
@@ -107,21 +104,4 @@ pub(super) fn unquoted_uncommented(line: &str) -> Vec<(usize, char)> {
     }
 
     outside_quote
-}
-
-pub(super) fn decode_yaml_object(
-    value: serde_yaml::Value,
-) -> Result<DecodedVarObject, VarFileDecodeError> {
-    let serde_yaml::Value::Mapping(object) = value else {
-        return Err(VarFileDecodeError::NotAnObject);
-    };
-    Ok(DecodedVarObject {
-        entries: object
-            .into_iter()
-            .map(|(key, value)| DecodedVarEntry {
-                key: DecodedVarKey::Yaml(key),
-                value: DecodedVarValue::Yaml(value),
-            })
-            .collect(),
-    })
 }

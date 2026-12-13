@@ -6,17 +6,10 @@ use sc_composer::{DiagnosticCode, InputValue, RecoveryHint, RecoveryHintKind, Va
 
 use crate::CommandError;
 
-#[path = "var_file_decode.rs"]
-mod decode;
 #[path = "var_file_json.rs"]
 mod json;
-#[path = "var_file_validate.rs"]
-mod validate;
 #[path = "var_file_yaml.rs"]
 mod yaml;
-
-use decode::decode_var_file;
-use validate::validate_var_object;
 
 #[cfg(test)]
 use json::find_out_of_range_json_integer;
@@ -41,8 +34,73 @@ pub(crate) fn load_var_file(
 pub(crate) fn parse_var_file_contents(
     contents: &str,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    let object = decode_var_file(contents).map_err(VarFileDecodeError::into_command_error)?;
-    validate_var_object(object)
+    let mut vars = BTreeMap::new();
+    if let Ok(value) = json::parse_json_value_rejecting_duplicate_keys(contents) {
+        if let Some(value) = json::find_out_of_range_json_integer(contents) {
+            return Err(VarFileDecodeError::OutOfRangeInteger { value }.into_command_error());
+        }
+        let serde_json::Value::Object(object) = value else {
+            return Err(VarFileDecodeError::NotAnObject.into_command_error());
+        };
+        for (key, value) in object {
+            insert_var(&mut vars, &key, |key| {
+                sc_composer::validate_input_value(&value).map_err(|error| {
+                    CommandError::usage_with_code(
+                        anyhow!("invalid var-file value for `{key}`: {error}"),
+                        error.code(),
+                    )
+                })?;
+                Ok(value)
+            })?;
+        }
+    } else {
+        let value = serde_yaml::from_str::<serde_yaml::Value>(contents).map_err(|error| {
+            VarFileDecodeError::InvalidFormat(anyhow!(error)).into_command_error()
+        })?;
+        if let Some((line, column)) = yaml::find_yaml_merge_key(contents) {
+            return Err(
+                VarFileDecodeError::UnsupportedYamlMergeKey { line, column }.into_command_error()
+            );
+        }
+        let serde_yaml::Value::Mapping(object) = value else {
+            return Err(VarFileDecodeError::NotAnObject.into_command_error());
+        };
+        for (key, value) in object {
+            let key = key
+                .as_str()
+                .ok_or_else(|| {
+                    CommandError::usage_with_code(
+                        anyhow!("var-file keys must be strings"),
+                        DiagnosticCode::ErrConfigVarfile,
+                    )
+                })?
+                .to_owned();
+            insert_var(&mut vars, &key, |key| {
+                sc_composer::input_value_from_yaml(value).map_err(|error| {
+                    CommandError::usage_with_code(
+                        anyhow!("invalid var-file value for `{key}`: {error}"),
+                        error.code(),
+                    )
+                })
+            })?;
+        }
+    }
+    Ok(vars)
+}
+
+fn insert_var(
+    vars: &mut BTreeMap<VariableName, InputValue>,
+    key: &str,
+    convert: impl FnOnce(&str) -> Result<InputValue, CommandError>,
+) -> Result<(), CommandError> {
+    let name = VariableName::new(key.to_owned()).map_err(|error| {
+        CommandError::usage_with_code(
+            anyhow!("invalid var-file key `{key}`: {error}"),
+            DiagnosticCode::ErrConfigVarfile,
+        )
+    })?;
+    vars.insert(name, convert(key)?);
+    Ok(())
 }
 
 #[derive(Debug)]
@@ -205,15 +263,12 @@ mod tests {
 
     #[test]
     fn decoded_json_and_yaml_objects_share_validated_conversion() {
-        let json = decode_var_file(r#"{"name":"world","items":[{"id":1}],"enabled":true}"#)
+        let json = parse_var_file_contents(r#"{"name":"world","items":[{"id":1}],"enabled":true}"#)
             .expect("JSON object");
-        let yaml = decode_var_file("name: world\nitems:\n  - id: 1\nenabled: true\n")
+        let yaml = parse_var_file_contents("name: world\nitems:\n  - id: 1\nenabled: true\n")
             .expect("YAML object");
 
-        assert_eq!(
-            validate_var_object(json).unwrap(),
-            validate_var_object(yaml).unwrap()
-        );
+        assert_eq!(json, yaml);
     }
 
     #[test]

@@ -1,2 +1,6 @@
 command = "template-contracts"
 report_kind = "lint"
+excluded_directories = [
+  "tests/fixtures/sc-lint/template-contracts/findings",
+  "crates/sc-composer/tests/fixtures",
+]

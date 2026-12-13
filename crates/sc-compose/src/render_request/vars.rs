@@ -87,11 +87,7 @@ pub(super) fn build_pass_configs(
         .iter()
         .map(|pass| {
             Ok(PassConfig {
-                pass_number: if pass.pass_number == 0 {
-                    sc_composer::types::default_pass_number()
-                } else {
-                    pass.pass_number
-                },
+                pass_number: normalize_pass_number(pass.pass_number),
                 defaults: load_pass_input_vars(pass)?,
                 ..PassConfig::default()
             })
@@ -99,14 +95,12 @@ pub(super) fn build_pass_configs(
         .collect()
 }
 
-pub(super) fn collect_pass_union(
-    pass_inputs: &[PassInputArgs],
-) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
+pub(super) fn merge_pass_defaults(passes: &[PassConfig]) -> BTreeMap<VariableName, InputValue> {
     let mut vars = BTreeMap::new();
-    for pass in pass_inputs {
-        vars.extend(load_pass_input_vars(pass)?);
+    for pass in passes {
+        vars.extend(pass.defaults.clone());
     }
-    Ok(vars)
+    vars
 }
 
 fn load_var_source(path: &str) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
@@ -123,7 +117,7 @@ fn load_var_source(path: &str) -> Result<BTreeMap<VariableName, InputValue>, Com
     }
 }
 
-fn invalid_var_name_error(
+pub(crate) fn invalid_var_name_error(
     key: &str,
     error: &sc_composer::InvalidVariableNameError,
 ) -> CommandError {
@@ -157,4 +151,12 @@ fn load_var_file_vars(
         vars.extend(load_var_source(path)?);
     }
     Ok(())
+}
+
+pub(crate) fn normalize_pass_number(pass_number: u8) -> u8 {
+    if pass_number == 0 {
+        sc_composer::types::default_pass_number()
+    } else {
+        pass_number
+    }
 }

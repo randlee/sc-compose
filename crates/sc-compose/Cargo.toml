@@ -29,6 +29,7 @@ sc-composer.workspace = true
 sc-composer-beads.workspace = true
 sc-observability.workspace = true
 sc-observability-types.workspace = true
+thiserror.workspace = true
 time.workspace = true
 toml.workspace = true
 ulid.workspace = true

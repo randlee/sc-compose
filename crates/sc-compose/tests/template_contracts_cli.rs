@@ -46,3 +46,35 @@ fn validate_lint_auto_mode_quoted_placeholder_is_nonzero_with_location() {
             .is_some_and(|message| message.contains("docs/migration/json-escape-mode.md"))
     );
 }
+
+#[test]
+fn production_scope_uses_only_descriptor_exclusions() {
+    let fixture = TempFixture::new("template-contracts-exclusions");
+    write_file(
+        &fixture
+            .path
+            .join(".sc/sc-lint/targets/template-contracts.toml"),
+        "command = \"template-contracts\"\nreport_kind = \"lint\"\nexcluded_directories = [\"excluded\"]\n",
+    );
+    write_file(
+        &fixture.path.join("excluded/invalid.json.j2"),
+        "{\"value\": \"{{ value }}\"}",
+    );
+    write_file(
+        &fixture.path.join("included/valid.json.j2"),
+        "{\"value\": {{ value }}}",
+    );
+    let output = sc_compose()
+        .args(["lint", "--target", "template-contracts", "--root"])
+        .arg(&fixture.path)
+        .arg("--json")
+        .env("SC_COMPOSE_TEMPLATE_CONTRACTS_SCOPE", "production")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let value = parse_stdout(&output);
+    assert_eq!(
+        value["payload"]["raw_payload"]["data"]["templates_scanned"],
+        1
+    );
+}

@@ -27,18 +27,7 @@ pub(crate) fn run_reports_finalize(args: &ReportsFinalizeArgs) -> Result<i32, Co
     if args.json {
         print_json(&result, Vec::new()).map_err(CommandError::usage)?;
     } else {
-        println!("report_id: {}", result.report_id);
-        println!("kind: {}", result.kind);
-        println!("produced_at: {}", result.produced_at);
-        println!("status: {}", result.status);
-        println!("entrypoint: {}", to_forward_slash(&result.entrypoint));
-        println!("metadata: {}", to_forward_slash(&result.metadata));
-        for artifact in &result.latest_artifacts {
-            println!("artifact: {}", to_forward_slash(artifact));
-        }
-        for artifact in &result.archived_artifacts {
-            println!("archived: {}", to_forward_slash(artifact));
-        }
+        super::print_materialized_report(&result);
     }
     Ok(exit_codes::SUCCESS)
 }

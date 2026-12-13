@@ -3290,3 +3290,45 @@ fn render_schema_less_boolean_values_keep_lowercase() {
         assert_eq!(output.stdout, expected.as_bytes());
     }
 }
+
+#[test]
+fn render_all_reads_pass_stdin_once() {
+    use std::io::Write;
+    let root = temp_root("render-pass-stdin");
+    write_file(
+        &root.join("template.2.j2"),
+        "---\npass: 2\n---\n---\npass: 1\n---\ndeploy {{ task }} for {{{ team }}}\n",
+    );
+    let mut child = isolated_sc_compose()
+        .args(["render", "--all", "--mode", "file", "--root"])
+        .arg(&root)
+        .args([
+            "--file",
+            "template.2.j2",
+            "--pass",
+            "2",
+            "--var-file",
+            "-",
+            "--pass",
+            "1",
+            "--var",
+            "task=test",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(br#"{"team":"wyvern"}"#)
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).trim(),
+        "deploy test for wyvern"
+    );
+}

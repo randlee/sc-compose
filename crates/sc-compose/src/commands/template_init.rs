@@ -10,6 +10,7 @@ use sc_composer::{
 
 use crate::cli::{FrontmatterInitArgs, TemplateInitArgs, parse_pass_inputs};
 use crate::path_utils::to_forward_slash;
+use crate::render_request::{invalid_var_name_error, normalize_pass_number};
 use crate::{CommandError, print_json};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -93,18 +94,7 @@ pub(crate) fn run_template_init(args: &TemplateInitArgs) -> Result<i32, CommandE
                 .map(|(name, value)| {
                     VariableName::new(name.clone())
                         .map(|validated| (validated, value.clone()))
-                        .map_err(|error| {
-                            CommandError::usage_with_code_and_hints(
-                                anyhow!("invalid `--var` name `{name}`: {error}"),
-                                DiagnosticCode::ErrConfigParse,
-                                vec![RecoveryHint::new(
-                                    RecoveryHintKind::ReviewConfiguration {
-                                        key: "use variable names containing only ASCII letters, digits, ., _, or -"
-                                            .to_owned(),
-                                    },
-                                )],
-                            )
-                        })
+                        .map_err(|error| invalid_var_name_error(name, &error))
                 })
                 .collect::<Result<Vec<_>, CommandError>>()?;
             Ok(InitPass {
@@ -153,11 +143,7 @@ fn print_json_frontmatter_init(result: &sc_composer::FrontmatterInitResult) -> a
         "would_change": result.would_change,
         "vars": result.discovered_variables,
     });
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&crate::json_output::envelope(payload, Vec::new()))?
-    );
-    Ok(())
+    crate::print_json(payload, Vec::new())
 }
 
 fn template_init_parse_error(error: String) -> CommandError {
@@ -168,14 +154,6 @@ fn template_init_parse_error(error: String) -> CommandError {
             key: "declare each --pass N group before its --var replacements".to_owned(),
         })],
     )
-}
-
-fn normalize_pass_number(pass_number: u8) -> u8 {
-    if pass_number == 0 {
-        default_pass_number()
-    } else {
-        pass_number
-    }
 }
 
 fn template_init_file(

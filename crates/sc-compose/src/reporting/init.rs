@@ -26,34 +26,10 @@ pub(crate) struct ReportsInitResult {
     pub(crate) created_paths: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct ReportsSmokeResult {
-    pub(crate) report_id: String,
-    pub(crate) kind: String,
-    pub(crate) produced_at: String,
-    pub(crate) status: String,
-    #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) entrypoint: PathBuf,
-    #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) metadata: PathBuf,
-    #[serde(serialize_with = "crate::path_utils::serialize_paths")]
-    pub(crate) artifacts: Vec<PathBuf>,
-    #[serde(serialize_with = "crate::path_utils::serialize_paths")]
-    pub(crate) archived_artifacts: Vec<PathBuf>,
-    #[serde(skip_serializing)]
-    pub(crate) warnings: Vec<Diagnostic>,
-}
+pub(crate) type ReportsSmokeResult = (MaterializedReport, Vec<Diagnostic>);
 
 pub(crate) fn init_report_scaffold(root: &Path) -> Result<ReportsInitResult, CommandError> {
-    let workspace_root = fs::canonicalize(root).map_err(|error| {
-        CommandError::usage_with_code(
-            anyhow!(error).context(format!(
-                "failed to canonicalize workspace root {}",
-                root.display()
-            )),
-            DiagnosticCode::ErrConfigParse,
-        )
-    })?;
+    let workspace_root = crate::reporting::path::canonical_workspace_root(root)?;
 
     let created_paths = write_report_scaffold(&workspace_root)?;
     Ok(ReportsInitResult {
@@ -70,15 +46,7 @@ pub(crate) fn run_smoke_report(
     observer: &mut dyn CompositionObserver,
     roots: &sc_compose_config::EffectiveRoots,
 ) -> Result<ReportsSmokeResult, CommandError> {
-    let workspace_root = fs::canonicalize(root).map_err(|error| {
-        CommandError::usage_with_code(
-            anyhow!(error).context(format!(
-                "failed to canonicalize workspace root {}",
-                root.display()
-            )),
-            DiagnosticCode::ErrConfigParse,
-        )
-    })?;
+    let workspace_root = crate::reporting::path::canonical_workspace_root(root)?;
     let fixture_path = resolve_relative_path(&workspace_root, fixture)?;
     let vars_path = resolve_relative_path(&workspace_root, vars)?;
     let template_path = fixture_path
@@ -127,17 +95,7 @@ pub(crate) fn run_smoke_report(
     let artifacts = vec![PathBuf::from(SMOKE_ENTRYPOINT_RELATIVE_PATH)];
     let materialized = write_smoke_outputs(&workspace_root, archive, artifacts)?;
 
-    Ok(ReportsSmokeResult {
-        report_id: materialized.report_id,
-        kind: materialized.kind,
-        produced_at: materialized.produced_at,
-        status: materialized.status,
-        entrypoint: materialized.entrypoint,
-        metadata: materialized.metadata,
-        artifacts: materialized.latest_artifacts,
-        archived_artifacts: materialized.archived_artifacts,
-        warnings: result.warnings,
-    })
+    Ok((materialized, result.warnings))
 }
 
 fn write_smoke_outputs(

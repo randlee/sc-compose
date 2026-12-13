@@ -293,3 +293,26 @@ fn render_strict_does_not_read_tokens_inside_jinja_comments() {
         assert!(output.status.success(), "{command}: {output:?}");
     }
 }
+
+#[test]
+fn validate_lint_uses_explicit_legacy_json_escape_without_frontmatter() {
+    let root = temp_root("validate-lint-legacy-json-contract");
+    write_file(&root.join("payload.json.j2"), r#"{"value": "{{ value }}"}"#);
+    let output = sc_compose()
+        .args(["validate", "--lint", "--mode", "file", "--root"])
+        .arg(&root)
+        .args([
+            "--file",
+            "payload.json.j2",
+            "--json-escape-mode",
+            "legacy",
+            "--var",
+            "value=hello",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("WARN_JSON_LEGACY_ESCAPE_MODE"), "{stdout}");
+    assert!(!stdout.contains("ERR_JSON_MODE_CONTRACT"), "{stdout}");
+}

@@ -28,6 +28,34 @@ fn health_json_value_nulls_unavailable_query_state() {
 }
 
 #[test]
+fn unavailable_query_health_uses_diagnostic_envelope() {
+    use sc_observability_types::{FileCount, MaintenanceHealthReport, MaintenanceWorkerState};
+    let mut health = sample_health();
+    health.maintenance = Some(MaintenanceHealthReport {
+        state: MaintenanceWorkerState::Stopped,
+        last_pass_at: None,
+        rotated_files_total: FileCount::from_usize(0),
+        pruned_files_total: FileCount::from_usize(0),
+        last_error: None,
+    });
+    let value = crate::json_output::envelope(
+        crate::commands::workspace::health_payload(&health),
+        Vec::new(),
+    )
+    .unwrap();
+    assert_eq!(
+        value["schema_version"],
+        sc_composer::DIAGNOSTIC_SCHEMA_VERSION
+    );
+    assert!(value["diagnostics"].is_array());
+    assert!(value["payload"]["logging"]["query"].is_null());
+    assert_eq!(
+        value["payload"]["logging"]["maintenance"]["state"],
+        "Stopped"
+    );
+}
+
+#[test]
 fn health_json_value_falls_back_when_serialization_fails() {
     #[derive(Clone, Copy)]
     struct FailingSerialize;

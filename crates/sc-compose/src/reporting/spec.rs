@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use anyhow::anyhow;
@@ -107,10 +106,13 @@ pub(crate) enum ReportSpec {
     SqlQuery(SqlQuerySpec),
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum ReportSpecError {
+    #[error("failed to parse semantic spec TOML: {0}")]
     ParseToml(toml::de::Error),
+    #[error("unsupported semantic spec kind '{0}'")]
     UnsupportedKind(String),
+    #[error("failed to serialize semantic spec JSON: {0}")]
     SerializeJson(serde_json::Error),
 }
 
@@ -153,15 +155,7 @@ pub(crate) fn run_render_spec_report(
     spec_path: &Path,
     archive: bool,
 ) -> Result<ReportsSmokeResult, CommandError> {
-    let workspace_root = std::fs::canonicalize(root).map_err(|error| {
-        CommandError::usage_with_code(
-            anyhow!(error).context(format!(
-                "failed to canonicalize workspace root {}",
-                root.display()
-            )),
-            DiagnosticCode::ErrConfigParse,
-        )
-    })?;
+    let workspace_root = crate::reporting::path::canonical_workspace_root(root)?;
     let (absolute_spec_path, spec) = load_report_spec(&workspace_root, spec_path)?;
 
     let mermaid = render_mermaid(&spec).map_err(|error| {
@@ -173,8 +167,7 @@ pub(crate) fn run_render_spec_report(
             DiagnosticCode::ErrConfigParse,
         )
     })?;
-    let entrypoint = PathBuf::from("reports")
-        .join("latest")
+    let entrypoint = PathBuf::from(crate::reporting::output::LATEST_ROOT_RELATIVE_PATH)
         .join(spec.report_id())
         .join("index.mmd");
     let absolute_output = workspace_root.join(&entrypoint);
@@ -202,8 +195,7 @@ pub(crate) fn run_render_spec_report(
             kind: spec.kind_name().to_owned(),
             status: "pass".to_owned(),
             entrypoint: entrypoint.clone(),
-            metadata_path: PathBuf::from("reports")
-                .join("latest")
+            metadata_path: PathBuf::from(crate::reporting::output::LATEST_ROOT_RELATIVE_PATH)
                 .join(spec.report_id())
                 .join("report.json"),
             latest_artifacts: vec![entrypoint],
@@ -217,17 +209,7 @@ pub(crate) fn run_render_spec_report(
         )
     })?;
 
-    Ok(ReportsSmokeResult {
-        report_id: materialized.report_id,
-        kind: materialized.kind,
-        produced_at: materialized.produced_at,
-        status: materialized.status,
-        entrypoint: materialized.entrypoint,
-        metadata: materialized.metadata,
-        artifacts: materialized.latest_artifacts,
-        archived_artifacts: materialized.archived_artifacts,
-        warnings: Vec::new(),
-    })
+    Ok((materialized, Vec::new()))
 }
 
 fn load_report_spec(
@@ -325,22 +307,6 @@ impl ReportSpec {
         }
     }
 }
-
-impl fmt::Display for ReportSpecError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ParseToml(source) => write!(f, "failed to parse semantic spec TOML: {source}"),
-            Self::UnsupportedKind(kind) => {
-                write!(f, "unsupported semantic spec kind '{kind}'")
-            }
-            Self::SerializeJson(source) => {
-                write!(f, "failed to serialize semantic spec JSON: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for ReportSpecError {}
 
 fn merge_renderer_targets(spec: &SpecHeader, metadata: &ReportSpecMetadata) -> Vec<String> {
     if !metadata.renderer_targets.is_empty() {

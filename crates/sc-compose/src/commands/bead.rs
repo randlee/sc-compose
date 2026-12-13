@@ -437,21 +437,14 @@ fn direct_parent(
             "a direct formula is supported only by bead pour and bead repour".into(),
         ));
     }
-    // A repour targets the pour root; it is the request's `parent`.
-    let parent = match (operation, root) {
-        (
-            BeadOperation::Repour
-            | BeadOperation::PreviewRepour
-            | BeadOperation::Pour
-            | BeadOperation::PreviewPour,
-            Some(root),
-        ) => Some(root.clone()),
-        (BeadOperation::Repour | BeadOperation::PreviewRepour, None) => {
-            return Err(bad("repour requires --root".into()));
-        }
-        _ => None,
-    };
-    Ok(parent)
+    if matches!(
+        operation,
+        BeadOperation::Repour | BeadOperation::PreviewRepour
+    ) && root.is_none()
+    {
+        return Err(bad("repour requires --root".into()));
+    }
+    Ok(root.cloned())
 }
 
 type SourceSnapshot = (PathBuf, std::collections::BTreeMap<PathBuf, String>);
@@ -792,7 +785,7 @@ fn print_human_receipt(
         };
         println!("pour_mode: {mode}");
     }
-    println!("outcome: {}", outcome_summary(&receipt.outcome));
+    println!("outcome: {}", receipt.outcome.as_str());
     for stage in &receipt.stages {
         let state = match &stage.outcome {
             BeadStageOutcome::Succeeded => "succeeded".to_owned(),
@@ -870,10 +863,6 @@ fn print_human_graph(graph: &sc_composer_beads::BeadGraph, ephemeral: &[&str]) {
             human_path(plan_path, PLAN_PATH_FIELD, ephemeral)
         );
     }
-}
-
-fn outcome_summary(outcome: &BeadOutcome) -> &str {
-    outcome.as_str()
 }
 
 fn missing_edge_recovery_commands(
