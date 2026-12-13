@@ -2,8 +2,8 @@ use serde_json::{Map, Value, json};
 
 use crate::path_utils::to_forward_slash;
 use sc_composer::{
-    CompositionObserver, IncludeOutcomeEvent, ObservationEvent, ObservationSink,
-    RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent, ValidationOutcomeEvent,
+    CompositionObserver, IncludeOutcomeEvent, RenderOutcomeEvent, ResolveAttemptEvent,
+    ResolveOutcomeEvent, ValidationOutcomeEvent,
 };
 use sc_observability::v2::Logger;
 use sc_observability::{
@@ -364,26 +364,6 @@ impl CompositionObserver for CliObserver {
                 .map(|code| event_diagnostic(code.as_str(), "render failed", &fields)),
             fields,
         ));
-    }
-}
-
-impl ObservationSink for CliObserver {
-    /// Dispatch `ObservationEvent` values from `sc-composer` observer hooks.
-    ///
-    /// This method is unrelated to the deprecated `sc-observability::Logger::emit()`
-    /// compatibility path; CLI logging writes happen through `Logger::log()`.
-    fn emit(&mut self, event: &ObservationEvent) {
-        match event {
-            ObservationEvent::PassStart(event) => self.on_pass_start(event),
-            ObservationEvent::PassEnd(event) => self.on_pass_end(event),
-            ObservationEvent::VerifyStart(event) => self.on_verify_start(event),
-            ObservationEvent::VerifyEnd(event) => self.on_verify_end(event),
-            ObservationEvent::ResolveAttempt(event) => self.on_resolve_attempt(event),
-            ObservationEvent::ResolveOutcome(event) => self.on_resolve_outcome(event),
-            ObservationEvent::IncludeExpandOutcome(event) => self.on_include_outcome(event),
-            ObservationEvent::ValidationOutcome(event) => self.on_validation_outcome(event),
-            ObservationEvent::RenderOutcome(event) => self.on_render_outcome(event),
-        }
     }
 }
 
