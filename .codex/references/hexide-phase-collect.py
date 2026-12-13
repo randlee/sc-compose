@@ -12,6 +12,8 @@ Everything is read from the sources; nothing is estimated. Missing data stays ab
 import argparse, collections, textwrap, datetime as dt, json, re, subprocess, tomllib
 from pathlib import Path
 
+from atm_bd.bd import Bd
+
 ap = argparse.ArgumentParser()
 for a in ("--repo", "--beads", "--phase", "--plan", "--intent"):
     ap.add_argument(a, required=True)
@@ -51,12 +53,6 @@ plan = tomllib.loads(
     else git("show", f"HEAD:{A.plan}")
 )
 intent = git("show", f"HEAD:{A.intent}")
-beads = {
-    b["id"]: b
-    for b in json.loads(
-        sh("bd", "list", "--all", "--json", "--limit", "0", cwd=A.beads)
-    )
-}
 waves = {w["n"]: w for w in plan.get("waves", [])}
 # Wave roots: plan [beads] waves, in wave order; else the phase file's [plugin] root (hot-fix).
 cfg = REPO / ".atm-bd" / f"phase-{PH}.toml"
@@ -64,6 +60,10 @@ root = cfg.exists() and tomllib.loads(cfg.read_text())["plugin"]["root"]
 order = plan.get("beads", {}).get("waves") or [root]
 roots = {r: n for n, r in enumerate(order, start=1)}
 epic = f"run-phase-{PH}"
+
+
+# ANC-143/145: read only the phase's beads through atm-bd's phase-scoped reader, never the whole database.
+beads = {b["id"]: b for b in Bd(Path(A.beads)).phase(PH, include_closed=True)}
 
 
 def wave_of(i):
@@ -82,15 +82,8 @@ phase_beads = {i: wave_of(i) for i in beads if wave_of(i) is not None}
 
 # Status history: one row per (bead, status, assignee) with first/last time seen.
 hist = collections.defaultdict(list)
-prefixes = sorted({re.sub(r"\..*", "", i) for i in phase_beads})
-for p in prefixes:
-    q = "select id,status,assignee,min(commit_date) f,max(commit_date) l from dolt_history_issues"
-    q += f" where id = '{p}' or id like '{p}.%' group by id,status,assignee"
-    rows = json.loads(sh("bd", "sql", q, "--json", cwd=A.beads, ok=True) or "[]")
-    if isinstance(rows, list):
-        for r in rows:
-            if r["id"] in phase_beads:
-                hist[r["id"]].append(r)
+for r in Bd(Path(A.beads)).history(sorted(phase_beads)):
+    hist[r["id"]].append(r)
 
 
 def stage(b):
