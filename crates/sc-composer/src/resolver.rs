@@ -80,42 +80,46 @@ pub fn resolve_profile_with_observer(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
 ) -> Result<ResolveResult, ComposeError> {
-    match &request.mode {
-        ComposeMode::Profile { kind, name } => {
-            observer.on_resolve_attempt(&ResolveAttemptEvent {
-                template: format!("{kind:?}:{name}"),
-            });
-            let result = resolve_profile_impl(
-                request.root.as_path(),
-                *kind,
-                name,
-                request.runtime,
-                &request.policy.resolver_policy,
-                &request.policy.allowed_roots,
-            );
-            match &result {
-                Ok(resolve_result) => observer.on_resolve_outcome(&ResolveOutcomeEvent {
-                    resolved_path: Some(resolve_result.resolved_path.clone()),
-                    attempted_paths: resolve_result.attempted_paths.clone(),
-                    code: None,
-                }),
-                Err(ComposeError::Resolve(error)) => {
-                    observer.on_resolve_outcome(&ResolveOutcomeEvent {
-                        resolved_path: None,
-                        attempted_paths: error.attempted_paths().to_vec(),
-                        code: Some(error.code()),
-                    });
-                }
-                Err(_) => {}
-            }
-            result
-        }
-        ComposeMode::File { .. } => Err(ConfigError::new(
+    if matches!(&request.mode, ComposeMode::Profile { .. }) {
+        resolve_with_observer(request, observer)
+    } else {
+        Err(ConfigError::new(
             DiagnosticCode::ErrConfigMode,
             "resolve_profile requires profile mode",
         )
-        .into()),
+        .into())
     }
+}
+
+pub(crate) fn resolve_attempt_label(request: &ComposeRequest) -> String {
+    match &request.mode {
+        ComposeMode::Profile { kind, name } => format!("{kind:?}:{name}"),
+        ComposeMode::File { template_path } => crate::path_utils::to_forward_slash(template_path),
+    }
+}
+
+pub(crate) fn resolve_with_observer(
+    request: &ComposeRequest,
+    observer: &mut dyn CompositionObserver,
+) -> Result<ResolveResult, ComposeError> {
+    observer.on_resolve_attempt(&ResolveAttemptEvent {
+        template: resolve_attempt_label(request),
+    });
+    let result = resolve_template_path(request);
+    match &result {
+        Ok(resolved) => observer.on_resolve_outcome(&ResolveOutcomeEvent {
+            resolved_path: Some(resolved.resolved_path.clone()),
+            attempted_paths: resolved.attempted_paths.clone(),
+            code: None,
+        }),
+        Err(ComposeError::Resolve(error)) => observer.on_resolve_outcome(&ResolveOutcomeEvent {
+            resolved_path: None,
+            attempted_paths: error.attempted_paths().to_vec(),
+            code: Some(error.code()),
+        }),
+        Err(_) => {}
+    }
+    result
 }
 
 pub(crate) fn canonicalize_with_roots(

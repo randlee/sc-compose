@@ -7,15 +7,13 @@ use crate::ComposeError;
 use crate::diagnostics::DiagnosticCode;
 use crate::error::{ConfigError, ValidationError};
 use crate::frontmatter::{Frontmatter, ParsedTemplate};
-use crate::include::expand_includes;
 use crate::observer::{
     CompositionObserver, IncludeOutcomeEvent, NoopObserver, PassEndEvent, PassStartEvent,
     RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent, ValidationOutcomeEvent,
 };
-use crate::path_utils::to_forward_slash;
 use crate::render_check::{OutputFormat, check_rendered_output};
 use crate::renderer::Renderer;
-use crate::resolver::resolve_template_path;
+use crate::resolver::resolve_attempt_label;
 use crate::types::{ComposeRequest, ComposeResult, InputValue, PassConfig, VariableName};
 
 /// Compose a request end to end: resolve, expand includes, validate, render,
@@ -55,36 +53,7 @@ pub fn compose_with_observer_and_delimiters(
     observer: &mut dyn CompositionObserver,
     variable_delimiters: Option<(&str, &str)>,
 ) -> Result<ComposeResult, ComposeError> {
-    observer.on_resolve_attempt(&ResolveAttemptEvent {
-        template: resolve_attempt_label(request),
-    });
-    let resolve_result = match resolve_template_path(request) {
-        Ok(result) => {
-            observer.on_resolve_outcome(&ResolveOutcomeEvent {
-                resolved_path: Some(result.resolved_path.clone()),
-                attempted_paths: result.attempted_paths.clone(),
-                code: None,
-            });
-            result
-        }
-        Err(error) => {
-            notify_resolve_error(observer, &error);
-            return Err(error);
-        }
-    };
-    let expanded = expand_includes(
-        &resolve_result.resolved_path,
-        &request.root,
-        &request.policy,
-    )
-    .inspect_err(|error| {
-        notify_include_error(observer, error);
-    })?;
-    observer.on_include_outcome(&IncludeOutcomeEvent {
-        resolved_files: expanded.resolved_files.clone(),
-        include_chain: Vec::new(),
-        code: None,
-    });
+    let (resolve_result, expanded) = crate::validate::resolve_and_expand(request, observer)?;
 
     compose_expanded(
         request,
@@ -394,38 +363,11 @@ pub fn protect_higher_braces(text: &str, brace_count: usize) -> String {
     result
 }
 
-fn resolve_attempt_label(request: &ComposeRequest) -> String {
-    match &request.mode {
-        crate::types::ComposeMode::Profile { kind, name } => format!("{kind:?}:{name}"),
-        crate::types::ComposeMode::File { template_path } => to_forward_slash(template_path),
-    }
-}
-
 fn resolved_template_name(path: &Path) -> String {
     path.file_name()
         .and_then(|name| name.to_str())
         .unwrap_or("inline")
         .to_owned()
-}
-
-fn notify_resolve_error(observer: &mut dyn CompositionObserver, error: &ComposeError) {
-    if let ComposeError::Resolve(resolve_error) = error {
-        observer.on_resolve_outcome(&ResolveOutcomeEvent {
-            resolved_path: None,
-            attempted_paths: resolve_error.attempted_paths().to_vec(),
-            code: Some(resolve_error.code()),
-        });
-    }
-}
-
-fn notify_include_error(observer: &mut dyn CompositionObserver, error: &ComposeError) {
-    if let ComposeError::Include(include_error) = error {
-        observer.on_include_outcome(&IncludeOutcomeEvent {
-            resolved_files: Vec::new(),
-            include_chain: include_error.include_chain().to_vec(),
-            code: Some(include_error.code()),
-        });
-    }
 }
 
 fn fail_if_invalid(errors: Vec<crate::Diagnostic>) -> Result<(), ComposeError> {
