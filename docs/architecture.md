@@ -1403,12 +1403,11 @@ through the same call (FR-31). Crates:
   alternative is module `sc-composer::packs`). Edges: packs -> `sc-composer`
   (`VariableName`, `InputValue` for `TemplatePack::input_defaults`), packs ->
   `sc-compose-config` (`templates_dir`, `data_dir`). No edge to `sc-compose`.
-- `sc-compose-reports`: non-production crate (owner, 2026-12-13) for reports
+- `sc-compose-reports`: production crate (Rand 2026-12-13 15:10: 'reports are part of product they stay.') for reports
   only; the sc-lint runner and template-contracts target are retired (Rand
   ruling, 2026-12-13). Edge: reports ->
   `sc-composer` (analyzer). Edges `sc-compose` -> reports and
-  `bindings/python` -> reports are **pending Rand**; FR-31 needs the wheel edge
-  if the answer is yes.
+  `bindings/python` -> reports (FR-31).
 
 Boundary files for these crates live in `boundaries/<crate>/`
 (`sc-compose-packs/template-packs.toml`, `sc-compose-reports/reports.toml`,

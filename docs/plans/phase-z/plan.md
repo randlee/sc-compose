@@ -32,12 +32,20 @@ Resolves every conflict found in the records scan:
 | Z1.4 | sc-composer | template-init into library (`template_init.rs:173-441`) | CLI −270, lib +250 |
 | Z1.5 | sc-composer-beads | Direct-form pour resolution (`bead.rs:186-635`) into library; delete dup `\\?\` strip (`bead.rs:243-259`) | CLI −450, lib +380 |
 | Z1.6 | new crate sc-compose-packs (pending) | Template/example packs (`template_store.rs`, `commands/templates.rs`, `examples`) | CLI −700, lib +650 |
-| Z1.7 | new non-production crate sc-compose-reports (Rand 2026-12-13) | Reports subsystem `reporting/*` + sc-lint runner + template-contracts target move out of the CLI into the crate. Whether the shipped `reports`/`sc-lint` CLI commands keep calling it (crate linked into the CLI) or are removed from the shipped CLI is **pending Rand**; the move is the same either way, only the CLI's dependency edge differs | CLI −3,100; crate +2,900 outside production budget |
+| Z1.7 | new production crate sc-compose-reports (Rand 2026-12-13 15:10: 'reports are part of product they stay.') | Reports subsystem `reporting/*` and `commands/reports/*` logic move into the crate; shipped `reports` commands stay as thin CLI adapters. The sc-lint runner is deleted by Z1.19, not moved | CLI −2,600, lib +2,400 |
 | Z1.8 | sc-compose-config | Build crate fresh per ADR-0027 + boundary file + edges (not phase-y's) | +~450 |
 | Z1.9 | bindings/python, beads-python | Expose Z1.1–Z1.8 in wheels; parity test per R9 row | py +~400 |
 | Z1.10 | all tests | Per `test-pins.md`: drop 148 wording pins (~450 lines), rewrite 91 to codes/`--json` fields (~190), keep 83 (rendered output, record-stated, crash/security guards) | tests −~450 |
 
-Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after its library bead. Net production lines: CLI ~−5,900, production libraries ~+2,600, wheel +400 (sc-compose-reports +2,900 is non-production, outside the budget); duplicates removed: 5.
+Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after its library bead. Net production lines: CLI ~−5,900 (incl. Z1.19 sc-lint removal ~−735), libraries ~+5,000, wheel ~+615 (Z1.9a–e); duplicates removed: 5.
+
+| Z1.9a–e | python | Wheel parity split per library (composer, beads, packs, reports, config); signatures and PT ids in architecture.md 'CLI feature ownership'; each depends only on its library bead | +155/+30/+145/+220/+65 |
+| Z1.19 | sc-compose | Remove the sc-lint runner and every sc-lint reference except sc-lint-attributes (Rand 15:07, 15:09); inventory in sc-lint-removal.md; release note in CHANGELOG | CLI −~735, tests − |
+
+Wave 1 rule (ANC-009, ANC-002): behaviour-preserving moves and removals; contract tests unchanged. Defects found go to Z3.3.
+Order: Z0 records → Z1.10 (pins keyed to develop lines) → Z1.1 → Z1.3 → Z1.7; Z1.8 → Z1.6; Z1.11/Z1.12 after Z1.1–Z1.4; Z1.16 after Z1.1, Z1.2, Z1.3, Z1.5, Z1.6, Z1.7, Z1.8, Z1.19.
+Wave-ends: each wave is poured with its hexide-wave formula and closed by an aggressive hexide-wave-end (reviewers + quality-mgr + triage); wave N+1 is poured only after wave N's wave-end. Bead edges: every wave-2 dev bead depends on every wave-1 dev bead, every wave-3 bead on every wave-2 bead; review beads block no later dev bead (plan check C14). Wave 0's record check is in bead Z0.
+Z1.10 counts (from test-pins.md): DROP 152 (tests −450), REWRITE 95 (≈190 lines changed, net ±0), KEEP 75; sc-sha's 10 rows are in scope.
 
 ### Wave 1 — redundant-code cleanup (wave-6/7 aggressive findings mapped to develop)
 
@@ -72,7 +80,7 @@ Quirks Q1, Q5, Q6, Q8, Q10, Q11 (fix); Q2, Q3, Q7 (remove); Q4 remove; Q9 fix (`
 ## Defaults pending Rand's ruling (plan written to these)
 1. R1: ruled by Rand 2026-12-13 — FR-24.2/FR-24.24 parity covers rendered output and the bd command line only (applied, 6ca8409c).
 2. R4: sc-compose-config written from scratch (Rand 2026-12-13); design in comp-phase-z.2.8.
-3. Z1.6: new library crate `sc-compose-packs` (default, pending). Z1.7: `sc-compose-reports` is a non-production crate (Rand 2026-12-13); whether the shipped `reports`/`sc-lint` commands depend on it is pending Rand.
+3. Z1.6: new library crate `sc-compose-packs` (default, pending). Z1.7: `sc-compose-reports` is production; reports commands stay (Rand 2026-12-13 15:10: 'reports are part of product they stay.'). sc-lint runner removed (Z1.19; Rand 15:07/15:09).
 4. Q4 = A: remove per-format confidence differences (default, pending).
 5. Q9 = A: `--json` errors gain optional `cause` chain and `hints[]` from the library error (default, pending).
 6. ANC-009 "cleanup in the first wave, then fixes" (default, pending lock).

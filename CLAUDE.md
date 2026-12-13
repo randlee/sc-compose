@@ -44,8 +44,8 @@ This repo is intentionally independent from ATM. Do not introduce
 ## Boundary Rules
 
 1. `sc-composer` must remain a pure library.
-2. `sc-compose` may depend on `sc-composer`, `sc-composer-beads`, `sc-compose-config`, `sc-compose-packs`, `sc-compose-reports` (the reports edge is pending Rand), and standalone observability crates only.
-3. `bindings/python` is a Python-facing adapter package that may depend on `sc-composer`, `sc-compose-config`, `sc-compose-packs`, and `sc-compose-reports` (the reports edge is pending Rand) only.
+2. `sc-compose` may depend on `sc-composer`, `sc-composer-beads`, `sc-compose-config`, `sc-compose-packs`, `sc-compose-reports`, and standalone observability crates only.
+3. `bindings/python` is a Python-facing adapter package that may depend on `sc-composer`, `sc-compose-config`, `sc-compose-packs`, and `sc-compose-reports` only.
 4. `bindings/python` must not depend on `sc-compose`, `sc-observability`, or ATM-specific crates.
 5. `sc-composer` must not depend on `bindings/python`.
 6. Do not read `ATM_HOME`.
@@ -88,8 +88,7 @@ This repo is intentionally independent from ATM. Do not introduce
     approved serde/error dependencies. It must not depend on `sc-compose`,
     `sc-composer-beads`, a foreign-language adapter, or ATM code. It may be
     depended on by `sc-compose` and `bindings/python`.
-16. `sc-compose-reports` (planned; phase Z; non-production per owner,
-    2026-12-13) owns reports. It does not own an sc-lint runner: sc-lint is an
+16. `sc-compose-reports` (planned; phase Z; production, Rand 2026-12-13 15:10: 'reports are part of product they stay.') owns reports. It does not own an sc-lint runner: sc-lint is an
     installed dev tool, not product (Rand ruling, 2026-12-13). It may depend on `sc-composer` and approved serde/error
     dependencies. It must not depend on `sc-compose`, a foreign-language
     adapter, or ATM code. Whether `sc-compose` and `bindings/python` may depend

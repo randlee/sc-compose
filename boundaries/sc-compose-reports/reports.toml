@@ -7,7 +7,7 @@ name = "ScComposeReportsLibrary"
 facade = "report_catalog"
 
 [implementation]
-type = "non_production_reports_library" # reports only; no sc-lint runner (Rand ruling 2026-12-13)
+type = "reports_library" # reports only; no sc-lint runner (Rand ruling 2026-12-13)
 module = "sc_compose_reports"
 visibility = "public"
 constructor = "none"

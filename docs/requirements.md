@@ -38,7 +38,7 @@ The product layers are:
 - Domain library: `sc-composer-beads`
 - Config: `sc-compose-config`
 - Packs: `sc-compose-packs` (template/example packs; pending owner confirmation)
-- Reports: `sc-compose-reports` (non-production; reports only; no sc-lint runner per Rand ruling 2026-12-13)
+- Reports: `sc-compose-reports` (production; reports only; no sc-lint runner per Rand ruling 2026-12-13)
 - Pure computation: `sc-sha`
 - Adapters: `sc-compose` (CLI), `bindings/*`
 
@@ -1045,8 +1045,8 @@ Schema rules:
   unreadable templates, and include failures remain explicit failures, never
   green passes. The repository-wide `template-contracts` sweep is run, if
   needed, by the installed `sc-lint` tool through `.sc-lint/` and its target
-  TOMLs, not by an sc-compose command. (Open decision: whether a repository
-  sweep of `validate --lint` is still wanted as an sc-compose feature.)
+  TOMLs, not by an sc-compose command. No repository-wide sweep is an
+  sc-compose feature (architect, from Rand's 2026-12-13 sc-lint rulings).
 
 `init --json`
 
