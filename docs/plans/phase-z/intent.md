@@ -25,7 +25,7 @@ contract = codes, exit status, `--json` fields and record-stated behavior.
 ## Waves (Rand, via team-lead 01M9RQYHASR9X81333J869NKNW)
 
 1. Cleanup: CLI logic into the libraries, wheel at CLI parity, the
-   sc-compose-config and F2 wrapper rewrites, old-output parity pins dropped.
+   sc-compose-config rewrite (the F2 wrapper was phase-y-only code, absent on develop; nothing to rewrite), old-output parity pins dropped.
 2. Later waves: phase-y's trusted defect fixes, re-applied with
    baseline-failing tests, plus open defects that still apply after cleanup.
 

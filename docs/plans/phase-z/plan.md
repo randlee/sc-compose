@@ -20,7 +20,7 @@ Resolves every conflict found in the records scan:
 | R9 | New architecture section: CLI command/flag → owning crate::fn → wheel fn → parity test (one table, the only copy) |
 | R10 | New FR: every CLI command/option is reachable from a wheel through a library call; CLI-only exceptions listed by name (`help`, `reference`, `observability-health`). context.md cites it instead of ADR-0009 |
 | R11 | requirements §3: contract definition and the "thin" definition (ANC-003 check); product scope = context.md layers; project-plan.md:7-10 and arch:57 reduced to links |
-| R12 | `boundaries/planning.toml` (stale `L.1`) deleted |
+| R12 | `boundaries/planning.toml` kept: the sc-lint boundary check reads it |
 
 ## Wave 1 — cleanup (CLI logic into libraries, wheel parity)
 
@@ -77,3 +77,38 @@ Quirks Q1, Q5, Q6, Q8, Q10, Q11 (fix); Q2, Q3, Q7 (remove); Q4 remove; Q9 fix (`
 5. Q9 = A: `--json` errors gain optional `cause` chain and `hints[]` from the library error (default, pending).
 6. ANC-009 "cleanup in the first wave, then fixes" (default, pending lock).
 7. Five unrecorded questions are decision beads comp-phase-z.5–.9, out of scope until decided.
+
+## Q table (wave 3; verified on develop)
+
+| Q | Where | End state | Spec test | Bead |
+|---|---|---|---|---|
+| Q1 fix | `extract/yaml.rs:match_yaml:367-371` vs json.rs:179-181, toml.rs:162-164 | string placeholder rendered as a typed value → `ERR_EXTRACT_<FMT>_SHAPE_MISMATCH` in every format | `extract/tests.rs::string_placeholder_rendered_as_typed_value_is_shape_mismatch_in_every_format` | Z3.1 |
+| Q2 remove | json.rs:185-190, yaml.rs:378-383 null arms | fall through to generic shape-mismatch arm | `null_mismatch_uses_generic_shape_mismatch_code` | Z3.2 |
+| Q3 remove | toml.rs:match_toml_array:191-198 | one length branch | `toml_array_length_mismatch_has_one_code` | Z3.2 |
+| Q4 remove (default A, **pending Rand; not poured until ruled**) | json.rs:104-108, yaml.rs:297-303, toml.rs:93-99, raw.rs:85-99, xml.rs:154-171 | one shared evidence-ratio confidence rule (the XML rule) | `same_evidence_gives_same_confidence_across_formats` | Z3.4 |
+| Q5 fix | raw.rs:raw_error:131-138 | `ERR_EXTRACT_RAW_STATIC_MISMATCH` (registry row added in wave 0) | `raw::tests::raw_static_mismatch_uses_static_mismatch_code` | Z3.1 |
+| Q6 fix | raw.rs:140-142; map_raw_text_error json.rs:307-322, yaml.rs:566, toml.rs:348; dead `ambiguity` branch (raw_text.rs:47) | adjacency → `ERR_EXTRACT_AMBIGUOUS` everywhere; `*_AMBIGUOUS` only for repeated paths; dead field deleted | `adjacent_placeholders_are_err_extract_ambiguous_in_every_format` | Z3.1 |
+| Q7 remove | extract/error.rs:111-164 hard-coded XML hints; Display :270-285 | caller supplies hint; one `{code}: {message}` Display arm | `invalid_request_display_has_code_prefix`, `extract_error_hints_are_supplied_by_caller` | Z3.2 |
+| Q8 fix | sc-compose commands/extract.rs:71-107 drops source | library error kept as source; text shows cause | `tests/cli/extract.rs::extract_error_text_includes_library_cause` | Z3.1 |
+| Q9 fix (default A, **pending Rand; not poured until ruled**) | main.rs:print_json_error:143-155 | optional `cause` chain and `hints[]` in `--json` error envelope | `json_error_envelope_carries_cause_and_hints` | Z3.4 |
+| Q10 fix | sc-composer-beads execute.rs:validate_request:473-487 | working-directory failure keeps `BEADS_TEMPLATE_PATH_INVALID`, names the working directory and carries the io::Error source (code unchanged → inside FR-24.24 contract) | `validate_request_reports_working_directory_failure_with_io_cause` | Z3.1 |
+| Q11 fix | runner.rs:run_bounded:104-163; execute.rs:803-806; graph.rs:593-596 | spawn failure only → `BdUnavailable`; post-spawn capture failure → typed error with cause (new code; FR-24.24 carve-out item 2) | `capture_failure_after_spawn_is_not_bd_unavailable` | Z3.1 |
+
+## FR-24.24 / FR-24.2 placement (items for Rand)
+
+FR-24.24 = v1.7.0 (f4fda4b9) functions reachable with `--render-by bd`; FR-24.2 = schema-less render.
+
+| Bead | Placement |
+|---|---|
+| Z2.1 cwii.3 | Outside FR-24.24. Inside FR-24.2 only if v1.7.0 also silently dropped; dev confirms at f4fda4b9 first. If yes, approved-exceptions entry: global `--var`/`--var-file` before `--pass` without `--all` → exit 3 `ERR_CONFIG_PARSE` (was exit 0). **Rand approval item 1** |
+| Z2.2 8v1pq | Outside both: direct pour absent in v1.7.0 |
+| Z2.4 u8qp | Outside both: `execute_graph_revision*` absent in v1.7.0. Code: `BEADS_REQUEST_DESERIALIZATION_FAILED` (registry: "wrong shape") |
+| Z3.1 Q1/Q5/Q6/Q8 | Outside: extract has no `--render-by` |
+| Z3.1 Q10 | Outside: code unchanged, cause added (wording not covered) |
+| Z3.1 Q11 | Inside FR-24.24. Carve-out: "a bd capture/wait failure after a successful spawn is reported as `<new code>` with its cause (v1.7.0: `BEADS_BD_UNAVAILABLE`)". **Rand approval item 2** |
+| Z3.2 | Outside: extract-only; messages/hints/confidence value |
+| Z3.4 Q9 | Inside FR-24.2/FR-24.24 (additive). Carve-out: "`--json` error envelopes may carry optional `cause` and `hints[]`; every v1.7.0 field keeps name, type, presence". **Rand approval item 3 (with Q9)** |
+| Z1.16 global `--json` | Inside FR-24.24 narrowly: `sc-compose --json bead …` was a usage error in v1.7.0. Carve-out: "`--json` accepted in any position; invocations v1.7.0 rejected only for `--json` placement are not covered". **Rand approval item 4** |
+| Z1.17 | Outside: no path-type change in wave 1 (moved to Z3.3) |
+| Z3.3 non-UTF-8 wheel paths | Inside FR-24.2 if adopted: "non-UTF-8 path arguments accepted instead of `UnicodeEncodeError`; rendered bytes unchanged". **Rand approval item 5** |
+| Z1.19 sc-lint removal | Outside: `sc-compose lint` runner is not a rendering function; release note entry (Rand ruling 2026-12-13) |
