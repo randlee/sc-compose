@@ -134,16 +134,12 @@ fn compose_expanded(
     expanded: crate::ExpandedTemplate,
     variable_delimiters: Option<(&str, &str)>,
 ) -> Result<ComposeResult, ComposeError> {
-    let (mut validation_report, mut validation_state) = if variable_delimiters.is_some() {
-        crate::validation::validate_expanded_with_delimiters(
-            request,
-            &expanded,
-            resolve_result,
-            variable_delimiters,
-        )
-    } else {
-        crate::validation::validate_expanded(request, &expanded, resolve_result)
-    };
+    let (mut validation_report, mut validation_state) = crate::validation::validate_expanded(
+        request,
+        &expanded,
+        resolve_result,
+        variable_delimiters,
+    );
     let validation_outcome = ValidationOutcomeEvent {
         warnings: std::mem::take(&mut validation_report.warnings),
         errors: std::mem::take(&mut validation_report.errors),
@@ -352,14 +348,13 @@ pub fn protect_higher_braces(text: &str, brace_count: usize) -> String {
             }
             cursor = end;
         } else if rest.starts_with(&lower_open) {
-            let after_open = cursor + lower_open.len();
-            if let Some(end) = quoted_aware_close(text, after_open, &lower_close) {
-                result.push_str(&text[cursor..end]);
-                cursor = end;
-            } else {
+            let Some(end) = quoted_aware_close(text, cursor + lower_open.len(), &lower_close)
+            else {
                 result.push_str(rest);
                 break;
-            }
+            };
+            result.push_str(&text[cursor..end]);
+            cursor = end;
         } else {
             let Some(ch) = rest.chars().next() else { break };
             result.push(ch);
@@ -375,13 +370,10 @@ fn quoted_aware_close(text: &str, start: usize, close: &str) -> Option<usize> {
     for (offset, ch) in text[start..].char_indices() {
         let index = start + offset;
         if let Some(delimiter) = quote {
-            if escaped {
-                escaped = false;
-            } else if ch == '\\' {
-                escaped = true;
-            } else if ch == delimiter {
+            if ch == delimiter && !escaped {
                 quote = None;
             }
+            escaped = ch == '\\' && !escaped;
         } else if matches!(ch, '\'' | '"') {
             quote = Some(ch);
         } else if text[index..].starts_with(close) {

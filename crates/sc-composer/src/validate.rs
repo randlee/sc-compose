@@ -102,7 +102,7 @@ pub fn validate_with_observer_and_delimiters_with_expansion(
         code: None,
     });
 
-    let (mut report, _) = crate::validation::validate_expanded_with_delimiters(
+    let (mut report, _) = crate::validation::validate_expanded(
         request,
         &expanded,
         resolve_result,
@@ -129,7 +129,7 @@ pub fn validate_expanded_with_context(
     resolve_result: crate::ResolveResult,
     variable_delimiters: (&str, &str),
 ) -> (ValidationReport, BTreeMap<String, crate::InputValue>) {
-    let (report, state) = crate::validation::validate_expanded_with_delimiters(
+    let (report, state) = crate::validation::validate_expanded(
         request,
         expanded,
         resolve_result,

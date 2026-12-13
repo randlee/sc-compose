@@ -41,14 +41,6 @@ pub(crate) fn validate_expanded(
     request: &ComposeRequest,
     expanded: &ExpandedTemplate,
     resolve_result: crate::ResolveResult,
-) -> (ValidationReport, ValidationState) {
-    validate_expanded_with_delimiters(request, expanded, resolve_result, None)
-}
-
-pub(crate) fn validate_expanded_with_delimiters(
-    request: &ComposeRequest,
-    expanded: &ExpandedTemplate,
-    resolve_result: crate::ResolveResult,
     variable_delimiters: Option<(&str, &str)>,
 ) -> (ValidationReport, ValidationState) {
     let mut state = collect_validation_state(request, expanded);

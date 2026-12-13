@@ -60,15 +60,20 @@ pub(super) fn collect_identifiers(
         .flat_map(|scope| scope.bound_names.iter().map(String::as_str))
         .collect::<BTreeSet<_>>();
 
-    let masked_expression = mask_builtin_calls(&mask_test_names(&mask_filter_names(
-        &mask_quoted_literals(expression),
-    )));
+    let masked_expression = mask_test_names(&mask_filter_names(&mask_quoted_literals(expression)));
     let masked_expression = join_indexed_attributes(&masked_expression);
-    for candidate in masked_expression.split(|character: char| {
+    let is_separator = |character: char| {
         !(character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.'))
-    }) {
+    };
+    let mut offset = 0;
+    for part in masked_expression.split_inclusive(is_separator) {
+        let candidate = part.trim_end_matches(is_separator);
+        let end = offset + candidate.len();
+        offset += part.len();
         if candidate.is_empty()
             || KEYWORDS.contains(&candidate)
+            || (candidate == "raise_exception"
+                && masked_expression[end..].trim_start().starts_with('('))
             || !candidate
                 .chars()
                 .any(|character| character.is_ascii_alphabetic())
@@ -84,20 +89,6 @@ pub(super) fn collect_identifiers(
             tokens.insert(variable);
         }
     }
-}
-
-fn mask_builtin_calls(expression: &str) -> String {
-    let mut bytes = expression.as_bytes().to_vec();
-    for (start, name) in expression.match_indices("raise_exception") {
-        let before = expression[..start].chars().next_back();
-        let after = &expression[start + name.len()..];
-        if before.is_none_or(|ch| !(ch.is_ascii_alphanumeric() || matches!(ch, '_' | '.' | '-')))
-            && after.trim_start().starts_with('(')
-        {
-            bytes[start..start + name.len()].fill(b' ');
-        }
-    }
-    String::from_utf8(bytes).expect("masking ASCII preserves UTF-8")
 }
 
 fn join_indexed_attributes(expression: &str) -> String {
