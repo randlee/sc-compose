@@ -124,19 +124,20 @@ fn run_bounded(spec: &CommandSpec, stdout_limit: usize) -> io::Result<ProcessOut
         PROCESS_OUTPUT_LIMIT_BYTES,
     );
 
-    let mut capture = CaptureTracker::new();
+    let (mut stdout, mut stderr) = (None, None);
+    let mut limit_bytes = None;
     let mut terminated_for_limit = false;
     let mut capture_disconnected = false;
-    while !capture.is_complete() {
-        match capture_receiver.recv() {
-            Ok(event) => capture.observe(event),
-            Err(mpsc::RecvError) => {
-                capture_disconnected = true;
-            }
-        }
+    while stdout.is_none() || stderr.is_none() {
+        let requires_termination = if let Ok(event) = capture_receiver.recv() {
+            observe_capture(event, &mut stdout, &mut stderr, &mut limit_bytes)
+        } else {
+            capture_disconnected = true;
+            true
+        };
 
         terminate_capture_failure(
-            capture_disconnected || capture.requires_contained_termination(),
+            requires_termination,
             child.as_mut(),
             &mut terminated_for_limit,
         )?;
@@ -153,7 +154,11 @@ fn run_bounded(spec: &CommandSpec, stdout_limit: usize) -> io::Result<ProcessOut
         ));
     }
 
-    let (stdout, stderr) = capture.finish()?;
+    let (stdout, stderr) = finish_capture(
+        stdout.expect("stdout completion checked"),
+        stderr.expect("stderr completion checked"),
+        limit_bytes,
+    )?;
     debug_assert!(
         !terminated_for_limit,
         "a contained termination must have a capture failure result"
@@ -220,75 +225,43 @@ enum CaptureEvent {
     Completed(StreamKind, io::Result<CapturedStream>),
 }
 
-struct CaptureTracker {
-    limit_bytes: usize,
-    limit_exceeded: bool,
-    stdout: Option<io::Result<CapturedStream>>,
-    stderr: Option<io::Result<CapturedStream>>,
+fn observe_capture(
+    event: CaptureEvent,
+    stdout: &mut Option<io::Result<CapturedStream>>,
+    stderr: &mut Option<io::Result<CapturedStream>>,
+    limit_bytes: &mut Option<usize>,
+) -> bool {
+    match event {
+        CaptureEvent::ExceededLimit(limit) => {
+            *limit_bytes = Some(limit);
+            true
+        }
+        CaptureEvent::Completed(kind, captured) => {
+            let failed = captured.as_ref().map_or(true, |stream| stream.exceeded);
+            match kind {
+                StreamKind::Stdout => *stdout = Some(captured),
+                StreamKind::Stderr => *stderr = Some(captured),
+            }
+            failed
+        }
+    }
 }
 
-impl CaptureTracker {
-    fn new() -> Self {
-        Self {
-            limit_bytes: PROCESS_OUTPUT_LIMIT_BYTES,
-            limit_exceeded: false,
-            stdout: None,
-            stderr: None,
-        }
+fn finish_capture(
+    stdout: io::Result<CapturedStream>,
+    stderr: io::Result<CapturedStream>,
+    limit_bytes: Option<usize>,
+) -> io::Result<(CapturedStream, CapturedStream)> {
+    if limit_bytes.is_some()
+        || [&stdout, &stderr]
+            .into_iter()
+            .any(|result| result.as_ref().is_ok_and(|stream| stream.exceeded))
+    {
+        return Err(output_limit_error(
+            limit_bytes.unwrap_or(PROCESS_OUTPUT_LIMIT_BYTES),
+        ));
     }
-
-    fn observe(&mut self, event: CaptureEvent) {
-        match event {
-            CaptureEvent::ExceededLimit(limit) => {
-                self.limit_bytes = limit;
-                self.limit_exceeded = true;
-            }
-            CaptureEvent::Completed(stream_kind, captured) => match stream_kind {
-                StreamKind::Stdout => self.stdout = Some(captured),
-                StreamKind::Stderr => self.stderr = Some(captured),
-            },
-        }
-    }
-
-    fn is_complete(&self) -> bool {
-        self.stdout.is_some() && self.stderr.is_some()
-    }
-
-    fn requires_contained_termination(&self) -> bool {
-        self.limit_exceeded
-            || self.stdout.as_ref().is_some_and(|result| {
-                result.is_err() || result.as_ref().is_ok_and(|stream| stream.exceeded)
-            })
-            || self.stderr.as_ref().is_some_and(|result| {
-                result.is_err() || result.as_ref().is_ok_and(|stream| stream.exceeded)
-            })
-    }
-
-    fn finish(self) -> io::Result<(CapturedStream, CapturedStream)> {
-        if self.limit_exceeded
-            || self
-                .stdout
-                .as_ref()
-                .is_some_and(|result| result.as_ref().is_ok_and(|stream| stream.exceeded))
-            || self
-                .stderr
-                .as_ref()
-                .is_some_and(|result| result.as_ref().is_ok_and(|stream| stream.exceeded))
-        {
-            return Err(output_limit_error(self.limit_bytes));
-        }
-
-        let stdout = self
-            .stdout
-            .expect("stdout completion checked before capture finalization")?;
-        let stderr = self
-            .stderr
-            .expect("stderr completion checked before capture finalization")?;
-        if stdout.exceeded || stderr.exceeded {
-            return Err(output_limit_error(self.limit_bytes));
-        }
-        Ok((stdout, stderr))
-    }
+    Ok((stdout?, stderr?))
 }
 
 fn spawn_capture<R>(
@@ -342,8 +315,18 @@ fn join_capture_readers(
     stdout_reader: thread::JoinHandle<()>,
     stderr_reader: thread::JoinHandle<()>,
 ) -> io::Result<()> {
-    let stdout_result = join_capture(stdout_reader);
-    let stderr_result = join_capture(stderr_reader);
+    join_both(
+        || join_capture(stdout_reader),
+        || join_capture(stderr_reader),
+    )
+}
+
+fn join_both(
+    stdout: impl FnOnce() -> io::Result<()>,
+    stderr: impl FnOnce() -> io::Result<()>,
+) -> io::Result<()> {
+    let stdout_result = stdout();
+    let stderr_result = stderr();
     stdout_result.and(stderr_result)
 }
 
@@ -379,11 +362,11 @@ mod tests {
     use std::io::Cursor;
     use std::sync::mpsc;
     use std::thread;
-    use std::time::Duration;
 
     use super::{
-        CaptureEvent, CaptureTracker, CapturedStream, PROCESS_OUTPUT_LIMIT_BYTES, StreamKind,
-        capture_stream, join_capture_readers, output_limit_bytes, process_output_limit_error,
+        CaptureEvent, CapturedStream, PROCESS_OUTPUT_LIMIT_BYTES, StreamKind, capture_stream,
+        finish_capture, join_both, join_capture, observe_capture, output_limit_bytes,
+        process_output_limit_error,
     };
 
     #[test]
@@ -412,41 +395,78 @@ mod tests {
 
     #[test]
     fn output_completion_waits_for_both_streams() {
-        let mut capture = CaptureTracker::new();
-        capture.observe(CaptureEvent::Completed(
-            StreamKind::Stdout,
-            Ok(CapturedStream {
-                bytes: b"stdout".to_vec(),
-                exceeded: false,
-            }),
+        let (mut stdout, mut stderr, mut limit) = (None, None, None);
+        assert!(!observe_capture(
+            CaptureEvent::Completed(
+                StreamKind::Stdout,
+                Ok(CapturedStream {
+                    bytes: b"stdout".to_vec(),
+                    exceeded: false
+                })
+            ),
+            &mut stdout,
+            &mut stderr,
+            &mut limit
         ));
-
-        assert!(!capture.is_complete());
-
-        capture.observe(CaptureEvent::Completed(
-            StreamKind::Stderr,
-            Ok(CapturedStream {
-                bytes: b"stderr".to_vec(),
-                exceeded: false,
-            }),
+        assert!(stdout.is_some());
+        assert!(stderr.is_none());
+        assert!(!observe_capture(
+            CaptureEvent::Completed(
+                StreamKind::Stderr,
+                Ok(CapturedStream {
+                    bytes: b"stderr".to_vec(),
+                    exceeded: false
+                })
+            ),
+            &mut stdout,
+            &mut stderr,
+            &mut limit
         ));
-
-        assert!(capture.is_complete());
-        assert!(!capture.requires_contained_termination());
+        assert!(stdout.is_some() && stderr.is_some());
+        let (stdout, stderr) = finish_capture(stdout.unwrap(), stderr.unwrap(), limit).unwrap();
+        assert_eq!(stdout.bytes, b"stdout");
+        assert_eq!(stderr.bytes, b"stderr");
     }
 
     #[test]
     fn cap_breach_and_reader_failure_require_contained_termination() {
-        let mut cap_breach = CaptureTracker::new();
-        cap_breach.observe(CaptureEvent::ExceededLimit(PROCESS_OUTPUT_LIMIT_BYTES));
-        assert!(cap_breach.requires_contained_termination());
-
-        let mut reader_failure = CaptureTracker::new();
-        reader_failure.observe(CaptureEvent::Completed(
-            StreamKind::Stdout,
-            Err(std::io::Error::other("synthetic read failure")),
+        let (mut stdout, mut stderr, mut limit) = (None, None, None);
+        assert!(observe_capture(
+            CaptureEvent::ExceededLimit(PROCESS_OUTPUT_LIMIT_BYTES),
+            &mut stdout,
+            &mut stderr,
+            &mut limit
         ));
-        assert!(reader_failure.requires_contained_termination());
+        assert_eq!(limit, Some(PROCESS_OUTPUT_LIMIT_BYTES));
+        assert!(observe_capture(
+            CaptureEvent::Completed(
+                StreamKind::Stdout,
+                Err(std::io::Error::other("synthetic read failure"))
+            ),
+            &mut stdout,
+            &mut stderr,
+            &mut limit
+        ));
+        let error = finish_capture(
+            stdout.unwrap(),
+            Ok(CapturedStream {
+                bytes: vec![],
+                exceeded: false,
+            }),
+            limit,
+        )
+        .unwrap_err();
+        assert_eq!(output_limit_bytes(&error), Some(PROCESS_OUTPUT_LIMIT_BYTES));
+        let error = finish_capture(
+            Err(std::io::Error::other("synthetic read failure")),
+            Ok(CapturedStream {
+                bytes: vec![],
+                exceeded: false,
+            }),
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(error.to_string(), "synthetic read failure");
     }
 
     #[test]
@@ -462,31 +482,21 @@ mod tests {
 
     #[test]
     fn reader_join_waits_for_the_second_reader_after_a_first_reader_panic() {
-        let (release_sender, release_receiver) = mpsc::channel();
-        let (join_result_sender, join_result_receiver) = mpsc::channel();
         let stdout_reader = thread::spawn(|| panic!("synthetic reader panic"));
-        let stderr_reader = thread::spawn(move || {
-            let _ = release_receiver.recv();
-        });
-        let joiner = thread::spawn(move || {
-            let _ = join_result_sender.send(join_capture_readers(stdout_reader, stderr_reader));
-        });
-
-        let early_result = join_result_receiver
-            .recv_timeout(Duration::from_millis(50))
-            .ok();
-        assert!(
-            early_result.is_none(),
-            "joining must not return while the second reader is blocked"
-        );
-
-        release_sender.send(()).expect("release second reader");
-        let error = join_result_receiver
-            .recv_timeout(Duration::from_secs(1))
-            .expect("join must complete after the second reader exits")
-            .expect_err("reader panic must remain a capture error");
-        joiner.join().expect("joiner thread");
-
+        let stderr_reader = thread::spawn(|| ());
+        let calls = std::cell::RefCell::new(Vec::new());
+        let error = join_both(
+            || {
+                calls.borrow_mut().push("stdout");
+                join_capture(stdout_reader)
+            },
+            || {
+                calls.borrow_mut().push("stderr");
+                join_capture(stderr_reader)
+            },
+        )
+        .expect_err("reader panic must remain a capture error");
+        assert_eq!(*calls.borrow(), ["stdout", "stderr"]);
         assert_eq!(error.to_string(), "child output reader panicked");
     }
 }
