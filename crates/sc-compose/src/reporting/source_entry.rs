@@ -98,9 +98,7 @@ fn parse_metadata(
 
 fn parse_block_comment_metadata(raw_source: &str) -> Option<(&str, String)> {
     let trimmed = raw_source.trim_start_matches(['\n', '\r', ' ', '\t']);
-    let prefix_len = raw_source.len().checked_sub(trimmed.len())?;
-    let after_prefix = &raw_source[prefix_len..];
-    let block = after_prefix.strip_prefix("/*")?;
+    let block = trimmed.strip_prefix("/*")?;
     let end = block.find("*/")?;
     let metadata_text = &block[..end];
     let body = block[end + 2..].trim_start_matches(['\n', '\r']).to_owned();
@@ -203,4 +201,19 @@ fn finalize_metadata(
     }
 
     Ok((metadata, sets, body))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_block_comment_metadata;
+
+    #[test]
+    fn block_metadata_preserves_content_after_leading_whitespace() {
+        assert_eq!(
+            parse_block_comment_metadata("\r\n \t/* title: Café */\r\nbody"),
+            Some((" title: Café ", "body".to_owned()))
+        );
+        assert_eq!(parse_block_comment_metadata("  /* unterminated"), None);
+        assert_eq!(parse_block_comment_metadata("  plain text"), None);
+    }
 }
