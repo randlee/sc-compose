@@ -32,7 +32,7 @@ bd list -l phase-<x> -l stage:finding --json
 Close each finding with its disposition (`fixed in plan`, `declined: <reason>`).]]></step>
     <step id="c"><![CDATA[Pour the plan's dev work: a dev bead for each hard issue, and a fix bead (`"stage": "fix"`) wherever a clear issue's dev work differs from the plan. Pour nothing for clear work that already matches. Request: `.claude/references/pour-request.md`.
 ```
-sc-compose bead pour --request <work-request.json> --json
+sc-compose bead pour --request <hexide-wave.request.json> --json
 ```
 ]]></step>
     <step id="d"><![CDATA[Read and acknowledge all inbox messages; close with the final plan:

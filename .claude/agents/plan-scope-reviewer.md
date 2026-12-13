@@ -68,7 +68,7 @@ entry holds one dev bead, as `bd show <bead> --json` printed it, in a fenced
 `owned_paths`, `relation`, `layer`, `branch`, `pr_target`, `requirements`,
 `adrs`, `vertical_rationale` when present) and `dependencies`. The phase
 root's `design` holds the boundary map and the wave table. A `blocks` edge
-from `<parent>-sanity` into a dev bead is that bead's `must_follow` edge;
+from a predecessor container into dependent work is the `must_follow` edge;
 compute the critical path, width and sprint count from those edges yourself
 and report them, whatever the wave table claims. For a plan in markdown,
 `phase_root_doc` is the phase plan document and `plan_docs` are its sprint

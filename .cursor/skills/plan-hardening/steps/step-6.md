@@ -11,7 +11,7 @@ Import the step bead (SKILL.md "Beads", `step` 6, `route_to` `ceremony-qa`). Dis
 Pass a fenced JSON input that includes:
 - `review_mode`: `doc_review`
 - `worktree_path`
-- `review_targets`: the plan file `docs/plans/phase-<phase>.jsonl`
+- `review_targets`: the phase root and sprint bead IDs
 - `carry_forward_findings`: `[]`
 
 **2. Check the response**

@@ -1,7 +1,7 @@
 # Importing a Markdown Plan
 
 Turns an existing markdown plan into beads so it can run under
-`atm-bd-orchestration`. Use it for either:
+the selected profile. Use it for either:
 
 - **one plan**: a single sprint doc added to a phase that is already in beads;
 - **a whole phase**: the phase plan (`<plans_dir>/phase-<x>/plan-phase-<x>.md`)
@@ -20,12 +20,10 @@ goes back to the plan's author to supply, with the exact list of gaps.
 
 0. **Check the database.** Run `bd doctor --json`. Any check with
    `"status": "error"` stops the import: report it to the plan's author. Do not import
-   into a database that doctor rejects. `validate-plan` runs doctor again at
-   step 5 and step 10.
+   into a database that doctor rejects.
 1. **Find the root.** `bd list -l phase-<x> --type feature -n 0` (or `epic`). If
    the phase root already exists, do not render a new one. Import the
-   sprints under it, and gate them with
-   `--phase <x>` (step 5). Check that its description,
+   sprints under it, and preserve their dependencies. Check that its description,
    design and acceptance criteria hold what the phase plan says; report
    anything missing.
 2. **Read** the phase plan (whole-phase import) and each sprint doc to import.
@@ -48,17 +46,8 @@ goes back to the plan's author to supply, with the exact list of gaps.
    A failed render must stop you: never pipe a render straight into `jq`,
    which exits 0 on empty input and drops the bead silently.
 
-5. **Gate** the rendered plan. Write the plan file `<plans_dir>/phase-<x>.jsonl`
-   and initialize `.atm-bd/phase-<x>.toml` with
-   `.claude/skills/atm-beads/scripts/phase-config init --phase <x> --lead <appointed-lead>`
-   now (step 9 commits and pushes them), then run from the repository root:
-
-   ```bash
-   .claude/skills/atm-beads/scripts/validate-plan --file <scratch>/plan.jsonl --phase <x> --index <plans_dir>/phase-<x>.jsonl
-   ```
-
-   Exit 5 lists the problems (`SKILL.md`, Validation), and every one of
-   them stops the import.
+5. **Gate** the rendered records: check the required fields and dependencies
+   against the mapping and checks below before importing.
 6. **Check that no id exists yet.** `bd import` upserts: an existing id is
    overwritten, not refused.
 
@@ -79,27 +68,11 @@ goes back to the plan's author to supply, with the exact list of gaps.
 
 8. **Record the source** on each imported sprint bead:
    `bd update <bead> --append-notes "imported from <doc path>@<git short sha>"`.
-   Then pour the groups: `.claude/skills/atm-bd-orchestration/scripts/bead-groups --phase <x>`.
-9. **Wire the plan gate** right away, before any readiness check. Nothing
-   is dispatched until this is done. Create the plan-review bead as in
-   `atm-bd-orchestration` "Plan Gate", step 1:
-   - whole phase: `<root>-plan-qa`, blocking every root sprint;
-   - one plan into a running phase: `<root>-plan-qa` is already closed, so
-     create `<root>-plan-qa-<n>` (the next free number), blocking every new
-     sprint container.
-   **Mandatory:** write the plan file `<plans_dir>/phase-<x>.jsonl` (one `{"sprint", "depends_on"?}` line per imported sprint) and the initialized phase file `.atm-bd/phase-<x>.toml` (`resources/planning.md` "Phase definition"), run `.claude/skills/sprint-review/scripts/sprint-review --root <root>` (it writes `<plans_dir>/phase-<x>/phase-<x>-dag.html` from the plan file in the working tree; the script never commits or pushes), then commit the plan file, the phase file and the DAG in the same commit as the plan, push it to the root's `integration_branch`, open a PR from the `integration_branch` to the repository trunk the phase lands on, carrying the plan file, the phase file and the DAG, before plan review, and run `.claude/skills/atm-beads/scripts/validate-plan --phase <x>`. When the plan changes, re-run `sprint-review` and commit the DAG with the plan file change, which updates the plan PR. Do not open a viewer unless `--view` is requested. The plan is never exported from Beads.
-10. **Verify** with `.claude/skills/atm-beads/scripts/validate-plan --phase
-    <x>`, then check the graph:
-    - `bd ready -l phase-<x> -n 0` lists the plan-review bead and no dev bead
-      from this import;
-    - `bd ready --explain` shows every other dev bead blocked by the
-      plan-review bead or by the sanity check beads of its prerequisites.
-11. **Sync**: run `bd sync` so the Dolt remote has the plan (see
-    `atm-bd-orchestration` "Sync").
-
-The plan then goes to plan review (`atm-bd-orchestration` "Plan Gate",
-step 3). Once it passes, `bd ready` lists exactly the root sprints
-(`relation: root`, or `parallel_safe` with no prerequisites).
+   Then pour the selected profile’s formula using its pour reference.
+9. **Export and verify**: follow the selected profile's plan gate. Run
+   `atm-bd plan-export --phase <x>`, commit the exported index, DAG and phase
+   file on the integration branch, then run `atm-bd verify --phase <x>`.
+10. **Sync** the beads according to the repository's Beads setup.
 
 Keep `<scratch>` outside the repository.
 
@@ -110,9 +83,9 @@ Keep `<scratch>` outside the repository.
 | Bead var | Markdown source |
 | --- | --- |
 | `phase` | frontmatter `phase`, lower-cased (`D` → `d`) |
-| `id` | `<prefix>-phase-<x>` (`comp-phase-d`) |
+| `id` | `<prefix>-phase-<x>` (`{{ bead_prefix }}-phase-d`) |
 | `plan_scope` | `feature` for a phase under the Development epic |
-| `parent` | the Development epic (`comp-<epic>`) |
+| `parent` | the Development epic (`{{ bead_prefix }}-<epic>`) |
 | `title` | H1 without the `Phase <X> — ` prefix |
 | `description` | the intro paragraphs and the sprint table |
 | `design` | the stream / branch table and "Scope and retained gates" |
@@ -124,13 +97,13 @@ Keep `<scratch>` outside the repository.
 | Bead var | Markdown source |
 | --- | --- |
 | `sprint` | frontmatter `id`, lower-cased with `.` → `-` (`D.4` → `d-4`) |
-| `id` | `<prefix>-<sprint>` (`comp-d-4`); its sanity check is `<id>.group-sanity` |
+| `id` | `<prefix>-<sprint>` (`{{ bead_prefix }}-d-4`); execution beads come from the selected profile |
 | `parent` | the phase root's id |
 | `title` | H1 without the `<id> — ` prefix |
 | `model_class` | frontmatter `model_class` (or the model of the sprint table's `agent:model`) |
 | `relation` | frontmatter `relation` (`root`, `must_follow`, `parallel_safe`) |
 | `difficulty` | frontmatter `difficulty` (`hard`, `normal`, `fast`) |
-| `depends_on` (plan file line) | each `must_follow` parent's sprint (`d-5`); `bead-groups` blocks this sprint's dev bead on that parent's sanity check bead (`comp-d-5.group-sanity`), never the parent's dev bead |
+| `depends_on` (plan file line) | each `must_follow` parent's sprint (`d-5`); follow the selected profile's pour reference to wire the dependency |
 | `closure_type`, `target_boundary` | frontmatter or the "Closure" section |
 | `owned_paths` | the "Owned Paths" section, else "Exact Targets", plus `owned_docs` (see Checks) |
 | `description` | Goal, Deliverables, Required Work, and Non-closure, in that order, as markdown |
@@ -144,7 +117,7 @@ Keep `<scratch>` outside the repository.
 | `worktree` | `<worktree_base>/<branch>` |
 | `stack` | `phase-<x>`: the phase is one append-only stack |
 | `layer`, `pr_target` | `pr_target` is the branch of the sprint's nearest `must_follow` prerequisite, the one it builds on, or the phase's `integration_branch` when it has none; never a parallel sibling. Number the layers in the sprint table's order among sprints of the same dependency depth, and by sprint number within a row. `layer` is the plan's intent: layers really stack in completion order, and lead records the actual `layer` at link time |
-| sanity check bead | not imported: `bead-groups` pours `<id>.group-sanity`, `dev_bead` = `<id>.group-dev` |
+| execution graph | follow the selected profile's pour reference |
 
 Section headings vary between plans. Map a section by what it holds, not by
 its exact title: "Goal and dependency" is the Goal plus the dependency

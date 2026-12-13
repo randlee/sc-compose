@@ -51,6 +51,18 @@ agents:
     path: agents/rust-service-hardening-agent.md
     generated_by: atm-bd
     version: 0.16.1
+  ceremony-qa:
+    path: agents/ceremony-qa.md
+    generated_by: atm-bd
+    version: 0.2.0
+  critical-plan-reviewer:
+    path: agents/critical-plan-reviewer.md
+    generated_by: atm-bd
+    version: 0.2.1
+  plan-scope-reviewer:
+    path: agents/plan-scope-reviewer.md
+    generated_by: atm-bd
+    version: 0.4.3
 skills:
   hexide-bd:
     depends_on:

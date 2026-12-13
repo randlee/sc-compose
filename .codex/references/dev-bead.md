@@ -14,7 +14,7 @@ The bead must state:
 
 | Part | Content |
 |---|---|
-| Worktree | Wave worktree path and commit it was cut from |
+| Worktree | Wave commit it was cut from; the worktree is the one with `branch` checked out, found at assign time |
 | Module | Name and editable paths; all others read-only. Bead is a child of its wave |
 | Assignee | `<level>-<short>-<prefix>` (e.g. `f-types-agt`), set at pour; level picks model |
 | Instruction | Triggering owner's words, quoted with their time |
@@ -26,7 +26,7 @@ The bead must state:
 | Retry limit | How long and how often to wait when another module is mid-edit |
 | Report | Required closing-result contents |
 
-Each dev bead carries metadata `{module, short (phase-unique, `^[a-z]{2,7}$`), paths, commands, branch, worktree}`, plus `base_commit` once the wave starts, parent = its wave, and labels `wave:<n>`, `module:<short>` and `stage:dev`.
+Each dev bead carries metadata `{module, short (phase-unique, `^[a-z]{2,7}$`), paths, commands, branch}`, plus `base_commit` once the wave starts, parent = its wave, and labels `wave:<n>`, `module:<short>` and `stage:dev`.
 
 ## Edges
 

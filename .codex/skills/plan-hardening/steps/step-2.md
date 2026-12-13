@@ -18,7 +18,7 @@ Expected reviewer launch input shape:
 
 ```json
 {
-  "source_of_truth": "docs/plans/phase-bc.jsonl",
+  "source_of_truth": "phase root bead for phase bc",
   "references": [
     "docs/project-plan.md"
   ],

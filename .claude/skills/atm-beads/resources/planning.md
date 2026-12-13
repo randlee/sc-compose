@@ -2,7 +2,7 @@
 
 The plan is written to beads, not to markdown files. The phase is a root
 bead (an epic, or a feature under the Development epic). Every sprint is a
-sprint container under it; `bead-groups` pours its dev, sanity and qa beads
+sprint container under it; the selected profile pours its execution beads
 under the container. The dependency edges are the order. There is no phase plan or sprint doc to keep
 in sync: `bd show <bead>` is the plan.
 
@@ -16,8 +16,8 @@ To turn an existing markdown plan into beads, use
 
 ## Writing The Plan
 
-Every bead is rendered from a template, so a missing field fails the render
-rather than reaching an agent:
+The templates below document the bead fields; create the beads directly and
+edit them as planning proceeds. The selected profile owns the execution graph.
 
 | Bead | Template | Id |
 | --- | --- | --- |
@@ -25,115 +25,32 @@ rather than reaching an agent:
 | stack ledger | [`stack-bead.json.j2`](../templates/stack-bead.json.j2) | `<prefix>-phase-<x>.stack` |
 | sprint container | [`sprint-bead.json.j2`](../templates/sprint-bead.json.j2) | `<prefix>-<x>-<n>` |
 
-1. Run `bd doctor --json`. Any check with `"status": "error"` stops the
-   plan; report it to lead.
-2. Write one vars file per bead (examples in [`../examples/`](../examples/))
-   and render each strictly into one JSONL file:
-
-   ```bash
-   sc-compose render --strict --file .claude/skills/atm-beads/templates/<t>.json.j2 \
-     --var-file <scratch>/<bead>-vars.json --strict --output <scratch>/<bead>.json \
-     && jq -e -c . <scratch>/<bead>.json >> <scratch>/plan.jsonl
-   ```
-
-   Stop on any failure; never pipe a render straight into `jq`, which drops
-   a failed bead silently.
-
-3. Write the plan file `<plans_dir>/phase-<x>.jsonl`. Create the phase file with
-   `.claude/skills/atm-beads/scripts/phase-config init --phase <x> --lead <appointed-lead>`
-   before validation or pouring (see "Phase definition" below).
-4. Validate the rendered plan against it. This step is mandatory:
-
-   ```bash
-   .claude/skills/atm-beads/scripts/validate-plan --file <scratch>/plan.jsonl \
-     --phase <x> --index <plans_dir>/phase-<x>.jsonl
-   ```
-
-   Exit 5 lists every problem. Fix them all and render again.
-5. `bd import --dry-run -i <scratch>/plan.jsonl`, then `bd import -i
-   <scratch>/plan.jsonl`. Pour every sprint's group:
-   `.claude/skills/atm-bd-orchestration/scripts/bead-groups --phase <x>`.
-   Right away, create the plan-review bead
-   (`atm-bd-orchestration` "Plan Gate", step 1). Run
-   `.claude/skills/sprint-review/scripts/sprint-review --root <root>`, which
-   writes `<plans_dir>/phase-<x>/phase-<x>-dag.html` from the plan file in the
-   working tree; the script never commits or pushes. Commit the plan file, the
-   phase file and the DAG together and push them to the root bead's
-   `integration_branch`, then open a PR from the `integration_branch` to the repository trunk the phase lands on, carrying the plan file, the phase file and the DAG, before plan review. No viewer opens without `--view`. Then run `validate-plan --phase <x>`
-   on the imported beads; without `--index` it reads the plan file from
-   that integration branch.
-
-The plan then goes to plan review (`atm-bd-orchestration` "Plan Gate").
-Nothing is dispatched until it passes.
-
-Keep `<scratch>` outside the repository.
-
-## Phase definition (plan file and phase file)
-
-The plan file `<plans_dir>/phase-<x>.jsonl` is the authored, committed sprint
-set: one line per sprint, the sprint container id is `<prefix>-<sprint>`.
-Sprint content (title, deliverables, acceptance, REQ/ADR, ownership, and
-state) lives only in Beads.
-
-```jsonl
-{"sprint": "d-12"}
-{"sprint": "d-13", "depends_on": ["d-12"]}
-```
-
-`depends_on` names hard prerequisite sprints only; `bead-groups` adds the
-`blocks` edge from the dependent's dev bead (`<container>.group-dev`) to the
-predecessor's sanity bead (`<pred>.group-sanity`). `<prefix>` is taken from the
-phase root id (`<prefix>-phase-<x>`). No finding, fix, QA, task, branch, or
-runtime gate appears in this file.
-
-The tracked phase file `.atm-bd/phase-<x>.toml` holds exactly:
-
-```toml
-plan = "<plans_dir>/phase-<x>.jsonl"
-root = "<prefix>-phase-<x>"
-integration_branch = "integrate/phase-<x>"
-lead = "appointed-phase-lead"
-
-[templates]
-dev = ".claude/skills/atm-bd-orchestration/templates/dev-template.xml.j2"
-fix = ".claude/skills/atm-bd-orchestration/templates/fix-assignment.xml.j2"
-sanity = ".claude/skills/atm-bd-orchestration/templates/dev-sanity-template.xml.j2"
-qa = ".claude/skills/atm-bd-orchestration/templates/qa-template.xml.j2"
-plan_review = ".claude/skills/atm-bd-orchestration/templates/plan-review-template.xml.j2"
-review = ".claude/skills/atm-bd-orchestration/templates/review-template.xml.j2"
-```
-
-`phase-config init --phase <x> --lead <appointed-lead>` writes these six
-default template paths and the explicit phase lead. It derives `plan`, `root`
-and `integration_branch` from the repository's `plans_dir`, `bead_prefix` and
-`integration_branch_pattern`, and refuses to overwrite an existing phase file.
-Review the resulting paths and branch before validation. All fields are required;
-template paths must name existing files inside the installed template directory. An older `dev_fix` key is ignored.
-
-The lead renders `stack-bead.json.j2` with the root variables beside `plan-root.json.j2` and imports both records into the plan JSONL. A hand-written `bd create` is forbidden for these beads: the rendered records are their only source.
-Runtime readers never substitute defaults, repository YAML or environment identities
-for missing phase settings. A lead handoff updates this tracked file.
-
-The file is never generated from beads and beads are never generated from the
-file. A plan change is one planner transaction: change the beads, edit the
-file, commit both. `validate-plan --phase <x>` checks the sprint containers
-and poured beads against it (see `SKILL.md`, Validation). It must stay green from
-plan approval to phase end; the dev and fix templates run it before a claim.
-
-Hierarchy:
-
-- top level: epics only; the phase root is an epic or a `feature` under epics;
-- children of the root: exactly the listed sprint containers, plus `stage:plan*` beads,
-  `bd gate` beads and sprints closed "folded into ...";
-- under the sprint container: its poured `dev ← sanity ← qa` group and one
-  poured `fix ← sanity ← qa` group per blocking finding, and any `stage:subtask`
-  beads the plan split off for subagents. Important and minor
-  findings are plain finding beads under the phase or feature bead.
-
-`phase-<x>-dag.html` is committed with the plan file and the phase file; when
-the plan changes, re-run `sprint-review` and commit the DAG with the plan file
-change, which updates the plan PR. The script itself never commits or pushes.
-`--view` only controls optional background viewing in Wyvern.
+1. Run `bd doctor --json`, then identify the phase root, lead, integration branch,
+   sprint boundaries and dependencies from the user's source and repository.
+2. Create the phase root, stack ledger and sprint containers directly in Beads.
+   Record each sprint's deliverables, acceptance criteria, ownership and metadata
+   on its container. Add `blocks` edges for hard prerequisites. Beads are the plan.
+   Use `bd create --id <root> --type epic --metadata <root-json> <title>` for
+   a new root, with `phase` and `integration_branch` in its metadata. Set the
+   phase file's `root` to that ID. Create `<root>.stack` as a task with
+   metadata containing `trunk`, `stack_number` (null until assigned), and
+   `layers` (initially `[]`). Create each sprint container with an explicit ID,
+   `--labels phase-<x>,stage:<container-stage>`, a description, acceptance
+   criteria, and the sprint metadata described below. For each new stack or
+   container, add its parent edge with `bd dep add <child> <root> --type
+   parent-child`; do not combine `--id` and `--parent` on `bd create`. For a hard
+   dependency, run `bd dep add <dependent-container> <predecessor-container>`.
+   Check that each ID is unused before creating it; inspect an existing root
+   rather than overwriting it. Preserve the phase file's existing settings.
+3. Run `/plan-hardening` on the phase beads before dispatch. Read `.atm-bd/phase-<x>.toml` for `[plugin].profile`; its installed skill's
+   `resources/pour.md` documents the profile's pour hook. Follow that reference to
+   attach the execution graph and inspect its receipt.
+4. Set the phase file's `plan` to `plans/phase-<x>/phase-<x>.jsonl`. Run
+   `atm-bd plan-export --phase <x>` to export the console index and DAG from
+   live beads. Commit the index, DAG and phase file to the integration branch,
+   then run `atm-bd verify --phase <x>` to compare the committed index with
+   the live graph. Re-export, commit and verify after each plan change; beads
+   remain the source of truth.
 
 ## Phase Root
 
@@ -144,7 +61,7 @@ change, which updates the plan PR. The script itself never commits or pushes.
 | `design` | phase-level architecture decisions, the boundaries in scope, retained gates |
 | `acceptance_criteria` | the phase-level gates |
 | `plan_scope`, `parent` | `feature` under the Development epic, or `epic` with no parent |
-| `integration_branch` | required: `integration_branch_pattern` from the repository configuration with `{phase}` = `<x>`; validate-plan, sprint-review and every gate read the plan from this branch |
+| `integration_branch` | required: `integration_branch_pattern` from the repository configuration with `{phase}` = `<x>`; the exported index and phase file are committed to this branch |
 
 ## Sprint Container
 
@@ -204,7 +121,7 @@ document does not have yet only when both of these hold:
 2. a deliverable in the bead's description names the id and says the sprint
    adds it.
 
-Plan review checks both (`validate-plan` does not); if either fails, the id
+Plan review checks both; if either fails, the id
 is unknown and blocking. QA
 checks that the definition landed in the document at the reviewed commit;
 if it did not, that is a blocking finding.
@@ -213,22 +130,15 @@ Branch and id naming follows the repository's "Plan Naming" in its QA policy
 (`policy_path` in the repository configuration) and the shared rules in the guidelines'
 "Naming" section; the doc file names there do not apply.
 
-## Dev Sanity Check Bead
-
-Not planned: `bead-groups` pours it as `<container>.group-sanity`
-(`dev_bead` = the group's dev bead, no assignee). It is blocked by its dev bead, and later sprints
-wait on it rather than on the dev bead, so a sprint's dependents start only
-after its work passes the sanity check. See [`dev-sanity.md`](dev-sanity.md).
-
 ## Stack
 
 - The phase is one append-only `gh stack` on the root's `integration_branch`.
   Only the final phase PR leaves it, for the repository's base branch.
 - `layer` is the plan's intent. Layers really stack in the
   order they complete, and the lead records the actual `layer` when it links
-  each one (`atm-bd-orchestration` "Stack Discipline"); `pr_target` stays the planned lower bound after the cut.
+  each one; `pr_target` stays the planned lower bound after the cut.
 - Sprints that can run at once must have disjoint `owned_paths`. Sprints that
-  share a path must be ordered: one's sanity bead in the other's blocker closure.
+  share a path must be ordered through the profile's execution graph.
 
 The stack table is a query, not a document:
 
@@ -238,10 +148,5 @@ bd list -l phase-d,stage:sprint -n 0 --json | jq -r '.[] | [.metadata.stack, .me
 
 ## Checks
 
-`validate-plan` is the scripted check; the plan is not ready for plan review
-until it exits 0. What it checks is listed once, in the header of
-[`scripts/validate-plan`](../scripts/validate-plan), and the field rules are
-the models in [`scripts/bead_schema.py`](../scripts/bead_schema.py). Everything
-else in this file (governing ids exist and govern the work, `owned_paths`
-of concurrent sprints are disjoint, `relation`, `layer` and `pr_target` agree)
-is checked by plan review, not by the script.
+Run `atm-bd verify --phase <x>`; resolve its findings before plan review. Plan
+review also checks governing IDs, owned paths and the stack relationships.
