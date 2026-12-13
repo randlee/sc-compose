@@ -1,6 +1,38 @@
 use crate::support::*;
 
 #[test]
+fn validate_rejects_pass_scoped_inputs_without_all() {
+    let root = temp_root("validate-pass-without-all");
+    write_file(&root.join("template.j2"), "hello");
+    for (option, value) in [("--var", "name=x"), ("--var-file", "vars.json")] {
+        let output = sc_compose()
+            .args(["validate", "--mode", "file", "--root"])
+            .arg(&root)
+            .args([
+                "--file",
+                "template.j2",
+                "--pass",
+                "1",
+                option,
+                value,
+                "--json",
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(3), "{output:?}");
+        let json = parse_stdout(&output);
+        assert_eq!(json["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    }
+    let bare = sc_compose()
+        .args(["validate", "--mode", "file", "--root"])
+        .arg(&root)
+        .args(["--file", "template.j2", "--pass", "1"])
+        .output()
+        .unwrap();
+    assert!(bare.status.success(), "{bare:?}");
+}
+
+#[test]
 fn validate_lint_json_includes_structured_location_and_recommendation() {
     let root = temp_root("validate-lint-json");
     write_file(

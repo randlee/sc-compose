@@ -64,6 +64,18 @@ pub(crate) fn run_render(
         );
     }
 
+    reject_pass_scoped_inputs(groups)?;
+
+    if args.brace_count.is_some() || args.variable_delimiters.is_some() {
+        let request = crate::config::confined_request(build_render_request(args)?, roots);
+        return compose_render::execute_custom_delimiter_render(json, &request, args, observer);
+    }
+
+    let request = crate::config::confined_request(build_render_request(args)?, roots);
+    compose_render::execute_render(json, &request, &args.render, observer)
+}
+
+fn reject_pass_scoped_inputs(groups: &crate::cli::PassGroups) -> Result<(), CommandError> {
     if groups
         .groups
         .iter()
@@ -75,13 +87,7 @@ pub(crate) fn run_render(
         ));
     }
 
-    if args.brace_count.is_some() || args.variable_delimiters.is_some() {
-        let request = crate::config::confined_request(build_render_request(args)?, roots);
-        return compose_render::execute_custom_delimiter_render(json, &request, args, observer);
-    }
-
-    let request = crate::config::confined_request(build_render_request(args)?, roots);
-    compose_render::execute_render(json, &request, &args.render, observer)
+    Ok(())
 }
 
 pub(crate) fn run_resolve(
@@ -206,6 +212,7 @@ fn validate_request_for_command(
         }
         (request, root_passes.len() <= 1)
     } else {
+        reject_pass_scoped_inputs(groups)?;
         (
             crate::config::confined_request(
                 build_request(&args.common, (None, None), BTreeMap::default())?,
