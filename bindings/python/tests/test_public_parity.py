@@ -11,6 +11,11 @@ from sc_compose import _native
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_compose_file_is_compose_alias():
+    assert sc_compose.compose_file is sc_compose.compose
+    assert sc_compose.compose_file.__name__ == "compose"
+
+
 def test_module_all_and_stub_have_the_same_public_names():
     native = {name for name in vars(_native) if not name.startswith("_")}
     expected = native | {"XmlPathSegment"}

@@ -43,15 +43,6 @@ fn compose(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
     clippy::needless_pass_by_value,
     reason = "PyO3 extracted arguments use owned PyRef values."
 )]
-fn compose_file(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
-    compose(request)
-}
-
-#[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn validate(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyValidationReport> {
     sc_composer::validate(&request.inner)
         .map(|inner| PyValidationReport { inner })
@@ -270,7 +261,7 @@ fn discover_all_pass_tokens(
 
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(compose, module)?)?;
-    module.add_function(wrap_pyfunction!(compose_file, module)?)?;
+    module.add("compose_file", module.getattr("compose")?)?;
     module.add_function(wrap_pyfunction!(validate, module)?)?;
     module.add_function(wrap_pyfunction!(resolve_template_path, module)?)?;
     module.add_function(wrap_pyfunction!(resolve_profile, module)?)?;
