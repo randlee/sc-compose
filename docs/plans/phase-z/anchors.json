@@ -202,6 +202,31 @@
    "exclude": [],
    "promoted_to": null,
    "question_overrides": {}
+  },
+  {
+   "id": "ANC-009",
+   "source_type": "ANC",
+   "source_ref": null,
+   "statement": "Cleanup is the first wave; fixes follow in later waves.",
+   "quote": "cleanup in the first wave, then fixes",
+   "kind": "directive",
+   "stated_by": "randlee",
+   "stated_at": "2026-12-13",
+   "context": "Rand via team-lead 01M9RT37MN8S54SJX8AY87XF6T",
+   "summary": "cleanup first, then fixes",
+   "scope": "phase-z wave order",
+   "deterministic_check": "no fix bead is in wave 1; every fix bead depends on a wave-1 bead or touches no moved code",
+   "fixtures": {
+    "pass": [],
+    "fail": []
+   },
+   "status": "proposed",
+   "version": 1,
+   "beads": [],
+   "history": [],
+   "exclude": [],
+   "promoted_to": null,
+   "question_overrides": {}
   }
  ]
 }

@@ -63,3 +63,11 @@
 - Statement: No unnecessary change; net-negative lines where possible; code ends simpler and cleaner than at the start.
 - Check: phase-end production lines per crate at or below develop's, except planned moves; each simplification measured net-negative
 - Scope: all crates
+
+## ANC-009
+
+> cleanup in the first wave, then fixes
+
+- Statement: Cleanup is the first wave; fixes follow in later waves.
+- Check: no fix bead is in wave 1.
+- Scope: phase-z wave order
