@@ -275,7 +275,7 @@ fn format_sc_compose_markup(
         value
     };
     if state.auto_escape() != AutoEscape::Custom("sc-compose-html") {
-        if state.auto_escape() == AutoEscape::Custom("sc-compose-json-legacy") {
+        if state.auto_escape() == AutoEscape::Custom("sc-compose-json-legacy") && !value.is_safe() {
             return out
                 .write_str(&json_string_contents(value))
                 .map_err(Error::from);
@@ -992,6 +992,17 @@ mod tests {
 
         let parsed: serde_json::Value = serde_json::from_str(&output).unwrap();
         assert_eq!(parsed["value"], json!(original));
+    }
+
+    #[test]
+    fn renderer_json_legacy_preserves_safe_protected_higher_braces() {
+        let renderer = Renderer::with_json_escape_mode(JsonEscapeMode::Legacy);
+        let expression = r#"{{{ "{% deferred %}" }}}"#;
+        let protected = crate::protect_higher_braces(expression, 2);
+        let output = renderer
+            .render_named("deferred.json.j2", &protected, json!({}))
+            .unwrap();
+        assert_eq!(output, expression);
     }
 
     #[test]
