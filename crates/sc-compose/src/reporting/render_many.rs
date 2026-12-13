@@ -111,11 +111,12 @@ pub(crate) fn render_many(
     let mut generated_outputs = Vec::with_capacity(discovered.len() + 1);
 
     for source_entry in discovered {
-        let rendered = render_entry(&source_entry, &request.source_set.id, &resolved_template)
-            .map_err(|source| RenderManyError::Render {
+        let rendered = render_entry(&source_entry, &resolved_template).map_err(|source| {
+            RenderManyError::Render {
                 source_path: source_entry.record.source_path.clone(),
                 source: Box::new(source),
-            })?;
+            }
+        })?;
         write_rendered_entry(&request.root, &source_entry, &rendered)?;
         generated_outputs.push(source_entry.record.output_path.clone());
         entries.push(source_entry.record);
@@ -244,7 +245,6 @@ fn relative_source_path<'a>(
 
 fn render_entry(
     entry: &SourceEntry,
-    template_name: &str,
     template: &ResolvedTemplate,
 ) -> Result<RenderedArtifact, RenderError> {
     if template.uses_report_context {
@@ -282,11 +282,7 @@ fn render_entry(
     context.insert("body".to_owned(), Value::String(entry.body.clone()));
 
     render_loaded_template(LoadedTemplateRequest {
-        template_name: if template.template_name.is_empty() {
-            template_name.to_owned()
-        } else {
-            template.template_name.clone()
-        },
+        template_name: template.template_name.clone(),
         template_text: template.template_text.clone(),
         context,
         supporting_templates: template.supporting_templates.clone(),
