@@ -735,6 +735,7 @@ dependencies = [
  "sc-observability-types",
  "serde",
  "serde_json",
+ "thiserror",
  "time",
  "toml 0.9.8",
  "ulid",
@@ -757,6 +758,7 @@ dependencies = [
  "pyo3",
  "sc-compose-config",
  "sc-composer",
+ "serde",
  "serde_json",
  "yaml_serde",
 ]
