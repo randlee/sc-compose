@@ -47,56 +47,20 @@ pub(crate) struct TemplateAddResult {
     pub(crate) changed: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum AddError {
+    #[error("template pack already exists at {}", destination.display())]
     AlreadyExists { destination: PathBuf },
+    #[error("{0:#}")]
     Other(anyhow::Error),
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum GetTemplateError {
+    #[error("{0:#}")]
     Parse(anyhow::Error),
+    #[error("{0:#}")]
     NotRenderable(anyhow::Error),
-}
-
-impl std::fmt::Display for AddError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AlreadyExists { destination } => {
-                write!(
-                    f,
-                    "template pack already exists at {}",
-                    destination.display()
-                )
-            }
-            Self::Other(error) => write!(f, "{error:#}"),
-        }
-    }
-}
-
-impl std::error::Error for AddError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::AlreadyExists { .. } => None,
-            Self::Other(error) => Some(error.as_ref()),
-        }
-    }
-}
-
-impl std::fmt::Display for GetTemplateError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Parse(error) | Self::NotRenderable(error) => write!(f, "{error:#}"),
-        }
-    }
-}
-
-impl std::error::Error for GetTemplateError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Parse(error) | Self::NotRenderable(error) => Some(error.as_ref()),
-        }
-    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -473,4 +437,22 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod error_tests {
+    use super::{AddError, GetTemplateError};
+
+    #[test]
+    fn wrapped_errors_keep_the_full_user_visible_cause() {
+        let error = || anyhow::anyhow!("underlying cause").context("outer context");
+        for message in [
+            AddError::Other(error()).to_string(),
+            GetTemplateError::Parse(error()).to_string(),
+            GetTemplateError::NotRenderable(error()).to_string(),
+        ] {
+            assert!(message.contains("outer context"), "{message}");
+            assert!(message.contains("underlying cause"), "{message}");
+        }
+    }
 }

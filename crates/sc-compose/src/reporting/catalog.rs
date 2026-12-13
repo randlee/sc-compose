@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -81,16 +80,19 @@ pub(crate) struct ReportDefinition {
     pub(crate) metadata: PathBuf,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum CatalogError {
+    #[error("failed to read report catalog {}: {source}", path.display())]
     Read {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to parse report catalog {}: {source}", path.display())]
     Parse {
         path: PathBuf,
         source: Box<toml::de::Error>,
     },
+    #[error("{0}")]
     Invalid(String),
 }
 
@@ -130,30 +132,6 @@ impl ReportDefinition {
         })
     }
 }
-
-impl fmt::Display for CatalogError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Read { path, source } => {
-                write!(
-                    f,
-                    "failed to read report catalog {}: {source}",
-                    path.display()
-                )
-            }
-            Self::Parse { path, source } => {
-                write!(
-                    f,
-                    "failed to parse report catalog {}: {source}",
-                    path.display()
-                )
-            }
-            Self::Invalid(message) => f.write_str(message),
-        }
-    }
-}
-
-impl std::error::Error for CatalogError {}
 
 fn string_field(
     table: &toml::map::Map<String, Value>,

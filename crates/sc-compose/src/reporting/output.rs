@@ -1,4 +1,3 @@
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -48,27 +47,30 @@ pub(crate) struct FinalizeReportRequest {
     pub(crate) archive: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum OutputError {
-    TimeFormat(time::error::Format),
-    InvalidPath {
-        path: PathBuf,
-        message: String,
-    },
+    #[error("failed to format report timestamp: {0}")]
+    TimeFormat(#[source] time::error::Format),
+    #[error("invalid report output path {}: {message}", path.display())]
+    InvalidPath { path: PathBuf, message: String },
+    #[error("failed to create report output dir {}: {source}", path.display())]
     CreateDir {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to copy report artifact {} to {}: {source}", from.display(), to.display())]
     CopyFile {
         from: PathBuf,
         to: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to write report metadata {}: {source}", path.display())]
     WriteMetadata {
         path: PathBuf,
         source: std::io::Error,
     },
-    SerializeMetadata(serde_json::Error),
+    #[error("failed to serialize report metadata: {0}")]
+    SerializeMetadata(#[source] serde_json::Error),
 }
 
 pub(crate) fn write_report_metadata_and_archive(
@@ -114,48 +116,6 @@ pub(crate) fn write_report_metadata_and_archive(
         archived_artifacts,
     })
 }
-
-impl fmt::Display for OutputError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::TimeFormat(source) => write!(f, "failed to format report timestamp: {source}"),
-            Self::InvalidPath { path, message } => {
-                write!(
-                    f,
-                    "invalid report output path {}: {message}",
-                    path.display()
-                )
-            }
-            Self::CreateDir { path, source } => {
-                write!(
-                    f,
-                    "failed to create report output dir {}: {source}",
-                    path.display()
-                )
-            }
-            Self::CopyFile { from, to, source } => {
-                write!(
-                    f,
-                    "failed to copy report artifact {} to {}: {source}",
-                    from.display(),
-                    to.display()
-                )
-            }
-            Self::WriteMetadata { path, source } => {
-                write!(
-                    f,
-                    "failed to write report metadata {}: {source}",
-                    path.display()
-                )
-            }
-            Self::SerializeMetadata(source) => {
-                write!(f, "failed to serialize report metadata: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for OutputError {}
 
 pub(crate) fn finalize_report_outputs(
     root: &Path,

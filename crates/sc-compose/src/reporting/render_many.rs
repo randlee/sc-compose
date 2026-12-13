@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use glob::glob;
@@ -41,41 +40,40 @@ pub(crate) struct RenderManyResult {
     pub(crate) generated_outputs: Vec<PathBuf>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum RenderManyError {
-    InvalidGlob {
-        glob: String,
-        message: String,
-    },
-    GlobWalk {
-        glob: String,
-        message: String,
-    },
-    InvalidTemplatePath {
-        path: PathBuf,
-        message: String,
-    },
+    #[error("invalid source glob '{glob}': {message}")]
+    InvalidGlob { glob: String, message: String },
+    #[error("failed to walk source glob '{glob}': {message}")]
+    GlobWalk { glob: String, message: String },
+    #[error("invalid render-many template path {}: {message}", path.display())]
+    InvalidTemplatePath { path: PathBuf, message: String },
+    #[error("failed to create render-many output dir {}", path.display())]
     CreateOutputDir {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to write render-many output {}", path.display())]
     WriteOutput {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to write render-many manifest {}", path.display())]
     WriteManifest {
         path: PathBuf,
         source: std::io::Error,
     },
-    SerializeManifest {
-        source: serde_json::Error,
-    },
+    #[error("failed to serialize render-many manifest")]
+    SerializeManifest { source: serde_json::Error },
+    #[error("failed to render source entry {}", to_forward_slash(source_path))]
     Render {
         source_path: PathBuf,
         source: Box<RenderError>,
     },
-    SourceEntry(SourceEntryError),
-    Template(Box<TemplateError>),
+    #[error("failed to load render-many source entry")]
+    SourceEntry(#[source] SourceEntryError),
+    #[error("failed to resolve render-many template")]
+    Template(#[source] Box<TemplateError>),
 }
 
 impl RenderManyRequest {
@@ -287,66 +285,6 @@ fn render_entry(
         context,
         supporting_templates: template.supporting_templates.clone(),
     })
-}
-
-impl fmt::Display for RenderManyError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidGlob { glob, message } => {
-                write!(f, "invalid source glob '{glob}': {message}")
-            }
-            Self::GlobWalk { glob, message } => {
-                write!(f, "failed to walk source glob '{glob}': {message}")
-            }
-            Self::InvalidTemplatePath { path, message } => {
-                write!(
-                    f,
-                    "invalid render-many template path {}: {message}",
-                    path.display()
-                )
-            }
-            Self::CreateOutputDir { path, .. } => {
-                write!(
-                    f,
-                    "failed to create render-many output dir {}",
-                    path.display()
-                )
-            }
-            Self::WriteOutput { path, .. } => {
-                write!(f, "failed to write render-many output {}", path.display())
-            }
-            Self::WriteManifest { path, .. } => {
-                write!(f, "failed to write render-many manifest {}", path.display())
-            }
-            Self::SerializeManifest { .. } => write!(f, "failed to serialize render-many manifest"),
-            Self::Render { source_path, .. } => {
-                write!(
-                    f,
-                    "failed to render source entry {}",
-                    to_forward_slash(source_path)
-                )
-            }
-            Self::SourceEntry(_) => write!(f, "failed to load render-many source entry"),
-            Self::Template(_) => write!(f, "failed to resolve render-many template"),
-        }
-    }
-}
-
-impl std::error::Error for RenderManyError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::CreateOutputDir { source, .. }
-            | Self::WriteOutput { source, .. }
-            | Self::WriteManifest { source, .. } => Some(source),
-            Self::SerializeManifest { source } => Some(source),
-            Self::Render { source, .. } => Some(source.as_ref()),
-            Self::SourceEntry(source) => Some(source),
-            Self::Template(source) => Some(source.as_ref()),
-            Self::InvalidGlob { .. } | Self::GlobWalk { .. } | Self::InvalidTemplatePath { .. } => {
-                None
-            }
-        }
-    }
 }
 
 #[cfg(test)]

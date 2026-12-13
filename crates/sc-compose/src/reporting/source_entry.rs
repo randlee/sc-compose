@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -27,16 +26,15 @@ pub(crate) struct SourceEntryRecord {
     pub(crate) sets: Option<Vec<String>>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum SourceEntryError {
+    #[error("failed to read source entry {}: {source}", path.display())]
     Read {
         path: PathBuf,
         source: std::io::Error,
     },
-    InvalidMetadata {
-        path: PathBuf,
-        message: String,
-    },
+    #[error("invalid metadata in {}: {message}", path.display())]
+    InvalidMetadata { path: PathBuf, message: String },
 }
 
 impl SourceEntry {
@@ -65,25 +63,6 @@ impl SourceEntry {
         })
     }
 }
-
-impl fmt::Display for SourceEntryError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Read { path, source } => {
-                write!(
-                    f,
-                    "failed to read source entry {}: {source}",
-                    path.display()
-                )
-            }
-            Self::InvalidMetadata { path, message } => {
-                write!(f, "invalid metadata in {}: {message}", path.display())
-            }
-        }
-    }
-}
-
-impl std::error::Error for SourceEntryError {}
 
 fn parse_metadata(
     source_path: &Path,

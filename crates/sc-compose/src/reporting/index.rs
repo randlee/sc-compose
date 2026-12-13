@@ -1,4 +1,3 @@
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -34,17 +33,21 @@ pub(crate) struct ReportVerifyResult {
     pub(crate) verified_count: usize,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum ReportIndexError {
+    #[error(transparent)]
     Catalog(Box<CatalogError>),
+    #[error("failed to read report metadata {}: {source}", path.display())]
     ReadMetadata {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to parse report metadata {}: {source}", path.display())]
     ParseMetadata {
         path: PathBuf,
         source: serde_json::Error,
     },
+    #[error("missing required report evidence for {report_id}: {}", missing_paths.iter().map(|path| path.display().to_string()).collect::<Vec<_>>().join(", "))]
     MissingRequiredEvidence {
         report_id: String,
         missing_paths: Vec<PathBuf>,
@@ -132,39 +135,3 @@ fn read_metadata(root: &Path, relative_path: &Path) -> Result<ReportMetadata, Re
     serde_json::from_slice(&bytes)
         .map_err(|source| ReportIndexError::ParseMetadata { path, source })
 }
-
-impl fmt::Display for ReportIndexError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Catalog(source) => write!(f, "{source}"),
-            Self::ReadMetadata { path, source } => {
-                write!(
-                    f,
-                    "failed to read report metadata {}: {source}",
-                    path.display()
-                )
-            }
-            Self::ParseMetadata { path, source } => {
-                write!(
-                    f,
-                    "failed to parse report metadata {}: {source}",
-                    path.display()
-                )
-            }
-            Self::MissingRequiredEvidence {
-                report_id,
-                missing_paths,
-            } => write!(
-                f,
-                "missing required report evidence for {report_id}: {}",
-                missing_paths
-                    .iter()
-                    .map(|path| path.display().to_string())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        }
-    }
-}
-
-impl std::error::Error for ReportIndexError {}

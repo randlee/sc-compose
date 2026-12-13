@@ -3,24 +3,31 @@ use std::path::{Path, PathBuf};
 
 use crate::reporting::index::{ReportIndexEntry, ReportIndexError};
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum PublishManifestError {
+    #[error(transparent)]
     Index(Box<ReportIndexError>),
-    TimeFormat(time::error::Format),
+    #[error("failed to format publish-manifest timestamp: {0}")]
+    TimeFormat(#[source] time::error::Format),
+    #[error("invalid publish-manifest artifact path for {report_id} {}: {message}", path.display())]
     InvalidArtifactPath {
         report_id: String,
         path: PathBuf,
         message: String,
     },
+    #[error("failed to inspect archive root {}: {source}", path.display())]
     ReadArchiveRoot {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to create publish-manifest dir {}: {source}", path.display())]
     CreateDir {
         path: PathBuf,
         source: std::io::Error,
     },
-    Serialize(serde_json::Error),
+    #[error("failed to serialize publish manifest: {0}")]
+    Serialize(#[source] serde_json::Error),
+    #[error("failed to write publish manifest {}: {source}", path.display())]
     Write {
         path: PathBuf,
         source: std::io::Error,
@@ -49,41 +56,3 @@ pub(super) fn missing_required_evidence_error(entry: &ReportIndexEntry) -> Publi
         missing_paths: entry.missing_paths.clone(),
     }))
 }
-
-impl fmt::Display for PublishManifestError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Index(source) => write!(f, "{source}"),
-            Self::TimeFormat(source) => {
-                write!(f, "failed to format publish-manifest timestamp: {source}")
-            }
-            Self::InvalidArtifactPath {
-                report_id,
-                path,
-                message,
-            } => write!(
-                f,
-                "invalid publish-manifest artifact path for {report_id} {}: {message}",
-                path.display()
-            ),
-            Self::ReadArchiveRoot { path, source } => write!(
-                f,
-                "failed to inspect archive root {}: {source}",
-                path.display()
-            ),
-            Self::CreateDir { path, source } => write!(
-                f,
-                "failed to create publish-manifest dir {}: {source}",
-                path.display()
-            ),
-            Self::Serialize(source) => write!(f, "failed to serialize publish manifest: {source}"),
-            Self::Write { path, source } => write!(
-                f,
-                "failed to write publish manifest {}: {source}",
-                path.display()
-            ),
-        }
-    }
-}
-
-impl std::error::Error for PublishManifestError {}

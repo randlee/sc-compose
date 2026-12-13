@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use sc_composer::{
@@ -33,30 +32,34 @@ pub(crate) struct ResolvedTemplate {
     pub(crate) uses_report_context: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum TemplateError {
+    #[error("failed to read report catalog {}: {source}", path.display())]
     ReadCatalog {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to parse report catalog {}: {source}", path.display())]
     ParseCatalog {
         path: PathBuf,
         source: Box<toml::de::Error>,
     },
+    #[error("{0}")]
     InvalidCatalog(String),
+    #[error("{0}")]
     InvalidSelector(String),
+    #[error("unknown shared template family '{family}'; supported families: {}", supported.join(", "))]
     UnknownSharedFamily {
         family: String,
         supported: Vec<&'static str>,
     },
+    #[error("failed to read report template {}: {source}", path.display())]
     ReadTemplate {
         path: PathBuf,
         source: std::io::Error,
     },
-    InvalidTemplatePath {
-        path: PathBuf,
-        message: String,
-    },
+    #[error("invalid report template path {}: {message}", path.display())]
+    InvalidTemplatePath { path: PathBuf, message: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -269,49 +272,6 @@ fn render_context_map(context: &ReportTemplateContext) -> BTreeMap<String, Value
     );
     map
 }
-
-impl fmt::Display for TemplateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ReadCatalog { path, source } => {
-                write!(
-                    f,
-                    "failed to read report catalog {}: {source}",
-                    path.display()
-                )
-            }
-            Self::ParseCatalog { path, source } => {
-                write!(
-                    f,
-                    "failed to parse report catalog {}: {source}",
-                    path.display()
-                )
-            }
-            Self::InvalidCatalog(message) | Self::InvalidSelector(message) => f.write_str(message),
-            Self::UnknownSharedFamily { family, supported } => write!(
-                f,
-                "unknown shared template family '{family}'; supported families: {}",
-                supported.join(", ")
-            ),
-            Self::ReadTemplate { path, source } => {
-                write!(
-                    f,
-                    "failed to read report template {}: {source}",
-                    path.display()
-                )
-            }
-            Self::InvalidTemplatePath { path, message } => {
-                write!(
-                    f,
-                    "invalid report template path {}: {message}",
-                    path.display()
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for TemplateError {}
 
 #[cfg(test)]
 mod context_tests {
