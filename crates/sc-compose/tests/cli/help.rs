@@ -24,6 +24,7 @@ fn bead_help_describes_configured_executable_precedence() {
         &[
             "uses the configured `bd_executable` when set",
             "otherwise `bd` on `PATH`",
+            "| `bd_executable` | no | Path to `bd`; if omitted, use the configured `bd_executable`, then `bd` on `PATH`. |",
         ],
     );
 }

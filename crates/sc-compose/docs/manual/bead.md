@@ -109,7 +109,7 @@ retains the padded `Release {{ release_name }}` title in this example.
 | `formula_name` | for `pour` and `preview-pour` | The formula's name in the active registry. Optional for the other operations; only `attach` and `preview-attach` require the portable name grammar. |
 | `compose_variables` | yes (may be `{}`) | Structured JSON values for the template (`{{{ ... }}}`, loops, conditionals). |
 | `bead_variables` | yes (may be `{}`) | Scalar strings rendered by sc-compose in default mode; bd-owned mode passes them as `--var` for registry pour and refuses them for attach and graph pour. |
-| `bd_executable` | no | Path to `bd`; default `bd` on `PATH`. |
+| `bd_executable` | no | Path to `bd`; if omitted, use the configured `bd_executable`, then `bd` on `PATH`. |
 | `pour_authorization` | for `pour`, `attach` and `repour` | Exactly `CreatePersistentBeads`. |
 | `parent` | attach and repour | Attach parent or the original pour root for repour. |
 | `ref` | attach or attached-plan repour | Name of this attachment, `[A-Za-z0-9_-]{1,32}` (no `.`; `-` is allowed, for example `qa1-f1-r1`). |
