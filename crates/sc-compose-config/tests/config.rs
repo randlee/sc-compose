@@ -428,6 +428,43 @@ fn environment_bd_key_does_not_override_file_only_setting() {
 
 #[cfg(windows)]
 #[test]
+fn allowed_roots_environment_prefix_is_case_insensitive_on_windows() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project", "bin", "allowed"]);
+    let mut environment = env(root);
+    environment.vars.push((
+        "Sc_CoMpOsE__AlLoWeD_RoOtS__Selected".into(),
+        root.join("allowed").into_os_string(),
+    ));
+    let settings = load(&root.join("project"), &environment);
+    assert_eq!(
+        get(&settings.roots, "selected").path,
+        root.join("allowed").canonicalize().unwrap()
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn non_unicode_windows_environment_suffix_still_warns() {
+    use std::os::windows::ffi::OsStringExt;
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project", "bin"]);
+    let mut environment = env(root);
+    let mut name = "Sc_Compose__Allowed_Roots__"
+        .encode_utf16()
+        .collect::<Vec<_>>();
+    name.push(0xd800);
+    environment
+        .vars
+        .push((OsString::from_wide(&name), "unused".into()));
+    let settings = load(&root.join("project"), &environment);
+    assert!(!settings.warnings.is_empty());
+}
+
+#[cfg(windows)]
+#[test]
 fn d5_environment_directory_names_are_case_insensitive_on_windows() {
     let temp = TempDir::new().unwrap();
     let root = temp.path();

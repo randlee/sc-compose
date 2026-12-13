@@ -14,7 +14,7 @@ use crate::{Environment, paths};
 
 pub(crate) type Warnings = Rc<RefCell<Vec<String>>>;
 
-const ALLOWED_ROOTS_PREFIX: &[u8] = b"SC_COMPOSE__ALLOWED_ROOTS__";
+const ALLOWED_ROOTS_PREFIX: &str = "SC_COMPOSE__ALLOWED_ROOTS__";
 
 struct Lenient<S> {
     inner: S,
@@ -93,8 +93,25 @@ fn resolve_files(
     let variables = env
         .vars
         .iter()
-        .filter(|(name, _)| name.as_encoded_bytes().starts_with(ALLOWED_ROOTS_PREFIX))
-        .cloned()
+        .filter_map(|(name, value)| {
+            let prefix = name.as_encoded_bytes().get(..ALLOWED_ROOTS_PREFIX.len())?;
+            if prefix != ALLOWED_ROOTS_PREFIX.as_bytes()
+                && !(cfg!(windows) && prefix.eq_ignore_ascii_case(ALLOWED_ROOTS_PREFIX.as_bytes()))
+            {
+                return None;
+            }
+            #[cfg(windows)]
+            if prefix != ALLOWED_ROOTS_PREFIX.as_bytes() {
+                use std::os::windows::ffi::{OsStrExt, OsStringExt};
+                let name = name.encode_wide().collect::<Vec<_>>();
+                let normalized = ALLOWED_ROOTS_PREFIX
+                    .encode_utf16()
+                    .chain(name[ALLOWED_ROOTS_PREFIX.len()..].iter().copied())
+                    .collect::<Vec<_>>();
+                return Some((std::ffi::OsString::from_wide(&normalized), value.clone()));
+            }
+            Some((name.clone(), value.clone()))
+        })
         .collect();
     layers = layers.push(Lenient {
         inner: EnvSource::new("SC_COMPOSE__", variables),
