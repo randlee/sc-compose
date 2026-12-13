@@ -5,7 +5,7 @@ max_production_lines = 1000
 
 [identities]
 forbidden_literals = ["randlee", "team-lead", "arch-comp", "arch-ccomp", "comp", "comps", "team-lead@example.invalid", "ATM_HOME"]
-production_canonical_literals = { "SC_COMPOSE_DATA_DIR" = ["crates/sc-compose/src/template_store.rs"], "SC_COMPOSE_TEMPLATE_DIR" = ["crates/sc-compose/src/template_store.rs"], "SC_COMPOSE_TEMPLATE_CONTRACTS_SCOPE" = ["crates/sc-compose/src/commands/template_lint.rs"] }
+production_canonical_literals = { "SC_COMPOSE_DATA_DIR" = ["crates/sc-compose/src/template_store.rs", "crates/sc-compose-config/src/defaults.rs"], "SC_COMPOSE_TEMPLATE_DIR" = ["crates/sc-compose/src/template_store.rs", "crates/sc-compose-config/src/defaults.rs"], "SC_COMPOSE_TEMPLATE_CONTRACTS_SCOPE" = ["crates/sc-compose/src/commands/template_lint.rs"] }
 
 [version_sync]
 python = { "cargo_lock" = true, "python_manifests" = ["bindings/python/pyproject.toml", "bindings/sc-sha-python/pyproject.toml", "bindings/sc-composer-beads-python/pyproject.toml"] }

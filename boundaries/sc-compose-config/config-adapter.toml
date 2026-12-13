@@ -1,0 +1,32 @@
+boundary_id = "BOUNDARY-ScComposeConfig"
+owner_package = "sc-compose-config"
+owner_crate_path = "sc_compose_config"
+name = "ScComposeConfig"
+
+[public]
+facade = "sc_compose_config"
+
+[implementation]
+type = "configuration_adapter"
+module = "sc_compose_config"
+visibility = "public"
+constructor = "none"
+
+[composition]
+roots = []
+
+[dependencies]
+allowed_dependents = []
+allowed_dependencies = ["sc-config", "serde_json"]
+forbidden_edges = []
+
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+
+[status]
+state = "concrete_landed"

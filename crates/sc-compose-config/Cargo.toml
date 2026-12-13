@@ -1,0 +1,23 @@
+[package]
+name = "sc-compose-config"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Layered configuration for sc-compose adapters"
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+keywords = ["configuration", "templates"]
+categories = ["config"]
+
+[dependencies]
+sc-config.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

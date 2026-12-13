@@ -1,0 +1,457 @@
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
+use sc_compose_config::{Environment, load};
+use tempfile::TempDir;
+
+fn env(root: &Path) -> Environment {
+    Environment {
+        home: Some(root.join("home")),
+        vars: Vec::new(),
+        exe_dir: Some(root.join("bin")),
+        current_dir: root.join("project"),
+    }
+}
+
+fn write(root: &Path, name: &str, text: &str) {
+    let path = root.join(name);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+fn dirs(root: &Path, names: &[&str]) {
+    for name in names {
+        std::fs::create_dir_all(root.join(name)).unwrap();
+    }
+}
+
+fn get<'a>(
+    roots: &'a sc_compose_config::EffectiveRoots,
+    name: &str,
+) -> &'a sc_compose_config::AllowedRoot {
+    roots.roots.iter().find(|root| root.name == name).unwrap()
+}
+
+#[test]
+fn named_layers_override_disable_and_discover_project_from_descendant() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(
+        root,
+        &[
+            "home",
+            "bin",
+            "project/child/deep",
+            "one",
+            "two",
+            "three",
+            "four",
+            "five",
+            "six",
+        ],
+    );
+    write(
+        root,
+        "home/.sc/sc-compose.d/10-first.toml",
+        "[allowed_roots]\nselected = '../one'\nremoved = '../one'\n",
+    );
+    write(
+        root,
+        "home/.sc/sc-compose.d/20-second.toml",
+        "[allowed_roots]\nselected = '../two'\n",
+    );
+    write(root, "home/.sc/sc-compose.d/ignored.txt", "bad TOML");
+    write(
+        root,
+        "home/.sc/sc-compose.toml",
+        "[allowed_roots]\nselected = '../three'\n",
+    );
+    write(
+        root,
+        "home/.sc/sc-compose.local.toml",
+        "[allowed_roots]\nselected = '../four'\n",
+    );
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "[allowed_roots]\nselected = '../five'\nremoved = false\n",
+    );
+    write(
+        root,
+        "project/.sc/sc-compose.local.toml",
+        "[allowed_roots]\nselected = '../six'\n",
+    );
+    let mut environment = env(root);
+    let without_env = load(&root.join("project/child/deep"), &environment);
+    assert_eq!(
+        get(&without_env.roots, "selected").path,
+        root.join("six").canonicalize().unwrap()
+    );
+    assert!(
+        get(&without_env.roots, "selected")
+            .source
+            .contains("sc-compose.local.toml")
+    );
+    assert!(
+        !without_env
+            .roots
+            .roots
+            .iter()
+            .any(|entry| entry.name == "removed")
+    );
+    environment.vars.push((
+        "SC_COMPOSE__ALLOWED_ROOTS__SELECTED".into(),
+        root.join("one").into_os_string(),
+    ));
+    let with_env = load(&root.join("project/child"), &environment);
+    let selected = get(&with_env.roots, "selected");
+    assert_eq!(selected.path, root.join("one").canonicalize().unwrap());
+    assert!(
+        selected
+            .source
+            .contains("SC_COMPOSE__ALLOWED_ROOTS__SELECTED")
+    );
+}
+
+#[test]
+fn malformed_layer_unknown_keys_and_bad_paths_warn_without_stopping_others() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home/ok", "project/.sc", "bin"]);
+    write(root, "home/.sc/sc-compose.d/10-bad.toml", "[broken\n");
+    write(
+        root,
+        "home/.sc/sc-compose.d/20-good.toml",
+        "unexpected = 1\n[allowed_roots]\ngood = '~/ok'\nmissing = '~/missing'\nbad = 123\n",
+    );
+    let mut environment = env(root);
+    environment.vars.push((
+        "SC_COMPOSE__ALLOWED_ROOTS__RELATIVE".into(),
+        "relative".into(),
+    ));
+    let settings = load(&root.join("project"), &environment);
+    assert_eq!(
+        get(&settings.roots, "good").path,
+        root.join("home/ok").canonicalize().unwrap()
+    );
+    for needle in ["10-bad.toml", "unexpected", "missing", "bad", "RELATIVE"] {
+        assert!(
+            settings
+                .warnings
+                .iter()
+                .any(|warning| warning.contains(needle)),
+            "{needle}: {:?}",
+            settings.warnings
+        );
+    }
+    assert!(
+        settings
+            .roots
+            .skipped
+            .iter()
+            .any(|entry| entry.name == "missing")
+    );
+    assert!(
+        settings
+            .roots
+            .skipped
+            .iter()
+            .any(|entry| entry.name == "relative")
+    );
+    assert!(settings.roots.describe().contains("missing"));
+}
+
+#[test]
+fn file_overrides_feed_roots_and_existing_environment_variables_win() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(
+        root,
+        &[
+            "home",
+            "project/.sc",
+            "bin",
+            "file-templates",
+            "file-data/examples",
+            "file-log",
+            "env-templates",
+            "env-data/examples",
+            "env-log",
+        ],
+    );
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "templates_dir = '../file-templates'\ndata_dir = '../file-data'\nlog_root = '../file-log'\nbd_executable = 'custom-bd'\n",
+    );
+    let mut environment = env(root);
+    let file = load(&root.join("project"), &environment);
+    assert_eq!(
+        file.templates_dir,
+        root.join("file-templates").canonicalize().unwrap()
+    );
+    assert_eq!(
+        file.data_dir,
+        root.join("file-data").canonicalize().unwrap()
+    );
+    assert_eq!(file.log_root, root.join("file-log").canonicalize().unwrap());
+    assert_eq!(file.bd_executable, Some(PathBuf::from("custom-bd")));
+    assert_eq!(
+        get(&file.roots, "sc-compose-examples").path,
+        root.join("file-data/examples").canonicalize().unwrap()
+    );
+    for (key, path) in [
+        ("SC_COMPOSE_TEMPLATE_DIR", "env-templates"),
+        ("SC_COMPOSE_DATA_DIR", "env-data"),
+        ("SC_LOG_ROOT", "env-log"),
+    ] {
+        environment
+            .vars
+            .push((OsString::from(key), root.join(path).into_os_string()));
+    }
+    let overridden = load(&root.join("project"), &environment);
+    assert_eq!(
+        overridden.templates_dir,
+        root.join("env-templates").canonicalize().unwrap()
+    );
+    assert_eq!(
+        overridden.data_dir,
+        root.join("env-data").canonicalize().unwrap()
+    );
+    assert_eq!(
+        overridden.log_root,
+        root.join("env-log").canonicalize().unwrap()
+    );
+    assert_eq!(
+        get(&overridden.roots, "sc-compose-templates").path,
+        overridden.templates_dir
+    );
+    assert_eq!(
+        get(&overridden.roots, "sc-compose-examples").path,
+        root.join("env-data/examples").canonicalize().unwrap()
+    );
+}
+
+#[test]
+fn home_is_not_loaded_again_as_project_and_bad_environment_warns() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home/child", "home/ok", "bin", "project"]);
+    write(
+        root,
+        "home/.sc/sc-compose.toml",
+        "[allowed_roots]\ngood = 'ok'\n",
+    );
+    let mut environment = env(root);
+    environment
+        .vars
+        .push(("SC_COMPOSE__ALLOWED_ROOTS____BAD".into(), "value".into()));
+    let settings = load(&root.join("home/child"), &environment);
+    assert_eq!(
+        get(&settings.roots, "good").path,
+        root.join("home/ok").canonicalize().unwrap()
+    );
+    assert_eq!(
+        settings
+            .roots
+            .roots
+            .iter()
+            .filter(|entry| entry.name == "good")
+            .count(),
+        1
+    );
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("SC_COMPOSE__"))
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_root_is_canonicalized() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project/.sc", "target", "bin"]);
+    std::os::unix::fs::symlink(root.join("target"), root.join("link")).unwrap();
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "[allowed_roots]\nlink = '../link'\n",
+    );
+    let settings = load(&root.join("project"), &env(root));
+    assert_eq!(
+        get(&settings.roots, "link").path,
+        root.join("target").canonicalize().unwrap()
+    );
+}
+
+#[test]
+fn sorted_dropins_merge_and_missing_or_non_directory_paths_are_skipped() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project", "bin", "one", "two"]);
+    write(root, "regular-file", "not a folder");
+    write(
+        root,
+        "home/.sc/sc-compose.d/z.toml",
+        "[allowed_roots]\nchoice = '../two'\n",
+    );
+    write(
+        root,
+        "home/.sc/sc-compose.d/a.toml",
+        "[allowed_roots]\nchoice = '../one'\nfile = '../regular-file'\n",
+    );
+    let settings = load(&root.join("project"), &env(root));
+    assert_eq!(
+        get(&settings.roots, "choice").path,
+        root.join("two").canonicalize().unwrap()
+    );
+    assert!(
+        settings
+            .roots
+            .skipped
+            .iter()
+            .any(|entry| entry.name == "file" && entry.reason.contains("not a directory"))
+    );
+}
+
+#[test]
+fn invalid_directory_override_falls_back_to_builtin_and_warns() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project/.sc", "bin"]);
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "templates_dir = '../absent'\nlog_root = '../absent'\n",
+    );
+    let environment = env(root);
+    let settings = load(&root.join("project"), &environment);
+    assert_eq!(
+        settings.log_root,
+        environment.current_dir.join(".sc-compose")
+    );
+    for key in ["templates_dir", "log_root"] {
+        assert!(
+            settings
+                .warnings
+                .iter()
+                .any(|warning| warning.contains(key) && warning.contains("sc-compose.toml"))
+        );
+    }
+}
+
+#[test]
+fn unknown_home_skips_tilde_entries() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["project/.sc", "bin"]);
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "[allowed_roots]\nmissing_home = '~/thing'\n",
+    );
+    let mut environment = env(root);
+    environment.home = None;
+    let settings = load(&root.join("project"), &environment);
+    assert!(
+        settings
+            .roots
+            .skipped
+            .iter()
+            .any(|entry| entry.name == "missing_home" && entry.reason.contains("home"))
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn nested_directory_root_is_canonicalized_on_windows() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(
+        root,
+        &["home", "project/.sc", "project/nested/target", "bin"],
+    );
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "[allowed_roots]\nnested = 'nested/target'\n",
+    );
+    let settings = load(&root.join("project"), &env(root));
+    assert_eq!(
+        get(&settings.roots, "nested").path,
+        root.join("project/nested/target").canonicalize().unwrap()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn non_unicode_default_paths_do_not_panic() {
+    use std::os::unix::ffi::OsStringExt;
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["project", "bin"]);
+    let home = root.join(OsString::from_vec(b"home-\xff".to_vec()));
+    let mut environment = env(root);
+    environment.home = Some(home);
+    let settings = load(&root.join("project"), &environment);
+    assert!(
+        settings
+            .roots
+            .skipped
+            .iter()
+            .any(|entry| entry.name == "sc-compose-templates")
+    );
+}
+
+#[test]
+fn environment_bd_key_does_not_override_file_only_setting() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "project/.sc", "bin"]);
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "bd_executable = 'my-bd'\n",
+    );
+    let mut environment = env(root);
+    environment
+        .vars
+        .push(("SC_COMPOSE__BD_EXECUTABLE".into(), "wrong".into()));
+    assert_eq!(
+        load(&root.join("project"), &environment).bd_executable,
+        Some(PathBuf::from("my-bd"))
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn non_unicode_environment_warns_without_discarding_file_roots() {
+    use std::os::unix::ffi::OsStringExt;
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(root, &["home", "home/ok", "project", "bin"]);
+    write(
+        root,
+        "home/.sc/sc-compose.toml",
+        "[allowed_roots]\ngood = '~/ok'\n",
+    );
+    let mut environment = env(root);
+    environment.vars.push((
+        OsString::from_vec(b"SC_COMPOSE__ALLOWED_ROOTS__\xff".to_vec()),
+        "value".into(),
+    ));
+    let settings = load(&root.join("project"), &environment);
+    assert_eq!(
+        get(&settings.roots, "good").path,
+        root.join("home/ok").canonicalize().unwrap()
+    );
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("SC_COMPOSE__"))
+    );
+}

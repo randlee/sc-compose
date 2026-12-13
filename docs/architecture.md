@@ -61,6 +61,12 @@ dependency on `sc-observability`.
 
 ## 3. Crate Layout
 
+### `sc-compose-config`
+
+`sc-compose-config` is a leaf configuration adapter for allowed read roots and
+adapter settings. It depends on `sc-config` and is consumed at adapter edges;
+`sc-composer` and `sc-composer-beads` do not depend on it. See ADR-0027.
+
 ### 3.1 `sc-composer`
 
 `sc-composer` is the core library crate. It owns:
