@@ -117,6 +117,14 @@ impl ValidatedGraph {
             inputs: self.inputs.clone(),
         }
     }
+    pub fn provenance_value(&self, step: Option<&Step>, advanced: bool) -> Value {
+        if advanced {
+            json!(self.provenance_v2(step))
+        } else {
+            json!(self.provenance(step.map(|item| item.id.clone())))
+        }
+    }
+
     pub fn provenance(&self, step: Option<StepId>) -> BeadGraphProvenance {
         BeadGraphProvenance {
             v: 1,

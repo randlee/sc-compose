@@ -489,11 +489,7 @@ fn create_nodes(
         });
     } else if !attach {
         let root_key = PlanKey::root();
-        let provenance = if advanced {
-            json!(v.provenance_v2(None))
-        } else {
-            json!(v.provenance(None))
-        };
+        let provenance = v.provenance_value(None, advanced);
         nodes.push(json!({"key":root_key.as_str(),"type":"molecule","title":v.formula,"description":v.description,"metadata":{PROVENANCE_KEY:provenance}}));
         keys.insert(root_key, None);
         graph.nodes.push(BeadGraphNode {
@@ -564,11 +560,7 @@ fn create_step(
     let metadata = fields
         .entry("metadata")
         .or_insert_with(|| Value::Object(Map::default()));
-    let provenance = if advanced {
-        json!(v.provenance_v2(Some(step)))
-    } else {
-        json!(v.provenance(Some(step.id.clone())))
-    };
+    let provenance = v.provenance_value(Some(step), advanced);
     match metadata {
         Value::Object(metadata) => {
             metadata.insert(PROVENANCE_KEY.into(), provenance);
@@ -947,6 +939,53 @@ fn check_edge(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn planned_step_metadata_and_provenance_match_the_validated_definition() {
+        for metadata in [
+            json!({}),
+            json!({"team":"compiler","nested":{"enabled":true}}),
+        ] {
+            let directory = tempfile::tempdir().unwrap();
+            let mut request =
+                crate::execute::tests::request(directory.path(), crate::BeadOperation::PreviewPour);
+            request.bead_variables.clear();
+            let cooked = serde_json::from_value(json!({
+                "formula":"example", "type":"workflow", "steps":[{
+                    "id":"build", "title":"Build", "priority":2, "metadata":metadata
+                }]
+            }))
+            .unwrap();
+            let graph = super::super::validate::validate(
+                &request,
+                cooked,
+                b"rendered",
+                BeadGraphMode::Pour,
+            )
+            .unwrap();
+            let step = &graph.steps[0];
+            let expected_definition = json!({"title":"Build","priority":2,"metadata":metadata});
+            let expected_hash =
+                super::super::validate::digest(&serde_json::to_vec(&expected_definition).unwrap())
+                    .unwrap();
+            for advanced in [false, true] {
+                let (_, node) = create_step(&graph, advanced, step, None, false);
+                let mut expected_metadata = metadata.as_object().unwrap().clone();
+                let provenance = if advanced {
+                    json!({"v":2,"mode":"pour","formula":"example","step":"build","parent":null,"ref":null,
+                        "node_definition":expected_hash,"revision":graph.revision,"inputs":graph.inputs})
+                } else {
+                    json!({"v":1,"mode":"pour","formula":"example","step":"build","parent":null,"ref":null,
+                        "revision":graph.revision,"inputs":graph.inputs})
+                };
+                expected_metadata.insert(PROVENANCE_KEY.into(), provenance);
+                assert_eq!(
+                    node,
+                    json!({"key":"step:build","parent_key":"_root","title":"Build","priority":2,"metadata":expected_metadata})
+                );
+            }
+        }
+    }
 
     #[test]
     fn unowned_node_conflict_has_execution_error_class() {
