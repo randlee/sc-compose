@@ -650,7 +650,9 @@ mod tests {
 
     #[test]
     fn dot_dot_escape_has_existence_independent_message() {
-        let root = temp_root("resolver_dot_dot_escape");
+        let workspace = tempfile::tempdir().unwrap();
+        let root = workspace.path().join("root");
+        fs::create_dir(&root).unwrap();
         let candidate = root.join("../sc-compose-dot-dot-oracle.md.j2");
         write_file(&candidate, "outside");
 
