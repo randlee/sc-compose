@@ -21,8 +21,6 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use std::time::Duration;
-
 pub(crate) fn is_attach(operation: BeadOperation) -> bool {
     matches!(
         operation,
@@ -598,22 +596,11 @@ impl Runtime<'_> {
         {
             record(stage);
         } else {
-            let mut stage = process_receipt(
+            let mut stage = BeadStageReceipt::no_process(
                 self.stage,
-                &CommandSpec {
-                    executable: self.bd.clone(),
-                    args: Vec::new(),
-                    working_directory: self.normalized.working_directory.clone(),
-                },
-                &ProcessOutput {
-                    exit_status: None,
-                    stdout: String::new(),
-                    stderr: String::new(),
-                    elapsed: Duration::ZERO,
-                },
+                String::new(),
                 BeadStageOutcome::Succeeded,
             );
-            stage.argv.clear();
             record(&mut stage);
             self.stages.push(stage);
         }
@@ -798,6 +785,7 @@ fn graph_plan_path_error(error: BeadComposeError) -> BeadComposeError {
 mod presentation_tests {
     use super::*;
     use std::io;
+    use std::time::Duration;
 
     #[test]
     fn dirty_probe_preserves_spawn_argument_and_output_limit_error_types() {

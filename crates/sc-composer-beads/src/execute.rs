@@ -816,15 +816,9 @@ fn render_receipt(
     outcome: BeadStageOutcome,
     stderr_excerpt: String,
 ) -> BeadStageReceipt {
-    BeadStageReceipt {
-        stage: BeadStage::Render,
-        argv: Vec::new(),
-        exit_status: None,
-        elapsed_ms: elapsed_ms(started.elapsed()),
-        stdout_excerpt: String::new(),
-        stderr_excerpt,
-        outcome,
-    }
+    let mut receipt = BeadStageReceipt::no_process(BeadStage::Render, stderr_excerpt, outcome);
+    receipt.elapsed_ms = elapsed_ms(started.elapsed());
+    receipt
 }
 
 pub(crate) fn process_receipt(
