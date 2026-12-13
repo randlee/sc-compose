@@ -149,16 +149,31 @@ fn attach_identity(v: &ValidatedGraph, owner: &Owner, step: Option<&StepId>) -> 
 /// A plan-owned edit, shared by command construction and change reporting.
 struct FieldEdit {
     field: GraphField,
-    value: Value,
+    args: Vec<String>,
+    after: Value,
 }
 
 impl FieldEdit {
-    fn arg(&self) -> String {
-        let value = match &self.value {
+    fn new(field: GraphField, after: Value) -> Self {
+        let value = match &after {
             Value::String(text) => text.clone(),
             value => value.to_string(),
         };
-        format!("{}={value}", self.field.as_flag())
+        Self {
+            field,
+            args: vec![format!("{}={value}", field.as_flag())],
+            after,
+        }
+    }
+
+    fn change(&self, id: &BeadId, row: &Value) -> crate::GraphChange {
+        crate::GraphChange::FieldChange {
+            bead: id.clone(),
+            status: row_status(row),
+            field: self.field,
+            before: row.get(self.field.as_str()).cloned().unwrap_or(Value::Null),
+            after: self.after.clone(),
+        }
     }
 }
 
@@ -167,7 +182,11 @@ impl FieldEdit {
 ///
 /// A field the plan states, including an explicitly empty one, is applied; a
 /// field the plan does not state is left alone.
-fn field_edits(fields: &Map<String, Value>, row: &Value) -> (Vec<FieldEdit>, Map<String, Value>) {
+fn field_edits(
+    fields: &Map<String, Value>,
+    row: &Value,
+    restore: bool,
+) -> (Vec<FieldEdit>, Map<String, Value>) {
     let mut edits = Vec::new();
     for field in [
         GraphField::Title,
@@ -180,10 +199,7 @@ fn field_edits(fields: &Map<String, Value>, row: &Value) -> (Vec<FieldEdit>, Map
         if let Some(want) = fields.get(key).and_then(Value::as_str)
             && want != stored
         {
-            edits.push(FieldEdit {
-                field,
-                value: Value::String(want.into()),
-            });
+            edits.push(FieldEdit::new(field, Value::String(want.into())));
         }
     }
     let priority = fields.get("priority").and_then(|value| {
@@ -196,41 +212,66 @@ fn field_edits(fields: &Map<String, Value>, row: &Value) -> (Vec<FieldEdit>, Map
     if let Some(want) = priority
         && row.get("priority").and_then(Value::as_i64) != Some(want)
     {
-        edits.push(FieldEdit {
-            field: GraphField::Priority,
-            value: Value::from(want),
-        });
+        edits.push(FieldEdit::new(GraphField::Priority, Value::from(want)));
     }
-    // Labels are only added: a label someone attached at runtime stays.
-    let stored: BTreeSet<&str> = row
+    let mut labels = label_edit(fields, row, restore);
+    let restoration_only = labels.as_ref().is_some_and(|edit| {
+        edit.args
+            .first()
+            .is_some_and(|arg| arg.starts_with("--remove-label="))
+    });
+    if !restoration_only {
+        edits.extend(labels.take());
+    }
+    let want = fields.get("metadata").and_then(Value::as_object);
+    let (merged, changed) = merge_metadata(row, want);
+    if changed {
+        edits.push(FieldEdit::new(
+            GraphField::Metadata,
+            Value::Object(merged.clone()),
+        ));
+    }
+    edits.extend(labels);
+    (edits, merged)
+}
+
+/// Compute the final label state once, retaining runtime labels and removing
+/// the retention marker only when its step is active again.
+fn label_edit(fields: &Map<String, Value>, row: &Value, restore: bool) -> Option<FieldEdit> {
+    let mut after = row
         .get("labels")
         .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
+        .cloned()
+        .unwrap_or_default();
+    let stored: BTreeSet<_> = after
+        .iter()
         .filter_map(Value::as_str)
+        .map(str::to_owned)
         .collect();
+    let mut args = Vec::new();
     for label in fields
         .get("labels")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(Value::as_str)
-        .filter(|label| !stored.contains(label))
+        .filter(|label| !stored.contains(*label))
     {
-        edits.push(FieldEdit {
-            field: GraphField::Labels,
-            value: Value::String(label.into()),
-        });
+        args.push(format!("--add-label={label}"));
+        let value = Value::String(label.into());
+        if !after.contains(&value) {
+            after.push(value);
+        }
     }
-    let want = fields.get("metadata").and_then(Value::as_object);
-    let (merged, changed) = merge_metadata(row, want);
-    if changed {
-        edits.push(FieldEdit {
-            field: GraphField::Metadata,
-            value: Value::Object(merged.clone()),
-        });
+    if restore {
+        args.push(format!("--remove-label={REMOVED_LABEL}"));
+        after.retain(|label| label != REMOVED_LABEL);
     }
-    (edits, merged)
+    (!args.is_empty()).then_some(FieldEdit {
+        field: GraphField::Labels,
+        args,
+        after: Value::Array(after),
+    })
 }
 
 /// Merge `want` into the stored metadata object, keeping every other key.
@@ -274,18 +315,17 @@ pub(super) fn node_updates(v: &ValidatedGraph, existing: &Existing) -> Vec<(Bead
         let Some(row) = existing.rows.get(id) else {
             continue;
         };
-        let (edits, stored) = field_edits(&fields, row);
-        let mut args: Vec<_> = edits.iter().map(FieldEdit::arg).collect();
-        let mut changes = Vec::new();
-        append_field_changes(&mut changes, id, row, &fields, &edits, &stored);
         let active_step = v
             .steps
             .iter()
             .any(|step| existing.ids.get(&step.id) == Some(id));
-        if active_step && has_removed_label(row) {
-            args.push(format!("--remove-label={REMOVED_LABEL}"));
-            append_restored_label(&mut changes, id, row);
-        }
+        let (edits, stored) = field_edits(&fields, row, active_step && has_removed_label(row));
+        let changes = edits.iter().map(|edit| edit.change(id, row)).collect();
+        let (mut args, removals): (Vec<_>, Vec<_>) = edits
+            .into_iter()
+            .flat_map(|edit| edit.args)
+            .partition(|arg| !arg.starts_with("--remove-label="));
+        args.extend(removals);
         let mut writes = Vec::new();
         if !args.is_empty() {
             let mut command = vec!["update".into()];
@@ -327,70 +367,6 @@ fn provenance(value: &impl serde::Serialize) -> Map<String, Value> {
         serde_json::to_value(value).expect("provenance serializes"),
     );
     object
-}
-
-/// The plan-owned field differences of existing nodes.
-fn append_field_changes(
-    result: &mut Vec<crate::GraphChange>,
-    id: &BeadId,
-    row: &Value,
-    fields: &Map<String, Value>,
-    edits: &[FieldEdit],
-    merged_metadata: &Map<String, Value>,
-) {
-    let status = row_status(row);
-    for edit in edits {
-        let field = edit.field;
-        let before = row.get(field.as_str()).cloned().unwrap_or(Value::Null);
-        let after = if field == GraphField::Metadata {
-            Value::Object(merged_metadata.clone())
-        } else if field == GraphField::Labels {
-            let mut labels = row
-                .get("labels")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default();
-            for label in fields
-                .get("labels")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-            {
-                if !labels.contains(label) {
-                    labels.push(label.clone());
-                }
-            }
-            Value::Array(labels)
-        } else if field == GraphField::Priority {
-            edit.value.clone()
-        } else {
-            fields.get(field.as_str()).cloned().unwrap_or(Value::Null)
-        };
-        let change = crate::GraphChange::FieldChange {
-            bead: id.clone(),
-            status: status.clone(),
-            field,
-            before,
-            after,
-        };
-        if !result.contains(&change) {
-            result.push(change);
-        }
-    }
-}
-
-fn append_restored_label(result: &mut Vec<crate::GraphChange>, id: &BeadId, row: &Value) {
-    let before = row
-        .get("labels")
-        .cloned()
-        .unwrap_or_else(|| Value::Array(Vec::new()));
-    if let Some(crate::GraphChange::FieldChange { after, .. }) = result.iter_mut().find(|change| matches!(change, crate::GraphChange::FieldChange { bead, field: GraphField::Labels, .. } if bead == id)) {
-        if let Some(labels) = after.as_array_mut() { labels.retain(|label| label != REMOVED_LABEL); }
-    } else {
-        let mut after = before.as_array().cloned().unwrap_or_default();
-        after.retain(|label| label != REMOVED_LABEL);
-        result.push(crate::GraphChange::FieldChange { bead: id.clone(), status: row_status(row), field: GraphField::Labels, before, after: Value::Array(after) });
-    }
 }
 
 /// Runtime status as reported by bd, shared by retained and changed node reports.

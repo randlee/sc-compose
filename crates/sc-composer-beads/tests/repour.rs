@@ -612,6 +612,57 @@ fn restored_node_clears_removed_label_without_losing_other_labels() {
 }
 
 #[test]
+fn restored_labels_and_field_reports_match_the_applied_values() {
+    let (mut w, bd, root) = poured(&plan_v1());
+    let build = bd.ids_by_step()["build"].clone();
+    bd.edit_row(&build, |row| {
+        row["labels"] = json!(["keep", "repour:removed"]);
+        row["priority"] = json!(1);
+        row["metadata"]["user_key"] = json!("keep me");
+    });
+    let mut revised = plan_v2();
+    revised[0]["labels"] = json!(["new", "keep"]);
+    revised[0]["priority"] = json!("P2");
+    revised[0]["metadata"] = json!({"plan_key": "changed"});
+    bd.cook(&revised);
+    let options = GraphRevisionOptions::new(
+        ExistingGraphTarget::PourRoot(BeadId::new(&root).unwrap()),
+        UncommittedPolicy::Allow,
+    );
+    w.request.operation = BeadOperation::PreviewRepour;
+    let preview = run_graph_revision_with_runner(&w.request, &options, &bd)
+        .unwrap()
+        .graph
+        .unwrap();
+    let receipt = w.repour(&bd, &root);
+    assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
+    assert_eq!(preview.changes, receipt.graph.unwrap().changes);
+    let applied = bd.row(&build);
+    assert_eq!(applied["labels"], json!(["keep", "new"]));
+    assert_eq!(applied["priority"], json!(2));
+    for field in [GraphField::Labels, GraphField::Priority] {
+        assert!(preview.changes.iter().any(|change| matches!(change,
+            GraphChange::FieldChange { bead, field: actual, after, .. }
+            if bead.as_str() == build && *actual == field && after == &applied[field.as_str()])));
+    }
+    assert!(preview.changes.iter().any(|change| matches!(change,
+        GraphChange::FieldChange { bead, field: GraphField::Metadata, after, .. }
+        if bead.as_str() == build && after["user_key"] == "keep me" && after["plan_key"] == "changed")));
+    let call = bd
+        .mutation_log()
+        .into_iter()
+        .find(|call| {
+            call.last() == Some(&build)
+                && call
+                    .iter()
+                    .any(|arg| arg == "--remove-label=repour:removed")
+        })
+        .expect("restoration update");
+    let flags_end = call.iter().position(|arg| arg == "--").unwrap();
+    assert_eq!(call[flags_end - 1], "--remove-label=repour:removed");
+}
+
+#[test]
 fn an_interruption_at_every_apply_boundary_completes_on_rerun() {
     // Reference: one uninterrupted repour of the same edit.
     let (mut reference, reference_bd, reference_root) = poured(&plan_v1());
