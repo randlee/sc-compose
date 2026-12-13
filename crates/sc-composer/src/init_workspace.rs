@@ -159,16 +159,20 @@ fn scan_templates_recursive(
         if path == root.join(".git") || path == root.join("target") {
             continue;
         }
-        if path.is_dir() {
+        let file_type = entry.file_type().map_err(|error| {
+            ConfigError::new(
+                DiagnosticCode::ErrConfigParse,
+                format!("failed to inspect directory entry: {}", path.display()),
+            )
+            .with_source(error)
+        })?;
+        if file_type.is_dir() {
             scan_templates_recursive(root, &path, templates)?;
-        } else if path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| {
-                Path::new(name)
-                    .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("j2"))
-            })
+        } else if file_type.is_file()
+            && path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| crate::template_ext::strip_all_template_suffixes(name) != name)
         {
             templates.push(path);
         }
@@ -184,6 +188,50 @@ mod tests {
 
     use crate::init_workspace;
     use crate::{ComposeError, DiagnosticCode};
+
+    #[test]
+    fn init_scans_and_validates_all_template_suffixes() {
+        for suffix in ["j2", "jinja", "jinja2", "JINJA2"] {
+            let root = tempfile::tempdir().unwrap();
+            let template = root.path().join(format!("invalid.{suffix}"));
+            fs::write(&template, "@<missing.md>").unwrap();
+            let result = init_workspace(root.path(), true).unwrap();
+            assert_eq!(
+                result.scanned_templates,
+                vec![fs::canonicalize(template).unwrap()]
+            );
+            assert!(!result.validation_passed, "suffix={suffix}");
+        }
+    }
+
+    #[test]
+    fn scan_does_not_follow_directory_symlinks_or_cycles() {
+        let root = tempfile::tempdir().unwrap();
+        let external = tempfile::tempdir().unwrap();
+        let template = root.path().join("regular.j2");
+        fs::write(&template, "hello").unwrap();
+        fs::write(external.path().join("external.j2"), "outside").unwrap();
+        for (target, link) in [
+            (root.path(), root.path().join("cycle")),
+            (external.path(), root.path().join("external")),
+        ] {
+            #[cfg(unix)]
+            let result = std::os::unix::fs::symlink(target, &link);
+            #[cfg(windows)]
+            let result = std::os::windows::fs::symlink_dir(target, &link);
+            if let Err(error) = result {
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::Unsupported
+                ) {
+                    eprintln!("symlink creation unavailable: {error}");
+                    return;
+                }
+                panic!("symlink creation failed: {error}");
+            }
+        }
+        assert_eq!(super::scan_templates(root.path()).unwrap(), vec![template]);
+    }
 
     #[test]
     fn dry_run_scans_templates_without_modifying_workspace() {
