@@ -890,6 +890,23 @@ def test_expanded_template_exposes_full_frontmatter_passes(tmp_path: Path) -> No
     assert "TEMPLATE_NAME" in sc_compose.BUILTIN_VARIABLE_NAMES
 
 
+def test_frontmatter_and_pass_config_map_getters_preserve_nested_values() -> None:
+    parsed = sc_compose.parse_template_document(
+        "---\ndefaults:\n  team: wyvern\n  count: 3\n"
+        "metadata:\n  nested:\n    labels: [fast, safe]\n    enabled: true\n---\nbody\n"
+    )
+    frontmatter = parsed.frontmatter
+    assert frontmatter is not None
+    defaults = {"team": "wyvern", "count": 3}
+    metadata = {"nested": {"labels": ["fast", "safe"], "enabled": True}}
+    config = sc_compose.PassConfig(1, defaults=defaults, metadata=metadata)
+    assert frontmatter.defaults == config.defaults == defaults
+    assert frontmatter.metadata == config.metadata == metadata
+    empty = sc_compose.PassConfig(1)
+    assert empty.defaults == {}
+    assert empty.metadata == {}
+
+
 def test_multi_pass_bindings_expose_d1_py_surface() -> None:
     parsed = sc_compose.parse_template_document(
         "---\n"

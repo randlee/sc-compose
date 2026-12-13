@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyString};
+use pyo3::types::PyString;
 use sc_composer::{
     ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, PassConfig, ResolverPolicy,
     VariableName,
@@ -361,28 +361,12 @@ impl PyPassConfig {
 
     #[getter]
     fn defaults(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let dict = PyDict::new(py);
-        for (key, value) in &self.inner.defaults {
-            dict.set_item(key.as_str(), json_to_py(py, value)?)?;
-        }
-        Ok(dict.into_any().unbind())
+        json_to_py(py, &self.inner.defaults)
     }
 
     #[getter]
     fn metadata(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let dict = PyDict::new(py);
-        for (key, value) in &self.inner.metadata {
-            dict.set_item(
-                key,
-                json_to_py(
-                    py,
-                    &value.to_json_value().map_err(|error| {
-                        config_error(error.to_string(), Some("ERR_CONFIG_PARSE"))
-                    })?,
-                )?,
-            )?;
-        }
-        Ok(dict.into_any().unbind())
+        json_to_py(py, &self.inner.metadata)
     }
 
     fn __repr__(&self) -> String {

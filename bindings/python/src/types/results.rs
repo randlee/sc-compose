@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyType};
+use pyo3::types::PyType;
 use sc_composer::{
     ComposeResult, Diagnostic, ExpandedTemplate, ExtractionDiagnostic, ExtractionPathSegment,
     ExtractionReport, ExtractionSource, Frontmatter, FrontmatterInitResult, InitResult,
@@ -13,7 +13,7 @@ use sc_composer::{
 
 use crate::convert::{json_to_py, path_strings, py_to_json_value, wrap_all};
 use crate::enums::enum_string;
-use crate::errors::{config_error, render_error_to_pyerr};
+use crate::errors::render_error_to_pyerr;
 use crate::types::PyVariableName;
 use crate::types::policy::python_bool_repr;
 
@@ -491,28 +491,12 @@ impl PyFrontmatter {
 
     #[getter]
     fn defaults(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let dict = PyDict::new(py);
-        for (key, value) in self.inner.defaults() {
-            dict.set_item(key.as_str(), json_to_py(py, value)?)?;
-        }
-        Ok(dict.into_any().unbind())
+        json_to_py(py, self.inner.defaults())
     }
 
     #[getter]
     fn metadata(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let dict = PyDict::new(py);
-        for (key, value) in self.inner.metadata() {
-            dict.set_item(
-                key,
-                json_to_py(
-                    py,
-                    &value.to_json_value().map_err(|error| {
-                        config_error(error.to_string(), Some("ERR_CONFIG_PARSE"))
-                    })?,
-                )?,
-            )?;
-        }
-        Ok(dict.into_any().unbind())
+        json_to_py(py, self.inner.metadata())
     }
 
     #[getter]
