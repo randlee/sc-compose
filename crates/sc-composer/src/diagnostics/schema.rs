@@ -30,9 +30,8 @@ macro_rules! diagnostic_codes {
     ($( $(#[$attribute:meta])* $variant:ident => $spelling:literal, )*) => {
         /// Canonical stable diagnostic code.
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-        #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
         pub enum DiagnosticCode {
-            $( $(#[$attribute])* $variant, )*
+            $( $(#[$attribute])* #[serde(rename = $spelling)] $variant, )*
         }
 
         impl DiagnosticCode {
@@ -528,5 +527,29 @@ mod tests {
                 format!("\"{spelling}\"")
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod explicit_spelling_tests {
+    use serde::{Deserialize, Serialize};
+
+    diagnostic_codes! {
+        /// A wire name independent of the Rust identifier.
+        IdentifierDiffers => "CUSTOM_SPELLING",
+    }
+
+    #[test]
+    fn diagnostic_code_serde_uses_declared_table_spelling() {
+        let code = DiagnosticCode::ALL[0];
+        assert_eq!(code.as_str(), "CUSTOM_SPELLING");
+        assert_eq!(
+            serde_json::to_string(&code).unwrap(),
+            r#""CUSTOM_SPELLING""#
+        );
+        assert_eq!(
+            serde_json::from_str::<DiagnosticCode>(r#""CUSTOM_SPELLING""#).unwrap(),
+            code
+        );
     }
 }
