@@ -105,7 +105,7 @@ ADR D3 gives no base for environment variables, and a relative path there is unu
 
 **CLI (Y4)**
 
-- `main.rs` loads `Settings` once, after argument parsing (start = `--root`, or `current_dir` for `bead`), and before `build_logger`. The logger uses `settings.log_root`. Each warning is then logged at `warn` level to stderr or the log, never to stdout or the JSON payload, so output is unchanged (D4).
+- `main.rs` loads `Settings` once, after argument parsing (start = `--root`; for `bead`, the request's `working_directory`, as the beads wheel does in Y6), and before `build_logger`. The logger uses `settings.log_root`. Each warning is then logged at `warn` level to stderr or the log, never to stdout or the JSON payload, so output is unchanged (D4).
 - One helper, `fn confined_policy(policy: ComposePolicy, roots: &EffectiveRoots) -> ComposePolicy`, appends `roots.paths()`. It is used at every construction site found:
   - `render_request/vars.rs:14 compose_policy`, which covers render, validate and verify;
   - the named-request paths for examples and templates;
