@@ -1,0 +1,375 @@
+{
+  "reviewer": "hexide-bd-reviewer comp-sj2z",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-compose"
+  ],
+  "frozen_head": "665f0baa38b81f34aa926e38cda52c3cc424c18b",
+  "crates": [
+    {
+      "crate": "sc-compose",
+      "lines": 11614,
+      "limit": 11977
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-sj2z:F1",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/bead.rs:357",
+      "summary": "The CLI holds the direct-pour use case: private staging directory and Windows path spellings (180-298), formula discovery through `bd where` and `bd formula list`, source snapshotting, parent and operation rules, and BeadComposeRequest construction (300-634). A Rust or Python embedder of sc-composer-beads cannot get the same behavior. The need is real (docs/requirements.md:1762), the layer is wron",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-sj2z:F2",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/bead.rs:584",
+      "summary": "Formula search reads GT_ROOT, the home directory (608) and the current directory (366) deep in the logic and builds StdProcessRunner inline (347, 575, 587), so the lookup order cannot be tested with controlled inputs and configuration has a second source beside sc-compose-config.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-9xqn",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/bead.rs:551",
+      "summary": "A missing bd, a spawn failure, a non-zero exit or unparsable JSON from `bd where` and `bd formula list` (also 552-555, 623-627) all become None. The user sees 'formula not found', or a registry path is silently not used, and the typed cause is lost.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-2cyq",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/bead.rs:608",
+      "summary": "platform_home_directory only forwards to std::env::home_dir. `bd where` is also run twice on one `--render-by bd` path (resolve at 575, render target at 347).",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-i1ws",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/bead.rs:389",
+      "summary": "The set of formula suffixes is written again at 491-496 (direct_formula_name), 589 and in sc-composer-beads/src/execute.rs:701.",
+      "net_line_delta": -6
+    },
+    {
+      "id": "comp-ysdg",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/bead.rs:782",
+      "summary": "Library enums are mapped to strings by hand in the CLI (781-784, node actions near 830, stage outcomes 790-794), with `_ => \"unknown\"` arms that hide a new variant. The library already states these names for serialization and already has as_str on the outcome.",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-sj2z:F7",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/sc_lint.rs:546",
+      "summary": "The lint report is a one-line HTML document inside a format string (516-540) with a hand-written escaper, beside an embedded report template set and a template engine the crate already links. Line 532 slices `raw_artifact` by the length of a repeated path literal, so the link is wrong, or the slice panics, if the artifact path and that literal stop agreeing.",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-sj2z:F8",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/sc_lint.rs:402",
+      "summary": "Outcome classification matches message text and module names from one sc-lint release (397-451). Another release changes the text and the class silently changes. docs/requirements.md:1992 names sc-lint 0.8.6, but no record states that these message guards are still needed.",
+      "net_line_delta": -25
+    },
+    {
+      "id": "comp-sj2z:F9",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/sc_lint.rs:258",
+      "summary": "The sc-lint child is awaited with no deadline or cancellation and its output is captured without a cap. A hung sc-lint hangs `sc-compose lint` for ever. sc-composer-beads/src/runner.rs already has a contained, output-capped runner (it has no deadline either).",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-sj2z:F10",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/sc_lint.rs:271",
+      "summary": "Command::new(\"sc-lint\") already searches PATH and returns NotFound. The hand search is only needed if a Windows .cmd or .bat shim is a supported install, which no record states.",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-zr9e",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/sc_lint.rs:236",
+      "summary": "A serialization failure becomes an empty object written as evidence. The same guard is at sc_lint.rs:543 and template_lint.rs:205, for serde_json::Value inputs that cannot fail in normal use.",
+      "net_line_delta": -4
+    },
+    {
+      "id": "comp-160y",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/observability/json.rs:34",
+      "summary": "LoggingHealthReport derives Serialize. The hand copy of its fields (12-55) covers a failure that cannot occur, duplicates the type's schema and hides the error inside a success payload. Only a unit test reaches that branch.",
+      "net_line_delta": -28
+    },
+    {
+      "id": "comp-sj2z:F13",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/template_init.rs:164",
+      "summary": "The template rewrite (replacement planning, span selection, application, stacked frontmatter; 164-417) is composition logic in the CLI. Its sibling frontmatter_init lives in sc-composer and returns the same FrontmatterInitResult.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-z6s7",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/template_init.rs:382",
+      "summary": "The single-pass frontmatter writer (382-392) is a second copy of sc-composer's build_frontmatter (crates/sc-composer/src/frontmatter_init.rs:67-75).",
+      "net_line_delta": -12
+    },
+    {
+      "id": "comp-xr49",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/template_init.rs:198",
+      "summary": "The 'at least one --pass N group' refusal is already made at 82-91 before the only call. The dry-run JSON payload at 113-125 is also identical to 53-65 except for the action name.",
+      "net_line_delta": -20
+    },
+    {
+      "id": "comp-sj2z:F16",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/template_lint.rs:46",
+      "summary": "The template scanner (unescaped interpolation, redundant tojson chains, scalar detection, line/column; 46-118 and 384-452) is analysis of the template language, which sc-composer owns (template_scanner, renderer). Bindings cannot lint with it.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-380h",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/template_lint.rs:378",
+      "summary": "An environment variable is read inside the logic, twice per run (196 and 340), so the scan and the reported scope are resolved separately and cannot be injected.",
+      "net_line_delta": -4
+    },
+    {
+      "id": "comp-ulun",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/template_lint.rs:289",
+      "summary": "The diagnostic-to-finding JSON object is built twice (260-281 and 282-305).",
+      "net_line_delta": -16
+    },
+    {
+      "id": "comp-pxa7",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/compose.rs:283",
+      "summary": "RenderCheckState repeats four variants of sc_composer::RenderCheckReport, and build_render_check_report (290-314) only translates one into the other.",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-sj2z:F20",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/compose.rs:406",
+      "summary": "The serde tag names of RenderCheckReport are written a second time by hand and can drift from the wire form.",
+      "net_line_delta": 1
+    },
+    {
+      "id": "comp-uzgh",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/compose.rs:77",
+      "summary": "Lines 77 and 81 build and confine the same request in two branches.",
+      "net_line_delta": -3
+    },
+    {
+      "id": "comp-11bg",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/compose_render.rs:44",
+      "summary": "The CLI recognizes a pass-input render error by a phrase that sc-composer/src/error/render.rs:179 formats, then patches the path. Rewording the library message silently removes the path, and other adapters never get it.",
+      "net_line_delta": -5
+    },
+    {
+      "id": "comp-wvuy",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/verify.rs:29",
+      "summary": "Both branches build a request, confine its policy, apply builtin overrides and call verify_with_observer (18-40).",
+      "net_line_delta": -9
+    },
+    {
+      "id": "comp-sj2z:F24",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/verify.rs:73",
+      "summary": "The drift exit status is a bare literal while exit_codes.rs is the table of exit statuses.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-sj2z:F25",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/workspace.rs:75",
+      "summary": "The CLI re-derives what sc_composer::init_workspace decides (the .prompts directory and the exact `.prompts/` gitignore line, 20 and 75-101; library init_workspace.rs:23-31). The two can disagree about what would change.",
+      "net_line_delta": -18
+    },
+    {
+      "id": "comp-sj2z:F26",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/extract.rs:243",
+      "summary": "OccurrenceView, PathSegmentView, SourceView and their From impls (233-361) redeclare sc-composer extraction types, which already derive Serialize, only to add a `kind` tag. Every new format or variant is edited twice. Whether the library's untagged serialized form is relied on by another consumer is unknown.",
+      "net_line_delta": -103
+    },
+    {
+      "id": "comp-sj2z:F27",
+      "severity": "important",
+      "location": "crates/sc-compose/src/command_error.rs:186",
+      "summary": "Projecting ComposeError into diagnostics (186-212) and RecoveryHint into text (161-184) are properties of sc-composer's own error types, written in one adapter.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-t1rh",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/render_request/vars.rs:22",
+      "summary": "The same UnknownVarMode to UnknownVariablePolicy match is written twice (17-21 and 22-26).",
+      "net_line_delta": -6
+    },
+    {
+      "id": "comp-wm76",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/render_request/request.rs:38",
+      "summary": "build_request (15-36) and build_multi_pass_request (38-67) differ only in pass configs and their merged defaults.",
+      "net_line_delta": -16
+    },
+    {
+      "id": "comp-wclq",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/render_request/vars.rs:110",
+      "summary": "Reading stdin with the same error mapping is also read_stdin_to_string in render_request/blocks.rs:80-88.",
+      "net_line_delta": -6
+    },
+    {
+      "id": "comp-c8c4",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/var_file_json.rs:159",
+      "summary": "DuplicateAwareValueVisitor already implements DeserializeSeed, so DuplicateAwareValueSeed and deserialize_json_value (158-177) are a second implementation of the same seed.",
+      "net_line_delta": -17
+    },
+    {
+      "id": "comp-t9iw",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/var_file.rs:58",
+      "summary": "The JSON file is parsed a second time only to recover the error dropped at line 38, then classified by message text.",
+      "net_line_delta": -3
+    },
+    {
+      "id": "comp-l8st",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/var_file_yaml.rs:1",
+      "summary": "A hand-written YAML line scanner looks for merge keys that serde_yaml exposes as `<<` mapping keys in the parsed Value. The scanner can disagree with the parser. A walk of the Value loses line/column and cannot tell a quoted \"<<\" from a merge key; whether either matters is an owner decision.",
+      "net_line_delta": -70
+    },
+    {
+      "id": "comp-sj2z:F34",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/template_store.rs:64",
+      "summary": "thiserror is linked and used in reporting/spec.rs, yet Display and Error are written by hand for AddError, GetTemplateError (64-102), CatalogError (reporting/catalog.rs:143), ReportIndexError (index.rs:136), OutputError (output.rs:118), RenderManyError (render_many.rs:296), SourceEntryError (source_entry.rs:69), TemplateError (templates.rs:311) and PublishManifestError (publish_manifest/error.rs:5",
+      "net_line_delta": -200
+    },
+    {
+      "id": "comp-8uz2",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/template_store.rs:160",
+      "summary": "A StoreKind flag plus runtime asserts (160, 189, 205) lets the wrong method be called on a store and panic.",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-sj2z:F36",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/catalog.rs:107",
+      "summary": "The TOML catalog is decoded field by field through toml::Value with string_field and bool_field helpers, although serde and toml are linked.",
+      "net_line_delta": -70
+    },
+    {
+      "id": "comp-dknr",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/catalog.rs:64",
+      "summary": "ReportCatalog::load calls load_report_catalog, which calls load_report_catalog_from_path with the one constant path, which calls resolve_catalog_path. No caller passes another path (grep over crates/sc-compose/src).",
+      "net_line_delta": -14
+    },
+    {
+      "id": "comp-sj2z:F38",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/templates.rs:171",
+      "summary": "Report kinds are listed here as template families and again as ALLOWED_REPORT_KINDS in reporting/catalog.rs:12, and the lists differ. reports.toml is also parsed separately by both files. Whether the two sets are meant to differ is not recorded.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-a0bs",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/templates.rs:265",
+      "summary": "ReportTemplateContext derives Serialize, and this function rebuilds the same object field by field.",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-2mms",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/templates.rs:230",
+      "summary": "It validates with is_normalized_relative_path and returns an unchanged copy; reporting/catalog.rs has its own function of the same name over the same predicate.",
+      "net_line_delta": -6
+    },
+    {
+      "id": "comp-ksel",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/source_entry.rs:122",
+      "summary": "after_prefix (123) is exactly `trimmed`.",
+      "net_line_delta": -2
+    },
+    {
+      "id": "comp-b0g6",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/render_many.rs:285",
+      "summary": "resolve_shared_family and repo resolution always set template_name, so the fallback and the parameter that feeds it are never used.",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-sj2z:F43",
+      "severity": "important",
+      "location": "crates/sc-compose/src/reporting/scaffold.rs:29",
+      "summary": "Starter TOML, template and vars files are string literals in code, and repeat the smoke paths also held as constants above.",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-25v3",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/cli/capability.rs:8",
+      "summary": "`--json` is declared separately on about two dozen argument structs (15 in cli/schema.rs, 9 in commands/reports/mod.rs), and this file (68 lines) exists only to read it back.",
+      "net_line_delta": -85
+    },
+    {
+      "id": "comp-9uqx",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/config.rs:28",
+      "summary": "A match over every command (and every reports subcommand) exists only to fetch the same `root` argument, which each struct redeclares.",
+      "net_line_delta": -25
+    },
+    {
+      "id": "comp-tutu",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/config.rs:22",
+      "summary": "Environment::from_process has already read the current directory; environment_with reads it again. The closure seam is used only by observability/tests.rs:85 to test the error message.",
+      "net_line_delta": -12
+    },
+    {
+      "id": "comp-ut8p",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/observer_impl.rs:43",
+      "summary": "A macro, LazyLock statics and an initializer cache constant labels that are cheap to build, and add panics at start-up.",
+      "net_line_delta": -20
+    },
+    {
+      "id": "comp-kkkk",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/observer_impl.rs:492",
+      "summary": "The validated service name is wrapped twice with different failure behavior: this one panics, observability/logger.rs:39-43 returns a CommandError.",
+      "net_line_delta": -6
+    },
+    {
+      "id": "comp-sj2z:F49",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/main.rs:30",
+      "summary": "A global allocator and its C dependency were added by commit 8131b3f9 (perf). No requirement, ADR or benchmark record was found in docs.",
+      "net_line_delta": -3
+    },
+    {
+      "id": "comp-sj2z:F50",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/cli/schema.rs:63",
+      "summary": "The hidden report-catalog command is used only by tests/cli/reports.rs; the Justfile uses report-render-many but not this command, and no requirement was found. Projects outside this repository could call it.",
+      "net_line_delta": -15
+    },
+    {
+      "id": "comp-sj2z:F51",
+      "severity": "minor",
+      "location": "sc-lint.toml:4",
+      "summary": "crates/sc-compose has 10703 production lines and no per-crate budget, so growth in the CLI is not gated. commands/bead.rs alone has about 800.",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -1040
+}

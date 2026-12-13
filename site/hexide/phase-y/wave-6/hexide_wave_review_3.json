@@ -1,0 +1,235 @@
+{
+  "reviewer": "hexide-bd-reviewer comp-gk6b",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-composer-beads"
+  ],
+  "frozen_head": "665f0baa38b81f34aa926e38cda52c3cc424c18b",
+  "crates": [
+    {
+      "crate": "sc-composer-beads",
+      "lines": 6399,
+      "limit": 6688
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-c63o",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph/apply.rs:55",
+      "summary": "The plan knows which change each bd write performs, drops that link, then rebuilds it after each write by matching flag strings (apply.rs:31, :55, :90, :205), filtering pending (:138), and counting writes in a second formula (:121). That is one fact kept in two forms, carried through seven-parameter helpers.",
+      "net_line_delta": -80
+    },
+    {
+      "id": "comp-1ejg",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/execute.rs:124",
+      "summary": "The shape validator is chosen by hand three times (execute.rs:114, :129, :206/:220) and passed down as a function pointer, though request.operation and render_by already decide it. merge_bead_variables clears bead_variables, so after the merge the plain and _advanced validators answer the same. The two execute_graph calls at :201 and :215 differ only in that pointer.",
+      "net_line_delta": -55
+    },
+    {
+      "id": "comp-a8pb",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph/plan.rs:582",
+      "summary": "plan_parent_edges repeats the plan_edges body (push endpoints, check_edge, note_edge, push BeadGraphEdge) and passes a throwaway declared set (:607) to fit it.",
+      "net_line_delta": -28
+    },
+    {
+      "id": "comp-jl6s",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph/repour.rs:388",
+      "summary": "node_updates (:284) and field_changes (:351) build the same (id, fields) target list and diff every row twice. append_field_changes then recomputes the label and field \"after\" values, and append_restored_label patches the report to match the command.",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-gyo1",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph/plan.rs:312",
+      "summary": "Ownership identity (mode, formula, parent, ref, step) is compared here field by field and again in repour::attach_identity (repour.rs:158). Provenance is also decoded through three structs: BeadGraphProvenance, ProvenanceV2 and Owner.",
+      "net_line_delta": -18
+    },
+    {
+      "id": "comp-gk6b:F6",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/runner.rs:287",
+      "summary": "This check can never fire: lines 268-279 already returned for both conditions. Around it, CaptureTracker, CaptureEvent::Completed and join_capture_readers rebuild what two JoinHandles returning io::Result<CapturedStream> give; only the early over-limit kill needs a channel.",
+      "net_line_delta": -55
+    },
+    {
+      "id": "comp-ko2m",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/render.rs:210",
+      "summary": "render.rs:199-221 and snapshot.rs:19-55 each build unique sibling temp files (pid, timestamp, sequence, create_new, write_all, sync_all). Each render writes three files: reserve an empty snapshot, atomic_write over it, read it back and atomic_write the destination. The missing-parent guards report TemplatePathInvalid for an output path the caller already validated.",
+      "net_line_delta": -40
+    },
+    {
+      "id": "comp-x3k8",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/request.rs:181",
+      "summary": "One request is parsed up to six times (duplicate_top_level_key, RequestPreflight, request_shape Value, two typed attempts, deserialize_request). request_shape rewrites identifiers to placeholders and deserializes a second copy, mainly to learn operation and authorization and to order errors. contract.rs:218-287 adds one-line forwarders over this module.",
+      "net_line_delta": -70
+    },
+    {
+      "id": "comp-hnn9",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/request.rs:348",
+      "summary": "validate_endpoint_prefixes re-implements BeadEndpoint::try_from (contract.rs:638-649): the same prefixes, constructors and error.",
+      "net_line_delta": -9
+    },
+    {
+      "id": "comp-hmew",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/request.rs:131",
+      "summary": "Operation classes are spelled out in many places. Attach family: request.rs:131, :216, :325, contract.rs:514, although graph::is_attach exists. Needs authorization: execute.rs:79, :548, request.rs:147. Preview: graph.rs:356. Adding an operation means finding every copy.",
+      "net_line_delta": -10
+    },
+    {
+      "id": "comp-yp51",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/execute.rs:815",
+      "summary": "receipt() repeats the loop in paths::present_snapshot_paths (paths.rs:18-26). The private-to-public rewrite of a ProcessOutput is also hand-written at graph.rs:200-202, graph.rs:566-568 and apply.rs:272-274, with separate \"present\" closures.",
+      "net_line_delta": -28
+    },
+    {
+      "id": "comp-2uev",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph.rs:601",
+      "summary": "A fake CommandSpec and ProcessOutput are built to make a no-process receipt, then argv is cleared. BeadStageReceipt::no_process (contract.rs:375) already does this, and execute::render_receipt is a third constructor of the same shape.",
+      "net_line_delta": -18
+    },
+    {
+      "id": "comp-p8w2",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/pour.rs:191",
+      "summary": "ADR-0023 requires GraphRelationInvalid (registry_pour) here. The code builds a receipt from the code string and free text, so the typed reason is lost, the diagnostics callback never fires, and GraphRelationInvalidReason::RegistryPour is never constructed.",
+      "net_line_delta": -6
+    },
+    {
+      "id": "comp-1alt",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/graph.rs:97",
+      "summary": "Whether GraphDirty, GraphPlanChanged or GraphApplyPartial come back as Err or as a refused receipt depends on whether policy is Some, that is on which entry point was used. The same repour through execute_bead_request returns a receipt. The mode travels as an unnamed (stages, policy, compare_only) tuple.",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-u8qp",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/execute.rs:98",
+      "summary": "A graph-revision operation error reuses the CLI direct-pour variant, so a library caller gets BEADS_DIRECT_REQUEST_INVALID and \"invalid direct-pour request\" for something unrelated to direct pour.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-1o7u",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/expressions.rs:107",
+      "summary": "A second Jinja lexer for raw blocks lives outside the renderer crate, and it disagrees with sc_composer discovery::find_endraw (scanner.rs:202). That one accepts `{%-- endraw %}` and `{% endraw\\u{a0}%}`; this one rejects both, as its own tests state. Both run on the same template.",
+      "net_line_delta": -16
+    },
+    {
+      "id": "comp-yseq",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/render.rs:62",
+      "summary": "The non-advanced path rebuilds the render context (root frontmatter defaults, then caller values) that sc_composer::validate_expanded_with_context returns. Two precedence rules for one fact.",
+      "net_line_delta": -16
+    },
+    {
+      "id": "comp-ipmc",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/error_json.rs:136",
+      "summary": "This arm returns an empty recovery string only so error_envelope can override it at :55. refused() and graph_id_invalid() also copy ErrorEnvelope into BeadDiagnostic field by field, twice, and GraphIdField::rule() and graph_id_rule() are two names for one table.",
+      "net_line_delta": -16
+    },
+    {
+      "id": "comp-pkd3",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/contract.rs:760",
+      "summary": "encode_endpoint, write_endpoint, encoded(), Display and From<..> for String are four layers for joining a prefix and an id across BeadEndpoint and GraphEndpoint.",
+      "net_line_delta": -16
+    },
+    {
+      "id": "comp-ek7z",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/execute.rs:701",
+      "summary": "The formula file format is decided from suffixes separately in execute.rs, snapshot.rs:30-39, render.rs:302-317 and twice in the CLI (bead.rs direct_formula_name and the extension choice in direct_pour_request).",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-ea5b",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/execute.rs:657",
+      "summary": "normalize_output has one caller, which always passes an absolute path (canonical working_directory joined, or already absolute). The parent is never empty.",
+      "net_line_delta": -6
+    },
+    {
+      "id": "comp-gk6b:F22",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/runner.rs:131",
+      "summary": "bd runs with no deadline: this recv and the child.wait at :162 block for as long as bd does (for example a hung Dolt server). ADR-0021:225 gives the deadline to the caller, but execute_bead_request offers no timeout or cancel handle and the CLI applies none, so no caller can act without replacing ProcessRunner and losing containment.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-gk6b:F23",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/render.rs:274",
+      "summary": "A bounded sleep-and-retry loop (50 x 10 ms, Windows only). The comment describes a short delete-pending window but does not say the OS offers no wake, which the rule asks the code to state.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-ys9c",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/runner.rs:476",
+      "summary": "The test proves \"join does not return early\" by waiting wall-clock time, and fails under load if the 1 s recv at :485 expires.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-gk6b:F25",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/execute.rs:145",
+      "summary": "Seven public execute_* functions vary only in options, runner and diagnostics, and three parse_request* functions likewise. execute_bead_request_with_runner, parse_request and parse_request_with_outcome have only test callers in this repo. It is a published framework API, so unused here is not dead.",
+      "net_line_delta": -35
+    },
+    {
+      "id": "comp-vvvd",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/pour.rs:121",
+      "summary": "The failed and succeeded branches build the same receipt and set the same pour_mode; only the outcome differs.",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-gk6b:F27",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/error/presentation.rs:91",
+      "summary": "Terminal escaping and shell quoting are general text utilities, yet the CLI imports them from the Beads library for paths unrelated to beads (compose_output.rs:249, command_error.rs:166).",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-gk6b:F28",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/bead.rs:357",
+      "summary": "The CLI holds direct-pour logic: formula search path, bd formula list decoding, include snapshotting, staging and request construction. The library only holds its DirectStaging/DirectSource/DirectSnapshot error variants, and the Python binding cannot do a direct pour. A surface that holds logic is a flagged departure, and I found no record that places this one in the CLI.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-yhtp",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/bead.rs:255",
+      "summary": "A second implementation of the Windows verbatim-prefix rule in sc_composer_beads paths::public_path_display (paths.rs:30-59). The two already differ on other prefix kinds.",
+      "net_line_delta": -15
+    },
+    {
+      "id": "comp-vc4g",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/bead.rs:555",
+      "summary": "active_formulas_with_runner repeats the `bd where --json` call and path decoding of pour::parse_active_beads_dir (pour.rs:31-35, :154-157) in the surface.",
+      "net_line_delta": -10
+    },
+    {
+      "id": "comp-gk6b:F31",
+      "severity": "important",
+      "location": "sc-lint.toml:4",
+      "summary": "sc-lint.toml has one repository-wide number and no per-crate table. sc-composer-beads counts 6399 production lines and line-counts still passes, so nothing gates its growth.",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -601
+}
