@@ -724,4 +724,14 @@ mod tests {
             assert!(default.contains(&expected.to_owned()), "{default:?}");
         }
     }
+
+    #[test]
+    fn strict_discovery_uses_renderer_raw_tag_markers() {
+        for text in [
+            "{% raw %}{%-- endraw %}{{ visible }}{% endraw %}",
+            "{% raw %}{% endraw\u{a0}%}{{ visible }}{% endraw %}",
+        ] {
+            assert_eq!(names(&discover_tokens_for(text, 2, true)), ["visible"]);
+        }
+    }
 }

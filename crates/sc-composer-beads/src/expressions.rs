@@ -67,7 +67,7 @@ fn copy_statement(output: &mut String, rest: &str) -> usize {
     let Some(raw) = skip_basic_tag(&rest[marker..], "raw", false) else {
         return copy_through(output, rest, 2, "%}");
     };
-    let end = find_endraw(rest, marker + raw).unwrap_or(rest.len());
+    let end = sc_composer::raw_tag_end(rest, marker + raw).unwrap_or(rest.len());
     output.push_str(&rest[..end]);
     end
 }
@@ -100,20 +100,6 @@ fn skip_basic_tag(body: &str, name: &str, skip_ws_control: bool) -> Option<usize
     rest = rest.strip_prefix(['-', '+']).unwrap_or(rest);
     rest = rest.strip_prefix("%}")?;
     Some(body.len() - rest.len())
-}
-
-/// Return the end offset of the `{% endraw %}` tag that closes a raw block
-/// whose body starts at `from`.
-fn find_endraw(text: &str, from: usize) -> Option<usize> {
-    let mut search = from;
-    while let Some(offset) = text[search..].find("{%") {
-        let body_start = search + offset + 2;
-        if let Some(len) = skip_basic_tag(&text[body_start..], "endraw", true) {
-            return Some(body_start + len);
-        }
-        search = body_start;
-    }
-    None
 }
 
 /// Find `close` after `from` as the renderer's lexer does: outside single- and
@@ -177,11 +163,11 @@ mod tests {
             ("{{# c #}{{ x }}}", "{{# c #}{{{ x }}}}"),
             (
                 "{% raw %}{%-- endraw %}{{ x }}{% endraw %}",
-                "{% raw %}{%-- endraw %}{{ x }}{% endraw %}",
+                "{% raw %}{%-- endraw %}{{{ x }}}{% endraw %}",
             ),
             (
                 "{% raw %}{% endraw\u{a0}%}{{ x }}{% endraw %}",
-                "{% raw %}{% endraw\u{a0}%}{{ x }}{% endraw %}",
+                "{% raw %}{% endraw\u{a0}%}{{{ x }}}{% endraw %}",
             ),
             ("{% rawx %}{{ x }}", "{% rawx %}{{{ x }}}"),
             ("ü{{ x }}é", "ü{{{ x }}}é"),

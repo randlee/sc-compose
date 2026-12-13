@@ -137,13 +137,30 @@ pub use validation::BUILTIN_VARIABLE_NAMES;
 #[doc(inline)]
 pub use verify::{verify, verify_with_observer};
 
+/// Return the byte offset just past the `{% endraw %}` tag closing a raw body.
+///
+/// `from` is the byte offset where the raw body begins. The same whitespace
+/// and whitespace-control markers as the renderer are accepted.
+#[must_use]
+pub fn raw_tag_end(source: &str, from: usize) -> Option<usize> {
+    jinja_lexer::raw_end(source, from)
+}
+
 #[cfg(test)]
 mod tests {
     use std::error::Error as _;
 
     use serde_json::json;
 
-    use super::{RenderError, parse_template_document, render_template};
+    use super::{RenderError, parse_template_document, raw_tag_end, render_template};
+
+    #[test]
+    fn raw_tag_end_matches_renderer_markers_and_unicode_whitespace() {
+        for source in ["{%-- endraw %}", "{% endraw\u{a0}%}"] {
+            assert_eq!(raw_tag_end(source, 0), Some(source.len()), "{source:?}");
+        }
+        assert_eq!(raw_tag_end("{% endraw %}", 1), None);
+    }
 
     #[test]
     fn renders_inline_template() {

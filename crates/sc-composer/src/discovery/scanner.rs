@@ -72,7 +72,7 @@ pub(super) fn walk_template<F>(
         cursor = &after_start[end + end_delimiter.len()..];
         // A raw block renders its body literally, so it holds no references.
         if skip_nonrendering && matches!(delimiter, Delimiter::Statement) && expression == "raw" {
-            let Some(body_end) = find_endraw(cursor) else {
+            let Some(body_end) = crate::raw_tag_end(cursor, 0) else {
                 break;
             };
             cursor = &cursor[body_end..];
@@ -195,20 +195,4 @@ fn starts_quoted_dictionary_key(text: &str) -> bool {
         }
     }
     false
-}
-
-/// Return the offset just past the `{% endraw %}` tag (with optional
-/// whitespace-control markers) that closes a raw block.
-pub(crate) fn find_endraw(text: &str) -> Option<usize> {
-    let mut search = 0;
-    while let Some(open) = text[search..].find("{%") {
-        let tag_start = search + open + 2;
-        let close = tag_start + text[tag_start..].find("%}")?;
-        let content = text[tag_start..close].trim_matches(['-', '+']).trim();
-        if content == "endraw" {
-            return Some(close + 2);
-        }
-        search = tag_start;
-    }
-    None
 }
