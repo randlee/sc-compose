@@ -7,11 +7,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use sc_composer_beads::error::{escape_human_text, shell_quote};
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadComposeRequest, BeadDiagnostic,
-    BeadEdgeAction, BeadErrorClass, BeadExecutionOptions, BeadId, BeadNodeAction, BeadOperation,
-    BeadOutcome, BeadPourMode, BeadRenderBy, BeadStageOutcome, CommandSpec, FormulaName,
-    PourAuthorization, ProcessRunner, RefusedBeadComposeReceipt, RequestParseOutcome,
-    StdProcessRunner, execute_bead_request_with_options_and_diagnostics,
-    execute_graph_revision_with_options, parse_request_for_operation, revision_options_for_request,
+    BeadEdgeAction, BeadErrorClass, BeadExecutionOptions, BeadId, BeadOperation, BeadOutcome,
+    BeadRenderBy, BeadStageOutcome, CommandSpec, FormulaName, PourAuthorization, ProcessRunner,
+    RefusedBeadComposeReceipt, RequestParseOutcome, StdProcessRunner,
+    execute_bead_request_with_options_and_diagnostics, execute_graph_revision_with_options,
+    parse_request_for_operation, revision_options_for_request,
 };
 
 use crate::CommandError;
@@ -871,19 +871,14 @@ fn print_human_receipt(
         human_path(&receipt.rendered_formula, RENDERED_FORMULA_FIELD, ephemeral)
     );
     if let Some(mode) = receipt.pour_mode {
-        let mode = match mode {
-            BeadPourMode::Registry => "registry",
-            BeadPourMode::Graph => "graph",
-            _ => "unknown",
-        };
-        println!("pour_mode: {mode}");
+        println!("pour_mode: {}", mode.as_str());
     }
     println!("outcome: {}", receipt.outcome.as_str());
     for stage in &receipt.stages {
-        let state = match &stage.outcome {
-            BeadStageOutcome::Succeeded => "succeeded".to_owned(),
-            BeadStageOutcome::Skipped => "skipped".to_owned(),
-            BeadStageOutcome::Failed { code } => format!("failed ({code})"),
+        let state = if let BeadStageOutcome::Failed { code } = &stage.outcome {
+            format!("{} ({code})", stage.outcome.as_str())
+        } else {
+            stage.outcome.as_str().to_owned()
         };
         if !matches!(stage.outcome, BeadStageOutcome::Failed { .. })
             || stage.stderr_excerpt.is_empty()
@@ -913,15 +908,11 @@ fn print_human_receipt(
 
 fn print_human_graph(graph: &sc_composer_beads::BeadGraph, ephemeral: &[&str]) {
     for node in &graph.nodes {
-        let action = match node.action {
-            BeadNodeAction::Create => "create",
-            BeadNodeAction::Created => "created",
-            BeadNodeAction::Existing => "existing",
-            BeadNodeAction::Update => "update",
-            BeadNodeAction::Updated => "updated",
-            BeadNodeAction::Retained => "retained",
-            _ => "unknown",
-        };
+        let action = serde_json::to_value(node.action)
+            .expect("unit node action serializes as a JSON string");
+        let action = action
+            .as_str()
+            .expect("unit node action serializes as a JSON string");
         let step = node
             .step
             .as_ref()
@@ -1524,5 +1515,27 @@ mod tests {
         ] {
             assert!(first_line.contains(escaped), "{first_line:?}");
         }
+    }
+    #[test]
+    fn bead_human_action_wire_names_match_existing_output() {
+        use sc_composer_beads::{BeadNodeAction, BeadPourMode, BeadStageOutcome};
+        for (action, expected) in [
+            (BeadNodeAction::Create, "create"),
+            (BeadNodeAction::Created, "created"),
+            (BeadNodeAction::Existing, "existing"),
+            (BeadNodeAction::Update, "update"),
+            (BeadNodeAction::Updated, "updated"),
+            (BeadNodeAction::Retained, "retained"),
+        ] {
+            assert_eq!(serde_json::to_value(action).unwrap(), expected);
+        }
+        assert_eq!(BeadPourMode::Registry.as_str(), "registry");
+        assert_eq!(BeadPourMode::Graph.as_str(), "graph");
+        assert_eq!(BeadStageOutcome::Succeeded.as_str(), "succeeded");
+        assert_eq!(BeadStageOutcome::Skipped.as_str(), "skipped");
+        assert_eq!(
+            BeadStageOutcome::Failed { code: "X".into() }.as_str(),
+            "failed"
+        );
     }
 }
