@@ -8,8 +8,7 @@ use sc_composer::{
 use crate::CommandError;
 use crate::cli::{PassGroups, RenderArgs, ValidateArgs};
 use crate::render_request::{
-    build_multi_pass_request, build_request, read_block_pair,
-    read_block_pair_with_extra_stdin_reads,
+    build_request, read_block_pair, read_block_pair_with_extra_stdin_reads,
 };
 
 pub(super) fn build_render_request(args: &RenderArgs) -> Result<ComposeRequest, CommandError> {
@@ -17,6 +16,7 @@ pub(super) fn build_render_request(args: &RenderArgs) -> Result<ComposeRequest, 
         &args.common,
         read_block_pair(&args.common.input, &args.render)?,
         BTreeMap::default(),
+        None,
     )
 }
 
@@ -24,7 +24,7 @@ pub(super) fn build_multi_pass_render_request(
     args: &RenderArgs,
     pass_inputs: &[crate::cli::PassInputArgs],
 ) -> Result<ComposeRequest, CommandError> {
-    build_multi_pass_request(
+    build_request(
         &args.common,
         read_block_pair_with_extra_stdin_reads(
             &args.common.input,
@@ -32,7 +32,7 @@ pub(super) fn build_multi_pass_render_request(
             stdin_reads(pass_inputs),
         )?,
         BTreeMap::default(),
-        pass_inputs,
+        Some(pass_inputs),
     )
 }
 
@@ -40,7 +40,7 @@ pub(super) fn build_validate_request(
     args: &ValidateArgs,
     pass_inputs: &[crate::cli::PassInputArgs],
 ) -> Result<ComposeRequest, CommandError> {
-    build_multi_pass_request(
+    build_request(
         &args.common,
         read_block_pair_with_extra_stdin_reads(
             &args.common.input,
@@ -48,7 +48,7 @@ pub(super) fn build_validate_request(
             stdin_reads(pass_inputs),
         )?,
         BTreeMap::default(),
-        pass_inputs,
+        Some(pass_inputs),
     )
 }
 

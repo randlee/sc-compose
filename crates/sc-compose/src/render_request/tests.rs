@@ -1,6 +1,6 @@
 use super::blocks::{read_block_pair_with_extra_stdin_reads, read_optional_block_with};
 use super::mode::{build_mode, build_root};
-use super::request::{build_multi_pass_request, build_named_request, build_request};
+use super::request::{build_named_request, build_request};
 use super::vars::{
     build_pass_configs, load_cli_and_file_vars, load_prefixed_env_vars_from, merge_pass_defaults,
 };
@@ -295,6 +295,7 @@ fn build_request_maps_runtime_mode_and_policy() {
         &args,
         (Some("guidance".to_owned()), Some("prompt".to_owned())),
         BTreeMap::new(),
+        None,
     )
     .unwrap();
 
@@ -326,7 +327,7 @@ fn build_request_maps_hermes_runtime() {
     let mut args = common_args(&root);
     args.runtime = Some(Ai::Hermes);
 
-    let request = build_request(&args, (None, None), BTreeMap::new()).unwrap();
+    let request = build_request(&args, (None, None), BTreeMap::new(), None).unwrap();
 
     assert_eq!(request.runtime, Some(RuntimeKind::Hermes));
 }
@@ -350,11 +351,11 @@ fn build_multi_pass_request_normalizes_pass_zero_and_builds_union() {
         },
     ];
 
-    let request = build_multi_pass_request(
+    let request = build_request(
         &common_args(&root),
         (None, None),
         BTreeMap::new(),
-        &pass_inputs,
+        Some(&pass_inputs),
     )
     .unwrap();
 
@@ -425,4 +426,23 @@ fn build_named_request_uses_pack_root_template_and_defaults() {
         request.policy.unknown_variable_policy,
         UnknownVariablePolicy::Error
     );
+}
+
+#[test]
+fn empty_multi_pass_does_not_load_single_pass_globals() {
+    let root = temp_root("empty-multi-pass-globals");
+    let mut args = common_args(&root);
+    args.input
+        .vars
+        .push(("global".to_owned(), "value".to_owned()));
+    let single = build_request(&args, (None, None), BTreeMap::new(), None).unwrap();
+    let multi = build_request(&args, (None, None), BTreeMap::new(), Some(&[])).unwrap();
+    assert_eq!(
+        single
+            .vars_input
+            .get(&VariableName::new("global".to_owned()).unwrap()),
+        Some(&InputValue::String("value".to_owned()))
+    );
+    assert!(multi.vars_input.is_empty());
+    assert!(multi.policy.passes.is_empty());
 }

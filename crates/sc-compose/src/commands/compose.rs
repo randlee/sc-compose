@@ -111,6 +111,7 @@ pub(crate) fn run_resolve(
         &args.common,
         (None, None),
         std::collections::BTreeMap::default(),
+        None,
     )?;
     let request = crate::config::confined_request(request, roots);
     let result = sc_composer::resolve_profile_with_observer(&request, observer)
@@ -220,7 +221,7 @@ fn validate_request_for_command(
         reject_pass_scoped_inputs(groups)?;
         (
             crate::config::confined_request(
-                build_request(&args.common, (None, None), BTreeMap::default())?,
+                build_request(&args.common, (None, None), BTreeMap::default(), None)?,
                 roots,
             ),
             false,

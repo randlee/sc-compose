@@ -5,7 +5,7 @@ use crate::cli::{CommonArgs, PassGroups, VerifyArgs};
 use crate::commands::compose::compose_request::pass_inputs_parse_error;
 use crate::observer_impl::CliObserver;
 use crate::path_utils::to_forward_slash;
-use crate::render_request::{build_multi_pass_request, build_request};
+use crate::render_request::build_request;
 use crate::{CommandError, print_json};
 
 pub(crate) fn run_verify(
@@ -21,19 +21,23 @@ pub(crate) fn run_verify(
             return Err(pass_inputs_parse_error(error.clone()));
         }
         let pass_inputs = &groups.groups;
-        let mut request = build_multi_pass_request(
+        let mut request = build_request(
             &common,
             (None, None),
             std::collections::BTreeMap::default(),
-            pass_inputs,
+            Some(pass_inputs),
         )?;
         request.policy = crate::config::confined_policy(request.policy, roots);
         apply_builtin_overrides(&mut request, &args.builtin_vars)?;
         sc_composer::verify_with_observer(&request, &args.deployed, observer)
             .map_err(CommandError::compose)?
     } else {
-        let mut request =
-            build_request(&common, (None, None), std::collections::BTreeMap::default())?;
+        let mut request = build_request(
+            &common,
+            (None, None),
+            std::collections::BTreeMap::default(),
+            None,
+        )?;
         request.policy = crate::config::confined_policy(request.policy, roots);
         apply_builtin_overrides(&mut request, &args.builtin_vars)?;
         sc_composer::verify_with_observer(&request, &args.deployed, observer)
