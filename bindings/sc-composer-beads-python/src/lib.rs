@@ -411,10 +411,7 @@ impl PyBeadComposeReceipt {
                     format!("failed to decode receipt: {error}"),
                 )
             })?;
-        let receipt = Self { inner: receipt };
-        receipt.graph(class.py())?;
-        receipt.missing_edges(class.py())?;
-        Ok(receipt)
+        Ok(Self { inner: receipt })
     }
 
     /// Return the canonical Rust receipt JSON as Python JSON data.

@@ -411,8 +411,10 @@ def test_graph_receipt_conversion_failures_raise_bead_compose_error(
 
         monkeypatch.setattr(json, "loads", fail_json_loads)
 
+    receipt = beads.BeadComposeReceipt.from_json(wire)
+
     with pytest.raises(beads.BeadComposeError) as raised:
-        beads.BeadComposeReceipt.from_json(wire)
+        _ = receipt.graph
 
     assert raised.value.code == "BEADS_OUTPUT_SERIALIZATION_FAILED"
     assert raised.value.stage == "output"
