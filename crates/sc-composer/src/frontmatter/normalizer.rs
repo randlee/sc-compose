@@ -29,26 +29,12 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
     let raw_variables = raw_variables.value;
     let raw_defaults = raw_defaults.value;
     let raw_input_defaults = raw_input_defaults.value;
-    let declared_variables = raw_variables
-        .keys()
-        .filter_map(|name| VariableName::new(name).ok())
-        .collect();
+    let mut declared_variables = BTreeSet::new();
 
     let mut required_variables =
         Vec::with_capacity(raw_required_variables.len() + raw_variables.len());
     let mut seen = BTreeSet::new();
-    let mut add_required_variable = |variable: String, section_name: &str| {
-        let variable = VariableName::new(variable).map_err(|error| {
-            ConfigError::new(
-                DiagnosticCode::ErrConfigParse,
-                format!("invalid frontmatter variable name: {error}"),
-            )
-            .with_recovery_hint(RecoveryHint::new(
-                RecoveryHintKind::ReviewConfiguration {
-                    key: section_name.to_owned(),
-                },
-            ))
-        })?;
+    let mut add_required_variable = |variable: VariableName| {
         if !seen.insert(variable.clone()) {
             return Err(ValidationError::duplicate_variable(&variable).into());
         }
@@ -57,11 +43,13 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
     };
 
     for variable in raw_required_variables {
-        add_required_variable(variable, "required_variables")?;
+        add_required_variable(parse_variable_name(variable, "required_variables")?)?;
     }
-    for (variable, declaration) in raw_variables {
+    for (name, declaration) in raw_variables {
+        let variable = parse_variable_name(name, "variables")?;
+        declared_variables.insert(variable.clone());
         if declaration.required {
-            add_required_variable(variable, "variables")?;
+            add_required_variable(variable)?;
         }
     }
 
@@ -85,6 +73,25 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
         metadata,
         json_escape_mode,
         diagnostics,
+    })
+}
+
+fn parse_variable_name(
+    name: impl Into<String>,
+    section_name: &str,
+) -> Result<VariableName, ConfigError> {
+    VariableName::new(name).map_err(|error| {
+        let qualifier = match section_name {
+            "variables" | "required_variables" => String::new(),
+            _ => format!("{section_name} "),
+        };
+        ConfigError::new(
+            DiagnosticCode::ErrConfigParse,
+            format!("invalid frontmatter {qualifier}variable name: {error}"),
+        )
+        .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+            key: section_name.to_owned(),
+        }))
     })
 }
 
@@ -117,15 +124,7 @@ fn parse_default_entry(
     name: String,
     value: serde_yaml::Value,
 ) -> Result<(VariableName, InputValue), ComposeError> {
-    let variable = VariableName::new(name).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            format!("invalid frontmatter {section_name} variable name: {error}"),
-        )
-        .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-            key: section_name.to_owned(),
-        }))
-    })?;
+    let variable = parse_variable_name(name, section_name)?;
     let input_value = input_value_from_yaml(value)
         .map_err(|error| ValidationError::invalid_input_value(error.code(), error.to_string()))?;
     Ok((variable, input_value))
@@ -148,4 +147,54 @@ pub(super) fn validate_explicit_pass_numbers(passes: &[Frontmatter]) -> Result<(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod name_validation_tests {
+    use crate::{ComposeError, DiagnosticCode, RecoveryHintKind, parse_template_document};
+
+    #[test]
+    fn invalid_names_are_rejected_with_section_hints_even_when_optional() {
+        for (header, section, message) in [
+            (
+                "variables: {'bad name': {required: false}}",
+                "variables",
+                "invalid frontmatter variable name:",
+            ),
+            (
+                "variables: {'bad name': {required: true}}",
+                "variables",
+                "invalid frontmatter variable name:",
+            ),
+            (
+                "required_variables: ['bad name']",
+                "required_variables",
+                "invalid frontmatter variable name:",
+            ),
+            (
+                "defaults: {'bad name': value}",
+                "default",
+                "invalid frontmatter default variable name:",
+            ),
+            (
+                "input_defaults: {'bad name': value}",
+                "input_defaults",
+                "invalid frontmatter input_defaults variable name:",
+            ),
+        ] {
+            let source = format!("---\n{header}\n---\nbody");
+            let error = parse_template_document(&source).unwrap_err();
+            let ComposeError::Config(error) = error else {
+                panic!("expected typed config error: {error}");
+            };
+            assert_eq!(error.code(), DiagnosticCode::ErrConfigParse);
+            assert!(error.message().starts_with(message), "{error}");
+            assert_eq!(
+                error.recovery_hints()[0].kind,
+                RecoveryHintKind::ReviewConfiguration {
+                    key: section.to_owned()
+                }
+            );
+        }
+    }
 }
