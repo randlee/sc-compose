@@ -229,3 +229,28 @@ fn conflict_and_dry_run_recovery_describe_the_actual_operation() {
     );
     assert!(!json.to_string().contains("earlier writes"));
 }
+
+#[test]
+fn error_json_bytes_preserve_field_order_nulls_and_context() {
+    assert_eq!(
+        serde_json::to_string(&Error::UnknownSchema {
+            actual: "future".into()
+        })
+        .unwrap(),
+        r#"{"code":"BEADS_UNKNOWN_SCHEMA","message":"unsupported Beads composition schema `future`","details":null,"recovery":null}"#
+    );
+    assert_eq!(
+        serde_json::to_string(&Error::GraphDirty).unwrap(),
+        r#"{"code":"BEADS_GRAPH_DIRTY","message":"database has uncommitted changes; run bd dolt commit or use --allow-uncommitted","details":{"reason":"dirty"},"recovery":"Run bd dolt commit or use --allow-uncommitted."}"#
+    );
+    let diagnostic = sc_composer_beads::BeadDiagnostic {
+        code: "CODE".into(),
+        message: "message".into(),
+        details: None,
+        recovery: None,
+    };
+    assert_eq!(
+        serde_json::to_string(&diagnostic).unwrap(),
+        r#"{"code":"CODE","message":"message"}"#
+    );
+}

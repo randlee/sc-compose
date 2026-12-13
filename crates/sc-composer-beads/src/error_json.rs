@@ -1,28 +1,27 @@
 //! Shared adapter serialization for stable errors and graph recovery details.
 
+use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 use serde_json::{Value, json};
 
 use crate::BeadComposeError;
-
-#[derive(Serialize)]
-struct ErrorEnvelope<'a> {
-    code: &'a str,
-    message: String,
-    details: Option<Value>,
-    recovery: Option<String>,
-}
 
 impl Serialize for BeadComposeError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        error_envelope(self).serialize(serializer)
+        let diagnostic = error_envelope(self);
+        let mut wire = serializer.serialize_struct("ErrorEnvelope", 4)?;
+        wire.serialize_field("code", &diagnostic.code)?;
+        wire.serialize_field("message", &diagnostic.message)?;
+        wire.serialize_field("details", &diagnostic.details)?;
+        wire.serialize_field("recovery", &diagnostic.recovery)?;
+        wire.end()
     }
 }
 
-fn error_envelope(error: &BeadComposeError) -> ErrorEnvelope<'static> {
+fn error_envelope(error: &BeadComposeError) -> crate::BeadDiagnostic {
     let context = match error {
         BeadComposeError::RequestReadFailed { path, source } => Some((
             json!({ "path": path.to_string_lossy(), "kind": format!("{:?}", source.kind()) }),
@@ -48,8 +47,8 @@ fn error_envelope(error: &BeadComposeError) -> ErrorEnvelope<'static> {
         Some((details, recovery)) => (Some(details), Some(recovery)),
         None => (None, None),
     };
-    ErrorEnvelope {
-        code: error.code(),
+    crate::BeadDiagnostic {
+        code: error.code().into(),
         message: error.to_string(),
         details,
         recovery,
@@ -152,17 +151,6 @@ fn revision_error_context(error: &BeadComposeError) -> Option<(Value, String)> {
     }
 }
 
-impl From<ErrorEnvelope<'_>> for crate::BeadDiagnostic {
-    fn from(envelope: ErrorEnvelope<'_>) -> Self {
-        Self {
-            code: envelope.code.into(),
-            message: envelope.message,
-            details: envelope.details,
-            recovery: envelope.recovery,
-        }
-    }
-}
-
 impl crate::BeadDiagnostic {
     /// Retain a refused receipt's structured diagnostic when available.
     #[must_use]
@@ -171,7 +159,7 @@ impl crate::BeadDiagnostic {
             BeadComposeError::GraphIdInvalid { .. } => Self::graph_id_invalid(error),
             BeadComposeError::GraphPlanPathInvalid { .. } => {
                 let envelope = error_envelope(error);
-                Some(envelope.into())
+                Some(envelope)
             }
             _ => None,
         }
@@ -190,7 +178,7 @@ impl crate::BeadDiagnostic {
             .as_mut()?
             .as_object_mut()?
             .insert("rule".into(), Value::String(field.rule().into()));
-        Some(envelope.into())
+        Some(envelope)
     }
 }
 
