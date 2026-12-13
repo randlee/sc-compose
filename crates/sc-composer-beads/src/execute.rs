@@ -109,28 +109,12 @@ pub fn execute_graph_revision_with_options_and_runner(
             request.ref_ = Some(reference.clone());
         }
     }
-    validate_request_preamble(
-        &request,
-        if execution.render_by == BeadRenderBy::ScCompose {
-            validate_repour_shape_advanced
-        } else {
-            validate_repour_shape
-        },
-        false,
-    )?;
-    if execution.render_by == BeadRenderBy::ScCompose {
-        merge_bead_variables(&mut request)?;
-    }
+    prepare_request(&mut request, execution)?;
     let mut result = execute_graph(
         &request,
         execution,
         runner,
         &mut |_| {},
-        if execution.render_by == BeadRenderBy::ScCompose {
-            validate_repour_shape_advanced
-        } else {
-            validate_repour_shape
-        },
         Some(options.uncommitted),
         compare_only,
     )?;
@@ -185,46 +169,10 @@ fn execute_with_options_runner_and_diagnostics(
     diagnostics: &mut dyn FnMut(&BeadComposeError),
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
     let mut effective = request.clone();
-    if options.render_by == BeadRenderBy::ScCompose {
-        let shape = if crate::graph::is_attach(request.operation) {
-            validate_attach_shape_advanced
-        } else if request.operation.is_repour() {
-            validate_repour_shape_advanced
-        } else {
-            validate_formula_shape
-        };
-        validate_request_preamble(request, shape, false)?;
-        merge_bead_variables(&mut effective)?;
-    }
+    prepare_request(&mut effective, options)?;
     let request = &effective;
-    if crate::graph::is_attach(request.operation) {
-        execute_graph(
-            request,
-            options,
-            runner,
-            diagnostics,
-            if options.render_by == BeadRenderBy::ScCompose {
-                validate_attach_shape_advanced
-            } else {
-                validate_attach_shape
-            },
-            None,
-            false,
-        )
-    } else if request.operation.is_repour() {
-        execute_graph(
-            request,
-            options,
-            runner,
-            diagnostics,
-            if options.render_by == BeadRenderBy::ScCompose {
-                validate_repour_shape_advanced
-            } else {
-                validate_repour_shape
-            },
-            None,
-            false,
-        )
+    if crate::graph::is_attach(request.operation) || request.operation.is_repour() {
+        execute_graph(request, options, runner, diagnostics, None, false)
     } else {
         execute_formula(request, options, runner, diagnostics)
     }
@@ -243,17 +191,28 @@ fn merge_bead_variables(request: &mut BeadComposeRequest) -> Result<(), BeadComp
     Ok(())
 }
 
+fn prepare_request(
+    request: &mut BeadComposeRequest,
+    options: &BeadExecutionOptions,
+) -> Result<(), BeadComposeError> {
+    let advanced = options.render_by == BeadRenderBy::ScCompose;
+    validate_request_preamble(request, advanced, !advanced)?;
+    if advanced {
+        merge_bead_variables(request)?;
+    }
+    Ok(())
+}
+
 /// `preview-attach`, `attach` and `repour`: render, then build the graph.
 fn execute_graph(
     request: &BeadComposeRequest,
     options: &BeadExecutionOptions,
     runner: &dyn ProcessRunner,
     diagnostics: &mut dyn FnMut(&BeadComposeError),
-    validate_shape: fn(&BeadComposeRequest) -> Result<(), BeadComposeError>,
     policy: Option<crate::revision::UncommittedPolicy>,
     compare_only: bool,
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
-    let mut normalized = validate_request(request, validate_shape)?;
+    let mut normalized = normalize_request(request)?;
     normalized.advanced = options.render_by == BeadRenderBy::ScCompose;
     let (formula_input, stages) =
         match render_stage(request, options, &normalized, crate::snapshot::output_error) {
@@ -278,7 +237,7 @@ fn execute_formula(
     runner: &dyn ProcessRunner,
     diagnostics: &mut dyn FnMut(&BeadComposeError),
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
-    let mut normalized = validate_request(request, validate_formula_shape)?;
+    let mut normalized = normalize_request(request)?;
     normalized.advanced = options.render_by == BeadRenderBy::ScCompose;
     let (formula_input, mut stages) =
         match render_stage(request, options, &normalized, |_destination, error| error) {
@@ -424,11 +383,7 @@ pub(crate) struct NormalizedRequest {
     pub(crate) advanced: bool,
 }
 
-fn validate_request(
-    request: &BeadComposeRequest,
-    validate_shape: fn(&BeadComposeRequest) -> Result<(), BeadComposeError>,
-) -> Result<NormalizedRequest, BeadComposeError> {
-    validate_request_preamble(request, validate_shape, true)?;
+fn normalize_request(request: &BeadComposeRequest) -> Result<NormalizedRequest, BeadComposeError> {
     let working_directory = fs::canonicalize(&request.working_directory).map_err(|_error| {
         BeadComposeError::TemplatePathInvalid {
             path: request.working_directory.clone(),
@@ -527,7 +482,7 @@ fn canonical_template_roots(working_directory: &Path, allowed_roots: &[PathBuf])
 
 fn validate_request_preamble(
     request: &BeadComposeRequest,
-    validate_shape: fn(&BeadComposeRequest) -> Result<(), BeadComposeError>,
+    advanced: bool,
     values_passed_to_bd: bool,
 ) -> Result<(), BeadComposeError> {
     if request.schema != BEADS_SCHEMA_V1 {
@@ -552,7 +507,7 @@ fn validate_request_preamble(
     {
         return Err(BeadComposeError::PourAuthorizationRequired);
     }
-    validate_shape(request)?;
+    validate_shape(request, advanced)?;
     for key in request.bead_variables.keys() {
         if !valid_bead_key(key) {
             return Err(BeadComposeError::BeadVariableKeyInvalid { key: key.clone() });
@@ -567,6 +522,26 @@ fn validate_request_preamble(
         }
     }
     Ok(())
+}
+
+fn validate_shape(request: &BeadComposeRequest, advanced: bool) -> Result<(), BeadComposeError> {
+    match request.operation {
+        BeadOperation::PreviewAttach | BeadOperation::Attach => {
+            if advanced {
+                validate_attach_shape_advanced(request)
+            } else {
+                validate_attach_shape(request)
+            }
+        }
+        BeadOperation::Repour | BeadOperation::PreviewRepour => {
+            if advanced {
+                validate_repour_shape_advanced(request)
+            } else {
+                validate_repour_shape(request)
+            }
+        }
+        _ => validate_formula_shape(request),
+    }
 }
 
 fn validate_attach_shape(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
