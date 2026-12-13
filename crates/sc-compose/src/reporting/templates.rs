@@ -256,47 +256,16 @@ fn supporting_templates() -> Vec<NamedTemplateAsset> {
 }
 
 fn render_context_map(context: &ReportTemplateContext) -> BTreeMap<String, Value> {
-    let primary_panel = context.panels.first();
-    let panels = context
-        .panels
-        .iter()
-        .map(|panel| {
-            let mut panel_map = serde_json::Map::new();
-            panel_map.insert("panel_id".to_owned(), Value::String(panel.panel_id.clone()));
-            panel_map.insert("title".to_owned(), Value::String(panel.title.clone()));
-            panel_map.insert("body".to_owned(), Value::String(panel.body.clone()));
-            panel_map.insert(
-                "copy_text".to_owned(),
-                Value::String(panel.copy_text.clone()),
-            );
-            panel_map.insert(
-                "copy_json".to_owned(),
-                panel.copy_json.clone().map_or(Value::Null, Value::String),
-            );
-            panel_map.insert(
-                "fragment_href".to_owned(),
-                panel
-                    .fragment_href
-                    .clone()
-                    .map_or(Value::Null, Value::String),
-            );
-            Value::Object(panel_map)
-        })
-        .collect();
-
-    let mut map = BTreeMap::new();
-    map.insert("title".to_owned(), Value::String(context.title.clone()));
-    map.insert("panels".to_owned(), Value::Array(panels));
+    let value =
+        serde_json::to_value(context).expect("report context contains only JSON-compatible values");
+    let mut map: BTreeMap<String, Value> =
+        serde_json::from_value(value).expect("report context serializes as an object");
     map.insert(
         "panel_body_text".to_owned(),
-        primary_panel.map_or(Value::Null, |panel| Value::String(panel.body.clone())),
-    );
-    map.insert(
-        "report_metadata".to_owned(),
         context
-            .report_metadata
-            .as_ref()
-            .map_or(Value::Null, |metadata| serde_json::json!(metadata)),
+            .panels
+            .first()
+            .map_or(Value::Null, |panel| Value::String(panel.body.clone())),
     );
     map
 }
@@ -343,3 +312,63 @@ impl fmt::Display for TemplateError {
 }
 
 impl std::error::Error for TemplateError {}
+
+#[cfg(test)]
+mod context_tests {
+    use std::collections::BTreeMap;
+
+    use serde_json::json;
+
+    use super::render_context_map;
+    use crate::reporting::report_context::{ReportPanel, ReportTemplateContext};
+
+    #[test]
+    fn template_context_preserves_fields_and_primary_body() {
+        let panel = ReportPanel {
+            panel_id: "id".into(),
+            title: "panel".into(),
+            body: "first body".into(),
+            copy_text: "copy".into(),
+            copy_json: Some("{\"ok\":true}".into()),
+            fragment_href: None,
+        };
+        let context = ReportTemplateContext {
+            title: "report".into(),
+            panels: vec![
+                panel.clone(),
+                ReportPanel {
+                    body: "second".into(),
+                    ..panel
+                },
+            ],
+            report_metadata: Some(BTreeMap::from([("nested".into(), json!([1, true]))])),
+        };
+        assert_eq!(
+            json!(render_context_map(&context)),
+            json!({
+                "title": "report",
+                "panels": [
+                    {"panel_id":"id", "title":"panel", "body":"first body", "copy_text":"copy", "copy_json":"{\"ok\":true}", "fragment_href":null},
+                    {"panel_id":"id", "title":"panel", "body":"second", "copy_text":"copy", "copy_json":"{\"ok\":true}", "fragment_href":null}
+                ],
+                "panel_body_text": "first body",
+                "report_metadata": {"nested": [1, true]}
+            })
+        );
+    }
+
+    #[test]
+    fn template_context_without_panels_or_metadata_uses_nulls() {
+        let context = ReportTemplateContext {
+            title: "empty".into(),
+            panels: vec![],
+            report_metadata: None,
+        };
+        assert_eq!(
+            json!(render_context_map(&context)),
+            json!({
+                "title": "empty", "panels": [], "panel_body_text": null, "report_metadata": null
+            })
+        );
+    }
+}
