@@ -52,7 +52,7 @@ impl ErrorCore {
 
 impl fmt::Display for ErrorCore {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write_error_display(f, &self.message, self.source(), &self.backtrace)
+        write_error_display(f, &self.message, self.source())
     }
 }
 

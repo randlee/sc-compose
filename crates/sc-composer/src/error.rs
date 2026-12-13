@@ -158,7 +158,7 @@ mod tests {
         assert!(error.to_string().contains("template not found"));
         assert!(error.to_string().contains("caused by:"));
         assert!(error.to_string().contains("missing"));
-        assert!(error.to_string().contains("backtrace"));
+        assert!(!error.to_string().contains("\nbacktrace:"));
         assert!(error.source().is_some());
     }
 
@@ -176,7 +176,7 @@ mod tests {
         assert!(error.to_string().contains("include escaped root"));
         assert!(error.to_string().contains("caused by:"));
         assert!(error.to_string().contains("escape"));
-        assert!(error.to_string().contains("backtrace"));
+        assert!(!error.to_string().contains("\nbacktrace:"));
         assert!(error.source().is_some());
     }
 
@@ -188,7 +188,7 @@ mod tests {
         assert_eq!(error.code(), DiagnosticCode::ErrValDuplicate);
         assert_eq!(error.recovery_hints().len(), 1);
         assert!(error.to_string().contains("duplicate frontmatter variable"));
-        assert!(error.to_string().contains("backtrace"));
+        assert!(!error.to_string().contains("\nbacktrace:"));
         assert!(error.source().is_none());
     }
 
@@ -216,7 +216,7 @@ mod tests {
         assert!(error.to_string().contains("config parse failed"));
         assert!(error.to_string().contains("caused by:"));
         assert!(error.to_string().contains("parse"));
-        assert!(error.to_string().contains("backtrace"));
+        assert!(!error.to_string().contains("\nbacktrace:"));
         assert!(error.source().is_some());
     }
 
@@ -275,7 +275,7 @@ mod tests {
                 .contains("include_chain=partials/child.md.j2")
         );
         assert_eq!(error.recovery_hints().len(), 1);
-        assert!(error.to_string().contains("backtrace"));
+        assert!(!error.to_string().contains("\nbacktrace:"));
     }
 
     #[test]

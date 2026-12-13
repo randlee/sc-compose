@@ -1,4 +1,3 @@
-use std::backtrace::Backtrace;
 use std::error::Error as StdError;
 use std::fmt;
 
@@ -10,7 +9,6 @@ pub(super) fn write_error_display(
     f: &mut fmt::Formatter<'_>,
     message: &str,
     source: Option<&(dyn StdError + 'static)>,
-    backtrace: &Backtrace,
 ) -> fmt::Result {
     write!(f, "{message}")?;
     if let Some(source) = source {
@@ -22,7 +20,7 @@ pub(super) fn write_error_display(
             current = error.source();
         }
     }
-    write!(f, "\nbacktrace:\n{backtrace}")
+    Ok(())
 }
 
 pub(super) fn format_diagnostic_message(diagnostic: &Diagnostic) -> String {
