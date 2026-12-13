@@ -29,7 +29,7 @@ pub(crate) fn compose_request_repr(request: &ComposeRequest) -> String {
         "ComposeRequest(root={:?}, mode={}, runtime={}, vars_input={}, vars_env={}, vars_defaults={}, guidance_block={}, user_prompt={}, policy={})",
         request.root.as_path().display().to_string(),
         compose_mode_repr(&request.mode),
-        python_option_string_repr(request.runtime.map(crate::enums::runtime_kind_str)),
+        python_option_string_repr(request.runtime.map(crate::enums::enum_string).as_deref()),
         request.vars_input.len(),
         request.vars_env.len(),
         request.vars_defaults.len(),
@@ -85,9 +85,7 @@ impl PyComposeRequest {
 
     #[getter]
     fn runtime(&self) -> Option<String> {
-        self.inner
-            .runtime
-            .map(|runtime| crate::enums::runtime_kind_str(runtime).to_owned())
+        self.inner.runtime.map(crate::enums::enum_string)
     }
 
     #[getter]

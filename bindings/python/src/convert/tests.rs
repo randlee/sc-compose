@@ -1,3 +1,4 @@
+use super::values::py_to_json_value;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -6,8 +7,7 @@ use pyo3::types::{PyDict, PyList};
 use sc_composer::ConfiningRoot;
 
 use super::{
-    extract_allowed_roots, extract_json_context, extract_string_map, extract_var_map, json_to_py,
-    py_to_json_value,
+    extract_allowed_roots, extract_string_map, extract_var_map, json_to_py, validated_input_value,
 };
 use crate::types::PyConfiningRoot;
 
@@ -140,13 +140,13 @@ fn extract_string_map_rejects_non_dict_and_accepts_recursive_values() {
 }
 
 #[test]
-fn extract_json_context_accepts_recursive_arrays() {
+fn validated_input_value_accepts_recursive_arrays() {
     Python::initialize();
     Python::attach(|py| {
         let dict = PyDict::new(py);
         dict.set_item("items", vec![vec!["nope"]]).unwrap();
 
-        let extracted = extract_json_context(dict.as_any()).unwrap();
+        let extracted = validated_input_value(dict.as_any()).unwrap();
         assert_eq!(extracted, serde_json::json!({"items": [["nope"]]}));
     });
 }

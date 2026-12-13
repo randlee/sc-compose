@@ -46,6 +46,11 @@ class UnknownVariablePolicy:
     IGNORE: str
 
 
+class JsonEscapeMode:
+    AUTO: str
+    LEGACY: str
+
+
 class VariableSource:
     EXPLICIT_INPUT: str
     ENVIRONMENT: str
@@ -194,6 +199,7 @@ class ComposePolicy:
         max_include_depth: int = 32,
         allowed_roots: list[str | PathLike[str] | ConfiningRoot] | None = None,
         passes: list[PassConfig] | None = None,
+        json_escape_mode: str | None = None,
     ) -> None: ...
     @property
     def strict_undeclared_variables(self) -> bool: ...
@@ -209,6 +215,9 @@ class ComposePolicy:
     def resolver_policy(self) -> ResolverPolicy: ...
     @property
     def passes(self) -> list[PassConfig]: ...
+
+    @property
+    def json_escape_mode(self) -> str | None: ...
 
 
 class PassConfig:

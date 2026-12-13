@@ -4,8 +4,8 @@ use std::path::Path;
 use pyo3::prelude::*;
 
 use crate::convert::{
-    coerce_path_like, confining_root, effective_policy, extract_json_context,
-    extract_pass_contexts, json_to_py, py_to_json_value,
+    coerce_path_like, confining_root, effective_policy, extract_pass_contexts, json_to_py,
+    validated_input_value, wrap_all,
 };
 use crate::enums::parse_extract_format;
 use crate::errors::{
@@ -19,13 +19,6 @@ use crate::types::{
     PyRenderedArtifact, PyResolveResult, PyValidationReport, PyVariableName, PyVerifyResult,
 };
 
-/// Render a parsed multi-pass template from fully resolved per-pass contexts.
-///
-/// This low-level helper still applies each pass header's frontmatter defaults
-/// beneath the caller-supplied per-pass context, matching the native
-/// `sc_composer::render_all()` behavior. Callers that want request/policy
-/// resolution, validation, and variable-source tracking should use
-/// `compose()` instead.
 #[pyfunction]
 #[allow(
     clippy::needless_pass_by_value,
@@ -89,7 +82,7 @@ fn resolve_profile(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyResolveRe
 
 #[pyfunction]
 fn render_template(template: &str, context: &Bound<'_, PyAny>) -> PyResult<String> {
-    sc_composer::render_template(template, extract_json_context(context)?)
+    sc_composer::render_template(template, validated_input_value(context)?)
         .map_err(render_error_to_pyerr)
 }
 
@@ -105,24 +98,25 @@ fn extract_variables(
     exclude: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyExtractionReport> {
     let format = parse_extract_format(format)?;
-    let include = crate::convert::extract_variable_names(include).map_err(|error| {
-        config_error_with_recovery_hints(
-            format!("invalid extraction include filter: {error}"),
-            Some("ERR_EXTRACT_INVALID_REQUEST"),
-            vec!["use valid variable names in the include filter".to_owned()],
-        )
-    })?;
-    let exclude = crate::convert::extract_variable_names(exclude).map_err(|error| {
-        config_error_with_recovery_hints(
-            format!("invalid extraction exclude filter: {error}"),
-            Some("ERR_EXTRACT_INVALID_REQUEST"),
-            vec!["use valid variable names in the exclude filter".to_owned()],
-        )
-    })?;
+    let include = extract_filter(include, "include")?;
+    let exclude = extract_filter(exclude, "exclude")?;
     let request = sc_composer::ExtractRequest::new(template, rendered, format, &include, &exclude);
     sc_composer::extract(&request)
         .map(|inner| PyExtractionReport { inner })
         .map_err(extract_error_to_pyerr)
+}
+
+fn extract_filter(
+    value: Option<&Bound<'_, PyAny>>,
+    kind: &str,
+) -> PyResult<Vec<sc_composer::VariableName>> {
+    crate::convert::extract_variable_names(value).map_err(|error| {
+        config_error_with_recovery_hints(
+            format!("invalid extraction {kind} filter: {error}"),
+            Some("ERR_EXTRACT_INVALID_REQUEST"),
+            vec![format!("use valid variable names in the {kind} filter")],
+        )
+    })
 }
 
 #[pyfunction]
@@ -148,6 +142,13 @@ fn parse_template_document(input: &str) -> PyResult<PyParsedTemplate> {
         .map_err(compose_error_to_pyerr)
 }
 
+/// Render a parsed multi-pass template from fully resolved per-pass contexts.
+///
+/// This low-level helper still applies each pass header's frontmatter defaults
+/// beneath the caller-supplied per-pass context, matching the native
+/// `sc_composer::render_all()` behavior. Callers that want request/policy
+/// resolution, validation, and variable-source tracking should use
+/// `compose()` instead.
 #[pyfunction]
 #[allow(
     clippy::needless_pass_by_value,
@@ -220,9 +221,7 @@ fn init_workspace(root: &Bound<'_, PyAny>, dry_run: bool) -> PyResult<PyInitResu
 
 #[pyfunction]
 fn validate_input_value(value: &Bound<'_, PyAny>) -> PyResult<()> {
-    let value = py_to_json_value(value)?;
-    sc_composer::validate_input_value(&value)
-        .map_err(|error| validation_error(error.message().to_owned(), Some(error.code().as_str())))
+    validated_input_value(value).map(|_| ())
 }
 
 #[pyfunction]
@@ -244,18 +243,15 @@ fn to_forward_slash(path: &Bound<'_, PyAny>) -> PyResult<String> {
 
 #[pyfunction]
 fn discover_tokens(text: &str) -> Vec<PyVariableName> {
-    sc_composer::discover_tokens(text)
-        .into_iter()
-        .map(|inner| PyVariableName { inner })
-        .collect()
+    wrap_all(&sc_composer::discover_tokens(text))
 }
 
 #[pyfunction]
 fn discover_tokens_with_brace_count(text: &str, brace_count: usize) -> Vec<PyVariableName> {
-    sc_composer::discover_tokens_with_brace_count(text, brace_count)
-        .into_iter()
-        .map(|inner| PyVariableName { inner })
-        .collect()
+    wrap_all(&sc_composer::discover_tokens_with_brace_count(
+        text,
+        brace_count,
+    ))
 }
 
 #[pyfunction]
@@ -268,15 +264,7 @@ fn discover_all_pass_tokens(
 ) -> BTreeMap<usize, Vec<PyVariableName>> {
     sc_composer::discover_all_pass_tokens(&parsed.inner)
         .into_iter()
-        .map(|(pass, tokens)| {
-            (
-                pass,
-                tokens
-                    .into_iter()
-                    .map(|inner| PyVariableName { inner })
-                    .collect(),
-            )
-        })
+        .map(|(pass, tokens)| (pass, wrap_all(&tokens)))
         .collect()
 }
 

@@ -11,11 +11,10 @@ use sc_composer::{
 use crate::convert::{
     coerce_path_like, confining_root, extract_allowed_roots, extract_metadata_map,
     extract_pass_configs, extract_profile_name, extract_var_map, extract_variable_names,
-    json_to_py,
+    json_to_py, wrap_all,
 };
 use crate::enums::{
-    parse_json_escape_mode, parse_profile_kind, parse_unknown_variable_policy, profile_kind_str,
-    unknown_variable_policy_str,
+    enum_string, parse_json_escape_mode, parse_profile_kind, parse_unknown_variable_policy,
 };
 use crate::errors::{compose_error_to_pyerr, config_error, validation_error};
 
@@ -41,7 +40,7 @@ pub(crate) fn compose_mode_repr(mode: &ComposeMode) -> String {
         }
         ComposeMode::Profile { kind, name } => format!(
             "ComposeMode.profile(kind={}, name={})",
-            python_string_repr(profile_kind_str(*kind)),
+            python_string_repr(&enum_string(*kind)),
             python_string_repr(name.as_str())
         ),
     }
@@ -51,10 +50,10 @@ pub(crate) fn compose_policy_repr(policy: &ComposePolicy) -> String {
     format!(
         "ComposePolicy(strict_undeclared_variables={}, unknown_variable_policy={}, unbound_variable_policy={}, max_include_depth={}, allowed_roots={:?}, resolver_policy={}, passes={}, json_escape_mode={})",
         python_bool_repr(policy.strict_undeclared_variables),
-        python_string_repr(unknown_variable_policy_str(policy.unknown_variable_policy)),
+        python_string_repr(&enum_string(policy.unknown_variable_policy)),
         policy.unbound_variable_policy.map_or_else(
             || "None".to_owned(),
-            |value| python_string_repr(unknown_variable_policy_str(value)),
+            |value| python_string_repr(&enum_string(value)),
         ),
         policy.max_include_depth.get(),
         policy
@@ -214,7 +213,7 @@ impl PyComposeMode {
     #[getter]
     fn kind(&self) -> Option<String> {
         match &self.inner {
-            ComposeMode::Profile { kind, .. } => Some(profile_kind_str(*kind).to_owned()),
+            ComposeMode::Profile { kind, .. } => Some(enum_string(*kind)),
             ComposeMode::File { .. } => None,
         }
     }
@@ -274,14 +273,12 @@ impl PyComposePolicy {
 
     #[getter]
     fn unknown_variable_policy(&self) -> String {
-        unknown_variable_policy_str(self.inner.unknown_variable_policy).to_owned()
+        enum_string(self.inner.unknown_variable_policy)
     }
 
     #[getter]
     fn unbound_variable_policy(&self) -> Option<String> {
-        self.inner
-            .unbound_variable_policy
-            .map(|value| unknown_variable_policy_str(value).to_owned())
+        self.inner.unbound_variable_policy.map(enum_string)
     }
 
     #[getter]
@@ -307,19 +304,12 @@ impl PyComposePolicy {
 
     #[getter]
     fn passes(&self) -> Vec<PyPassConfig> {
-        self.inner
-            .passes
-            .iter()
-            .cloned()
-            .map(|inner| PyPassConfig { inner })
-            .collect()
+        wrap_all(&self.inner.passes)
     }
 
     #[getter]
     fn json_escape_mode(&self) -> Option<String> {
-        self.inner
-            .json_escape_mode
-            .map(|mode| format!("{mode:?}").to_lowercase())
+        self.inner.json_escape_mode.map(enum_string)
     }
 
     fn __repr__(&self) -> String {
@@ -364,12 +354,7 @@ impl PyPassConfig {
 
     #[getter]
     fn required_variables(&self) -> Vec<PyVariableName> {
-        self.inner
-            .required_variables
-            .iter()
-            .cloned()
-            .map(|inner| PyVariableName { inner })
-            .collect()
+        wrap_all(&self.inner.required_variables)
     }
 
     #[getter]

@@ -11,8 +11,8 @@ use sc_composer::{
     YamlExtractionSource, YamlPathSegment,
 };
 
-use crate::convert::{extract_json_context, json_to_py};
-use crate::enums::{diagnostic_severity_str, variable_source_str};
+use crate::convert::{json_to_py, path_strings, validated_input_value, wrap_all};
+use crate::enums::enum_string;
 use crate::errors::{config_error, render_error_to_pyerr};
 use crate::types::PyVariableName;
 use crate::types::policy::python_bool_repr;
@@ -62,7 +62,7 @@ pub(crate) struct PyDiagnostic {
 impl PyDiagnostic {
     #[getter]
     fn severity(&self) -> String {
-        diagnostic_severity_str(self.inner.severity).to_owned()
+        enum_string(self.inner.severity)
     }
 
     #[getter]
@@ -95,11 +95,7 @@ impl PyDiagnostic {
 
     #[getter]
     fn include_chain(&self) -> Vec<String> {
-        self.inner
-            .include_chain
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect()
+        path_strings(&self.inner.include_chain)
     }
 }
 
@@ -170,27 +166,10 @@ impl PyExtractionSource {
     }
 
     fn __repr__(&self) -> String {
-        match &self.inner {
-            ExtractionSource::Xml(XmlExtractionSource::Attribute { name }) => {
-                format!("ExtractionSource(kind='attribute', name={name:?})")
-            }
-            ExtractionSource::Xml(XmlExtractionSource::TextNode) => {
-                "ExtractionSource(kind='text_node')".to_owned()
-            }
-            ExtractionSource::Xml(XmlExtractionSource::ElementContent) => {
-                "ExtractionSource(kind='element_content')".to_owned()
-            }
-            ExtractionSource::Json(JsonExtractionSource::StringValue)
-            | ExtractionSource::Toml(TomlExtractionSource::StringValue) => {
-                "ExtractionSource(kind='string_value')".to_owned()
-            }
-            ExtractionSource::Yaml(YamlExtractionSource::StringScalar) => {
-                "ExtractionSource(kind='string_scalar')".to_owned()
-            }
-            ExtractionSource::Raw(RawExtractionSource::TextSpan) => {
-                "ExtractionSource(kind='text_span')".to_owned()
-            }
-        }
+        let name = self
+            .name()
+            .map_or_else(String::new, |name| format!(", name={name:?}"));
+        format!("ExtractionSource(kind='{}'{name})", self.kind())
     }
 }
 
@@ -273,38 +252,25 @@ impl PyExtractionPathSegment {
     }
 
     fn __repr__(&self) -> String {
-        match &self.inner {
-            ExtractionPathSegment::Xml(XmlPathSegment::Element { name, ordinal }) => {
-                format!("ExtractionPathSegment(kind='element', name={name:?}, ordinal={ordinal})")
+        let kind = self.kind();
+        let mut fields = Vec::new();
+        if let Some(start) = self.byte_start() {
+            fields.push(format!("byte_start={start}"));
+            fields.push(format!("byte_end={}", self.byte_end().unwrap()));
+            fields.push(format!("line={}", self.line().unwrap()));
+            fields.push(format!("column={}", self.column().unwrap()));
+        } else {
+            if kind == "element" || self.ordinal().is_none() {
+                fields.push(format!("name={:?}", self.name()));
             }
-            ExtractionPathSegment::Xml(XmlPathSegment::Attribute { name }) => {
-                format!("ExtractionPathSegment(kind='attribute', name={name:?})")
+            if let Some(ordinal) = self.ordinal() {
+                fields.push(format!("ordinal={ordinal}"));
             }
-            ExtractionPathSegment::Json(JsonPathSegment::ObjectKey { key }) => {
-                format!("ExtractionPathSegment(kind='object_key', name={key:?})")
-            }
-            ExtractionPathSegment::Json(JsonPathSegment::ArrayIndex { index })
-            | ExtractionPathSegment::Toml(TomlPathSegment::ArrayIndex { index }) => {
-                format!("ExtractionPathSegment(kind='array_index', ordinal={index})")
-            }
-            ExtractionPathSegment::Yaml(YamlPathSegment::MappingKey { key }) => {
-                format!("ExtractionPathSegment(kind='mapping_key', name={key:?})")
-            }
-            ExtractionPathSegment::Yaml(YamlPathSegment::SequenceIndex { index }) => {
-                format!("ExtractionPathSegment(kind='sequence_index', ordinal={index})")
-            }
-            ExtractionPathSegment::Toml(TomlPathSegment::TableKey { key }) => {
-                format!("ExtractionPathSegment(kind='table_key', name={key:?})")
-            }
-            ExtractionPathSegment::Raw(RawPathSegment {
-                byte_start,
-                byte_end,
-                line,
-                column,
-            }) => format!(
-                "ExtractionPathSegment(kind='text_span', byte_start={byte_start}, byte_end={byte_end}, line={line}, column={column})"
-            ),
         }
+        format!(
+            "ExtractionPathSegment(kind='{kind}', {})",
+            fields.join(", ")
+        )
     }
 }
 
@@ -323,12 +289,7 @@ impl PyExtractionOccurrence {
 
     #[getter]
     fn path(&self) -> Vec<PyExtractionPathSegment> {
-        self.inner
-            .path
-            .iter()
-            .cloned()
-            .map(|inner| PyExtractionPathSegment { inner })
-            .collect()
+        wrap_all(&self.inner.path)
     }
 
     #[getter]
@@ -373,12 +334,7 @@ impl PyExtractionReport {
 
     #[getter]
     fn occurrences(&self) -> Vec<PyExtractionOccurrence> {
-        self.inner
-            .occurrences
-            .iter()
-            .cloned()
-            .map(|inner| PyExtractionOccurrence { inner })
-            .collect()
+        wrap_all(&self.inner.occurrences)
     }
 
     #[getter]
@@ -388,12 +344,7 @@ impl PyExtractionReport {
 
     #[getter]
     fn diagnostics(&self) -> Vec<PyExtractionDiagnostic> {
-        self.inner
-            .diagnostics
-            .iter()
-            .cloned()
-            .map(|inner| PyExtractionDiagnostic { inner })
-            .collect()
+        wrap_all(&self.inner.diagnostics)
     }
 
     fn __repr__(&self) -> String {
@@ -422,20 +373,12 @@ impl PyResolveResult {
 
     #[getter]
     fn attempted_paths(&self) -> Vec<String> {
-        self.inner
-            .attempted_paths
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect()
+        path_strings(&self.inner.attempted_paths)
     }
 
     #[getter]
     fn ambiguity_candidates(&self) -> Vec<String> {
-        self.inner
-            .ambiguity_candidates
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect()
+        path_strings(&self.inner.ambiguity_candidates)
     }
 }
 
@@ -454,11 +397,7 @@ impl PyComposeResult {
 
     #[getter]
     fn resolved_files(&self) -> Vec<String> {
-        self.inner
-            .resolved_files
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect()
+        path_strings(&self.inner.resolved_files)
     }
 
     #[getter]
@@ -470,12 +409,7 @@ impl PyComposeResult {
 
     #[getter]
     fn warnings(&self) -> Vec<PyDiagnostic> {
-        self.inner
-            .warnings
-            .iter()
-            .cloned()
-            .map(|inner| PyDiagnostic { inner })
-            .collect()
+        wrap_all(&self.inner.warnings)
     }
 
     #[getter]
@@ -483,7 +417,7 @@ impl PyComposeResult {
         self.inner
             .variable_sources
             .iter()
-            .map(|(key, value)| (key.to_string(), variable_source_str(value).to_owned()))
+            .map(|(key, value)| (key.to_string(), enum_string(value)))
             .collect()
     }
 
@@ -511,22 +445,12 @@ impl PyValidationReport {
 
     #[getter]
     fn warnings(&self) -> Vec<PyDiagnostic> {
-        self.inner
-            .warnings
-            .iter()
-            .cloned()
-            .map(|inner| PyDiagnostic { inner })
-            .collect()
+        wrap_all(&self.inner.warnings)
     }
 
     #[getter]
     fn errors(&self) -> Vec<PyDiagnostic> {
-        self.inner
-            .errors
-            .iter()
-            .cloned()
-            .map(|inner| PyDiagnostic { inner })
-            .collect()
+        wrap_all(&self.inner.errors)
     }
 
     #[getter]
@@ -571,12 +495,7 @@ impl PyFrontmatter {
 
     #[getter]
     fn required_variables(&self) -> Vec<PyVariableName> {
-        self.inner
-            .required_variables()
-            .iter()
-            .cloned()
-            .map(|inner| PyVariableName { inner })
-            .collect()
+        wrap_all(self.inner.required_variables())
     }
 
     #[getter]
@@ -607,12 +526,7 @@ impl PyFrontmatter {
 
     #[getter]
     fn diagnostics(&self) -> Vec<PyDiagnostic> {
-        self.inner
-            .diagnostics()
-            .iter()
-            .cloned()
-            .map(|inner| PyDiagnostic { inner })
-            .collect()
+        wrap_all(self.inner.diagnostics())
     }
 }
 
@@ -634,12 +548,7 @@ impl PyParsedTemplate {
 
     #[getter]
     fn passes(&self) -> Vec<PyFrontmatter> {
-        self.inner
-            .passes()
-            .iter()
-            .cloned()
-            .map(|inner| PyFrontmatter { inner })
-            .collect()
+        wrap_all(self.inner.passes())
     }
 
     #[getter]
@@ -663,11 +572,7 @@ impl PyExpandedTemplate {
 
     #[getter]
     fn resolved_files(&self) -> Vec<String> {
-        self.inner
-            .resolved_files
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect()
+        path_strings(&self.inner.resolved_files)
     }
 
     /// Return the legacy single-frontmatter view for each expanded file.
@@ -698,16 +603,7 @@ impl PyExpandedTemplate {
         self.inner
             .frontmatters
             .iter()
-            .map(|(path, frontmatters)| {
-                (
-                    path.display().to_string(),
-                    frontmatters
-                        .iter()
-                        .cloned()
-                        .map(|inner| PyFrontmatter { inner })
-                        .collect(),
-                )
-            })
+            .map(|(path, frontmatters)| (path.display().to_string(), wrap_all(frontmatters)))
             .collect()
     }
 
@@ -716,15 +612,7 @@ impl PyExpandedTemplate {
         self.inner
             .include_chains
             .iter()
-            .map(|(path, chain)| {
-                (
-                    path.display().to_string(),
-                    chain
-                        .iter()
-                        .map(|entry| entry.display().to_string())
-                        .collect(),
-                )
-            })
+            .map(|(path, chain)| (path.display().to_string(), path_strings(chain)))
             .collect()
     }
 
@@ -757,12 +645,7 @@ impl PyFrontmatterInitResult {
 
     #[getter]
     fn discovered_variables(&self) -> Vec<PyVariableName> {
-        self.inner
-            .discovered_variables
-            .iter()
-            .cloned()
-            .map(|inner| PyVariableName { inner })
-            .collect()
+        wrap_all(&self.inner.discovered_variables)
     }
 
     #[getter]
@@ -796,21 +679,12 @@ impl PyInitResult {
 
     #[getter]
     fn scanned_templates(&self) -> Vec<String> {
-        self.inner
-            .scanned_templates
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect()
+        path_strings(&self.inner.scanned_templates)
     }
 
     #[getter]
     fn recommendations(&self) -> Vec<PyDiagnostic> {
-        self.inner
-            .recommendations
-            .iter()
-            .cloned()
-            .map(|inner| PyDiagnostic { inner })
-            .collect()
+        wrap_all(&self.inner.recommendations)
     }
 
     #[getter]
@@ -859,12 +733,7 @@ impl PyVerifyResult {
 
     #[getter]
     fn warnings(&self) -> Vec<PyDiagnostic> {
-        self.inner
-            .warnings
-            .iter()
-            .cloned()
-            .map(|inner| PyDiagnostic { inner })
-            .collect()
+        wrap_all(&self.inner.warnings)
     }
 
     fn __repr__(&self) -> String {
@@ -902,7 +771,7 @@ impl PyRenderer {
 
     fn render(&self, template: &str, context: &Bound<'_, PyAny>) -> PyResult<String> {
         self.inner
-            .render(template, extract_json_context(context)?)
+            .render(template, validated_input_value(context)?)
             .map_err(render_error_to_pyerr)
     }
 
@@ -913,7 +782,7 @@ impl PyRenderer {
         context: &Bound<'_, PyAny>,
     ) -> PyResult<String> {
         self.inner
-            .render_named(name, template, extract_json_context(context)?)
+            .render_named(name, template, validated_input_value(context)?)
             .map_err(render_error_to_pyerr)
     }
 }

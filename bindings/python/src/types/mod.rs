@@ -16,6 +16,23 @@ pub(crate) use results::{
     PyRenderer, PyResolveResult, PyValidationReport, PyVerifyResult,
 };
 
+macro_rules! wrap_types {
+    ($($wrapper:ty => $inner:ty),* $(,)?) => {$ (
+        impl From<$inner> for $wrapper {
+            fn from(inner: $inner) -> Self { Self { inner } }
+        }
+    )*};
+}
+wrap_types! {
+    PyVariableName => sc_composer::VariableName,
+    PyDiagnostic => sc_composer::Diagnostic,
+    PyExtractionDiagnostic => sc_composer::ExtractionDiagnostic,
+    PyExtractionPathSegment => sc_composer::ExtractionPathSegment,
+    PyExtractionOccurrence => sc_composer::ExtractionOccurrence<sc_composer::ExtractionPathSegment, sc_composer::ExtractionSource>,
+    PyFrontmatter => sc_composer::Frontmatter,
+    PyPassConfig => sc_composer::PassConfig,
+}
+
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyVariableName>()?;
     module.add_class::<PyProfileName>()?;

@@ -17,30 +17,42 @@ struct ExceptionDetails {
     diagnostic_occurrence: Option<usize>,
 }
 
-/// The six exception classes, resolved together so installation is
-/// all-or-nothing: a failure while loading any class caches nothing and the
-/// next call retries from scratch.
-struct ExceptionTypes {
-    compose: Py<PyType>,
-    render: Py<PyType>,
-    validation: Py<PyType>,
-    resolve: Py<PyType>,
-    include: Py<PyType>,
-    config: Py<PyType>,
+#[derive(Clone, Copy)]
+enum ExceptionType {
+    Compose,
+    Render,
+    Validation,
+    Resolve,
+    Include,
+    Config,
 }
 
-static EXCEPTION_TYPES: PyOnceLock<ExceptionTypes> = PyOnceLock::new();
+impl ExceptionType {
+    const ALL: [Self; 6] = [
+        Self::Compose,
+        Self::Render,
+        Self::Validation,
+        Self::Resolve,
+        Self::Include,
+        Self::Config,
+    ];
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Compose => "ScComposeError",
+            Self::Render => "ScRenderError",
+            Self::Validation => "ScValidationError",
+            Self::Resolve => "ScResolveError",
+            Self::Include => "ScIncludeError",
+            Self::Config => "ScConfigError",
+        }
+    }
+}
 
-/// Python source of the classes, kept as a real file so it is reviewed and
-/// linted as Python.
+static EXCEPTION_MODULE: PyOnceLock<Py<PyModule>> = PyOnceLock::new();
 const EXCEPTION_HELPERS: &str = include_str!("exceptions.py");
 
-impl ExceptionTypes {
-    fn get(py: Python<'_>) -> PyResult<&Self> {
-        EXCEPTION_TYPES.get_or_try_init(py, || Self::load(py))
-    }
-
-    fn load(py: Python<'_>) -> PyResult<Self> {
+fn exception_module(py: Python<'_>) -> PyResult<&Py<PyModule>> {
+    EXCEPTION_MODULE.get_or_try_init(py, || {
         let source = CString::new(EXCEPTION_HELPERS)
             .map_err(|error| PyException::new_err(format!("exception helper source: {error}")))?;
         let helpers = PyModule::from_code(
@@ -49,58 +61,18 @@ impl ExceptionTypes {
             c"<sc-compose-exceptions>",
             c"sc_compose._native_exception_helpers",
         )?;
-        let class = |name: &str| -> PyResult<Py<PyType>> {
-            Ok(helpers.getattr(name)?.cast_into::<PyType>()?.unbind())
-        };
-        Ok(Self {
-            compose: class("ScComposeError")?,
-            render: class("ScRenderError")?,
-            validation: class("ScValidationError")?,
-            resolve: class("ScResolveError")?,
-            include: class("ScIncludeError")?,
-            config: class("ScConfigError")?,
-        })
-    }
-
-    /// Public module names paired with their classes, in registration order.
-    fn named(&self) -> [(&'static str, &Py<PyType>); 6] {
-        [
-            ("ScComposeError", &self.compose),
-            ("ScRenderError", &self.render),
-            ("ScValidationError", &self.validation),
-            ("ScResolveError", &self.resolve),
-            ("ScIncludeError", &self.include),
-            ("ScConfigError", &self.config),
-        ]
-    }
-}
-
-/// Selects one class from the resolved table. Each marker type names a field,
-/// so the compiler checks the mapping instead of a string match.
-trait ExceptionType {
-    fn select(types: &ExceptionTypes) -> &Py<PyType>;
-}
-
-macro_rules! exception_type {
-    ($ty:ident, $field:ident) => {
-        struct $ty;
-        impl ExceptionType for $ty {
-            fn select(types: &ExceptionTypes) -> &Py<PyType> {
-                &types.$field
-            }
+        // Cache nothing unless every registered exception is a class.
+        for kind in ExceptionType::ALL {
+            helpers.getattr(kind.name())?.cast_into::<PyType>()?;
         }
-    };
+        Ok(helpers.unbind())
+    })
 }
-exception_type!(ScRenderError, render);
-exception_type!(ScValidationError, validation);
-exception_type!(ScResolveError, resolve);
-exception_type!(ScIncludeError, include);
-exception_type!(ScConfigError, config);
 
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    let py = module.py();
-    for (name, class) in ExceptionTypes::get(py)?.named() {
-        module.add(name, class.bind(py))?;
+    let helpers = exception_module(module.py())?.bind(module.py());
+    for kind in ExceptionType::ALL {
+        module.add(kind.name(), helpers.getattr(kind.name())?)?;
     }
     Ok(())
 }
@@ -111,11 +83,11 @@ pub(crate) fn compose_error_to_pyerr(error: ComposeError) -> PyErr {
 
 pub(crate) fn compose_error_with_roots(error: ComposeError, roots: &str) -> PyErr {
     match error {
-        ComposeError::Resolve(error) => exception_with_attrs::<ScResolveError>(
+        ComposeError::Resolve(error) => ExceptionType::Resolve.error(
             &escape_message(error.message(), error.code(), roots),
             Some(error.code().as_str()),
         ),
-        ComposeError::Include(error) => exception_with_attrs::<ScIncludeError>(
+        ComposeError::Include(error) => ExceptionType::Include.error(
             &escape_message(error.message(), error.code(), roots),
             Some(error.code().as_str()),
         ),
@@ -142,7 +114,7 @@ fn escape_message(message: &str, code: DiagnosticCode, roots: &str) -> String {
     reason = "These helpers accept owned error values from map_err and enum matching."
 )]
 pub(crate) fn validation_error_to_pyerr(error: ValidationError) -> PyErr {
-    exception_with_attrs::<ScValidationError>(error.message(), Some(error.code().as_str()))
+    ExceptionType::Validation.error(error.message(), Some(error.code().as_str()))
 }
 
 /// Raise a checked-render rejection with the CLI's diagnostic code
@@ -157,7 +129,7 @@ pub(crate) fn output_check_error_to_pyerr(error: OutputCheckError) -> PyErr {
         || error.to_string(),
         |diagnostic| format!("{error}: {}", diagnostic.message),
     );
-    exception_with_attrs::<ScRenderError>(
+    ExceptionType::Render.error(
         &message,
         diagnostic.map(|diagnostic| diagnostic.code.as_str()),
     )
@@ -168,7 +140,7 @@ pub(crate) fn output_check_error_to_pyerr(error: OutputCheckError) -> PyErr {
     reason = "These helpers accept owned error values from map_err and enum matching."
 )]
 pub(crate) fn render_error_to_pyerr(error: RenderError) -> PyErr {
-    exception_with_attrs::<ScRenderError>(error.message(), error.code().map(DiagnosticCode::as_str))
+    ExceptionType::Render.error(error.message(), error.code().map(DiagnosticCode::as_str))
 }
 
 #[allow(
@@ -176,7 +148,7 @@ pub(crate) fn render_error_to_pyerr(error: RenderError) -> PyErr {
     reason = "These helpers accept owned error values from map_err and enum matching."
 )]
 pub(crate) fn config_error_to_pyerr(error: ConfigError) -> PyErr {
-    exception_with_attrs::<ScConfigError>(error.message(), Some(error.code().as_str()))
+    ExceptionType::Config.error(error.message(), Some(error.code().as_str()))
 }
 
 #[allow(
@@ -184,7 +156,7 @@ pub(crate) fn config_error_to_pyerr(error: ConfigError) -> PyErr {
     reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."
 )]
 pub(crate) fn validation_error(message: String, code: Option<&str>) -> PyErr {
-    exception_with_attrs::<ScValidationError>(&message, code)
+    ExceptionType::Validation.error(&message, code)
 }
 
 #[allow(
@@ -192,7 +164,7 @@ pub(crate) fn validation_error(message: String, code: Option<&str>) -> PyErr {
     reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."
 )]
 pub(crate) fn config_error(message: String, code: Option<&str>) -> PyErr {
-    exception_with_attrs::<ScConfigError>(&message, code)
+    ExceptionType::Config.error(&message, code)
 }
 
 #[allow(
@@ -204,7 +176,7 @@ pub(crate) fn config_error_with_recovery_hints(
     code: Option<&str>,
     recovery_hints: Vec<String>,
 ) -> PyErr {
-    exception_with_details::<ScConfigError>(
+    ExceptionType::Config.with_details(
         &message,
         code,
         ExceptionDetails {
@@ -234,39 +206,37 @@ pub(crate) fn extract_error_to_pyerr(error: ExtractError) -> PyErr {
         diagnostic_occurrence: diagnostic
             .and_then(|diagnostic| diagnostic.occurrence.map(|index| index.0)),
     };
-    exception_with_details::<ScConfigError>(
+    ExceptionType::Config.with_details(
         &extract_error_message(&error),
         Some(error.code().as_str()),
         details,
     )
 }
 
-fn exception_with_attrs<T: ExceptionType>(message: &str, code: Option<&str>) -> PyErr {
-    exception_with_details::<T>(message, code, ExceptionDetails::default())
-}
+impl ExceptionType {
+    fn error(self, message: &str, code: Option<&str>) -> PyErr {
+        self.with_details(message, code, ExceptionDetails::default())
+    }
 
-fn exception_with_details<T: ExceptionType>(
-    message: &str,
-    code: Option<&str>,
-    details: ExceptionDetails,
-) -> PyErr {
-    Python::attach(|py| {
-        ExceptionTypes::get(py)
-            .and_then(|types| {
-                T::select(types).bind(py).call1((
-                    message,
-                    code.map(str::to_owned),
-                    details.recovery_hints,
-                    details.diagnostic_kind,
-                    details.diagnostic_message,
-                    details.diagnostic_occurrence,
-                ))
-            })
-            .map_or_else(
-                |construction_error| fallback_exception(py, message, code, &construction_error),
-                |instance| PyErr::from_value(instance.into_any()),
-            )
-    })
+    fn with_details(self, message: &str, code: Option<&str>, details: ExceptionDetails) -> PyErr {
+        Python::attach(|py| {
+            exception_module(py)
+                .and_then(|module| {
+                    module.bind(py).getattr(self.name())?.call1((
+                        message,
+                        code.map(str::to_owned),
+                        details.recovery_hints,
+                        details.diagnostic_kind,
+                        details.diagnostic_message,
+                        details.diagnostic_occurrence,
+                    ))
+                })
+                .map_or_else(
+                    |construction_error| fallback_exception(py, message, code, &construction_error),
+                    |instance| PyErr::from_value(instance.into_any()),
+                )
+        })
+    }
 }
 
 /// The adapter's one fallback when a typed class cannot be loaded or
@@ -393,14 +363,19 @@ mod tests {
         Python::attach(|py| {
             let module = PyModule::new(py, "_native").unwrap();
             register(&module).unwrap();
-            let types = ExceptionTypes::get(py).unwrap();
-            let base = types.compose.bind(py);
-            for (name, class) in types.named() {
-                let class = class.bind(py);
+            let types = exception_module(py).unwrap().bind(py);
+            let base = types
+                .getattr("ScComposeError")
+                .unwrap()
+                .cast_into::<PyType>()
+                .unwrap();
+            for kind in ExceptionType::ALL {
+                let name = kind.name();
+                let class = types.getattr(name).unwrap().cast_into::<PyType>().unwrap();
                 assert_eq!(class.name().unwrap(), name);
                 assert_eq!(class.module().unwrap(), "builtins");
-                assert!(class.is_subclass(base).unwrap(), "{name}");
-                assert!(module.getattr(name).unwrap().is(class), "{name}");
+                assert!(class.is_subclass(&base).unwrap(), "{name}");
+                assert!(module.getattr(name).unwrap().is(&class), "{name}");
             }
             assert!(EXCEPTION_HELPERS.lines().count() > 1);
         });

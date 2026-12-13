@@ -24,6 +24,7 @@ crate-type = ["cdylib", "rlib"]
 pyo3 = "0.30"
 sc-composer.workspace = true
 sc-compose-config.workspace = true
+serde.workspace = true
 serde_json = "1"
 serde_yaml.workspace = true
 
