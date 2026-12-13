@@ -101,7 +101,14 @@ pub(crate) fn run_template_init(
                 .vars
                 .iter()
                 .map(|(name, value)| {
-                    parse_var_name(name).map(|validated| (validated, value.clone()))
+                    let validated = parse_var_name(name)?;
+                    if value.is_empty() {
+                        return Err(CommandError::usage_with_code(
+                            anyhow!("empty value for --var {name}"),
+                            DiagnosticCode::ErrConfigParse,
+                        ));
+                    }
+                    Ok((validated, value.clone()))
                 })
                 .collect::<Result<Vec<_>, CommandError>>()?;
             Ok(InitPass {

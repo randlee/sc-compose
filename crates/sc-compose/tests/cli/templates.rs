@@ -24,6 +24,7 @@ fn template_init_rejects_empty_value() {
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     let json: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(json["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    assert_eq!(json["diagnostics"][0]["message"], "empty value for --var a");
 }
 
 #[test]
