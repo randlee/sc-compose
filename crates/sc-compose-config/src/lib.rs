@@ -166,7 +166,7 @@ fn setting(
 ) -> Option<PathBuf> {
     if let Some(name) = env_var
         && let Some(value) = defaults::var(env, name)
-        && (name != defaults::LOG_ROOT_ENV || !value.is_empty())
+        && !value.is_empty()
     {
         let path = PathBuf::from(value);
         return Some(if name == defaults::LOG_ROOT_ENV {

@@ -882,3 +882,60 @@ fn bad_entry_after_explicit_disable_does_not_restore_older_root() {
         && entry.source.contains("project")
         && entry.reason == "empty path"));
 }
+
+#[test]
+fn empty_directory_overrides_do_not_grant_current_directory_roots() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    dirs(
+        root,
+        &[
+            "home",
+            "project/.sc",
+            "other/examples",
+            "bin",
+            "safe-templates",
+            "safe-data/examples",
+            "safe-log",
+        ],
+    );
+    write(
+        root,
+        "project/.sc/sc-compose.toml",
+        "templates_dir = '../safe-templates'\ndata_dir = '../safe-data'\nlog_root = '../safe-log'\n",
+    );
+    let mut environment = env(root);
+    environment.current_dir = root.join("other");
+    for name in [
+        "SC_COMPOSE_TEMPLATE_DIR",
+        "SC_COMPOSE_DATA_DIR",
+        "SC_LOG_ROOT",
+    ] {
+        environment.vars.push((name.into(), OsString::new()));
+    }
+    let settings = load(&root.join("project"), &environment);
+    assert_eq!(
+        settings.templates_dir,
+        root.join("safe-templates").canonicalize().unwrap()
+    );
+    assert_eq!(
+        settings.data_dir,
+        root.join("safe-data").canonicalize().unwrap()
+    );
+    assert_eq!(
+        settings.log_root,
+        root.join("safe-log").canonicalize().unwrap()
+    );
+    assert!(
+        !settings
+            .roots
+            .paths()
+            .contains(&root.join("other").canonicalize().unwrap())
+    );
+    assert!(
+        !settings
+            .roots
+            .paths()
+            .contains(&root.join("other/examples").canonicalize().unwrap())
+    );
+}
