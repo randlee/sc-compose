@@ -625,3 +625,41 @@ fn render_all_rejects_extra_contexts_before_rendering() {
             .contains("expected 1 render contexts, got 2")
     );
 }
+
+#[test]
+fn root_passes_win_over_included_headers_and_preserve_crlf() {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(directory.path().join("root.j2"), "---\r\npass: 1\r\ndefaults: {a: A}\r\n---\r\n---\r\npass: 2\r\ndefaults: {b: B}\r\n---\r\n@<child.j2>\r\n").unwrap();
+    fs::write(
+        directory.path().join("child.j2"),
+        "---\r\npass: 9\r\n---\r\n{{ a }} {{{ b }}}\r\n",
+    )
+    .unwrap();
+    let mut observer = CapturingObserver::default();
+    let result = compose_with_observer(
+        &ComposeRequest {
+            runtime: None,
+            mode: ComposeMode::File {
+                template_path: "root.j2".into(),
+            },
+            root: ConfiningRoot::new(directory.path()).unwrap(),
+            vars_input: BTreeMap::new(),
+            vars_env: BTreeMap::new(),
+            vars_defaults: BTreeMap::new(),
+            guidance_block: None,
+            user_prompt: None,
+            policy: ComposePolicy::default(),
+        },
+        &mut observer,
+    )
+    .unwrap();
+    assert_eq!(result.rendered_text, "A B\r\n");
+    assert_eq!(
+        observer
+            .pass_start
+            .iter()
+            .map(|event| event.pass_number)
+            .collect::<Vec<_>>(),
+        vec![1, 2]
+    );
+}

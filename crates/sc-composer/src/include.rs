@@ -45,6 +45,15 @@ pub struct SourceLocation {
 }
 
 impl ExpandedTemplate {
+    pub(crate) fn root_passes(&self) -> &[Frontmatter] {
+        self.frontmatters
+            .iter()
+            .find_map(|(path, passes)| {
+                (Some(path) == self.resolved_files.first()).then_some(passes.as_slice())
+            })
+            .unwrap_or_default()
+    }
+
     /// Find the source file and line of a one-based line of [`Self::text`].
     ///
     /// `template_path`, `root` and `policy` must be the values the template

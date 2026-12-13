@@ -68,11 +68,7 @@ pub(crate) fn collect_validation_state(
 /// Root frontmatter opts into argument-only discovery independently of strict
 /// diagnostics. Schema-less templates retain their existing strict/default scan.
 pub(super) fn discovery_scan_mode(expanded: &ExpandedTemplate, strict: bool) -> ScanMode {
-    let root = expanded.resolved_files.first();
-    let has_frontmatter = expanded
-        .frontmatters
-        .iter()
-        .any(|(path, passes)| Some(path) == root && !passes.is_empty());
+    let has_frontmatter = !expanded.root_passes().is_empty();
     if has_frontmatter || strict {
         ScanMode::ArgumentsOnly
     } else {
@@ -85,22 +81,13 @@ fn populate_pass_validation_maps(
     expanded: &ExpandedTemplate,
     mode: ScanMode,
 ) {
-    let root_path = expanded.resolved_files.first();
-    let root_passes = expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| {
-            root_path
-                .is_some_and(|root| path == root)
-                .then(|| passes.clone())
-        })
-        .unwrap_or_default();
+    let root_passes = expanded.root_passes();
     if root_passes.is_empty() {
         state.referenced_variables = discover_tokens_for(&expanded.text, 2, mode);
         return;
     }
 
-    let parsed = ParsedTemplate::from_parts(root_passes, expanded.text.clone());
+    let parsed = ParsedTemplate::from_parts(root_passes.to_vec(), expanded.text.clone());
 
     let referenced_variables_by_pass = discover_all_pass_tokens_for(&parsed, mode);
     let root_pass_declared = parsed

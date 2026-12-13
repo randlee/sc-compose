@@ -116,6 +116,7 @@ fn compose_expanded(
     observer.on_validation_outcome(&validation_outcome);
     fail_if_invalid(validation_outcome.errors)?;
 
+    let preserve_crlf = expanded.resolved_files.len() > 1 && expanded.text.ends_with("\r\n");
     let (rendered_text, failing_pass) = render_expanded(
         request,
         observer,
@@ -123,13 +124,10 @@ fn compose_expanded(
         &mut validation_state,
         &validation_report.resolve_result.resolved_path,
         variable_delimiters,
+        preserve_crlf,
     )?;
     report_rendered_bytes(observer, rendered_text.len());
-    let rendered_text = assemble_composed_output(
-        &rendered_text,
-        request,
-        expanded.resolved_files.len() > 1 && expanded.text.ends_with("\r\n"),
-    );
+    let rendered_text = assemble_composed_output(&rendered_text, request, preserve_crlf);
 
     Ok(ComposeResult {
         rendered_text,
@@ -172,9 +170,9 @@ fn render_expanded(
     validation_state: &mut crate::validation::ValidationState,
     resolved_path: &Path,
     variable_delimiters: Option<(&str, &str)>,
+    preserve_crlf: bool,
 ) -> Result<(String, Option<u8>), ComposeError> {
-    let preserve_crlf = expanded.resolved_files.len() > 1 && expanded.text.ends_with("\r\n");
-    let parsed = parsed_root_template(expanded, resolved_path);
+    let parsed = ParsedTemplate::from_parts(expanded.root_passes().to_vec(), expanded.text.clone());
     let template_name = resolved_template_name(resolved_path);
     let locate = |error: crate::RenderError| {
         error.located_in(expanded, resolved_path, &request.root, &request.policy)
@@ -246,18 +244,6 @@ fn report_rendered_bytes(observer: &mut dyn CompositionObserver, count: usize) {
         rendered_bytes: Some(count),
         code: None,
     });
-}
-
-fn parsed_root_template(
-    expanded: &crate::ExpandedTemplate,
-    resolved_path: &std::path::Path,
-) -> ParsedTemplate {
-    let root_passes = expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| (path == resolved_path).then(|| passes.clone()))
-        .unwrap_or_default();
-    ParsedTemplate::from_parts(root_passes, expanded.text.clone())
 }
 
 /// Render all passes in sequence for a parsed multi-pass template.
