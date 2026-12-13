@@ -14,16 +14,14 @@ Add one directory per user template under this root.\n\
 - `sc-compose templates <name>` renders the single root-level `*.j2` file in the pack.\n\
 - `sc-compose templates add <src> [name]` imports a file or directory as one pack.\n";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum StoreKind {
-    Examples,
-    Templates,
+#[derive(Clone, Debug)]
+pub(crate) struct ExampleStore {
+    pub(crate) source_dir: PathBuf,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct TemplateStore {
     pub(crate) source_dir: PathBuf,
-    kind: StoreKind,
 }
 
 #[derive(Clone, Debug)]
@@ -109,58 +107,14 @@ struct TemplateManifest {
     input_defaults: BTreeMap<String, serde_json::Value>,
 }
 
-impl TemplateStore {
-    pub(crate) fn examples(data_dir: &Path) -> Self {
+impl ExampleStore {
+    pub(crate) fn new(data_dir: &Path) -> Self {
         Self {
             source_dir: data_dir.join("examples"),
-            kind: StoreKind::Examples,
         }
-    }
-
-    pub(crate) fn templates(templates_dir: &Path) -> Self {
-        Self {
-            source_dir: templates_dir.to_path_buf(),
-            kind: StoreKind::Templates,
-        }
-    }
-
-    pub(crate) fn ensure_templates_root(&self) -> Result<()> {
-        if self.kind != StoreKind::Templates {
-            return Ok(());
-        }
-
-        fs::create_dir_all(&self.source_dir).with_context(|| {
-            format!(
-                "failed to create user template root {}",
-                self.source_dir.display()
-            )
-        })?;
-        let readme = self.source_dir.join("README.md");
-        if !readme.exists() {
-            fs::write(&readme, TEMPLATE_ROOT_README)
-                .with_context(|| format!("failed to write {}", readme.display()))?;
-        }
-        Ok(())
-    }
-
-    pub(crate) fn list(&self) -> Result<Vec<TemplateMeta>> {
-        if !self.source_dir.exists() {
-            return Ok(Vec::new());
-        }
-
-        let mut packs = match self.kind {
-            StoreKind::Examples => self.list_examples()?,
-            StoreKind::Templates => self.list_templates()?,
-        };
-        packs.sort_by(|left, right| left.name.cmp(&right.name));
-        Ok(packs)
     }
 
     pub(crate) fn get_example(&self, name: &str) -> Result<Option<TemplatePack>> {
-        assert!(
-            self.kind == StoreKind::Examples,
-            "TemplateStore::get_example requires StoreKind::Examples"
-        );
         if !self.source_dir.exists() {
             return Ok(None);
         }
@@ -182,14 +136,72 @@ impl TemplateStore {
         }
     }
 
+    pub(crate) fn list(&self) -> Result<Vec<TemplateMeta>> {
+        if !self.source_dir.exists() {
+            return Ok(Vec::new());
+        }
+        let entries = self.discover_example_entries()?;
+        let mut packs = Vec::new();
+        for (name, paths) in entries {
+            match paths.as_slice() {
+                [path] => packs.push(TemplateMeta {
+                    name,
+                    path: path.clone(),
+                    description: None,
+                    version: None,
+                }),
+                _ => return Err(example_name_collision_error(&name, &paths)),
+            }
+        }
+        packs.sort_by(|left, right| left.name.cmp(&right.name));
+        Ok(packs)
+    }
+
+    fn discover_example_entries(&self) -> Result<BTreeMap<String, Vec<PathBuf>>> {
+        let mut entries = BTreeMap::<String, Vec<PathBuf>>::new();
+        for entry in fs::read_dir(&self.source_dir)
+            .with_context(|| format!("failed to read {}", self.source_dir.display()))?
+        {
+            let entry = entry
+                .with_context(|| format!("failed to enumerate {}", self.source_dir.display()))?;
+            let path = entry.path();
+            if !path.is_file() || !is_j2_template(&path) {
+                continue;
+            }
+            if let Some(name) = example_name_for_path(&path) {
+                entries.entry(name).or_default().push(path);
+            }
+        }
+        Ok(entries)
+    }
+}
+
+impl TemplateStore {
+    pub(crate) fn new(templates_dir: &Path) -> Self {
+        Self {
+            source_dir: templates_dir.to_path_buf(),
+        }
+    }
+
+    pub(crate) fn ensure_templates_root(&self) -> Result<()> {
+        fs::create_dir_all(&self.source_dir).with_context(|| {
+            format!(
+                "failed to create user template root {}",
+                self.source_dir.display()
+            )
+        })?;
+        let readme = self.source_dir.join("README.md");
+        if !readme.exists() {
+            fs::write(&readme, TEMPLATE_ROOT_README)
+                .with_context(|| format!("failed to write {}", readme.display()))?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn get_template(
         &self,
         name: &str,
     ) -> std::result::Result<Option<TemplatePack>, GetTemplateError> {
-        assert!(
-            self.kind == StoreKind::Templates,
-            "TemplateStore::get_template requires StoreKind::Templates"
-        );
         validate_pack_name(name).map_err(GetTemplateError::Parse)?;
         self.find_template_dir(name)
             .map(|path| load_template_pack(&path))
@@ -201,10 +213,6 @@ impl TemplateStore {
         source: &Path,
         requested_name: Option<&str>,
     ) -> std::result::Result<TemplateAddResult, AddError> {
-        assert!(
-            self.kind == StoreKind::Templates,
-            "TemplateStore::add requires StoreKind::Templates"
-        );
         self.ensure_templates_root().map_err(AddError::Other)?;
 
         let source = fs::canonicalize(source)
@@ -251,42 +259,10 @@ impl TemplateStore {
         })
     }
 
-    fn list_examples(&self) -> Result<Vec<TemplateMeta>> {
-        let entries = self.discover_example_entries()?;
-        let mut packs = Vec::new();
-        for (name, paths) in entries {
-            match paths.as_slice() {
-                [path] => packs.push(TemplateMeta {
-                    name,
-                    path: path.clone(),
-                    description: None,
-                    version: None,
-                }),
-                _ => return Err(example_name_collision_error(&name, &paths)),
-            }
+    pub(crate) fn list(&self) -> Result<Vec<TemplateMeta>> {
+        if !self.source_dir.exists() {
+            return Ok(Vec::new());
         }
-        Ok(packs)
-    }
-
-    fn discover_example_entries(&self) -> Result<BTreeMap<String, Vec<PathBuf>>> {
-        let mut entries = BTreeMap::<String, Vec<PathBuf>>::new();
-        for entry in fs::read_dir(&self.source_dir)
-            .with_context(|| format!("failed to read {}", self.source_dir.display()))?
-        {
-            let entry = entry
-                .with_context(|| format!("failed to enumerate {}", self.source_dir.display()))?;
-            let path = entry.path();
-            if !path.is_file() || !is_j2_template(&path) {
-                continue;
-            }
-            if let Some(name) = example_name_for_path(&path) {
-                entries.entry(name).or_default().push(path);
-            }
-        }
-        Ok(entries)
-    }
-
-    fn list_templates(&self) -> Result<Vec<TemplateMeta>> {
         let mut packs = Vec::new();
         for entry in fs::read_dir(&self.source_dir)
             .with_context(|| format!("failed to read {}", self.source_dir.display()))?
@@ -314,6 +290,7 @@ impl TemplateStore {
                     .and_then(|manifest| manifest.version.clone()),
             });
         }
+        packs.sort_by(|left, right| left.name.cmp(&right.name));
         Ok(packs)
     }
 

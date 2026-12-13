@@ -8,7 +8,7 @@ use anyhow::{Context, Result};
 use sc_composer::parse_template_document;
 
 use crate::path_utils::to_forward_slash;
-use crate::template_store::{TemplateMeta, TemplateStore};
+use crate::template_store::{ExampleStore, TemplateMeta};
 
 pub(super) struct Example {
     meta: TemplateMeta,
@@ -17,7 +17,7 @@ pub(super) struct Example {
     extensions: BTreeSet<String>,
 }
 
-pub(super) fn load(store: &TemplateStore) -> Result<Vec<Example>> {
+pub(super) fn load(store: &ExampleStore) -> Result<Vec<Example>> {
     store
         .list()?
         .into_iter()

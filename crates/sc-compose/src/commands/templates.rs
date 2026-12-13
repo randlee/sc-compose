@@ -16,7 +16,7 @@ pub(crate) fn run_templates_list(
     _args: &ListArgs,
     settings: &sc_compose_config::Settings,
 ) -> Result<i32, CommandError> {
-    let store = TemplateStore::templates(&settings.templates_dir);
+    let store = TemplateStore::new(&settings.templates_dir);
     let packs = store
         .list()
         .map_err(|error| CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse))?;
@@ -34,7 +34,7 @@ pub(crate) fn run_templates_render(
         .name
         .as_deref()
         .ok_or_else(|| CommandError::usage(anyhow!("missing template pack name")))?;
-    let store = TemplateStore::templates(&settings.templates_dir);
+    let store = TemplateStore::new(&settings.templates_dir);
     let pack = match store.get_template(name) {
         Ok(Some(pack)) => pack,
         Ok(None) => {
@@ -68,7 +68,7 @@ pub(crate) fn run_templates_add(
     args: &TemplatesAddArgs,
     settings: &sc_compose_config::Settings,
 ) -> Result<i32, CommandError> {
-    let store = TemplateStore::templates(&settings.templates_dir);
+    let store = TemplateStore::new(&settings.templates_dir);
     let result = match store.add(&args.src, args.name.as_deref()) {
         Ok(result) => result,
         Err(AddError::AlreadyExists { destination }) => {
