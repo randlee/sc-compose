@@ -202,14 +202,6 @@
 | sc-compose/tests/json_cli/validate.rs:683 | `1 explicit caller values (overridden)` | REWRITE | unspecified (human text; assert --json field/code) |
 | sc-compose/tests/json_cli/validate.rs:684 | `1 root frontmatter defaults (fallback)` | REWRITE | unspecified (human text; assert --json field/code) |
 | sc-compose/tests/json_cli/validate.rs:685 | `0 template-pack defaults` | REWRITE | unspecified (human text; assert --json field/code) |
-| sc-compose/tests/sc_lint_check_native.rs:69 | `cargo check --workspace` | REWRITE | unspecified (human text; assert --json field/code) |
-| sc-compose/tests/sc_lint_clippy_native.rs:80 | `cargo clippy --workspace --all-targets -- -D warnings` | REWRITE | unspecified; no code asserted |
-| sc-compose/tests/sc_lint_line_counts.rs:69 | `source file size limits satisfied` | REWRITE | unspecified (human text; assert --json field/code) |
-| sc-compose/tests/sc_lint_line_counts.rs:96 | `exceeds limit 5` | REWRITE | unspecified; no code asserted |
-| sc-compose/tests/sc_lint_line_counts.rs:102 | `exceeds limit 5` | REWRITE | unspecified; no code asserted |
-| sc-compose/tests/sc_lint_lint_ci.rs:69 | `manifests failed` | DROP | unspecified; code/variant already asserted nearby |
-| sc-compose/tests/sc_lint_lint_fast.rs:131 | `manifests failed` | DROP | unspecified; code/variant already asserted nearby |
-| sc-compose/tests/sc_lint_view_findings.rs:116 | `failed to build findings view` | DROP | unspecified; code/variant already asserted nearby |
 | sc-composer-beads/src/execute.rs:1251 | `Reconcile before pouring again` | DROP | unspecified; code/variant already asserted nearby |
 | sc-composer-beads/src/execute.rs:1334 | `graph parent `nosuch` does not exist` | DROP | unspecified; code/variant already asserted nearby |
 | sc-composer-beads/src/execute.rs:1427 | `argument cannot be represented` | DROP | unspecified; code/variant already asserted nearby |

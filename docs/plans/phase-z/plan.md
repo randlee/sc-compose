@@ -37,15 +37,16 @@ Resolves every conflict found in the records scan:
 | Z1.9 | bindings/python, beads-python | Expose Z1.1–Z1.8 in wheels; parity test per R9 row | py +~400 |
 | Z1.10 | all tests | Per `test-pins.md`: drop 148 wording pins (~450 lines), rewrite 91 to codes/`--json` fields (~190), keep 83 (rendered output, record-stated, crash/security guards) | tests −~450 |
 
-Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after its library bead. Net production lines: CLI ~−5,900 (incl. Z1.19 sc-lint removal ~−735), libraries ~+5,000, wheel ~+615 (Z1.9a–e); duplicates removed: 5.
+Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after its library bead. Net production lines: CLI ~−6,100 (incl. Z1.19 sc-lint removal −935), libraries ~+5,000, wheel ~+615 (Z1.9a–e); duplicates removed: 5.
 
 | Z1.9a–e | python | Wheel parity split per library (composer, beads, packs, reports, config); signatures and PT ids in architecture.md 'CLI feature ownership'; each depends only on its library bead | +155/+30/+145/+220/+65 |
-| Z1.19 | sc-compose | Remove the sc-lint runner and every sc-lint reference except sc-lint-attributes (Rand 15:07, 15:09); inventory in sc-lint-removal.md; release note in CHANGELOG | CLI −~735, tests − |
+| Z1.19 | sc-compose | Remove the sc-lint runner and every sc-lint reference except sc-lint-attributes (Rand 15:07, 15:09); inventory in sc-lint-removal.md; release note in CHANGELOG | CLI −935; tests/fixtures ≈ −5,000 |
 
 Wave 1 rule (ANC-009, ANC-002): behaviour-preserving moves and removals; contract tests unchanged. Defects found go to Z3.3.
-Order: Z0 records → Z1.10 (pins keyed to develop lines) → Z1.1 → Z1.3 → Z1.7; Z1.8 → Z1.6; Z1.11/Z1.12 after Z1.1–Z1.4; Z1.16 after Z1.1, Z1.2, Z1.3, Z1.5, Z1.6, Z1.7, Z1.8, Z1.19.
+Order: Z0 records → Z1.10 (pins keyed to develop lines) → Z1.1 → Z1.3 → Z1.7; Z1.8 → Z1.6; Z1.11/Z1.12 after Z1.1–Z1.4; Z1.16 after Z1.1, Z1.2, Z1.3, Z1.5, Z1.6, Z1.7, Z1.8, Z1.19. Z1.3 and Z1.6 after Z1.19 (shared template_lint.rs, mod.rs, dispatch.rs, schema.rs).
+Lint gate: every wave-1 bead is done only when `just lint full` passes. sc-lint.toml:8 identity-literals pins move with the code: Z1.8 repoints SC_COMPOSE_DATA_DIR / SC_COMPOSE_TEMPLATE_DIR to their new home in sc-compose-config (Z1.6 if any stay in packs); Z1.19 drops SC_COMPOSE_TEMPLATE_CONTRACTS_SCOPE; Z1.3 has no pinned literal left after Z1.19.
 Wave-ends: each wave is poured with its hexide-wave formula and closed by an aggressive hexide-wave-end (reviewers + quality-mgr + triage); wave N+1 is poured only after wave N's wave-end. Bead edges: every wave-2 dev bead depends on every wave-1 dev bead, every wave-3 bead on every wave-2 bead; review beads block no later dev bead (plan check C14). Wave 0's record check is in bead Z0.
-Z1.10 counts (from test-pins.md): DROP 152 (tests −450), REWRITE 95 (≈190 lines changed, net ±0), KEEP 75; sc-sha's 10 rows are in scope.
+Z1.10 counts (from test-pins.md): DROP 149 (tests −440), REWRITE 90 (≈180 lines changed, net ±0), KEEP 75 (8 rows in tests/sc_lint_*.rs removed: Z1.19 deletes those files); sc-sha's 10 rows are in scope.
 
 ### Wave 1 — redundant-code cleanup (wave-6/7 aggressive findings mapped to develop)
 
@@ -56,7 +57,7 @@ Z1.10 counts (from test-pins.md): DROP 152 (tests −450), REWRITE 95 (≈190 li
 | Z1.13 include/resolver/composer/validation internals (after Z1.1, Z1.3) | sc-composer | −170 |
 | Z1.14 execute/request/contract/errors/pour (after Z1.5) | sc-composer-beads | −215 |
 | Z1.15 graph/runner/render/snapshot (after Z1.14, Z1.5) | sc-composer-beads | −380 |
-| Z1.16 CLI observability, global `--json`, dups (after Z1.2, Z1.3, Z1.7) | sc-compose | −275 |
+| Z1.16 CLI observability, dups (per-command `--json` kept; global `--json` moved to Z3.5) (after Z1.2, Z1.3, Z1.7) | sc-compose | −275 |
 | Z1.17 bindings/python internals (after Z1.9) | python | −145 |
 | Z1.18 beads-python internals (after Z1.9, Z1.14) | beads-python | −135 |
 | Additions folded into Z1.1–Z1.9 | various | −750 |
@@ -85,6 +86,8 @@ Quirks Q1, Q5, Q6, Q8, Q10, Q11 (fix); Q2, Q3, Q7 (remove); Q4 remove; Q9 fix (`
 5. Q9 = A: `--json` errors gain optional `cause` chain and `hints[]` from the library error (default, pending).
 6. ANC-009 "cleanup in the first wave, then fixes" (default, pending lock).
 7. Five unrecorded questions are decision beads comp-phase-z.5–.9, out of scope until decided.
+
+| Z3.5 | sc-compose | Global `--json` flag (clap global), delete cli/capability.rs; FR-24.24 carve-out = Rand approval item 4; **not poured until Rand approves** | −~60 |
 
 ## Q table (wave 3; verified on develop)
 
@@ -116,7 +119,7 @@ FR-24.24 = v1.7.0 (f4fda4b9) functions reachable with `--render-by bd`; FR-24.2 
 | Z3.1 Q11 | Inside FR-24.24. Carve-out: "a bd capture/wait failure after a successful spawn is reported as `<new code>` with its cause (v1.7.0: `BEADS_BD_UNAVAILABLE`)". **Rand approval item 2** |
 | Z3.2 | Outside: extract-only; messages/hints/confidence value |
 | Z3.4 Q9 | Inside FR-24.2/FR-24.24 (additive). Carve-out: "`--json` error envelopes may carry optional `cause` and `hints[]`; every v1.7.0 field keeps name, type, presence". **Rand approval item 3 (with Q9)** |
-| Z1.16 global `--json` | Inside FR-24.24 narrowly: `sc-compose --json bead …` was a usage error in v1.7.0. Carve-out: "`--json` accepted in any position; invocations v1.7.0 rejected only for `--json` placement are not covered". **Rand approval item 4** |
+| Z3.5 global `--json` (moved from Z1.16) | Inside FR-24.24 narrowly: `sc-compose --json bead …` was a usage error in v1.7.0. Carve-out: "`--json` accepted in any position; invocations v1.7.0 rejected only for `--json` placement are not covered". **Rand approval item 4** |
 | Z1.17 | Outside: no path-type change in wave 1 (moved to Z3.3) |
 | Z3.3 non-UTF-8 wheel paths | Inside FR-24.2 if adopted: "non-UTF-8 path arguments accepted instead of `UnicodeEncodeError`; rendered bytes unchanged". **Rand approval item 5** |
 | Z1.19 sc-lint removal | Outside: `sc-compose lint` runner is not a rendering function; release note entry (Rand ruling 2026-12-13) |
