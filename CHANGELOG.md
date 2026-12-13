@@ -16,12 +16,27 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - The minimum supported Rust version is 1.98.1.
-- Breaking Rust `sc-composer-beads` API change: all seven `execute_bead_request*`
+- Breaking Rust `sc-composer-beads` API change: the `execute_bead_request*`
   and `execute_graph_revision*` convenience exports are replaced by
   `execute(&request, BeadExecution { ..Default::default() })`. The context holds
   rendering options, an optional revision, runner, and typed diagnostic callback.
-  Revision execution now forwards that callback. CLI and Python operation names,
-  receipt fields, and diagnostic codes are unchanged.
+  Revision execution now forwards that callback. CLI and Python operation names
+  and receipt fields remain the same.
+- Invalid graph-revision operations now report
+  `BEADS_REQUEST_DESERIALIZATION_FAILED` instead of `BEADS_DIRECT_REQUEST_INVALID`.
+  Invalid or non-directory `allowed_roots` now report
+  `BEADS_REQUEST_DESERIALIZATION_FAILED` rather than being silently ignored;
+  relative roots resolve against the request working directory.
+- Python Beads errors expose their applicable stage, details and recovery from
+  the structured diagnostic. CLI direct discovery includes the underlying process
+  error or `bd where` stderr in human diagnostics while preserving its JSON
+  error envelope. CLI usage failures use the `ERR_CLI_USAGE` diagnostic code.
+- `--json` is a global CLI option. Python `compose_file` is an alias of
+  `compose` and its `__name__` is now `compose`. Rust composition error display
+  no longer includes a backtrace; the captured backtrace remains accessible via
+  `backtrace()`. The Rust composer API adds `raw_tag_end` and
+  `compose_with_observer_and_delimiters`; Beads wire enums expose `ALL` lists
+  of their stable names.
 - The Rust `sc-composer-beads` API's `render` module is private;
   `BeadGraph::new` and `GraphApplyPartial::new` are removed. Render a request with
   the `render` operation instead. No version bump accompanies these removals.
