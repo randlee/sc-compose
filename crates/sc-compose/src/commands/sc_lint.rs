@@ -232,8 +232,7 @@ fn run_local_template_contracts(
                 },
                 "diagnostics": [],
             });
-            let raw_json =
-                serde_json::to_string_pretty(&payload).unwrap_or_else(|_| String::from("{}"));
+            let raw_json = format!("{payload:#}");
             (raw_json.clone(), String::new(), raw_json, payload, Some(3))
         }
     }
@@ -323,10 +322,7 @@ fn parse_raw_payload(stdout: &str, stderr: &str, command_id: &str) -> (String, V
         },
         "diagnostics": [],
     });
-    (
-        serde_json::to_string_pretty(&payload).unwrap_or_else(|_| String::from("{}")),
-        payload,
-    )
+    (format!("{payload:#}"), payload)
 }
 
 pub(crate) fn run_sc_lint_command(
@@ -541,7 +537,7 @@ fn render_html_report(result: &ScLintResult) -> String {
 }
 
 fn pretty_json(value: &Value) -> String {
-    serde_json::to_string_pretty(value).unwrap_or_else(|_| String::from("null"))
+    format!("{value:#}")
 }
 
 fn html_escape(value: &str) -> String {
@@ -557,7 +553,7 @@ fn html_escape(value: &str) -> String {
 mod tests {
     use super::{
         ScLintOutcome, classify_outcome, command_args, descriptor_target, lint_exit_code,
-        parse_raw_payload, payload_findings,
+        parse_raw_payload, payload_findings, pretty_json,
     };
     use serde_json::json;
 
@@ -571,13 +567,23 @@ mod tests {
         let (raw, payload) = parse_raw_payload("{bad", stderr, "lint.test");
         assert_eq!(raw, stderr);
         assert_eq!(payload["source"], "stderr");
-        let (_, payload) = parse_raw_payload("{bad", "[bad", "lint.test");
+        let (raw, payload) = parse_raw_payload("{bad", "[bad", "lint.test");
+        assert_eq!(raw, serde_json::to_string_pretty(&payload).unwrap());
         let error = serde_json::from_str::<serde_json::Value>("{bad").unwrap_err();
         assert_eq!(payload["command"], "lint.test");
         assert_eq!(payload["error"]["code"], "CLI.BACKEND_PROTOCOL_ERROR");
         assert_eq!(
             payload["error"]["message"],
             format!("sc-lint returned invalid JSON: {error}")
+        );
+    }
+
+    #[test]
+    fn html_pretty_json_matches_pretty_serializer_bytes() {
+        let value = json!({"nested": [true, null, {"text": "line\nquoted\""}]});
+        assert_eq!(
+            pretty_json(&value),
+            serde_json::to_string_pretty(&value).unwrap()
         );
     }
 

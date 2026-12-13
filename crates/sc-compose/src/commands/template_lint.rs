@@ -201,8 +201,7 @@ impl TemplateContractsAccumulator {
             },
             "diagnostics": self.diagnostics,
         });
-        let raw_json =
-            serde_json::to_string_pretty(&payload).unwrap_or_else(|_| String::from("{}"));
+        let raw_json = format!("{payload:#}");
         TemplateContractsReport {
             payload,
             raw_json,
@@ -532,6 +531,10 @@ mod tests {
         });
 
         let report = report.assemble();
+        assert_eq!(
+            report.raw_json,
+            serde_json::to_string_pretty(&report.payload).unwrap()
+        );
         assert_eq!(report.exit_status, 2);
         assert_eq!(report.payload["ok"], false);
         assert_eq!(report.payload["command"], "template-contracts");
