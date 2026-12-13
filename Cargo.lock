@@ -800,6 +800,7 @@ dependencies = [
  "pyo3",
  "sc-compose-config",
  "sc-composer-beads",
+ "serde",
  "serde_json",
 ]
 
