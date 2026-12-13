@@ -241,11 +241,15 @@ Required dependency direction:
 
 - `sc-compose` -> `sc-composer`
 - `sc-compose` -> `sc-composer-beads`
+- `sc-compose` -> `sc-compose-config`
 - `sc-compose` -> `sc-observability`
 - `sc-composer` -> `sc-sha`
 - `sc-composer-beads` -> `sc-composer`
 - `bindings/python` -> `sc-composer`
+- `bindings/python` -> `sc-compose-config`
 - `bindings/sc-composer-beads-python` -> `sc-composer-beads`
+- `bindings/sc-composer-beads-python` -> `sc-compose-config`
+- `sc-compose-config` -> `sc-config`
 - `bindings/sc-sha-python` -> `sc-sha`
 - `bindings/sc-sha-go` -> `sc-sha`
 - `sc-observability` -> `sc-observability-types`
@@ -263,6 +267,8 @@ Forbidden dependency direction:
 - `sc-composer-beads` -> Beads source/database libraries
 - `sc-composer-beads` -> orchestration-specific runtime crates
 - `sc-composer` -> `bindings/python`
+- `sc-compose-config` -> `sc-composer` or `sc-composer-beads`
+- `sc-composer` or `sc-composer-beads` -> `sc-compose-config`
 - `sc-composer` -> `sc-observability`
 - `bindings/python` -> `sc-compose`
 - `bindings/python` -> `sc-observability`
