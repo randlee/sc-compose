@@ -87,7 +87,7 @@ fn execute_revision(
         request.operation = BeadOperation::PreviewRepour;
     }
     if !request.operation.is_repour() {
-        return Err(BeadComposeError::DirectRequestInvalid {
+        return Err(BeadComposeError::RequestDeserializationFailed {
             message: "graph revision requires pour, preview_pour, repour, or preview_repour".into(),
         });
     }
@@ -881,6 +881,43 @@ pub(crate) mod tests {
     }
 
     static WORKSPACE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+    #[test]
+    fn unsupported_revision_operations_use_request_shape_errors() {
+        for operation in [
+            BeadOperation::Render,
+            BeadOperation::Validate,
+            BeadOperation::PreviewAttach,
+            BeadOperation::Attach,
+        ] {
+            let directory = tempfile::tempdir().unwrap();
+            let request = request(directory.path(), operation);
+            let runner = FakeRunner::default();
+            let error = super::execute(
+                &request,
+                crate::BeadExecution {
+                    revision: Some(crate::GraphRevisionOptions::new(
+                        crate::ExistingGraphTarget::PourRoot(crate::BeadId::new("proj-1").unwrap()),
+                        crate::UncommittedPolicy::Refuse,
+                    )),
+                    runner: Some(&runner),
+                    ..crate::BeadExecution::default()
+                },
+            )
+            .unwrap_err();
+            assert_eq!(error.code(), "BEADS_REQUEST_DESERIALIZATION_FAILED");
+            assert!(
+                matches!(&error, BeadComposeError::RequestDeserializationFailed { message }
+                if message == "graph revision requires pour, preview_pour, repour, or preview_repour")
+            );
+            assert_eq!(
+                error.to_string(),
+                "invalid Beads composition request: graph revision requires pour, preview_pour, repour, or preview_repour"
+            );
+            assert!(runner.calls.lock().unwrap().is_empty());
+            assert!(!request.rendered_formula.exists());
+        }
+    }
 
     #[test]
     fn execution_defaults_render_without_bd_and_do_not_infer_a_revision() {
