@@ -1,6 +1,6 @@
 //! Deterministic structural matching for known-template YAML.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use serde::Deserialize;
@@ -12,10 +12,7 @@ use crate::frontmatter::parse_template_document;
 use crate::types::VariableName;
 
 use super::error::YAML as ERRORS;
-use super::{
-    ExtractError, ExtractRequest, ExtractionDiagnosticKind, ExtractionOccurrence, ExtractionReport,
-    raw_text,
-};
+use super::{ExtractError, ExtractRequest, ExtractionDiagnosticKind, ExtractionReport, raw_text};
 
 #[path = "yaml_limits.rs"]
 mod limits;
@@ -268,23 +265,17 @@ pub(crate) fn extract_yaml(
     let mut captures = Vec::new();
     match_yaml(&template, &rendered, &[], &mut captures)?;
 
-    let selected = captures
-        .into_iter()
-        .filter(|capture| selected_variable(&capture.variable, request))
-        .collect::<Vec<_>>();
-    let mut values = BTreeMap::new();
-    let mut occurrences = Vec::new();
-    for capture in selected {
-        values
-            .entry(capture.variable.clone())
-            .or_insert_with(|| capture.rendered_text.clone());
-        occurrences.push(ExtractionOccurrence {
-            variable: capture.variable,
-            path: capture.path,
-            source: YamlExtractionSource::StringScalar,
-            rendered_text: Some(capture.rendered_text),
-        });
-    }
+    let (values, occurrences) = super::collect_captures(
+        request,
+        captures.into_iter().map(|capture| {
+            (
+                capture.variable,
+                capture.path,
+                YamlExtractionSource::StringScalar,
+                capture.rendered_text,
+            )
+        }),
+    );
     YamlExtractionReport::new_with_ambiguity_code(
         values,
         occurrences,
@@ -292,11 +283,6 @@ pub(crate) fn extract_yaml(
         Vec::new(),
         DiagnosticCode::ErrExtractYamlAmbiguous,
     )
-}
-
-fn selected_variable(variable: &VariableName, request: &ExtractRequest<'_>) -> bool {
-    (request.include.is_empty() || request.include.contains(variable))
-        && !request.exclude.contains(variable)
 }
 
 #[allow(

@@ -1,6 +1,5 @@
 //! Deterministic structural matching for known-template TOML.
 
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::diagnostics::DiagnosticCode;
@@ -8,7 +7,7 @@ use crate::frontmatter::parse_template_document;
 use crate::types::VariableName;
 
 use super::error::TOML as ERRORS;
-use super::{ExtractError, ExtractRequest, ExtractionOccurrence, ExtractionReport, raw_text};
+use super::{ExtractError, ExtractRequest, ExtractionReport, raw_text};
 
 const MAX_TOML_INPUT_BYTES: usize = 1_048_576;
 const MAX_TOML_NESTING_DEPTH: usize = 64;
@@ -71,23 +70,17 @@ pub(crate) fn extract_toml(
     let mut captures = Vec::new();
     match_toml(&template, &rendered, &[], &mut captures)?;
 
-    let selected = captures
-        .into_iter()
-        .filter(|capture| selected_variable(&capture.variable, request))
-        .collect::<Vec<_>>();
-    let mut values = BTreeMap::new();
-    let mut occurrences = Vec::new();
-    for capture in selected {
-        values
-            .entry(capture.variable.clone())
-            .or_insert_with(|| capture.rendered_text.clone());
-        occurrences.push(ExtractionOccurrence {
-            variable: capture.variable,
-            path: capture.path,
-            source: TomlExtractionSource::StringValue,
-            rendered_text: Some(capture.rendered_text),
-        });
-    }
+    let (values, occurrences) = super::collect_captures(
+        request,
+        captures.into_iter().map(|capture| {
+            (
+                capture.variable,
+                capture.path,
+                TomlExtractionSource::StringValue,
+                capture.rendered_text,
+            )
+        }),
+    );
     TomlExtractionReport::new_with_ambiguity_code(
         values,
         occurrences,
@@ -95,11 +88,6 @@ pub(crate) fn extract_toml(
         Vec::new(),
         DiagnosticCode::ErrExtractTomlAmbiguous,
     )
-}
-
-fn selected_variable(variable: &VariableName, request: &ExtractRequest<'_>) -> bool {
-    (request.include.is_empty() || request.include.contains(variable))
-        && !request.exclude.contains(variable)
 }
 
 fn match_toml(

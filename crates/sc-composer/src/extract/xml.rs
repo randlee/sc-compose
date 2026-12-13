@@ -8,7 +8,6 @@ use serde::{Deserialize, Serialize};
 use crate::diagnostics::DiagnosticCode;
 use crate::error::RecoveryHintKind;
 use crate::frontmatter::parse_template_document;
-use crate::types::VariableName;
 
 use super::error::XML as ERRORS;
 use super::xml_prefix::{RemovedPrefix, normalize_rendered};
@@ -121,31 +120,23 @@ pub(crate) fn extract_xml(
         &mut evidence,
     )?;
 
-    let selected = captures
-        .into_iter()
-        .filter(|capture| selected_variable(&capture.variable, request))
-        .collect::<Vec<_>>();
-
-    let mut values = BTreeMap::new();
-    let mut occurrences = Vec::new();
+    let (values, occurrences) = super::collect_captures(
+        request,
+        captures.into_iter().map(|capture| {
+            (
+                capture.variable,
+                capture.path,
+                capture.source,
+                capture.rendered_text,
+            )
+        }),
+    );
     let mut diagnostics = normalized
         .removed
         .as_ref()
         .map(dirty_prefix_diagnostic)
         .into_iter()
         .collect::<Vec<_>>();
-
-    for capture in selected {
-        values
-            .entry(capture.variable.clone())
-            .or_insert_with(|| capture.rendered_text.clone());
-        occurrences.push(XmlExtractionOccurrence {
-            variable: capture.variable,
-            path: capture.path,
-            source: capture.source,
-            rendered_text: Some(capture.rendered_text),
-        });
-    }
 
     let confidence = report_confidence(&evidence, &mut diagnostics);
 
@@ -190,11 +181,6 @@ fn dirty_prefix_diagnostic(prefix: &RemovedPrefix) -> ExtractionDiagnostic {
     )
 }
 
-fn selected_variable(variable: &VariableName, request: &ExtractRequest<'_>) -> bool {
-    (request.include.is_empty() || request.include.contains(variable))
-        && !request.exclude.contains(variable)
-}
-
 fn missing_occurrence_report(
     template: &XmlDocument,
     rendered: &XmlDocument,
@@ -212,7 +198,7 @@ fn missing_occurrence_report(
     )?;
     let missing_variables = template_occurrences
         .iter()
-        .filter(|occurrence| selected_variable(&occurrence.variable, request))
+        .filter(|occurrence| request.selects(&occurrence.variable))
         .filter(|occurrence| !path_exists(rendered, rendered.root, &occurrence.path))
         .map(|occurrence| occurrence.variable.clone())
         .collect::<BTreeSet<_>>();

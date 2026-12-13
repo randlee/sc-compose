@@ -1733,3 +1733,71 @@ fn report_adapters_keep_repeated_occurrence_order_sources_and_diagnostics() {
         }
     }
 }
+
+#[test]
+fn include_exclude_filters_preserve_capture_order_across_formats() {
+    let alpha = variable("alpha");
+    let beta = variable("beta");
+    let gamma = variable("gamma");
+    for (format, template, rendered) in [
+        (
+            ExtractFormat::Raw,
+            "A={{ alpha }}|B={{ beta }}|C={{ gamma }}",
+            "A=a|B=b|C=c",
+        ),
+        (
+            ExtractFormat::Json,
+            r#"{"a":"{{ alpha }}","b":"{{ beta }}","c":"{{ gamma }}"}"#,
+            r#"{"a":"a","b":"b","c":"c"}"#,
+        ),
+        (
+            ExtractFormat::Yaml,
+            "a: '{{ alpha }}'\nb: '{{ beta }}'\nc: '{{ gamma }}'",
+            "a: a\nb: b\nc: c",
+        ),
+        (
+            ExtractFormat::Toml,
+            "a='{{ alpha }}'\nb='{{ beta }}'\nc='{{ gamma }}'",
+            "a='a'\nb='b'\nc='c'",
+        ),
+        (
+            ExtractFormat::Xml,
+            "<root a=\"{{ alpha }}\" b=\"{{ beta }}\">{{ gamma }}</root>",
+            "<root a=\"a\" b=\"b\">c</root>",
+        ),
+    ] {
+        for (include, exclude, expected) in [
+            (
+                Vec::new(),
+                vec![beta.clone()],
+                vec![(alpha.clone(), "a"), (gamma.clone(), "c")],
+            ),
+            (vec![gamma.clone()], Vec::new(), vec![(gamma.clone(), "c")]),
+        ] {
+            let report = extract(&ExtractRequest::new(
+                template, rendered, format, &include, &exclude,
+            ))
+            .unwrap();
+            assert_eq!(
+                report.values,
+                expected
+                    .iter()
+                    .map(|(name, value)| (name.clone(), (*value).to_owned()))
+                    .collect(),
+                "{format:?}"
+            );
+            assert_eq!(
+                report
+                    .occurrences
+                    .iter()
+                    .map(|occurrence| (
+                        occurrence.variable.clone(),
+                        occurrence.rendered_text.as_deref().unwrap()
+                    ))
+                    .collect::<Vec<_>>(),
+                expected,
+                "{format:?}"
+            );
+        }
+    }
+}

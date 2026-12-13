@@ -1,6 +1,5 @@
 //! Deterministic structural matching for known-template JSON.
 
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use serde::de::{self, DeserializeSeed, Deserializer, Error as _, MapAccess, SeqAccess, Visitor};
@@ -11,7 +10,7 @@ use crate::frontmatter::parse_template_document;
 use crate::types::VariableName;
 
 use super::error::JSON as ERRORS;
-use super::{ExtractError, ExtractRequest, ExtractionOccurrence, ExtractionReport, raw_text};
+use super::{ExtractError, ExtractRequest, ExtractionReport, raw_text};
 
 #[path = "json_limits.rs"]
 mod limits;
@@ -81,23 +80,17 @@ pub(crate) fn extract_json(
     let mut evidence = Evidence::default();
     match_json(&template, &rendered, &[], &mut captures, &mut evidence)?;
 
-    let selected = captures
-        .into_iter()
-        .filter(|capture| selected_variable(&capture.variable, request))
-        .collect::<Vec<_>>();
-    let mut values = BTreeMap::new();
-    let mut occurrences = Vec::new();
-    for capture in selected {
-        values
-            .entry(capture.variable.clone())
-            .or_insert_with(|| capture.rendered_text.clone());
-        occurrences.push(ExtractionOccurrence {
-            variable: capture.variable,
-            path: capture.path,
-            source: JsonExtractionSource::StringValue,
-            rendered_text: Some(capture.rendered_text),
-        });
-    }
+    let (values, occurrences) = super::collect_captures(
+        request,
+        captures.into_iter().map(|capture| {
+            (
+                capture.variable,
+                capture.path,
+                JsonExtractionSource::StringValue,
+                capture.rendered_text,
+            )
+        }),
+    );
     let confidence = if evidence.compared_values == 0 {
         0.0
     } else {
@@ -110,11 +103,6 @@ pub(crate) fn extract_json(
         Vec::new(),
         DiagnosticCode::ErrExtractJsonAmbiguous,
     )
-}
-
-fn selected_variable(variable: &VariableName, request: &ExtractRequest<'_>) -> bool {
-    (request.include.is_empty() || request.include.contains(variable))
-        && !request.exclude.contains(variable)
 }
 
 fn match_json(

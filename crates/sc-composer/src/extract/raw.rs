@@ -1,18 +1,15 @@
 //! Known-template extraction for unstructured raw text.
 
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 
 use crate::diagnostics::DiagnosticCode;
 use crate::error::RecoveryHintKind;
 use crate::frontmatter::parse_template_document;
-use crate::types::VariableName;
 
 use super::raw_text::RawTextMatchError;
 use super::{
-    ExtractError, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind,
-    ExtractionOccurrence, ExtractionReport, raw_text,
+    ExtractError, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind, ExtractionReport,
+    raw_text,
 };
 
 /// Raw-text byte and line/column evidence for one captured value.
@@ -59,28 +56,23 @@ pub(crate) fn extract_raw(
     })
     .map_err(raw_error)?;
 
-    let mut values = BTreeMap::new();
-    let mut occurrences = Vec::new();
-    for capture in matched.captures {
-        if !selected_variable(&capture.variable, request) {
-            continue;
-        }
-        values
-            .entry(capture.variable.clone())
-            .or_insert_with(|| capture.rendered_text.clone());
-        let (line, column) = super::line_column(request.rendered, capture.span.start);
-        occurrences.push(ExtractionOccurrence {
-            variable: capture.variable,
-            path: vec![RawPathSegment {
-                byte_start: capture.span.start,
-                byte_end: capture.span.end,
-                line,
-                column,
-            }],
-            source: RawExtractionSource::TextSpan,
-            rendered_text: Some(capture.rendered_text),
-        });
-    }
+    let (values, occurrences) = super::collect_captures(
+        request,
+        matched.captures.into_iter().map(|capture| {
+            let (line, column) = super::line_column(request.rendered, capture.span.start);
+            (
+                capture.variable,
+                vec![RawPathSegment {
+                    byte_start: capture.span.start,
+                    byte_end: capture.span.end,
+                    line,
+                    column,
+                }],
+                RawExtractionSource::TextSpan,
+                capture.rendered_text,
+            )
+        }),
+    );
 
     let confidence = if matched.static_matches == 0 {
         0.0
@@ -99,11 +91,6 @@ pub(crate) fn extract_raw(
     };
 
     RawExtractionReport::new(values, occurrences, confidence, diagnostics)
-}
-
-fn selected_variable(variable: &VariableName, request: &ExtractRequest<'_>) -> bool {
-    (request.include.is_empty() || request.include.contains(variable))
-        && !request.exclude.contains(variable)
 }
 
 fn template_error(message: impl Into<String>) -> ExtractError {
@@ -146,6 +133,7 @@ fn raw_error(error: RawTextMatchError) -> ExtractError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::VariableName;
 
     fn request<'a>(template: &'a str, rendered: &'a str) -> ExtractRequest<'a> {
         ExtractRequest::new(

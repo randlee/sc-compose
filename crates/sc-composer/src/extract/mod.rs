@@ -105,6 +105,11 @@ pub struct ExtractRequest<'a> {
 }
 
 impl<'a> ExtractRequest<'a> {
+    pub(crate) fn selects(&self, variable: &VariableName) -> bool {
+        (self.include.is_empty() || self.include.contains(variable))
+            && !self.exclude.contains(variable)
+    }
+
     /// Create an in-memory extraction request.
     #[must_use]
     pub const fn new(
@@ -268,6 +273,32 @@ impl<P, S> ExtractionReport<P, S> {
             diagnostics,
         })
     }
+}
+
+fn collect_captures<P, S>(
+    request: &ExtractRequest<'_>,
+    captures: impl IntoIterator<Item = (VariableName, Vec<P>, S, String)>,
+) -> (
+    BTreeMap<VariableName, String>,
+    Vec<ExtractionOccurrence<P, S>>,
+) {
+    let mut values = BTreeMap::new();
+    let mut occurrences = Vec::new();
+    for (variable, path, source, rendered_text) in captures {
+        if !request.selects(&variable) {
+            continue;
+        }
+        values
+            .entry(variable.clone())
+            .or_insert_with(|| rendered_text.clone());
+        occurrences.push(ExtractionOccurrence {
+            variable,
+            path,
+            source,
+            rendered_text: Some(rendered_text),
+        });
+    }
+    (values, occurrences)
 }
 
 /// Evidence for one variable occurrence in a structured output.
