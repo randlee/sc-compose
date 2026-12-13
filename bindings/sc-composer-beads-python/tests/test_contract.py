@@ -384,7 +384,10 @@ def test_unknown_operation_preserves_the_request_error(tmp_path: Path, name: str
 
     assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
     assert raised.value.stage == "request"
-    assert raised.value.message == "operation must be render, validate, preview_pour, pour, preview_attach, attach, or repour"
+    assert raised.value.message == (
+        f"operation: unknown variant `{name}`, expected one of `render`, `validate`, "
+        "`preview_pour`, `pour`, `preview_attach`, `attach`, `repour`, `preview_repour`"
+    )
 
 
 @pytest.mark.parametrize("failure", ["import", "loads"])
@@ -682,7 +685,7 @@ def test_compose_variables_reject_non_finite_floats(tmp_path: Path, value: float
 
     assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
     assert raised.value.stage == "request"
-    assert raised.value.message == "compose_variables floating-point values must be finite"
+    assert raised.value.message == "ValueError: Out of range float values are not JSON compliant"
 
 
 @pytest.mark.skipif(

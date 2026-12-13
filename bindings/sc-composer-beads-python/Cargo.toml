@@ -24,6 +24,7 @@ python-extension = ["pyo3/extension-module", "pyo3/abi3-py39"]
 pyo3 = "0.30"
 sc-composer-beads.workspace = true
 sc-compose-config.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 
 [lints]
