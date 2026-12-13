@@ -1,5 +1,5 @@
 [atm-bd]
-version = "0.25.14"
+version = "0.25.15"
 bead_prefix = "comp"
 
 [atm-bd.plugins.hexide-bd-lite]
@@ -20,8 +20,8 @@ version = "0.1.10"
 ".codex/agents/hexide-bd-simplify.md" = "022be15221fb6d4081b9bbd041310f2296f139e2ff5541663b491e5a8ba2e4d2"
 ".cursor/agents/hexide-bd-simplify.md" = "022be15221fb6d4081b9bbd041310f2296f139e2ff5541663b491e5a8ba2e4d2"
 ".claude/agents/registry.yaml" = "e2e1c9e61f83d9d9393d011e26b5e49d1b802451c33c0fa02dd726d50890526a"
-".codex/agents/registry.yaml" = "0f425a46f21e13008205a783adefd179a98db601c4e99b23d323ed01152971b5"
-".cursor/agents/registry.yaml" = "2938bc282f3b8818ac2dc01f7180297082feca0eb0e8863e5513e046992bd327"
+".codex/agents/registry.yaml" = "51e69b90bea54200e82fb6ba7b20c3f8906f90783eee91b8961cbe840e39e14f"
+".cursor/agents/registry.yaml" = "4fdd7c05316422627ac327520c625fae5df5e57b76017d80b572d7834b87e972"
 ".claude/references/architect-final-review-assignment.xml.j2" = "b8c2640402894d17fb680ab5929f2643188a29b6312088a9d474ff67ff1b1c9d"
 ".codex/references/architect-final-review-assignment.xml.j2" = "b8c2640402894d17fb680ab5929f2643188a29b6312088a9d474ff67ff1b1c9d"
 ".cursor/references/architect-final-review-assignment.xml.j2" = "b8c2640402894d17fb680ab5929f2643188a29b6312088a9d474ff67ff1b1c9d"
@@ -210,7 +210,7 @@ version = "0.1.10"
 ".cursor/skills/hexide-bd/scripts/review.py" = "caa7467a51fdd36f5ca7b57e6d8e87352594515bafeb3b1c3569e5dd037ee4de"
 
 [atm-bd.shared]
-origin = "atm-bd@0.25.14"
+origin = "atm-bd@0.25.15"
 files = ["agents/ceremony-qa.md", "agents/critical-plan-reviewer.md", "agents/plan-scope-reviewer.md", "skills/atm-beads/SKILL.md", "skills/atm-beads/examples/plan-root-vars.json", "skills/atm-beads/examples/sprint-bead-vars-d-4.json", "skills/atm-beads/examples/sprint-bead-vars-d-5.json", "skills/atm-beads/examples/stack-bead-vars.json", "skills/atm-beads/references/installation-and-troubleshooting.md", "skills/atm-beads/resources/atm-beads-plan-guidelines.md", "skills/atm-beads/resources/importing-md-plan.md", "skills/atm-beads/resources/planning.md", "skills/atm-beads/resources/troubleshooting.md", "skills/atm-beads/schemas/dev-bead.schema.json", "skills/atm-beads/schemas/finding-bead.schema.json", "skills/atm-beads/schemas/fix-bead.schema.json", "skills/atm-beads/schemas/gate-bead.schema.json", "skills/atm-beads/schemas/qa-bead.schema.json", "skills/atm-beads/schemas/root-bead.schema.json", "skills/atm-beads/schemas/sprint-bead.schema.json", "skills/atm-beads/schemas/stack-bead.schema.json", "skills/atm-beads/scripts/resolve-role", "skills/atm-beads/templates/plan-root.json.j2", "skills/atm-beads/templates/pr-create.md.j2", "skills/atm-beads/templates/sprint-bead.json.j2", "skills/atm-beads/templates/stack-bead.json.j2", "skills/plan-hardening/01-plan-scope-review.xml.j2", "skills/plan-hardening/02-sprint-scope-hardening.xml.j2", "skills/plan-hardening/03-consistency-hardening.xml.j2", "skills/plan-hardening/SKILL.md", "skills/plan-hardening/examples/plan-hardening-finding-bead-vars.example.json", "skills/plan-hardening/examples/plan-hardening-step-bead-vars.example.json", "skills/plan-hardening/examples/plan-hardening-vars.example.json", "skills/plan-hardening/examples/plan-step-complete-vars.example.json", "skills/plan-hardening/plan-consistency-hardening-complete.md.j2", "skills/plan-hardening/plan-critical-review-complete.md.j2", "skills/plan-hardening/plan-critical-review.xml.j2", "skills/plan-hardening/plan-hardening-finding-bead.json.j2", "skills/plan-hardening/plan-hardening-step-bead.json.j2", "skills/plan-hardening/plan-review-notice.xml.j2", "skills/plan-hardening/plan-scope-review-complete.md.j2", "skills/plan-hardening/plan-sprint-hardening-complete.md.j2", "skills/plan-hardening/references/mode-adversarial-lead.md", "skills/plan-hardening/references/mode-planner-subagents.md", "skills/plan-hardening/references/mode-planner-teammates.md", "skills/plan-hardening/steps/step-1.md", "skills/plan-hardening/steps/step-2.md", "skills/plan-hardening/steps/step-3.md", "skills/plan-hardening/steps/step-4.md", "skills/plan-hardening/steps/step-5.md", "skills/plan-hardening/steps/step-6.md", "skills/plan-hardening/steps/step-7.md"]
 
 [atm-bd.shared.sha256]
