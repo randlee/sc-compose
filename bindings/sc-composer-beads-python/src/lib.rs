@@ -881,9 +881,13 @@ mod py_operations {
 #[pyo3(name = "_native")]
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("BEADS_SCHEMA_V1", BEADS_SCHEMA_V1)?;
-    module.add("BEADS_GRAPH_DIRTY", "BEADS_GRAPH_DIRTY")?;
-    module.add("BEADS_GRAPH_DIRTY_UNKNOWN", "BEADS_GRAPH_DIRTY_UNKNOWN")?;
-    module.add("BEADS_GRAPH_APPLY_PARTIAL", "BEADS_GRAPH_APPLY_PARTIAL")?;
+    for &code in &[
+        RustBeadComposeError::GRAPH_DIRTY_CODE,
+        RustBeadComposeError::GRAPH_DIRTY_UNKNOWN_CODE,
+        RustBeadComposeError::GRAPH_APPLY_PARTIAL_CODE,
+    ] {
+        module.add(code, code)?;
+    }
     for &code in RustBeadComposeError::GRAPH_CODES {
         module.add(code, code)?;
     }
