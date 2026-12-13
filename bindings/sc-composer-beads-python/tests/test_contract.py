@@ -760,10 +760,9 @@ else:
 
     class NestedList(list):
         def __iter__(self):
-            return iter((self.serialized_value,))
+            return iter(())
 
-    variables = {"nested": NestedList()}
-    variables["nested"].serialized_value = nested
+    variables = {"nested": NestedList(nested)}
 
 try:
     beads.BeadComposeRequest(

@@ -13,7 +13,6 @@ use sc_composer_beads::{
     BeadId, BeadOperation, BeadOutcome, BeadRenderBy, BeadStage, BeadStageOutcome,
     BeadStageReceipt, PourAuthorization, execute, revision_options_for_request,
 };
-use serde::Deserialize;
 use serde_json::Value;
 
 const REQUEST_STAGE: &str = "request";
@@ -140,68 +139,7 @@ fn rust_error_to_pyerr_with_roots(
 }
 
 fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>, field: &str) -> PyResult<Value> {
-    // Validate the supported Python values and preserve the field-specific
-    // diagnostics before serializing. Container subclasses can expose a
-    // different sequence to Python's JSON encoder than a native PyList walk
-    // sees, so the serialized payload itself must be depth-checked as well.
-    py_to_json_at_depth(py, value, field, 0)?;
-
-    let json = py
-        .import("json")
-        .map_err(|error| request_error(py, error.to_string()))?;
-    let options = PyDict::new(py);
-    options.set_item("allow_nan", false)?;
-    let serialized = json
-        .call_method("dumps", (value,), Some(&options))
-        .map_err(|error| request_error(py, error.to_string()))?
-        .extract::<String>()
-        .map_err(|error| request_error(py, error.to_string()))?;
-    check_json_nesting(py, &serialized, field)?;
-
-    let mut parser = serde_json::Deserializer::from_str(&serialized);
-    // The serialized payload is already bounded above, so parsing it without
-    // serde_json's smaller default recursion limit preserves the 128-level
-    // contract without exposing unbounded nesting to the parser.
-    parser.disable_recursion_limit();
-    Value::deserialize(&mut parser)
-        .and_then(|value| parser.end().map(|()| value))
-        .map_err(|error| request_error(py, error.to_string()))
-}
-
-fn check_json_nesting(py: Python<'_>, serialized: &str, field: &str) -> PyResult<()> {
-    let mut depth: usize = 0;
-    let mut in_string = false;
-    let mut escaped = false;
-
-    for character in serialized.chars() {
-        if in_string {
-            if escaped {
-                escaped = false;
-            } else if character == '\\' {
-                escaped = true;
-            } else if character == '"' {
-                in_string = false;
-            }
-            continue;
-        }
-
-        match character {
-            '"' => in_string = true,
-            '{' | '[' => {
-                depth += 1;
-                if depth > 128 {
-                    return Err(request_error(
-                        py,
-                        format!("{field} exceeds maximum nesting depth of 128"),
-                    ));
-                }
-            }
-            '}' | ']' => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-    }
-
-    Ok(())
+    py_to_json_at_depth(py, value, field, 0)
 }
 
 fn py_to_json_at_depth(
