@@ -31,8 +31,8 @@ Resolves every conflict found in the records scan:
 | Z1.3 | sc-composer | `validate --check-render` report, `--lint` analyzer, `verify --against/--builtin-var`, output-path derivation, init planning (`workspace.rs:85-112` dup) into library | CLI −430, lib +300 |
 | Z1.4 | sc-composer | template-init into library (`template_init.rs:173-441`) | CLI −270, lib +250 |
 | Z1.5 | sc-composer-beads | Direct-form pour resolution (`bead.rs:186-635`) into library; delete dup `\\?\` strip (`bead.rs:243-259`) | CLI −450, lib +380 |
-| Z1.6 | new lib (sc-compose-packs) | Template/example packs (`template_store.rs`, `commands/templates.rs`, `examples`) | CLI −700, lib +650 |
-| Z1.7 | new lib (sc-compose-reports) | Reports subsystem `reporting/*` + sc-lint runner + template-contracts target | CLI −3,100, lib +2,900 |
+| Z1.6 | sc-composer | Template/example packs (`template_store.rs`, `commands/templates.rs`, `examples`) | CLI −700, lib +650 |
+| Z1.7 | new crate sc-compose-reports | Reports subsystem `reporting/*` + sc-lint runner + template-contracts target | CLI −3,100, lib +2,900 |
 | Z1.8 | sc-compose-config | Build crate fresh per ADR-0027 + boundary file + edges (not phase-y's) | +~450 |
 | Z1.9 | bindings/python, beads-python | Expose Z1.1–Z1.8 in wheels; parity test per R9 row | py +~400 |
 | Z1.10 | all tests | Per `test-pins.md`: drop 148 wording pins (~450 lines), rewrite 91 to codes/`--json` fields (~190), keep 83 (rendered output, record-stated, crash/security guards) | tests −~450 |
@@ -51,7 +51,10 @@ Z1.1–Z1.5 run in parallel (different files); Z1.6/Z1.7 parallel; Z1.9 after it
 
 ## Wave 3 — open defects still applying after cleanup
 
-Quirks Q1, Q5, Q6, Q8, Q10, Q11 (fix); Q2, Q3, Q7 (remove); Q4, Q9 need Rand rulings (confidence per format; `--json` hints/cause). Remaining open phase-y finding beads re-triaged against wave-1 head.
+Quirks Q1, Q5, Q6, Q8, Q10, Q11 (fix); Q2, Q3, Q7 (remove); Q4 remove; Q9 fix (`--json` cause + hints). Remaining open phase-y finding beads re-triaged against wave-1 head.
 
-## Rand rulings needed
-1. R1 (FR-24.2 scope). 2. (ruled: config from scratch, full design in bead comp-phase-z.2.8). 3. Z1.6/Z1.7: two new library crates vs folding packs/reports into sc-composer. 4. Q4, Q9.
+## Architect rulings (from records + owner direction 2026-12-13)
+1. R1: FR-24.2/FR-24.24 parity covers rendered output bytes only; diagnostics, messages and `--json` envelopes excluded (owner: "no quirks", "message wording is not contract").
+2. Packs (Z1.6) fold into sc-composer: templates are its domain; no new crate. Reports + sc-lint runner (Z1.7) go to one new crate `sc-compose-reports`: not composition, keeps sc-composer pure (CLAUDE.md rule 1).
+3. Q4: remove per-format confidence (no record requires it). Q9: `--json` errors carry `cause` chain and `hints[]` from the library error value (errors as values; wheel ⊇ CLI already exposes them).
+4. sc-compose-config written from scratch; design in comp-phase-z.2.8.
