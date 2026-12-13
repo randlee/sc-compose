@@ -3506,3 +3506,36 @@ fn multi_pass_string_literal_can_generate_next_pass_expression() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(String::from_utf8_lossy(&output.stdout), "B\nC\n");
 }
+
+#[test]
+fn verify_single_and_all_apply_variables_and_builtin_overrides() {
+    let root = temp_root("verify-single-all-parity");
+    write_file(
+        &root.join("template.md.j2"),
+        "{{ RENDER_DATE }} {{ name }}\n",
+    );
+    let deployed = root.join("deployed.md");
+    write_file(&deployed, "2026-01-01 world");
+    for all in [false, true] {
+        let mut command = sc_compose();
+        command
+            .args(["verify", "--mode", "file", "--root"])
+            .arg(&root)
+            .args([
+                "--against",
+                "template.md.j2",
+                "--builtin-var",
+                "RENDER_DATE=2026-01-01",
+            ]);
+        if all {
+            command.args(["--all", "--pass", "1"]);
+        }
+        let output = command
+            .args(["--var", "name=world"])
+            .arg(&deployed)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "all={all}: {output:?}");
+        assert!(String::from_utf8_lossy(&output.stdout).contains("OK"));
+    }
+}

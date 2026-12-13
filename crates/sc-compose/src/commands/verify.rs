@@ -16,33 +16,24 @@ pub(crate) fn run_verify(
     groups: &PassGroups,
 ) -> Result<i32, CommandError> {
     let common = effective_common_args(args)?;
-    let result = if args.all {
+    let pass_inputs = if args.all {
         if let Some(error) = &groups.error {
             return Err(pass_inputs_parse_error(error.clone()));
         }
-        let pass_inputs = &groups.groups;
-        let mut request = build_request(
-            &common,
-            (None, None),
-            std::collections::BTreeMap::default(),
-            Some(pass_inputs),
-        )?;
-        request.policy = crate::config::confined_policy(request.policy, roots);
-        apply_builtin_overrides(&mut request, &args.builtin_vars)?;
-        sc_composer::verify_with_observer(&request, &args.deployed, observer)
-            .map_err(CommandError::compose)?
+        Some(groups.groups.as_slice())
     } else {
-        let mut request = build_request(
-            &common,
-            (None, None),
-            std::collections::BTreeMap::default(),
-            None,
-        )?;
-        request.policy = crate::config::confined_policy(request.policy, roots);
-        apply_builtin_overrides(&mut request, &args.builtin_vars)?;
-        sc_composer::verify_with_observer(&request, &args.deployed, observer)
-            .map_err(CommandError::compose)?
+        None
     };
+    let request = build_request(
+        &common,
+        (None, None),
+        std::collections::BTreeMap::default(),
+        pass_inputs,
+    )?;
+    let mut request = crate::config::confined_request(request, roots);
+    apply_builtin_overrides(&mut request, &args.builtin_vars)?;
+    let result = sc_composer::verify_with_observer(&request, &args.deployed, observer)
+        .map_err(CommandError::compose)?;
 
     if json {
         print_json(
