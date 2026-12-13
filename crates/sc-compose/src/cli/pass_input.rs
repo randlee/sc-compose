@@ -131,16 +131,18 @@ fn group_pass_inputs(matches: &clap::ArgMatches) -> PassGroups {
                 if let Some(pass) = result.groups.last_mut() {
                     pass.vars.push(value);
                 } else {
-                    result.error = Some("--var must appear after --pass".to_owned());
-                    break;
+                    result
+                        .error
+                        .get_or_insert_with(|| "--var must appear after --pass".to_owned());
                 }
             }
             Item::File(value) => {
                 if let Some(pass) = result.groups.last_mut() {
                     pass.var_files.push(value);
                 } else {
-                    result.error = Some("--var-file must appear after --pass".to_owned());
-                    break;
+                    result
+                        .error
+                        .get_or_insert_with(|| "--var-file must appear after --pass".to_owned());
                 }
             }
         }

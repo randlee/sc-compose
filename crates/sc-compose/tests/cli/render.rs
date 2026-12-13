@@ -11,6 +11,37 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 #[test]
+fn render_rejects_global_input_before_pass_without_all() {
+    let root = temp_root("render-global-before-pass");
+    write_file(&root.join("t.j2"), "Hello {{ name }}");
+    for scoped in [
+        vec!["--var", "name=x"],
+        vec!["--var-file", "vars.json"],
+        vec![],
+    ] {
+        let output = sc_compose()
+            .args(["render", "--root"])
+            .arg(&root)
+            .args(["--file", "t.j2", "--var", "g=1", "--pass", "1"])
+            .args(scoped)
+            .arg("--json")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(3), "{output:?}");
+        let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(json["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    }
+    let global_only = sc_compose()
+        .args(["render", "--root"])
+        .arg(&root)
+        .args(["--file", "t.j2", "--var", "name=x"])
+        .output()
+        .unwrap();
+    assert!(global_only.status.success(), "{global_only:?}");
+    assert_eq!(global_only.stdout, b"Hello x\n");
+}
+
+#[test]
 fn render_rejects_pass_groups_without_all() {
     let root = temp_root("render-pass-without-all");
     write_file(&root.join("t.j2"), "Hello {{ name }}");

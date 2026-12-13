@@ -76,6 +76,11 @@ pub(crate) fn run_render(
 }
 
 fn reject_pass_scoped_inputs(groups: &crate::cli::PassGroups) -> Result<(), CommandError> {
+    if !groups.groups.is_empty()
+        && let Some(error) = &groups.error
+    {
+        return Err(compose_request::pass_inputs_parse_error(error.clone()));
+    }
     if groups
         .groups
         .iter()
