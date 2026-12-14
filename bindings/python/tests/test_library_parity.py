@@ -1,61 +1,63 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 import subprocess
-from typing import Any
 
 import pytest
 import sc_compose
+from _cli import cli_payload as _cli_payload
+from _cli import cli_run as _cli_run
 
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+def test_cli_run_invokes_prebuilt_executable_without_cargo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    executable = tmp_path / "sc-compose"
+    calls = []
+
+    def completed(command, **options):
+        calls.append((command, options))
+        return subprocess.CompletedProcess(command, 0, "ok", "")
+
+    monkeypatch.setattr(subprocess, "run", completed)
+    assert _cli_run(executable, "--version").stdout == "ok"
+    assert len(calls) == 1
+    command, options = calls[0]
+    assert command == [str(executable), "--version"]
+    assert options["cwd"] == Path(__file__).resolve().parents[3]
+    assert options["check"] is False
+    assert options["capture_output"] is True
+    assert options["text"] is True
+    assert options["timeout"] > 0
 
 
-def _cli_run(
-    *args: str,
-    env: dict[str, str] | None = None,
-) -> subprocess.CompletedProcess[str]:
-    child_env = os.environ.copy()
-    if env is not None:
-        child_env = {key: value for key, value in child_env.items() if not key.startswith("PT_")}
-        child_env.update(env)
-    output = subprocess.run(
-        [
-            "cargo",
-            "run",
-            "--quiet",
-            "--manifest-path",
-            str(REPO_ROOT / "Cargo.toml"),
-            "-p",
-            "sc-compose",
-            "--",
-            *args,
-        ],
-        cwd=REPO_ROOT,
-        env=child_env,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    return output
+def test_cli_run_timeout_reports_output_without_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    executable = tmp_path / "sc-compose"
+    calls = []
 
-
-def _cli_payload(*args: str, env: dict[str, str] | None = None) -> dict[str, Any]:
-    output = _cli_run(*args, env=env)
-    if output.returncode != 0:
-        raise subprocess.CalledProcessError(
-            output.returncode,
-            output.args,
-            output.stdout,
-            output.stderr,
+    def stalled(command, **options):
+        calls.append(command)
+        raise subprocess.TimeoutExpired(
+            command,
+            options.get("timeout", 1),
+            output="child stdout",
+            stderr="child stderr",
         )
-    return json.loads(output.stdout)["payload"]
+
+    monkeypatch.setattr(subprocess, "run", stalled)
+    with pytest.raises(pytest.fail.Exception) as failure:
+        _cli_run(executable, "--version")
+
+    assert "child stdout" in str(failure.value)
+    assert "child stderr" in str(failure.value)
+    assert calls == [[str(executable), "--version"]]
 
 
 def test_collect_variables_uses_library_precedence_with_controlled_environment(
-    tmp_path: Path,
+    tmp_path: Path, sc_compose_cli: Path
 ) -> None:
     variables = sc_compose.collect_variables(
         var=["name=inline"],
@@ -81,6 +83,7 @@ def test_collect_variables_uses_library_precedence_with_controlled_environment(
         )
         wheel_result = sc_compose.compose(request)
         cli = _cli_payload(
+            sc_compose_cli,
             "render",
             "--mode",
             "file",
@@ -100,7 +103,7 @@ def test_collect_variables_uses_library_precedence_with_controlled_environment(
         template.unlink(missing_ok=True)
 
 
-def test_load_var_file_preserves_json_value_types(tmp_path: Path) -> None:
+def test_load_var_file_preserves_json_value_types(tmp_path: Path, sc_compose_cli: Path) -> None:
     path = tmp_path / "vars.json"
     path.write_text('{"enabled": true, "count": 3, "label": "three"}', encoding="utf-8")
 
@@ -123,6 +126,7 @@ def test_load_var_file_preserves_json_value_types(tmp_path: Path) -> None:
     )
     wheel_result = sc_compose.compose(request)
     cli = _cli_payload(
+        sc_compose_cli,
         "render",
         "--mode",
         "file",
@@ -137,7 +141,9 @@ def test_load_var_file_preserves_json_value_types(tmp_path: Path) -> None:
     assert wheel_result.rendered_text == cli["body"]
 
 
-def test_compose_request_guidance_and_prompt_match_cli(tmp_path: Path) -> None:
+def test_compose_request_guidance_and_prompt_match_cli(
+    tmp_path: Path, sc_compose_cli: Path
+) -> None:
     template = tmp_path / "guidance.md.j2"
     template.write_text("hello {{ name }}", encoding="utf-8")
     request = sc_compose.ComposeRequest(
@@ -150,6 +156,7 @@ def test_compose_request_guidance_and_prompt_match_cli(tmp_path: Path) -> None:
 
     wheel_result = sc_compose.compose(request)
     cli = _cli_payload(
+        sc_compose_cli,
         "render",
         "--mode",
         "file",
@@ -169,7 +176,9 @@ def test_compose_request_guidance_and_prompt_match_cli(tmp_path: Path) -> None:
     assert wheel_result.rendered_text == cli["body"]
 
 
-def test_malformed_json_template_is_rejected_by_wheel_and_cli(tmp_path: Path) -> None:
+def test_malformed_json_template_is_rejected_by_wheel_and_cli(
+    tmp_path: Path, sc_compose_cli: Path
+) -> None:
     template = tmp_path / "malformed.json.j2"
     template.write_text('{"value": {{ value }},}', encoding="utf-8")
     request = sc_compose.ComposeRequest(
@@ -182,6 +191,7 @@ def test_malformed_json_template_is_rejected_by_wheel_and_cli(tmp_path: Path) ->
         sc_compose.compose(request)
 
     output = _cli_run(
+        sc_compose_cli,
         "render",
         "--mode",
         "file",
@@ -223,7 +233,9 @@ def test_template_init_wraps_frontmatter_init_result_without_writing_during_dry_
     assert path.read_text(encoding="utf-8") == original
 
 
-def test_template_init_matches_cli_result_and_written_template(tmp_path: Path) -> None:
+def test_template_init_matches_cli_result_and_written_template(
+    tmp_path: Path, sc_compose_cli: Path
+) -> None:
     original = "# Greeting\nHello Ada\n"
     cli_path = tmp_path / "cli.md.j2"
     wheel_path = tmp_path / "wheel.md.j2"
@@ -231,6 +243,7 @@ def test_template_init_matches_cli_result_and_written_template(tmp_path: Path) -
     wheel_path.write_text(original, encoding="utf-8")
 
     cli = _cli_payload(
+        sc_compose_cli,
         "template-init",
         str(cli_path),
         "--json",
@@ -275,7 +288,9 @@ def test_write_composed_wraps_file_dry_run_and_append_operations(tmp_path: Path)
     assert json.loads(records.read_text(encoding="utf-8")) == {"name": "Ada"}
 
 
-def test_write_composed_file_dry_run_and_append_match_cli(tmp_path: Path) -> None:
+def test_write_composed_file_dry_run_and_append_match_cli(
+    tmp_path: Path, sc_compose_cli: Path
+) -> None:
     template = tmp_path / "result.json.j2"
     template.write_text('{"name": {{ name }}}', encoding="utf-8")
     request = sc_compose.ComposeRequest(
@@ -288,6 +303,7 @@ def test_write_composed_file_dry_run_and_append_match_cli(tmp_path: Path) -> Non
     cli_file = tmp_path / "cli.json"
     wheel_file = tmp_path / "wheel.json"
     cli_file_result = _cli_payload(
+        sc_compose_cli,
         "render",
         "--mode",
         "file",
@@ -308,6 +324,7 @@ def test_write_composed_file_dry_run_and_append_match_cli(tmp_path: Path) -> Non
     cli_file.write_text("old", encoding="utf-8")
     wheel_file.write_text("old", encoding="utf-8")
     cli_dry_run = _cli_payload(
+        sc_compose_cli,
         "render",
         "--mode",
         "file",
@@ -332,6 +349,7 @@ def test_write_composed_file_dry_run_and_append_match_cli(tmp_path: Path) -> Non
     cli_records.write_text(initial, encoding="utf-8")
     wheel_records.write_text(initial, encoding="utf-8")
     cli_append = _cli_payload(
+        sc_compose_cli,
         "render",
         "--mode",
         "file",

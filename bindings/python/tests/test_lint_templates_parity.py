@@ -3,38 +3,14 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-import subprocess
 from typing import Any
 
 import sc_compose
+from _cli import cli_run
 
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-
-
-def _cli_lint(root: Path, *templates: str) -> dict[str, Any]:
-    output = subprocess.run(
-        [
-            "cargo",
-            "run",
-            "--quiet",
-            "--manifest-path",
-            str(REPO_ROOT / "Cargo.toml"),
-            "-p",
-            "sc-compose",
-            "--",
-            "lint",
-            *templates,
-            "--root",
-            str(root),
-            "--json",
-        ],
-        cwd=REPO_ROOT,
-        env=os.environ.copy(),
-        check=False,
-        capture_output=True,
-        text=True,
-    )
+def _cli_lint(executable: Path, root: Path, *templates: str) -> dict[str, Any]:
+    output = cli_run(executable, "lint", *templates, "--root", str(root), "--json")
     assert output.returncode in (0, 2), output.stderr
     return json.loads(output.stdout)
 
@@ -47,7 +23,7 @@ def _wheel_report(report: sc_compose.LintReport) -> dict[str, Any]:
     }
 
 
-def test_lint_templates_parity(tmp_path: Path) -> None:
+def test_lint_templates_parity(tmp_path: Path, sc_compose_cli: Path) -> None:
     root = tmp_path.resolve()
     clean = root / "templates" / "clean.json.j2"
     invalid = root / "nested" / "invalid.json.j2"
@@ -57,15 +33,17 @@ def test_lint_templates_parity(tmp_path: Path) -> None:
     invalid.write_text('{"value": "{{ value }}"}\n', encoding="utf-8")
 
     named_wheel = sc_compose.lint_templates([Path("nested/invalid.json.j2")], root=root)
-    named_cli = _cli_lint(root, "nested/invalid.json.j2")
+    named_cli = _cli_lint(sc_compose_cli, root, "nested/invalid.json.j2")
     assert _wheel_report(named_wheel) == named_cli
 
     sweep_wheel = sc_compose.lint_templates(root=root)
-    sweep_cli = _cli_lint(root)
+    sweep_cli = _cli_lint(sc_compose_cli, root)
     assert _wheel_report(sweep_wheel) == sweep_cli
 
 
-def test_lint_templates_parity_canonicalizes_parent_components(tmp_path: Path) -> None:
+def test_lint_templates_parity_canonicalizes_parent_components(
+    tmp_path: Path, sc_compose_cli: Path
+) -> None:
     root = tmp_path.resolve()
     invalid = root / "nested" / "invalid.json.j2"
     invalid.parent.mkdir(parents=True)
@@ -73,12 +51,14 @@ def test_lint_templates_parity_canonicalizes_parent_components(tmp_path: Path) -
     template = Path("nested/../nested/invalid.json.j2")
 
     wheel = sc_compose.lint_templates([template], root=root)
-    cli = _cli_lint(root, str(template))
+    cli = _cli_lint(sc_compose_cli, root, str(template))
 
     assert _wheel_report(wheel) == cli
 
 
-def test_lint_templates_parity_resolves_symlinked_template(tmp_path: Path) -> None:
+def test_lint_templates_parity_resolves_symlinked_template(
+    tmp_path: Path, sc_compose_cli: Path
+) -> None:
     root = tmp_path.resolve()
     target = root / "nested" / "invalid.json.j2"
     target.parent.mkdir(parents=True)
@@ -94,6 +74,6 @@ def test_lint_templates_parity_resolves_symlinked_template(tmp_path: Path) -> No
         raise
 
     wheel = sc_compose.lint_templates([link], root=root)
-    cli = _cli_lint(root, str(link))
+    cli = _cli_lint(sc_compose_cli, root, str(link))
 
     assert _wheel_report(wheel) == cli

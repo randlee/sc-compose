@@ -23,6 +23,47 @@ CLI_BUILD_HANG_GUARD_SECONDS = 30 * 60
 BD_INIT_HANG_GUARD_SECONDS = 5 * 60
 
 
+def _run_cli_with_failure_output(command: list[str], *, purpose: str, **options):
+    """Keep a stalled CLI child diagnosable without retrying it."""
+    try:
+        return subprocess.run(command, **options)
+    except subprocess.TimeoutExpired as error:
+        pytest.fail(
+            f"{purpose} exceeded its {options.get('timeout')}s hang guard; "
+            f"stdout={error.stdout!r}; stderr={error.stderr!r}"
+        )
+
+
+def test_cli_timeout_reports_child_output_without_retrying(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = []
+
+    def stalled(command, **options):
+        calls.append(command)
+        raise subprocess.TimeoutExpired(
+            command,
+            options["timeout"],
+            output="child stdout",
+            stderr="child stderr",
+        )
+
+    monkeypatch.setattr(subprocess, "run", stalled)
+    with pytest.raises(pytest.fail.Exception) as failure:
+        _run_cli_with_failure_output(
+            ["sc-compose", "bead", "render"],
+            purpose="prebuilt CLI",
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+
+    assert "child stdout" in str(failure.value)
+    assert "child stderr" in str(failure.value)
+    assert calls == [["sc-compose", "bead", "render"]]
+
+
 def _init_bd(executable: Path, directory: Path) -> None:
     """Bound a hung setup without asserting normal execution speed."""
     try:
@@ -456,24 +497,22 @@ def test_python_and_cli_preview_receipts_have_the_same_stages(tmp_path: Path, sc
     )
 
     python_receipt = beads.preview_pour(request)
-    try:
-        completed = subprocess.run(
-            [
+    completed = _run_cli_with_failure_output(
+        [
                 str(sc_compose_cli),
                 "bead",
                 "preview-pour",
                 "--request",
                 str(request_path),
                 "--json",
-            ],
-            cwd=REPOSITORY_ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-    except subprocess.TimeoutExpired as exc:
-        pytest.fail(f"prebuilt CLI did not finish; stdout={exc.stdout!r}; stderr={exc.stderr!r}")
+        ],
+        purpose="prebuilt CLI",
+        cwd=REPOSITORY_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     cli_receipt = json.loads(completed.stdout)["payload"]
     assert cli_receipt["operation"] == python_receipt.operation
     assert [stage["stage"] for stage in cli_receipt["stages"]] == [
@@ -544,8 +583,9 @@ def test_pour_formula_matches_direct_cli_contract(
     ]
     if dry_run:
         arguments.append("--dry-run")
-    completed = subprocess.run(
+    completed = _run_cli_with_failure_output(
         arguments,
+        purpose="prebuilt CLI",
         cwd=tmp_path,
         check=True,
         capture_output=True,
@@ -635,8 +675,9 @@ def test_python_and_cli_render_use_the_same_configured_peer_root(
         ),
         encoding="utf-8",
     )
-    completed = subprocess.run(
+    completed = _run_cli_with_failure_output(
         [str(sc_compose_cli), "bead", "render", "--request", str(request_path), "--json"],
+        purpose="prebuilt CLI",
         cwd=root,
         check=True,
         capture_output=True,
