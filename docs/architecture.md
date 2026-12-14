@@ -1428,7 +1428,7 @@ family. Library function names below are targets the library beads define.
 | PT-002 | render `--variable-delimiters` | `sc-composer::renderer` | `sc_compose` | existing `discover_tokens_with_brace_count(text, brace_count)`, `render_all` | `sc_composer::render_all` |
 | PT-003 | render `--output` / `--dry-run` | `sc-composer::composer` | `sc_compose` | to add `write_composed(result: ComposeResult, *, output: str \| PathLike \| None = None, dry_run: bool = False, append: bool = False) -> WriteResult` | `sc_composer::write_composed` |
 | PT-004 | render `--append` | `sc-composer::composer` | `sc_compose` | same `write_composed(..., append=True)` | `sc_composer::write_composed` |
-| PT-005 | render `--guidance` / `--prompt` | `sc-composer::composer` | `sc_compose` | to add `compose_with_guidance(request: ComposeRequest, *, guidance: str \| None = None, prompt: str \| None = None) -> ComposeResult` | `sc_composer::compose_with_guidance` |
+| PT-005 | render `--guidance` / `--prompt` | `sc-composer::composer` | `sc_compose` | existing `compose(request)`; the wheel's `ComposeRequest` exposes `guidance_block` and `user_prompt` | `sc_composer::compose` (request fields) |
 | PT-006 | render `--var` / `--env-prefix` | `sc-composer::variables` | `sc_compose` | to add `collect_variables(*, var: Sequence[str] = (), env_prefix: str \| None = None, env: Mapping[str, str] \| None = None) -> dict[str, InputValue]` | `sc_composer::collect_variables` |
 | PT-007 | render `--var-file` | `sc-composer::var_file` | `sc_compose` | to add `load_var_file(path: str \| PathLike) -> dict[str, InputValue]` | `sc_composer::load_var_file` |
 | PT-008 | render `--pass` / `--all` | `sc-composer::renderer` | `sc_compose` | existing `render_all` | `sc_composer::render_all` |
@@ -1439,7 +1439,7 @@ family. Library function names below are targets the library beads define.
 | PT-012 | RETIRED (Rand ruling 2026-12-13): lint (sc-lint runner) | `sc-compose-reports::sc_lint` | `sc_compose` | to add `run_sc_lint(root: str \| PathLike, *, target: str \| None = None, config: str \| PathLike \| None = None) -> LintReport` | `sc_compose_reports::run_sc_lint` |
 | PT-013 | verify (`--against`, `--builtin-var`) | `sc-composer::verify` | `sc_compose` | existing `verify(...)` | `sc_composer::verify` |
 | PT-014 | extract | `sc-composer::extract` | `sc_compose` | existing `extract_variables(template, rendered, *, format="xml", include=None, exclude=None)` | `sc_composer::extract_variables` |
-| PT-015 | template-init | `sc-composer::template_init` | `sc_compose` | to add `template_init(path: str \| PathLike, *, force: bool = False, dry_run: bool = False, brace_count: int = 2) -> TemplateInitResult` | `sc_composer::template_init` |
+| PT-015 | template-init | `sc-composer::template_init` | `sc_compose` | to add `template_init(path: str \| PathLike, passes: Sequence[TemplateInitPass], *, force: bool = False, dry_run: bool = False) -> FrontmatterInitResult` | `sc_composer::template_init` |
 | PT-016 | frontmatter-init | `sc-composer::frontmatter_init` | `sc_compose` | existing `frontmatter_init(path, force=False, dry_run=False)` | `sc_composer::frontmatter_init` |
 | PT-017 | init | `sc-composer::init_workspace` | `sc_compose` | existing `init_workspace(root, dry_run=False)` | `sc_composer::init_workspace` |
 | PT-018 | examples | `sc-compose-packs::store` | `sc_compose` | to add `list_examples(*, data_dir: str \| PathLike \| None = None) -> list[TemplateMeta]`, `get_example(name: str, *, data_dir: str \| PathLike \| None = None) -> TemplatePack \| None` | `sc_compose_packs::TemplateStore::list`, `get_example` |
@@ -1453,8 +1453,8 @@ family. Library function names below are targets the library beads define.
 | PT-026 | report-catalog | `sc-compose-reports::catalog` | `sc_compose` | to add `report_catalog(root: str \| PathLike) -> ReportCatalog` | `sc_compose_reports::report_catalog` |
 | PT-027 | bead render / validate / preview-pour / pour / preview-attach / attach | `sc-composer-beads` | `sc_composer_beads` | existing `render`, `validate`, `preview_pour`, `pour`, `preview_attach`, `attach` | `sc_composer_beads::execute_bead_request_with_options` |
 | PT-028 | bead repour | `sc-composer-beads` | `sc_composer_beads` | existing `repour`, `preview_repour` | `sc_composer_beads::execute_bead_request_with_options` |
-| PT-029 | bead pour `<formula>` direct form | `sc-composer-beads` | `sc_composer_beads` | to add `pour_formula(formula: str \| PathLike, *, variables: Mapping[str, str] \| None = None, root: str \| PathLike \| None = None, dry_run: bool = False) -> BeadComposeReceipt` | `sc_composer_beads::pour_formula` |
-| PT-030 | config file allowed roots (all commands) | `sc-compose-config` | `sc_compose`, `sc_composer_beads` | to add `load_allowed_roots(start: str \| PathLike) -> EffectiveRoots` in both modules | `sc_compose_config::load_allowed_roots` |
+| PT-029 | bead pour `<formula>` direct form | `sc-composer-beads` | `sc_composer_beads` | to add `pour_formula(formula: str \| PathLike, *, variables: Mapping[str, str] \| None = None, root: str \| PathLike \| None = None, dry_run: bool = False) -> BeadComposeReceipt` | `sc_composer_beads::run_direct_pour(DirectPourInput) -> DirectPourOutcome` (Python `pour_formula` maps onto it) |
+| PT-030 | config file allowed roots (all commands) | `sc-compose-config` | `sc_compose`, `sc_composer_beads` | to add `load_allowed_roots(start: str \| PathLike) -> EffectiveRoots` in both modules | `sc_compose_config::load` (Python projects `Settings.allowed_roots` and warnings) |
 | none | help / reference | `sc-compose` (CLI-only) | none | CLI-only | none |
 | none | observability-health | `sc-compose` (CLI-only) | none | CLI-only | none |
 
@@ -1523,10 +1523,10 @@ Layout rules:
   `sc-composer` or the `sc-compose` CLI,
 - it owns discovery, named lookup, and user-template import for one source
   root,
-- concrete store roots are selected by `StoreKind::{Examples, Templates}`,
-- minimum field shape:
-  - `source_dir: PathBuf`
-  - `kind: StoreKind`
+- `TemplateStore` stays the public facade. It is built from explicit resolved
+  `PathBuf`s (examples root and templates root, which callers resolve from
+  `sc-compose-config`), and the example/template split is internal; no public
+  `StoreKind` (Z1.6, architect 2026-12-13),
 - `TemplateMeta` carries:
   - `name: String`
   - `path: PathBuf`
