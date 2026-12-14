@@ -23,7 +23,18 @@ fn apply_removals(
             to.to_string(),
         ];
         write(runtime, args.clone()).map_err(|error| {
-            partial_error(error, done, pending, &args, *applied_count, total, runtime)
+            partial_error(
+                error,
+                done,
+                pending,
+                &runtime
+                    .stages
+                    .last()
+                    .map_or_else(Vec::new, |stage| stage.argv.clone()),
+                *applied_count,
+                total,
+                runtime,
+            )
         })?;
         take_changes(
             pending,
@@ -50,7 +61,18 @@ fn apply_updates_and_edges(
             args.extend(call.args);
             args.extend(["--".into(), update.id.to_string()]);
             write(runtime, args.clone()).map_err(|error| {
-                partial_error(error, done, pending, &args, *applied_count, total, runtime)
+                partial_error(
+                    error,
+                    done,
+                    pending,
+                    &runtime
+                        .stages
+                        .last()
+                        .map_or_else(Vec::new, |stage| stage.argv.clone()),
+                    *applied_count,
+                    total,
+                    runtime,
+                )
             })?;
             take_changes(pending, done, |change| call.changes.contains(change));
             *applied_count += 1;
@@ -67,7 +89,18 @@ fn apply_updates_and_edges(
             to.to_string(),
         ];
         write(runtime, args.clone()).map_err(|error| {
-            partial_error(error, done, pending, &args, *applied_count, total, runtime)
+            partial_error(
+                error,
+                done,
+                pending,
+                &runtime
+                    .stages
+                    .last()
+                    .map_or_else(Vec::new, |stage| stage.argv.clone()),
+                *applied_count,
+                total,
+                runtime,
+            )
         })?;
         take_changes(
             pending,
@@ -175,17 +208,22 @@ impl PendingCreate {
                 .filter(|node| node.action == BeadNodeAction::Create)
                 .cloned()
                 .collect();
-            self.create(runtime, false).map_err(|error| {
-                partial_error(
+            let prior_stages = runtime.stages.len();
+            if let Err(error) = self.create(runtime, false) {
+                let command = runtime
+                    .stages
+                    .get(prior_stages)
+                    .map_or_else(Vec::new, |stage| stage.argv.clone());
+                return Err(partial_error(
                     error,
                     done,
                     pending,
-                    &["bd create --graph".into()],
+                    &command,
                     *applied_count,
                     total,
                     runtime,
-                )
-            })?;
+                ));
+            }
             take_changes(pending, done, |change| match change {
                 crate::GraphChange::AddNode { .. } => true,
                 crate::GraphChange::AddEdge { from, to, .. } => created.iter().any(|node| {

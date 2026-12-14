@@ -1309,7 +1309,10 @@ fn revision_partial_error_carries_confirmed_and_pending_changes() {
             .iter()
             .any(|change| matches!(change, GraphChange::FieldChange { .. }))
     );
-    assert!(failed_operation.contains("update"));
+    assert!(
+        failed_operation.starts_with("'fake-bd' 'update' "),
+        "{failed_operation}"
+    );
     assert!(outcome_uncertain);
     assert_eq!(cause_code, "BEADS_GRAPH_APPLY_FAILED");
 }
@@ -1510,6 +1513,13 @@ fn pre_invocation_create_error_keeps_its_type_but_an_unconfirmed_write_is_partia
         "BEADS_GRAPH_APPLY_UNCONFIRMED"
     );
     assert_eq!(wire["details"]["outcome_uncertain"], true);
+    let operation = wire["details"]["failed_operation"].as_str().unwrap();
+    assert!(
+        operation.starts_with("'fake-bd' 'create' '--graph' "),
+        "{operation}"
+    );
+    assert!(operation.ends_with(" '--json'"), "{operation}");
+    assert!(operation.contains("graph.json"), "{operation}");
     assert_eq!(bd.mutation_count(), 1);
 }
 

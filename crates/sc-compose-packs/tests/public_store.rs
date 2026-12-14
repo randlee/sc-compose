@@ -135,3 +135,28 @@ fn suggest_reuses_example_matcher_and_propagates_listing_error() {
         sc_compose_packs::PackErrorKind::Collision
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn template_import_rejects_top_level_and_nested_file_symlinks() {
+    use std::os::unix::fs::symlink;
+    let temp = tempfile::tempdir().unwrap();
+    let outside = temp.path().join("outside.j2");
+    std::fs::write(&outside, "outside secret").unwrap();
+    let source = temp.path().join("source");
+    std::fs::create_dir(&source).unwrap();
+    symlink(&outside, source.join("linked.j2")).unwrap();
+    let store_root = temp.path().join("store");
+    let store = TemplateStore::templates(store_root.clone());
+    assert!(matches!(
+        store.add(&source, Some("nested")),
+        Err(AddError::Other(_))
+    ));
+    assert!(!store_root.join("nested").exists());
+    assert!(matches!(
+        store.add(&source.join("linked.j2"), Some("direct")),
+        Err(AddError::Other(_))
+    ));
+    assert!(!store_root.join("direct").exists());
+    assert_eq!(std::fs::read_to_string(&outside).unwrap(), "outside secret");
+}

@@ -52,6 +52,7 @@ table is kept as history; do not emit these codes.
 | `WARN_CONFIG_UNKNOWN_KEY` | `ConfigError` | warning | an unknown configuration key is ignored; the message names the key (ADR-0027 D4) | `sc-compose-config` (ADR-0027) |
 | `WARN_CONFIG_ROOT_MISSING` | `ConfigError` | warning | an allowed root does not exist and is skipped; the message names the entry and its source (ADR-0027 D4) | `sc-compose-config` (ADR-0027) |
 | `WARN_CONFIG_ROOT_NOT_FOLDER` | `ConfigError` | warning | an allowed root is not a folder and is skipped; the message names the entry and its source (ADR-0027 D4) | `sc-compose-config` (ADR-0027) |
+| `WARN_BEADS_STAGING_CLEANUP` | `BeadDiagnostic` | warning | a private direct-pour staging directory could not be removed; the operation outcome is unchanged | `sc-composer-beads` direct pour |
 | `WARN_CONFIG_INVALID_VALUE` | `ConfigError` | warning | an optional override key (ADR-0027 D5) has an invalid value and the built-in default applies | `sc-compose-config` (ADR-0027) |
 | `ERR_VAL_EMPTY` | `ValidationError` | error | template body is empty where composition requires content | validation pipeline |
 | `ERR_VAL_MISSING_FRONTMATTER` | `ValidationError` | warning | a root or included template file references variables but has no frontmatter block | validation pipeline |

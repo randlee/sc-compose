@@ -76,6 +76,7 @@ pub(crate) fn run_bead(
                     },
                     json,
                     &ephemeral,
+                    &[],
                     context,
                 );
             }
@@ -133,6 +134,7 @@ fn run_direct_command(
     };
     match sc_composer_beads::run_direct_pour(input) {
         Ok(outcome) => {
+            let warnings = cleanup_diagnostics(&outcome.diagnostics);
             if let Some(error) = outcome.refusal {
                 return print_refused_receipt(
                     &RefusedBeadComposeReceipt {
@@ -141,6 +143,7 @@ fn run_direct_command(
                     },
                     json,
                     &outcome.ephemeral_paths,
+                    &warnings,
                     context,
                 );
             }
@@ -240,7 +243,7 @@ fn finish_parsed_request(
     match parsed {
         Ok(RequestParseOutcome::Ready(request)) => Ok(request),
         Ok(RequestParseOutcome::Refused(receipt)) => {
-            Err(print_refused_receipt(&receipt, json, &[], context))
+            Err(print_refused_receipt(&receipt, json, &[], &[], context))
         }
         Err(error @ BeadComposeError::GraphIdInvalid { .. }) => Err(print_bead_error_with_exit(
             &error,
@@ -257,15 +260,23 @@ fn print_refused_receipt(
     receipt: &RefusedBeadComposeReceipt,
     json: bool,
     ephemeral: &[&str],
+    warnings: &[sc_composer::Diagnostic],
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     if json {
         print_json(
             Some(context),
             with_ephemeral_paths(receipt, ephemeral)?,
-            Vec::new(),
+            warnings.to_vec(),
         )?;
     } else {
+        for warning in warnings {
+            eprintln!(
+                "{}: {}",
+                warning.code.as_str(),
+                escape_human_text(&warning.message)
+            );
+        }
         let diagnostic = serde_json::to_value(&receipt.error)
             .map_err(|error| CommandError::usage(error.into()))?;
         print_human_receipt(&receipt.receipt, &[diagnostic], ephemeral);
@@ -315,12 +326,48 @@ fn print_receipt(
         print_json(
             Some(context),
             with_ephemeral_paths(receipt, ephemeral)?,
-            Vec::new(),
+            cleanup_diagnostics_json(diagnostics),
         )?;
     } else {
         print_human_receipt(receipt, diagnostics, ephemeral);
     }
     Ok(exit_code)
+}
+
+fn cleanup_diagnostic(warning: &sc_composer_beads::BeadDiagnostic) -> sc_composer::Diagnostic {
+    sc_composer::Diagnostic::new(
+        sc_composer::DiagnosticSeverity::Warning,
+        sc_composer::DiagnosticCode::WarnBeadsStagingCleanup,
+        warning.message.clone(),
+    )
+}
+
+fn cleanup_diagnostics(
+    warnings: &[sc_composer_beads::BeadDiagnostic],
+) -> Vec<sc_composer::Diagnostic> {
+    warnings
+        .iter()
+        .filter(|warning| warning.code == "WARN_BEADS_STAGING_CLEANUP")
+        .map(cleanup_diagnostic)
+        .collect()
+}
+
+fn cleanup_diagnostics_json(warnings: &[serde_json::Value]) -> Vec<sc_composer::Diagnostic> {
+    warnings
+        .iter()
+        .filter(|warning| {
+            warning.get("code").and_then(serde_json::Value::as_str)
+                == Some("WARN_BEADS_STAGING_CLEANUP")
+        })
+        .filter_map(|warning| warning.get("message").and_then(serde_json::Value::as_str))
+        .map(|message| {
+            sc_composer::Diagnostic::new(
+                sc_composer::DiagnosticSeverity::Warning,
+                sc_composer::DiagnosticCode::WarnBeadsStagingCleanup,
+                message,
+            )
+        })
+        .collect()
 }
 
 fn print_bead_error(
@@ -356,9 +403,17 @@ fn print_bead_error_with_exit(
                 "operation": operation,
                 "error": error,
             }),
-            Vec::new(),
+            error
+                .cleanup_warning()
+                .as_ref()
+                .map(cleanup_diagnostic)
+                .into_iter()
+                .collect(),
         )?;
     } else {
+        if let Some(warning) = error.cleanup_warning() {
+            eprintln!("{}: {}", warning.code, escape_human_text(&warning.message));
+        }
         eprintln!(
             "{}",
             human_bead_error(error).map_err(|error| CommandError::usage(error.into()))?
@@ -601,6 +656,55 @@ mod tests {
             assert!(output.status.success(), "{output:?}");
             assert_eq!(output.stdout, format!("{from}\0{to}\0").into_bytes());
         }
+    }
+
+    #[test]
+    fn cleanup_error_keeps_primary_payload_and_exit_status() {
+        let original = BeadComposeError::BdUnavailable {
+            executable: "bd".into(),
+        };
+        let original_code = original.code();
+        let original_exit = super::bead_error_exit_code(&original);
+        let error = BeadComposeError::CleanupFailed {
+            error: Box::new(original),
+            path: "staging".into(),
+            cleanup: std::io::Error::other("controlled failure"),
+        };
+        let warnings: Vec<_> = error
+            .cleanup_warning()
+            .as_ref()
+            .map(super::cleanup_diagnostic)
+            .into_iter()
+            .collect();
+        let serialized =
+            crate::json_output::serialize(serde_json::json!({"error": &error}), warnings).unwrap();
+        let envelope: serde_json::Value = serde_json::from_str(&serialized).unwrap();
+        assert_eq!(envelope["payload"]["error"]["code"], original_code);
+        assert_eq!(super::bead_error_exit_code(&error), original_exit);
+        assert_eq!(
+            envelope["diagnostics"][0]["code"],
+            "WARN_BEADS_STAGING_CLEANUP"
+        );
+    }
+
+    #[test]
+    fn cleanup_warning_is_the_only_added_json_diagnostic() {
+        let warnings = vec![
+            serde_json::json!({"code": "WARN_BEADS_STAGING_CLEANUP", "message": "cleanup denied"}),
+            serde_json::json!({"code": "UNRELATED", "message": "not in this scope"}),
+        ];
+        let diagnostics = super::cleanup_diagnostics_json(&warnings);
+        let serialized =
+            crate::json_output::serialize(serde_json::json!({"outcome": "succeeded"}), diagnostics)
+                .unwrap();
+        let envelope: serde_json::Value = serde_json::from_str(&serialized).unwrap();
+        assert_eq!(envelope["payload"]["outcome"], "succeeded");
+        assert_eq!(envelope["diagnostics"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            envelope["diagnostics"][0]["code"],
+            "WARN_BEADS_STAGING_CLEANUP"
+        );
+        assert_eq!(envelope["diagnostics"][0]["severity"], "warning");
     }
 
     #[test]

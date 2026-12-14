@@ -217,10 +217,9 @@ impl TemplateStore {
             })?
             .file_type()
             .is_symlink()
-            && source.is_dir()
         {
             return Err(AddError::Other(pack_error!(
-                "directory symlink is not supported: {}",
+                "symlink is not supported: {}",
                 source.display()
             )));
         }
@@ -570,10 +569,9 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
                 )
             })?
             .is_symlink()
-            && source_path.is_dir()
         {
             return Err(pack_error!(
-                "directory symlink is not supported: {}",
+                "symlink is not supported: {}",
                 source_path.display()
             ));
         }

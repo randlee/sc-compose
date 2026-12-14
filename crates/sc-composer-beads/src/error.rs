@@ -146,6 +146,17 @@ pub(crate) fn graph_apply_recovery(command: &[String]) -> &'static str {
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum BeadComposeError {
+    /// The primary operation failed and its private staging directory could not be removed.
+    #[error("{error}")]
+    CleanupFailed {
+        /// Original operation failure, retaining its protocol classification.
+        #[source]
+        error: Box<BeadComposeError>,
+        /// Private staging path that could not be removed.
+        path: PathBuf,
+        /// Filesystem cleanup failure.
+        cleanup: std::io::Error,
+    },
     /// The request file could not be read as UTF-8.
     #[error(
         "could not read Beads request `{path}`: {source}; check that the request path exists and is a readable UTF-8 file"
@@ -709,6 +720,7 @@ impl BeadComposeError {
     #[must_use]
     pub const fn stage(&self) -> Option<BeadStage> {
         match self {
+            Self::CleanupFailed { error, .. } => error.stage(),
             Self::RenderFailed { .. } => Some(BeadStage::Render),
             Self::ProcessOutputLimitExceeded { stage, .. } => Some(*stage),
             Self::GraphIdInvalid { .. }
@@ -768,6 +780,7 @@ impl BeadComposeError {
     #[must_use]
     pub const fn class(&self) -> BeadErrorClass {
         match self {
+            Self::CleanupFailed { error, .. } => error.class(),
             Self::RequestReadFailed { .. }
             | Self::DirectRequestInvalid { .. }
             | Self::RequestDeserializationFailed { .. }
@@ -820,10 +833,22 @@ impl BeadComposeError {
         }
     }
 
+    /// Describe a staging cleanup failure without discarding the primary error.
+    #[must_use]
+    pub fn cleanup_warning(&self) -> Option<crate::BeadDiagnostic> {
+        match self {
+            Self::CleanupFailed { path, cleanup, .. } => {
+                Some(crate::direct::cleanup_warning(path, cleanup))
+            }
+            _ => None,
+        }
+    }
+
     /// Return the stable protocol code for this condition.
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
+            Self::CleanupFailed { error, .. } => error.code(),
             Self::DirectRequestInvalid { .. } => Self::DIRECT_REQUEST_INVALID_CODE,
             Self::DirectStagingFailed { .. } => Self::DIRECT_STAGING_FAILED_CODE,
             Self::DirectSourceFailed { .. } => Self::DIRECT_SOURCE_FAILED_CODE,

@@ -23,6 +23,9 @@ impl Serialize for BeadComposeError {
 }
 
 fn error_envelope(error: &BeadComposeError) -> ErrorEnvelope<'static> {
+    if let BeadComposeError::CleanupFailed { error, .. } = error {
+        return error_envelope(error);
+    }
     let context = match error {
         BeadComposeError::RequestReadFailed { path, source } => Some((
             json!({ "path": path.to_string_lossy(), "kind": format!("{:?}", source.kind()) }),
@@ -173,6 +176,9 @@ impl crate::BeadDiagnostic {
     /// Convert a native error to its canonical diagnostic, including identifier rules.
     #[must_use]
     pub fn from_error(error: &BeadComposeError) -> Self {
+        if let BeadComposeError::CleanupFailed { error, .. } = error {
+            return Self::from_error(error);
+        }
         Self::graph_id_invalid(error).unwrap_or_else(|| diagnostic(error))
     }
 

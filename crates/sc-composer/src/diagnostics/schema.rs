@@ -86,6 +86,8 @@ diagnostic_codes! {
     WarnConfigUnknownFrontmatterKey => "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
     /// `--all` was requested for a template without stacked headers.
     WarnConfigSinglePassAllFallback => "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK",
+    /// A private Beads staging directory could not be removed.
+    WarnBeadsStagingCleanup => "WARN_BEADS_STAGING_CLEANUP",
     /// A configuration file could not be parsed.
     WarnConfigFileUnparsable => "WARN_CONFIG_FILE_UNPARSABLE",
     /// A configuration file could not be read.
@@ -305,6 +307,7 @@ mod tests {
                 WarnConfigSinglePassAllFallback,
                 "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK",
             ),
+            (WarnBeadsStagingCleanup, "WARN_BEADS_STAGING_CLEANUP"),
             (WarnConfigFileUnparsable, "WARN_CONFIG_FILE_UNPARSABLE"),
             (WarnConfigFileUnreadable, "WARN_CONFIG_FILE_UNREADABLE"),
             (WarnConfigUnknownKey, "WARN_CONFIG_UNKNOWN_KEY"),
@@ -451,7 +454,7 @@ mod tests {
             (ErrExtractTomlAmbiguous, "ERR_EXTRACT_TOML_AMBIGUOUS"),
         ];
 
-        assert_eq!(codes.len(), 95);
+        assert_eq!(codes.len(), 96);
         assert_eq!(
             DiagnosticCode::ALL,
             codes
