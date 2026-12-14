@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import subprocess
 
@@ -27,11 +28,11 @@ def test_resolve_cli_uses_supplied_binary_without_cargo(
     assert resolve_sc_compose_cli() == executable.resolve()
 
 
-def test_resolve_cli_builds_once_and_returns_the_binary(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_resolve_cli_builds_once_and_serializes_windows_path(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("SC_COMPOSE_TEST_CLI", raising=False)
-    executable = tmp_path / "sc-compose"
+    executable = Path(r"C:\Users\runner\temp\sc-compose.exe")
     calls = []
 
     def completed(command, **options):
@@ -40,8 +41,14 @@ def test_resolve_cli_builds_once_and_returns_the_binary(
         return subprocess.CompletedProcess(
             command,
             0,
-            '{"reason":"compiler-artifact","target":{"name":"sc-compose"},'
-            f'"executable":"{executable}"}}\n',
+            json.dumps(
+                {
+                    "reason": "compiler-artifact",
+                    "target": {"name": "sc-compose"},
+                    "executable": str(executable),
+                }
+            )
+            + "\n",
             "",
         )
 
