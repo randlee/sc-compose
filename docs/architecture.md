@@ -1442,7 +1442,7 @@ family. Library function names below are targets the library beads define.
 | PT-015 | template-init | `sc-composer::template_init` | `sc_compose` | to add `template_init(path: str \| PathLike, *, force: bool = False, dry_run: bool = False, brace_count: int = 2) -> TemplateInitResult` | `sc_composer::template_init` |
 | PT-016 | frontmatter-init | `sc-composer::frontmatter_init` | `sc_compose` | existing `frontmatter_init(path, force=False, dry_run=False)` | `sc_composer::frontmatter_init` |
 | PT-017 | init | `sc-composer::init_workspace` | `sc_compose` | existing `init_workspace(root, dry_run=False)` | `sc_composer::init_workspace` |
-| PT-018 | examples | `sc-compose-packs::store` | `sc_compose` | to add `list_examples(*, data_dir: str \| PathLike \| None = None) -> list[TemplateMeta]`, `get_example(name: str, *, data_dir: str \| PathLike \| None = None) -> TemplatePack \| None` | `sc_compose_packs::TemplateStore::list`, `get_example` |
+| PT-018 | examples | `sc-compose-packs::store` | `sc_compose` | to add `list_examples(*, data_dir: str \| PathLike \| None = None) -> list[TemplateMeta]`, `get_example(name: str, *, data_dir: str \| PathLike \| None = None) -> TemplatePack \| None` | `sc_compose_packs::ExampleStore::list`, `ExampleStore::get` |
 | PT-019 | templates list | `sc-compose-packs::store` | `sc_compose` | to add `list_templates(*, templates_dir: str \| PathLike \| None = None) -> list[TemplateMeta]` | `sc_compose_packs::TemplateStore::list` |
 | PT-020 | templates add | `sc-compose-packs::store` | `sc_compose` | to add `add_template(source: str \| PathLike, *, name: str \| None = None, force: bool = False, templates_dir: str \| PathLike \| None = None) -> TemplateAddResult` | `sc_compose_packs::TemplateStore::add` |
 | PT-021 | reports init | `sc-compose-reports::reports` | `sc_compose` | to add `reports_init(root: str \| PathLike, *, force: bool = False) -> ReportsResult` | `sc_compose_reports::reports_init` |
@@ -1523,10 +1523,10 @@ Layout rules:
   `sc-composer` or the `sc-compose` CLI,
 - it owns discovery, named lookup, and user-template import for one source
   root,
-- concrete store roots are selected by `StoreKind::{Examples, Templates}`,
-- minimum field shape:
-  - `source_dir: PathBuf`
-  - `kind: StoreKind`
+- two store types, each built from an explicit resolved `PathBuf` (the CLI and
+  wheels resolve it from `sc-compose-config`; packs does not depend on config):
+  `ExampleStore` (list, lookup) and `TemplateStore` (list, lookup, add); no
+  `StoreKind` (Z1.6, architect 2026-12-13),
 - `TemplateMeta` carries:
   - `name: String`
   - `path: PathBuf`
