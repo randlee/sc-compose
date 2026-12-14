@@ -23,8 +23,12 @@ Detailed feature manuals ship with this CLI — run `sc-compose help` (or `sc-co
 Render, validate, preview, or persist a Beads formula request
 
 ```text
-Usage: sc-compose bead <COMMAND>
+Usage: sc-compose bead [OPTIONS] <COMMAND>
 ```
+
+**Options:**
+
+- `--json` — Emit machine-readable JSON
 
 #### `sc-compose bead attach`
 
@@ -40,7 +44,7 @@ Usage: sc-compose bead attach [OPTIONS] [FORMULA]
 
 **Options:**
 
-- `--json` — Emit the Beads receipt in the standard diagnostic JSON envelope
+- `--json` — Emit machine-readable JSON
 - `--render-by <RENDER_BY>` — default: `sc-compose` — choices: `sc-compose, bd` — Choose the formula renderer
 - `--request <JSON>` — Complete sc-compose/beads/v1 request file
 - `--strict` — Enable schema-scoped undeclared-variable validation
@@ -61,7 +65,7 @@ Usage: sc-compose bead pour [OPTIONS] [FORMULA]
 **Options:**
 
 - `--dry-run` — Preview graph changes without writing beads
-- `--json` — Emit the Beads receipt in the standard diagnostic JSON envelope
+- `--json` — Emit machine-readable JSON
 - `--render-by <RENDER_BY>` — default: `sc-compose` — choices: `sc-compose, bd` — Choose the formula renderer
 - `--request <JSON>` — Complete sc-compose/beads/v1 request file
 - `--root <BEAD_ID>` — Existing pour root to compare
@@ -82,7 +86,7 @@ Usage: sc-compose bead preview-attach [OPTIONS] [FORMULA]
 
 **Options:**
 
-- `--json` — Emit the Beads receipt in the standard diagnostic JSON envelope
+- `--json` — Emit machine-readable JSON
 - `--render-by <RENDER_BY>` — default: `sc-compose` — choices: `sc-compose, bd` — Choose the formula renderer
 - `--request <JSON>` — Complete sc-compose/beads/v1 request file
 - `--strict` — Enable schema-scoped undeclared-variable validation
@@ -103,7 +107,7 @@ Usage: sc-compose bead preview-pour [OPTIONS] [FORMULA]
 **Options:**
 
 - `--dry-run` — Preview graph changes without writing beads
-- `--json` — Emit the Beads receipt in the standard diagnostic JSON envelope
+- `--json` — Emit machine-readable JSON
 - `--render-by <RENDER_BY>` — default: `sc-compose` — choices: `sc-compose, bd` — Choose the formula renderer
 - `--request <JSON>` — Complete sc-compose/beads/v1 request file
 - `--root <BEAD_ID>` — Existing pour root to compare
@@ -124,7 +128,7 @@ Usage: sc-compose bead render [OPTIONS] [FORMULA]
 
 **Options:**
 
-- `--json` — Emit the Beads receipt in the standard diagnostic JSON envelope
+- `--json` — Emit machine-readable JSON
 - `--render-by <RENDER_BY>` — default: `sc-compose` — choices: `sc-compose, bd` — Choose the formula renderer
 - `--request <JSON>` — Complete sc-compose/beads/v1 request file
 - `--strict` — Enable schema-scoped undeclared-variable validation
@@ -146,7 +150,7 @@ Usage: sc-compose bead repour [OPTIONS] [FORMULA]
 
 - `--allow-uncommitted` — Allow repour when database changes are uncommitted or unknown
 - `--dry-run` — Preview graph changes without writing beads
-- `--json` — Emit the Beads receipt in the standard diagnostic JSON envelope
+- `--json` — Emit machine-readable JSON
 - `--render-by <RENDER_BY>` — default: `sc-compose` — choices: `sc-compose, bd` — Choose the formula renderer
 - `--request <JSON>` — Complete sc-compose/beads/v1 request file
 - `--root <BEAD_ID>` — Existing pour root to compare or revise
@@ -167,7 +171,7 @@ Usage: sc-compose bead validate [OPTIONS] [FORMULA]
 
 **Options:**
 
-- `--json` — Emit the Beads receipt in the standard diagnostic JSON envelope
+- `--json` — Emit machine-readable JSON
 - `--render-by <RENDER_BY>` — default: `sc-compose` — choices: `sc-compose, bd` — Choose the formula renderer
 - `--request <JSON>` — Complete sc-compose/beads/v1 request file
 - `--strict` — Enable schema-scoped undeclared-variable validation
@@ -194,7 +198,7 @@ Usage: sc-compose examples [OPTIONS] [NAME]
 - `--env-prefix <ENV_PREFIX>` — Absorb environment variables that match the given prefix
 - `--guidance <GUIDANCE>` — Append a guidance block after the rendered body
 - `--guidance-file <GUIDANCE_FILE>` — Read the guidance block from a file or stdin
-- `--json` — Emit machine-readable JSON output
+- `--json` — Emit machine-readable JSON
 - `--output <OUTPUT>` — Write rendered output to the given path instead of stdout
 - `--prompt <PROMPT>` — Append a user prompt block after the rendered body and guidance
 - `--prompt-file <PROMPT_FILE>` — Read the user prompt block from a file or stdin
@@ -213,7 +217,7 @@ Usage: sc-compose examples list [OPTIONS]
 
 **Options:**
 
-- `--json` — Emit machine-readable JSON output
+- `--json` — Emit machine-readable JSON
 
 ### `sc-compose extract`
 
@@ -233,7 +237,7 @@ Usage: sc-compose extract [OPTIONS] <TEMPLATE> <RENDERED>
 - `--exclude <NAME>` — Exclude this variable; repeat for multiple names
 - `--format <FORMAT>` — default: `xml` — choices: `xml, json, yaml, toml, raw` — Rendered format: xml, json, yaml, toml, or raw known-template text
 - `--include <NAME>` — Only recover this variable; repeat for multiple names
-- `--json` — Emit machine-readable JSON output (format is XML by default)
+- `--json` — Emit machine-readable JSON
 
 ### `sc-compose frontmatter-init`
 
@@ -248,7 +252,7 @@ Usage: sc-compose frontmatter-init [OPTIONS] --file <FILE>
 - `--dry-run`
 - `--file <FILE>` *(required)*
 - `--force`
-- `--json`
+- `--json` — Emit machine-readable JSON
 
 ### `sc-compose help`
 
@@ -264,7 +268,7 @@ Usage: sc-compose help [OPTIONS] [TOPIC]
 
 **Options:**
 
-- `--json` — Emit the manual response as a diagnostic JSON envelope
+- `--json` — Emit machine-readable JSON
 - `--list` — List available manual topics
 
 ### `sc-compose init`
@@ -278,7 +282,7 @@ Usage: sc-compose init [OPTIONS]
 **Options:**
 
 - `--dry-run`
-- `--json`
+- `--json` — Emit machine-readable JSON
 - `--root <ROOT>` — default: `.`
 
 ### `sc-compose lint`
@@ -295,7 +299,7 @@ Usage: sc-compose lint [OPTIONS] [TEMPLATE]...
 
 **Options:**
 
-- `--json` — Emit the lint report as machine-readable JSON
+- `--json` — Emit machine-readable JSON
 - `--root <ROOT>` — default: `.` — Repository root to scan
 
 ### `sc-compose observability-health`
@@ -308,7 +312,7 @@ Usage: sc-compose observability-health [OPTIONS]
 
 **Options:**
 
-- `--json`
+- `--json` — Emit machine-readable JSON
 
 ### `sc-compose reference`
 
@@ -320,7 +324,7 @@ Usage: sc-compose reference [OPTIONS]
 
 **Options:**
 
-- `--json` — Emit the reference model in the diagnostic JSON envelope
+- `--json` — Emit machine-readable JSON
 
 ### `sc-compose render`
 
@@ -343,7 +347,7 @@ Usage: sc-compose render [OPTIONS]
 - `--file <FILE>` — Template path in file mode
 - `--guidance <GUIDANCE>` — Append a guidance block after the rendered body
 - `--guidance-file <GUIDANCE_FILE>` — Read the guidance block from a file or stdin
-- `--json` — Emit machine-readable JSON output
+- `--json` — Emit machine-readable JSON
 - `--json-escape-mode <JSON_ESCAPE_MODE>` — choices: `auto, legacy` — Select JSON interpolation mode; default is auto unless frontmatter declares one
 - `--kind <KIND>` — default: `agent` — choices: `agent, command, skill` — Choose the profile kind in profile mode
 - `--mode <MODE>` — default: `file` — choices: `profile, file` — Choose file or profile resolution mode
@@ -363,8 +367,12 @@ Usage: sc-compose render [OPTIONS]
 Initialize and run shared report scaffolds
 
 ```text
-Usage: sc-compose reports <COMMAND>
+Usage: sc-compose reports [OPTIONS] <COMMAND>
 ```
+
+**Options:**
+
+- `--json` — Emit machine-readable JSON
 
 #### `sc-compose reports finalize`
 
@@ -379,7 +387,7 @@ Usage: sc-compose reports finalize [OPTIONS] --report-id <REPORT_ID> --kind <KIN
 - `--archive`
 - `--artifact <ARTIFACTS>`
 - `--entrypoint <ENTRYPOINT>` *(required)*
-- `--json`
+- `--json` — Emit machine-readable JSON
 - `--kind <KIND>` *(required)*
 - `--report-id <REPORT_ID>` *(required)*
 - `--root <ROOT>` — default: `.`
@@ -395,7 +403,7 @@ Usage: sc-compose reports index [OPTIONS]
 
 **Options:**
 
-- `--json`
+- `--json` — Emit machine-readable JSON
 - `--root <ROOT>` — default: `.`
 
 #### `sc-compose reports init`
@@ -408,7 +416,7 @@ Usage: sc-compose reports init [OPTIONS]
 
 **Options:**
 
-- `--json`
+- `--json` — Emit machine-readable JSON
 - `--root <ROOT>` — default: `.`
 
 #### `sc-compose reports publish-manifest`
@@ -421,7 +429,7 @@ Usage: sc-compose reports publish-manifest [OPTIONS]
 
 **Options:**
 
-- `--json`
+- `--json` — Emit machine-readable JSON
 - `--root <ROOT>` — default: `.`
 
 #### `sc-compose reports render-spec`
@@ -435,7 +443,7 @@ Usage: sc-compose reports render-spec [OPTIONS] --spec <SPEC_PATH>
 **Options:**
 
 - `--archive`
-- `--json`
+- `--json` — Emit machine-readable JSON
 - `--root <ROOT>` — default: `.`
 - `--spec <SPEC_PATH>` *(required)*
 
@@ -451,7 +459,7 @@ Usage: sc-compose reports smoke [OPTIONS] --fixture <FIXTURE> --vars <VARS>
 
 - `--archive`
 - `--fixture <FIXTURE>` *(required)*
-- `--json`
+- `--json` — Emit machine-readable JSON
 - `--root <ROOT>` — default: `.`
 - `--vars <VARS>` *(required)*
 
@@ -465,7 +473,7 @@ Usage: sc-compose reports verify [OPTIONS]
 
 **Options:**
 
-- `--json`
+- `--json` — Emit machine-readable JSON
 - `--root <ROOT>` — default: `.`
 
 ### `sc-compose resolve`
@@ -482,7 +490,7 @@ Usage: sc-compose resolve [OPTIONS]
 - `--agent-type <AGENT_TYPE>` — Alias for --agent
 - `--env-prefix <ENV_PREFIX>` — Absorb environment variables that match the given prefix
 - `--file <FILE>` — Template path in file mode
-- `--json`
+- `--json` — Emit machine-readable JSON
 - `--json-escape-mode <JSON_ESCAPE_MODE>` — choices: `auto, legacy` — Select JSON interpolation mode; default is auto unless frontmatter declares one
 - `--kind <KIND>` — default: `agent` — choices: `agent, command, skill` — Choose the profile kind in profile mode
 - `--mode <MODE>` — default: `file` — choices: `profile, file` — Choose file or profile resolution mode
@@ -509,7 +517,7 @@ Usage: sc-compose template-init [OPTIONS] <FILE>
 
 - `--dry-run`
 - `--force`
-- `--json`
+- `--json` — Emit machine-readable JSON
 
 ### `sc-compose templates`
 
@@ -532,7 +540,7 @@ Usage: sc-compose templates [OPTIONS] [NAME]
 - `--env-prefix <ENV_PREFIX>` — Absorb environment variables that match the given prefix
 - `--guidance <GUIDANCE>` — Append a guidance block after the rendered body
 - `--guidance-file <GUIDANCE_FILE>` — Read the guidance block from a file or stdin
-- `--json` — Emit machine-readable JSON output
+- `--json` — Emit machine-readable JSON
 - `--output <OUTPUT>` — Write rendered output to the given path instead of stdout
 - `--prompt <PROMPT>` — Append a user prompt block after the rendered body and guidance
 - `--prompt-file <PROMPT_FILE>` — Read the user prompt block from a file or stdin
@@ -556,7 +564,7 @@ Usage: sc-compose templates add [OPTIONS] <SRC> [NAME]
 
 **Options:**
 
-- `--json` — Emit machine-readable JSON output
+- `--json` — Emit machine-readable JSON
 
 #### `sc-compose templates list`
 
@@ -568,7 +576,7 @@ Usage: sc-compose templates list [OPTIONS]
 
 **Options:**
 
-- `--json` — Emit machine-readable JSON output
+- `--json` — Emit machine-readable JSON
 
 ### `sc-compose validate`
 
@@ -586,7 +594,7 @@ Usage: sc-compose validate [OPTIONS]
 - `--check-render` — Render in memory and check the exact output without emitting a body or file
 - `--env-prefix <ENV_PREFIX>` — Absorb environment variables that match the given prefix
 - `--file <FILE>` — Template path in file mode
-- `--json`
+- `--json` — Emit machine-readable JSON
 - `--json-escape-mode <JSON_ESCAPE_MODE>` — choices: `auto, legacy` — Select JSON interpolation mode; default is auto unless frontmatter declares one
 - `--kind <KIND>` — default: `agent` — choices: `agent, command, skill` — Choose the profile kind in profile mode
 - `--lint` — Report redundant filter chains and other lint findings with source locations
@@ -619,7 +627,7 @@ Usage: sc-compose verify [OPTIONS] <DEPLOYED>
 - `--builtin-var <BUILTIN_VARS>` — Override one builtin variable as key=value for deterministic verification
 - `--env-prefix <ENV_PREFIX>` — Absorb environment variables that match the given prefix
 - `--file <FILE>` — Template path in file mode
-- `--json` — Emit machine-readable JSON output
+- `--json` — Emit machine-readable JSON
 - `--json-escape-mode <JSON_ESCAPE_MODE>` — choices: `auto, legacy` — Select JSON interpolation mode; default is auto unless frontmatter declares one
 - `--kind <KIND>` — default: `agent` — choices: `agent, command, skill` — Choose the profile kind in profile mode
 - `--mode <MODE>` — default: `file` — choices: `profile, file` — Choose file or profile resolution mode

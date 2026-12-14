@@ -15,11 +15,12 @@ All notable changes to this project will be documented in this file.
 
 - The Rust Beads direct-pour input now requires a formula operand rather than accepting an absent one.
 - Beads template-path normalization errors retain the underlying filesystem error. The internal `TemplatePathInvalid` variant now includes an optional error source; its diagnostic code and JSON envelope remain unchanged.
-- Direct Beads formula discovery reports failed `bd where` and `bd formula list` commands with their underlying cause. The internal `sc-composer-beads` registry failure variant now carries an optional error source; its diagnostic code and JSON envelope are unchanged.
+- Direct Beads formula discovery reports a failed `bd where` command with code `BEADS_WHERE_FAILED`; failed `bd formula list` commands retain their underlying cause. The internal `sc-composer-beads` registry failure variant now carries an optional error source.
 
 ### Removed
 
 - `sc-compose lint --target` (sc-lint runner, public since v1.9.0) is removed; run the installed `sc-lint` tool directly (Rand, 2026-12-13).
+- The `sc-composer-beads` `BeadGraph::new` and `GraphApplyPartial::new` constructors, public in v1.9.0, are removed.
 
 ## [1.9.0] - 2026-11-16
 
