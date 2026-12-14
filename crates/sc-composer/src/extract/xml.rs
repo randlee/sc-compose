@@ -81,6 +81,7 @@ pub(crate) fn extract_xml(
     let parsed_template = parse_template_document(request.template).map_err(|error| {
         ExtractError::unsupported_with_source(
             format!("template frontmatter is not supported: {error}"),
+            unsupported_hint(),
             error,
         )
     })?;
@@ -253,7 +254,14 @@ fn map_raw_text_error(error: raw_text::RawTextMatchError, path: &[XmlPathSegment
                 .error(format!("{message} at {}", format_path(path)))
         }
         raw_text::RawTextMatchError::AmbiguousDelimiter { span, message } => {
-            ExtractError::ambiguous(raw_text::format_diagnostic_message(&message, span), None)
+            ExtractError::ambiguous(
+                raw_text::format_diagnostic_message(&message, span),
+                None,
+                RecoveryHintKind::DisambiguateOccurrences {
+                    description: "select one XML occurrence path or rename the repeated variable"
+                        .to_owned(),
+                },
+            )
         }
     }
 }
@@ -289,12 +297,25 @@ fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
 }
 
 fn malformed(message: String) -> ExtractError {
-    ExtractError::malformed(message)
+    ExtractError::malformed(message, malformed_hint())
 }
 
 fn malformed_with_source<E>(message: String, source: E) -> ExtractError
 where
     E: StdError + Send + Sync + 'static,
 {
-    ExtractError::malformed_with_source(message, source)
+    ExtractError::malformed_with_source(message, malformed_hint(), source)
+}
+
+pub(super) fn unsupported_hint() -> RecoveryHintKind {
+    RecoveryHintKind::UnsupportedConstruct {
+        description: "replace it with supported XML scalar placeholders and static structure"
+            .to_owned(),
+    }
+}
+
+pub(super) fn malformed_hint() -> RecoveryHintKind {
+    RecoveryHintKind::InspectInput {
+        description: "inspect the rendered XML for well-formed elements and entities".to_owned(),
+    }
 }

@@ -177,6 +177,10 @@ fn errors_expose_canonical_codes_and_recovery_hints() {
     let duplicate = ExtractError::ambiguous(
         "variable has multiple structural occurrences: name",
         Some(OccurrenceIndex(1)),
+        RecoveryHintKind::DisambiguateOccurrences {
+            description: "select one XML occurrence path or rename the repeated variable"
+                .to_owned(),
+        },
     );
     assert!(matches!(
         &duplicate.recovery_hints()[0].kind,

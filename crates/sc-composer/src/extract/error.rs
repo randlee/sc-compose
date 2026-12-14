@@ -98,18 +98,27 @@ impl ExtractError {
         }
     }
 
-    pub(crate) fn unsupported(message: impl Into<String>) -> Self {
-        Self::unsupported_with_boxed(message.into(), None)
+    pub(crate) fn unsupported(message: impl Into<String>, recovery: RecoveryHintKind) -> Self {
+        Self::unsupported_with_boxed(message.into(), recovery, None)
     }
 
-    pub(crate) fn unsupported_with_source(message: impl Into<String>, source: impl Error) -> Self {
+    pub(crate) fn unsupported_with_source(
+        message: impl Into<String>,
+        recovery: RecoveryHintKind,
+        source: impl Error,
+    ) -> Self {
         Self::unsupported_with_boxed(
             message.into(),
+            recovery,
             Some(ExtractErrorSource::from_error(&source)),
         )
     }
 
-    fn unsupported_with_boxed(message: String, source: Option<ExtractErrorSource>) -> Self {
+    fn unsupported_with_boxed(
+        message: String,
+        recovery: RecoveryHintKind,
+        source: Option<ExtractErrorSource>,
+    ) -> Self {
         Self::UnsupportedSyntax {
             diagnostic: ExtractionDiagnostic::new(
                 DiagnosticCode::ErrExtractUnsupported,
@@ -117,27 +126,32 @@ impl ExtractError {
                 message,
                 None,
             ),
-            recovery_hints: vec![RecoveryHint::new(RecoveryHintKind::UnsupportedConstruct {
-                description:
-                    "replace it with supported XML scalar placeholders and static structure"
-                        .to_owned(),
-            })],
+            recovery_hints: vec![RecoveryHint::new(recovery)],
             source,
         }
     }
 
-    pub(crate) fn malformed(message: impl Into<String>) -> Self {
-        Self::malformed_with_boxed(message.into(), None)
+    pub(crate) fn malformed(message: impl Into<String>, recovery: RecoveryHintKind) -> Self {
+        Self::malformed_with_boxed(message.into(), recovery, None)
     }
 
-    pub(crate) fn malformed_with_source(message: impl Into<String>, source: impl Error) -> Self {
+    pub(crate) fn malformed_with_source(
+        message: impl Into<String>,
+        recovery: RecoveryHintKind,
+        source: impl Error,
+    ) -> Self {
         Self::malformed_with_boxed(
             message.into(),
+            recovery,
             Some(ExtractErrorSource::from_error(&source)),
         )
     }
 
-    fn malformed_with_boxed(message: String, source: Option<ExtractErrorSource>) -> Self {
+    fn malformed_with_boxed(
+        message: String,
+        recovery: RecoveryHintKind,
+        source: Option<ExtractErrorSource>,
+    ) -> Self {
         Self::MalformedXml {
             diagnostic: ExtractionDiagnostic::new(
                 DiagnosticCode::ErrExtractMalformed,
@@ -145,23 +159,9 @@ impl ExtractError {
                 message,
                 None,
             ),
-            recovery_hints: vec![RecoveryHint::new(RecoveryHintKind::InspectInput {
-                description: "inspect the rendered XML for well-formed elements and entities"
-                    .to_owned(),
-            })],
+            recovery_hints: vec![RecoveryHint::new(recovery)],
             source,
         }
-    }
-
-    pub(crate) fn ambiguous(
-        message: impl Into<String>,
-        occurrence: Option<super::OccurrenceIndex>,
-    ) -> Self {
-        Self::ambiguous_with_hint(
-            message,
-            occurrence,
-            "select one XML occurrence path or rename the repeated variable",
-        )
     }
 
     pub(crate) fn format_error(
@@ -192,17 +192,19 @@ impl ExtractError {
     }
 
     pub(crate) fn ambiguous_delimiter(message: impl Into<String>) -> Self {
-        Self::ambiguous_with_hint(
+        Self::ambiguous(
             message,
             None,
-            "add static text between adjacent variable expressions",
+            RecoveryHintKind::DisambiguateOccurrences {
+                description: "add static text between adjacent variable expressions".to_owned(),
+            },
         )
     }
 
-    fn ambiguous_with_hint(
+    pub(crate) fn ambiguous(
         message: impl Into<String>,
         occurrence: Option<super::OccurrenceIndex>,
-        description: &str,
+        recovery: RecoveryHintKind,
     ) -> Self {
         Self::AmbiguousStructure {
             diagnostic: ExtractionDiagnostic::new(
@@ -211,11 +213,7 @@ impl ExtractError {
                 message,
                 occurrence,
             ),
-            recovery_hints: vec![RecoveryHint::new(
-                RecoveryHintKind::DisambiguateOccurrences {
-                    description: description.to_owned(),
-                },
-            )],
+            recovery_hints: vec![RecoveryHint::new(recovery)],
             source: None,
         }
     }
@@ -269,21 +267,18 @@ fn review_configuration(key: &str) -> RecoveryHint {
 
 impl fmt::Display for ExtractError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidRequest { message, .. } => {
-                write!(f, "invalid extraction request: {message}")
-            }
+        let message = match self {
+            Self::InvalidRequest { message, .. } => message,
             Self::MalformedXml { diagnostic, .. }
             | Self::UnsupportedSyntax { diagnostic, .. }
             | Self::AmbiguousStructure { diagnostic, .. }
-            | Self::FormatError { diagnostic, .. } => {
-                write!(f, "{}: {}", diagnostic.code.as_str(), diagnostic.message)?;
-                if let Some(source) = self.source() {
-                    write!(f, " (caused by: {source})")?;
-                }
-                Ok(())
-            }
+            | Self::FormatError { diagnostic, .. } => &diagnostic.message,
+        };
+        write!(f, "{}: {message}", self.code().as_str())?;
+        if let Some(source) = self.source() {
+            write!(f, " (caused by: {source})")?;
         }
+        Ok(())
     }
 }
 
@@ -579,3 +574,40 @@ pub(super) const XML: XmlErrors = XmlErrors {
         "reduce XML input size, nesting depth, or occurrence count",
     ),
 };
+
+#[cfg(test)]
+mod tests {
+    use super::{ExtractError, RecoveryHintKind};
+    use std::error::Error as _;
+
+    #[test]
+    fn extract_error_hints_are_supplied_by_caller() {
+        let hint = RecoveryHintKind::InspectInput {
+            description: "inspect the caller's custom format".to_owned(),
+        };
+        let errors = [
+            ExtractError::unsupported("unsupported", hint.clone()),
+            ExtractError::malformed("malformed", hint.clone()),
+            ExtractError::ambiguous("ambiguous", None, hint.clone()),
+            ExtractError::unsupported_with_source(
+                "unsupported source",
+                hint.clone(),
+                std::io::Error::other("cause"),
+            ),
+            ExtractError::malformed_with_source(
+                "malformed source",
+                hint.clone(),
+                std::io::Error::other("cause"),
+            ),
+        ];
+        for error in &errors {
+            assert_eq!(error.recovery_hints().len(), 1);
+            assert_eq!(error.recovery_hints()[0].kind, hint);
+            assert!(error.to_string().starts_with(error.code().as_str()));
+        }
+        for error in &errors[3..] {
+            assert_eq!(error.source().unwrap().to_string(), "cause");
+            assert!(error.to_string().contains("cause"));
+        }
+    }
+}

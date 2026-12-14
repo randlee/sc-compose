@@ -98,6 +98,7 @@ pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ExtractError> {
             Event::DocType(_) => {
                 return Err(ExtractError::unsupported(
                     "XML DTD declarations are outside the reversible extraction subset",
+                    super::unsupported_hint(),
                 ));
             }
             Event::Eof => break,

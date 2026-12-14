@@ -169,15 +169,6 @@ impl Matched {
             (Node::Scalar(template), Node::Scalar(rendered)) if template == rendered => {
                 self.compared_values += 1;
             }
-            (Node::Null, _) => {
-                return Err(self.shape(
-                    path,
-                    format!(
-                        "{} null value does not match the known template",
-                        self.format.label()
-                    ),
-                ));
-            }
             _ => {
                 return Err(self.shape(
                     path,
