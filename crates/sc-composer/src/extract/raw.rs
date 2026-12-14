@@ -74,11 +74,23 @@ pub(crate) fn extract_raw(
         }),
     );
 
-    let confidence = if matched.static_matches == 0 {
-        0.0
+    let static_evidence = segments
+        .iter()
+        .filter(|segment| matches!(segment, raw_text::RawTextSegment::Static(value) if !value.is_empty()))
+        .count();
+    let variable_evidence = segments
+        .iter()
+        .filter(|segment| matches!(segment, raw_text::RawTextSegment::Variable(_)))
+        .count();
+    let matched_variables = if matched.static_matches == 0 {
+        0
     } else {
-        1.0
+        variable_evidence
     };
+    let confidence = super::confidence::evidence_confidence(
+        matched.static_matches.saturating_add(matched_variables),
+        static_evidence.saturating_add(variable_evidence),
+    );
     let diagnostics = if confidence == 0.0 && !occurrences.is_empty() {
         vec![ExtractionDiagnostic::new(
             DiagnosticCode::WarnExtractLowConfidence,

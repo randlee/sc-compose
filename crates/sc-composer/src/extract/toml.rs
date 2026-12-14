@@ -37,7 +37,6 @@ pub(crate) fn extract_toml(
         request,
         &super::pipeline::FormatSpec {
             format: structural::Format::Toml,
-            empty_confidence: 1.0,
             validate_values: Some(|template, rendered| {
                 validate_value_limits(template, 0)?;
                 validate_value_limits(rendered, 0)

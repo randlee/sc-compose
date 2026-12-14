@@ -291,6 +291,32 @@
           "regression_test": "crates/sc-composer/tests/custom_delimiter_unification.rs::standard_and_custom_delimiters_report_identical_variable_sources"
         }
       ]
+    },
+    {
+      "id": "Z3.4-JSON-ERROR-DETAILS",
+      "decision": "JSON error diagnostics may add an optional cause chain and recovery hints while preserving the existing diagnostic fields.",
+      "issue": "comp-miisv; Z3.4 Q9; FR-24.2/FR-24.24",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval item 3 in docs/plans/phase-z/plan.md; FR-24.2/FR-24.24 carve-out",
+        "date": "2026-12-13"
+      },
+      "case": "sc-compose extract --json fails to read the rendered input file",
+      "before": {
+        "exit": 3,
+        "code": "ERR_CONFIG_READ",
+        "cause": "absent",
+        "hints": "absent"
+      },
+      "after": {
+        "exit": 3,
+        "code": "ERR_CONFIG_READ",
+        "cause": "source() chain strings, outermost first, adjacent duplicates removed",
+        "hints": [
+          "inspect path: <rendered path>"
+        ]
+      },
+      "regression_test": "crates/sc-compose/tests/cli/extract.rs::json_error_envelope_carries_cause_and_hints"
     }
   ]
 }

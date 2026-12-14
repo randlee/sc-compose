@@ -41,17 +41,6 @@ fn compare_cases(format: ExtractFormat, cases: &[(&str, &str, &str, bool)]) {
                     );
                     assert_eq!(report.occurrences.len(), 1);
                 }
-                if *label == "empty" {
-                    assert_eq!(
-                        report.confidence.to_bits(),
-                        (if format == ExtractFormat::Json {
-                            0.0_f64
-                        } else {
-                            1.0_f64
-                        })
-                        .to_bits()
-                    );
-                }
             }
             Err(error) => {
                 let code = match *label {
@@ -72,6 +61,33 @@ fn compare_cases(format: ExtractFormat, cases: &[(&str, &str, &str, bool)]) {
             }
         }
     }
+}
+
+#[test]
+fn formats_use_confidence_from_available_evidence() {
+    for (format, source, expected) in [
+        (ExtractFormat::Json, "{}", 0.0_f64),
+        (ExtractFormat::Yaml, "{}", 0.0_f64),
+        (ExtractFormat::Toml, "# empty document\n", 0.0_f64),
+        (ExtractFormat::Raw, "literal", 1.0_f64),
+    ] {
+        let report = extract(&ExtractRequest::new(source, source, format, &[], &[])).unwrap();
+        assert_eq!(
+            report.confidence.to_bits(),
+            expected.to_bits(),
+            "{format:?}"
+        );
+    }
+
+    let xml = extract(&ExtractRequest::new(
+        "<root/>",
+        "<root/>",
+        ExtractFormat::Xml,
+        &[],
+        &[],
+    ))
+    .unwrap();
+    assert_eq!(xml.confidence.to_bits(), 1.0_f64.to_bits());
 }
 
 #[test]
@@ -128,6 +144,7 @@ fn toml_structural_contract() {
                 "[\"λ.field\"]\nv=[\"Ada\"]",
                 true,
             ),
+            ("empty", "# empty document\n", "# empty document\n", true),
             (
                 "scalar",
                 "v=true\nn=2020-01-01",

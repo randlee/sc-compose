@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::diagnostics::DiagnosticCode;
 use crate::types::VariableName;
 
+mod confidence;
 mod error;
 mod input_limits;
 mod json;

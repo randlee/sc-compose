@@ -9,6 +9,7 @@ use crate::diagnostics::DiagnosticCode;
 use crate::error::RecoveryHintKind;
 use crate::frontmatter::parse_template_document;
 
+use super::confidence::evidence_confidence;
 use super::error::XML as ERRORS;
 use super::xml_prefix::{RemovedPrefix, normalize_rendered};
 use super::{
@@ -147,11 +148,7 @@ pub(crate) fn extract_xml(
 fn report_confidence(evidence: &Evidence, diagnostics: &mut Vec<ExtractionDiagnostic>) -> f64 {
     let evidence_total = evidence.expected_structural + evidence.expected_static;
     let matched_evidence = evidence.structural_matches + evidence.static_matches;
-    let confidence = if evidence_total == 0 {
-        0.0
-    } else {
-        evidence_confidence(matched_evidence, evidence_total)
-    };
+    let confidence = evidence_confidence(matched_evidence, evidence_total);
     if confidence < 0.75 {
         diagnostics.push(ExtractionDiagnostic::new(
             DiagnosticCode::WarnExtractLowConfidence,
@@ -162,12 +159,6 @@ fn report_confidence(evidence: &Evidence, diagnostics: &mut Vec<ExtractionDiagno
     }
 
     confidence
-}
-
-fn evidence_confidence(matched: usize, total: usize) -> f64 {
-    let matched = u32::try_from(matched).unwrap_or(u32::MAX);
-    let total = u32::try_from(total).unwrap_or(u32::MAX);
-    f64::from(matched) / f64::from(total)
 }
 
 fn dirty_prefix_diagnostic(prefix: &RemovedPrefix) -> ExtractionDiagnostic {

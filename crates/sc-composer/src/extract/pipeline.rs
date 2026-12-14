@@ -1,6 +1,6 @@
 //! Shared structural extraction sequencing; format adapters retain their parsers and guards.
 
-use super::{ExtractError, ExtractRequest, ExtractionReport, input_limits, structural};
+use super::{ExtractError, ExtractRequest, ExtractionReport, confidence, input_limits, structural};
 
 const MAXIMUM_INPUT_BYTES: usize = 1_048_576;
 const MAXIMUM_OCCURRENCES: usize = 10_000;
@@ -9,7 +9,6 @@ pub(super) type ValidateValues<T> = fn(&T, &T) -> Result<(), ExtractError>;
 
 pub(super) struct FormatSpec<T> {
     pub(super) format: structural::Format,
-    pub(super) empty_confidence: f64,
     pub(super) validate_values: Option<ValidateValues<T>>,
 }
 
@@ -54,11 +53,8 @@ pub(super) fn extract<T, P, S: Clone>(
         spec.format,
         MAXIMUM_OCCURRENCES,
     )?;
-    let confidence = if matched.compared_values == 0 {
-        spec.empty_confidence
-    } else {
-        1.0
-    };
+    let confidence =
+        confidence::evidence_confidence(matched.compared_values, matched.compared_values);
     let (values, occurrences) = super::collect_captures(
         request,
         matched.captures.into_iter().map(|capture| {
