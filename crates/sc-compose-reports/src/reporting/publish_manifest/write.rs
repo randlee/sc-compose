@@ -6,7 +6,7 @@ use time::format_description::well_known::Rfc3339;
 use crate::reporting::index::{ReportIndexEntry, build_report_index};
 
 use super::archive::latest_archive_root;
-use super::error::{PublishManifestError, missing_required_evidence_error};
+use super::error::PublishManifestError;
 use super::files::build_manifest_files;
 use super::model::PublishManifestReport;
 use super::model::{PUBLISH_MANIFEST_RELATIVE_PATH, PublishManifest, PublishManifestResult};
@@ -60,9 +60,9 @@ pub(super) fn build_manifest_report(
     root: &Path,
     entry: ReportIndexEntry,
 ) -> Result<PublishManifestReport, PublishManifestError> {
-    if !entry.missing_paths.is_empty() {
-        return Err(missing_required_evidence_error(&entry));
-    }
+    entry
+        .require_evidence()
+        .map_err(|error| PublishManifestError::Index(Box::new(error)))?;
 
     let files = build_manifest_files(&entry)?;
     let archive_root = latest_archive_root(root, &entry.report_id)?;

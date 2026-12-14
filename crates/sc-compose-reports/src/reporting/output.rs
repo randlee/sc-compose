@@ -196,13 +196,17 @@ mod tests {
     #[test]
     fn report_error_chain_contains_io_cause_once() {
         use std::error::Error;
-        let error = crate::config_error(OutputError::CreateDir {
-            path: PathBuf::from("reports"),
-            source: std::io::Error::other("controlled io failure"),
-        });
+        let error = crate::classify(
+            OutputError::CreateDir {
+                path: PathBuf::from("reports"),
+                source: std::io::Error::other("controlled io failure"),
+            },
+            OutputError::is_write,
+            None,
+        );
         let mut messages = vec![error.to_string()];
         let mut cause = error.source();
-        assert!(cause.is_some_and(|source| source.downcast_ref::<OutputError>().is_some()));
+        assert!(cause.is_some_and(|source| source.downcast_ref::<std::io::Error>().is_some()));
         while let Some(current) = cause {
             messages.push(current.to_string());
             cause = current.source();

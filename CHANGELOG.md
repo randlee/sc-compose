@@ -19,6 +19,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Reports publish-manifest now fails with `ERR_CONFIG_PARSE` when the archive root cannot be read, instead of writing `archive_root: null`.
+
 - The unreleased `sc-compose-packs` crate removes the catch-all `PackError::Message` variant.
 - Reverse extraction uses one evidence-ratio confidence rule across formats and returns `ERR_EXTRACT_<FMT>_SHAPE_MISMATCH` when a string placeholder renders as a typed value in JSON, TOML, or YAML; raw static-text mismatches use `ERR_EXTRACT_RAW_STATIC_MISMATCH`; and adjacent placeholders use `ERR_EXTRACT_AMBIGUOUS` across formats, reserving format-specific ambiguity codes for repeated paths (plan Z3.1, `comp-cd2wn`). CLI extraction errors preserve their native error and parser cause.
 - Extraction `--json` errors include an optional cause chain and recovery hints (approved Q9 exception).

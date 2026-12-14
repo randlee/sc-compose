@@ -455,3 +455,27 @@ fn render_many_invalid_glob_is_config_error() {
     .unwrap_err();
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
 }
+
+#[test]
+fn reports_init_write_error_chain_names_cause_once() {
+    use std::error::Error;
+    let root = Scratch::new();
+    fs::write(root.0.join("reports"), "not a directory").unwrap();
+    let error = reports_init(&root.0, ReportsInitOptions).expect_err("write must fail");
+    assert!(matches!(
+        error,
+        sc_compose_reports::ReportsError::RenderWrite { .. }
+    ));
+    let mut messages = vec![error.to_string()];
+    let mut cause = error.source();
+    let mut io_message = None;
+    while let Some(current) = cause {
+        messages.push(current.to_string());
+        if let Some(io_error) = current.downcast_ref::<std::io::Error>() {
+            io_message = Some(io_error.to_string());
+        }
+        cause = current.source();
+    }
+    let io_message = io_message.expect("source chain must contain the original I/O error");
+    assert_eq!(messages.join(": ").matches(&io_message).count(), 1);
+}

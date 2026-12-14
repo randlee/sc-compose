@@ -22,6 +22,19 @@ pub struct ReportIndexEntry {
     pub missing_paths: Vec<PathBuf>,
 }
 
+impl ReportIndexEntry {
+    pub(crate) fn require_evidence(&self) -> Result<(), ReportIndexError> {
+        if self.missing_paths.is_empty() {
+            Ok(())
+        } else {
+            Err(ReportIndexError::MissingRequiredEvidence {
+                report_id: self.report_id.clone(),
+                missing_paths: self.missing_paths.clone(),
+            })
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportIndex {
     pub entries: Vec<ReportIndexEntry>,
@@ -100,12 +113,7 @@ pub fn verify_required_reports(root: &Path) -> Result<ReportVerifyResult, Report
         .filter(|entry| entry.required)
         .collect();
     for entry in &required_entries {
-        if !entry.missing_paths.is_empty() {
-            return Err(ReportIndexError::MissingRequiredEvidence {
-                report_id: entry.report_id.clone(),
-                missing_paths: entry.missing_paths.clone(),
-            });
-        }
+        entry.require_evidence()?;
     }
     let required_count = required_entries.len();
     Ok(ReportVerifyResult {

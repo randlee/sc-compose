@@ -41,6 +41,39 @@ pub struct ReportsSmokeResult {
     pub warnings: Vec<Diagnostic>,
 }
 
+impl ReportsSmokeResult {
+    pub(crate) fn from_materialized(
+        materialized: MaterializedReport,
+        warnings: Vec<Diagnostic>,
+    ) -> Self {
+        Self {
+            report_id: materialized.report_id,
+            kind: materialized.kind,
+            produced_at: materialized.produced_at,
+            status: materialized.status,
+            entrypoint: materialized.entrypoint,
+            metadata: materialized.metadata,
+            artifacts: materialized.latest_artifacts,
+            archived_artifacts: materialized.archived_artifacts,
+            warnings,
+        }
+    }
+}
+
+pub(crate) fn finalize_with_context(
+    root: &Path,
+    request: &FinalizeReportRequest,
+    context: &str,
+) -> Result<MaterializedReport, ReportsError> {
+    finalize_report_outputs(root, request).map_err(|error| {
+        crate::classify(
+            error,
+            crate::reporting::output::OutputError::is_write,
+            Some(context),
+        )
+    })
+}
+
 pub fn init_report_scaffold(root: &Path) -> Result<ReportsInitResult, ReportsError> {
     let workspace_root = canonicalize_root(root)?;
 
@@ -105,42 +138,20 @@ pub fn run_smoke_report(
     })?;
 
     let artifacts = vec![PathBuf::from(SMOKE_ENTRYPOINT_RELATIVE_PATH)];
-    let materialized = write_smoke_outputs(&workspace_root, archive, artifacts)?;
-
-    Ok(ReportsSmokeResult {
-        report_id: materialized.report_id,
-        kind: materialized.kind,
-        produced_at: materialized.produced_at,
-        status: materialized.status,
-        entrypoint: materialized.entrypoint,
-        metadata: materialized.metadata,
-        artifacts: materialized.latest_artifacts,
-        archived_artifacts: materialized.archived_artifacts,
-        warnings: result.warnings,
-    })
-}
-
-fn write_smoke_outputs(
-    workspace_root: &Path,
-    archive: bool,
-    latest_artifacts: Vec<PathBuf>,
-) -> Result<MaterializedReport, ReportsError> {
-    finalize_report_outputs(
-        workspace_root,
+    let materialized = finalize_with_context(
+        &workspace_root,
         &FinalizeReportRequest {
             report_id: "smoke".to_owned(),
             kind: "smoke".to_owned(),
             status: "pass".to_owned(),
             entrypoint: PathBuf::from(SMOKE_ENTRYPOINT_RELATIVE_PATH),
-            artifacts: latest_artifacts,
+            artifacts,
             archive,
         },
-    )
-    .map_err(|error| {
-        crate::classify(
-            error,
-            crate::reporting::output::OutputError::is_write,
-            Some("failed to materialize smoke report outputs"),
-        )
-    })
+        "failed to materialize smoke report outputs",
+    )?;
+    Ok(ReportsSmokeResult::from_materialized(
+        materialized,
+        result.warnings,
+    ))
 }

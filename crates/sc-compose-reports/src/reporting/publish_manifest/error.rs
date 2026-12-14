@@ -1,7 +1,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crate::reporting::index::{ReportIndexEntry, ReportIndexError};
+use crate::reporting::index::ReportIndexError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum PublishManifestError {
@@ -54,11 +54,4 @@ pub(super) fn invalid_artifact_path(
             latest_report_root.display()
         ),
     }
-}
-
-pub(super) fn missing_required_evidence_error(entry: &ReportIndexEntry) -> PublishManifestError {
-    PublishManifestError::Index(Box::new(ReportIndexError::MissingRequiredEvidence {
-        report_id: entry.report_id.clone(),
-        missing_paths: entry.missing_paths.clone(),
-    }))
 }

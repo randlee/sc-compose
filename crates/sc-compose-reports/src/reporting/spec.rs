@@ -8,9 +8,7 @@ use serde_json::Value;
 use crate::ReportsError;
 use crate::reporting::init::ReportsSmokeResult;
 use crate::reporting::mermaid::render_mermaid;
-use crate::reporting::output::{
-    FinalizeReportRequest, finalize_report_outputs, validate_report_id,
-};
+use crate::reporting::output::{FinalizeReportRequest, validate_report_id};
 use crate::reporting::path::{canonicalize_root, resolve_relative_path};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -184,7 +182,7 @@ pub fn run_render_spec_report(
         )
     })?;
 
-    let materialized = finalize_report_outputs(
+    let materialized = crate::reporting::init::finalize_with_context(
         &workspace_root,
         &FinalizeReportRequest {
             report_id: spec.report_id().to_owned(),
@@ -194,26 +192,12 @@ pub fn run_render_spec_report(
             artifacts: vec![entrypoint],
             archive,
         },
-    )
-    .map_err(|error| {
-        crate::classify(
-            error,
-            crate::reporting::output::OutputError::is_write,
-            Some("failed to materialize semantic spec outputs"),
-        )
-    })?;
-
-    Ok(ReportsSmokeResult {
-        report_id: materialized.report_id,
-        kind: materialized.kind,
-        produced_at: materialized.produced_at,
-        status: materialized.status,
-        entrypoint: materialized.entrypoint,
-        metadata: materialized.metadata,
-        artifacts: materialized.latest_artifacts,
-        archived_artifacts: materialized.archived_artifacts,
-        warnings: Vec::new(),
-    })
+        "failed to materialize semantic spec outputs",
+    )?;
+    Ok(ReportsSmokeResult::from_materialized(
+        materialized,
+        Vec::new(),
+    ))
 }
 
 fn load_report_spec(
