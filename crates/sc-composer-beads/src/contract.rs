@@ -728,25 +728,6 @@ pub struct BeadGraph {
     pub changes: Vec<crate::revision::GraphChange>,
 }
 
-impl BeadGraph {
-    /// Start an empty graph receipt for a formula revision.
-    #[must_use]
-    pub fn new(mode: BeadGraphMode, formula: FormulaName, revision: Sha256Digest) -> Self {
-        Self {
-            mode,
-            formula,
-            revision,
-            parent: None,
-            ref_: None,
-            plan_path: None,
-            ids: BTreeMap::new(),
-            nodes: Vec::new(),
-            edges: Vec::new(),
-            changes: Vec::new(),
-        }
-    }
-}
-
 /// One planned or applied graph node.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BeadGraphNode {

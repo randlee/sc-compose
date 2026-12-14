@@ -156,14 +156,17 @@ fn revision_error_context(error: &BeadComposeError) -> Option<(Value, &'static s
     }
 }
 
-pub(crate) fn diagnostic(error: &BeadComposeError) -> crate::BeadDiagnostic {
-    let envelope = error_envelope(error);
+fn diagnostic_from_envelope(envelope: ErrorEnvelope<'_>) -> crate::BeadDiagnostic {
     crate::BeadDiagnostic {
         code: envelope.code.into(),
         message: envelope.message,
         details: envelope.details,
         recovery: envelope.recovery,
     }
+}
+
+pub(crate) fn diagnostic(error: &BeadComposeError) -> crate::BeadDiagnostic {
+    diagnostic_from_envelope(error_envelope(error))
 }
 
 impl crate::BeadDiagnostic {
@@ -178,15 +181,7 @@ impl crate::BeadDiagnostic {
     pub fn refused(error: &BeadComposeError) -> Option<Self> {
         match error {
             BeadComposeError::GraphIdInvalid { .. } => Self::graph_id_invalid(error),
-            BeadComposeError::GraphPlanPathInvalid { .. } => {
-                let envelope = error_envelope(error);
-                Some(Self {
-                    code: envelope.code.into(),
-                    message: envelope.message,
-                    details: envelope.details,
-                    recovery: envelope.recovery,
-                })
-            }
+            BeadComposeError::GraphPlanPathInvalid { .. } => Some(diagnostic(error)),
             _ => None,
         }
     }
@@ -204,11 +199,6 @@ impl crate::BeadDiagnostic {
             .as_mut()?
             .as_object_mut()?
             .insert("rule".into(), Value::String(field.rule().into()));
-        Some(Self {
-            code: envelope.code.into(),
-            message: envelope.message,
-            details: envelope.details,
-            recovery: envelope.recovery,
-        })
+        Some(diagnostic_from_envelope(envelope))
     }
 }

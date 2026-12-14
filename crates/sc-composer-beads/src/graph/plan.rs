@@ -270,11 +270,7 @@ fn mark_repour(v: &ValidatedGraph, existing: &Existing, pending: &mut PendingCre
             remove_command: format!("bd delete -- {}", crate::error::shell_quote(id.as_str())),
         };
         pending.graph.changes.push(change.clone());
-        if !row
-            .get("labels")
-            .and_then(Value::as_array)
-            .is_some_and(|labels| labels.iter().any(|label| label == "repour:removed"))
-        {
+        if !super::repour::has_removed_label(row) {
             pending.updates.push(NodeUpdate {
                 id: id.clone(),
                 calls: vec![UpdateCall {
@@ -376,11 +372,7 @@ fn create_nodes(
         });
     } else if !attach {
         let root_key = PlanKey::root();
-        let provenance = if advanced {
-            json!(v.provenance_v2(None))
-        } else {
-            json!(v.provenance(None))
-        };
+        let provenance = provenance_json(v, None, advanced);
         nodes.push(json!({"key":root_key.as_str(),"type":"molecule","title":v.formula,"description":v.description,"metadata":{PROVENANCE_KEY:provenance}}));
         keys.insert(root_key, None);
         graph.nodes.push(BeadGraphNode {
@@ -427,6 +419,14 @@ fn anchor(v: &ValidatedGraph) -> Option<&BeadId> {
     v.parent.as_ref().or(v.root.as_ref())
 }
 
+fn provenance_json(v: &ValidatedGraph, step: Option<&Step>, advanced: bool) -> Value {
+    if advanced {
+        json!(v.provenance_v2(step))
+    } else {
+        json!(v.provenance(step.map(|step| step.id.clone())))
+    }
+}
+
 fn create_step(
     v: &ValidatedGraph,
     advanced: bool,
@@ -448,21 +448,11 @@ fn create_step(
     let metadata = fields
         .entry("metadata")
         .or_insert_with(|| Value::Object(Map::default()));
-    let provenance = if advanced {
-        json!(v.provenance_v2(Some(step)))
-    } else {
-        json!(v.provenance(Some(step.id.clone())))
-    };
-    match metadata {
-        Value::Object(metadata) => {
-            metadata.insert(PROVENANCE_KEY.into(), provenance);
-        }
-        metadata => {
-            let mut object = Map::new();
-            object.insert(PROVENANCE_KEY.into(), provenance);
-            *metadata = Value::Object(object);
-        }
-    }
+    let provenance = provenance_json(v, Some(step), advanced);
+    metadata
+        .as_object_mut()
+        .expect("validated step metadata is an object")
+        .insert(PROVENANCE_KEY.into(), provenance);
     (key, Value::Object(fields))
 }
 

@@ -355,7 +355,7 @@ pub(super) fn node_updates(
     (updates, changes)
 }
 
-fn has_removed_label(row: &Value) -> bool {
+pub(super) fn has_removed_label(row: &Value) -> bool {
     row.get("labels")
         .and_then(Value::as_array)
         .is_some_and(|labels| labels.iter().any(|label| label == "repour:removed"))

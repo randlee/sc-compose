@@ -230,28 +230,6 @@ pub struct GraphApplyPartial {
     pub cause: String,
 }
 
-impl GraphApplyPartial {
-    /// Describe confirmed work, pending work and the failed operation.
-    #[must_use]
-    pub fn new(
-        applied: Vec<GraphChange>,
-        pending: Vec<GraphChange>,
-        failed_operation: String,
-        cause: String,
-        cause_code: String,
-        outcome_uncertain: bool,
-    ) -> Self {
-        Self {
-            applied,
-            pending,
-            outcome_uncertain,
-            cause_code,
-            failed_operation,
-            cause,
-        }
-    }
-}
-
 impl std::fmt::Display for GraphApplyPartial {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(

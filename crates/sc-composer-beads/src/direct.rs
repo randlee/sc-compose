@@ -275,7 +275,7 @@ fn direct_pour_request(
     };
     let executable = input.bd_executable.as_deref().unwrap_or(Path::new("bd"));
     let operand = input.operand.as_str();
-    let mut active_cache = RegistryCache::Unqueried;
+    let mut active_cache = None;
     let (mut source, original_source) =
         resolve_direct_source(&root, operand, executable, runner, &mut active_cache)?;
     let canonical_root =
@@ -338,21 +338,14 @@ fn direct_parent(
             "a direct formula is supported only by bead pour and bead repour".into(),
         ));
     }
-    // A repour targets the pour root; it is the request's `parent`.
-    let parent = match (operation, root) {
-        (
-            BeadOperation::Repour
-            | BeadOperation::PreviewRepour
-            | BeadOperation::Pour
-            | BeadOperation::PreviewPour,
-            Some(root),
-        ) => Some(root.clone()),
-        (BeadOperation::Repour | BeadOperation::PreviewRepour, None) => {
-            return Err(bad("repour requires --root".into()));
-        }
-        _ => None,
-    };
-    Ok(parent)
+    if matches!(
+        operation,
+        BeadOperation::Repour | BeadOperation::PreviewRepour
+    ) && root.is_none()
+    {
+        return Err(bad("repour requires --root".into()));
+    }
+    Ok(root.cloned())
 }
 
 type SourceSnapshot = (PathBuf, std::collections::BTreeMap<PathBuf, String>);
@@ -445,10 +438,7 @@ fn write_source_snapshot(
     Ok(snapshot_root.join(relative))
 }
 
-enum RegistryCache {
-    Unqueried,
-    Loaded(Option<PathBuf>),
-}
+type RegistryCache = Option<Option<PathBuf>>;
 
 fn cached_active_formulas(
     root: &Path,
@@ -456,13 +446,10 @@ fn cached_active_formulas(
     runner: &dyn ProcessRunner,
     cache: &mut RegistryCache,
 ) -> Result<Option<PathBuf>, BeadComposeError> {
-    if matches!(cache, RegistryCache::Unqueried) {
-        *cache = RegistryCache::Loaded(active_formulas_with_runner(root, executable, runner)?);
+    if cache.is_none() {
+        *cache = Some(active_formulas_with_runner(root, executable, runner)?);
     }
-    match cache {
-        RegistryCache::Loaded(path) => Ok(path.clone()),
-        RegistryCache::Unqueried => Ok(None),
-    }
+    Ok(cache.clone().flatten())
 }
 
 fn active_formulas_with_runner(
@@ -777,7 +764,7 @@ mod tests {
             }
         }
         let fake = Fake(Mutex::new(Vec::new()));
-        let mut cache = super::RegistryCache::Unqueried;
+        let mut cache = None;
         for _ in 0..2 {
             assert_eq!(
                 super::cached_active_formulas(

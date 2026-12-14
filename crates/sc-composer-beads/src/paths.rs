@@ -57,6 +57,22 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+pub(crate) fn rewrite_stage_paths(
+    stages: &mut [crate::BeadStageReceipt],
+    snapshot: &str,
+    source: &str,
+) {
+    for stage in stages {
+        for argument in &mut stage.argv {
+            if argument == snapshot {
+                source.clone_into(argument);
+            }
+        }
+        stage.stderr_excerpt = stage.stderr_excerpt.replace(snapshot, source);
+        stage.stdout_excerpt = stage.stdout_excerpt.replace(snapshot, source);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Path;

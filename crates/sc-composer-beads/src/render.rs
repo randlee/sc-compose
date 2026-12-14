@@ -39,21 +39,11 @@ pub fn render_formula(
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    render_formula_in_root(template, rendered_formula, compose_variables, root)
-}
-
-/// Render with includes confined to the request's working directory.
-pub(crate) fn render_formula_in_root(
-    template: &Path,
-    rendered_formula: &Path,
-    compose_variables: &Map<String, serde_json::Value>,
-    working_directory: &Path,
-) -> Result<(), BeadComposeError> {
     render_formula_with_options(
         template,
         rendered_formula,
         compose_variables,
-        working_directory,
+        root,
         &[],
         false,
         false,
@@ -360,7 +350,7 @@ mod tests {
 
     use serde_json::{Map, json};
 
-    use super::{render_formula, render_formula_in_root, render_formula_with_options};
+    use super::{render_formula, render_formula_with_options};
 
     #[test]
     fn advanced_render_resolves_source_once_and_keeps_literal_values() {
@@ -780,11 +770,14 @@ mod tests {
         fs::write(root.join("shared/root.toml.j2"), "root = true\n")
             .expect("root fallback include");
         let output = root.join("out.formula.toml");
-        render_formula_in_root(
+        render_formula_with_options(
             &template,
             &output,
             &Map::from_iter([(String::from("title"), json!("Included"))]),
             &root,
+            &[],
+            false,
+            false,
         )
         .expect("expand and render");
         assert_eq!(
@@ -809,7 +802,7 @@ mod tests {
             ("@<missing.toml.j2>\n", "include file not found"),
         ] {
             fs::write(&template, text).expect("template");
-            render_formula_in_root(&template, &output, &Map::new(), &root)
+            render_formula_with_options(&template, &output, &Map::new(), &root, &[], false, false)
                 .expect_err("invalid include");
             assert_eq!(
                 fs::read_to_string(&output).expect("output"),

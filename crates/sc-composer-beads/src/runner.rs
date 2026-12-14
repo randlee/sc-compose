@@ -128,10 +128,9 @@ fn run_bounded(spec: &CommandSpec, stdout_limit: usize) -> io::Result<ProcessOut
     let mut terminated_for_limit = false;
     let mut capture_disconnected = false;
     while !capture.is_complete() {
-        match capture_receiver.recv_timeout(Duration::from_millis(10)) {
+        match capture_receiver.recv() {
             Ok(event) => capture.observe(event),
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
-            Err(mpsc::RecvTimeoutError::Disconnected) => {
+            Err(mpsc::RecvError) => {
                 capture_disconnected = true;
             }
         }
@@ -273,16 +272,8 @@ enum CaptureEvent {
     Completed(StreamKind, io::Result<CapturedStream>),
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum CaptureState {
-    Waiting,
-    OutputLimitExceeded,
-    ReaderFailed,
-    Completed,
-}
-
 struct CaptureTracker {
-    state: CaptureState,
+    limit_exceeded: bool,
     limit_bytes: usize,
     stdout: Option<io::Result<CapturedStream>>,
     stderr: Option<io::Result<CapturedStream>>,
@@ -291,7 +282,7 @@ struct CaptureTracker {
 impl CaptureTracker {
     fn new() -> Self {
         Self {
-            state: CaptureState::Waiting,
+            limit_exceeded: false,
             limit_bytes: PROCESS_OUTPUT_LIMIT_BYTES,
             stdout: None,
             stderr: None,
@@ -302,21 +293,13 @@ impl CaptureTracker {
         match event {
             CaptureEvent::ExceededLimit(limit) => {
                 self.limit_bytes = limit;
-                self.state = CaptureState::OutputLimitExceeded;
+                self.limit_exceeded = true;
             }
             CaptureEvent::Completed(stream_kind, captured) => {
-                let is_reader_failure = captured.is_err();
-                let exceeded_limit = captured.as_ref().is_ok_and(|captured| captured.exceeded);
+                self.limit_exceeded |= captured.as_ref().is_ok_and(|stream| stream.exceeded);
                 match stream_kind {
                     StreamKind::Stdout => self.stdout = Some(captured),
                     StreamKind::Stderr => self.stderr = Some(captured),
-                }
-                if exceeded_limit {
-                    self.state = CaptureState::OutputLimitExceeded;
-                } else if is_reader_failure && self.state != CaptureState::OutputLimitExceeded {
-                    self.state = CaptureState::ReaderFailed;
-                } else if self.is_complete() && self.state == CaptureState::Waiting {
-                    self.state = CaptureState::Completed;
                 }
             }
         }
@@ -327,14 +310,13 @@ impl CaptureTracker {
     }
 
     fn requires_contained_termination(&self) -> bool {
-        matches!(
-            self.state,
-            CaptureState::OutputLimitExceeded | CaptureState::ReaderFailed
-        )
+        self.limit_exceeded
+            || self.stdout.as_ref().is_some_and(Result::is_err)
+            || self.stderr.as_ref().is_some_and(Result::is_err)
     }
 
     fn finish(self) -> io::Result<(CapturedStream, CapturedStream)> {
-        if self.state == CaptureState::OutputLimitExceeded {
+        if self.limit_exceeded {
             return Err(output_limit_error(self.limit_bytes));
         }
 
@@ -402,9 +384,19 @@ fn join_capture_readers(
     stdout_reader: thread::JoinHandle<()>,
     stderr_reader: thread::JoinHandle<()>,
 ) -> io::Result<()> {
-    let stdout_result = join_capture(stdout_reader);
-    let stderr_result = join_capture(stderr_reader);
-    stdout_result.and(stderr_result)
+    join_both(
+        || join_capture(stdout_reader),
+        || join_capture(stderr_reader),
+    )
+}
+
+fn join_both(
+    first: impl FnOnce() -> io::Result<()>,
+    second: impl FnOnce() -> io::Result<()>,
+) -> io::Result<()> {
+    let first_result = first();
+    let second_result = second();
+    first_result.and(second_result)
 }
 
 #[derive(Debug)]
@@ -446,13 +438,10 @@ pub(crate) fn is_process_output_limit_error(error: &io::Error) -> bool {
 mod tests {
     use std::io::Cursor;
     use std::sync::mpsc;
-    use std::thread;
-    use std::time::Duration;
 
     use super::{
-        CaptureEvent, CaptureState, CaptureTracker, CapturedStream, PROCESS_OUTPUT_LIMIT_BYTES,
-        StreamKind, capture_stream, is_process_output_limit_error, join_capture_readers,
-        process_output_limit_error,
+        CaptureEvent, CaptureTracker, CapturedStream, PROCESS_OUTPUT_LIMIT_BYTES, StreamKind,
+        capture_stream, is_process_output_limit_error, join_both, process_output_limit_error,
     };
 
     #[test]
@@ -487,7 +476,7 @@ mod tests {
             }),
         ));
 
-        assert_eq!(capture.state, CaptureState::Waiting);
+        assert!(!capture.requires_contained_termination());
         assert!(!capture.is_complete());
 
         capture.observe(CaptureEvent::Completed(
@@ -498,7 +487,6 @@ mod tests {
             }),
         ));
 
-        assert_eq!(capture.state, CaptureState::Completed);
         assert!(capture.is_complete());
         assert!(!capture.requires_contained_termination());
     }
@@ -507,7 +495,7 @@ mod tests {
     fn cap_breach_and_reader_failure_require_contained_termination() {
         let mut cap_breach = CaptureTracker::new();
         cap_breach.observe(CaptureEvent::ExceededLimit(PROCESS_OUTPUT_LIMIT_BYTES));
-        assert_eq!(cap_breach.state, CaptureState::OutputLimitExceeded);
+        assert!(cap_breach.limit_exceeded);
         assert!(cap_breach.requires_contained_termination());
 
         let mut reader_failure = CaptureTracker::new();
@@ -515,7 +503,7 @@ mod tests {
             StreamKind::Stdout,
             Err(std::io::Error::other("synthetic read failure")),
         ));
-        assert_eq!(reader_failure.state, CaptureState::ReaderFailed);
+        assert!(!reader_failure.limit_exceeded);
         assert!(reader_failure.requires_contained_termination());
     }
 
@@ -531,32 +519,33 @@ mod tests {
     }
 
     #[test]
-    fn reader_join_waits_for_the_second_reader_after_a_first_reader_panic() {
-        let (release_sender, release_receiver) = mpsc::channel();
-        let (join_result_sender, join_result_receiver) = mpsc::channel();
-        let stdout_reader = thread::spawn(|| panic!("synthetic reader panic"));
-        let stderr_reader = thread::spawn(move || {
-            let _ = release_receiver.recv();
-        });
-        let joiner = thread::spawn(move || {
-            let _ = join_result_sender.send(join_capture_readers(stdout_reader, stderr_reader));
-        });
+    fn actual_reader_panic_is_reported_after_both_threads_finish() {
+        let finished = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let other = std::sync::Arc::clone(&finished);
+        let first = std::thread::spawn(|| panic!("synthetic reader panic"));
+        let second =
+            std::thread::spawn(move || other.store(true, std::sync::atomic::Ordering::SeqCst));
+        let error = super::join_capture_readers(first, second).expect_err("reader panic");
+        assert!(finished.load(std::sync::atomic::Ordering::SeqCst));
+        assert_eq!(error.kind(), std::io::ErrorKind::Other);
+    }
 
-        let early_result = join_result_receiver
-            .recv_timeout(Duration::from_millis(50))
-            .ok();
-        assert!(
-            early_result.is_none(),
-            "joining must not return while the second reader is blocked"
-        );
-
-        release_sender.send(()).expect("release second reader");
-        let error = join_result_receiver
-            .recv_timeout(Duration::from_secs(1))
-            .expect("join must complete after the second reader exits")
-            .expect_err("reader panic must remain a capture error");
-        joiner.join().expect("joiner thread");
-
+    #[test]
+    fn reader_join_attempts_both_after_a_first_reader_panic() {
+        let calls = std::cell::Cell::new(0);
+        let error = join_both(
+            || {
+                calls.set(calls.get() + 1);
+                Err(std::io::Error::other("synthetic reader panic"))
+            },
+            || {
+                assert_eq!(calls.get(), 1);
+                calls.set(calls.get() + 1);
+                Ok(())
+            },
+        )
+        .expect_err("reader panic must remain a capture error");
+        assert_eq!(calls.get(), 2);
         assert_eq!(error.kind(), std::io::ErrorKind::Other);
     }
 }

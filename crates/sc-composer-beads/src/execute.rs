@@ -214,6 +214,19 @@ pub fn execute_graph_revision_with_options_and_runner(
     execute_graph_revision_with_diagnostics(request, options, execution, runner, &mut |_| {})
 }
 
+fn merge_bead_variables(request: &mut BeadComposeRequest) -> Result<(), BeadComposeError> {
+    for (key, value) in &request.bead_variables {
+        if request.compose_variables.contains_key(key) {
+            return Err(BeadComposeError::BeadVariableKeyDuplicate { key: key.clone() });
+        }
+        request
+            .compose_variables
+            .insert(key.clone(), serde_json::Value::String(value.clone()));
+    }
+    request.bead_variables.clear();
+    Ok(())
+}
+
 fn execute_graph_revision_with_diagnostics(
     request: &BeadComposeRequest,
     options: &crate::revision::GraphRevisionOptions,
@@ -230,15 +243,7 @@ fn execute_graph_revision_with_diagnostics(
         return Err(BeadComposeError::PourAuthorizationRequired);
     }
     if execution.render_by == BeadRenderBy::ScCompose {
-        for (key, value) in &request.bead_variables {
-            if request.compose_variables.contains_key(key) {
-                return Err(BeadComposeError::BeadVariableKeyDuplicate { key: key.clone() });
-            }
-            request
-                .compose_variables
-                .insert(key.clone(), serde_json::Value::String(value.clone()));
-        }
-        request.bead_variables.clear();
+        merge_bead_variables(&mut request)?;
     }
     let original_operation = request.operation;
     let compare_only = matches!(
@@ -248,10 +253,7 @@ fn execute_graph_revision_with_diagnostics(
     if compare_only {
         request.operation = BeadOperation::PreviewRepour;
     }
-    if !matches!(
-        request.operation,
-        BeadOperation::Repour | BeadOperation::PreviewRepour
-    ) {
+    if !request.operation.is_repour() {
         return Err(BeadComposeError::RequestDeserializationFailed {
             message: "graph revision requires pour, preview_pour, repour, or preview_repour".into(),
         });
@@ -327,23 +329,10 @@ pub(crate) fn execute_with_options_runner_and_diagnostics(
     let mut effective = request.clone();
     if options.render_by == BeadRenderBy::ScCompose {
         validate_request_preamble(request, options.render_by, false)?;
-        for (key, value) in &request.bead_variables {
-            if effective.compose_variables.contains_key(key) {
-                return Err(BeadComposeError::BeadVariableKeyDuplicate { key: key.clone() });
-            }
-            effective
-                .compose_variables
-                .insert(key.clone(), serde_json::Value::String(value.clone()));
-        }
-        effective.bead_variables.clear();
+        merge_bead_variables(&mut effective)?;
     }
     let request = &effective;
-    if crate::graph::is_attach(request.operation)
-        || matches!(
-            request.operation,
-            BeadOperation::Repour | BeadOperation::PreviewRepour
-        )
-    {
+    if crate::graph::is_attach(request.operation) || request.operation.is_repour() {
         execute_graph(request, options, runner, diagnostics, None, false)
     } else {
         execute_formula(request, options, runner, diagnostics)
@@ -700,10 +689,7 @@ fn validate_shape(
         } else {
             None
         }
-    } else if matches!(
-        request.operation,
-        BeadOperation::Repour | BeadOperation::PreviewRepour
-    ) {
+    } else if request.operation.is_repour() {
         if request.parent.is_none() {
             Some("repour requires parent (the pour root, or the attach parent with ref)")
         } else if render_by == BeadRenderBy::Bd && !request.bead_variables.is_empty() {
@@ -922,19 +908,7 @@ pub(crate) fn run_stage_with_output(
 fn present_snapshot_paths(stages: &mut [BeadStageReceipt], snapshot: &Path, source: &Path) {
     let snapshot = public_path_display(snapshot);
     let source = public_path_display(source);
-    rewrite_stage_paths(stages, snapshot.as_ref(), source.as_ref());
-}
-
-fn rewrite_stage_paths(stages: &mut [BeadStageReceipt], snapshot: &str, source: &str) {
-    for stage in stages {
-        for argument in &mut stage.argv {
-            if argument == snapshot {
-                source.clone_into(argument);
-            }
-        }
-        stage.stderr_excerpt = stage.stderr_excerpt.replace(snapshot, source);
-        stage.stdout_excerpt = stage.stdout_excerpt.replace(snapshot, source);
-    }
+    crate::paths::rewrite_stage_paths(stages, snapshot.as_ref(), source.as_ref());
 }
 
 pub(crate) fn receipt(
@@ -949,7 +923,7 @@ pub(crate) fn receipt(
         .to_string_lossy()
         .into_owned();
     let mut stages = stages;
-    rewrite_stage_paths(
+    crate::paths::rewrite_stage_paths(
         &mut stages,
         &private_rendered_formula,
         &public_rendered_formula,
@@ -971,15 +945,9 @@ fn render_receipt(
     outcome: BeadStageOutcome,
     stderr_excerpt: String,
 ) -> BeadStageReceipt {
-    BeadStageReceipt {
-        stage: BeadStage::Render,
-        argv: Vec::new(),
-        exit_status: None,
-        elapsed_ms: elapsed_ms(started.elapsed()),
-        stdout_excerpt: String::new(),
-        stderr_excerpt,
-        outcome,
-    }
+    let mut receipt = BeadStageReceipt::no_process(BeadStage::Render, outcome, stderr_excerpt);
+    receipt.elapsed_ms = elapsed_ms(started.elapsed());
+    receipt
 }
 
 pub(crate) fn process_receipt(
