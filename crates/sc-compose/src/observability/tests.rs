@@ -7,7 +7,7 @@ use sc_observability_types::{
 use serde::Serialize;
 
 use super::json::{health_json_from_serialized, health_json_value};
-use super::logger::{build_logger_config, default_log_root_with};
+use super::logger::build_logger_config;
 
 #[test]
 fn build_logger_config_disables_console_sink_and_keeps_default_retention() {
@@ -49,23 +49,6 @@ fn health_json_value_falls_back_when_serialization_fails() {
         panic!("serialization_error should be a string");
     };
     assert!(serialization_error.contains("boom"));
-}
-
-#[test]
-fn default_log_root_reports_usage_error_when_current_dir_lookup_fails() {
-    let result = default_log_root_with(|| Err(std::io::Error::other("cwd missing")));
-
-    let Err(error) = result else {
-        panic!("default_log_root_with should fail");
-    };
-    assert_eq!(
-        error
-            .error
-            .downcast_ref::<std::io::Error>()
-            .expect("I/O source")
-            .kind(),
-        std::io::ErrorKind::Other
-    );
 }
 
 #[test]

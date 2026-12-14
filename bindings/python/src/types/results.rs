@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use pyo3::prelude::*;
 use pyo3::types::PyType;
-use sc_compose_config::{AllowedRoot, ConfigWarning, SettingSource};
+use sc_compose_config::{AllowedRoot, ConfigWarning};
 use sc_composer::{
     ComposeResult, Diagnostic, ExpandedTemplate, ExtractionDiagnostic, ExtractionPathSegment,
     ExtractionReport, ExtractionSource, Frontmatter, FrontmatterInitResult, InitResult,
@@ -26,17 +26,6 @@ pub(crate) struct PyEffectiveRoots {
     pub(crate) warnings: Vec<ConfigWarning>,
 }
 
-fn setting_source_name(source: &SettingSource) -> String {
-    match source {
-        SettingSource::BuiltIn => "built_in".to_owned(),
-        SettingSource::DropIn(path) => format!("drop_in:{}", path.display()),
-        SettingSource::User(path) => format!("user:{}", path.display()),
-        SettingSource::Project(path) => format!("project:{}", path.display()),
-        SettingSource::Local(path) => format!("local:{}", path.display()),
-        SettingSource::Env(name) => format!("env:{name}"),
-    }
-}
-
 #[pymethods]
 impl PyEffectiveRoots {
     #[getter]
@@ -47,7 +36,7 @@ impl PyEffectiveRoots {
                 BTreeMap::from([
                     ("name".to_owned(), root.name.clone()),
                     ("path".to_owned(), root.path.display().to_string()),
-                    ("source".to_owned(), setting_source_name(&root.source)),
+                    ("source".to_owned(), root.source.to_string()),
                 ])
             })
             .collect()
@@ -60,7 +49,7 @@ impl PyEffectiveRoots {
             .map(|warning| {
                 BTreeMap::from([
                     ("code".to_owned(), warning.code().to_owned()),
-                    ("message".to_owned(), format!("{warning:?}")),
+                    ("message".to_owned(), warning.to_string()),
                 ])
             })
             .collect()

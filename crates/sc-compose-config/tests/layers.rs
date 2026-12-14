@@ -4,7 +4,7 @@ use std::path::Path;
 fn context(root: &Path, home: Option<&Path>) -> LoadContext {
     LoadContext {
         workspace_root: root.canonicalize().unwrap(),
-        current_dir: root.canonicalize().unwrap(),
+        current_dir: Some(root.canonicalize().unwrap()),
         home: home.map(Path::to_path_buf),
         exe_dir: Some(root.join("bin")),
         environment: Vec::new(),
@@ -287,10 +287,10 @@ fn log_root_default_uses_current_dir_not_workspace_root() {
     std::fs::create_dir_all(&work).unwrap();
     std::fs::create_dir_all(&cwd).unwrap();
     let mut ctx = context(&work, None);
-    ctx.current_dir = cwd.canonicalize().unwrap();
+    ctx.current_dir = Some(cwd.canonicalize().unwrap());
     assert_eq!(
         load(&ctx).log_root.value,
-        ctx.current_dir.join(".sc-compose")
+        ctx.current_dir.as_ref().unwrap().join(".sc-compose")
     );
 }
 
@@ -302,7 +302,7 @@ fn legacy_env_relative_paths_resolve_against_current_dir() {
     std::fs::create_dir_all(&work).unwrap();
     std::fs::create_dir_all(&cwd).unwrap();
     let mut ctx = context(&work, None);
-    ctx.current_dir = cwd.canonicalize().unwrap();
+    ctx.current_dir = Some(cwd.canonicalize().unwrap());
     ctx.environment
         .push(("SC_COMPOSE_TEMPLATE_DIR".into(), "templates".into()));
     ctx.environment
@@ -311,11 +311,11 @@ fn legacy_env_relative_paths_resolve_against_current_dir() {
     let settings = load(&ctx);
     assert_eq!(
         settings.templates_dir.unwrap().value,
-        ctx.current_dir.join("templates")
+        ctx.current_dir.as_ref().unwrap().join("templates")
     );
     assert_eq!(
         settings.data_dir.unwrap().value,
-        ctx.current_dir.join("data")
+        ctx.current_dir.as_ref().unwrap().join("data")
     );
     assert_eq!(settings.log_root.value, Path::new("logs"));
 }
@@ -353,7 +353,10 @@ fn non_unicode_legacy_log_root_keeps_default() {
         std::ffi::OsString::from_vec(vec![0xff]),
     ));
     let settings = load(&ctx);
-    assert_eq!(settings.log_root.value, ctx.current_dir.join(".sc-compose"));
+    assert_eq!(
+        settings.log_root.value,
+        ctx.current_dir.as_ref().unwrap().join(".sc-compose")
+    );
 }
 
 #[test]
@@ -390,7 +393,10 @@ fn non_unicode_optional_override_warns_and_uses_default() {
         std::ffi::OsString::from_vec(vec![0xff]),
     ));
     let settings = load(&ctx);
-    assert_eq!(settings.log_root.value, ctx.current_dir.join(".sc-compose"));
+    assert_eq!(
+        settings.log_root.value,
+        ctx.current_dir.as_ref().unwrap().join(".sc-compose")
+    );
     assert!(settings.warnings.iter().any(
         |warning| matches!(warning, ConfigWarning::InvalidValue { key, .. } if key == "log_root")
     ));

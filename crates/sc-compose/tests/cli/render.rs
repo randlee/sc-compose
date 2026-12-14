@@ -3306,6 +3306,13 @@ fn init_with_nonexistent_root_preserves_error_and_loads_cwd_config() {
             .iter()
             .any(|d| d["code"] == "WARN_CONFIG_UNKNOWN_KEY")
     );
+    let warning = diagnostics
+        .iter()
+        .find(|d| d["code"] == "WARN_CONFIG_UNKNOWN_KEY")
+        .unwrap();
+    let message = warning["message"].as_str().unwrap();
+    assert!(message.contains("unknown_setting"));
+    assert!(!message.contains("UnknownKey"));
     assert!(!destination.exists());
 }
 

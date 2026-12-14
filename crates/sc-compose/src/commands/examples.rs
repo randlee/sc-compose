@@ -13,12 +13,12 @@ mod catalog;
 fn examples_store(
     context: &crate::config_context::CommandContext,
 ) -> Result<TemplateStore, CommandError> {
-    let root = crate::config_context::setting_path(
-        context.settings.data_dir.as_ref(),
-        "executable directory",
-    )
-    .map_err(|error| store_root_error(error, sc_compose_config::DATA_DIR_ENV))?;
-    Ok(TemplateStore::examples(root.join("examples")))
+    let root = context
+        .settings
+        .examples_dir()
+        .ok_or_else(|| anyhow!("failed to determine executable directory"))
+        .map_err(|error| store_root_error(error, sc_compose_config::DATA_DIR_ENV))?;
+    Ok(TemplateStore::examples(root))
 }
 
 pub(crate) fn run_examples_list(

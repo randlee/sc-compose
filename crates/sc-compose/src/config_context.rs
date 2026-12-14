@@ -38,7 +38,7 @@ impl CommandContext {
                     ConfigWarning::RootNotFolder { .. } => DiagnosticCode::WarnConfigRootNotFolder,
                     ConfigWarning::InvalidValue { .. } => DiagnosticCode::WarnConfigInvalidValue,
                 };
-                Diagnostic::new(DiagnosticSeverity::Warning, code, format!("{warning:?}"))
+                Diagnostic::new(DiagnosticSeverity::Warning, code, warning.to_string())
             })
             .collect();
         Ok(Self {
@@ -80,7 +80,7 @@ fn command_root(command: &Command) -> Option<&Path> {
 }
 
 pub(crate) fn format_config_warning(warning: &ConfigWarning) -> String {
-    format!("{}: {warning:?}", warning.code())
+    format!("{}: {warning}", warning.code())
 }
 
 pub(crate) fn setting_path(

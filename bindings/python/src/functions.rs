@@ -305,13 +305,12 @@ fn expand_includes(
 #[pyfunction]
 fn load_allowed_roots(start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
     let start = Path::new(&coerce_path_like(start)?).to_path_buf();
-    let start = start.canonicalize().map_err(|error| {
+    let settings = sc_compose_config::load_from(&start).map_err(|error| {
         config_error(
             format!("failed to resolve configuration workspace root: {error}"),
             Some("ERR_CONFIG_PARSE"),
         )
     })?;
-    let settings = sc_compose_config::load(&sc_compose_config::LoadContext::from_process(start));
     Ok(PyEffectiveRoots {
         roots: settings.allowed_roots,
         warnings: settings.warnings,

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyDict, PyFloat, PyList, PyTuple, PyType};
-use sc_compose_config::{AllowedRoot, ConfigWarning, SettingSource};
+use sc_compose_config::{AllowedRoot, ConfigWarning};
 #[cfg(test)]
 use sc_composer_beads::execute_bead_request;
 use sc_composer_beads::{
@@ -30,17 +30,6 @@ struct PyEffectiveRoots {
     warnings: Vec<ConfigWarning>,
 }
 
-fn setting_source_name(source: &SettingSource) -> String {
-    match source {
-        SettingSource::BuiltIn => "built_in".to_owned(),
-        SettingSource::DropIn(path) => format!("drop_in:{}", path.display()),
-        SettingSource::User(path) => format!("user:{}", path.display()),
-        SettingSource::Project(path) => format!("project:{}", path.display()),
-        SettingSource::Local(path) => format!("local:{}", path.display()),
-        SettingSource::Env(name) => format!("env:{name}"),
-    }
-}
-
 #[pymethods]
 impl PyEffectiveRoots {
     #[getter]
@@ -51,7 +40,7 @@ impl PyEffectiveRoots {
                 BTreeMap::from([
                     ("name".to_owned(), root.name.clone()),
                     ("path".to_owned(), root.path.display().to_string()),
-                    ("source".to_owned(), setting_source_name(&root.source)),
+                    ("source".to_owned(), root.source.to_string()),
                 ])
             })
             .collect()
@@ -64,7 +53,7 @@ impl PyEffectiveRoots {
             .map(|warning| {
                 BTreeMap::from([
                     ("code".to_owned(), warning.code().to_owned()),
-                    ("message".to_owned(), format!("{warning:?}")),
+                    ("message".to_owned(), warning.to_string()),
                 ])
             })
             .collect()
@@ -688,13 +677,15 @@ fn load_execution_config(
     py: Python<'_>,
     working_directory: &Path,
 ) -> PyResult<(Vec<PathBuf>, Option<PathBuf>)> {
-    let Ok(root) = working_directory.canonicalize() else {
-        return Ok((Vec::new(), None));
-    };
-    let settings = sc_compose_config::load(&sc_compose_config::LoadContext::from_process(root));
+    let settings = sc_compose_config::load_from(working_directory).map_err(|error| {
+        request_error(
+            py,
+            format!("failed to resolve configuration workspace root: {error}"),
+        )
+    })?;
     let warnings = py.import("warnings")?;
     for warning in &settings.warnings {
-        warnings.call_method1("warn", (format!("{}: {warning:?}", warning.code()),))?;
+        warnings.call_method1("warn", (format!("{}: {warning}", warning.code()),))?;
     }
     Ok((
         settings
@@ -709,13 +700,12 @@ fn load_execution_config(
 #[pyfunction]
 fn load_allowed_roots(py: Python<'_>, start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
     let start = coerce_path(py, start, "start")?;
-    let start = start.canonicalize().map_err(|error| {
+    let settings = sc_compose_config::load_from(&start).map_err(|error| {
         request_error(
             py,
             format!("failed to resolve configuration workspace root: {error}"),
         )
     })?;
-    let settings = sc_compose_config::load(&sc_compose_config::LoadContext::from_process(start));
     Ok(PyEffectiveRoots {
         roots: settings.allowed_roots,
         warnings: settings.warnings,

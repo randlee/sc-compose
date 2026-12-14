@@ -65,6 +65,28 @@ fn resolve_path(ctx: &LoadContext, base: &Path, value: &str) -> Option<PathBuf> 
     })
 }
 
+fn dropin_paths(
+    dir: &Path,
+    entries: impl Iterator<Item = std::io::Result<PathBuf>>,
+    warnings: &mut Vec<ConfigWarning>,
+) -> Vec<PathBuf> {
+    let mut paths = entries
+        .filter_map(|entry| match entry {
+            Ok(path) => Some(path),
+            Err(error) => {
+                warnings.push(ConfigWarning::FileUnreadable {
+                    path: dir.to_path_buf(),
+                    message: error.to_string(),
+                });
+                None
+            }
+        })
+        .filter(|path| path.extension().is_some_and(|ext| ext == "toml"))
+        .collect::<Vec<_>>();
+    paths.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
+    paths
+}
+
 /// Load every available configuration layer. Problems become warnings.
 #[must_use]
 pub fn load(ctx: &LoadContext) -> Settings {
@@ -74,13 +96,21 @@ pub fn load(ctx: &LoadContext) -> Settings {
         .exe_dir
         .as_ref()
         .map(|path| builtin(path.join("../share/sc-compose")));
+    let warnings = if ctx.current_dir.is_none() {
+        vec![ConfigWarning::FileUnreadable {
+            path: ctx.workspace_root.clone(),
+            message: "cannot determine current directory; using workspace root".to_owned(),
+        }]
+    } else {
+        Vec::new()
+    };
     let mut loader = Loader {
         ctx,
-        warnings: Rc::new(RefCell::new(Vec::new())),
+        warnings: Rc::new(RefCell::new(warnings)),
         roots: BTreeMap::new(),
         templates_dir: default_templates.clone(),
         data_dir: default_data.clone(),
-        log_root: builtin(ctx.current_dir.join(".sc-compose")),
+        log_root: builtin(ctx.current_dir_or_workspace().join(".sc-compose")),
         bd_executable: None,
         default_templates,
         default_data,
@@ -93,43 +123,65 @@ pub fn load(ctx: &LoadContext) -> Settings {
 impl Loader<'_> {
     fn file(&mut self, path: PathBuf, base: &Path, source: &SettingSource) {
         let layer = LenientFile {
-            path,
+            path: path.clone(),
             warnings: Rc::clone(&self.warnings),
         };
-        if let Ok(resolved) = Layers::new().push(layer).resolve()
-            && let Some(entries) = resolved.value.as_object()
-        {
-            for (key, value) in entries {
-                self.apply(key, value, base, source);
+        match Layers::new().push(layer).resolve() {
+            Ok(resolved) => {
+                if let Some(entries) = resolved.value.as_object() {
+                    for (key, value) in entries {
+                        self.apply(key, value, base, source);
+                    }
+                }
             }
+            Err(error) => self
+                .warnings
+                .borrow_mut()
+                .push(ConfigWarning::FileUnreadable {
+                    path,
+                    message: error.to_string(),
+                }),
         }
     }
 
     fn files(&mut self) {
         if let Some(home) = &self.ctx.home {
             let dir = home.join(".sc/sc-compose.d");
-            if let Ok(entries) = std::fs::read_dir(dir) {
-                let mut paths = entries
-                    .filter_map(Result::ok)
-                    .map(|entry| entry.path())
-                    .filter(|path| path.extension().is_some_and(|ext| ext == "toml"))
-                    .collect::<Vec<_>>();
-                paths.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
-                for path in paths {
-                    self.file(path.clone(), home, &SettingSource::DropIn(path));
+            match std::fs::read_dir(&dir) {
+                Ok(entries) => {
+                    let paths = dropin_paths(
+                        &dir,
+                        entries.map(|entry| entry.map(|entry| entry.path())),
+                        &mut self.warnings.borrow_mut(),
+                    );
+                    for path in paths {
+                        self.file(path.clone(), home, &SettingSource::DropIn(path));
+                    }
                 }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => self
+                    .warnings
+                    .borrow_mut()
+                    .push(ConfigWarning::FileUnreadable {
+                        path: dir,
+                        message: error.to_string(),
+                    }),
             }
             for name in ["sc-compose.toml", "sc-compose.local.toml"] {
                 let path = home.join(".sc").join(name);
                 self.file(path.clone(), home, &SettingSource::User(path));
             }
         }
-        if let Some(project) = self
-            .ctx
-            .workspace_root
-            .ancestors()
-            .find(|dir| dir.join(".sc").is_dir())
-        {
+        if let Some(project) = self.ctx.workspace_root.ancestors().find(|dir| {
+            dir.join(".sc").is_dir()
+                && self
+                    .ctx
+                    .home
+                    .as_ref()
+                    .and_then(|home| home.canonicalize().ok())
+                    .as_deref()
+                    != Some(*dir)
+        }) {
             let path = project.join(".sc/sc-compose.toml");
             self.file(path.clone(), project, &SettingSource::Project(path));
             let path = project.join(".sc/sc-compose.local.toml");
@@ -167,7 +219,10 @@ impl Loader<'_> {
             match key {
                 "templates_dir" => self.templates_dir = self.default_templates.clone(),
                 "data_dir" => self.data_dir = self.default_data.clone(),
-                "log_root" => self.log_root = builtin(self.ctx.current_dir.join(".sc-compose")),
+                "log_root" => {
+                    self.log_root =
+                        builtin(self.ctx.current_dir_or_workspace().join(".sc-compose"));
+                }
                 "bd_executable" => self.bd_executable = None,
                 _ => unreachable!(),
             }
@@ -285,21 +340,37 @@ impl Loader<'_> {
                 );
             }
         }
+        self.legacy_environment();
+    }
+
+    fn legacy_environment(&mut self) {
         for (env, key) in [
             (crate::TEMPLATE_DIR_ENV, "templates_dir"),
             (crate::DATA_DIR_ENV, "data_dir"),
             (crate::LOG_ROOT_ENV, "log_root"),
         ] {
             if let Some(path) = env_path(self.ctx, env) {
-                if key == "log_root"
-                    && (path.as_os_str().is_empty() || path.as_os_str().to_str().is_none())
-                {
+                if path.as_os_str().is_empty() || path.as_os_str().to_str().is_none() {
+                    self.invalid(
+                        key,
+                        &SettingSource::Env(env.into()),
+                        "expected a usable path",
+                    );
+                    match key {
+                        "templates_dir" => self.templates_dir = self.default_templates.clone(),
+                        "data_dir" => self.data_dir = self.default_data.clone(),
+                        "log_root" => {
+                            self.log_root =
+                                builtin(self.ctx.current_dir_or_workspace().join(".sc-compose"));
+                        }
+                        _ => unreachable!(),
+                    }
                     continue;
                 }
                 let value = if key == "log_root" || path.is_absolute() {
                     path
                 } else {
-                    self.ctx.current_dir.join(path)
+                    self.ctx.current_dir_or_workspace().join(path)
                 };
                 let resolved = Resolved {
                     value,
@@ -329,8 +400,8 @@ impl Loader<'_> {
                 },
             );
         }
-        if let Some(path) = &self.data_dir
-            && let Ok(canonical) = path.value.join("examples").canonicalize()
+        if let Some(path) = crate::examples_dir(self.data_dir.as_ref())
+            && let Ok(canonical) = path.canonicalize()
             && canonical.is_dir()
         {
             defaults.insert(
@@ -374,13 +445,13 @@ impl Settings {
         let mut lines = self
             .allowed_roots
             .iter()
-            .map(|root| format!("{}: {} ({:?})", root.name, root.path.display(), root.source))
+            .map(|root| format!("{}: {} ({})", root.name, root.path.display(), root.source))
             .collect::<Vec<_>>();
         for warning in &self.warnings {
             if let ConfigWarning::RootMissing { name, path, source }
             | ConfigWarning::RootNotFolder { name, path, source } = warning
             {
-                lines.push(format!("{name}: {} ({source:?}, skipped)", path.display()));
+                lines.push(format!("{name}: {} ({source}, skipped)", path.display()));
             } else if let ConfigWarning::InvalidValue {
                 key,
                 source,
@@ -388,9 +459,31 @@ impl Settings {
             } = warning
                 && key.starts_with("allowed_roots.")
             {
-                lines.push(format!("{key}: {message} ({source:?}, skipped)"));
+                lines.push(format!("{key}: {message} ({source}, skipped)"));
             }
         }
         lines
+    }
+}
+
+#[cfg(test)]
+mod dropin_tests {
+    use super::*;
+
+    #[test]
+    fn failed_entry_warns_and_keeps_other_entries() {
+        let dir = Path::new("dropins");
+        let entries = vec![
+            Err(std::io::Error::other("controlled entry failure")),
+            Ok(dir.join("valid.toml")),
+        ];
+        let mut warnings = Vec::new();
+        assert_eq!(
+            dropin_paths(dir, entries.into_iter(), &mut warnings),
+            vec![dir.join("valid.toml")]
+        );
+        assert!(
+            matches!(warnings.as_slice(), [ConfigWarning::FileUnreadable { path, message }] if path == dir && message.contains("controlled entry failure"))
+        );
     }
 }

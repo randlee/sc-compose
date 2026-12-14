@@ -76,20 +76,18 @@ fn store(
             .push((key.into(), coerce_path_like(path)?.into()));
     }
     let settings = sc_compose_config::load(&context);
-    for warning in settings.warnings {
+    for warning in &settings.warnings {
         py.import("warnings")?
-            .call_method1("warn", (format!("{}: {warning:?}", warning.code()),))?;
+            .call_method1("warn", (format!("{}: {warning}", warning.code()),))?;
     }
     let root = if examples {
-        settings.data_dir
+        settings.examples_dir()
     } else {
-        settings.templates_dir
+        settings.templates_dir.map(|root| root.value)
     };
-    let root = root
-        .ok_or_else(|| pack_error("pack directory is unavailable".to_owned()))?
-        .value;
+    let root = root.ok_or_else(|| pack_error("pack directory is unavailable".to_owned()))?;
     Ok(if examples {
-        TemplateStore::examples(root.join("examples"))
+        TemplateStore::examples(root)
     } else {
         TemplateStore::templates(root)
     })
