@@ -96,16 +96,11 @@ pub fn nearest_example<'a>(name: &str, packs: &'a [Example]) -> Option<&'a str> 
         .filter_map(|pack| {
             let score = std::iter::once(pack.meta.name.to_ascii_lowercase())
                 .chain(pack.extensions.iter().cloned())
-                .filter_map(|candidate| distance(query, &candidate, limit))
+                .map(|candidate| strsim::levenshtein(query, &candidate))
+                .filter(|&score| score <= limit)
                 .min()?;
             Some((score, pack.meta.name.as_str()))
         })
         .min()
         .map(|(_, name)| name)
-}
-
-/// Bounded Levenshtein distance; unrelated names are never suggestions.
-fn distance(left: &str, right: &str, limit: usize) -> Option<usize> {
-    let value = strsim::levenshtein(left, right);
-    (value <= limit).then_some(value)
 }

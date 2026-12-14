@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use crate::{PackError, PackErrorKind, Result};
 
 macro_rules! pack_error { ($($arg:tt)*) => { PackError::Message(format!($($arg)*)) }; }
-use sc_composer::{InputValue, VariableName, is_j2_template, validate_input_value};
+use sc_composer::{InputValue, VariableName, is_j2_template};
 use serde::Deserialize;
 
 const TEMPLATE_ROOT_README: &str = "# sc-compose templates\n\n\
@@ -78,7 +78,7 @@ pub enum GetTemplateError {
     NotRenderable(PackError),
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 struct TemplateManifest {
     description: Option<String>,
     version: Option<String>,
@@ -105,15 +105,7 @@ impl TemplateStore {
         }
     }
 
-    /// Create the templates root and its README when absent.
-    ///
-    /// # Errors
-    /// Returns a filesystem error if the root or README cannot be created.
-    pub fn ensure_templates_root(&self) -> Result<()> {
-        if self.kind != StoreKind::Templates {
-            return Ok(());
-        }
-
+    fn ensure_templates_root(&self) -> Result<()> {
         fs::create_dir_all(&self.source_dir).map_err(|error| {
             PackError::context(
                 error,
@@ -300,18 +292,8 @@ impl TemplateStore {
 
     fn discover_example_entries(&self) -> Result<BTreeMap<String, Vec<PathBuf>>> {
         let mut entries = BTreeMap::<String, Vec<PathBuf>>::new();
-        for entry in fs::read_dir(&self.source_dir).map_err(|error| {
-            PackError::context(
-                error,
-                format!("failed to read {}", self.source_dir.display()),
-            )
-        })? {
-            let entry = entry.map_err(|error| {
-                PackError::context(
-                    error,
-                    format!("failed to enumerate {}", self.source_dir.display()),
-                )
-            })?;
+        for entry in read_directory(&self.source_dir)? {
+            let entry = entry?;
             let path = entry.path();
             if !path.is_file() || !is_j2_template(&path) {
                 continue;
@@ -325,18 +307,8 @@ impl TemplateStore {
 
     fn list_templates(&self) -> Result<Vec<TemplateMeta>> {
         let mut packs = Vec::new();
-        for entry in fs::read_dir(&self.source_dir).map_err(|error| {
-            PackError::context(
-                error,
-                format!("failed to read {}", self.source_dir.display()),
-            )
-        })? {
-            let entry = entry.map_err(|error| {
-                PackError::context(
-                    error,
-                    format!("failed to enumerate {}", self.source_dir.display()),
-                )
-            })?;
+        for entry in read_directory(&self.source_dir)? {
+            let entry = entry?;
             let path = entry.path();
             if !path.is_dir() {
                 continue;
@@ -350,12 +322,8 @@ impl TemplateStore {
             packs.push(TemplateMeta {
                 name,
                 path,
-                description: manifest
-                    .as_ref()
-                    .and_then(|manifest| manifest.description.clone()),
-                version: manifest
-                    .as_ref()
-                    .and_then(|manifest| manifest.version.clone()),
+                description: manifest.description,
+                version: manifest.version,
             });
         }
         Ok(packs)
@@ -368,6 +336,16 @@ impl TemplateStore {
         let candidate = self.source_dir.join(name);
         candidate.is_dir().then_some(candidate)
     }
+}
+
+fn read_directory(path: &Path) -> Result<impl Iterator<Item = Result<fs::DirEntry>> + '_> {
+    let entries = fs::read_dir(path)
+        .map_err(|error| PackError::context(error, format!("failed to read {}", path.display())))?;
+    Ok(entries.map(|entry| {
+        entry.map_err(|error| {
+            PackError::context(error, format!("failed to enumerate {}", path.display()))
+        })
+    }))
 }
 
 fn validate_pack_name(name: &str) -> Result<()> {
@@ -388,11 +366,8 @@ fn validate_pack_name(name: &str) -> Result<()> {
 
 fn load_template_pack(path: &Path) -> std::result::Result<TemplatePack, GetTemplateError> {
     let manifest = load_manifest(path).map_err(GetTemplateError::Parse)?;
-    let input_defaults = manifest
-        .map(|manifest| validate_manifest_defaults(path, manifest.input_defaults))
-        .transpose()
-        .map_err(GetTemplateError::Parse)?
-        .unwrap_or_default();
+    let input_defaults =
+        validate_manifest_defaults(manifest.input_defaults).map_err(GetTemplateError::Parse)?;
     let template_path = resolve_template_entrypoint(path)?;
     Ok(TemplatePack {
         root: path.to_path_buf(),
@@ -446,11 +421,13 @@ fn example_name_collision_error(name: &str, paths: &[PathBuf]) -> PackError {
     }
 }
 
-fn load_manifest(path: &Path) -> Result<Option<TemplateManifest>> {
+fn load_manifest(path: &Path) -> Result<TemplateManifest> {
     let manifest_path = path.join("template.json");
     let contents = match fs::read_to_string(&manifest_path) {
         Ok(contents) => contents,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(TemplateManifest::default());
+        }
         Err(error) => {
             return Err(PackError::context(
                 error,
@@ -458,31 +435,19 @@ fn load_manifest(path: &Path) -> Result<Option<TemplateManifest>> {
             ));
         }
     };
-    serde_json::from_str::<TemplateManifest>(&contents)
-        .map_err(|error| {
-            PackError::context(
-                error,
-                format!("failed to parse {}", manifest_path.display()),
-            )
-        })
-        .map(Some)
+    serde_json::from_str::<TemplateManifest>(&contents).map_err(|error| {
+        PackError::context(
+            error,
+            format!("failed to parse {}", manifest_path.display()),
+        )
+    })
 }
 
 fn validate_manifest_defaults(
-    path: &Path,
     input_defaults: BTreeMap<String, serde_json::Value>,
 ) -> Result<BTreeMap<VariableName, InputValue>> {
     let mut values = BTreeMap::default();
     for (key, value) in input_defaults {
-        validate_input_value(&value).map_err(|error| {
-            PackError::context(
-                error,
-                format!(
-                    "invalid template.json input_defaults value for `{key}` in {}",
-                    path.display()
-                ),
-            )
-        })?;
         values.insert(
             VariableName::new(key.clone()).map_err(|error| {
                 pack_error!("invalid template.json input_defaults key `{key}`: {error}")
@@ -495,15 +460,8 @@ fn validate_manifest_defaults(
 
 fn resolve_template_entrypoint(path: &Path) -> std::result::Result<PathBuf, GetTemplateError> {
     let mut templates = Vec::new();
-    for entry in fs::read_dir(path)
-        .map_err(|error| PackError::context(error, format!("failed to read {}", path.display())))
-        .map_err(GetTemplateError::Parse)?
-    {
-        let entry = entry
-            .map_err(|error| {
-                PackError::context(error, format!("failed to enumerate {}", path.display()))
-            })
-            .map_err(GetTemplateError::Parse)?;
+    for entry in read_directory(path).map_err(GetTemplateError::Parse)? {
+        let entry = entry.map_err(GetTemplateError::Parse)?;
         let entry_path = entry.path();
         if entry_path.is_file() && is_j2_template(&entry_path) {
             templates.push(
@@ -576,12 +534,8 @@ fn copy_import(source: &Path, destination: &Path) -> Result<()> {
 }
 
 fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
-    for entry in fs::read_dir(source).map_err(|error| {
-        PackError::context(error, format!("failed to read {}", source.display()))
-    })? {
-        let entry = entry.map_err(|error| {
-            PackError::context(error, format!("failed to enumerate {}", source.display()))
-        })?;
+    for entry in read_directory(source)? {
+        let entry = entry?;
         let source_path = entry.path();
         let destination_path = destination.join(entry.file_name());
         if entry
