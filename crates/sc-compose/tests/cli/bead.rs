@@ -2054,8 +2054,9 @@ fn request_workspace_configuration_overrides_process_directory() {
     write_file(
         &workspace.join(".sc/sc-compose.toml"),
         &format!(
-            "bd_executable = \"{}\"\n[allowed_roots]\npeer = \"{}\"\nmissing = \"absent\"\n",
+            "bd_executable = \"{}\"\nlog_root = \"{}\"\nworkspace_only_unknown = true\n[allowed_roots]\npeer = \"{}\"\nmissing = \"absent\"\n",
             json_safe_path(&bd),
+            json_safe_path(&workspace.join("configured-logs")),
             json_safe_path(&peer),
         ),
     );
@@ -2081,6 +2082,7 @@ fn request_workspace_configuration_overrides_process_directory() {
         .env("APPDATA", home.join("appdata"))
         .env("XDG_CONFIG_HOME", home.join("xdg"))
         .env_remove("SC_COMPOSE__BD_EXECUTABLE")
+        .env_remove("SC_LOG_ROOT")
         .bounded_output()
         .unwrap();
     assert!(
@@ -2102,11 +2104,52 @@ fn request_workspace_configuration_overrides_process_directory() {
             .any(|item| item["code"] == "WARN_CONFIG_ROOT_MISSING")
     );
     assert!(
+        diagnostics
+            .iter()
+            .any(|item| item["code"] == "WARN_CONFIG_UNKNOWN_KEY"
+                && item.to_string().contains("workspace_only_unknown"))
+    );
+    assert!(
+        workspace
+            .join("configured-logs/logs/sc-compose.log.jsonl")
+            .is_file()
+    );
+    assert!(
         !diagnostics
             .iter()
             .any(|item| item.to_string().contains("cwd_only_unknown"))
     );
     assert_eq!(trace_stages(&trace), ["cook"]);
+}
+
+#[test]
+fn unparsable_request_has_no_working_directory_config_warnings() {
+    let fixture = TempFixture::new("bead-unparsable-request-config");
+    let cwd = fixture.path.join("cwd");
+    fs::create_dir(&cwd).unwrap();
+    write_file(
+        &cwd.join(".sc/sc-compose.toml"),
+        "cwd_only_unknown = true\n",
+    );
+    let request = fixture.path.join("request.json");
+    write_file(&request, "{");
+    let output = sc_compose()
+        .args(["bead", "render", "--request"])
+        .arg(&request)
+        .arg("--json")
+        .current_dir(&cwd)
+        .env("HOME", fixture.path.join("home"))
+        .env("USERPROFILE", fixture.path.join("home"))
+        .env("APPDATA", fixture.path.join("appdata"))
+        .bounded_output()
+        .unwrap();
+    assert!(!output.status.success());
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(!envelope.to_string().contains("WARN_CONFIG_"), "{envelope}");
+    assert!(
+        !envelope.to_string().contains("cwd_only_unknown"),
+        "{envelope}"
+    );
 }
 
 #[test]

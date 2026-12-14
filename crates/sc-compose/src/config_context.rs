@@ -98,7 +98,7 @@ fn load_command_settings(
                     },
                 )
                 .and_then(|text| sc_composer_beads::parse_request_for_operation(&text, operation));
-            return request_settings(parsed, cwd, display_cwd);
+            return request_settings(parsed, cwd);
         }
     }
     let (root, display) = command_root(command)
@@ -114,15 +114,11 @@ fn load_command_settings(
     )
 }
 
-fn request_settings(
-    mut parsed: PreparedBead,
-    cwd: &Path,
-    display_cwd: &Path,
-) -> (Settings, Option<PreparedBead>) {
-    let root = if let Ok(sc_composer_beads::RequestParseOutcome::Ready(request)) = &parsed {
+fn request_settings(mut parsed: PreparedBead, cwd: &Path) -> (Settings, Option<PreparedBead>) {
+    let settings = if let Ok(sc_composer_beads::RequestParseOutcome::Ready(request)) = &parsed {
         let original = request.working_directory.clone();
-        match canonical_directory(&original) {
-            Ok(root) => Some((root, absolute_path(display_cwd, &original))),
+        match request_workspace_settings(&original) {
+            Ok(settings) => Some(settings),
             Err(source) => {
                 parsed = Err(sc_composer_beads::BeadComposeError::TemplatePathInvalid {
                     path: original,
@@ -134,12 +130,7 @@ fn request_settings(
     } else {
         None
     };
-    let settings = root.map_or_else(
-        || empty_request_settings(cwd),
-        |(root, display)| {
-            sc_compose_config::load(&LoadContext::from_process_with_display(root, display))
-        },
-    );
+    let settings = settings.unwrap_or_else(|| empty_request_settings(cwd));
     (settings, Some(parsed))
 }
 
@@ -151,10 +142,9 @@ fn absolute_path(cwd: &Path, path: &Path) -> PathBuf {
     }
 }
 
-fn canonical_directory(path: &Path) -> std::io::Result<PathBuf> {
-    let root = path.canonicalize()?;
-    if std::fs::metadata(&root)?.is_dir() {
-        Ok(root)
+fn request_workspace_settings(path: &Path) -> std::io::Result<Settings> {
+    if std::fs::metadata(path)?.is_dir() {
+        sc_compose_config::load_from(path)
     } else {
         Err(std::io::Error::new(
             std::io::ErrorKind::NotADirectory,
@@ -223,7 +213,7 @@ mod bead_workspace_tests {
     #[test]
     fn regular_file_workspace_retains_not_directory_error_kind() {
         let file = tempfile::NamedTempFile::new().unwrap();
-        let error = super::canonical_directory(file.path()).unwrap_err();
+        let error = super::request_workspace_settings(file.path()).unwrap_err();
         assert_eq!(error.kind(), std::io::ErrorKind::NotADirectory);
     }
 }
