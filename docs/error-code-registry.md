@@ -1,30 +1,28 @@
 # SC-Compose Error Code Registry
 
-This registry is the canonical planning reference for stable `ERR_*` codes used
-by `sc-composer` and `sc-compose`.
+Canonical list of every stable diagnostic code (`ERR_*`, `WARN_*`, `BEADS_*`, `CLI.*`) emitted by any crate or adapter in this repo.
 
 ## Registry Rules
 
 - Codes are stable identifiers and must not be repurposed.
 - A code maps to one primary canonical error family.
 - Human-readable CLI output may vary; the code must not.
-- New codes require updates to:
-  - `docs/architecture.md`
-  - `docs/project-plan.md` acceptance criteria where relevant
-  - automated tests and snapshots
+- New codes are added here; other records link here instead of restating codes.
+- New codes require automated tests.
 
-### sc-lint CLI Integration Classes
+### sc-lint CLI Integration Classes (RETIRED)
 
-The `CLI.*` classes are stable diagnostics from the sc-lint subprocess
-boundary. They are distinct from the `ERR_*` codes emitted by the
-sc-composer library and are normalized by the shared lint runner.
+Retired with the `sc-compose lint` runner (Rand ruling 2026-12-13: "We don't add sc-lint to product." and "I question why we are writing sc-lint rust code at all. We should just use sc-lint as a tool.") The only emitter of the `CLI.*`
+classes below is the runner (`crates/sc-compose/src/commands/sc_lint.rs`;
+`CLI.*` has no other emitter in `crates/`), so they are removed with it. The
+table is kept as history; do not emit these codes.
 
 | Code | Error family | Severity | Trigger condition | Expected primary emitter |
 | --- | --- | --- | --- | --- |
-| `CLI.CONFIG_ERROR` | `ScLintOutcome::ConfigError` | error | repository configuration or a required sc-lint utility is missing or malformed | sc-lint integration runner |
-| `CLI.CAPABILITY_ERROR` | `ScLintOutcome::CapabilityError` | error | repository configuration is valid but the host lacks a required lint capability | sc-lint integration runner |
-| `CLI.BACKEND_EXEC_FAILURE` | `ScLintOutcome::Failed` | error | an allowlisted sc-lint workflow step exits unsuccessfully | sc-lint integration runner |
-| `CLI.BACKEND_PROTOCOL_ERROR` | `ScLintOutcome::Failed` or `ConfigError` | error | sc-lint returns malformed adapter JSON; missing view utilities are normalized to `CLI.CONFIG_ERROR` | sc-lint integration runner |
+| `CLI.CONFIG_ERROR` (retired) | `ScLintOutcome::ConfigError` | error | repository configuration or a required sc-lint utility is missing or malformed | sc-lint integration runner |
+| `CLI.CAPABILITY_ERROR` (retired) | `ScLintOutcome::CapabilityError` | error | repository configuration is valid but the host lacks a required lint capability | sc-lint integration runner |
+| `CLI.BACKEND_EXEC_FAILURE` (retired) | `ScLintOutcome::Failed` | error | an allowlisted sc-lint workflow step exits unsuccessfully | sc-lint integration runner |
+| `CLI.BACKEND_PROTOCOL_ERROR` (retired) | `ScLintOutcome::Failed` or `ConfigError` | error | sc-lint returns malformed adapter JSON; missing view utilities are normalized to `CLI.CONFIG_ERROR` | sc-lint integration runner |
 
 ## Canonical Codes
 
@@ -49,6 +47,12 @@ sc-composer library and are normalized by the shared lint runner.
 | `ERR_JSON_MODE_INCLUDE_CONFLICT` | `TemplateLint` | error | an included template declares a JSON escape mode that conflicts with the root template's effective mode | include expansion and validation pipeline |
 | `WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK` | `ConfigError` | warning | `--all` was requested for a template without stacked headers; the single pass is used as a documented fallback | CLI input/configuration layer |
 | `WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY` | `ConfigError` | warning | an unrecognized top-level key in the first frontmatter block was dropped; message names the key and points to `metadata`; never changes exit code or output | frontmatter normalization, CLI `validate`/`render`, Python `parse_template_document` |
+| `WARN_CONFIG_FILE_UNPARSABLE` | `ConfigError` | warning | a configuration file does not parse and is skipped; the message names the file (ADR-0027 D4) | `sc-compose-config` (ADR-0027) |
+| `WARN_CONFIG_FILE_UNREADABLE` | `ConfigError` | warning | a configuration file cannot be read and is skipped; the message names the file (ADR-0027 D4) | `sc-compose-config` (ADR-0027) |
+| `WARN_CONFIG_UNKNOWN_KEY` | `ConfigError` | warning | an unknown configuration key is ignored; the message names the key (ADR-0027 D4) | `sc-compose-config` (ADR-0027) |
+| `WARN_CONFIG_ROOT_MISSING` | `ConfigError` | warning | an allowed root does not exist and is skipped; the message names the entry and its source (ADR-0027 D4) | `sc-compose-config` (ADR-0027) |
+| `WARN_CONFIG_ROOT_NOT_FOLDER` | `ConfigError` | warning | an allowed root is not a folder and is skipped; the message names the entry and its source (ADR-0027 D4) | `sc-compose-config` (ADR-0027) |
+| `WARN_CONFIG_INVALID_VALUE` | `ConfigError` | warning | an optional override key (ADR-0027 D5) has an invalid value and the built-in default applies | `sc-compose-config` (ADR-0027) |
 | `ERR_VAL_EMPTY` | `ValidationError` | error | template body is empty where composition requires content | validation pipeline |
 | `ERR_VAL_MISSING_FRONTMATTER` | `ValidationError` | warning | a root or included template file references variables but has no frontmatter block | validation pipeline |
 | `ERR_VAL_MISSING_REQUIRED` | `ValidationError` | error | required variable remains unresolved after merge | validation pipeline |
@@ -90,23 +94,11 @@ sc-composer library and are normalized by the shared lint runner.
 | `ERR_EXTRACT_XML_CONTROL_FLOW_UNSUPPORTED` | `ExtractError` | error | known XML template requires unsupported control-flow reconstruction in a block/mixed-content placeholder | Phase I.3 XML block/mixed-content extraction |
 | `ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME` | `ExtractError` | error | known XML template uses a dynamic element name outside the supported fixed-name structure | Phase I.3 XML block/mixed-content extraction |
 | `ERR_EXTRACT_XML_STATIC_MISMATCH` | `ExtractError` | error | rendered XML static content does not match the known template's static content during value matching | XML extraction engine |
+| `ERR_EXTRACT_RAW_STATIC_MISMATCH` | `ExtractError` | error | rendered raw text static content does not match the known template's static content (phase Z Q5) | raw-text extraction |
 | `ERR_EXTRACT_XML_NAMESPACE_UNSUPPORTED` | `ExtractError` | error | rendered or known XML uses qualified names or namespace declarations outside the unambiguous extraction subset | XML extraction rejection |
 | `WARN_EXTRACT_NOT_OBSERVED` | `ExtractionReport` | warning | a declared scalar occurrence is absent from the rendered XML | XML extraction engine |
 | `WARN_EXTRACT_LOW_CONFIDENCE` | `ExtractionReport` | warning | structural or static evidence is insufficient for a high-confidence report | XML extraction engine; Phase I/I.2 raw-text mode |
 | `WARN_EXTRACT_DIRTY_PREFIX_STRIPPED` | `ExtractionReport` | warning | rendered XML had an accepted leading text preamble removed before parsing | Phase I.4 XML dirty-prefix normalizer |
-
-### sc-lint CLI Integration Classes
-
-The `CLI.*` classes are stable diagnostics from the sc-lint subprocess
-boundary. They are distinct from the `ERR_*` codes emitted by the
-sc-composer library and are normalized by the shared lint runner.
-
-| Code | Error family | Severity | Trigger condition | Expected primary emitter |
-| --- | --- | --- | --- | --- |
-| `CLI.CONFIG_ERROR` | `ScLintOutcome::ConfigError` | error | repository configuration or a required sc-lint utility is missing or malformed | sc-lint integration runner |
-| `CLI.CAPABILITY_ERROR` | `ScLintOutcome::CapabilityError` | error | repository configuration is valid but the host lacks a required lint capability | sc-lint integration runner |
-| `CLI.BACKEND_EXEC_FAILURE` | `ScLintOutcome::Failed` | error | an allowlisted sc-lint workflow step exits unsuccessfully | sc-lint integration runner |
-| `CLI.BACKEND_PROTOCOL_ERROR` | `ScLintOutcome::Failed` or `ConfigError` | error | sc-lint returns malformed adapter JSON; missing view utilities are normalized to `CLI.CONFIG_ERROR` | sc-lint integration runner |
 
 ### Accepted Phase-H Cross-Format Extraction Codes
 
@@ -199,10 +191,10 @@ minimum logical structure:
 `BEADS_*` codes identify `sc-composer-beads` conditions (`BeadComposeError::code()`),
 carried by `sc-compose bead` receipts and error envelopes and by the Python
 adapter. The class column is `BeadComposeError::class()`: a **request** error is
-returned before any receipt exists and exits `3` ([ADR-0023](adrs/0023-beads-attach-and-by-path-pour.md));
-an **execution** condition appears in a receipt and exits `2` (refused or failed).
-One exception: the CLI reports `BEADS_GRAPH_ID_INVALID` found while parsing a
-request file as a request error (exit `3`). Codes are stable; exhaustive
+returned before any receipt exists ([ADR-0023](adrs/0023-beads-attach-and-by-path-pour.md));
+an **execution** condition appears in a receipt (refused or failed); exit mapping: FR-7b.
+The CLI reports `BEADS_GRAPH_ID_INVALID` found while parsing a
+request file as a request error. Codes are stable; exhaustive
 matches on `BeadComposeError` need a wildcard arm because the enum is
 `#[non_exhaustive]`.
 

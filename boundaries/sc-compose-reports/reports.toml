@@ -1,0 +1,32 @@
+boundary_id = "BOUNDARY-ScComposeReports"
+owner_package = "sc-compose-reports"
+owner_crate_path = "sc_compose_reports"
+name = "ScComposeReportsLibrary"
+
+[public]
+facade = "report_catalog"
+
+[implementation]
+type = "reports_library" # reports only; no sc-lint runner (Rand ruling 2026-12-13)
+module = "sc_compose_reports"
+visibility = "public"
+constructor = "none"
+
+[composition]
+roots = []
+
+[dependencies]
+allowed_dependents = ["sc-compose", "sc-compose-py"]
+allowed_dependencies = ["sc-composer", "serde", "serde_json", "thiserror"]
+forbidden_edges = []
+
+[references]
+scope = "outside_owner_crate"
+forbidden = ["ATM_HOME", "agent_team_mail", "atm_core", "sc_compose", "sc_composer_beads"]
+
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+
+[status]
+state = "planned"

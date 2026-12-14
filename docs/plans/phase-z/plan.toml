@@ -1,0 +1,12 @@
+phase = "z"
+phase-lead = "team-lead"
+architect = "arch-comp"
+integration_branch = "integrate/phase-z"
+base = "develop"
+ceiling = "aggressive"
+[reduce]
+sc-compose = 11977
+sc-composer = 12076
+sc-composer-beads = 6688
+python = 2778
+sc-composer-beads-python = 866

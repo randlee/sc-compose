@@ -32,13 +32,25 @@ discovery conventions, and diagnostics drift across callers.
 
 ## 3. Product Scope
 
-The product has two deliverables:
+The product layers are:
 
-- Library crate: `sc-composer`
-- CLI binary crate: `sc-compose`
+- Core library: `sc-composer`
+- Domain library: `sc-composer-beads`
+- Config: `sc-compose-config`
+- Packs: `sc-compose-packs` (template/example packs; pending owner confirmation)
+- Reports: `sc-compose-reports` (production; reports only; no sc-lint runner per Rand ruling 2026-12-13)
+- Pure computation: `sc-sha`
+- Adapters: `sc-compose` (CLI), `bindings/*`
 
-The library is the semantic source of truth. The CLI is a thin interface over
-the library.
+The libraries are the semantic source of truth. The CLI and bindings are thin
+interfaces over them.
+
+**Thin:** `crates/sc-compose` contains only argument parsing, library calls,
+output formatting and exit mapping.
+
+**Contract:** diagnostic codes, exit status, `--json` field names, types and
+presence, and behavior a record states. Message wording is not contract.
+Rendered output is the one exception: FR-24.2.
 
 ### 3.1a Phase P Go module distribution
 
@@ -74,8 +86,6 @@ runtime.
 ### 3.2 Boundary Rules
 
 - `sc-composer` must remain runtime-agnostic.
-- `sc-composer` must not depend on mailbox formats, daemon lifecycle behavior,
-  team coordination state, or runtime-specific home-directory conventions.
 - `sc-compose` must be usable as a standalone tool without any external
   orchestration runtime.
 - If an external system needs integration-specific behavior, that adaptation
@@ -1024,16 +1034,22 @@ Schema rules:
   auto-mode contract error returns exit code `2`; warning-only legacy or
   ambiguous-expression findings preserve exit code `0`.
 
-### FR-8b: Repository template-contract lint
+### FR-8b: Template lint (`sc-compose lint`)
 
-- `sc-compose lint --target template-contracts --json` uses the same
-  library-owned source scanner as `validate --lint` and reports the effective
-  mode, template path, source location, diagnostic code, migration
-  recommendation, and `context_backed_render` state for every finding.
-- The target is allowlisted through `.sc/sc-lint/targets/template-contracts.toml`
-  and remains a local sc-compose capability; it must not duplicate scanner
-  logic in Python or shell. Missing roots, unreadable templates, and include
-  failures are explicit configuration failures, never green passes.
+- `sc-compose lint` is the entry point to the template lint that already
+  exists (Rand 2026-12-13: "template linting, if it exists, would be 'sc-compose lint'; if it does not exist do not expand scope"). `sc-compose lint <template>...` runs the analyzer
+  behind `validate --lint` on the named templates; `sc-compose lint` with no
+  template runs the existing repository template-contracts sweep under
+  `--root`. No new lint logic is added. Findings carry effective mode,
+  template path, source location, diagnostic code and migration
+  recommendation; `--json` emits them as fields; exit status follows FR-7b.
+  Missing roots, unreadable templates and include failures are failures,
+  never green passes. `validate --lint` stays (shipped; same library call).
+- The sc-lint runner form (`lint --target`, descriptors) is removed (Rand
+  2026-12-13: "We don't add sc-lint to product.").
+- Wheel: `sc_compose.lint_templates(templates=(), *, root=".")` mirrors the
+  CLI and calls the same existing code (FR-31, PT-031; Rand accepted
+  2026-12-13).
 
 `init --json`
 
@@ -1700,11 +1716,15 @@ The real `sprint-group` and `finding-group` orchestration formulas pour through 
 
 #### FR-24.24 — Approved item 13
 
-With `--render-by bd`, every Rust API function, CLI command and Python function that exists in sc-compose v1.7.0 (commit f4fda4b9) behaves exactly as in v1.7.0: same rendered bytes, same bd command line, same error codes.
+With `--render-by bd`, every Rust API function, CLI command and Python function that exists in sc-compose v1.7.0 (commit f4fda4b9) behaves as in v1.7.0: the same rendered output bytes (stdout and `--output`), the same bd command line, the same error codes and exit status, and the same `--json` field names, types and presence. Human-readable messages, diagnostic wording and `--json` envelope text are not covered.
+Approved carve-outs (Rand 2026-12-13 (approved)):
+(1) a `bd` output-capture or wait failure after a successful spawn is reported with its own code and cause, not `BEADS_BD_UNAVAILABLE`;
+(2) `--json` error envelopes may carry optional `cause` and `hints[]`; every v1.7.0 field keeps its name, type and presence;
+(3) `--json` is accepted in any position; invocations v1.7.0 rejected only for `--json` placement are not covered.
 
 #### FR-24.2 — Approved item 14
 
-Schema-less template output matches v1.7.0 byte for byte. A difference is allowed only if the user has approved it as a genuine bug fix, and it is recorded with its linked issue in `approved-exceptions.json`. Goldens are generated once from v1.7.0 and are never regenerated from candidate output. Any unlisted difference fails CI. Adding an entry requires user approval.
+Schema-less template rendered output (stdout and `--output` bytes) matches v1.7.0 byte for byte. Messages, diagnostics and `--json` envelopes are not covered; their codes, exit status and `--json` field names, types and presence remain contract. Approved exceptions (Rand 2026-12-13 (approved)), recorded in `approved-exceptions.json` by the bead that lands each: global `--var`/`--var-file` before `--pass` without `--all` exits 3 `ERR_CONFIG_PARSE` (if v1.7.0 dropped it silently); non-UTF-8 path arguments to wheel functions are accepted instead of raising `UnicodeEncodeError` (rendered bytes unchanged); `--json` error envelopes may carry optional `cause` and `hints[]`. A difference is allowed only if the user has approved it as a genuine bug fix, and it is recorded with its linked issue in `approved-exceptions.json`. Goldens are generated once from v1.7.0 and are never regenerated from candidate output. Any unlisted difference fails CI. Adding an entry requires user approval.
 
 #### FR-24.25 — Approved item 15
 
@@ -2013,6 +2033,12 @@ or load assumptions. Identified flaky tests are redesigned deterministically.
 Every Windows-target cross-build/check uses the cargo xwin command prefix,
 with the required x64 or ARM64 target explicit. Native Windows runtime tests
 remain required where the platform-delivery contract calls for them.
+
+### FR-31: CLI-Wheel Parity
+
+Every CLI command and option is reachable from the `sc_compose` or
+`sc_composer_beads` wheel through the same library call; a wheel may expose
+more. CLI-only: `help`, `reference`, `observability-health`.
 
 ### Phase HTML-Report Functional Requirements (FR-12 through FR-15)
 

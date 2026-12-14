@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-12, by Rand Lee). Implementation pending (phase y).
+Accepted (2026-12-12, by Rand Lee). Implementation: phase Z wave 1 (comp-phase-z.2.8).
 
 ## Approval provenance
 

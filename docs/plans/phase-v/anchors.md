@@ -1,3 +1,5 @@
+Historical (Phase V). Binding requirements are in docs/requirements.md; these anchors do not bind phase Z.
+
 # Anchors - phase-v
 
 Constraints captured during planning. Each anchor is a testable statement written by the orchestrator and approved by the user; the user's verbatim words are kept beneath it as provenance. Every anchor is judged at the planning gate and again at the development gate. Edit `anchors.json`, not this file; this file is rendered.
@@ -39,7 +41,7 @@ Intent: `docs/plans/phase-v/intent.md`
 | ANC-031 | locked | lint passes | 2026-11-03 |
 | ANC-032 | retired | Windows integration runs on GitHub | 2026-11-03 |
 | ANC-033 | locked | integration runs outside normal CI | 2026-11-03 |
-| ANC-034 | proposed | ABI3 Python floor3.11 | 2026-11-03 |
+| ANC-034 | retired | ABI3 Python floor3.11 | 2026-11-03 |
 | ANC-035 | retired | schema-less byte regression | 2026-11-03 |
 | ANC-036 | proposed | S01 must pass | 2026-11-03 |
 | ANC-037 | proposed | S02 must pass | 2026-11-03 |
@@ -700,7 +702,7 @@ Anchor: The sc-compose ABI3 wheels must support CPython 3.11 and newer.
 
 > I would limit python to 3.11 if macos didn't ship 3.9... it is so out of date
 
-Said by randlee, Lead01M6JAJWE373EJC3EV62AZHE14 explicitly conveys Rand ruling CPython>=3.11; hedge remains verbatim provenance, no lock, 2026-11-03. Status: proposed. Version 1.
+Said by randlee, Lead01M6JAJWE373EJC3EV62AZHE14 explicitly conveys Rand ruling CPython>=3.11; hedge remains verbatim provenance, no lock, 2026-11-03. Status: retired (ADR-0025 abi3-py39 stands). Version 1.
 
 Summary: ABI3 Python floor3.11
 
