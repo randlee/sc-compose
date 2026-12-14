@@ -158,12 +158,21 @@ fn initializer_reports_broken_template_symlinks_without_following_directory_link
 }
 
 #[test]
-fn initializer_discovers_all_supported_template_suffixes() {
+fn initializer_discovers_only_case_insensitive_j2_templates() {
     let root = tempfile::tempdir().unwrap();
-    for suffix in ["j2", "JINJA2", "jinja"] {
-        std::fs::write(root.path().join(format!("template.{suffix}")), "plain").unwrap();
+    for (index, suffix) in ["j2", "J2", "jinja", "jinja2"].into_iter().enumerate() {
+        std::fs::write(
+            root.path().join(format!("template-{index}.{suffix}")),
+            "plain",
+        )
+        .unwrap();
     }
     let result = init_workspace(root.path(), true).unwrap();
-    assert_eq!(result.scanned_templates.len(), 3);
+    let names = result
+        .scanned_templates
+        .iter()
+        .map(|path| path.file_name().unwrap().to_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["template-0.j2", "template-1.J2"]);
     assert!(result.validation_passed);
 }
