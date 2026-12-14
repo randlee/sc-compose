@@ -1445,15 +1445,15 @@ family. Library function names below are targets the library beads define.
 | PT-018 | examples | `sc-compose-packs::store` | `sc_compose` | to add `list_examples(*, data_dir: str \| PathLike \| None = None) -> list[TemplateMeta]`, `get_example(name: str, *, data_dir: str \| PathLike \| None = None) -> TemplatePack \| None` | `sc_compose_packs::TemplateStore::list`, `get_example` |
 | PT-019 | templates list | `sc-compose-packs::store` | `sc_compose` | to add `list_templates(*, templates_dir: str \| PathLike \| None = None) -> list[TemplateMeta]` | `sc_compose_packs::TemplateStore::list` |
 | PT-020 | templates add | `sc-compose-packs::store` | `sc_compose` | to add `add_template(source: str \| PathLike, *, name: str \| None = None, force: bool = False, templates_dir: str \| PathLike \| None = None) -> TemplateAddResult` | `sc_compose_packs::TemplateStore::add` |
-| PT-021 | reports init | `sc-compose-reports::reports` | `sc_compose` | to add `reports_init(root: str \| PathLike, *, force: bool = False) -> ReportsResult` | `sc_compose_reports::reports_init` |
-| PT-022 | reports smoke | `sc-compose-reports::reports` | `sc_compose` | to add `reports_smoke(root: str \| PathLike) -> ReportsResult` | `sc_compose_reports::reports_smoke` |
-| PT-023 | reports index | `sc-compose-reports::reports` | `sc_compose` | to add `reports_index(root: str \| PathLike) -> ReportsResult` | `sc_compose_reports::reports_index` |
-| PT-024 | reports verify | `sc-compose-reports::reports` | `sc_compose` | to add `reports_verify(root: str \| PathLike) -> ReportsResult` | `sc_compose_reports::reports_verify` |
-| PT-025 | report-render-many | `sc-compose-reports::reports` | `sc_compose` | to add `report_render_many(root: str \| PathLike, *, dry_run: bool = False) -> ReportsResult` | `sc_compose_reports::report_render_many` |
+| PT-021 | reports init | `sc-compose-reports::reports` | `sc_compose` | to add `reports_init(root: str \| PathLike) -> ReportsInitResult` | `sc_compose_reports::reports_init` |
+| PT-022 | reports smoke | `sc-compose-reports::reports` | `sc_compose` | to add `reports_smoke(root: str \| PathLike, *, fixture: str \| PathLike, vars: str \| PathLike, archive: bool = False) -> ReportsSmokeResult` | `sc_compose_reports::reports_smoke` |
+| PT-023 | reports index | `sc-compose-reports::reports` | `sc_compose` | to add `reports_index(root: str \| PathLike) -> ReportIndex` | `sc_compose_reports::reports_index` |
+| PT-024 | reports verify | `sc-compose-reports::reports` | `sc_compose` | to add `reports_verify(root: str \| PathLike) -> ReportVerifyResult` | `sc_compose_reports::reports_verify` |
+| PT-025 | report-render-many | `sc-compose-reports::reports` | `sc_compose` | to add `report_render_many(root: str \| PathLike, *, id: str, glob: str, output_dir: str \| PathLike, template: str \| None = None, family: str \| None = None) -> RenderManyResult` | `sc_compose_reports::report_render_many` |
 | PT-026 | report-catalog | `sc-compose-reports::catalog` | `sc_compose` | to add `report_catalog(root: str \| PathLike) -> ReportCatalog` | `sc_compose_reports::report_catalog` |
-| PT-032 | reports finalize | `sc-compose-reports::reports` | `sc_compose` | to add `reports_finalize(root: str \| PathLike, **options) -> ReportsResult` (options mirror the CLI flags) | `sc_compose_reports::reports_finalize` |
-| PT-033 | reports render-spec | `sc-compose-reports::reports` | `sc_compose` | to add `reports_render_spec(root: str \| PathLike, **options) -> ReportsResult` | `sc_compose_reports::reports_render_spec` |
-| PT-034 | reports publish-manifest | `sc-compose-reports::reports` | `sc_compose` | to add `reports_publish_manifest(root: str \| PathLike, **options) -> ReportsResult` | `sc_compose_reports::reports_publish_manifest` |
+| PT-032 | reports finalize | `sc-compose-reports::reports` | `sc_compose` | to add `reports_finalize(root: str \| PathLike, *, report_id: str, kind: str, status: str = "pass", entrypoint: str \| PathLike, artifacts: Sequence[str \| PathLike] = (), archive: bool = False) -> MaterializedReport` |
+| PT-033 | reports render-spec | `sc-compose-reports::reports` | `sc_compose` | to add `reports_render_spec(root: str \| PathLike, *, spec_path: str \| PathLike, archive: bool = False) -> ReportsSmokeResult` | `sc_compose_reports::reports_render_spec` |
+| PT-034 | reports publish-manifest | `sc-compose-reports::reports` | `sc_compose` | to add `reports_publish_manifest(root: str \| PathLike) -> PublishManifestResult` | `sc_compose_reports::reports_publish_manifest` |
 | PT-027 | bead render / validate / preview-pour / pour / preview-attach / attach | `sc-composer-beads` | `sc_composer_beads` | existing `render`, `validate`, `preview_pour`, `pour`, `preview_attach`, `attach` | `sc_composer_beads::execute_bead_request_with_options` |
 | PT-028 | bead repour | `sc-composer-beads` | `sc_composer_beads` | existing `repour`, `preview_repour` | `sc_composer_beads::execute_bead_request_with_options` |
 | PT-029 | bead pour `<formula>` direct form | `sc-composer-beads` | `sc_composer_beads` | to add `pour_formula(formula: str \| PathLike, *, variables: Mapping[str, str] \| None = None, root: str \| PathLike \| None = None, dry_run: bool = False) -> BeadComposeReceipt` | `sc_composer_beads::run_direct_pour(DirectPourInput) -> DirectPourOutcome` (Python `pour_formula` maps onto it) |
@@ -1473,7 +1473,7 @@ lines per new result wrapper class):
 | composer | PT-003, 004, 005, 006, 007, 015 | `write_composed`, `compose_with_guidance`, `collect_variables`, `load_var_file`, `template_init` (5 x 25) + `WriteResult`, `TemplateInitResult` (30) | ~155 |
 | beads | PT-029, PT-030 (beads) | `pour_formula` (30), `load_allowed_roots` (25) | ~55 |
 | packs | PT-018, 019, 020 | `list_examples`, `get_example`, `list_templates`, `add_template` (4 x 25) + `TemplateMeta`, `TemplatePack`, `TemplateAddResult` (45) | ~145 |
-| reports | PT-021-026 (PT-011, PT-012 retired) | `reports_init`, `reports_smoke`, `reports_index`, `reports_verify`, `report_render_many`, `report_catalog` (8 x 25) + `ReportsResult`, `ReportCatalog` (45) | ~245 |
+| reports | PT-021-026, PT-032-034 (PT-011, PT-012 retired) | `reports_init`, `reports_smoke`, `reports_index`, `reports_verify`, `report_render_many`, `report_catalog`, `reports_finalize`, `reports_render_spec`, `reports_publish_manifest` + each operation's own result class | ~245 |
 | config | PT-030 (sc_compose) | `load_allowed_roots` (25) + `EffectiveRoots` (15) | ~40 |
 
 Total about 640 wheel lines; the pending-Rand reports edge removes the reports
