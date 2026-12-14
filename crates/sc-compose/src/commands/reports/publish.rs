@@ -28,7 +28,7 @@ pub(crate) fn run_reports_finalize(
     .map_err(map_report_error)?;
 
     if context.json {
-        print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), &result, Vec::new())?;
     } else {
         print_report_result!(&result, result.latest_artifacts);
     }
@@ -42,7 +42,7 @@ pub(crate) fn run_reports_publish_manifest(
     let result = reports_publish_manifest(&args.root, ReportsPublishManifestOptions)
         .map_err(map_report_error)?;
     if context.json {
-        print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), &result, Vec::new())?;
     } else {
         println!("manifest: {}", to_forward_slash(&result.manifest_path));
         println!("reports: {}", result.report_count);

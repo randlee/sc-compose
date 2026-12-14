@@ -1,5 +1,6 @@
 //! Frontmatter delimiter scanning and stacked-header parsing.
 
+use crate::VariableName;
 use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
 use crate::error::{ComposeError, ConfigError, RecoveryHint, RecoveryHintKind};
 
@@ -22,7 +23,7 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
 
     let mut passes = Vec::with_capacity(frontmatter_texts.len());
     for (frontmatter_text, block_line) in frontmatter_texts {
-        if let Err((error, duplicate)) = super::duplicates::check_yaml(frontmatter_text) {
+        if let Err((error, duplicate)) = super::duplicates::check_yaml(frontmatter_text, None) {
             // Value decoding detects duplicate keys even in unknown fields. Other
             // parse errors retain the established typed frontmatter diagnostic.
             if duplicate {
@@ -61,6 +62,27 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
         passes,
         body: body.to_owned(),
     })
+}
+
+pub(crate) fn required_variable_location(
+    input: &str,
+    name: &VariableName,
+) -> Option<(usize, usize)> {
+    let parsed = parse_template_document(input).ok()?;
+    let (blocks, _) = split_frontmatter(input).ok()??;
+    for ((text, first_line), header) in blocks.into_iter().zip(parsed.passes()) {
+        if header.required_variables().contains(name) {
+            let (error, _) = super::duplicates::check_yaml(text, Some(name.as_str())).err()?;
+            if error
+                .to_string()
+                .contains(super::duplicates::DECLARATION_MARK)
+            {
+                let location = error.location()?;
+                return Some((first_line + location.line() - 1, location.column()));
+            }
+        }
+    }
+    None
 }
 
 type FrontmatterSplit<'a> = (Vec<(&'a str, usize)>, &'a str);
@@ -285,5 +307,31 @@ mod unknown_key_tests {
         let parsed = parse_template_document("Hello\n").unwrap();
         assert!(parsed.passes().is_empty());
         assert_eq!(parsed.body(), "Hello\n");
+    }
+}
+
+#[cfg(test)]
+mod declaration_location_tests {
+    use super::{parse_template_document, required_variable_location};
+    use std::error::Error as _;
+    #[test]
+    fn real_header_error_keeps_native_location_and_never_leaks_the_sentinel() {
+        let source = "---\nrequired_variables: [missing]\ndefaults: [}\n---\n{{ missing }}";
+        let name = crate::VariableName::new("missing").unwrap();
+        assert!(required_variable_location(source, &name).is_none());
+        let error = parse_template_document(source).unwrap_err();
+        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
+        let native = error
+            .source()
+            .unwrap()
+            .downcast_ref::<serde_yaml::Error>()
+            .unwrap();
+        let location = native.location().unwrap();
+        assert_eq!((location.line(), location.column()), (2, 11));
+        assert!(
+            !native
+                .to_string()
+                .contains(super::super::duplicates::DECLARATION_MARK)
+        );
     }
 }

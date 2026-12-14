@@ -247,8 +247,7 @@ fn print_refused_receipt(
             Some(context),
             with_ephemeral_paths(receipt, ephemeral)?,
             Vec::new(),
-        )
-        .map_err(CommandError::usage)?;
+        )?;
     } else {
         let diagnostic = serde_json::to_value(&receipt.error)
             .map_err(|error| CommandError::usage(error.into()))?;
@@ -300,8 +299,7 @@ fn print_receipt(
             Some(context),
             with_ephemeral_paths(receipt, ephemeral)?,
             Vec::new(),
-        )
-        .map_err(CommandError::usage)?;
+        )?;
     } else {
         print_human_receipt(receipt, diagnostics, ephemeral);
     }
@@ -342,8 +340,7 @@ fn print_bead_error_with_exit(
                 "error": error,
             }),
             Vec::new(),
-        )
-        .map_err(CommandError::usage)?;
+        )?;
     } else {
         eprintln!(
             "{}",

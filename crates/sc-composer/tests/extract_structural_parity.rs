@@ -267,7 +267,7 @@ fn block_yaml(containers: usize, empty: bool) -> String {
 }
 
 #[test]
-fn sixty_four_and_sixty_five_container_boundaries_preserve_develop() {
+fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
     for containers in [64, 65] {
         for empty in [false, true] {
             let leaf = if empty { "" } else { "\"leaf\"" };
@@ -303,7 +303,7 @@ fn sixty_four_and_sixty_five_container_boundaries_preserve_develop() {
                     result
                         .expect_err("65 block containers and scalar leaf")
                         .code(),
-                    DiagnosticCode::ErrExtractTemplateUnsupported
+                    DiagnosticCode::ErrExtractInputLimit
                 );
             }
         }
@@ -333,7 +333,7 @@ fn sixty_four_and_sixty_five_container_boundaries_preserve_develop() {
 }
 
 #[test]
-fn legacy_yaml_indent_false_positive_and_rendered_depth_codes_stay_visible() {
+fn legacy_yaml_indent_false_positive_and_typed_rendered_depth_stay_visible() {
     let mut literal = String::from("value: |\n");
     for level in 0..66 {
         writeln!(literal, "{}text", " ".repeat(level + 2)).unwrap();
@@ -357,8 +357,8 @@ fn legacy_yaml_indent_false_positive_and_rendered_depth_codes_stay_visible() {
         &[],
         &[],
     ))
-    .expect_err("legacy rendered depth fallback");
-    assert_eq!(error.code(), DiagnosticCode::ErrExtractYamlMalformed);
+    .expect_err("rendered block depth limit");
+    assert_eq!(error.code(), DiagnosticCode::ErrExtractInputLimit);
 }
 
 #[test]
@@ -384,23 +384,23 @@ fn hundred_thousand_json_containers_return_input_limit_without_stack_overflow() 
 }
 
 #[test]
-fn nested_yaml_duplicate_keys_preserve_legacy_fallback_codes() {
+fn nested_yaml_duplicate_keys_use_one_code() {
     let duplicate = "outer: {value: 1, value: 2}";
     for (template, rendered, code) in [
         (
             "outer: {value: 1}",
             duplicate,
-            DiagnosticCode::ErrExtractYamlMalformed,
+            DiagnosticCode::ErrExtractYamlDuplicateKey,
         ),
         (
             duplicate,
             "outer: {value: 1}",
-            DiagnosticCode::ErrExtractTemplateUnsupported,
+            DiagnosticCode::ErrExtractYamlDuplicateKey,
         ),
         (
             "[{}]",
             "[{value: 1, value: 2}]",
-            DiagnosticCode::ErrExtractYamlMalformed,
+            DiagnosticCode::ErrExtractYamlDuplicateKey,
         ),
     ] {
         let error = extract(&ExtractRequest::new(
@@ -410,7 +410,7 @@ fn nested_yaml_duplicate_keys_preserve_legacy_fallback_codes() {
             &[],
             &[],
         ))
-        .expect_err("legacy nested duplicate classification");
+        .expect_err("nested duplicate classification");
         assert_eq!(error.code(), code);
     }
 }

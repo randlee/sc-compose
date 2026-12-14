@@ -27,6 +27,7 @@ pub mod include;
 /// Workspace bootstrap helper.
 pub mod init_workspace;
 mod multi_pass;
+mod nesting;
 /// Observer traits and event payloads.
 pub mod observer;
 mod path_containment;

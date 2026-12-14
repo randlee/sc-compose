@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 
 use pyo3::prelude::*;
 use pyo3::types::PyString;
@@ -147,7 +146,7 @@ impl PyConfiningRoot {
         let canonical = sc_composer::resolve_template_path(&ComposeRequest {
             runtime: None,
             mode: ComposeMode::File {
-                template_path: PathBuf::from(candidate),
+                template_path: candidate,
             },
             root: self.inner.clone(),
             vars_input: BTreeMap::new(),
@@ -196,7 +195,7 @@ impl PyComposeMode {
     fn file(template_path: &Bound<'_, PyAny>) -> PyResult<Self> {
         Ok(Self {
             inner: ComposeMode::File {
-                template_path: PathBuf::from(coerce_path_like(template_path)?),
+                template_path: coerce_path_like(template_path)?,
             },
         })
     }

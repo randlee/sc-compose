@@ -773,7 +773,6 @@ dependencies = [
  "sc-composer",
  "serde",
  "serde_json",
- "yaml_serde",
 ]
 
 [[package]]

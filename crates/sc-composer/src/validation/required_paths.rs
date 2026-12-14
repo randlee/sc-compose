@@ -15,12 +15,6 @@ enum RequiredPathStatus {
     ShapeMismatch { at_path: String },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct SourceLocation {
-    line: usize,
-    column: usize,
-}
-
 pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
 
@@ -129,8 +123,9 @@ fn required_path_diagnostic(
     let diagnostic = Diagnostic::new(DiagnosticSeverity::Error, code, message)
         .with_path(origin.to_path_buf())
         .with_include_chain(include_chain);
-    match required_variable_location(source, variable.as_str()) {
-        Some(location) => diagnostic.with_location(location.line, location.column),
+    match source.and_then(|source| crate::frontmatter::required_variable_location(source, variable))
+    {
+        Some((line, column)) => diagnostic.with_location(line, column),
         None => diagnostic,
     }
 }
@@ -196,45 +191,6 @@ fn validate_required_value(
             at_path: traversed.to_string(),
         },
     }
-}
-
-fn required_variable_location(raw: Option<&str>, variable: &str) -> Option<SourceLocation> {
-    let raw = raw?;
-    let mut in_required_variables = false;
-
-    for (index, line) in raw.lines().enumerate() {
-        let line_number = index + 1;
-        let trimmed = line.trim();
-        if index == 0 && trimmed != "---" {
-            return None;
-        }
-        if index > 0 && matches!(trimmed, "---" | "...") {
-            break;
-        }
-        if trimmed == "required_variables:" {
-            in_required_variables = true;
-            continue;
-        }
-        if !in_required_variables {
-            continue;
-        }
-        if trimmed.ends_with(':') && trimmed != "required_variables:" {
-            in_required_variables = false;
-            continue;
-        }
-        let Some(rest) = trimmed.strip_prefix("- ") else {
-            continue;
-        };
-        if rest == variable {
-            let column = line.find(variable).map_or(1, |offset| offset + 1);
-            return Some(SourceLocation {
-                line: line_number,
-                column,
-            });
-        }
-    }
-
-    None
 }
 
 #[cfg(test)]

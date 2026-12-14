@@ -8,9 +8,9 @@ use serde_json::{Value, json};
 use crate::convert::{coerce_path_like, extract_pass_contexts, json_to_py, py_to_json_value};
 use crate::enums::parse_extract_format;
 use crate::errors::{
-    compose_error_to_pyerr, compose_error_with_roots, config_error, config_error_to_pyerr,
-    config_error_with_recovery_hints, extract_error_to_pyerr, output_check_error_to_pyerr,
-    render_error_to_pyerr, validation_error, write_error_to_pyerr,
+    checked_compose_error_to_pyerr, compose_error_to_pyerr, compose_error_with_roots, config_error,
+    config_error_to_pyerr, config_error_with_recovery_hints, extract_error_to_pyerr,
+    output_check_error_to_pyerr, render_error_to_pyerr, validation_error, write_error_to_pyerr,
 };
 use crate::types::{
     PyComposePolicy, PyComposeRequest, PyComposeResult, PyEffectiveRoots, PyExpandedTemplate,
@@ -69,7 +69,7 @@ fn lint_templates(
     let root_path = root
         .map(coerce_path_like)
         .transpose()?
-        .map_or_else(|| PathBuf::from("."), PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
         .canonicalize()
         .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
     let confining_root = sc_composer::ConfiningRoot::from_path_buf(root_path.clone());
@@ -82,7 +82,7 @@ fn lint_templates(
     }
 }
 
-fn extract_lint_templates(templates: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<String>> {
+fn extract_lint_templates(templates: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<PathBuf>> {
     templates.map_or_else(
         || Ok(Vec::new()),
         |templates| {
@@ -106,13 +106,12 @@ fn repository_lint_report(
 }
 
 fn named_lint_report(
-    templates: &[String],
+    templates: &[PathBuf],
     root: &sc_composer::ConfiningRoot,
     policy: &sc_composer::ComposePolicy,
 ) -> PyResult<PyLintReport> {
-    let paths = templates.iter().map(PathBuf::from).collect::<Vec<_>>();
     let report =
-        sc_composer::lint_templates(&paths, root, policy).map_err(compose_error_to_pyerr)?;
+        sc_composer::lint_templates(templates, root, policy).map_err(compose_error_to_pyerr)?;
     let payload = serde_json::to_value(&report)
         .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
     let diagnostics = serde_json::to_value(&report.diagnostics)
@@ -138,7 +137,7 @@ fn compose(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
     // Same checked-render contract as `sc-compose render`: a JSON output that
     // is not one complete JSON document is an error, never a returned body.
     sc_composer::check_composed_output(&request.inner, &inner, true)
-        .map_err(output_check_error_to_pyerr)?;
+        .map_err(checked_compose_error_to_pyerr)?;
     Ok(PyComposeResult { inner })
 }
 
@@ -159,7 +158,7 @@ fn compose_multi_pass(
         sc_composer::compose_multi_pass(&request.inner, &policy, &mut sc_composer::NoopObserver)
             .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
     sc_composer::check_composed_output(&request.inner, &inner, true)
-        .map_err(output_check_error_to_pyerr)?;
+        .map_err(checked_compose_error_to_pyerr)?;
     Ok(PyComposeResult { inner })
 }
 
@@ -342,7 +341,7 @@ fn expand_includes(
 /// Load configured allowed roots and their non-fatal warnings for a workspace.
 #[pyfunction]
 fn load_allowed_roots(start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
-    let start = Path::new(&coerce_path_like(start)?).to_path_buf();
+    let start = coerce_path_like(start)?;
     let settings = sc_compose_config::load_from(&start).map_err(|error| {
         config_error(
             format!("failed to resolve configuration workspace root: {error}"),
@@ -526,11 +525,8 @@ fn validate_input_value(value: &Bound<'_, PyAny>) -> PyResult<()> {
 
 #[pyfunction]
 fn input_value_from_yaml(input: &str, py: Python<'_>) -> PyResult<Py<PyAny>> {
-    let yaml = serde_yaml::from_str::<serde_yaml::Value>(input)
-        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
-    let value = sc_composer::input_value_from_yaml(yaml).map_err(|error| {
-        validation_error(error.message().to_owned(), Some(error.code().as_str()))
-    })?;
+    let value =
+        sc_composer::var_file::parse_input_value_contents(input).map_err(compose_error_to_pyerr)?;
     json_to_py(py, &value)
 }
 

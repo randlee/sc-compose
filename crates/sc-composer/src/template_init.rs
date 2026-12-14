@@ -135,6 +135,9 @@ fn plan_replacements(passes: &[TemplateInitPass]) -> Vec<PlannedReplacement> {
     for init_pass in passes {
         let brace_count = usize::from(normalize_pass_number(init_pass.pass_number)) + 1;
         for (name, value) in &init_pass.variables {
+            if value.is_empty() {
+                continue;
+            }
             replacements.push(PlannedReplacement {
                 pass_number: normalize_pass_number(init_pass.pass_number),
                 variable_name: name.clone(),
@@ -231,6 +234,9 @@ fn find_available_spans(
     occupied: &[(usize, usize)],
     consume_json_string_quotes: bool,
 ) -> Vec<(usize, usize)> {
+    if needle.is_empty() {
+        return Vec::new();
+    }
     let mut spans = Vec::new();
     let mut search_from = 0;
     while let Some(relative_start) = haystack[search_from..].find(needle) {
@@ -621,5 +627,13 @@ mod tests {
             fs::create_dir_all(parent).unwrap();
         }
         fs::write(path, contents).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod empty_replacement_tests {
+    #[test]
+    fn empty_needle_has_no_replacement_spans() {
+        assert!(super::find_available_spans("known text", "", &[], false).is_empty());
     }
 }

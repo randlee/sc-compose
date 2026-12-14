@@ -29,24 +29,14 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
     let raw_input_defaults = raw_input_defaults.value;
     let declared_variables = raw_variables
         .keys()
-        .filter_map(|name| VariableName::new(name).ok())
-        .collect();
+        .map(|name| parse_variable_name(name, "variables"))
+        .collect::<Result<_, _>>()?;
 
     let mut required_variables =
         Vec::with_capacity(raw_required_variables.len() + raw_variables.len());
     let mut seen = BTreeSet::new();
     let mut add_required_variable = |variable: String, section_name: &str| {
-        let variable = VariableName::new(variable).map_err(|error| {
-            ConfigError::new(
-                DiagnosticCode::ErrConfigParse,
-                format!("invalid frontmatter variable name: {error}"),
-            )
-            .with_recovery_hint(RecoveryHint::new(
-                RecoveryHintKind::ReviewConfiguration {
-                    key: section_name.to_owned(),
-                },
-            ))
-        })?;
+        let variable = parse_variable_name(&variable, section_name)?;
         if !seen.insert(variable.clone()) {
             return Err(ValidationError::duplicate_variable(&variable).into());
         }
@@ -80,6 +70,18 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
         metadata,
         json_escape_mode,
         diagnostics,
+    })
+}
+
+fn parse_variable_name(name: &str, section: &str) -> Result<VariableName, ConfigError> {
+    VariableName::new(name).map_err(|error| {
+        ConfigError::new(
+            DiagnosticCode::ErrConfigParse,
+            format!("invalid frontmatter variable name: {error}"),
+        )
+        .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+            key: section.to_owned(),
+        }))
     })
 }
 

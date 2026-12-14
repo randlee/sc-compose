@@ -94,3 +94,26 @@ fn library_template_init_validates_passes_before_io_and_keeps_path_recovery() {
             .is::<std::io::Error>()
     );
 }
+
+#[test]
+fn empty_replacement_value_returns_without_rewriting_body() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("input.txt");
+    std::fs::write(&path, "known text").unwrap();
+    let passes = [TemplateInitPass {
+        pass_number: 1,
+        variables: vec![(VariableName::new("empty").unwrap(), String::new())],
+    }];
+    let result = template_init(
+        &path,
+        &passes,
+        sc_composer::TemplateInitOptions {
+            force: false,
+            dry_run: true,
+        },
+    )
+    .unwrap();
+    let parsed = sc_composer::parse_template_document(&result.template_text).unwrap();
+    assert_eq!(parsed.body(), "known text");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "known text");
+}

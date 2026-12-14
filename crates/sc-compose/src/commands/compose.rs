@@ -32,8 +32,7 @@ pub(crate) fn run_named_lint(
         crate::exit_codes::VALIDATION_OR_RENDER_FAIL
     };
     if context.json {
-        print_json(Some(context), &report, report.diagnostics.clone())
-            .map_err(CommandError::usage)?;
+        print_json(Some(context), &report, report.diagnostics.clone())?;
     } else if report.diagnostics.is_empty() {
         println!("valid (static_only)");
     } else {
@@ -117,7 +116,7 @@ pub(crate) fn run_resolve(
                 .collect::<Vec<_>>(),
             "found": true,
         });
-        print_json(Some(context), payload, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), payload, Vec::new())?;
     } else {
         println!("{}", result.resolved_path.display());
         for path in result.attempted_paths {
@@ -183,14 +182,14 @@ fn present_static_validation(
         meta: sc_composer::RenderCheckMeta::for_request(
             request,
             &report.resolve_result.resolved_path,
-        ),
+        )?,
         diagnostics: diagnostics.clone(),
     };
     if context.json {
         let mut payload = serde_json::to_value(render_report)
             .map_err(|error| CommandError::usage(anyhow!(error)))?;
         payload["valid"] = serde_json::Value::Bool(report.ok);
-        print_json(Some(context), payload, diagnostics).map_err(CommandError::usage)?;
+        print_json(Some(context), payload, diagnostics)?;
     } else if diagnostics.is_empty() {
         println!("valid (static_only)");
     } else {
@@ -212,7 +211,8 @@ fn run_checked_validate(
     diagnostics: Vec<sc_composer::Diagnostic>,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let report = sc_composer::checked_validate(request, resolved_path, observer, diagnostics);
+    let report = sc_composer::checked_validate(request, resolved_path, observer, diagnostics)
+        .map_err(CommandError::compose)?;
     present_checked_validation_report(
         &report,
         report.diagnostics().to_vec(),
@@ -231,7 +231,7 @@ fn present_checked_validation_report(
 ) -> Result<(), CommandError> {
     if json {
         let payload = checked_validation_json_payload(report)?;
-        print_json(Some(context), payload, diagnostics).map_err(CommandError::usage)?;
+        print_json(Some(context), payload, diagnostics)?;
     } else {
         print!("{}", checked_validation_text_output(report));
     }

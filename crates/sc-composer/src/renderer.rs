@@ -212,7 +212,7 @@ fn frontmatter_safe_filter(value: &str) -> JinjaValue {
 }
 
 fn yaml_safe_filter(value: &str) -> String {
-    format!("\"{}\"", turtle_escape_filter(value))
+    format!("\"{}\"", escape_string_contents(value, true))
 }
 
 fn toml_string_contents(value: &JinjaValue) -> String {

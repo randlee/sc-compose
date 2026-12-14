@@ -170,6 +170,16 @@ pub(crate) fn validation_error_to_pyerr(error: ValidationError) -> PyErr {
     attach_error_source(py_error, std::error::Error::source(&error))
 }
 
+pub(crate) fn checked_compose_error_to_pyerr(error: ComposeError) -> PyErr {
+    if let Some(check) = std::error::Error::source(&error)
+        .and_then(|source| source.downcast_ref::<OutputCheckError>())
+    {
+        output_check_error_to_pyerr(check.clone())
+    } else {
+        compose_error_to_pyerr(error)
+    }
+}
+
 /// Raise a checked-render rejection with the CLI's diagnostic code
 /// (`ERR_RENDER_JSON_MALFORMED`, ...) and its redacted location message.
 #[allow(

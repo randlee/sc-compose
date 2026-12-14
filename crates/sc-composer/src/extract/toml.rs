@@ -119,60 +119,13 @@ fn parse_document(source: &str, template: bool) -> Result<toml::Value, ExtractEr
 }
 
 fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
-    let mut depth = 0;
-    let mut quote: Option<(u8, bool)> = None;
-    let mut comment = false;
-    let bytes = source.as_bytes();
-    let mut index = 0;
-
-    while index < bytes.len() {
-        let byte = bytes[index];
-        if comment {
-            if byte == b'\n' {
-                comment = false;
-            }
-            index += 1;
-            continue;
-        }
-        if let Some((delimiter, multiline)) = quote {
-            if multiline && bytes.get(index..index + 3) == Some(&[delimiter; 3]) {
-                quote = None;
-                index += 3;
-            } else if !multiline && delimiter == b'"' && byte == b'\\' {
-                index = index.saturating_add(2).min(bytes.len());
-            } else if byte == delimiter {
-                quote = None;
-                index += 1;
-            } else {
-                index += 1;
-            }
-            continue;
-        }
-        match byte {
-            b'"' | b'\'' => {
-                let multiline = bytes.get(index..index + 3) == Some(&[byte; 3]);
-                quote = Some((byte, multiline));
-                index += if multiline { 3 } else { 1 };
-            }
-            b'#' => {
-                comment = true;
-                index += 1;
-            }
-            b'{' | b'[' => {
-                depth += 1;
-                if depth > MAX_TOML_NESTING_DEPTH {
-                    return Err(ERRORS.input_limit.error(format!(
-                        "TOML nesting depth exceeds the maximum of {MAX_TOML_NESTING_DEPTH}"
-                    )));
-                }
-                index += 1;
-            }
-            b'}' | b']' => {
-                depth = depth.saturating_sub(1);
-                index += 1;
-            }
-            _ => index += 1,
-        }
+    if crate::nesting::Nesting::default()
+        .excessive_depth(source, MAX_TOML_NESTING_DEPTH, crate::nesting::Syntax::Toml)
+        .is_some()
+    {
+        return Err(ERRORS.input_limit.error(format!(
+            "TOML nesting depth exceeds the maximum of {MAX_TOML_NESTING_DEPTH}"
+        )));
     }
     Ok(())
 }

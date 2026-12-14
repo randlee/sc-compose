@@ -23,7 +23,7 @@ pub(crate) fn run_reports_render_spec(
     )
     .map_err(map_report_error)?;
     if context.json {
-        print_json(Some(context), &result, result.warnings.clone()).map_err(CommandError::usage)?;
+        print_json(Some(context), &result, result.warnings.clone())?;
     } else {
         print_report_result!(&result, result.artifacts);
     }
@@ -37,7 +37,7 @@ pub(crate) fn run_report_catalog(
     let catalog = report_catalog(&args.root).map_err(map_report_error)?;
 
     if context.json {
-        print_json(Some(context), &catalog, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), &catalog, Vec::new())?;
     } else {
         println!("catalog: {}", to_forward_slash(&catalog.catalog_path));
         println!("reports: {}", catalog.reports.len());
@@ -77,7 +77,7 @@ pub(crate) fn run_report_render_many(
     let result = report_render_many(&args.root, request).map_err(map_report_error)?;
 
     if context.json {
-        print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), &result, Vec::new())?;
     } else {
         println!("manifest: {}", to_forward_slash(&result.manifest_path));
         println!("outputs: {}", result.generated_outputs.len());

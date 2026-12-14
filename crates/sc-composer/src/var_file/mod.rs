@@ -49,6 +49,27 @@ pub fn parse_var_file_contents(
     validate::validate_var_object(object)
 }
 
+/// Decode an input value through the variable-file parsing and value checks.
+///
+/// Unlike a variable file, the input may be a scalar or sequence as well as an object.
+/// # Errors
+/// Returns a typed parse, merge-key, integer-range, or input-value failure.
+pub fn parse_input_value_contents(contents: &str) -> Result<InputValue, crate::ComposeError> {
+    let value =
+        match decode::decode_input(contents).map_err(VarFileDecodeError::into_config_error)? {
+            decode::DecodedInput::Json(value) => value,
+            decode::DecodedInput::Yaml(value) => {
+                crate::input_value_from_yaml(value).map_err(|error| {
+                    crate::ValidationError::new(error.code(), error.to_string()).with_source(error)
+                })?
+            }
+        };
+    crate::validate_input_value(&value).map_err(|error| {
+        crate::ValidationError::new(error.code(), error.to_string()).with_source(error)
+    })?;
+    Ok(value)
+}
+
 #[derive(Debug)]
 enum VarFileDecodeError {
     InvalidFormat(serde_yaml::Error),

@@ -6,9 +6,7 @@ use super::{ERRORS, ExtractError, MAX_YAML_NESTING_DEPTH};
 
 pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
     let mut block_indents = Vec::new();
-    let mut flow_depth = 0;
-    let mut quote = None;
-    let mut escaped = false;
+    let mut flow = crate::nesting::Nesting::default();
 
     for line in source.lines() {
         let trimmed = line.trim_start();
@@ -32,30 +30,17 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
             )));
         }
 
-        for byte in trimmed.bytes() {
-            if let Some(active_quote) = quote {
-                if active_quote == b'"' && escaped {
-                    escaped = false;
-                } else if active_quote == b'"' && byte == b'\\' {
-                    escaped = true;
-                } else if byte == active_quote {
-                    quote = None;
-                }
-                continue;
-            }
-            match byte {
-                b'"' | b'\'' => quote = Some(byte),
-                b'[' | b'{' => {
-                    flow_depth += 1;
-                    if flow_depth > MAX_YAML_NESTING_DEPTH {
-                        return Err(ERRORS.input_limit.error(format!(
-                            "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
-                        )));
-                    }
-                }
-                b']' | b'}' => flow_depth = flow_depth.saturating_sub(1),
-                _ => {}
-            }
+        if flow
+            .excessive_depth(
+                trimmed,
+                MAX_YAML_NESTING_DEPTH,
+                crate::nesting::Syntax::Yaml,
+            )
+            .is_some()
+        {
+            return Err(ERRORS.input_limit.error(format!(
+                "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
+            )));
         }
     }
     Ok(())

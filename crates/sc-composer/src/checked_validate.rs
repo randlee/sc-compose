@@ -4,15 +4,17 @@ use crate::{ComposeRequest, CompositionObserver, Diagnostic, RenderCheckReport, 
 /// Compose a validated request and classify its checked-render outcome.
 ///
 /// Existing diagnostics are retained alongside rendering/checking diagnostics.
-#[must_use]
+///
+/// # Errors
+/// Returns the typed template metadata read failure before checking output.
 pub fn checked_validate(
     request: &ComposeRequest,
     resolved_path: &std::path::Path,
     observer: &mut dyn CompositionObserver,
     mut diagnostics: Vec<Diagnostic>,
-) -> RenderCheckReport {
-    let meta = crate::RenderCheckMeta::for_request(request, resolved_path);
-    match crate::compose_with_observer(request, observer) {
+) -> Result<RenderCheckReport, crate::ComposeError> {
+    let meta = crate::RenderCheckMeta::for_request(request, resolved_path)?;
+    Ok(match crate::compose_with_observer(request, observer) {
         Ok(result) => match crate::check_composed_output(request, &result, true) {
             Ok(_) => RenderCheckReport::RenderChecked {
                 meta,
@@ -20,7 +22,7 @@ pub fn checked_validate(
                 diagnostics,
             },
             Err(error) => {
-                diagnostics.extend(error.diagnostics);
+                diagnostics.extend(error.diagnostics());
                 RenderCheckReport::RenderInvalid { meta, diagnostics }
             }
         },
@@ -43,5 +45,5 @@ pub fn checked_validate(
                 RenderCheckReport::ContractInvalid { meta, diagnostics }
             }
         }
-    }
+    })
 }

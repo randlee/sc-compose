@@ -28,10 +28,9 @@ pub(crate) fn run_frontmatter_init(
             Some(context),
             dry_run_payload!("frontmatter-init", result),
             Vec::new(),
-        )
-        .map_err(CommandError::usage)?;
+        )?;
     } else if context.json {
-        print_json_frontmatter_init(&result, context).map_err(CommandError::usage)?;
+        print_json_frontmatter_init(&result, context)?;
     } else if args.dry_run {
         println!("{}", result.frontmatter_text);
     }
@@ -66,8 +65,7 @@ pub(crate) fn run_template_init(
             Some(context),
             dry_run_payload!("template-init", result),
             Vec::new(),
-        )
-        .map_err(CommandError::usage)?;
+        )?;
     } else if context.json {
         print_json(
             Some(context),
@@ -78,8 +76,7 @@ pub(crate) fn run_template_init(
                 "vars": result.discovered_variables,
             }),
             Vec::new(),
-        )
-        .map_err(CommandError::usage)?;
+        )?;
     } else if args.dry_run {
         println!("{}", result.template_text);
     }
@@ -90,7 +87,7 @@ pub(crate) fn run_template_init(
 fn print_json_frontmatter_init(
     result: &sc_composer::FrontmatterInitResult,
     context: &crate::config_context::CommandContext,
-) -> anyhow::Result<()> {
+) -> Result<(), CommandError> {
     let payload = serde_json::json!({
         "template_path": to_forward_slash(&result.target_path),
         "frontmatter_added": result.changed,

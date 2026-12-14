@@ -1,7 +1,5 @@
 //! Python adapters for the pack library; configuration stays at this boundary.
 
-use std::path::PathBuf;
-
 use pyo3::prelude::*;
 use sc_compose_packs::{Example, GetTemplateError, PackError, TemplateStore, load_examples};
 use sc_composer::{RecoveryHintKind, to_forward_slash};
@@ -97,7 +95,7 @@ fn store(
         context.environment.retain(|(name, _)| name != key);
         context
             .environment
-            .push((key.into(), coerce_path_like(path)?.into()));
+            .push((key.into(), coerce_path_like(path)?.into_os_string()));
     }
     let settings = sc_compose_config::load(&context);
     for warning in &settings.warnings {
@@ -209,7 +207,7 @@ fn add_template(
     name: Option<&str>,
     templates_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyTemplateAddResult> {
-    let source = PathBuf::from(coerce_path_like(source)?);
+    let source = coerce_path_like(source)?;
     let value = store(py, templates_dir, false)?
         .add(&source, name)
         .map_err(|error| classified_pack_error(&error.into_pack_error()))?;

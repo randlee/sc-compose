@@ -253,3 +253,28 @@ fn extract_var_map_rejects_invalid_variable_names() {
         assert_eq!(code, None);
     });
 }
+
+#[test]
+fn filesystem_path_conversion_keeps_non_unicode_code_units() {
+    Python::initialize();
+    Python::attach(|py| {
+        let path = py
+            .import("pathlib")
+            .unwrap()
+            .getattr("Path")
+            .unwrap()
+            .call1(("input-",))
+            .unwrap();
+        let suffix = py
+            .import("builtins")
+            .unwrap()
+            .getattr("chr")
+            .unwrap()
+            .call1((0xdcff,))
+            .unwrap();
+        let source = path.call_method1("with_name", (suffix,)).unwrap();
+        let converted = super::coerce_path_like(&source).unwrap();
+        let round_trip = converted.into_pyobject(py).unwrap();
+        assert!(round_trip.as_any().eq(&source).unwrap());
+    });
+}

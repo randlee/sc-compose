@@ -19,7 +19,7 @@ pub(crate) fn run_reports_init(
 ) -> Result<i32, CommandError> {
     let result = reports_init(&args.root, ReportsInitOptions).map_err(map_report_error)?;
     if context.json {
-        print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), &result, Vec::new())?;
     } else {
         println!(
             "workspace_root: {}",
@@ -50,7 +50,7 @@ pub(crate) fn run_reports_smoke(
     };
     let result = reports_smoke(&args.root, options, observer).map_err(map_report_error)?;
     if context.json {
-        print_json(Some(context), &result, result.warnings.clone()).map_err(CommandError::usage)?;
+        print_json(Some(context), &result, result.warnings.clone())?;
     } else {
         print_report_result!(&result, result.artifacts);
         if !result.warnings.is_empty() {
@@ -66,7 +66,7 @@ pub(crate) fn run_reports_index(
 ) -> Result<i32, CommandError> {
     let index = reports_index(&args.root, ReportsIndexOptions).map_err(map_report_error)?;
     if context.json {
-        print_json(Some(context), &index, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), &index, Vec::new())?;
     } else {
         println!("reports: {}", index.entries.len());
         for entry in &index.entries {
@@ -95,7 +95,7 @@ pub(crate) fn run_reports_verify(
 ) -> Result<i32, CommandError> {
     let result = reports_verify(&args.root, ReportsVerifyOptions).map_err(map_report_error)?;
     if context.json {
-        print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), &result, Vec::new())?;
     } else {
         println!(
             "verified required reports: {}/{}",

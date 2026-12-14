@@ -47,7 +47,7 @@ pub(crate) fn run_init(
                 ),
             })
         };
-        print_json(Some(context), payload, result.recommendations).map_err(CommandError::usage)?;
+        print_json(Some(context), payload, result.recommendations)?;
     } else if args.dry_run {
         for path in &planned_changes {
             println!("would_affect: {}", path.display());
@@ -74,8 +74,7 @@ pub(crate) fn run_observability_health(
             Some(context),
             serde_json::json!({ "logging": observability::health_json_value(&health) }),
             Vec::new(),
-        )
-        .map_err(CommandError::usage)?;
+        )?;
     } else {
         observability::print_observability_health(&health);
     }

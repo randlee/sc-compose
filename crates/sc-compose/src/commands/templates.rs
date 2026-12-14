@@ -76,8 +76,7 @@ pub(crate) fn run_templates_add(
                 "changed": result.changed,
             }),
             Vec::new(),
-        )
-        .map_err(CommandError::usage)?;
+        )?;
     } else {
         println!("{}", result.destination.display());
     }
@@ -115,7 +114,10 @@ mod injected_settings_tests {
         assert!(matches!(&error.recovery_hints[0].kind,
             sc_composer::RecoveryHintKind::ReviewConfiguration { key }
                 if key == "set SC_COMPOSE_TEMPLATE_DIR"));
-        let envelope = crate::json_output::envelope(serde_json::json!({}), error.diagnostics);
+        let envelope: serde_json::Value = serde_json::from_str(
+            &crate::json_output::serialize(serde_json::json!({}), error.diagnostics).unwrap(),
+        )
+        .unwrap();
         assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
     }
 }

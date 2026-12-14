@@ -3,21 +3,23 @@ use serde::Serialize;
 use sc_composer::{Diagnostic, DiagnosticEnvelope};
 
 /// Create the standard JSON diagnostics envelope for CLI payloads.
-pub fn envelope<T: Serialize>(payload: T, diagnostics: Vec<Diagnostic>) -> serde_json::Value {
-    serde_json::to_value(DiagnosticEnvelope::new(payload, diagnostics)).unwrap_or_else(|_| {
-        serde_json::json!({
-            "schema_version": sc_composer::DIAGNOSTIC_SCHEMA_VERSION,
-            "payload": null,
-            "diagnostics": []
-        })
-    })
+pub fn serialize<T: Serialize>(
+    payload: T,
+    diagnostics: Vec<Diagnostic>,
+) -> serde_json::Result<String> {
+    serde_json::to_string_pretty(&DiagnosticEnvelope::new(payload, diagnostics))
 }
 
 #[cfg(test)]
 mod tests {
     use sc_composer::{DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticCode, DiagnosticSeverity};
 
-    use super::envelope;
+    fn envelope<T: serde::Serialize>(
+        payload: T,
+        diagnostics: Vec<Diagnostic>,
+    ) -> serde_json::Value {
+        serde_json::from_str(&super::serialize(payload, diagnostics).unwrap()).unwrap()
+    }
 
     #[test]
     fn envelope_success_shape_contains_schema_payload_and_diagnostics() {

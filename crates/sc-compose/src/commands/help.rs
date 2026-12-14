@@ -16,7 +16,6 @@ fn print_topic_index_json(
         serde_json::json!({ "topics": topics }),
         Vec::new(),
     )
-    .map_err(CommandError::usage)
 }
 
 pub(crate) fn run_help(
@@ -42,8 +41,7 @@ pub(crate) fn run_help(
                     Some(context),
                     serde_json::json!({ "topic": topic, "manual": manual }),
                     Vec::new(),
-                )
-                .map_err(CommandError::usage)?;
+                )?;
             } else {
                 print!("{manual}");
             }

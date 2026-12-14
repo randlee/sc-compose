@@ -45,8 +45,7 @@ pub(crate) fn run_verify(
                 "diff": result.diff,
             }),
             result.warnings,
-        )
-        .map_err(CommandError::usage)?;
+        )?;
     } else if result.clean {
         println!(
             "OK  {} -> {}",

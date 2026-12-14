@@ -157,6 +157,26 @@
         "python_exception": "ScRenderError"
       },
       "regression_test": "bindings/python/tests/test_reports_parity.py::test_reports_output_directory_error_matches_cli"
+    },
+    {
+      "id": "Z3.3-NON-UNICODE-WHEEL-PATH",
+      "decision": "Python path-like inputs preserve filesystem code units through PathBuf rather than requiring UTF-8 strings. Native filesystem failures retain their coded configuration error and cause.",
+      "issue": "comp-bq2q3; 6.5.F2",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand 2026-12-13 FR-24.2 non-UTF-8 wheel-path exception recorded in comp-bq2q3",
+        "date": "2026-12-13"
+      },
+      "case": "A nonexistent PathLike contains a filesystem surrogate code unit",
+      "before": {
+        "python_exception": "UnicodeEncodeError",
+        "code": null
+      },
+      "after": {
+        "python_exception": "ScConfigError",
+        "code": "ERR_CONFIG_READ"
+      },
+      "regression_test": "bindings/python/tests/test_removal_defects.py::test_non_unicode_path_reaches_native_filesystem_error"
     }
   ]
 }

@@ -17,20 +17,25 @@ use crate::{is_json_template_path, parse_template_document};
 /// JSON is always checked. Other formats are checked when `check_render` is true.
 ///
 /// # Errors
-/// Returns [`OutputCheckError`] when the rendered body violates its output format.
+/// Returns the typed metadata read failure, or a validation error retaining the output-check source.
 pub fn check_composed_output(
     request: &ComposeRequest,
     result: &crate::ComposeResult,
     check_render: bool,
-) -> Result<CheckedOutput, OutputCheckError> {
+) -> Result<CheckedOutput, crate::ComposeError> {
     let path = &result.resolve_result.resolved_path;
-    let meta = RenderCheckMeta::for_request(request, path);
+    let meta = RenderCheckMeta::for_request(request, path)?;
     let checked = if check_render || meta.output_format() == OutputFormat::Json {
         check_rendered_output_with_meta(meta, &result.rendered_text)
     } else {
         check_rendered_output(OutputFormat::Text, path, &result.rendered_text)
     };
-    checked.map_err(|error| error.with_failing_pass(result.failing_pass))
+    checked.map_err(|error| {
+        let error = error.with_failing_pass(result.failing_pass);
+        crate::ValidationError::from_diagnostics(error.diagnostics.clone())
+            .with_source(error)
+            .into()
+    })
 }
 
 /// Maximum supported number of nested JSON objects and arrays.
@@ -91,16 +96,34 @@ impl RenderCheckMeta {
     ///
     /// This is the one checked-render contract shared by the CLI and the
     /// language adapters.
-    #[must_use]
-    pub fn for_request(request: &ComposeRequest, template: &Path) -> Self {
+    /// # Errors
+    /// Returns `ERR_CONFIG_READ` with the native cause when JSON template metadata is unreadable.
+    pub fn for_request(
+        request: &ComposeRequest,
+        template: &Path,
+    ) -> Result<Self, crate::ConfigError> {
         let meta = Self::for_template(template);
-        let mode = (meta.output_format == OutputFormat::Json).then(|| {
-            let declared_mode = std::fs::read_to_string(template)
-                .ok()
-                .and_then(|source| declared_json_escape_mode(&source));
-            resolve_json_escape_mode(request.policy.json_escape_mode, declared_mode)
-        });
-        meta.with_json_escape_mode(mode)
+        let mode = if meta.output_format == OutputFormat::Json {
+            let source = std::fs::read_to_string(template).map_err(|error| {
+                crate::ConfigError::new(
+                    DiagnosticCode::ErrConfigRead,
+                    format!("failed to read template metadata {}", template.display()),
+                )
+                .with_source(error)
+                .with_recovery_hint(crate::RecoveryHint::new(
+                    crate::RecoveryHintKind::InspectPath {
+                        path: template.to_owned(),
+                    },
+                ))
+            })?;
+            Some(resolve_json_escape_mode(
+                request.policy.json_escape_mode,
+                declared_json_escape_mode(&source),
+            ))
+        } else {
+            None
+        };
+        Ok(meta.with_json_escape_mode(mode))
     }
 
     /// Build metadata with an explicitly supplied output format.
@@ -412,33 +435,7 @@ pub fn check_rendered_output_with_meta(
 // Identify the depth boundary without allocating a container stack. Braces
 // inside JSON strings (including escaped quotes) are data, not nesting.
 pub(crate) fn excessive_json_depth(text: &str, maximum: usize) -> Option<usize> {
-    let mut depth = 0usize;
-    let mut in_string = false;
-    let mut escaped = false;
-    for (offset, byte) in text.bytes().enumerate() {
-        if in_string {
-            if escaped {
-                escaped = false;
-            } else if byte == b'\\' {
-                escaped = true;
-            } else if byte == b'"' {
-                in_string = false;
-            }
-        } else {
-            match byte {
-                b'"' => in_string = true,
-                b'{' | b'[' => {
-                    depth += 1;
-                    if depth > maximum {
-                        return Some(offset);
-                    }
-                }
-                b'}' | b']' => depth = depth.saturating_sub(1),
-                _ => {}
-            }
-        }
-    }
-    None
+    crate::nesting::Nesting::default().excessive_depth(text, maximum, crate::nesting::Syntax::Json)
 }
 
 fn byte_offset_at(

@@ -43,8 +43,7 @@ fn dispatch(
                 Some(context),
                 serde_json::json!({"model": crate::cli_reference::model()}),
                 Vec::new(),
-            )
-            .map_err(CommandError::usage)?;
+            )?;
             Ok(crate::exit_codes::SUCCESS)
         }
         Command::Lint(args) => {
@@ -125,7 +124,7 @@ fn run_repository_lint(
     let result =
         sc_composer::lint_repository_report(&args.root, &roots).map_err(CommandError::compose)?;
     if context.json {
-        crate::print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
+        crate::print_json(Some(context), &result, Vec::new())?;
     } else {
         let outcome = match result.outcome {
             sc_composer::RepositoryLintOutcome::Passed => "Pass",

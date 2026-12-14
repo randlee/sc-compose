@@ -107,7 +107,7 @@ impl<'de> DeserializeSeed<'de> for YamlNodeSeed<'_> {
         D: Deserializer<'de>,
     {
         if self.depth > MAX_YAML_NESTING_DEPTH {
-            self.failure.set(Some(DecodeFailure::LegacyYamlDepth));
+            self.failure.set(Some(DecodeFailure::Depth));
             return Err(D::Error::custom(format!(
                 "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
             )));
@@ -139,11 +139,7 @@ impl<'de> Visitor<'de> for NodeVisitor<'_> {
         let mut keys = HashSet::new();
         while let Some(YamlKey(key)) = map.next_key::<YamlKey>()? {
             if !keys.insert(key.clone()) {
-                self.failure.set(Some(if self.depth == 0 {
-                    DecodeFailure::Duplicate
-                } else {
-                    DecodeFailure::LegacyYamlNestedDuplicate
-                }));
+                self.failure.set(Some(DecodeFailure::Duplicate));
                 return Err(de::Error::custom(format!(
                     "duplicate YAML mapping key: {key}"
                 )));
@@ -262,10 +258,11 @@ fn map_parse_error(
     template: bool,
 ) -> ExtractError {
     let message = error.to_string();
-    if matches!(failure, Some(DecodeFailure::Duplicate)) {
+    if matches!(failure, Some(DecodeFailure::Depth)) {
+        ERRORS.input_limit.error(message)
+    } else if matches!(failure, Some(DecodeFailure::Duplicate)) {
         ERRORS.duplicate.error(message)
     } else if template {
-        // Nested YAML custom errors used this fallback because serde prefixed their path on develop.
         ERRORS.template.error(format!(
             "YAML template is not a supported known document: {message}"
         ))
@@ -500,12 +497,8 @@ mod typed_parse_tests {
         ] {
             for (failure, code) in [
                 (
-                    Some(DecodeFailure::LegacyYamlDepth),
-                    DiagnosticCode::ErrExtractYamlMalformed,
-                ),
-                (
-                    Some(DecodeFailure::LegacyYamlNestedDuplicate),
-                    DiagnosticCode::ErrExtractYamlMalformed,
+                    Some(DecodeFailure::Depth),
+                    DiagnosticCode::ErrExtractInputLimit,
                 ),
                 (
                     Some(DecodeFailure::Duplicate),

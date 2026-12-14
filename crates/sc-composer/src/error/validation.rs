@@ -61,6 +61,14 @@ impl ValidationError {
         }))
     }
 
+    pub(crate) fn with_source(
+        mut self,
+        source: impl std::error::Error + Send + Sync + 'static,
+    ) -> Self {
+        self.core.source = Some(Box::new(source));
+        self
+    }
+
     /// Attach a structured recovery hint.
     #[must_use]
     pub(crate) fn with_recovery_hint(mut self, recovery_hint: RecoveryHint) -> Self {

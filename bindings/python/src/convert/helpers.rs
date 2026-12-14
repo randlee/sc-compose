@@ -1,11 +1,12 @@
+use std::path::PathBuf;
+
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
 use crate::errors::validation_error;
 
-pub(crate) fn coerce_path_like(value: &Bound<'_, PyAny>) -> PyResult<String> {
-    let os = value.py().import("os")?;
-    os.call_method1("fspath", (value,))?.extract::<String>()
+pub(crate) fn coerce_path_like(value: &Bound<'_, PyAny>) -> PyResult<PathBuf> {
+    value.extract::<PathBuf>()
 }
 
 pub(super) fn expect_dict<'py>(

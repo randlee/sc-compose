@@ -297,9 +297,7 @@ impl Error for ExtractError {
 
 #[derive(Clone, Copy)]
 pub(super) enum DecodeFailure {
-    // YAML seed errors were path-prefixed and used the adapter fallback on develop.
-    LegacyYamlDepth,
-    LegacyYamlNestedDuplicate,
+    Depth,
     Duplicate,
 }
 

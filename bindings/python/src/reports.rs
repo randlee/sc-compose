@@ -116,7 +116,7 @@ fn smoke_result(value: &reports::ReportsSmokeResult) -> PyResult<PyReportsSmokeR
 }
 
 fn path(value: &Bound<'_, PyAny>) -> PyResult<PathBuf> {
-    Ok(PathBuf::from(coerce_path_like(value)?))
+    coerce_path_like(value)
 }
 
 #[pyfunction]

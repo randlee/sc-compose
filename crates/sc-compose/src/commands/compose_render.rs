@@ -84,7 +84,7 @@ fn checked_render_output(
     CommandError,
 > {
     let checked = sc_composer::check_composed_output(request, result, args.check_render)
-        .map_err(CommandError::render_check)?;
+        .map_err(CommandError::compose)?;
     let should_check =
         args.check_render || checked.meta().output_format() == sc_composer::OutputFormat::Json;
     let report = should_check.then(|| sc_composer::RenderCheckReport::RenderChecked {

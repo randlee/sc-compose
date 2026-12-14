@@ -56,7 +56,7 @@ pub fn lint_templates(
         let path = resolve_template_path(&request)?.resolved_path;
         let lint = crate::template_lint::lint_request_report(&request)?;
         reports.push(RenderCheckReport::StaticOnly {
-            meta: RenderCheckMeta::for_request(&request, &path),
+            meta: RenderCheckMeta::for_request(&request, &path)?,
             diagnostics: lint.diagnostics.clone(),
         });
         diagnostics.extend(lint.diagnostics);

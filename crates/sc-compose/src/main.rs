@@ -143,15 +143,21 @@ pub(crate) fn print_json(
     context: Option<&config_context::CommandContext>,
     payload: impl Serialize,
     mut diagnostics: Vec<sc_composer::Diagnostic>,
-) -> Result<()> {
+) -> Result<(), CommandError> {
     if let Some(context) = context {
         diagnostics.extend(context.diagnostics.iter().cloned());
     }
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&json_output::envelope(payload, diagnostics))?
-    );
-    Ok(())
+    write_json_to(&mut std::io::stdout().lock(), payload, diagnostics)
+}
+
+fn write_json_to(
+    writer: &mut impl std::io::Write,
+    payload: impl Serialize,
+    diagnostics: Vec<Diagnostic>,
+) -> Result<(), CommandError> {
+    let output = json_output::serialize(payload, diagnostics)
+        .map_err(|error| CommandError::render_write(error.into()))?;
+    writeln!(writer, "{output}").map_err(|error| CommandError::render_write(error.into()))
 }
 
 fn report_error(
@@ -188,5 +194,67 @@ fn report_error(
         if escaped && !roots.is_empty() {
             eprintln!("Allowed roots:\n{roots}");
         }
+    }
+}
+
+#[cfg(test)]
+mod serialization_failure_regression {
+    struct FailingPayload;
+    impl serde::Serialize for FailingPayload {
+        fn serialize<S: serde::Serializer>(&self, _serializer: S) -> Result<S::Ok, S::Error> {
+            Err(serde::ser::Error::custom(
+                "controlled payload serialization failure",
+            ))
+        }
+    }
+    #[test]
+    fn json_serialization_failure_is_an_error() {
+        let error = super::print_json(None, FailingPayload, Vec::new()).unwrap_err();
+        assert_eq!(
+            error.exit_code,
+            crate::exit_codes::VALIDATION_OR_RENDER_FAIL
+        );
+        assert_eq!(
+            error.diagnostic_code,
+            Some(sc_composer::DiagnosticCode::ErrRenderWrite)
+        );
+        assert!(error.error.downcast_ref::<serde_json::Error>().is_some());
+    }
+}
+
+#[cfg(test)]
+mod json_write_failure_tests {
+    struct ClosedWriter;
+    impl std::io::Write for ClosedWriter {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::BrokenPipe,
+                "controlled closed output",
+            ))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    #[test]
+    fn json_write_error_retains_code_exit_and_native_cause() {
+        let error = super::write_json_to(
+            &mut ClosedWriter,
+            serde_json::json!({"ok":true}),
+            Vec::new(),
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.exit_code,
+            crate::exit_codes::VALIDATION_OR_RENDER_FAIL
+        );
+        assert_eq!(
+            error.diagnostic_code,
+            Some(sc_composer::DiagnosticCode::ErrRenderWrite)
+        );
+        assert_eq!(
+            error.error.downcast_ref::<std::io::Error>().unwrap().kind(),
+            std::io::ErrorKind::BrokenPipe
+        );
     }
 }

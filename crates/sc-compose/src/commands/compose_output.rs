@@ -130,7 +130,7 @@ fn emit_render_json(
         payload["appended"] = serde_json::Value::Bool(true);
     }
     add_render_check(&mut payload, render_check)?;
-    print_json(Some(context), payload, warnings).map_err(CommandError::usage)
+    print_json(Some(context), payload, warnings)
 }
 
 fn emit_render_dry_run(

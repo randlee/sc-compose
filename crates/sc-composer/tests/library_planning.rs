@@ -61,7 +61,8 @@ fn checked_validation_classifies_all_outcomes_and_retains_supplied_diagnostics()
             &root.join(name),
             &mut NoopObserver,
             vec![supplied.clone()],
-        );
+        )
+        .unwrap();
         assert_eq!(report.diagnostics()[0], supplied);
         assert_eq!(serde_json::to_value(&report).unwrap()["state"], expected);
         assert_eq!(report.permits_emission(), expected == "render_checked");
@@ -182,7 +183,8 @@ fn checked_validation_retains_the_two_existing_operation_callback_sequences() {
         &static_report.resolve_result.resolved_path,
         &mut events,
         Vec::new(),
-    );
+    )
+    .unwrap();
     assert!(matches!(checked, RenderCheckReport::RenderChecked { .. }));
     assert_eq!(
         events.0,

@@ -63,6 +63,17 @@ impl CommandError {
     }
 
     pub(crate) fn compose(error: ComposeError) -> Self {
+        if std::error::Error::source(&error)
+            .is_some_and(<dyn std::error::Error>::is::<sc_composer::OutputCheckError>)
+        {
+            return Self {
+                exit_code: crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
+                diagnostic_code: error.code(),
+                diagnostics: error.diagnostics(),
+                recovery_hints: Vec::new(),
+                error: anyhow!(error),
+            };
+        }
         let exit_code = match &error {
             ComposeError::Validation(_) | ComposeError::Render(_) | ComposeError::Include(_) => {
                 crate::exit_codes::VALIDATION_OR_RENDER_FAIL
@@ -98,18 +109,6 @@ impl CommandError {
             diagnostics: vec![diagnostic],
             recovery_hints,
             error,
-        }
-    }
-
-    pub(crate) fn render_check(error: sc_composer::OutputCheckError) -> Self {
-        let diagnostic_code = error.diagnostics.first().map(|diagnostic| diagnostic.code);
-        let message = error.to_string();
-        Self {
-            exit_code: crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
-            diagnostic_code,
-            diagnostics: error.diagnostics,
-            recovery_hints: Vec::new(),
-            error: anyhow!(message),
         }
     }
 
@@ -219,8 +218,11 @@ mod write_error_tests {
         )
         .unwrap_err();
         let error = super::CommandError::write_output(native);
-        let envelope =
-            crate::json_output::envelope(serde_json::json!({}), error.diagnostics.clone());
+        let envelope: serde_json::Value = serde_json::from_str(
+            &crate::json_output::serialize(serde_json::json!({}), error.diagnostics.clone())
+                .unwrap(),
+        )
+        .unwrap();
         assert_eq!(
             envelope["diagnostics"][0]["code"],
             "ERR_RENDER_APPEND_NO_FINAL_NEWLINE"

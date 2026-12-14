@@ -16,6 +16,7 @@ impl CheckedValue {
         ValueSeed {
             duplicate: Some(duplicate),
             keys_only: false,
+            declaration: None,
         }
         .deserialize(deserializer)
     }
@@ -26,6 +27,7 @@ impl<'de> Deserialize<'de> for CheckedValue {
         ValueSeed {
             duplicate: None,
             keys_only: false,
+            declaration: None,
         }
         .deserialize(deserializer)
     }
@@ -35,13 +37,18 @@ impl<'de> Deserialize<'de> for CheckedValue {
 struct ValueSeed<'a> {
     duplicate: Option<&'a Cell<bool>>,
     keys_only: bool,
+    declaration: Option<&'a str>,
 }
 
-pub(super) fn check_yaml(input: &str) -> Result<(), (serde_yaml::Error, bool)> {
+pub(super) fn check_yaml(
+    input: &str,
+    declaration: Option<&str>,
+) -> Result<(), (serde_yaml::Error, bool)> {
     let duplicate = Cell::new(false);
     ValueSeed {
         duplicate: Some(&duplicate),
         keys_only: false,
+        declaration,
     }
     .deserialize(serde_yaml::Deserializer::from_str(input))
     .map(|_| ())
@@ -52,6 +59,7 @@ pub(super) fn header_keys(input: &str) -> Option<Mapping> {
     let CheckedValue(Value::Mapping(keys)) = (ValueSeed {
         duplicate: None,
         keys_only: true,
+        declaration: None,
     })
     .deserialize(serde_yaml::Deserializer::from_str(input))
     .ok()?
@@ -88,6 +96,9 @@ impl<'de> Visitor<'de> for ValueSeed<'_> {
         Ok(CheckedValue(Value::Number(v.into())))
     }
     fn visit_str<E: Error>(self, v: &str) -> Result<Self::Value, E> {
+        if self.declaration == Some(v) {
+            return Err(E::custom(DECLARATION_MARK));
+        }
         Ok(CheckedValue(Value::String(v.into())))
     }
     fn visit_string<E: Error>(self, v: String) -> Result<Self::Value, E> {
@@ -118,7 +129,10 @@ impl<'de> Visitor<'de> for ValueSeed<'_> {
             }
             return Ok(CheckedValue(Value::Mapping(values)));
         }
-        while let Some(CheckedValue(key)) = map.next_key_seed(self)? {
+        while let Some(CheckedValue(key)) = map.next_key_seed(Self {
+            declaration: None,
+            ..self
+        })? {
             if values.contains_key(&key) {
                 if let Some(duplicate) = self.duplicate {
                     duplicate.set(true);
@@ -129,7 +143,12 @@ impl<'de> Visitor<'de> for ValueSeed<'_> {
                         .map_or_else(|| format!("{key:?}"), str::to_owned)
                 )));
             }
-            let CheckedValue(value) = map.next_value_seed(self)?;
+            let CheckedValue(value) = map.next_value_seed(Self {
+                declaration: self
+                    .declaration
+                    .filter(|_| key.as_str() == Some("required_variables")),
+                ..self
+            })?;
             values.insert(key, value);
         }
         Ok(CheckedValue(Value::Mapping(values)))
@@ -145,3 +164,5 @@ impl<'de> Visitor<'de> for ValueSeed<'_> {
         ))))
     }
 }
+
+pub(super) const DECLARATION_MARK: &str = "sc-compose declaration location";

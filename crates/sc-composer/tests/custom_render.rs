@@ -72,7 +72,7 @@ fn shared_output_check_preserves_format_policy() {
         mode: ComposeMode::File {
             template_path: "output.xml.j2".into(),
         },
-        root: ConfiningRoot::new(root).unwrap(),
+        root: ConfiningRoot::new(&root).unwrap(),
         vars_input: BTreeMap::new(),
         vars_env: BTreeMap::new(),
         vars_defaults: BTreeMap::new(),
@@ -91,10 +91,15 @@ fn shared_output_check_preserves_format_policy() {
     };
     check_composed_output(&request, &result, false).unwrap();
     check_composed_output(&request, &result, true).unwrap();
-    result.resolve_result.resolved_path = "output.json.j2".into();
+    let json_path = root.join("output.json.j2");
+    std::fs::write(&json_path, "{}\n").unwrap();
+    result.resolve_result.resolved_path = json_path;
     let error = check_composed_output(&request, &result, false).unwrap_err();
     assert!(matches!(
-        error.reason,
+        std::error::Error::source(&error)
+            .and_then(|source| source.downcast_ref::<sc_composer::OutputCheckError>())
+            .unwrap()
+            .reason,
         sc_composer::OutputCheckReason::InvalidJson { .. }
     ));
     result.rendered_text = r#"{"valid":true}"#.to_owned();

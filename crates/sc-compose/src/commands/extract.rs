@@ -88,14 +88,14 @@ fn extract_error(error: ExtractError) -> CommandError {
     )
 }
 
-fn json_output_error(error: anyhow::Error) -> CommandError {
-    CommandError::usage_with_code_and_hints(
-        error.context("failed to write JSON output"),
-        DiagnosticCode::ErrRenderWrite,
-        vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+fn json_output_error(mut error: CommandError) -> CommandError {
+    error.error = error.error.context("failed to write JSON output");
+    error
+        .recovery_hints
+        .push(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
             key: "JSON output destination (stdout)".to_owned(),
-        })],
-    )
+        }));
+    error
 }
 
 fn extract_error_message(error: &ExtractError) -> String {
@@ -113,7 +113,7 @@ fn emit_json(
     args: &ExtractArgs,
     report: &ExtractionReport<ExtractionPathSegment, ExtractionSource>,
     context: &crate::config_context::CommandContext,
-) -> anyhow::Result<()> {
+) -> Result<(), CommandError> {
     let warnings = report
         .diagnostics
         .iter()
@@ -344,15 +344,17 @@ fn diagnostic_kind(kind: ExtractionDiagnosticKind) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::json_output_error;
-    use crate::exit_codes::USAGE_FAIL;
+    use crate::exit_codes::VALIDATION_OR_RENDER_FAIL;
     use anyhow::anyhow;
     use sc_composer::DiagnosticCode;
 
     #[test]
     fn json_output_error_preserves_diagnostic_and_recovery_metadata() {
-        let error = json_output_error(anyhow!("stdout is closed"));
+        let error = json_output_error(crate::CommandError::render_write(anyhow!(
+            "stdout is closed"
+        )));
 
-        assert_eq!(error.exit_code, USAGE_FAIL);
+        assert_eq!(error.exit_code, VALIDATION_OR_RENDER_FAIL);
         assert_eq!(error.diagnostic_code, Some(DiagnosticCode::ErrRenderWrite));
         assert_eq!(error.diagnostics[0].code, DiagnosticCode::ErrRenderWrite);
         assert_eq!(error.recovery_hints.len(), 1);
