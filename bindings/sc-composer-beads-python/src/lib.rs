@@ -283,7 +283,12 @@ fn parse_bead_variables(
     let Some(value) = value else {
         return Ok(BTreeMap::new());
     };
-    let dict = value
+    let dict = py
+        .import("builtins")?
+        .getattr("dict")?
+        .call1((value,))
+        .map_err(|_error| request_error(py, "bead_variables must be a string mapping"))?;
+    let dict = dict
         .cast::<PyDict>()
         .map_err(|_error| request_error(py, "bead_variables must be a string mapping"))?;
     dict.extract::<BTreeMap<String, String>>()
