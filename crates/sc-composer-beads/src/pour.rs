@@ -183,19 +183,15 @@ fn refuse_registry_relations(
     }
     .code()
     .to_owned();
-    stages.push(crate::BeadStageReceipt {
-        stage: if request.operation == BeadOperation::PreviewPour {
+    stages.push(crate::BeadStageReceipt::no_process(
+        if request.operation == BeadOperation::PreviewPour {
             BeadStage::PreviewPour
         } else {
             BeadStage::Pour
         },
-        argv: Vec::new(),
-        exit_status: None,
-        elapsed_ms: 0,
-        stdout_excerpt: String::new(),
-        stderr_excerpt: "relations are unavailable for registry pour".into(),
-        outcome: crate::BeadStageOutcome::Failed { code: code.clone() },
-    });
+        crate::BeadStageOutcome::Failed { code: code.clone() },
+        "relations are unavailable for registry pour".into(),
+    ));
     let mut result = receipt(
         request,
         normalized.rendered_formula,

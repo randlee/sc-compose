@@ -366,6 +366,24 @@ pub struct BeadStageReceipt {
     pub outcome: BeadStageOutcome,
 }
 
+impl BeadStageReceipt {
+    pub(crate) fn no_process(
+        stage: BeadStage,
+        outcome: BeadStageOutcome,
+        stderr_excerpt: String,
+    ) -> Self {
+        Self {
+            stage,
+            argv: Vec::new(),
+            exit_status: None,
+            elapsed_ms: 0,
+            stdout_excerpt: String::new(),
+            stderr_excerpt,
+            outcome,
+        }
+    }
+}
+
 /// Final operation outcome.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -732,7 +750,7 @@ pub struct BeadGraphNode {
 ///
 /// The wire format reserves `step:` and `_root` for unresolved identities.
 /// Construct `Bead` explicitly for an existing bead with either spelling.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 #[serde(try_from = "String", into = "String")]
 pub enum GraphEndpoint {

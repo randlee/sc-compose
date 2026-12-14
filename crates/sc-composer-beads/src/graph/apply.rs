@@ -47,24 +47,12 @@ fn apply_updates_and_edges(
     for update in updates {
         for call in update.calls {
             let mut args = vec!["update".into()];
-            args.extend(call.clone());
+            args.extend(call.args);
             args.extend(["--".into(), update.id.to_string()]);
             write(runtime, args.clone()).map_err(|error| {
                 partial_error(error, done, pending, &args, *applied_count, total, runtime)
             })?;
-            take_changes(pending, done, |change| match change {
-                crate::GraphChange::FieldChange { bead, field, .. } if bead == &update.id => {
-                    call.iter().any(|arg| {
-                        arg.starts_with(&format!("{}=", field.as_flag()))
-                            || (*field == crate::GraphField::Labels
-                                && arg == "--remove-label=repour:removed")
-                    })
-                }
-                crate::GraphChange::MarkRemovedNode { bead, .. } => {
-                    bead == &update.id && call.iter().any(|arg| arg == "--add-label=repour:removed")
-                }
-                _ => false,
-            });
+            take_changes(pending, done, |change| call.changes.contains(change));
             *applied_count += 1;
         }
     }
@@ -133,12 +121,11 @@ impl PendingCreate {
             .collect();
         // Already-marked removed nodes are reports, not outstanding writes.
         pending.retain(|change| match change {
-            crate::GraphChange::MarkRemovedNode { bead, .. } => updates.iter().any(|u| {
-                &u.id == bead
-                    && u.calls
-                        .iter()
-                        .flatten()
-                        .any(|flag| flag == "--add-label=repour:removed")
+            crate::GraphChange::MarkRemovedNode { .. } => updates.iter().any(|update| {
+                update
+                    .calls
+                    .iter()
+                    .any(|call| call.changes.contains(change))
             }),
             _ => true,
         });

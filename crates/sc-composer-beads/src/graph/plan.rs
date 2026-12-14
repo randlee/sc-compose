@@ -1,6 +1,6 @@
 //! Read-only conflict planning; only a pending create can reach the writer.
 
-use super::repour::{self, Existing, NodeUpdate};
+use super::repour::{self, Existing, NodeUpdate, UpdateCall};
 use super::validate::{ProvenanceV2, Step, ValidatedGraph};
 use crate::contract::{
     BeadDependencyType, BeadEdgeAction, BeadEndpoint, BeadGraph, BeadGraphEdge, BeadGraphMode,
@@ -20,10 +20,8 @@ pub(super) trait GraphReader {
     ) -> Result<Vec<(BeadId, GraphDependencyType)>, BeadComposeError>;
     fn dependents(
         &mut self,
-        _id: &BeadId,
-    ) -> Result<Vec<(BeadId, GraphDependencyType)>, BeadComposeError> {
-        Ok(Vec::new())
-    }
+        id: &BeadId,
+    ) -> Result<Vec<(BeadId, GraphDependencyType)>, BeadComposeError>;
     /// The stored rows of the direct children of `root`, keyed by bead id.
     fn children(&mut self, root: &BeadId) -> Result<BTreeMap<BeadId, Value>, BeadComposeError>;
 }
@@ -39,7 +37,7 @@ pub(super) struct PendingCreate {
     pub(super) graph: BeadGraph,
     pub(super) payload: Value,
     pub(super) keys: BTreeMap<PlanKey, Option<StepId>>,
-    pub(super) endpoints: Vec<(PlannedEndpoint, PlannedEndpoint)>,
+    pub(super) endpoints: Vec<(GraphEndpoint, GraphEndpoint)>,
     /// Missing edges between two existing beads; `bd create --graph` cannot add them.
     pub(super) dep_adds: Vec<(BeadId, BeadId, GraphDependencyType)>,
     pub(super) dep_removes: Vec<(BeadId, BeadId, GraphDependencyType)>,
@@ -69,21 +67,21 @@ impl PlanKey {
     }
 }
 
-/// Keep identities until apply returns ids; receipt strings are only presentation.
-pub(super) enum PlannedEndpoint {
-    Named(BeadEndpoint),
-    Root,
-}
-
-impl PlannedEndpoint {
+/// Resolve a planned identity after bd returns assigned bead ids.
+impl GraphEndpoint {
     pub(super) fn resolve(&self, graph: &BeadGraph) -> Option<GraphEndpoint> {
         match self {
-            Self::Named(BeadEndpoint::Bead(id)) => Some(GraphEndpoint::Bead(id.clone())),
-            Self::Named(BeadEndpoint::Step(step)) => {
-                graph.ids.get(step).cloned().map(GraphEndpoint::Bead)
-            }
-            Self::Root => graph.parent.clone().map(GraphEndpoint::Bead),
+            Self::Bead(id) => Some(Self::Bead(id.clone())),
+            Self::Step(step) => graph.ids.get(step).cloned().map(Self::Bead),
+            Self::Root => graph.parent.clone().map(Self::Bead),
         }
+    }
+}
+
+fn planned_endpoint(endpoint: &BeadEndpoint) -> GraphEndpoint {
+    match endpoint {
+        BeadEndpoint::Bead(id) => GraphEndpoint::Bead(id.clone()),
+        BeadEndpoint::Step(id) => GraphEndpoint::Step(id.clone()),
     }
 }
 
@@ -250,11 +248,9 @@ fn check_relation_endpoints(
 
 /// Record a repour's field updates, retained nodes and backup on the plan.
 fn mark_repour(v: &ValidatedGraph, existing: &Existing, pending: &mut PendingCreate) {
-    pending.updates = repour::node_updates(v, existing);
-    pending
-        .graph
-        .changes
-        .extend(repour::field_changes(v, existing));
+    let (updates, changes) = repour::node_updates(v, existing);
+    pending.updates = updates;
+    pending.graph.changes.extend(changes);
     for update in &pending.updates {
         if let Some(node) = pending
             .graph
@@ -268,14 +264,12 @@ fn mark_repour(v: &ValidatedGraph, existing: &Existing, pending: &mut PendingCre
     for (step, id) in &existing.retained {
         let row = &existing.rows[id];
         let status = repour::row_status(row);
-        pending
-            .graph
-            .changes
-            .push(crate::GraphChange::MarkRemovedNode {
-                bead: id.clone(),
-                status,
-                remove_command: format!("bd delete -- {}", crate::error::shell_quote(id.as_str())),
-            });
+        let change = crate::GraphChange::MarkRemovedNode {
+            bead: id.clone(),
+            status,
+            remove_command: format!("bd delete -- {}", crate::error::shell_quote(id.as_str())),
+        };
+        pending.graph.changes.push(change.clone());
         if !row
             .get("labels")
             .and_then(Value::as_array)
@@ -283,7 +277,10 @@ fn mark_repour(v: &ValidatedGraph, existing: &Existing, pending: &mut PendingCre
         {
             pending.updates.push(NodeUpdate {
                 id: id.clone(),
-                calls: vec![vec!["--add-label=repour:removed".into()]],
+                calls: vec![UpdateCall {
+                    args: vec!["--add-label=repour:removed".into()],
+                    changes: vec![change],
+                }],
             });
         }
         pending.graph.nodes.push(BeadGraphNode {
@@ -483,10 +480,9 @@ fn plan_edges(
     let mut edges = Vec::new();
     let mut declared = BTreeSet::new();
     for (from, to, kind) in planned_edges {
-        pending.endpoints.push((
-            PlannedEndpoint::Named(from.clone()),
-            PlannedEndpoint::Named(to.clone()),
-        ));
+        pending
+            .endpoints
+            .push((planned_endpoint(&from), planned_endpoint(&to)));
         let from = endpoint(&from, ids, missing, attach);
         let to = endpoint(&to, ids, missing, attach);
         let existing = check_edge(&from, &to, &kind, &existing_edges, &mut absent)?;
@@ -498,16 +494,6 @@ fn plan_edges(
                 kind: kind.clone(),
             });
         }
-        pending.graph.edges.push(BeadGraphEdge {
-            from: from.display().clone(),
-            to: to.display().clone(),
-            kind: kind.clone(),
-            action: if existing {
-                BeadEdgeAction::Existing
-            } else {
-                BeadEdgeAction::Add
-            },
-        });
         if matches!(from, Endpoint::Planned { .. }) || matches!(to, Endpoint::Planned { .. }) {
             edges.push(planned_edge_json(from, to, &kind));
         }
@@ -582,10 +568,8 @@ fn plan_parent_edges(
 ) -> Result<(), BeadComposeError> {
     for step in &v.steps {
         pending.endpoints.push((
-            PlannedEndpoint::Named(BeadEndpoint::Step(step.id.clone())),
-            anchor(v).map_or(PlannedEndpoint::Root, |id| {
-                PlannedEndpoint::Named(BeadEndpoint::Bead(id.clone()))
-            }),
+            GraphEndpoint::Step(step.id.clone()),
+            anchor(v).map_or(GraphEndpoint::Root, |id| GraphEndpoint::Bead(id.clone())),
         ));
         let from = endpoint(&BeadEndpoint::Step(step.id.clone()), ids, missing, attach);
         let to = if attach {
@@ -621,16 +605,6 @@ fn plan_parent_edges(
             pending,
             &mut declared,
         );
-        pending.graph.edges.push(BeadGraphEdge {
-            from: from.display().clone(),
-            to: to.display().clone(),
-            kind: GraphDependencyType::ParentChild,
-            action: if existing {
-                BeadEdgeAction::Existing
-            } else {
-                BeadEdgeAction::Add
-            },
-        });
     }
     Ok(())
 }
@@ -653,6 +627,16 @@ fn note_edge(
                 .push((from.clone(), to.clone(), kind.clone()));
         }
     }
+    pending.graph.edges.push(BeadGraphEdge {
+        from: from.display().clone(),
+        to: to.display().clone(),
+        kind: kind.clone(),
+        action: if existing {
+            BeadEdgeAction::Existing
+        } else {
+            BeadEdgeAction::Add
+        },
+    });
 }
 
 fn finish_edges(
@@ -685,23 +669,6 @@ fn planned_edge_json(from: Endpoint, to: Endpoint, kind: &GraphDependencyType) -
 type PlannedEdges = Vec<(BeadEndpoint, BeadEndpoint, GraphDependencyType)>;
 type ExistingEdges = BTreeMap<(BeadId, BeadId), GraphDependencyType>;
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
-enum CycleNode {
-    Bead(BeadId),
-    Step(StepId),
-    Root,
-}
-
-impl From<&GraphEndpoint> for CycleNode {
-    fn from(endpoint: &GraphEndpoint) -> Self {
-        match endpoint {
-            GraphEndpoint::Bead(id) => Self::Bead(id.clone()),
-            GraphEndpoint::Step(id) => Self::Step(id.clone()),
-            GraphEndpoint::Root => Self::Root,
-        }
-    }
-}
-
 /// Validate the final plan, not an intermediate union that would falsely reject
 /// an edge reversal. Nonblocking relations follow bd's cycle semantics.
 fn validate_post_delta_cycles(
@@ -721,21 +688,21 @@ fn validate_post_delta_cycles(
         .iter()
         .map(|(from, to, _)| (from.clone(), to.clone()))
         .collect();
-    let mut edges: BTreeMap<CycleNode, BTreeSet<CycleNode>> = BTreeMap::new();
+    let mut edges: BTreeMap<GraphEndpoint, BTreeSet<GraphEndpoint>> = BTreeMap::new();
     for ((from, to), kind) in existing {
         if blocking(kind) && !removed.contains(&(from.clone(), to.clone())) {
             edges
-                .entry(CycleNode::Bead(from.clone()))
+                .entry(GraphEndpoint::Bead(from.clone()))
                 .or_default()
-                .insert(CycleNode::Bead(to.clone()));
+                .insert(GraphEndpoint::Bead(to.clone()));
         }
     }
     for edge in &pending.graph.edges {
         if blocking(&edge.kind) {
             edges
-                .entry(CycleNode::from(&edge.from))
+                .entry(edge.from.clone())
                 .or_default()
-                .insert(CycleNode::from(&edge.to));
+                .insert(edge.to.clone());
         }
     }
     if has_cycle(&edges) {
@@ -748,7 +715,7 @@ fn validate_post_delta_cycles(
     Ok(())
 }
 
-fn has_cycle(edges: &BTreeMap<CycleNode, BTreeSet<CycleNode>>) -> bool {
+fn has_cycle(edges: &BTreeMap<GraphEndpoint, BTreeSet<GraphEndpoint>>) -> bool {
     let mut incoming = BTreeMap::new();
     for (from, targets) in edges {
         incoming.entry(from.clone()).or_insert(0usize);
@@ -917,19 +884,19 @@ mod tests {
     fn planned_endpoints_resolve_when_their_identity_is_available() {
         let graph = graph();
         let step = StepId::new("build").unwrap();
-        let endpoint = PlannedEndpoint::Named(BeadEndpoint::Step(step));
+        let endpoint = GraphEndpoint::Step(step);
 
         assert_eq!(
             endpoint.resolve(&graph),
             Some(GraphEndpoint::Bead(BeadId::new("proj-1.build").unwrap()))
         );
         assert_eq!(
-            PlannedEndpoint::Root.resolve(&graph),
+            GraphEndpoint::Root.resolve(&graph),
             graph.parent.clone().map(GraphEndpoint::Bead)
         );
         let bead = BeadId::new("proj-9").unwrap();
         assert_eq!(
-            PlannedEndpoint::Named(BeadEndpoint::Bead(bead.clone())).resolve(&graph),
+            GraphEndpoint::Bead(bead.clone()).resolve(&graph),
             Some(GraphEndpoint::Bead(bead))
         );
     }
@@ -941,11 +908,10 @@ mod tests {
         graph.parent = None;
 
         assert_eq!(
-            PlannedEndpoint::Named(BeadEndpoint::Step(StepId::new("build").unwrap()))
-                .resolve(&graph),
+            GraphEndpoint::Step(StepId::new("build").unwrap()).resolve(&graph),
             None
         );
-        assert_eq!(PlannedEndpoint::Root.resolve(&graph), None);
+        assert_eq!(GraphEndpoint::Root.resolve(&graph), None);
     }
 
     #[test]

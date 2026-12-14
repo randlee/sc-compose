@@ -198,17 +198,13 @@ pub(crate) fn parse_request_with_outcome(
             let receipt = crate::execute::receipt(
                 &shape,
                 rendered_formula,
-                vec![BeadStageReceipt {
-                    stage: BeadStage::Validate,
-                    argv: Vec::new(),
-                    exit_status: None,
-                    elapsed_ms: 0,
-                    stdout_excerpt: String::new(),
-                    stderr_excerpt: crate::execute::excerpt(&error.to_string()),
-                    outcome: BeadStageOutcome::Failed {
+                vec![BeadStageReceipt::no_process(
+                    BeadStage::Validate,
+                    BeadStageOutcome::Failed {
                         code: error.code().into(),
                     },
-                }],
+                    crate::execute::excerpt(&error.to_string()),
+                )],
                 BeadOutcome::Refused {
                     code: error.code().into(),
                 },

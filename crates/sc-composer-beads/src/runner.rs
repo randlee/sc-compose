@@ -233,33 +233,27 @@ fn terminate_capture_failure(
     Ok(())
 }
 
-#[cfg(unix)]
 fn spawn_contained(spec: &CommandSpec) -> io::Result<Box<dyn ManagedChild>> {
-    let mut command =
-        CommandWrap::with_new(&spec.executable, |command| configure_command(command, spec));
-    command.wrap(ProcessGroup::leader());
-    command
-        .spawn()
-        .map(|child| Box::new(child) as Box<dyn ManagedChild>)
-}
-
-#[cfg(windows)]
-fn spawn_contained(spec: &CommandSpec) -> io::Result<Box<dyn ManagedChild>> {
-    let mut command =
-        CommandWrap::with_new(&spec.executable, |command| configure_command(command, spec));
-    command.wrap(JobObject);
-    command
-        .spawn()
-        .map(|child| Box::new(child) as Box<dyn ManagedChild>)
-}
-
-#[cfg(not(any(unix, windows)))]
-fn spawn_contained(spec: &CommandSpec) -> io::Result<Box<dyn ManagedChild>> {
-    let mut command = Command::new(&spec.executable);
-    configure_command(&mut command, spec);
-    command
-        .spawn()
-        .map(|child| Box::new(child) as Box<dyn ManagedChild>)
+    #[cfg(any(unix, windows))]
+    {
+        let mut command =
+            CommandWrap::with_new(&spec.executable, |command| configure_command(command, spec));
+        #[cfg(unix)]
+        command.wrap(ProcessGroup::leader());
+        #[cfg(windows)]
+        command.wrap(JobObject);
+        command
+            .spawn()
+            .map(|child| Box::new(child) as Box<dyn ManagedChild>)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let mut command = Command::new(&spec.executable);
+        configure_command(&mut command, spec);
+        command
+            .spawn()
+            .map(|child| Box::new(child) as Box<dyn ManagedChild>)
+    }
 }
 
 #[derive(Debug)]

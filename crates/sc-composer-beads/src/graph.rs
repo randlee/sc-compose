@@ -184,7 +184,8 @@ fn run(
     validate::scope(request)?;
     let rendered = formula_input.read()?;
     // Validate UTF-8 before handing bytes to bd's parser.
-    validate::digest(&rendered)?;
+    std::str::from_utf8(&rendered)
+        .map_err(|_error| validate::unsupported(crate::GraphFormulaUnsupportedReason::NotUtf8))?;
     let args = vec![
         "cook".into(),
         public_path_display(formula_input.path()),
@@ -633,22 +634,11 @@ impl Runtime<'_> {
         {
             record(stage);
         } else {
-            let mut stage = process_receipt(
+            let mut stage = BeadStageReceipt::no_process(
                 self.stage,
-                &CommandSpec {
-                    executable: self.bd.clone(),
-                    args: Vec::new(),
-                    working_directory: self.normalized.working_directory.clone(),
-                },
-                &ProcessOutput {
-                    exit_status: None,
-                    stdout: String::new(),
-                    stderr: String::new(),
-                    elapsed: Duration::ZERO,
-                },
                 BeadStageOutcome::Succeeded,
+                String::new(),
             );
-            stage.argv.clear();
             record(&mut stage);
             self.stages.push(stage);
         }
