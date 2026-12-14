@@ -5,7 +5,6 @@ import inspect
 import json
 import os
 import pickle
-import re
 import shutil
 import stat
 import subprocess
@@ -675,22 +674,25 @@ def test_pour_formula_matches_direct_cli_contract(
     assert wheel_receipt.get("ephemeral_paths", []) == wheel_object.ephemeral_paths
     assert wheel_receipt.get("ephemeral_paths", []) == cli_receipt.get("ephemeral_paths", [])
 
+    def normalize_staging_path(value: str) -> str:
+        path = Path(value)
+        if path.parent.name.startswith(".sc-compose-pour-"):
+            return str(path.parent.with_name(".sc-compose-pour") / path.name)
+        return value
+
     def comparable(receipt: dict[str, object]) -> dict[str, object]:
         stages = receipt["stages"]
         assert isinstance(stages, list)
         return {
             "schema": receipt["schema"],
             "operation": receipt["operation"],
-            "rendered_formula": re.sub(
-                r"\.sc-compose-pour-\d+-\d+", ".sc-compose-pour", receipt["rendered_formula"]
-            ),
+            "rendered_formula": normalize_staging_path(receipt["rendered_formula"]),
             "outcome": receipt["outcome"],
             "pour_mode": receipt["pour_mode"],
             "stages": [
                 {
                     key: [
-                        re.sub(r"\.sc-compose-pour-\d+-\d+", ".sc-compose-pour", argument)
-                        for argument in value
+                        normalize_staging_path(argument) for argument in value
                     ]
                     if key == "argv" and isinstance(value, list)
                     else value

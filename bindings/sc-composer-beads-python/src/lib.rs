@@ -657,24 +657,6 @@ fn load_allowed_roots(py: Python<'_>, start: &Bound<'_, PyAny>) -> PyResult<PyEf
 
 mod direct;
 
-fn execute_with_operation(
-    py: Python<'_>,
-    request: &PyBeadComposeRequest,
-    operation: Option<BeadOperation>,
-    render_by: &str,
-    strict: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_revision(
-        py,
-        request,
-        operation.unwrap_or(request.inner.operation),
-        render_by,
-        strict,
-        None,
-        false,
-    )
-}
-
 fn execute_revision(
     py: Python<'_>,
     request: &PyBeadComposeRequest,
@@ -733,31 +715,22 @@ fn execute(
     )
 }
 
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-fn render(
-    py: Python<'_>,
-    request: &PyBeadComposeRequest,
-    render_by: &str,
-    strict: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_with_operation(py, request, Some(BeadOperation::Render), render_by, strict)
+macro_rules! fixed_operation {
+    ($name:ident, $operation:expr) => {
+        #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
+        fn $name(
+            py: Python<'_>,
+            request: &PyBeadComposeRequest,
+            render_by: &str,
+            strict: bool,
+        ) -> PyResult<PyBeadComposeReceipt> {
+            execute_revision(py, request, $operation, render_by, strict, None, false)
+        }
+    };
 }
 
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-fn validate(
-    py: Python<'_>,
-    request: &PyBeadComposeRequest,
-    render_by: &str,
-    strict: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_with_operation(
-        py,
-        request,
-        Some(BeadOperation::Validate),
-        render_by,
-        strict,
-    )
-}
+fixed_operation!(render, BeadOperation::Render);
+fixed_operation!(validate, BeadOperation::Validate);
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None))]
 fn preview_pour(
@@ -802,30 +775,8 @@ fn pour(
     )
 }
 
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-fn preview_attach(
-    py: Python<'_>,
-    request: &PyBeadComposeRequest,
-    render_by: &str,
-    strict: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_with_operation(
-        py,
-        request,
-        Some(BeadOperation::PreviewAttach),
-        render_by,
-        strict,
-    )
-}
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-fn attach(
-    py: Python<'_>,
-    request: &PyBeadComposeRequest,
-    render_by: &str,
-    strict: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_with_operation(py, request, Some(BeadOperation::Attach), render_by, strict)
-}
+fixed_operation!(preview_attach, BeadOperation::PreviewAttach);
+fixed_operation!(attach, BeadOperation::Attach);
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, dry_run=false, allow_uncommitted=false))]
 fn repour(
@@ -1058,12 +1009,11 @@ mod tests {
         let rust_receipt = execute_bead_request(&request).expect("direct Rust render must succeed");
         Python::initialize();
         Python::attach(|py| {
-            let python_receipt = execute_with_operation(
+            let python_receipt = render(
                 py,
                 &PyBeadComposeRequest {
                     inner: request.clone(),
                 },
-                Some(BeadOperation::Render),
                 "sc-compose",
                 false,
             )
