@@ -48,14 +48,9 @@ pub(crate) fn run_named_lint(
 mod compose_output;
 #[path = "compose_render.rs"]
 mod compose_render;
-#[path = "compose_request.rs"]
-mod compose_request;
 
 pub(crate) use compose_output::format_diagnostic;
-use compose_output::{emit_single_pass_all_warning, single_pass_all_warning};
 pub(crate) use compose_render::execute_render;
-use compose_render::execute_render_with_expanded;
-use compose_request::preflight_template;
 
 pub(crate) fn run_render(
     args: &RenderArgs,
@@ -71,32 +66,8 @@ pub(crate) fn run_render(
             Some(pass_inputs),
         )?;
         context.apply_roots(&mut request);
-        let (resolve_result, expanded, root_passes) = preflight_template(&request)?;
-        if root_passes.len() <= 1 {
-            emit_single_pass_all_warning(observer);
-        } else if pass_inputs.len() != root_passes.len() {
-            return Err(CommandError::usage_with_code(
-                anyhow!(
-                    "--all requires exactly {} --pass N groups for this template, got {}",
-                    root_passes.len(),
-                    pass_inputs.len()
-                ),
-                DiagnosticCode::ErrConfigParse,
-            ));
-        }
-        return execute_render_with_expanded(
-            &request,
-            &args.render,
-            observer,
-            resolve_result,
-            expanded,
-            if root_passes.len() <= 1 {
-                vec![single_pass_all_warning()]
-            } else {
-                Vec::new()
-            },
-            context,
-        );
+        request.policy.multi_pass = Some(sc_composer::MultiPassPolicy::All);
+        return execute_render(&request, &args.render, observer, context);
     }
 
     let mut request = build_request(
@@ -157,35 +128,16 @@ pub(crate) fn run_validate(
     observer: &mut dyn CompositionObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let request = if args.all {
-        let pass_inputs = context.pass_inputs()?;
-        let mut request = build_request(
-            &args.common,
-            (None, None),
-            BTreeMap::new(),
-            Some(pass_inputs),
-        )?;
-        context.apply_roots(&mut request);
-        let (_, _, root_passes) = preflight_template(&request)?;
-        if root_passes.len() <= 1 {
-            emit_single_pass_all_warning(observer);
-        }
-        (request, root_passes.len() <= 1)
+    let pass_inputs = if args.all {
+        Some(context.pass_inputs()?)
     } else {
-        (
-            build_request(&args.common, (None, None), BTreeMap::default(), None)?,
-            false,
-        )
+        None
     };
-    let (mut request, single_pass_fallback) = request;
-    if !args.all {
-        context.apply_roots(&mut request);
-    }
-    let mut report =
+    let mut request = build_request(&args.common, (None, None), BTreeMap::new(), pass_inputs)?;
+    context.apply_roots(&mut request);
+    request.policy.multi_pass = args.all.then_some(sc_composer::MultiPassPolicy::All);
+    let report =
         sc_composer::validate_with_observer(&request, observer).map_err(CommandError::compose)?;
-    if single_pass_fallback {
-        report.warnings.push(single_pass_all_warning());
-    }
     let lint_diagnostics = if args.lint {
         sc_composer::lint_request(&request).map_err(CommandError::compose)?
     } else {

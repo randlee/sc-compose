@@ -18,13 +18,11 @@ pub fn lint_request(request: &ComposeRequest) -> Result<Vec<Diagnostic>, Compose
     let resolved = crate::resolve_template_path(request)?;
     let expanded = crate::expand_includes(&resolved.resolved_path, &request.root, &request.policy)?;
 
-    let mode = expanded
+    let declared = expanded
         .root_passes(&[&resolved.resolved_path])
         .first()
-        .and_then(crate::Frontmatter::json_escape_mode)
-        .map_or(JsonEscapeMode::Auto, |frontmatter_mode| {
-            resolve_json_escape_mode(request.policy.json_escape_mode, Some(frontmatter_mode))
-        });
+        .and_then(crate::Frontmatter::json_escape_mode);
+    let mode = resolve_json_escape_mode(request.policy.json_escape_mode, declared);
     let json_context = is_json_template_path(&resolved.resolved_path);
 
     Ok(expanded

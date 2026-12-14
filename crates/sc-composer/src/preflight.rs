@@ -7,7 +7,7 @@ pub(crate) fn resolve_and_expand(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
     supplied: Option<(ResolveResult, ExpandedTemplate)>,
-) -> Result<(ResolveResult, ExpandedTemplate), ComposeError> {
+) -> Result<(ResolveResult, crate::include::ExpandedSource), ComposeError> {
     observer.on_resolve_attempt(&ResolveAttemptEvent {
         template: resolve_attempt_label(request),
     });
@@ -33,9 +33,12 @@ pub(crate) fn resolve_and_expand(
     });
 
     let expanded = if let Some(expanded) = preloaded {
-        expanded
+        crate::include::ExpandedSource {
+            template: expanded,
+            origins: crate::include::SourceOrigins::default(),
+        }
     } else {
-        crate::expand_includes(
+        crate::include::expand_with_origins(
             &resolve_result.resolved_path,
             &request.root,
             &request.policy,
@@ -51,7 +54,7 @@ pub(crate) fn resolve_and_expand(
         })?
     };
     observer.on_include_outcome(&IncludeOutcomeEvent {
-        resolved_files: expanded.resolved_files.clone(),
+        resolved_files: expanded.template.resolved_files.clone(),
         include_chain: Vec::new(),
         code: None,
     });

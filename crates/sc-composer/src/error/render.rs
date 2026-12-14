@@ -119,24 +119,43 @@ impl RenderError {
     /// cannot be located the error is returned unchanged.
     #[must_use]
     pub fn located_in(
-        mut self,
+        self,
         expanded: &ExpandedTemplate,
         template_path: &Path,
         root: &ConfiningRoot,
         policy: &ComposePolicy,
     ) -> Self {
+        self.located_by(expanded, root, |line, column| {
+            expanded.source_location_at(template_path, root, policy, line, column)
+        })
+    }
+
+    pub(crate) fn located_with_origins(
+        self,
+        expanded: &ExpandedTemplate,
+        origins: &crate::include::SourceOrigins,
+        root: &ConfiningRoot,
+    ) -> Self {
+        self.located_by(expanded, root, |line, column| {
+            origins.location(line, column)
+        })
+    }
+
+    fn located_by(
+        mut self,
+        expanded: &ExpandedTemplate,
+        root: &ConfiningRoot,
+        locate: impl FnOnce(usize, Option<usize>) -> Option<(SourceLocation, Option<usize>)>,
+    ) -> Self {
         let Some(located) = self.location.as_deref_mut() else {
             return self;
         };
         let engine = &mut located.engine;
-        // The column only carries over when the engine saw the line unchanged.
         let expanded_line = expanded.text.split_inclusive('\n').nth(engine.line - 1);
         let column = engine
             .column
             .filter(|_| expanded_line == Some(engine.line_text.as_str()));
-        let Some((location, column)) =
-            expanded.source_location_at(template_path, root, policy, engine.line, column)
-        else {
+        let Some((location, column)) = locate(engine.line, column) else {
             return self;
         };
         engine.column = column;

@@ -6,7 +6,7 @@ use crate::template_header::{TemplateHeader, serialize_header};
 use crate::types::{default_pass_number, normalize_pass_number};
 use crate::{
     ComposeError, ConfigError, DiagnosticCode, FrontmatterInitResult, RecoveryHint,
-    RecoveryHintKind, VariableName, is_json_template_path, parse_template_document,
+    RecoveryHintKind, VariableName, is_json_template_path,
 };
 
 /// Options for converting literal values into a template.
@@ -100,54 +100,25 @@ pub fn template_init(
         }))
         .into());
     }
-    let canonical = std::fs::canonicalize(path.as_ref()).map_err(|error| {
-        template_io_error(
-            error,
-            DiagnosticCode::ErrConfigParse,
-            "failed to canonicalize template-init target",
-            path.as_ref(),
-        )
-    })?;
-    let contents = std::fs::read_to_string(&canonical).map_err(|error| {
-        template_io_error(
-            error,
-            DiagnosticCode::ErrConfigParse,
-            "failed to read template",
-            &canonical,
-        )
-    })?;
-    let parsed = parse_template_document(&contents)?;
-    if parsed.frontmatter().is_some() && !force {
-        return Err(ConfigError::new(
-            DiagnosticCode::ErrConfigReadonly,
-            "frontmatter already exists; rerun with --force to rewrite it",
-        )
-        .into());
-    }
-
+    let edit = crate::template_edit::TemplateEdit::load(
+        path.as_ref(),
+        force,
+        crate::template_edit::EditKind::Literal,
+    )?;
+    let canonical = &edit.path;
+    let contents = &edit.contents;
     let replacements = plan_replacements(passes);
     let rewritten_body =
-        apply_replacements(&contents, &replacements, is_json_template_path(&canonical))?;
-    let frontmatter_text = build_stacked_frontmatter(passes, is_json_template_path(&canonical))?;
+        apply_replacements(contents, &replacements, is_json_template_path(canonical))?;
+    let frontmatter_text = build_stacked_frontmatter(passes, is_json_template_path(canonical))?;
     let template_text = format!(
         "{frontmatter_text}{}",
         rewritten_body.trim_start_matches(['\n', '\r'])
     );
-    let would_change = template_text != contents;
-
-    if !dry_run && would_change {
-        std::fs::write(&canonical, &template_text).map_err(|error| {
-            template_io_error(
-                error,
-                DiagnosticCode::ErrConfigReadonly,
-                "failed to write template",
-                &canonical,
-            )
-        })?;
-    }
+    let would_change = edit.write(&template_text, dry_run)?;
 
     Ok(FrontmatterInitResult {
-        target_path: canonical,
+        target_path: edit.path,
         frontmatter_text,
         template_text,
         discovered_variables: replacements
@@ -157,19 +128,6 @@ pub fn template_init(
         changed: !dry_run && would_change,
         would_change,
     })
-}
-
-fn template_io_error(
-    error: std::io::Error,
-    code: DiagnosticCode,
-    action: &str,
-    path: &Path,
-) -> ConfigError {
-    ConfigError::new(code, format!("{action}: {}", path.display()))
-        .with_source(error)
-        .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
-            path: path.to_path_buf(),
-        }))
 }
 
 fn plan_replacements(passes: &[TemplateInitPass]) -> Vec<PlannedReplacement> {

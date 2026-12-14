@@ -33,6 +33,45 @@ pub struct ExpandedTemplate {
     pub composition_fingerprint: Option<CompositionFingerprint>,
 }
 
+/// Internal expansion result preserving origins without changing public struct literals.
+#[derive(Debug)]
+pub(crate) struct ExpandedSource {
+    pub(crate) template: ExpandedTemplate,
+    pub(crate) origins: SourceOrigins,
+}
+#[derive(Debug, Default)]
+pub(crate) struct SourceOrigins(Option<Vec<expansion::LineOrigin>>);
+impl SourceOrigins {
+    pub(crate) fn is_retained(&self) -> bool {
+        self.0.is_some()
+    }
+    pub(crate) fn location(
+        &self,
+        line: usize,
+        column: Option<usize>,
+    ) -> Option<(SourceLocation, Option<usize>)> {
+        let origin = self.0.as_ref()?.get(line.checked_sub(1)?)?;
+        let (chain, line, column) = match (column, &origin.directive) {
+            (Some(column), Some((directive, directive_line))) if column <= origin.column_offset => {
+                (directive, *directive_line, None)
+            }
+            (column, _) => (
+                &origin.chain,
+                origin.line,
+                column.and_then(|column| column.checked_sub(origin.column_offset)),
+            ),
+        };
+        Some((
+            SourceLocation {
+                path: chain.last()?.clone(),
+                line,
+                include_chain: chain.to_vec(),
+            },
+            column,
+        ))
+    }
+}
+
 /// Source file, line and include chain that one line of expanded text came from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceLocation {
@@ -96,25 +135,7 @@ impl ExpandedTemplate {
         if expanded.text != self.text {
             return None;
         }
-        let origin = expanded.origins.get(index)?;
-        let (chain, line, column) = match (column, &origin.directive) {
-            (Some(column), Some((directive, directive_line))) if column <= origin.column_offset => {
-                (directive, *directive_line, None)
-            }
-            (column, _) => (
-                &origin.chain,
-                origin.line,
-                column.map(|column| column - origin.column_offset),
-            ),
-        };
-        Some((
-            SourceLocation {
-                path: chain.last()?.clone(),
-                line,
-                include_chain: chain.to_vec(),
-            },
-            column,
-        ))
+        SourceOrigins(Some(expanded.origins)).location(line, column)
     }
 
     /// Locate a line of a template without includes: its text is the body of
@@ -152,16 +173,27 @@ pub fn expand_includes(
     root: &ConfiningRoot,
     policy: &ComposePolicy,
 ) -> Result<ExpandedTemplate, ComposeError> {
+    expand_with_origins(template_path.as_ref(), root, policy).map(|source| source.template)
+}
+
+pub(crate) fn expand_with_origins(
+    template_path: &Path,
+    root: &ConfiningRoot,
+    policy: &ComposePolicy,
+) -> Result<ExpandedSource, ComposeError> {
     let (expanded, state) = expansion::expand(template_path, root, policy)?;
     let composition_fingerprint = state.composition_fingerprint()?;
 
-    Ok(ExpandedTemplate {
-        text: expanded.text,
-        resolved_files: state.resolved_files,
-        frontmatters: state.frontmatters,
-        include_chains: state.include_chains,
-        source_texts: state.source_texts,
-        composition_fingerprint: Some(composition_fingerprint),
+    Ok(ExpandedSource {
+        origins: SourceOrigins(Some(expanded.origins)),
+        template: ExpandedTemplate {
+            text: expanded.text,
+            resolved_files: state.resolved_files,
+            frontmatters: state.frontmatters,
+            include_chains: state.include_chains,
+            source_texts: state.source_texts,
+            composition_fingerprint: Some(composition_fingerprint),
+        },
     })
 }
 

@@ -57,14 +57,32 @@ pub fn validate_with_observer_and_delimiters_with_expansion(
     observer: &mut dyn CompositionObserver,
     variable_delimiters: Option<(&str, &str)>,
 ) -> Result<(ValidationReport, ExpandedTemplate), ComposeError> {
-    let (resolve_result, expanded) = crate::preflight::resolve_and_expand(request, observer, None)?;
+    validate_with_source(request, observer, variable_delimiters)
+        .map(|(report, source)| (report, source.template))
+}
 
+pub(crate) fn validate_with_source(
+    request: &ComposeRequest,
+    observer: &mut dyn CompositionObserver,
+    variable_delimiters: Option<(&str, &str)>,
+) -> Result<(ValidationReport, crate::include::ExpandedSource), ComposeError> {
+    let (resolve_result, source) = crate::preflight::resolve_and_expand(request, observer, None)?;
+
+    let expanded = &source.template;
     let (mut report, _) = crate::validation::validate_expanded_with_delimiters(
         request,
-        &expanded,
+        expanded,
         resolve_result,
         variable_delimiters,
     );
+    if let Some(warning) = crate::multi_pass::check(
+        request,
+        expanded,
+        &report.resolve_result.resolved_path,
+        false,
+    )? {
+        report.warnings.push(warning);
+    }
     let event = ValidationOutcomeEvent {
         warnings: std::mem::take(&mut report.warnings),
         errors: std::mem::take(&mut report.errors),
@@ -73,7 +91,7 @@ pub fn validate_with_observer_and_delimiters_with_expansion(
     report.warnings = event.warnings;
     report.errors = event.errors;
 
-    Ok((report, expanded))
+    Ok((report, source))
 }
 
 /// Validate expanded source with its rendering delimiters and return its context.

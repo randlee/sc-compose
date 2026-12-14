@@ -46,7 +46,9 @@ pub fn compose_with_observer(
 ///
 /// This entry point is for callers that perform a preflight expansion before
 /// rendering. It emits the normal resolve/include observer events and then
-/// reuses the supplied expansion without reading the template files again.
+/// reuses the supplied expansion. Render-error source locations retain the
+/// compatibility fallback in [`crate::ExpandedTemplate::source_location`];
+/// native request entry points instead retain their original include origins.
 ///
 /// # Errors
 ///
@@ -67,10 +69,19 @@ fn compose_expanded(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
     resolve_result: crate::ResolveResult,
-    expanded: crate::ExpandedTemplate,
+    source: crate::include::ExpandedSource,
 ) -> Result<ComposeResult, ComposeError> {
+    let crate::include::ExpandedSource {
+        template: expanded,
+        origins,
+    } = source;
+    let fallback =
+        crate::multi_pass::check(request, &expanded, &resolve_result.resolved_path, true)?;
     let (mut validation_report, mut validation_state) =
         crate::validation::validate_expanded(request, &expanded, resolve_result);
+    if let Some(warning) = fallback {
+        validation_report.warnings.insert(0, warning);
+    }
     let validation_outcome = ValidationOutcomeEvent {
         warnings: std::mem::take(&mut validation_report.warnings),
         errors: std::mem::take(&mut validation_report.errors),
@@ -83,6 +94,7 @@ fn compose_expanded(
         request,
         observer,
         &expanded,
+        &origins,
         &mut validation_state,
         &validation_report.resolve_result.resolved_path,
         preserve_crlf,
@@ -128,6 +140,7 @@ fn render_expanded(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
     expanded: &crate::ExpandedTemplate,
+    origins: &crate::include::SourceOrigins,
     validation_state: &mut crate::validation::ValidationState,
     resolved_path: &Path,
     preserve_crlf: bool,
@@ -135,7 +148,11 @@ fn render_expanded(
     let parsed = parsed_root_template(expanded, resolved_path);
     let template_name = resolved_template_name(resolved_path);
     let locate = |error: crate::RenderError| {
-        error.located_in(expanded, resolved_path, &request.root, &request.policy)
+        if origins.is_retained() {
+            error.located_with_origins(expanded, origins, &request.root)
+        } else {
+            error.located_in(expanded, resolved_path, &request.root, &request.policy)
+        }
     };
     let rendered = if parsed.passes().len() > 1 {
         let contexts = build_pass_contexts(

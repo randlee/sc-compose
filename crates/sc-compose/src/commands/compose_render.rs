@@ -1,7 +1,5 @@
 use anyhow::anyhow;
-use sc_composer::{
-    ComposeRequest, CompositionObserver, Diagnostic, ExpandedTemplate, ResolveResult,
-};
+use sc_composer::{ComposeRequest, CompositionObserver, Diagnostic};
 
 use super::compose_output::emit_render_output;
 use crate::cli::{RenderArgs, RenderBehaviorArgs};
@@ -26,25 +24,6 @@ pub(super) fn execute_render_with_extra_warnings(
 ) -> Result<i32, CommandError> {
     let result =
         sc_composer::compose_with_observer(request, observer).map_err(CommandError::compose)?;
-    finish_render(request, args, &result, extra_warnings, context)
-}
-
-pub(super) fn execute_render_with_expanded(
-    request: &ComposeRequest,
-    args: &RenderBehaviorArgs,
-    observer: &mut dyn CompositionObserver,
-    resolve_result: ResolveResult,
-    expanded: ExpandedTemplate,
-    extra_warnings: Vec<Diagnostic>,
-    context: &crate::config_context::CommandContext,
-) -> Result<i32, CommandError> {
-    let result = sc_composer::compose_with_observer_and_expanded(
-        request,
-        observer,
-        resolve_result,
-        expanded,
-    )
-    .map_err(CommandError::compose)?;
     finish_render(request, args, &result, extra_warnings, context)
 }
 

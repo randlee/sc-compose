@@ -370,6 +370,14 @@ impl Default for PassConfig {
     }
 }
 
+/// Opt-in contract for rendering every root frontmatter pass.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MultiPassPolicy {
+    /// Require one caller input group per stacked root header; warn on single-pass fallback.
+    All,
+}
+
 /// Policy bundle for the composition pipeline.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ComposePolicy {
@@ -393,6 +401,9 @@ pub struct ComposePolicy {
     pub resolver_policy: ResolverPolicy,
     /// Per-pass policy extensions for multi-pass templates.
     pub passes: Vec<PassConfig>,
+    /// Optional all-pass input contract. Absent preserves existing request behavior.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multi_pass: Option<MultiPassPolicy>,
     /// Optional CLI-level JSON mode override. A root frontmatter declaration
     /// takes precedence when this is `None`, followed by `Auto`.
     #[serde(default)]
@@ -409,6 +420,7 @@ impl Default for ComposePolicy {
             allowed_roots: Vec::new(),
             resolver_policy: ResolverPolicy::default(),
             passes: Vec::new(),
+            multi_pass: None,
             json_escape_mode: None,
         }
     }

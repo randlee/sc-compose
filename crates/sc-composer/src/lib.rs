@@ -26,6 +26,7 @@ pub mod frontmatter_init;
 pub mod include;
 /// Workspace bootstrap helper.
 pub mod init_workspace;
+mod multi_pass;
 /// Observer traits and event payloads.
 pub mod observer;
 mod path_containment;
@@ -40,6 +41,7 @@ pub mod resolver;
 /// Template filename extension helpers.
 pub mod template_ext;
 pub use template_ext::is_j2_template;
+mod template_edit;
 mod template_init;
 mod template_lint;
 /// Shared lexical scanning for Jinja variable expressions.
@@ -140,8 +142,8 @@ pub use template_init::{TemplateInitOptions, TemplateInitPass, template_init};
 pub use types::{
     ComposeMode, ComposePolicy, ComposeRequest, ComposeResult, ConfiningRoot,
     FrontmatterInitResult, IncludeDepth, InitResult, InputValue, InvalidInputValueError,
-    InvalidProfileNameError, InvalidVariableNameError, MetadataValue, PassConfig, ProfileKind,
-    ProfileName, ResolveResult, ResolverPolicy, RuntimeKind, UnknownVariablePolicy,
+    InvalidProfileNameError, InvalidVariableNameError, MetadataValue, MultiPassPolicy, PassConfig,
+    ProfileKind, ProfileName, ResolveResult, ResolverPolicy, RuntimeKind, UnknownVariablePolicy,
     ValidationReport, VariableName, VariableSource, VerifyResult, input_value_from_yaml,
     validate_input_value,
 };

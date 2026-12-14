@@ -2,11 +2,7 @@
 
 use std::path::Path;
 
-use crate::frontmatter::parse_template_document;
-use crate::resolver::canonicalize_with_roots;
-use crate::{
-    ComposeError, ConfigError, DiagnosticCode, FrontmatterInitResult, VariableName, discover_tokens,
-};
+use crate::{ComposeError, ConfigError, FrontmatterInitResult, VariableName, discover_tokens};
 
 /// Insert or rewrite normalized frontmatter for a single template.
 ///
@@ -19,43 +15,21 @@ pub fn frontmatter_init(
     force: bool,
     dry_run: bool,
 ) -> Result<FrontmatterInitResult, ComposeError> {
-    let path = path.as_ref();
-    let root = path.parent().unwrap_or_else(|| Path::new("."));
-    let canonical = canonicalize_with_roots(path, root, &[])?;
-    let contents = std::fs::read_to_string(&canonical).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            format!("failed to read template: {}", canonical.display()),
-        )
-        .with_source(error)
-    })?;
-    let parsed = parse_template_document(&contents)?;
-    if parsed.frontmatter().is_some() && !force {
-        return Err(ConfigError::new(
-            DiagnosticCode::ErrConfigReadonly,
-            "frontmatter already exists; rerun with --force to rewrite it",
-        )
-        .into());
-    }
-
-    let would_change = parsed.frontmatter().is_none() || force;
+    let edit = crate::template_edit::TemplateEdit::load(
+        path.as_ref(),
+        force,
+        crate::template_edit::EditKind::Frontmatter,
+    )?;
+    let parsed = &edit.parsed;
     let discovered = discover_tokens(parsed.body())
         .into_iter()
         .collect::<Vec<_>>();
     let frontmatter_text = build_frontmatter(&discovered, false)?;
     let template_text = format!("{frontmatter_text}{}", parsed.body());
-    if !dry_run {
-        std::fs::write(&canonical, &template_text).map_err(|error| {
-            ConfigError::new(
-                DiagnosticCode::ErrConfigReadonly,
-                format!("failed to write template: {}", canonical.display()),
-            )
-            .with_source(error)
-        })?;
-    }
+    let would_change = edit.write(&template_text, dry_run)?;
 
     Ok(FrontmatterInitResult {
-        target_path: canonical,
+        target_path: edit.path,
         frontmatter_text,
         template_text,
         discovered_variables: discovered,

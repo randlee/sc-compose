@@ -2,10 +2,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::anyhow;
-use sc_composer::{
-    ComposeRequest, CompositionObserver, Diagnostic, DiagnosticCode, DiagnosticSeverity,
-    ValidationOutcomeEvent,
-};
+use sc_composer::{ComposeRequest, Diagnostic};
 
 use crate::cli::RenderBehaviorArgs;
 use crate::{CommandError, print_diagnostic_messages, print_json};
@@ -180,21 +177,6 @@ fn add_render_check(
         })?;
     }
     Ok(())
-}
-
-pub(super) fn emit_single_pass_all_warning(observer: &mut dyn CompositionObserver) {
-    observer.on_validation_outcome(&ValidationOutcomeEvent {
-        warnings: vec![single_pass_all_warning()],
-        errors: Vec::new(),
-    });
-}
-
-pub(super) fn single_pass_all_warning() -> Diagnostic {
-    Diagnostic::new(
-        DiagnosticSeverity::Warning,
-        DiagnosticCode::WarnConfigSinglePassAllFallback,
-        "--all requested for a template without stacked headers; proceeding in single-pass mode",
-    )
 }
 
 pub(crate) fn format_diagnostic(diagnostic: &Diagnostic) -> String {

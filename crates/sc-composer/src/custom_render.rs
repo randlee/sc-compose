@@ -21,10 +21,17 @@ pub fn compose_with_delimiters(
     close: &str,
     observer: &mut dyn CompositionObserver,
 ) -> Result<ComposeResult, ComposeError> {
-    let (report, expanded) = crate::validate_with_observer_and_delimiters_with_expansion(
+    let (report, source) =
+        crate::validate::validate_with_source(request, observer, Some((open, close)))?;
+    let crate::include::ExpandedSource {
+        template: expanded,
+        origins,
+    } = source;
+    crate::multi_pass::check(
         request,
-        observer,
-        Some((open, close)),
+        &expanded,
+        &report.resolve_result.resolved_path,
+        true,
     )?;
     if !report.ok {
         return Err(ValidationError::from_diagnostics(report.errors).into());
@@ -33,6 +40,7 @@ pub fn compose_with_delimiters(
         request,
         observer,
         &expanded,
+        &origins,
         &report.resolve_result,
         open,
         close,
@@ -73,6 +81,7 @@ fn render_with_custom_delimiters(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
     expanded: &ExpandedTemplate,
+    origins: &crate::include::SourceOrigins,
     resolve_result: &ResolveResult,
     open: &str,
     close: &str,
@@ -105,14 +114,7 @@ fn render_with_custom_delimiters(
                 &template_body,
                 custom_render_context(request, expanded, &resolve_result.resolved_path),
             )
-            .map_err(|error| {
-                error.located_in(
-                    expanded,
-                    &resolve_result.resolved_path,
-                    &request.root,
-                    &request.policy,
-                )
-            })
+            .map_err(|error| error.located_with_origins(expanded, origins, &request.root))
             .inspect_err(|error| {
                 observer.on_render_outcome(&RenderOutcomeEvent {
                     rendered_bytes: None,
