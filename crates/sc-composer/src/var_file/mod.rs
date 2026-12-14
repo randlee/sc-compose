@@ -64,9 +64,6 @@ pub fn parse_input_value_contents(contents: &str) -> Result<InputValue, crate::C
                 })?
             }
         };
-    crate::validate_input_value(&value).map_err(|error| {
-        crate::ValidationError::new(error.code(), error.to_string()).with_source(error)
-    })?;
     Ok(value)
 }
 

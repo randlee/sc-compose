@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::{
     ComposeError, ComposePolicy, ComposeRequest, ConfigError, ConfiningRoot, Diagnostic,
     DiagnosticCode, DiagnosticSeverity, RenderCheckMeta, RenderCheckReport,
-    TemplateContractsOutcome, lint_repository_templates, resolve_template_path,
+    TemplateContractsOutcome, lint_repository_templates,
 };
 
 /// Static lint reports for the requested templates.
@@ -39,10 +39,9 @@ pub fn lint_templates(
     let mut findings = Vec::new();
     for template_path in templates {
         let request = ComposeRequest::file(template_path.clone(), root.clone(), policy.clone());
-        let path = resolve_template_path(&request)?.resolved_path;
         let lint = crate::template_lint::lint_request_report(&request)?;
         reports.push(RenderCheckReport::StaticOnly {
-            meta: RenderCheckMeta::for_request(&request, &path)?,
+            meta: RenderCheckMeta::for_request(&request, &lint.resolved_path)?,
             diagnostics: lint.diagnostics.clone(),
         });
         diagnostics.extend(lint.diagnostics);

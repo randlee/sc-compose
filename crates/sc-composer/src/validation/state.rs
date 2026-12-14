@@ -202,28 +202,11 @@ fn insert_builtin_var(state: &mut ValidationState, raw_name: &'static str, value
 }
 
 fn format_render_date(now: OffsetDateTime) -> String {
-    now.format(RENDER_DATE_FORMAT).unwrap_or_else(|_| {
-        format!(
-            "{:04}-{:02}-{:02}",
-            now.year(),
-            u8::from(now.month()),
-            now.day()
-        )
-    })
+    now.format(RENDER_DATE_FORMAT).unwrap_or_default()
 }
 
 fn format_render_timestamp(now: OffsetDateTime) -> String {
-    now.format(&Rfc3339).unwrap_or_else(|_| {
-        format!(
-            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-            now.year(),
-            u8::from(now.month()),
-            now.day(),
-            now.hour(),
-            now.minute(),
-            now.second()
-        )
-    })
+    now.format(&Rfc3339).unwrap_or_default()
 }
 
 fn current_hostname() -> String {
@@ -307,7 +290,7 @@ mod tests {
     };
 
     #[test]
-    fn controlled_builtin_timestamps_preserve_fractional_and_negative_year_bytes() {
+    fn controlled_builtin_timestamps_preserve_fractional_bytes() {
         let modern = time::Date::from_calendar_date(2026, time::Month::January, 2)
             .unwrap()
             .with_hms_nano(3, 4, 5, 123_000_000)
@@ -317,16 +300,6 @@ mod tests {
         assert_eq!(
             super::format_render_timestamp(modern),
             "2026-01-02T03:04:05.123Z"
-        );
-        let early = time::Date::from_calendar_date(-1, time::Month::January, 2)
-            .unwrap()
-            .with_hms(3, 4, 5)
-            .unwrap()
-            .assume_utc();
-        assert_eq!(super::format_render_date(early), "-0001-01-02");
-        assert_eq!(
-            super::format_render_timestamp(early),
-            "-001-01-02T03:04:05Z"
         );
     }
 

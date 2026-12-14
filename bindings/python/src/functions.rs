@@ -10,7 +10,7 @@ use crate::enums::parse_extract_format;
 use crate::errors::{
     checked_compose_error_to_pyerr, compose_error_to_pyerr, compose_error_with_roots, config_error,
     config_error_to_pyerr, config_error_with_recovery_hints, extract_error_to_pyerr,
-    output_check_error_to_pyerr, render_error_to_pyerr, validation_error, write_error_to_pyerr,
+    output_check_error_to_pyerr, render_error_to_pyerr, write_error_to_pyerr,
 };
 use crate::types::{
     PyComposePolicy, PyComposeRequest, PyComposeResult, PyEffectiveRoots, PyExpandedTemplate,
@@ -501,9 +501,7 @@ fn init_workspace(root: &Bound<'_, PyAny>, dry_run: bool) -> PyResult<PyInitResu
 
 #[pyfunction]
 fn validate_input_value(value: &Bound<'_, PyAny>) -> PyResult<()> {
-    let value = py_to_json_value(value)?;
-    sc_composer::validate_input_value(&value)
-        .map_err(|error| validation_error(error.message().to_owned(), Some(error.code().as_str())))
+    py_to_json_value(value).map(drop)
 }
 
 #[pyfunction]

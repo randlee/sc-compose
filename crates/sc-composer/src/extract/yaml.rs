@@ -17,7 +17,7 @@ use super::error::{DecodeFailure, YAML as ERRORS};
 mod limits;
 use super::{ExtractError, ExtractRequest, ExtractionDiagnosticKind, ExtractionReport, structural};
 
-pub(super) const MAX_YAML_NESTING_DEPTH: usize = 64;
+use super::pipeline::MAXIMUM_NESTING_DEPTH;
 
 /// YAML mapping-key or sequence-index path evidence.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -106,10 +106,10 @@ impl<'de> DeserializeSeed<'de> for YamlNodeSeed<'_> {
     where
         D: Deserializer<'de>,
     {
-        if self.depth > MAX_YAML_NESTING_DEPTH {
+        if self.depth > MAXIMUM_NESTING_DEPTH {
             self.failure.set(Some(DecodeFailure::Depth));
             return Err(D::Error::custom(format!(
-                "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
+                "YAML nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}"
             )));
         }
         deserializer.deserialize_any(NodeVisitor {
@@ -242,11 +242,6 @@ fn parse_input(source: &str, template: bool) -> Result<YamlNode, ExtractError> {
     limits::validate_parse_depth(source)?;
     if template {
         structural::Format::Yaml.reject_statements(source)?;
-        if contains_yaml_features(source) {
-            return Err(alias_error(
-                "YAML anchors, aliases, or tags are unsupported in known templates",
-            ));
-        }
     }
     parse_document(source, template)
 }

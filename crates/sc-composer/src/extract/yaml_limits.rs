@@ -2,7 +2,8 @@
 //! The block-indent heuristic has observable false positives and differs from
 //! flow/seed limits; unifying those outcomes belongs to Z3.3.
 
-use super::{ERRORS, ExtractError, MAX_YAML_NESTING_DEPTH};
+use super::super::pipeline::MAXIMUM_NESTING_DEPTH;
+use super::{ERRORS, ExtractError};
 
 pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
     let mut block_indents = Vec::new();
@@ -24,22 +25,18 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
                 block_indents.push(indent);
             }
         }
-        if block_indents.len().saturating_sub(1) > MAX_YAML_NESTING_DEPTH {
+        if block_indents.len().saturating_sub(1) > MAXIMUM_NESTING_DEPTH {
             return Err(ERRORS.input_limit.error(format!(
-                "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
+                "YAML nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}"
             )));
         }
 
         if flow
-            .excessive_depth(
-                trimmed,
-                MAX_YAML_NESTING_DEPTH,
-                crate::nesting::Syntax::Yaml,
-            )
+            .excessive_depth(trimmed, MAXIMUM_NESTING_DEPTH, crate::nesting::Syntax::Yaml)
             .is_some()
         {
             return Err(ERRORS.input_limit.error(format!(
-                "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
+                "YAML nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}"
             )));
         }
     }

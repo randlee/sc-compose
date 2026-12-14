@@ -69,13 +69,13 @@ pub fn next_jinja_variable_expression(
 }
 
 #[derive(Default)]
-struct QuoteState {
+pub(crate) struct QuoteState {
     quote: Option<char>,
     escaped: bool,
 }
 
 impl QuoteState {
-    fn consume(&mut self, character: char) -> bool {
+    pub(crate) fn consume(&mut self, character: char) -> bool {
         if let Some(quote) = self.quote {
             if self.escaped {
                 self.escaped = false;

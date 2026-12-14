@@ -12,8 +12,6 @@ use super::{ExtractError, ExtractRequest, ExtractionReport, structural};
 #[path = "json_limits.rs"]
 mod limits;
 
-pub(super) const MAX_JSON_NESTING_DEPTH: usize = 64;
-
 /// JSON object-key or array-index path evidence.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum JsonPathSegment {

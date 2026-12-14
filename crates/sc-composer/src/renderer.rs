@@ -376,24 +376,7 @@ impl Renderer {
     /// Create a renderer with the default environment options.
     #[must_use]
     pub fn new() -> Self {
-        Self::with_options(|_| {})
-    }
-
-    /// Create a renderer with additional environment configuration.
-    #[must_use]
-    pub(crate) fn with_options(configure: impl FnOnce(&mut Environment<'static>)) -> Self {
-        Self::try_with_json_escape_mode(JsonEscapeMode::Auto, |env| {
-            configure(env);
-            Ok(())
-        })
-        .expect("default renderer options must stay valid")
-    }
-
-    fn try_with_json_escape_mode(
-        json_escape_mode: JsonEscapeMode,
-        configure: impl FnOnce(&mut Environment<'static>) -> Result<(), RenderError>,
-    ) -> Result<Self, RenderError> {
-        Self::try_with_escape_mode(TemplateEscapeMode::Json(json_escape_mode), configure)
+        Self::with_json_escape_mode(JsonEscapeMode::Auto)
     }
 
     fn try_with_escape_mode(
@@ -413,7 +396,7 @@ impl Renderer {
     /// Panics only if the renderer's built-in configuration becomes invalid.
     #[must_use]
     pub fn with_json_escape_mode(json_escape_mode: JsonEscapeMode) -> Self {
-        Self::try_with_json_escape_mode(json_escape_mode, |_| Ok(()))
+        Self::try_with_escape_mode(TemplateEscapeMode::Json(json_escape_mode), |_| Ok(()))
             .expect("default renderer options must stay valid")
     }
 

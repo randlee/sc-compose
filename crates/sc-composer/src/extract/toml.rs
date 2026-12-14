@@ -3,7 +3,7 @@
 use super::error::TOML as ERRORS;
 use super::{ExtractError, ExtractRequest, ExtractionReport, structural};
 
-const MAX_TOML_NESTING_DEPTH: usize = 64;
+use super::pipeline::MAXIMUM_NESTING_DEPTH;
 
 /// TOML table-key or array-index path evidence.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -61,9 +61,9 @@ fn parse_input(source: &str, template: bool) -> Result<toml::Value, ExtractError
 }
 
 fn validate_value_limits(value: &toml::Value, depth: usize) -> Result<(), ExtractError> {
-    if depth > MAX_TOML_NESTING_DEPTH {
+    if depth > MAXIMUM_NESTING_DEPTH {
         return Err(ERRORS.input_limit.error(format!(
-            "TOML nesting depth exceeds the maximum of {MAX_TOML_NESTING_DEPTH}"
+            "TOML nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}"
         )));
     }
     match value {
@@ -119,11 +119,11 @@ fn parse_document(source: &str, template: bool) -> Result<toml::Value, ExtractEr
 
 fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
     if crate::nesting::Nesting::default()
-        .excessive_depth(source, MAX_TOML_NESTING_DEPTH, crate::nesting::Syntax::Toml)
+        .excessive_depth(source, MAXIMUM_NESTING_DEPTH, crate::nesting::Syntax::Toml)
         .is_some()
     {
         return Err(ERRORS.input_limit.error(format!(
-            "TOML nesting depth exceeds the maximum of {MAX_TOML_NESTING_DEPTH}"
+            "TOML nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}"
         )));
     }
     Ok(())

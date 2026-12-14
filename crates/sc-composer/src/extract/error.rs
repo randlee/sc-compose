@@ -229,16 +229,6 @@ impl ExtractError {
         }
     }
 
-    fn recovery_hints_for(&self) -> &[RecoveryHint] {
-        match self {
-            Self::InvalidRequest { recovery_hints, .. }
-            | Self::MalformedXml { recovery_hints, .. }
-            | Self::UnsupportedSyntax { recovery_hints, .. }
-            | Self::AmbiguousStructure { recovery_hints, .. }
-            | Self::FormatError { recovery_hints, .. } => recovery_hints,
-        }
-    }
-
     /// Return the stable diagnostic code associated with this error.
     #[must_use]
     pub const fn code(&self) -> DiagnosticCode {
@@ -266,7 +256,13 @@ impl ExtractError {
     /// Return structured recovery hints for this error.
     #[must_use]
     pub fn recovery_hints(&self) -> &[RecoveryHint] {
-        self.recovery_hints_for()
+        match self {
+            Self::InvalidRequest { recovery_hints, .. }
+            | Self::MalformedXml { recovery_hints, .. }
+            | Self::UnsupportedSyntax { recovery_hints, .. }
+            | Self::AmbiguousStructure { recovery_hints, .. }
+            | Self::FormatError { recovery_hints, .. } => recovery_hints,
+        }
     }
 }
 

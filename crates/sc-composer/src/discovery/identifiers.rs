@@ -158,27 +158,17 @@ fn is_loop_context_name(candidate: &str, expression: &str, scopes: &[LoopScope])
 }
 
 fn mask_quoted_literals(expression: &str) -> String {
-    let mut masked = String::with_capacity(expression.len());
-    let mut quote = None;
-    let mut escaped = false;
-    for character in expression.chars() {
-        if let Some(delimiter) = quote {
-            if escaped {
-                escaped = false;
-            } else if character == '\\' {
-                escaped = true;
-            } else if character == delimiter {
-                quote = None;
+    let mut quote = crate::template_scanner::QuoteState::default();
+    expression
+        .chars()
+        .map(|character| {
+            if quote.consume(character) {
+                ' '
+            } else {
+                character
             }
-            masked.push(' ');
-        } else if matches!(character, '\'' | '"') {
-            quote = Some(character);
-            masked.push(' ');
-        } else {
-            masked.push(character);
-        }
-    }
-    masked
+        })
+        .collect()
 }
 
 fn mask_filter_names(expression: &str) -> String {
@@ -246,4 +236,17 @@ fn mask_test_names(expression: &str) -> String {
         cursor = test_end.max(cursor + 2);
     }
     masked.into_iter().collect()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn quoted_literals_mask_escaped_quotes_and_keep_outer_identifiers() {
+        let expression = r#"outside + 'inner\'quoted' + "also\"quoted" + final"#;
+        let masked = super::mask_quoted_literals(expression);
+        assert_eq!(
+            masked,
+            format!("outside + {} + {} + final", " ".repeat(15), " ".repeat(14))
+        );
+    }
 }

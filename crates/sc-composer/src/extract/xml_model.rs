@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use super::{ERRORS, ExtractError};
 
-const MAX_XML_NESTING_DEPTH: usize = 64;
+use super::super::pipeline::MAXIMUM_NESTING_DEPTH;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct XmlElement {
@@ -246,9 +246,9 @@ fn attach_text(
 }
 
 fn validate_parse_depth(depth: usize) -> Result<(), ExtractError> {
-    if depth > MAX_XML_NESTING_DEPTH {
+    if depth > MAXIMUM_NESTING_DEPTH {
         return Err(ERRORS.input_limit.error(format!(
-            "XML nesting depth exceeds the maximum of {MAX_XML_NESTING_DEPTH}"
+            "XML nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}"
         )));
     }
     Ok(())

@@ -2,6 +2,8 @@
 
 use super::{ExtractError, ExtractRequest, ExtractionReport, confidence, input_limits, structural};
 
+pub(super) const MAXIMUM_NESTING_DEPTH: usize = 64;
+
 pub(super) const MAXIMUM_INPUT_BYTES: usize = 1_048_576;
 pub(super) const MAXIMUM_OCCURRENCES: usize = 10_000;
 

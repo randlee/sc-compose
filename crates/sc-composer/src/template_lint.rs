@@ -20,6 +20,7 @@ pub fn lint_request(request: &ComposeRequest) -> Result<Vec<Diagnostic>, Compose
 
 /// Request analysis retains the findings projected from its effective mode.
 pub(crate) struct RequestLintReport {
+    pub resolved_path: PathBuf,
     pub diagnostics: Vec<Diagnostic>,
     pub findings: Vec<Value>,
 }
@@ -29,20 +30,39 @@ pub(crate) fn lint_request_report(
 ) -> Result<RequestLintReport, ComposeError> {
     let resolved = crate::resolve_template_path(request)?;
     let expanded = crate::expand_includes(&resolved.resolved_path, &request.root, &request.policy)?;
-    let declared = expanded
-        .root_passes(&[&resolved.resolved_path])
-        .first()
-        .and_then(crate::Frontmatter::json_escape_mode);
-    let mode = resolve_json_escape_mode(request.policy.json_escape_mode, declared);
+    let mode = effective_mode(
+        &expanded,
+        &[&resolved.resolved_path],
+        request.policy.json_escape_mode,
+    );
     let json_context = is_json_template_path(&resolved.resolved_path);
-    Ok(analyze_expanded(&expanded, mode, json_context))
+    let (diagnostics, findings) = analyze_expanded(&expanded, mode, json_context);
+    Ok(RequestLintReport {
+        resolved_path: resolved.resolved_path,
+        diagnostics,
+        findings,
+    })
+}
+
+fn effective_mode(
+    expanded: &crate::ExpandedTemplate,
+    roots: &[&Path],
+    requested: Option<JsonEscapeMode>,
+) -> JsonEscapeMode {
+    resolve_json_escape_mode(
+        requested,
+        expanded
+            .root_passes(roots)
+            .first()
+            .and_then(crate::Frontmatter::json_escape_mode),
+    )
 }
 
 fn analyze_expanded(
     expanded: &crate::ExpandedTemplate,
     mode: JsonEscapeMode,
     json_context: bool,
-) -> RequestLintReport {
+) -> (Vec<Diagnostic>, Vec<Value>) {
     let mut diagnostics = Vec::new();
     let mut findings = Vec::new();
     for (path, source) in &expanded.source_texts {
@@ -56,10 +76,7 @@ fn analyze_expanded(
             diagnostics.push(diagnostic);
         }
     }
-    RequestLintReport {
-        diagnostics,
-        findings,
-    }
+    (diagnostics, findings)
 }
 
 fn lint_finding(path: &Path, mode: JsonEscapeMode, diagnostic: &Diagnostic) -> Value {
@@ -266,15 +283,12 @@ fn lint_repository_template(
 ) -> Result<RepositoryTemplateLint, ComposeError> {
     let expanded = expand_includes(template, confining_root, policy)?;
     let mode = template_json_escape_mode(template, &expanded);
-    let report = analyze_expanded(&expanded, mode, true);
-    let error_count = report
-        .diagnostics
+    let (diagnostics, mut findings) = analyze_expanded(&expanded, mode, true);
+    let error_count = diagnostics
         .iter()
         .filter(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error)
         .count();
-    let mut findings = report.findings;
-    let mut diagnostics = report
-        .diagnostics
+    let mut diagnostics = diagnostics
         .into_iter()
         .map(|diagnostic| json!(diagnostic))
         .collect::<Vec<_>>();
@@ -304,13 +318,7 @@ fn template_json_escape_mode(
     let canonical_template = template
         .canonicalize()
         .unwrap_or_else(|_| template.to_path_buf());
-    expanded
-        .root_passes(&[template, &canonical_template])
-        .first()
-        .and_then(crate::Frontmatter::json_escape_mode)
-        .map_or(JsonEscapeMode::Auto, |declared| {
-            resolve_json_escape_mode(None, Some(declared))
-        })
+    effective_mode(expanded, &[template, &canonical_template], None)
 }
 
 /// Traverse the repository for JSON templates.
@@ -403,6 +411,24 @@ mod tests {
         );
         assert_eq!(diagnostics[0].line, Some(2));
         assert_eq!(diagnostics[0].column, Some(19));
+    }
+
+    #[test]
+    fn named_lint_retains_the_resolved_template_path() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("source.md.j2");
+        std::fs::write(&path, "plain template").unwrap();
+        let report = crate::lint_templates(
+            &[std::path::PathBuf::from("source.md.j2")],
+            &crate::ConfiningRoot::new(root.path()).unwrap(),
+            &crate::ComposePolicy::default(),
+        )
+        .unwrap();
+        let serialized = serde_json::to_value(&report).unwrap();
+        assert_eq!(
+            serialized["templates"][0]["template"],
+            serde_json::json!(path.canonicalize().unwrap())
+        );
     }
 
     #[test]
