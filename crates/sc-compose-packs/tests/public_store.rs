@@ -148,7 +148,7 @@ fn suggest_reuses_example_matcher_and_propagates_listing_error() {
 
 #[cfg(unix)]
 #[test]
-fn template_import_rejects_top_level_and_nested_file_symlinks() {
+fn template_import_rejects_nested_and_accepts_top_level_file_symlinks() {
     use std::os::unix::fs::symlink;
     let temp = tempfile::tempdir().unwrap();
     let outside = temp.path().join("outside.j2");
@@ -163,10 +163,12 @@ fn template_import_rejects_top_level_and_nested_file_symlinks() {
         Err(AddError::Other(_))
     ));
     assert!(!store_root.join("nested").exists());
-    assert!(matches!(
-        store.add(&source.join("linked.j2"), Some("direct")),
-        Err(AddError::Other(_))
-    ));
-    assert!(!store_root.join("direct").exists());
+    let imported = store
+        .add(&source.join("linked.j2"), Some("direct"))
+        .unwrap();
+    assert_eq!(
+        std::fs::read_to_string(imported.destination.join("outside.j2")).unwrap(),
+        "outside secret"
+    );
     assert_eq!(std::fs::read_to_string(&outside).unwrap(), "outside secret");
 }

@@ -7,6 +7,22 @@ use std::fs;
 use std::os::unix::ffi::OsStringExt;
 use std::os::unix::fs::symlink;
 
+#[cfg(unix)]
+#[test]
+fn source_file_symlink_imports_target_content() {
+    let sandbox = tempfile::tempdir().unwrap();
+    let target = sandbox.path().join("target.md.j2");
+    let link = sandbox.path().join("link.md.j2");
+    fs::write(&target, "template content").unwrap();
+    symlink(&target, &link).unwrap();
+    let store = TemplateStore::templates(sandbox.path().join("store"));
+    let result = store.add(&link, Some("pack")).unwrap();
+    assert_eq!(
+        fs::read_to_string(result.destination.join("target.md.j2")).unwrap(),
+        "template content"
+    );
+}
+
 use sc_compose_packs::TemplateStore;
 
 #[test]

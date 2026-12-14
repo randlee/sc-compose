@@ -21,11 +21,10 @@ impl TemplateEdit {
         if not_found_code == DiagnosticCode::ErrConfigParse {
             std::fs::canonicalize(path).map_err(|error| io_error(error, not_found_code, path))?;
         }
-        let root = path
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(Path::new("."));
-        let path = crate::resolver::canonicalize_with_roots(path, root, &[])?;
+        let absolute =
+            std::path::absolute(path).map_err(|error| io_error(error, not_found_code, path))?;
+        let root = absolute.parent().unwrap_or(&absolute);
+        let path = crate::resolver::canonicalize_with_roots(&absolute, root, &[])?;
         let contents = std::fs::read_to_string(&path)
             .map_err(|error| io_error(error, DiagnosticCode::ErrConfigParse, &path))?;
         let parsed = parse_template_document(&contents)?;

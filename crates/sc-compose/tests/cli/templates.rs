@@ -10,6 +10,43 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[test]
+fn frontmatter_init_relative_path_edits_that_file() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("sub/file.md");
+    let decoy = root.path().join("sub/sub/file.md");
+    write_file(&file, "original\n");
+    write_file(&decoy, "decoy\n");
+    let output = sc_compose()
+        .arg("frontmatter-init")
+        .args(["--file", "sub/file.md"])
+        .current_dir(root.path())
+        .bounded_output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(fs::read_to_string(file).unwrap().starts_with("---\n"));
+    assert_eq!(fs::read_to_string(decoy).unwrap(), "decoy\n");
+}
+
+#[test]
+fn template_init_relative_path_edits_that_file() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("sub/file.md");
+    let decoy = root.path().join("sub/sub/file.md");
+    write_file(&file, "deploy test\n");
+    write_file(&decoy, "decoy\n");
+    let output = sc_compose()
+        .arg("template-init")
+        .arg("sub/file.md")
+        .args(["--pass", "1", "--var", "task=test"])
+        .current_dir(root.path())
+        .bounded_output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(fs::read_to_string(file).unwrap().starts_with("---\n"));
+    assert_eq!(fs::read_to_string(decoy).unwrap(), "decoy\n");
+}
+
 fn sprint_report_html_sample_vars() -> PathBuf {
     repo_root()
         .join("examples")

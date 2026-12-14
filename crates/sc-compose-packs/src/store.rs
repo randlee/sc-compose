@@ -213,9 +213,10 @@ impl TemplateStore {
             })?
             .file_type()
             .is_symlink()
+            && source.is_dir()
         {
             return Err(AddError::Other(pack_error!(
-                "symlink is not supported: {}",
+                "directory symlink is not supported: {}",
                 source.display()
             )));
         }

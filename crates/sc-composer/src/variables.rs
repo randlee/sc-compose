@@ -25,9 +25,11 @@ pub fn parse_variable_entry(entry: &str) -> Result<(String, String), ConfigError
 /// Returns `ERR_CONFIG_PARSE` when an environment name or value is not Unicode.
 pub fn environment_entries(
     entries: impl IntoIterator<Item = (OsString, OsString)>,
+    prefix: &str,
 ) -> Result<Vec<(String, String)>, ConfigError> {
     entries
         .into_iter()
+        .filter(|(name, _)| name.as_encoded_bytes().starts_with(prefix.as_bytes()))
         .map(|(name, value)| {
             let name = decode_environment_value(name, "environment variable name")?;
             let value = decode_environment_value(value, &format!("environment variable `{name}`"))?;
@@ -66,7 +68,7 @@ pub fn collect_variables(
 ) -> Result<BTreeMap<VariableName, InputValue>, ConfigError> {
     let mut values = BTreeMap::new();
     if let Some(prefix) = env_prefix {
-        for (key, value) in environment_entries(environment)? {
+        for (key, value) in environment_entries(environment, prefix)? {
             if let Some(suffix) = key.strip_prefix(prefix) {
                 let name = if BUILTIN_VARIABLE_NAMES.contains(&suffix) {
                     suffix.to_owned()
@@ -110,6 +112,41 @@ mod tests {
     use crate::DiagnosticCode;
     use std::collections::BTreeMap;
 
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn environment_entries_skip_non_matching_non_unicode_entries() {
+        use std::ffi::OsString;
+        #[cfg(unix)]
+        let invalid = {
+            use std::os::unix::ffi::OsStringExt;
+            OsString::from_vec(vec![0xff])
+        };
+        #[cfg(windows)]
+        let invalid = {
+            use std::os::windows::ffi::OsStringExt;
+            OsString::from_wide(&[0xd800])
+        };
+        let entries = [
+            (OsString::from("OTHER"), invalid),
+            (OsString::from("SC_OK"), OsString::from("1")),
+        ];
+        assert_eq!(
+            super::environment_entries(entries.clone(), "SC_").unwrap(),
+            [(String::from("SC_OK"), String::from("1"))]
+        );
+        let values = collect_variables(
+            std::iter::empty::<BTreeMap<crate::VariableName, crate::InputValue>>(),
+            &[],
+            Some("SC_"),
+            entries,
+        )
+        .unwrap();
+        assert_eq!(
+            values[&crate::VariableName::new("ok").unwrap()],
+            crate::InputValue::String("1".into())
+        );
+    }
+
     #[test]
     fn parse_variable_entry_splits_only_at_the_first_separator() {
         assert_eq!(
@@ -133,7 +170,7 @@ mod tests {
 
         let entries = [(OsString::from("SC_VALUE"), OsString::from_vec(vec![0xff]))];
 
-        let error = environment_entries(entries).unwrap_err();
+        let error = environment_entries(entries, "SC_").unwrap_err();
 
         assert_eq!(error.code(), DiagnosticCode::ErrConfigParse);
         assert!(error.message().contains("SC_VALUE"));
