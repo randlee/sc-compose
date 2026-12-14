@@ -119,7 +119,7 @@ pub fn read_optional_text_file(path: &Path) -> Result<String, ComposeError> {
 fn scan_templates(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
     crate::template_walk::discover(
         root,
-        crate::is_j2_template,
+        &crate::is_j2_template,
         crate::template_walk::Scope::Init,
     )
     .map_err(|error| {

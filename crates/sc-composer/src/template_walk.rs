@@ -32,87 +32,80 @@ pub(crate) struct ScanError {
 
 pub(crate) fn discover(
     root: &Path,
-    predicate: impl Fn(&Path) -> bool,
+    predicate: &dyn Fn(&Path) -> bool,
     scope: Scope,
 ) -> Result<Vec<PathBuf>, ScanError> {
-    discover_with_reader(root, predicate, scope, &mut |directory| {
+    discover_with(root, predicate, scope, |directory| {
         std::fs::read_dir(directory)
     })
 }
 
-fn discover_with_reader(
+fn discover_with(
     root: &Path,
-    predicate: impl Fn(&Path) -> bool,
+    predicate: &dyn Fn(&Path) -> bool,
     scope: Scope,
-    reader: &mut impl FnMut(&Path) -> std::io::Result<std::fs::ReadDir>,
+    read: fn(&Path) -> std::io::Result<std::fs::ReadDir>,
 ) -> Result<Vec<PathBuf>, ScanError> {
-    let mut walker = Walker {
+    let mut files = Vec::new();
+    visit(
+        root,
         root,
         predicate,
         scope,
-        reader,
-        visited: BTreeSet::new(),
-        files: Vec::new(),
-    };
-    walker.visit(root)?;
-    walker.files.sort();
-    Ok(walker.files)
+        read,
+        &mut BTreeSet::new(),
+        &mut files,
+    )?;
+    files.sort();
+    Ok(files)
 }
 
-struct Walker<'a, P, R> {
-    root: &'a Path,
-    predicate: P,
+fn visit(
+    root: &Path,
+    directory: &Path,
+    predicate: &dyn Fn(&Path) -> bool,
     scope: Scope,
-    reader: &'a mut R,
-    visited: BTreeSet<PathBuf>,
-    files: Vec<PathBuf>,
-}
-
-impl<P, R> Walker<'_, P, R>
-where
-    P: Fn(&Path) -> bool,
-    R: FnMut(&Path) -> std::io::Result<std::fs::ReadDir>,
-{
-    fn visit(&mut self, directory: &Path) -> Result<(), ScanError> {
-        let failure = |source| ScanError {
-            path: directory.to_path_buf(),
-            source,
-        };
-        let canonical = std::fs::canonicalize(directory).map_err(failure)?;
-        if !self.visited.insert(canonical) {
-            return Ok(());
-        }
-        let mut entries = (self.reader)(directory)
-            .map_err(failure)?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(failure)?;
-        entries.sort_by_key(std::fs::DirEntry::file_name);
-        for entry in entries {
-            let path = entry.path();
-            let kind = entry.file_type().map_err(failure)?;
-            if kind.is_dir() || kind.is_symlink() && path.is_dir() {
-                if !self.scope.excludes(self.root, &path) {
-                    self.visit(&path)?;
-                }
-            } else if (kind.is_file() || kind.is_symlink()) && (self.predicate)(&path) {
-                self.files.push(path);
-            }
-        }
-        Ok(())
+    read: fn(&Path) -> std::io::Result<std::fs::ReadDir>,
+    visited: &mut BTreeSet<PathBuf>,
+    files: &mut Vec<PathBuf>,
+) -> Result<(), ScanError> {
+    let failure = |source| ScanError {
+        path: directory.to_path_buf(),
+        source,
+    };
+    if !visited.insert(std::fs::canonicalize(directory).map_err(failure)?) {
+        return Ok(());
     }
+    let mut entries = read(directory)
+        .map_err(failure)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(failure)?;
+    entries.sort_by_key(std::fs::DirEntry::file_name);
+    for entry in entries {
+        let path = entry.path();
+        let kind = entry.file_type().map_err(failure)?;
+        if kind.is_dir() || kind.is_symlink() && path.is_dir() {
+            if !scope.excludes(root, &path) {
+                visit(root, &path, predicate, scope, read, visited, files)?;
+            }
+        } else if (kind.is_file() || kind.is_symlink()) && predicate(&path) {
+            files.push(path);
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Scope, discover_with_reader};
+    use super::{Scope, discover_with};
 
     #[test]
     fn scan_failure_names_the_failing_nested_directory() {
         let root = tempfile::tempdir().unwrap();
         let nested = root.path().join("nested");
         std::fs::create_dir(&nested).unwrap();
-        let error = discover_with_reader(root.path(), |_| true, Scope::Init, &mut |directory| {
-            if directory == nested {
+        let error = discover_with(root.path(), &|_| true, Scope::Init, |directory| {
+            if directory.ends_with("nested") {
                 Err(std::io::Error::new(
                     std::io::ErrorKind::PermissionDenied,
                     "controlled read failure",
@@ -130,5 +123,18 @@ mod tests {
             error.to_string().contains("controlled read failure"),
             "{error}"
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn lexically_first_alias_supplies_the_reported_file_path() {
+        let root = tempfile::tempdir().unwrap();
+        let real = root.path().join("z-real");
+        std::fs::create_dir(&real).unwrap();
+        std::fs::write(real.join("main.j2"), "hello").unwrap();
+        let alias = root.path().join("a-alias");
+        std::os::unix::fs::symlink(&real, &alias).unwrap();
+        let files = super::discover(root.path(), &crate::is_j2_template, Scope::Init).unwrap();
+        assert_eq!(files, [alias.join("main.j2")]);
     }
 }

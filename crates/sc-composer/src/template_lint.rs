@@ -319,7 +319,7 @@ fn discover_repository_json_templates(
 ) -> Result<Vec<PathBuf>, crate::template_walk::ScanError> {
     crate::template_walk::discover(
         root,
-        |path| path.is_file() && is_json_template_path(path),
+        &|path| path.is_file() && is_json_template_path(path),
         crate::template_walk::Scope::Lint,
     )
 }
