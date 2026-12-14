@@ -1,0 +1,57 @@
+use sc_composer::{
+    ComposeError, DiagnosticCode, RecoveryHintKind, TemplateInitPass, VariableName, template_init,
+};
+
+#[test]
+fn library_template_init_dry_run_and_write_preserve_single_pass_bytes() {
+    let path = std::env::temp_dir().join(format!("sc-template-init-{}.md", std::process::id()));
+    let original = "hello café world\n";
+    std::fs::write(&path, original).unwrap();
+    let passes = [TemplateInitPass {
+        pass_number: 0,
+        variables: vec![(VariableName::new("name").unwrap(), "café".to_owned())],
+    }];
+    let expected = "---\nrequired_variables:\n  - name\ndefaults: {}\nmetadata: {}\n---\nhello {{ name }} world\n";
+    let preview = template_init(&path, &passes, false, true).unwrap();
+    assert_eq!(preview.template_text, expected);
+    assert!(!preview.changed);
+    assert!(preview.would_change);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+    let written = template_init(&path, &passes, false, false).unwrap();
+    assert!(written.changed);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
+    let error = template_init(&path, &passes, false, false).unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigReadonly));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn library_template_init_validates_passes_before_io_and_keeps_path_recovery() {
+    let root = std::env::temp_dir().join(format!("sc-template-init-errors-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.join("missing.md");
+    let error = template_init(&path, &[], false, true).unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    let ComposeError::Config(error) = error else {
+        panic!("expected config error")
+    };
+    assert!(matches!(
+        &error.recovery_hints()[0].kind,
+        RecoveryHintKind::ReviewConfiguration { .. }
+    ));
+    let error = template_init(&path, &[TemplateInitPass::default()], false, true).unwrap_err();
+    let ComposeError::Config(error) = error else {
+        panic!("expected config error")
+    };
+    assert_eq!(error.code(), DiagnosticCode::ErrConfigParse);
+    assert!(
+        matches!(&error.recovery_hints()[0].kind, RecoveryHintKind::InspectPath { path: target } if target == &path)
+    );
+    assert!(
+        std::error::Error::source(&error)
+            .unwrap()
+            .is::<std::io::Error>()
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}

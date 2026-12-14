@@ -37,6 +37,7 @@ pub mod renderer;
 pub mod resolver;
 /// Template filename extension helpers.
 pub mod template_ext;
+mod template_init;
 /// Shared lexical scanning for Jinja variable expressions.
 pub mod template_scanner;
 /// Foundational request, result, and value-model types.
@@ -127,6 +128,8 @@ pub use sc_sha::{
 pub use template_ext::{
     is_json_template_path, strip_all_template_suffixes, template_content_extension,
 };
+#[doc(inline)]
+pub use template_init::{TemplateInitPass, template_init};
 #[doc(inline)]
 pub use types::{
     ComposeMode, ComposePolicy, ComposeRequest, ComposeResult, ConfiningRoot,
