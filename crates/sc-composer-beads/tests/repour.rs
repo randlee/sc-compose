@@ -1656,3 +1656,32 @@ fn spawn_failure_after_write_preserves_progress_and_typed_cause() {
     assert_eq!(details.cause_code, "BEADS_BD_UNAVAILABLE");
     assert!(details.failed_operation.contains("update"));
 }
+
+#[test]
+fn graph_revision_rejects_non_pour_operation_with_request_code() {
+    let mut workspace = Workspace::new();
+    let bd = FakeBd::new();
+    let options = GraphRevisionOptions::new(
+        ExistingGraphTarget::PourRoot(BeadId::new("project-1").unwrap()),
+        UncommittedPolicy::Refuse,
+    );
+    for operation in [
+        BeadOperation::Render,
+        BeadOperation::Validate,
+        BeadOperation::PreviewAttach,
+        BeadOperation::Attach,
+    ] {
+        workspace.request.operation = operation;
+        let error =
+            execute_graph_revision_with_runner(&workspace.request, &options, &bd).unwrap_err();
+        assert_eq!(error.code(), "BEADS_REQUEST_DESERIALIZATION_FAILED");
+        let envelope = serde_json::to_value(&error).unwrap();
+        assert_eq!(envelope["code"], "BEADS_REQUEST_DESERIALIZATION_FAILED");
+        assert!(matches!(
+            error,
+            BeadComposeError::RequestDeserializationFailed { .. }
+        ));
+        assert!(bd.calls.lock().unwrap().is_empty());
+        assert!(!workspace.request.rendered_formula.exists());
+    }
+}

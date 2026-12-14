@@ -157,7 +157,7 @@ pub fn execute_graph_revision_with_options_and_runner(
         request.operation,
         BeadOperation::Repour | BeadOperation::PreviewRepour
     ) {
-        return Err(BeadComposeError::DirectRequestInvalid {
+        return Err(BeadComposeError::RequestDeserializationFailed {
             message: "graph revision requires pour, preview_pour, repour, or preview_repour".into(),
         });
     }
