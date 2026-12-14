@@ -4,6 +4,7 @@ import builtins
 import inspect
 import json
 import os
+import pickle
 import re
 import shutil
 import stat
@@ -327,6 +328,12 @@ def test_bead_exception_constructor_preserves_native_contract() -> None:
     assert copied.details == {"a": "1"}
     with pytest.raises(TypeError):
         type("Derived", (beads.BeadComposeError,), {})
+    restored = pickle.loads(pickle.dumps(error))
+    assert type(restored) is beads.BeadComposeError
+    assert type(restored).__module__ == "sc_composer_beads"
+    assert (restored.code, restored.message, restored.stage, restored.details) == (
+        error.code, error.message, error.stage, error.details
+    )
 
 
 @pytest.mark.parametrize(
@@ -460,6 +467,32 @@ def test_unknown_operation_preserves_the_request_error(tmp_path: Path, name: str
 
     assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
     assert raised.value.stage == "request"
+    if name == "unknown":
+        assert "preview_repour" in raised.value.message
+
+
+def test_cyclic_compose_variables_raise_typed_request_error_in_child() -> None:
+    code = """\
+import sc_composer_beads as b
+x = []
+x.append(x)
+try:
+    b.BeadComposeRequest('.', '.', '.', {'cycle': x})
+except b.BeadComposeError as error:
+    assert error.code == 'BEADS_REQUEST_DESERIALIZATION_FAILED'
+    print('typed-cycle-rejected')
+else:
+    raise AssertionError('cycle was accepted')
+"""
+    completed = subprocess.run(
+        [sys.executable, "-c", code], cwd=REPOSITORY_ROOT,
+        capture_output=True, text=True, check=False,
+    )
+    assert completed.returncode == 0, (
+        f"cycle child exited {completed.returncode}; "
+        f"stdout={completed.stdout!r}; stderr={completed.stderr!r}"
+    )
+    assert completed.stdout.strip() == "typed-cycle-rejected"
 
 
 @pytest.mark.parametrize("failure", ["import", "loads"])
@@ -616,7 +649,11 @@ def test_pour_formula_matches_direct_cli_contract(
     )
     variables = {"plan": "phase-z"}
 
-    wheel_receipt = beads.pour_formula(formula, variables=variables, dry_run=dry_run).to_json()
+    wheel_object = beads.pour_formula(
+        formula, variables=variables, dry_run=dry_run,
+        render_by="sc-compose", strict=False, allow_uncommitted=False,
+    )
+    wheel_receipt = wheel_object.to_json()
     arguments = [
         str(sc_compose_cli), "bead", "pour", "demo",
         "--var", "plan=phase-z", "--json",
@@ -633,6 +670,9 @@ def test_pour_formula_matches_direct_cli_contract(
         timeout=120,
     )
     cli_receipt = json.loads(completed.stdout)["payload"]
+    assert wheel_object.error is None
+    assert wheel_receipt.get("ephemeral_paths", []) == wheel_object.ephemeral_paths
+    assert wheel_receipt.get("ephemeral_paths", []) == cli_receipt.get("ephemeral_paths", [])
 
     def comparable(receipt: dict[str, object]) -> dict[str, object]:
         stages = receipt["stages"]
@@ -750,6 +790,10 @@ def test_execute_preserves_the_request_operation(tmp_path: Path) -> None:
 
     assert receipt.operation == "preview_pour"
     assert receipt.stages[-1].stage == "preview_pour"
+    assert receipt.error is None
+    assert receipt.ephemeral_paths == []
+    assert "error" not in receipt.to_json()
+    assert "ephemeral_paths" not in receipt.to_json()
 
 
 def test_compose_variables_reject_unsupported_python_values(tmp_path: Path) -> None:
@@ -1215,11 +1259,36 @@ def test_revision_execution_reports_exact_graph_changes(tmp_path: Path) -> None:
     assert {"change": "mark_removed_node", "bead": "proj-3", "status": "closed", "remove_command": "bd delete -- 'proj-3'"} in changes
 
 
+def test_revision_refusal_is_exposed_on_receipt_and_json(tmp_path: Path) -> None:
+    executable, config, _trace = _write_revision_bd(tmp_path, scenario="graph")
+    settings = json.loads(config.read_text(encoding="utf-8"))
+    settings["bad_step"] = True
+    config.write_text(json.dumps(settings), encoding="utf-8")
+    template = tmp_path / "sample.formula.toml.j2"
+    template.write_text('formula = "sample"\n', encoding="utf-8")
+    request = beads.BeadComposeRequest(
+        tmp_path, template, tmp_path / "sample.formula.toml", {},
+        operation="repour", formula_name="sample", bd_executable=executable,
+        parent="proj-1",
+        pour_authorization=beads.PourAuthorization.CREATE_PERSISTENT_BEADS,
+    )
+
+    receipt = beads.preview_repour(request, allow_uncommitted=True)
+
+    assert receipt.outcome.kind == "refused"
+    assert receipt.error["code"] == "BEADS_GRAPH_ID_INVALID"
+    assert receipt.error["details"]["rule"]
+    assert receipt.to_json()["error"] == receipt.error
+
+
 def test_pour_and_repour_expose_the_documented_revision_controls() -> None:
     pour_parameters = inspect.signature(beads.pour).parameters
     repour_parameters = inspect.signature(beads.repour).parameters
     assert "root" in pour_parameters and "dry_run" in pour_parameters
     assert "allow_uncommitted" not in pour_parameters
+    direct_parameters = inspect.signature(beads.pour_formula).parameters
+    assert {"render_by", "strict", "allow_uncommitted"} <= direct_parameters.keys()
+    assert direct_parameters["render_by"].default is None
     assert "root" in repour_parameters and "dry_run" in repour_parameters
     assert "allow_uncommitted" in repour_parameters
 

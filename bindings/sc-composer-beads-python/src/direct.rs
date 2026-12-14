@@ -8,13 +8,20 @@ use super::{
     rust_error_to_pyerr,
 };
 
-#[pyfunction(signature = (formula, *, variables=None, root=None, dry_run=false))]
+#[pyfunction(signature = (formula, *, variables=None, root=None, dry_run=false, render_by=None, strict=false, allow_uncommitted=false))]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "The Python helper mirrors the documented direct-pour options."
+)]
 pub(super) fn pour_formula(
     py: Python<'_>,
     formula: &Bound<'_, PyAny>,
     variables: Option<&Bound<'_, PyAny>>,
     root: Option<&Bound<'_, PyAny>>,
     dry_run: bool,
+    render_by: Option<&str>,
+    strict: bool,
+    allow_uncommitted: bool,
 ) -> PyResult<PyBeadComposeReceipt> {
     let formula = coerce_path(py, formula, "formula")?;
     let operand = formula.to_string_lossy().into_owned();
@@ -28,6 +35,8 @@ pub(super) fn pour_formula(
         .transpose()?;
     let working_directory = PathBuf::from(".");
     let (allowed_roots, bd_executable) = load_execution_config(py, &working_directory)?;
+    let render_by = BeadRenderBy::try_from(render_by.unwrap_or("sc-compose"))
+        .map_err(|message| super::request_error(py, message))?;
     let input = DirectPourInput {
         operand,
         working_directory,
@@ -38,14 +47,23 @@ pub(super) fn pour_formula(
             BeadOperation::Pour
         },
         parent,
-        render_by: BeadRenderBy::ScCompose,
-        strict: false,
-        allow_uncommitted: false,
+        render_by,
+        strict,
+        allow_uncommitted,
         bd_executable,
         allowed_roots,
     };
     let outcome = py
         .detach(|| run_direct_pour(input))
         .map_err(|error| rust_error_to_pyerr(py, &error))?;
-    PyBeadComposeReceipt::from_rust(py, outcome.receipt)
+    PyBeadComposeReceipt::from_rust_with_extras(
+        py,
+        outcome.receipt,
+        outcome.refusal.as_ref(),
+        outcome
+            .ephemeral_paths
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )
 }

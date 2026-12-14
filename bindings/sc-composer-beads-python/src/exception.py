@@ -5,15 +5,15 @@ import inspect
 
 
 class BeadComposeError(Exception):
-    __module__ = "builtins"
+    __module__ = "sc_composer_beads"
     __slots__ = ("_code", "_message", "_stage", "_details", "_recovery")
 
     def __init_subclass__(cls, **kwargs):
-        raise TypeError("type 'builtins.BeadComposeError' is not an acceptable base type")
+        raise TypeError("type 'sc_composer_beads.BeadComposeError' is not an acceptable base type")
 
     def __init__(self, *args, **kwargs):
         if kwargs:
-            raise TypeError("builtins.BeadComposeError() takes no keyword arguments")
+            raise TypeError("sc_composer_beads.BeadComposeError() takes no keyword arguments")
         if len(args) < 2:
             missing = "code" if not args else "message"
             count = 2 - len(args)

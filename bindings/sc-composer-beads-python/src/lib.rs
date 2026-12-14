@@ -12,8 +12,8 @@ use sc_compose_config::{AllowedRoot, ConfigWarning};
 use sc_composer_beads::execute_bead_request;
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError as RustBeadComposeError, BeadComposeReceipt,
-    BeadComposeRequest, BeadExecutionOptions, BeadId, BeadOperation, BeadOutcome, BeadRenderBy,
-    BeadStage, BeadStageOutcome, BeadStageReceipt, ExecuteInput, PourAuthorization,
+    BeadComposeRequest, BeadDiagnostic, BeadExecutionOptions, BeadId, BeadOperation, BeadOutcome,
+    BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, ExecuteInput, PourAuthorization,
     StdProcessRunner,
 };
 use serde_json::Value;
@@ -183,7 +183,6 @@ fn validate_json_input(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<()>
 }
 
 fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Value> {
-    validate_json_input(py, value)?;
     let json = py
         .import("json")
         .map_err(|error| request_error(py, error.to_string()))?;
@@ -192,6 +191,8 @@ fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Value> {
         .map_err(|error| request_error(py, error.to_string()))?
         .extract::<String>()
         .map_err(|error| request_error(py, error.to_string()))?;
+    // Let Python's JSON encoder reject cycles before recursively checking keys.
+    validate_json_input(py, value)?;
     serde_json::from_str(&serialized).map_err(|error| request_error(py, error.to_string()))
 }
 
@@ -213,12 +214,8 @@ fn json_wire_to_py(py: Python<'_>, serialized: &str) -> PyResult<Py<PyAny>> {
 }
 
 fn operation_from_str(py: Python<'_>, value: &str) -> PyResult<BeadOperation> {
-    serde_json::from_value(Value::String(value.to_owned())).map_err(|_error| {
-        request_error(
-            py,
-            "operation must be render, validate, preview_pour, pour, preview_attach, attach, or repour",
-        )
-    })
+    serde_json::from_value(Value::String(value.to_owned()))
+        .map_err(|error| request_error(py, error.to_string()))
 }
 
 fn parse_bead_variables(
@@ -363,6 +360,10 @@ struct PyBeadComposeReceipt {
     /// `{"from", "to", "type"}` mapping; empty otherwise.
     #[pyo3(get)]
     missing_edges: Py<PyAny>,
+    #[pyo3(get)]
+    error: Option<Py<PyAny>>,
+    #[pyo3(get)]
+    ephemeral_paths: Vec<String>,
 }
 
 #[pymethods]
@@ -421,7 +422,33 @@ fn outcome(inner: &BeadOutcome) -> PyBeadOutcome {
 
 impl PyBeadComposeReceipt {
     fn from_rust(py: Python<'_>, inner: BeadComposeReceipt) -> PyResult<Self> {
-        let wire = serde_json::to_string(&inner)
+        Self::from_rust_with_extras(py, inner, None, Vec::new())
+    }
+
+    fn from_rust_with_extras(
+        py: Python<'_>,
+        inner: BeadComposeReceipt,
+        error: Option<&BeadDiagnostic>,
+        ephemeral_paths: Vec<String>,
+    ) -> PyResult<Self> {
+        let mut wire_value = serde_json::to_value(&inner)
+            .map_err(|error| output_serialization_error(py, error.to_string()))?;
+        let error_value = error
+            .map(serde_json::to_value)
+            .transpose()
+            .map_err(|error| output_serialization_error(py, error.to_string()))?;
+        let error = error.map(|error| json_to_py(py, error)).transpose()?;
+        if let Some(serialized) = error_value
+            && let Some(fields) = wire_value.as_object_mut()
+        {
+            fields.insert("error".into(), serialized);
+        }
+        if !ephemeral_paths.is_empty()
+            && let Some(fields) = wire_value.as_object_mut()
+        {
+            fields.insert("ephemeral_paths".into(), serde_json::json!(ephemeral_paths));
+        }
+        let wire = serde_json::to_string(&wire_value)
             .map_err(|error| output_serialization_error(py, error.to_string()))?;
         let graph = inner
             .graph
@@ -439,6 +466,8 @@ impl PyBeadComposeReceipt {
             pour_mode: inner.pour_mode.map(|mode| mode.as_str().to_owned()),
             graph,
             missing_edges,
+            error,
+            ephemeral_paths,
         })
     }
 }
@@ -684,7 +713,12 @@ fn execute_revision(
             })
         })
         .map_err(|error| rust_error_to_pyerr(py, &error))?;
-    PyBeadComposeReceipt::from_rust(py, outcome.receipt)
+    PyBeadComposeReceipt::from_rust_with_extras(
+        py,
+        outcome.receipt,
+        outcome.refusal.as_ref(),
+        Vec::new(),
+    )
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
