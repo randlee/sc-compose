@@ -5,7 +5,7 @@ use serde::de::{EnumAccess, Error, MapAccess, SeqAccess, VariantAccess, Visitor}
 use serde::{Deserialize, Deserializer};
 use serde_yaml::{Mapping, Value};
 
-pub(super) struct CheckedValue(Value);
+pub(crate) struct CheckedValue(pub(crate) Value);
 
 impl<'de> Deserialize<'de> for CheckedValue {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {

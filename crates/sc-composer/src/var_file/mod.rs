@@ -89,6 +89,16 @@ mod tests {
     use super::validate::validate_var_object;
     use super::*;
 
+    #[test]
+    fn json_checked_values_preserve_types_without_yaml_scalar_coercion() {
+        let source = r#"{"strings":["012","true","null","1e400"],"numbers":[-9223372036854775808,18446744073709551615,-0.0,1.25e100],"nested":{"true":false,"123":[null,{"kept":"value"}]}}"#;
+        let values = parse_var_file_contents(source).unwrap();
+        assert_eq!(
+            serde_json::to_value(values).unwrap(),
+            serde_json::from_str::<serde_json::Value>(source).unwrap()
+        );
+    }
+
     fn temp_path(label: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!("sc-compose-fix-252-{label}-{}", std::process::id()))
     }

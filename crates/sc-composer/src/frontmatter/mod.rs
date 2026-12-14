@@ -1,6 +1,6 @@
 //! Typed YAML frontmatter parsing and normalization.
 
-mod duplicates;
+pub(crate) mod duplicates;
 mod model;
 mod normalizer;
 mod parser;
