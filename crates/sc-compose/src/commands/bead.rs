@@ -279,7 +279,7 @@ fn print_refused_receipt(
         }
         let diagnostic = serde_json::to_value(&receipt.error)
             .map_err(|error| CommandError::usage(error.into()))?;
-        print_human_receipt(&receipt.receipt, &[diagnostic], ephemeral);
+        print_human_receipt(&receipt.receipt, &[diagnostic], ephemeral)?;
     }
     Ok(exit_codes::VALIDATION_OR_RENDER_FAIL)
 }
@@ -329,7 +329,7 @@ fn print_receipt(
             cleanup_diagnostics_json(diagnostics),
         )?;
     } else {
-        print_human_receipt(receipt, diagnostics, ephemeral);
+        print_human_receipt(receipt, diagnostics, ephemeral)?;
     }
     Ok(exit_code)
 }
@@ -465,15 +465,15 @@ fn print_human_receipt(
     receipt: &BeadComposeReceipt,
     diagnostics: &[serde_json::Value],
     ephemeral: &[&str],
-) {
-    println!(
+) -> Result<(), CommandError> {
+    crate::checked_println!(
         "rendered_formula: {}",
         human_path(&receipt.rendered_formula, RENDERED_FORMULA_FIELD, ephemeral)
     );
     if let Some(mode) = receipt.pour_mode {
-        println!("pour_mode: {}", mode.as_str());
+        crate::checked_println!("pour_mode: {}", mode.as_str());
     }
-    println!("outcome: {}", receipt.outcome.as_str());
+    crate::checked_println!("outcome: {}", receipt.outcome.as_str());
     for stage in &receipt.stages {
         let state = match &stage.outcome {
             BeadStageOutcome::Failed { code } => format!("failed ({code})"),
@@ -482,9 +482,9 @@ fn print_human_receipt(
         if !matches!(stage.outcome, BeadStageOutcome::Failed { .. })
             || stage.stderr_excerpt.is_empty()
         {
-            println!("stage {:?}: {state}", stage.stage);
+            crate::checked_println!("stage {:?}: {state}", stage.stage);
         } else {
-            println!(
+            crate::checked_println!(
                 "stage {:?}: {state}: {}",
                 stage.stage,
                 escape_human_text(&stage.stderr_excerpt)
@@ -492,20 +492,24 @@ fn print_human_receipt(
         }
     }
     for diagnostic in diagnostics {
-        println!(
+        crate::checked_println!(
             "{}",
             human_error_fields(diagnostic).trim_start_matches('\n')
         );
     }
     for command in missing_edge_recovery_commands(receipt) {
-        println!("{command}");
+        crate::checked_println!("{command}");
     }
     if let Some(graph) = &receipt.graph {
-        print_human_graph(graph, ephemeral);
+        print_human_graph(graph, ephemeral)?;
     }
+    Ok(())
 }
 
-fn print_human_graph(graph: &sc_composer_beads::BeadGraph, ephemeral: &[&str]) {
+fn print_human_graph(
+    graph: &sc_composer_beads::BeadGraph,
+    ephemeral: &[&str],
+) -> Result<(), CommandError> {
     for node in &graph.nodes {
         let action_value = serde_json::to_value(node.action).ok();
         let action = action_value
@@ -520,20 +524,20 @@ fn print_human_graph(graph: &sc_composer_beads::BeadGraph, ephemeral: &[&str]) {
             .id
             .as_ref()
             .map_or("pending", sc_composer_beads::BeadId::as_str);
-        println!("{action}: {step} -> {id}");
+        crate::checked_println!("{action}: {step} -> {id}");
     }
     for change in &graph.changes {
         if let Ok(value) = serde_json::to_string(change) {
-            println!("change: {}", escape_human_text(&value));
+            crate::checked_println!("change: {}", escape_human_text(&value));
         }
     }
-    println!("edges: {}", graph.edges.len());
+    crate::checked_println!("edges: {}", graph.edges.len());
     for edge in graph
         .edges
         .iter()
         .filter(|edge| edge.action == BeadEdgeAction::Retained)
     {
-        println!(
+        crate::checked_println!(
             "retained edge: {} -> {} ({})",
             escape_human_text(&edge.from.to_string()),
             escape_human_text(&edge.to.to_string()),
@@ -541,11 +545,12 @@ fn print_human_graph(graph: &sc_composer_beads::BeadGraph, ephemeral: &[&str]) {
         );
     }
     if let Some(plan_path) = &graph.plan_path {
-        println!(
+        crate::checked_println!(
             "plan_path: {}",
             human_path(plan_path, PLAN_PATH_FIELD, ephemeral)
         );
     }
+    Ok(())
 }
 
 fn missing_edge_recovery_commands(

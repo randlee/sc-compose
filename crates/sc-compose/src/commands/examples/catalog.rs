@@ -22,18 +22,18 @@ pub(super) fn print(
         )?;
     } else {
         for pack in packs {
-            println!("{}", pack.meta.name);
+            crate::checked_println!("{}", pack.meta.name);
             if let Some(sample) = &pack.sample_vars {
-                println!("  sample vars (--var-file): {}", to_forward_slash(sample));
+                crate::checked_println!("  sample vars (--var-file): {}", to_forward_slash(sample));
             } else if let Some(required) = &pack.required_variables {
                 let names = if required.is_empty() {
                     "none declared".into()
                 } else {
                     required.join(", ")
                 };
-                println!("  required variables: {names}");
+                crate::checked_println!("  required variables: {names}");
             } else {
-                println!(
+                crate::checked_println!(
                     "  required variables: inspect {}",
                     to_forward_slash(&pack.meta.path)
                 );

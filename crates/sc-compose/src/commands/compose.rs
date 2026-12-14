@@ -34,10 +34,10 @@ pub(crate) fn run_named_lint(
     if context.json {
         print_json(Some(context), &report, report.diagnostics.clone())?;
     } else if report.diagnostics.is_empty() {
-        println!("valid (static_only)");
+        crate::checked_println!("valid (static_only)");
     } else {
         for diagnostic in &report.diagnostics {
-            println!("{}", format_diagnostic(diagnostic));
+            crate::checked_println!("{}", format_diagnostic(diagnostic));
         }
     }
     Ok(exit_status)
@@ -118,9 +118,9 @@ pub(crate) fn run_resolve(
         });
         print_json(Some(context), payload, Vec::new())?;
     } else {
-        println!("{}", result.resolved_path.display());
+        crate::checked_println!("{}", result.resolved_path.display());
         for path in result.attempted_paths {
-            println!("searched: {}", path.display());
+            crate::checked_println!("searched: {}", path.display());
         }
     }
     Ok(crate::exit_codes::SUCCESS)
@@ -191,10 +191,10 @@ fn present_static_validation(
         payload["valid"] = serde_json::Value::Bool(report.ok);
         print_json(Some(context), payload, diagnostics)?;
     } else if diagnostics.is_empty() {
-        println!("valid (static_only)");
+        crate::checked_println!("valid (static_only)");
     } else {
         for diagnostic in &diagnostics {
-            println!("{}", format_diagnostic(diagnostic));
+            crate::checked_println!("{}", format_diagnostic(diagnostic));
         }
     }
     Ok(if report.ok && !lint_failed {
@@ -233,7 +233,7 @@ fn present_checked_validation_report(
         let payload = checked_validation_json_payload(report)?;
         print_json(Some(context), payload, diagnostics)?;
     } else {
-        print!("{}", checked_validation_text_output(report));
+        crate::checked_print!("{}", checked_validation_text_output(report));
     }
     Ok(())
 }

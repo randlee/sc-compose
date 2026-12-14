@@ -47,7 +47,7 @@ pub(crate) fn run_verify(
             result.warnings,
         )?;
     } else if result.clean {
-        println!(
+        crate::checked_println!(
             "OK  {} -> {}",
             result.resolved_template_path.display(),
             result.deployed_path.display()

@@ -39,10 +39,10 @@ pub(crate) fn run_report_catalog(
     if context.json {
         print_json(Some(context), &catalog, Vec::new())?;
     } else {
-        println!("catalog: {}", to_forward_slash(&catalog.catalog_path));
-        println!("reports: {}", catalog.reports.len());
+        crate::checked_println!("catalog: {}", to_forward_slash(&catalog.catalog_path));
+        crate::checked_println!("reports: {}", catalog.reports.len());
         for report in &catalog.reports {
-            println!(
+            crate::checked_println!(
                 "{} kind={} producer={} required={} entrypoint={} metadata={}",
                 report.id,
                 report.kind,
@@ -79,10 +79,10 @@ pub(crate) fn run_report_render_many(
     if context.json {
         print_json(Some(context), &result, Vec::new())?;
     } else {
-        println!("manifest: {}", to_forward_slash(&result.manifest_path));
-        println!("outputs: {}", result.generated_outputs.len());
+        crate::checked_println!("manifest: {}", to_forward_slash(&result.manifest_path));
+        crate::checked_println!("outputs: {}", result.generated_outputs.len());
         for output in &result.generated_outputs {
-            println!("generated: {}", to_forward_slash(output));
+            crate::checked_println!("generated: {}", to_forward_slash(output));
         }
     }
 

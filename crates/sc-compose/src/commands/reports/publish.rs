@@ -44,20 +44,20 @@ pub(crate) fn run_reports_publish_manifest(
     if context.json {
         print_json(Some(context), &result, Vec::new())?;
     } else {
-        println!("manifest: {}", to_forward_slash(&result.manifest_path));
-        println!("reports: {}", result.report_count);
+        crate::checked_println!("manifest: {}", to_forward_slash(&result.manifest_path));
+        crate::checked_println!("reports: {}", result.report_count);
         for report in &result.manifest.reports {
-            println!(
+            crate::checked_println!(
                 "{} kind={} entrypoint={}",
                 report.report_id,
                 report.kind,
                 to_forward_slash(&report.entrypoint)
             );
             if let Some(archive_root) = &report.archive_root {
-                println!("archive_root: {}", to_forward_slash(archive_root));
+                crate::checked_println!("archive_root: {}", to_forward_slash(archive_root));
             }
             for file in &report.files {
-                println!(
+                crate::checked_println!(
                     "file role={} path={} publish_to={}",
                     file.role,
                     to_forward_slash(&file.path),

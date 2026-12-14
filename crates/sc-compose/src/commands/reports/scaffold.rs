@@ -21,12 +21,12 @@ pub(crate) fn run_reports_init(
     if context.json {
         print_json(Some(context), &result, Vec::new())?;
     } else {
-        println!(
+        crate::checked_println!(
             "workspace_root: {}",
             to_forward_slash(&result.workspace_root)
         );
         for path in &result.created_paths {
-            println!("created: {path}");
+            crate::checked_println!("created: {path}");
         }
     }
     Ok(exit_codes::SUCCESS)
@@ -54,7 +54,7 @@ pub(crate) fn run_reports_smoke(
     } else {
         print_report_result!(&result, result.artifacts);
         if !result.warnings.is_empty() {
-            print_diagnostic_messages(&result.warnings);
+            print_diagnostic_messages(&result.warnings)?;
         }
     }
     Ok(exit_codes::SUCCESS)
@@ -68,9 +68,9 @@ pub(crate) fn run_reports_index(
     if context.json {
         print_json(Some(context), &index, Vec::new())?;
     } else {
-        println!("reports: {}", index.entries.len());
+        crate::checked_println!("reports: {}", index.entries.len());
         for entry in &index.entries {
-            println!(
+            crate::checked_println!(
                 "{} kind={} required={} status={} entrypoint={} metadata={}",
                 entry.report_id,
                 entry.kind,
@@ -81,7 +81,7 @@ pub(crate) fn run_reports_index(
             );
             if !entry.missing_paths.is_empty() {
                 for missing in &entry.missing_paths {
-                    println!("missing: {}", to_forward_slash(missing));
+                    crate::checked_println!("missing: {}", to_forward_slash(missing));
                 }
             }
         }
@@ -97,9 +97,10 @@ pub(crate) fn run_reports_verify(
     if context.json {
         print_json(Some(context), &result, Vec::new())?;
     } else {
-        println!(
+        crate::checked_println!(
             "verified required reports: {}/{}",
-            result.verified_count, result.required_count
+            result.verified_count,
+            result.required_count
         );
     }
     Ok(exit_codes::SUCCESS)

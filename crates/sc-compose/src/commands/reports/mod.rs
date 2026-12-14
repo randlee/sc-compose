@@ -5,23 +5,23 @@ use clap::{Args, Subcommand};
 macro_rules! print_report_result {
     ($result:expr, $artifacts:expr) => {
         let result = $result;
-        println!("report_id: {}", result.report_id);
-        println!("kind: {}", result.kind);
-        println!("produced_at: {}", result.produced_at);
-        println!("status: {}", result.status);
-        println!(
+        crate::checked_println!("report_id: {}", result.report_id);
+        crate::checked_println!("kind: {}", result.kind);
+        crate::checked_println!("produced_at: {}", result.produced_at);
+        crate::checked_println!("status: {}", result.status);
+        crate::checked_println!(
             "entrypoint: {}",
             sc_composer::to_forward_slash(&result.entrypoint)
         );
-        println!(
+        crate::checked_println!(
             "metadata: {}",
             sc_composer::to_forward_slash(&result.metadata)
         );
         for artifact in &$artifacts {
-            println!("artifact: {}", sc_composer::to_forward_slash(artifact));
+            crate::checked_println!("artifact: {}", sc_composer::to_forward_slash(artifact));
         }
         for artifact in &result.archived_artifacts {
-            println!("archived: {}", sc_composer::to_forward_slash(artifact));
+            crate::checked_println!("archived: {}", sc_composer::to_forward_slash(artifact));
         }
     };
 }

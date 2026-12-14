@@ -40,11 +40,13 @@ fn print_pack_list(
         for pack in packs {
             match (&pack.description, &pack.version) {
                 (Some(description), Some(version)) => {
-                    println!("{} - {} ({version})", pack.name, description);
+                    crate::checked_println!("{} - {} ({version})", pack.name, description);
                 }
-                (Some(description), None) => println!("{} - {}", pack.name, description),
-                (None, Some(version)) => println!("{} ({version})", pack.name),
-                (None, None) => println!("{}", pack.name),
+                (Some(description), None) => {
+                    crate::checked_println!("{} - {}", pack.name, description);
+                }
+                (None, Some(version)) => crate::checked_println!("{} ({version})", pack.name),
+                (None, None) => crate::checked_println!("{}", pack.name),
             }
         }
     }

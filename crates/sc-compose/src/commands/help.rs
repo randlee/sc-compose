@@ -28,7 +28,7 @@ pub(crate) fn run_help(
             print_topic_index_json(&topics, context)?;
         } else {
             for topic in topics {
-                println!("{topic}");
+                crate::checked_println!("{topic}");
             }
         }
         return Ok(exit_codes::SUCCESS);
@@ -43,7 +43,7 @@ pub(crate) fn run_help(
                     Vec::new(),
                 )?;
             } else {
-                print!("{manual}");
+                crate::checked_print!("{manual}");
             }
             return Ok(exit_codes::SUCCESS);
         }
@@ -64,7 +64,7 @@ pub(crate) fn run_help(
         let topics = help_topics::topic_names();
         print_topic_index_json(&topics, context)?;
     } else {
-        print!("{}", help_topics::index());
+        crate::checked_print!("{}", help_topics::index());
     }
     Ok(exit_codes::SUCCESS)
 }

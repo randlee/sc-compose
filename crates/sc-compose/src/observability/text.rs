@@ -2,10 +2,13 @@ use sc_observability::LoggingHealthReport;
 
 use sc_composer::to_forward_slash;
 
-pub(crate) fn print_observability_health(health: &LoggingHealthReport) {
+pub(crate) fn print_observability_health(
+    health: &LoggingHealthReport,
+) -> Result<(), crate::CommandError> {
     for line in render_health_text_lines(health) {
-        println!("{line}");
+        crate::checked_println!("{line}");
     }
+    Ok(())
 }
 
 pub(super) fn render_health_text_lines(health: &LoggingHealthReport) -> Vec<String> {

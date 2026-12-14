@@ -131,9 +131,10 @@ fn run_repository_lint(
             sc_composer::RepositoryLintOutcome::Failed => "Failed",
             sc_composer::RepositoryLintOutcome::ConfigError => "ConfigError",
         };
-        println!(
+        crate::checked_println!(
             "template-contracts: {outcome} ({} findings; report {})",
-            result.findings_count, result.report
+            result.findings_count,
+            result.report
         );
     }
     Ok(match result.outcome {

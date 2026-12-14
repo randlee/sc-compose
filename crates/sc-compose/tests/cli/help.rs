@@ -34,6 +34,55 @@ fn help_list_is_stable_and_scriptable() {
     );
 }
 
+#[cfg(unix)]
+fn run_with_closed_stdout(args: &[&str]) -> std::process::Output {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let log_root = TempFixture::new("closed-stdout");
+    let mut child = Command::new("sh")
+        .args([
+            "-c",
+            "IFS= read -r _; exec \"$@\"",
+            "sc-compose-closed-stdout",
+            env!("CARGO_BIN_EXE_sc-compose"),
+        ])
+        .args(args)
+        .env("SC_LOG_ROOT", &log_root.path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    child.stdin.take().unwrap().write_all(b"start\n").unwrap();
+    child.wait_with_output().unwrap()
+}
+
+#[cfg(unix)]
+#[test]
+fn closed_stdout_is_reported_as_render_write_without_panicking() {
+    assert_render_write(&run_with_closed_stdout(&["help", "--list"]));
+}
+
+#[cfg(unix)]
+#[test]
+fn closed_stdout_during_json_error_reporting_is_render_write() {
+    assert_render_write(&run_with_closed_stdout(&[
+        "--json",
+        "help",
+        "not-a-real-topic",
+    ]));
+}
+
+#[cfg(unix)]
+fn assert_render_write(output: &std::process::Output) {
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("ERR_RENDER_WRITE"), "{stderr}");
+    assert!(!stderr.contains("failed printing to stdout"), "{stderr}");
+}
+
 #[test]
 fn exit_codes_manual_documents_all_statuses() {
     let output = sc_compose().args(["help", "exit-codes"]).output().unwrap();

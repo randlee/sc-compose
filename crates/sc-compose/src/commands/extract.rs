@@ -33,7 +33,7 @@ pub(crate) fn run_extract(
     if context.json {
         emit_json(args, &report, context).map_err(json_output_error)?;
     } else {
-        emit_text(args, &report);
+        emit_text(args, &report)?;
     }
 
     Ok(crate::exit_codes::SUCCESS)
@@ -145,25 +145,25 @@ fn emit_json(
 fn emit_text(
     args: &ExtractArgs,
     report: &ExtractionReport<ExtractionPathSegment, ExtractionSource>,
-) {
-    println!("template: {}", to_forward_slash(&args.template));
-    println!("rendered: {}", to_forward_slash(&args.rendered));
-    println!("format: {}", args.format.as_str());
-    println!("confidence: {:.4}", report.confidence);
+) -> Result<(), CommandError> {
+    crate::checked_println!("template: {}", to_forward_slash(&args.template));
+    crate::checked_println!("rendered: {}", to_forward_slash(&args.rendered));
+    crate::checked_println!("format: {}", args.format.as_str());
+    crate::checked_println!("confidence: {:.4}", report.confidence);
     if report.values.is_empty() {
-        println!("values: <none>");
+        crate::checked_println!("values: <none>");
     } else {
-        println!("values:");
+        crate::checked_println!("values:");
         for (name, value) in &report.values {
-            println!("  {name}: {}", bounded_text(value));
+            crate::checked_println!("  {name}: {}", bounded_text(value));
         }
     }
     if report.occurrences.is_empty() {
-        println!("occurrences: <none>");
+        crate::checked_println!("occurrences: <none>");
     } else {
-        println!("occurrences:");
+        crate::checked_println!("occurrences:");
         for occurrence in &report.occurrences {
-            println!(
+            crate::checked_println!(
                 "  {} at {} ({}) = {}",
                 occurrence.variable,
                 format_path(&occurrence.path),
@@ -176,13 +176,14 @@ fn emit_text(
         }
     }
     if report.diagnostics.is_empty() {
-        println!("warnings: <none>");
+        crate::checked_println!("warnings: <none>");
     } else {
-        println!("warnings:");
+        crate::checked_println!("warnings:");
         for diagnostic in &report.diagnostics {
-            println!("  {}: {}", diagnostic.code.as_str(), diagnostic.message);
+            crate::checked_println!("  {}: {}", diagnostic.code.as_str(), diagnostic.message);
         }
     }
+    Ok(())
 }
 
 fn bounded_text(value: &str) -> String {

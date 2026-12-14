@@ -50,12 +50,12 @@ pub(crate) fn run_init(
         print_json(Some(context), payload, result.recommendations)?;
     } else if args.dry_run {
         for path in &planned_changes {
-            println!("would_affect: {}", path.display());
+            crate::checked_println!("would_affect: {}", path.display());
         }
-        print_diagnostic_messages(&result.recommendations);
+        print_diagnostic_messages(&result.recommendations)?;
     } else {
-        println!("workspace_root: {}", canonical_root.display());
-        print_diagnostic_messages(&result.recommendations);
+        crate::checked_println!("workspace_root: {}", canonical_root.display());
+        print_diagnostic_messages(&result.recommendations)?;
     }
     Ok(if result.validation_passed {
         crate::exit_codes::SUCCESS
@@ -76,7 +76,7 @@ pub(crate) fn run_observability_health(
             Vec::new(),
         )?;
     } else {
-        observability::print_observability_health(&health);
+        observability::print_observability_health(&health)?;
     }
     Ok(crate::exit_codes::SUCCESS)
 }

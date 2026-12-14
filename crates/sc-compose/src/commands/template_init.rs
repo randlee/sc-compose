@@ -32,7 +32,7 @@ pub(crate) fn run_frontmatter_init(
     } else if context.json {
         print_json_frontmatter_init(&result, context)?;
     } else if args.dry_run {
-        println!("{}", result.frontmatter_text);
+        crate::checked_println!("{}", result.frontmatter_text);
     }
     Ok(crate::exit_codes::SUCCESS)
 }
@@ -78,7 +78,7 @@ pub(crate) fn run_template_init(
             Vec::new(),
         )?;
     } else if args.dry_run {
-        println!("{}", result.template_text);
+        crate::checked_println!("{}", result.template_text);
     }
 
     Ok(crate::exit_codes::SUCCESS)

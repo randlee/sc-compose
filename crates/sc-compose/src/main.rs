@@ -17,6 +17,7 @@ use clap::error::ErrorKind;
 use mimalloc::MiMalloc;
 use sc_composer::{Diagnostic, DiagnosticCode};
 use serde::Serialize;
+use std::io::Write;
 
 use crate::cli::{Cli, parse_cli_from, raw_args_want_json};
 pub(crate) use crate::command_error::CommandError;
@@ -35,12 +36,48 @@ fn main() {
     std::process::exit(code);
 }
 
-fn print_rendered(rendered: &str, use_stderr: bool) {
+fn print_rendered(rendered: &str, use_stderr: bool) -> Result<(), CommandError> {
     if use_stderr {
         eprint!("{rendered}");
+        Ok(())
     } else {
-        print!("{rendered}");
+        write_stdout(format_args!("{rendered}"), false)
     }
+}
+
+pub(crate) fn write_stdout(
+    args: std::fmt::Arguments<'_>,
+    newline: bool,
+) -> Result<(), CommandError> {
+    let mut stdout = std::io::stdout().lock();
+    let result = if newline {
+        writeln!(stdout, "{args}")
+    } else {
+        write!(stdout, "{args}")
+    };
+    result
+        .and_then(|()| stdout.flush())
+        .map_err(|error| CommandError::render_write(anyhow!(error)))
+}
+
+#[macro_export]
+macro_rules! checked_println {
+    () => {{
+        $crate::write_stdout(format_args!(""), true)?;
+    }};
+    ($($arg:tt)*) => {{
+        $crate::write_stdout(format_args!($($arg)*), true)?;
+    }};
+}
+
+#[macro_export]
+macro_rules! checked_print {
+    () => {{
+        $crate::write_stdout(format_args!(""), false)?;
+    }};
+    ($($arg:tt)*) => {{
+        $crate::write_stdout(format_args!($($arg)*), false)?;
+    }};
 }
 
 fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
@@ -49,7 +86,10 @@ fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
         error.kind(),
         ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
     ) {
-        print_rendered(&rendered, error.use_stderr());
+        if let Err(write_error) = print_rendered(&rendered, error.use_stderr()) {
+            eprintln!("{write_error}");
+            return write_error.exit_code;
+        }
         return error.exit_code();
     }
 
@@ -58,9 +98,12 @@ fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
         DiagnosticCode::ErrConfigParse,
     );
     if wants_json {
-        report_error(&command_error, true, None);
-    } else {
-        print_rendered(&rendered, error.use_stderr());
+        if let Err(write_error) = report_error(&command_error, true, None) {
+            return write_error.exit_code;
+        }
+    } else if let Err(write_error) = print_rendered(&rendered, error.use_stderr()) {
+        eprintln!("{write_error}");
+        return write_error.exit_code;
     }
 
     command_error.exit_code
@@ -81,8 +124,9 @@ where
         Ok(context) => context,
         Err(error) => {
             let error = CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse);
-            report_error(&error, wants_json, None);
-            return error.exit_code;
+            return report_error(&error, wants_json, None)
+                .err()
+                .map_or(error.exit_code, |write_error| write_error.exit_code);
         }
     };
     if !wants_json {
@@ -93,8 +137,9 @@ where
     let logger = match build_logger(context.settings.log_root.value.clone(), wants_json) {
         Ok(logger) => logger,
         Err(error) => {
-            report_error(&error, wants_json, Some(&context));
-            return error.exit_code;
+            return report_error(&error, wants_json, Some(&context))
+                .err()
+                .map_or(error.exit_code, |write_error| write_error.exit_code);
         }
     };
     let (code, _observer) = run_cli_with_observer_and_context(
@@ -124,19 +169,19 @@ fn run_cli_with_observer_and_context(
 ) -> (i32, observer_impl::CliObserver) {
     let code = match commands::dispatch::run(cli, &mut observer, context) {
         Ok(code) => code,
-        Err(error) => {
-            report_error(&error, wants_json, Some(context));
-            error.exit_code
-        }
+        Err(error) => report_error(&error, wants_json, Some(context))
+            .err()
+            .map_or(error.exit_code, |write_error| write_error.exit_code),
     };
     observer.shutdown();
     (code, observer)
 }
 
-pub(crate) fn print_diagnostic_messages(diagnostics: &[Diagnostic]) {
+pub(crate) fn print_diagnostic_messages(diagnostics: &[Diagnostic]) -> Result<(), CommandError> {
     for diagnostic in diagnostics {
-        println!("{}", diagnostic.message);
+        checked_println!("{}", diagnostic.message);
     }
+    Ok(())
 }
 
 pub(crate) fn print_json(
@@ -157,14 +202,16 @@ fn write_json_to(
 ) -> Result<(), CommandError> {
     let output = json_output::serialize(payload, diagnostics)
         .map_err(|error| CommandError::render_write(error.into()))?;
-    writeln!(writer, "{output}").map_err(|error| CommandError::render_write(error.into()))
+    writeln!(writer, "{output}")
+        .and_then(|()| writer.flush())
+        .map_err(|error| CommandError::render_write(error.into()))
 }
 
 fn report_error(
     error: &CommandError,
     wants_json: bool,
     context: Option<&config_context::CommandContext>,
-) {
+) -> Result<(), CommandError> {
     let mut diagnostics = error.diagnostics.clone();
     let is_escape = |diagnostic: &Diagnostic| {
         matches!(
@@ -188,6 +235,7 @@ fn report_error(
     if wants_json {
         if let Err(print_error) = print_json(context, serde_json::json!({}), diagnostics) {
             eprintln!("{error}\n{print_error:#}");
+            return Err(print_error);
         }
     } else {
         eprintln!("{error}");
@@ -195,6 +243,7 @@ fn report_error(
             eprintln!("Allowed roots:\n{roots}");
         }
     }
+    Ok(())
 }
 
 #[cfg(test)]

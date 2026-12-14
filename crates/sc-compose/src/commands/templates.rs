@@ -78,7 +78,7 @@ pub(crate) fn run_templates_add(
             Vec::new(),
         )?;
     } else {
-        println!("{}", result.destination.display());
+        crate::checked_println!("{}", result.destination.display());
     }
     Ok(crate::exit_codes::SUCCESS)
 }

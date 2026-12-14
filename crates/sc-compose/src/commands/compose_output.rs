@@ -43,7 +43,7 @@ pub(super) fn emit_render_output(
             warnings,
         )?;
     } else if args.dry_run {
-        emit_render_dry_run(resolved_path, rendered_text, &output, &warnings);
+        emit_render_dry_run(resolved_path, rendered_text, &output, &warnings)?;
     } else if output_path.is_none() {
         emit_stdout(checked_output, add_stdout_newline)?;
     }
@@ -138,16 +138,17 @@ fn emit_render_dry_run(
     rendered_text: &str,
     output: &RenderOutputInfo,
     warnings: &[Diagnostic],
-) {
-    println!("template: {}", resolved_path.display());
-    println!("would_write: {}", output.derived_path.display());
-    println!("would_change: {}", output.would_change);
+) -> Result<(), CommandError> {
+    crate::checked_println!("template: {}", resolved_path.display());
+    crate::checked_println!("would_write: {}", output.derived_path.display());
+    crate::checked_println!("would_change: {}", output.would_change);
     if !warnings.is_empty() {
-        println!();
-        print_diagnostic_messages(warnings);
+        crate::checked_println!();
+        print_diagnostic_messages(warnings)?;
     }
-    println!();
-    println!("{rendered_text}");
+    crate::checked_println!();
+    crate::checked_println!("{rendered_text}");
+    Ok(())
 }
 
 fn emit_stdout(
@@ -164,6 +165,7 @@ fn emit_stdout(
                 Ok(())
             }
         })
+        .and_then(|()| stdout.flush())
         .map_err(|error| CommandError::render_write(anyhow!(error)))
 }
 
