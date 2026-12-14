@@ -80,7 +80,7 @@ fn lint_templates(
     if templates.is_empty() {
         repository_lint_report(&root_path, &policy.allowed_roots)
     } else {
-        named_lint_report(&templates, &root_path, &confining_root, &policy)
+        named_lint_report(&templates, &confining_root, &policy)
     }
 }
 
@@ -139,7 +139,6 @@ fn repository_lint_report(
 
 fn named_lint_report(
     templates: &[String],
-    root_path: &Path,
     root: &sc_composer::ConfiningRoot,
     policy: &sc_composer::ComposePolicy,
 ) -> PyResult<PyLintReport> {
@@ -160,11 +159,9 @@ fn named_lint_report(
             user_prompt: None,
             policy: policy.clone(),
         };
-        let resolved_path = if template_path.is_absolute() {
-            template_path.to_path_buf()
-        } else {
-            root_path.join(template_path)
-        };
+        let resolved_path = sc_composer::resolve_template_path(&request)
+            .map_err(compose_error_to_pyerr)?
+            .resolved_path;
         let lint_diagnostics =
             sc_composer::lint_request(&request).map_err(compose_error_to_pyerr)?;
         reports.push(

@@ -33,14 +33,9 @@ pub(crate) fn run_named_lint(
             policy: sc_composer::ComposePolicy::default(),
         };
         context.apply_roots(&mut request);
-        let path = if template.is_absolute() {
-            template.clone()
-        } else {
-            root.as_path().join(template)
-        };
-        let path = path
-            .canonicalize()
-            .map_err(|error| CommandError::usage(anyhow!(error)))?;
+        let path = sc_composer::resolve_template_path(&request)
+            .map_err(CommandError::compose)?
+            .resolved_path;
         let lint_diagnostics = lint_request(&request)?;
         let meta = sc_composer::RenderCheckMeta::for_request(&request, &path);
         reports.push(

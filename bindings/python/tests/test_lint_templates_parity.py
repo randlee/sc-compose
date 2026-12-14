@@ -63,3 +63,37 @@ def test_lint_templates_parity(tmp_path: Path) -> None:
     sweep_wheel = sc_compose.lint_templates(root=root)
     sweep_cli = _cli_lint(root)
     assert _wheel_report(sweep_wheel) == sweep_cli
+
+
+def test_lint_templates_parity_canonicalizes_parent_components(tmp_path: Path) -> None:
+    root = tmp_path.resolve()
+    invalid = root / "nested" / "invalid.json.j2"
+    invalid.parent.mkdir(parents=True)
+    invalid.write_text('{"value": "{{ value }}"}\n', encoding="utf-8")
+    template = Path("nested/../nested/invalid.json.j2")
+
+    wheel = sc_compose.lint_templates([template], root=root)
+    cli = _cli_lint(root, str(template))
+
+    assert _wheel_report(wheel) == cli
+
+
+def test_lint_templates_parity_resolves_symlinked_template(tmp_path: Path) -> None:
+    root = tmp_path.resolve()
+    target = root / "nested" / "invalid.json.j2"
+    target.parent.mkdir(parents=True)
+    target.write_text('{"value": "{{ value }}"}\n', encoding="utf-8")
+    link = root / "linked.json.j2"
+    try:
+        link.symlink_to(target)
+    except OSError as error:
+        if os.name == "nt":
+            import pytest
+
+            pytest.skip(f"Windows cannot create a symlink without privileges: {error}")
+        raise
+
+    wheel = sc_compose.lint_templates([link], root=root)
+    cli = _cli_lint(root, str(link))
+
+    assert _wheel_report(wheel) == cli
