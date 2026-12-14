@@ -58,6 +58,10 @@ class BeadComposeError(Exception):
     def __str__(self):
         return self._message
 
+    def __reduce__(self):
+        return (type(self), (self._code, self._message, self._stage),
+                {"_details": self._details, "_recovery": self._recovery})
+
 
 BeadComposeError.__signature__ = inspect.Signature(
     [inspect.Parameter(name, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=default)

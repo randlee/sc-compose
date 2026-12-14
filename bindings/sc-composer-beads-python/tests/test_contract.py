@@ -1210,6 +1210,13 @@ def test_revision_preview_preserves_policy_error_and_changes(tmp_path: Path) -> 
     assert partial.value.details["applied"]
     assert "pending" in partial.value.details
     assert "rerun" in partial.value.recovery
+    restored = pickle.loads(pickle.dumps(partial.value))
+    assert type(restored) is type(partial.value)
+    assert (restored.code, restored.message, restored.stage) == (
+        partial.value.code, partial.value.message, partial.value.stage
+    )
+    assert restored.details == partial.value.details
+    assert restored.recovery == partial.value.recovery
     # Known-dirty apply refuses without writing; an explicit override reaches apply.
     trace.unlink()
     settings = json.loads(config.read_text(encoding="utf-8"))

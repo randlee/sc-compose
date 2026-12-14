@@ -39,6 +39,7 @@ All notable changes to this project will be documented in this file.
 - Variable collection decodes process environment entries only when an environment prefix is configured.
 - Direct Beads formula discovery reports a failed `bd where` command with code `BEADS_WHERE_FAILED`; failed `bd formula list` commands retain their underlying cause. The internal `sc-composer-beads` registry failure variant now carries an optional error source.
 - The Beads Python `pour_formula` entry point now uses its native keyword signature.
+- Beads wheel staging cleanup warnings are emitted as Python warnings.
 
 ### Removed
 

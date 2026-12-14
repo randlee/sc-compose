@@ -645,6 +645,18 @@ fn load_execution_config(
     ))
 }
 
+pub(crate) fn warn_diagnostics(py: Python<'_>, diagnostics: &[BeadDiagnostic]) -> PyResult<()> {
+    let warnings = py.import("warnings")?;
+    for d in diagnostics {
+        warnings.call_method1("warn", (format!("{}: {}", d.code, d.message),))?;
+    }
+    Ok(())
+}
+
+pub(crate) fn warn_cleanup_error(py: Python<'_>, error: &RustBeadComposeError) -> Option<PyErr> {
+    warn_diagnostics(py, &[error.cleanup_warning()?]).err()
+}
+
 #[pyfunction]
 fn load_allowed_roots(py: Python<'_>, start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
     let start = coerce_path(py, start, "start")?;
@@ -689,6 +701,7 @@ fn execute_revision(
             })
         })
         .map_err(|error| rust_error_to_pyerr(py, &error))?;
+    warn_diagnostics(py, &outcome.diagnostics)?;
     PyBeadComposeReceipt::from_rust_with_extras(
         py,
         outcome.receipt,
@@ -934,6 +947,81 @@ mod tests {
                 .contains(RustBeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE)
         );
         assert_eq!(OUTPUT_STAGE, "output");
+    }
+
+    #[test]
+    fn diagnostics_and_cleanup_errors_emit_python_warnings() {
+        Python::initialize();
+        Python::attach(|py| {
+            let warnings = py.import("warnings").unwrap();
+            let kwargs = PyDict::new(py);
+            kwargs.set_item("record", true).unwrap();
+            let caught = warnings
+                .call_method("catch_warnings", (), Some(&kwargs))
+                .unwrap();
+            let records = caught.call_method1("__enter__", ()).unwrap();
+            warnings.call_method1("simplefilter", ("always",)).unwrap();
+            let diagnostic = BeadDiagnostic {
+                code: "WARN_BEADS_STAGING_CLEANUP".to_owned(),
+                message: "controlled cleanup failure".to_owned(),
+                details: None,
+                recovery: None,
+            };
+            warn_diagnostics(py, &[diagnostic]).unwrap();
+            let emitted = records.cast::<pyo3::types::PyList>().unwrap();
+            assert_eq!(emitted.len(), 1);
+            let message: String = emitted
+                .get_item(0)
+                .unwrap()
+                .getattr("message")
+                .unwrap()
+                .str()
+                .unwrap()
+                .extract::<String>()
+                .unwrap();
+            assert!(message.starts_with("WARN_BEADS_STAGING_CLEANUP: "));
+            caught
+                .call_method1("__exit__", (py.None(), py.None(), py.None()))
+                .unwrap();
+        });
+    }
+
+    #[test]
+    fn cleanup_failed_error_emits_its_cleanup_warning() {
+        Python::initialize();
+        Python::attach(|py| {
+            let error = RustBeadComposeError::CleanupFailed {
+                error: Box::new(RustBeadComposeError::BdUnavailable {
+                    executable: "missing-bd".into(),
+                }),
+                path: PathBuf::from("staging"),
+                cleanup: std::io::Error::other("controlled cleanup failure"),
+            };
+            let warnings = py.import("warnings").unwrap();
+            let kwargs = PyDict::new(py);
+            kwargs.set_item("record", true).unwrap();
+            let caught = warnings
+                .call_method("catch_warnings", (), Some(&kwargs))
+                .unwrap();
+            let records = caught.call_method1("__enter__", ()).unwrap();
+            warnings.call_method1("simplefilter", ("always",)).unwrap();
+            assert!(warn_cleanup_error(py, &error).is_none());
+            let emitted = records.cast::<pyo3::types::PyList>().unwrap();
+            assert_eq!(emitted.len(), 1);
+            let message: String = emitted
+                .get_item(0)
+                .unwrap()
+                .getattr("message")
+                .unwrap()
+                .str()
+                .unwrap()
+                .extract::<String>()
+                .unwrap();
+            assert!(message.starts_with("WARN_BEADS_STAGING_CLEANUP: "));
+            caught
+                .call_method1("__exit__", (py.None(), py.None(), py.None()))
+                .unwrap();
+        });
     }
 
     #[test]

@@ -5,7 +5,7 @@ use sc_composer_beads::{BeadId, BeadOperation, BeadRenderBy, DirectPourInput, ru
 
 use super::{
     PyBeadComposeReceipt, coerce_path, load_execution_config, parse_bead_variables,
-    rust_error_to_pyerr,
+    rust_error_to_pyerr, warn_cleanup_error, warn_diagnostics,
 };
 
 /// Execute a formula using the direct-pour Beads interface.
@@ -54,9 +54,10 @@ pub(super) fn pour_formula(
         bd_executable,
         allowed_roots,
     };
-    let outcome = py
-        .detach(|| run_direct_pour(input))
-        .map_err(|error| rust_error_to_pyerr(py, &error))?;
+    let outcome = py.detach(|| run_direct_pour(input)).map_err(|error| {
+        warn_cleanup_error(py, &error).unwrap_or_else(|| rust_error_to_pyerr(py, &error))
+    })?;
+    warn_diagnostics(py, &outcome.diagnostics)?;
     PyBeadComposeReceipt::from_rust_with_extras(
         py,
         outcome.receipt,
