@@ -6,8 +6,7 @@ use pyo3::types::{PyDict, PyList, PyTuple};
 use sc_composer::ConfiningRoot;
 
 use super::{
-    extract_allowed_roots, extract_json_context, extract_string_map, extract_var_map, json_to_py,
-    py_to_json_value,
+    extract_allowed_roots, extract_string_map, extract_var_map, json_to_py, py_to_json_value,
 };
 use crate::types::PyConfiningRoot;
 
@@ -144,7 +143,7 @@ fn extract_json_context_accepts_recursive_arrays() {
         let dict = PyDict::new(py);
         dict.set_item("items", vec![vec!["nope"]]).unwrap();
 
-        let extracted = extract_json_context(dict.as_any()).unwrap();
+        let extracted = py_to_json_value(dict.as_any()).unwrap();
         assert_eq!(extracted, serde_json::json!({"items": [["nope"]]}));
     });
 }

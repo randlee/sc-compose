@@ -1,12 +1,7 @@
 use pyo3::prelude::*;
 use pyo3::types::{PyInt, PyList, PyTuple};
-use sc_composer::InputValue;
 
 use crate::errors::validation_error;
-
-pub(crate) fn extract_json_context(value: &Bound<'_, PyAny>) -> PyResult<InputValue> {
-    py_to_json_value(value)
-}
 
 pub(crate) fn json_to_py(py: Python<'_>, value: &impl serde::Serialize) -> PyResult<Py<PyAny>> {
     let json = serde_json::to_string(value).map_err(|error| {

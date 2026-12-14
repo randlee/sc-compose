@@ -13,4 +13,4 @@ pub(crate) use basic::{
 pub(crate) use helpers::coerce_path_like;
 pub(crate) use maps::{extract_metadata_map, extract_string_map, extract_var_map};
 pub(crate) use paths::extract_allowed_roots;
-pub(crate) use values::{extract_json_context, json_to_py, py_to_json_value};
+pub(crate) use values::{json_to_py, py_to_json_value};

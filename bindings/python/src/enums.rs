@@ -1,7 +1,6 @@
 use pyo3::prelude::*;
 use sc_composer::{
-    DiagnosticCode, DiagnosticSeverity, ExtractFormat, JsonEscapeMode, ProfileKind, RuntimeKind,
-    UnknownVariablePolicy, VariableSource,
+    DiagnosticCode, ExtractFormat, JsonEscapeMode, ProfileKind, RuntimeKind, UnknownVariablePolicy,
 };
 
 use crate::errors::config_error;
@@ -168,54 +167,10 @@ pub(crate) fn parse_extract_format(value: &str) -> PyResult<ExtractFormat> {
     })
 }
 
-pub(crate) const fn runtime_kind_str(value: RuntimeKind) -> &'static str {
-    match value {
-        RuntimeKind::Claude => "claude",
-        RuntimeKind::Hermes => "hermes",
-        RuntimeKind::Codex => "codex",
-        RuntimeKind::Gemini => "gemini",
-        RuntimeKind::Opencode => "opencode",
-    }
-}
-
-pub(crate) const fn profile_kind_str(value: ProfileKind) -> &'static str {
-    match value {
-        ProfileKind::Agent => "agent",
-        ProfileKind::Command => "command",
-        ProfileKind::Skill => "skill",
-    }
-}
-
-pub(crate) const fn unknown_variable_policy_str(value: UnknownVariablePolicy) -> &'static str {
-    match value {
-        UnknownVariablePolicy::Error => "error",
-        UnknownVariablePolicy::Warn => "warn",
-        UnknownVariablePolicy::Ignore => "ignore",
-    }
-}
-
-pub(crate) const fn variable_source_str(value: &VariableSource) -> &'static str {
-    match value {
-        VariableSource::ExplicitInput => "explicit_input",
-        VariableSource::Environment => "environment",
-        VariableSource::Builtin => "builtin",
-        VariableSource::TemplateInputDefault => "template_input_default",
-        VariableSource::FrontmatterDefault => "frontmatter_default",
-        VariableSource::IncludedDefault => "included_default",
-    }
-}
-
-pub(crate) const fn diagnostic_severity_str(value: DiagnosticSeverity) -> &'static str {
-    match value {
-        DiagnosticSeverity::Error => "error",
-        DiagnosticSeverity::Warning => "warning",
-        DiagnosticSeverity::Info => "info",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sc_composer::{DiagnosticSeverity, VariableSource};
 
     #[test]
     fn diagnostic_code_stub_matches_the_core_registry() {
@@ -263,15 +218,15 @@ mod tests {
             );
         });
 
-        assert_eq!(runtime_kind_str(RuntimeKind::Hermes), "hermes");
-        assert_eq!(profile_kind_str(ProfileKind::Skill), "skill");
+        assert_eq!(crate::wire::enum_string(RuntimeKind::Hermes), "hermes");
+        assert_eq!(crate::wire::enum_string(ProfileKind::Skill), "skill");
         assert_eq!(
-            unknown_variable_policy_str(UnknownVariablePolicy::Warn),
+            crate::wire::enum_string(UnknownVariablePolicy::Warn),
             "warn"
         );
-        assert_eq!(diagnostic_severity_str(DiagnosticSeverity::Info), "info");
+        assert_eq!(crate::wire::enum_string(DiagnosticSeverity::Info), "info");
         assert_eq!(
-            variable_source_str(&VariableSource::TemplateInputDefault),
+            crate::wire::enum_string(&VariableSource::TemplateInputDefault),
             "template_input_default"
         );
     }

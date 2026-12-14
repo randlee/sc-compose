@@ -3,12 +3,9 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
 use serde_json::{Value, json};
 
-use crate::convert::{
-    coerce_path_like, extract_json_context, extract_pass_contexts, json_to_py, py_to_json_value,
-};
+use crate::convert::{coerce_path_like, extract_pass_contexts, json_to_py, py_to_json_value};
 use crate::enums::parse_extract_format;
 use crate::errors::{
     compose_error_to_pyerr, compose_error_with_roots, config_error, config_error_to_pyerr,
@@ -189,7 +186,7 @@ fn resolve_profile(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyResolveRe
 
 #[pyfunction]
 fn render_template(template: &str, context: &Bound<'_, PyAny>) -> PyResult<String> {
-    sc_composer::render_template(template, extract_json_context(context)?)
+    sc_composer::render_template(template, py_to_json_value(context)?)
         .map_err(render_error_to_pyerr)
 }
 
@@ -322,6 +319,7 @@ fn load_allowed_roots(start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
 #[pyfunction]
 #[pyo3(signature = (*, var=Vec::new(), env_prefix=None, env=None))]
 fn collect_variables(
+    py: Python<'_>,
     var: Vec<String>,
     env_prefix: Option<&str>,
     env: Option<BTreeMap<String, String>>,
@@ -343,13 +341,7 @@ fn collect_variables(
     let variables =
         sc_composer::collect_variables(std::iter::empty(), &entries, env_prefix, environment)
             .map_err(config_error_to_pyerr)?;
-    Python::attach(|py| {
-        let values = PyDict::new(py);
-        for (name, value) in variables {
-            values.set_item(name.as_str(), json_to_py(py, &value)?)?;
-        }
-        Ok(values.into_any().unbind())
-    })
+    json_to_py(py, &variables)
 }
 
 fn environment_entries(
@@ -397,15 +389,10 @@ fn environment_for_prefix(
 /// Load and validate a variable file through the composer library.
 #[pyfunction]
 fn load_var_file(path: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let py = path.py();
     let path = coerce_path_like(path)?;
     let variables = sc_composer::load_var_file(Path::new(&path)).map_err(config_error_to_pyerr)?;
-    Python::attach(|py| {
-        let values = PyDict::new(py);
-        for (name, value) in variables {
-            values.set_item(name.as_str(), json_to_py(py, &value)?)?;
-        }
-        Ok(values.into_any().unbind())
-    })
+    json_to_py(py, &variables)
 }
 
 /// Initialize template literals from grouped pass-specific variables.

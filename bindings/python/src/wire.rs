@@ -5,3 +5,7 @@ pub(crate) fn enum_string<T: serde::Serialize>(value: T) -> String {
         .expect("library enum serializes as a string")
         .to_owned()
 }
+
+pub(crate) fn wrap<T: Clone, U>(values: &[T], convert: impl FnMut(T) -> U) -> Vec<U> {
+    values.iter().cloned().map(convert).collect()
+}
