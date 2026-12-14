@@ -9,10 +9,6 @@ All notable changes to this project will be documented in this file.
 
 - `sc-compose lint --target` (sc-lint runner, public since v1.9.0) is removed; run the installed `sc-lint` tool directly (Rand, 2026-12-13).
 
-### Changed
-
-- `sc-compose lint [template...]` is now the entry point to the existing template lint: named templates as `validate --lint` does, or the repository template-contracts sweep with no template (FR-8b).
-
 ## [1.9.0] - 2026-11-16
 
 ### Added

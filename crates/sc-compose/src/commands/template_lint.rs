@@ -203,7 +203,7 @@ impl TemplateContractsAccumulator {
             "command": "template-contracts",
             "data": {
                 "status": if self.error_count == 0 { "pass" } else { "fail" },
-                "scope": template_contracts_scope(),
+                "scope": "all",
                 "templates_scanned": self.template_count,
                 "context_backed_render": false,
                 "findings": self.findings,
@@ -336,53 +336,30 @@ fn template_json_escape_mode(
         })
 }
 
-/// Traverse the repository for JSON templates in the configured lint scope.
+/// Traverse the repository for JSON templates.
 fn discover_repository_json_templates(root: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut templates = Vec::new();
-    visit_template_dir(
-        root,
-        &mut templates,
-        template_contracts_scope() == "production",
-    )?;
+    visit_template_dir(root, &mut templates)?;
     templates.sort();
     Ok(templates)
 }
 
-fn visit_template_dir(
-    directory: &Path,
-    templates: &mut Vec<PathBuf>,
-    production_only: bool,
-) -> std::io::Result<()> {
+fn visit_template_dir(directory: &Path, templates: &mut Vec<PathBuf>) -> std::io::Result<()> {
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
         let path = entry.path();
         let name = entry.file_name();
         let name = name.to_string_lossy();
         if path.is_dir() {
-            if matches!(name.as_ref(), ".git" | "target" | "reports" | ".sc")
-                || (production_only && is_non_production_fixture_directory(&path))
-            {
+            if matches!(name.as_ref(), ".git" | "target" | "reports" | ".sc") {
                 continue;
             }
-            visit_template_dir(&path, templates, production_only)?;
+            visit_template_dir(&path, templates)?;
         } else if path.is_file() && is_json_template_path(&path) {
             templates.push(path);
         }
     }
     Ok(())
-}
-
-fn template_contracts_scope() -> &'static str {
-    match std::env::var("SC_COMPOSE_TEMPLATE_CONTRACTS_SCOPE").as_deref() {
-        Ok("production") => "production",
-        _ => "all",
-    }
-}
-
-fn is_non_production_fixture_directory(path: &Path) -> bool {
-    path.ends_with(Path::new(
-        "tests/fixtures/sc-lint/template-contracts/findings",
-    )) || path.ends_with(Path::new("crates/sc-composer/tests/fixtures"))
 }
 
 fn redundant_chain_offset(expression: &str) -> Option<usize> {
@@ -457,8 +434,8 @@ fn line_and_column(source: &str, offset: usize) -> (usize, usize) {
 #[cfg(test)]
 mod tests {
     use super::{
-        RepositoryTemplateLint, TemplateContractsAccumulator, is_non_production_fixture_directory,
-        lint_source, visit_template_dir,
+        RepositoryTemplateLint, TemplateContractsAccumulator, discover_repository_json_templates,
+        lint_source,
     };
     use sc_composer::DiagnosticCode;
     use serde_json::json;
@@ -491,26 +468,21 @@ mod tests {
     }
 
     #[test]
-    fn repository_traversal_excludes_intentional_negative_fixture_tree() {
+    fn repository_traversal_includes_nested_json_templates() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .and_then(Path::parent)
             .expect("workspace root");
-        let mut templates = Vec::new();
+        let templates =
+            discover_repository_json_templates(root).expect("scan repository templates");
 
-        visit_template_dir(root, &mut templates, true).expect("scan repository templates");
-
-        assert!(!templates.iter().any(|path| {
-            path.parent()
-                .is_some_and(is_non_production_fixture_directory)
-        }));
-        assert!(!templates.iter().any(|path| {
-            path.file_name()
-                .is_some_and(|name| name.to_string_lossy() == "auto.json.j2")
-        }));
         assert!(templates.iter().any(|path| {
             path.file_name()
                 .is_some_and(|name| name.to_string_lossy().ends_with(".json.j2"))
+        }));
+        assert!(!templates.iter().any(|path| {
+            path.components()
+                .any(|component| component.as_os_str() == ".sc")
         }));
     }
 

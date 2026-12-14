@@ -1,6 +1,5 @@
 set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 
-# Prepare the verified release wheel before delegating to managed recipes.
 python := if os_family() == "windows" { "python scripts/sc_lint_python.py" } else { "python3 scripts/sc_lint_python.py" }
 
 sc-compose := "cargo run --quiet --bin sc-compose --"
@@ -40,26 +39,11 @@ check-sc-sha-go-cross:
     cargo xwin check -p sc-sha-go --target x86_64-pc-windows-gnu
     cargo xwin check -p sc-sha-go --target aarch64-pc-windows-gnullvm
 
-ensure-lint-runtime:
-    python3 scripts/materialize_sc_lint_runtime.py --root .
-
 reports-init:
     {{sc-compose}} reports init --root .
 
 template-contracts:
-    {{sc-compose}} lint --root . --target template-contracts --json
-
-view target="findings":
-    {{sc-compose}} lint --root . --target view-{{target}} --json
-
-check target="native":
-    PYO3_CROSS_PYTHON_VERSION="${PYO3_CROSS_PYTHON_VERSION:-3.11}" {{sc-compose}} lint --root . --target check-{{target}} --json
-
-clippy target="native":
-    PYO3_CROSS_PYTHON_VERSION="${PYO3_CROSS_PYTHON_VERSION:-3.11}" {{sc-compose}} lint --root . --target clippy-{{target}} --json
-
-ci:
-    {{sc-compose}} lint --root . --target ci-all --json
+    {{sc-compose}} lint --root . --json
 
 test:
     cargo test --workspace

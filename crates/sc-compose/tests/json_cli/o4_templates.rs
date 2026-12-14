@@ -1,4 +1,3 @@
-use std::fs;
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -205,46 +204,6 @@ fn optional_and_empty_template_values_keep_json_types() {
     assert_eq!(
         render_template(TEMPLATES[5], &vars)["worktree_path"],
         Value::Null
-    );
-}
-
-#[test]
-fn template_contract_lint_passes_for_a_clean_o4_corpus() {
-    let root = temp_root("o4-template-contract-lint");
-    for path in TEMPLATES {
-        let destination = root.join(path);
-        fs::create_dir_all(destination.parent().unwrap()).unwrap();
-        fs::copy(template_root().join(path), destination).unwrap();
-    }
-    let target = root.join(".sc/sc-lint/targets/template-contracts.toml");
-    fs::create_dir_all(target.parent().unwrap()).unwrap();
-    fs::copy(
-        repo_root().join(".sc/sc-lint/targets/template-contracts.toml"),
-        target,
-    )
-    .unwrap();
-
-    let output = sc_compose()
-        .args([
-            "lint",
-            "--target",
-            "template-contracts",
-            "--root",
-            root.to_str().unwrap(),
-            "--json",
-        ])
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "clean O.4 corpus failed lint: {}",
-        String::from_utf8_lossy(&output.stdout)
-    );
-    let payload = parse_stdout(&output);
-    assert_eq!(payload["payload"]["raw_payload"]["data"]["status"], "pass");
-    assert_eq!(
-        payload["payload"]["raw_payload"]["data"]["templates_scanned"],
-        6
     );
 }
 

@@ -23,6 +23,8 @@ pub(crate) struct Cli {
 pub(crate) enum Command {
     #[command(about = "Export the CLI reference model")]
     Reference(ReferenceArgs),
+    #[command(about = "Lint repository templates")]
+    Lint(LintArgs),
     #[command(about = "Show a feature manual, or list available manual topics")]
     Help(HelpArgs),
     #[command(about = "Render a template or resolved profile")]
@@ -66,6 +68,14 @@ pub(crate) struct ReferenceArgs {
         long,
         help = "Emit the reference model in the diagnostic JSON envelope"
     )]
+    pub(crate) json: bool,
+}
+
+#[derive(Debug, Clone, Args)]
+pub(crate) struct LintArgs {
+    #[arg(long, default_value = ".", help = "Repository root to scan")]
+    pub(crate) root: PathBuf,
+    #[arg(long, help = "Emit the lint report as machine-readable JSON")]
     pub(crate) json: bool,
 }
 

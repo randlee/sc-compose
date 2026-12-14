@@ -279,7 +279,7 @@ Usage: sc-compose init [OPTIONS]
 
 ### `sc-compose lint`
 
-Run an allowlisted sc-lint target and write its report
+Lint repository templates
 
 ```text
 Usage: sc-compose lint [OPTIONS]
@@ -287,9 +287,8 @@ Usage: sc-compose lint [OPTIONS]
 
 **Options:**
 
-- `--json` — Emit the sc-lint envelope as machine-readable JSON
-- `--root <ROOT>` — default: `.` — Repository root passed to sc-lint
-- `--target <TARGET>` — default: `full` — Allowlisted sc-lint target
+- `--json` — Emit the lint report as machine-readable JSON
+- `--root <ROOT>` — default: `.` — Repository root to scan
 
 ### `sc-compose observability-health`
 
