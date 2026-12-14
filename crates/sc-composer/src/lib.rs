@@ -5,6 +5,7 @@
 //! families, diagnostics envelope, and typed frontmatter parsing surface used
 //! by later sprints.
 
+mod checked_validate;
 /// End-to-end composition orchestration.
 pub mod composer;
 mod custom_render;
@@ -29,6 +30,7 @@ pub mod init_workspace;
 pub mod observer;
 mod path_containment;
 mod path_utils;
+mod preflight;
 /// Format-aware output validation before emission.
 pub mod render_check;
 /// Template renderer wrapper.
@@ -38,6 +40,7 @@ pub mod resolver;
 /// Template filename extension helpers.
 pub mod template_ext;
 mod template_init;
+mod template_lint;
 /// Shared lexical scanning for Jinja variable expressions.
 pub mod template_scanner;
 /// Foundational request, result, and value-model types.
@@ -151,6 +154,21 @@ pub use var_file::{load_var_file, parse_var_file_contents};
 pub use variables::collect_variables;
 #[doc(inline)]
 pub use verify::{verify, verify_with_observer};
+
+#[doc(inline)]
+pub use checked_validate::checked_validate;
+#[doc(inline)]
+pub use init_workspace::planned_init_changes;
+#[doc(inline)]
+pub use path_utils::derived_output_path;
+#[doc(inline)]
+pub use render_check::context_summary;
+#[doc(inline)]
+pub use template_lint::{
+    TemplateContractsOutcome, TemplateContractsReport, lint_repository_templates, lint_request,
+};
+#[doc(inline)]
+pub use verify::apply_builtin_overrides;
 
 #[cfg(test)]
 mod tests {

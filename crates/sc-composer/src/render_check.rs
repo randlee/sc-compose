@@ -1,5 +1,6 @@
 //! Format-aware checks that must complete before rendered output is emitted.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -468,6 +469,55 @@ fn byte_offset_at(
         byte_offset += 1;
     }
     byte_offset
+}
+
+/// Summarize variable provenance without including its values.
+#[must_use]
+pub fn context_summary(
+    variable_sources: &BTreeMap<crate::VariableName, crate::VariableSource>,
+) -> String {
+    let mut explicit = Vec::new();
+    let mut environment = Vec::new();
+    let mut template_pack_defaults = Vec::new();
+    let mut root_defaults = Vec::new();
+    let mut included_defaults = Vec::new();
+
+    for (name, source) in variable_sources {
+        match source {
+            crate::VariableSource::ExplicitInput => explicit.push(name.to_string()),
+            crate::VariableSource::Environment => environment.push(name.to_string()),
+            crate::VariableSource::TemplateInputDefault => {
+                template_pack_defaults.push(name.to_string());
+            }
+            crate::VariableSource::FrontmatterDefault => root_defaults.push(name.to_string()),
+            crate::VariableSource::IncludedDefault => {
+                included_defaults.push(name.to_string());
+            }
+            crate::VariableSource::Builtin => {}
+        }
+    }
+
+    format!(
+        "{} explicit caller values{}; {} environment values{}; {} template-pack defaults{}; {} root frontmatter defaults{}; {} included frontmatter defaults{}",
+        explicit.len(),
+        format_context_names(&explicit),
+        environment.len(),
+        format_context_names(&environment),
+        template_pack_defaults.len(),
+        format_context_names(&template_pack_defaults),
+        root_defaults.len(),
+        format_context_names(&root_defaults),
+        included_defaults.len(),
+        format_context_names(&included_defaults),
+    )
+}
+
+fn format_context_names(names: &[String]) -> String {
+    if names.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", names.join(", "))
+    }
 }
 
 #[cfg(test)]

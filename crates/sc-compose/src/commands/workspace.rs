@@ -1,5 +1,3 @@
-use std::path::{Path, PathBuf};
-
 use crate::cli::{InitArgs, ObservabilityHealthArgs};
 use crate::observer_impl::CliObserver;
 use crate::path_utils::to_forward_slash;
@@ -24,7 +22,8 @@ pub(crate) fn run_init(
         )
     })?;
     let prompts_dir_missing = !canonical_root.join(".prompts").exists();
-    let planned_changes = planned_init_changes(&canonical_root)?;
+    let planned_changes =
+        sc_composer::planned_init_changes(&canonical_root).map_err(CommandError::compose)?;
     let result =
         sc_composer::init_workspace(&args.root, args.dry_run).map_err(CommandError::compose)?;
     if args.json {
@@ -85,23 +84,6 @@ pub(crate) fn run_observability_health(
         observability::print_observability_health(&health);
     }
     Ok(crate::exit_codes::SUCCESS)
-}
-
-fn planned_init_changes(root: &Path) -> Result<Vec<PathBuf>, CommandError> {
-    let mut changes = Vec::new();
-    let prompts_dir = root.join(".prompts");
-    if !prompts_dir.exists() {
-        changes.push(prompts_dir);
-    }
-
-    let gitignore = root.join(".gitignore");
-    let current =
-        sc_composer::read_optional_text_file(&gitignore).map_err(CommandError::compose)?;
-    if !current.lines().any(|line| line.trim() == ".prompts/") {
-        changes.push(gitignore);
-    }
-
-    Ok(changes)
 }
 
 fn actual_init_created_files(prompts_dir_missing: bool, gitignore_updated: bool) -> Vec<String> {

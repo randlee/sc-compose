@@ -120,6 +120,37 @@ fn normalize_text_for_compare(text: &str) -> String {
     text.lines().collect::<Vec<_>>().join("\n")
 }
 
+/// Apply explicit overrides restricted to the supported builtin variable names.
+///
+/// # Errors
+/// Returns [`crate::ConfigError`] when an override is not a builtin variable.
+pub fn apply_builtin_overrides(
+    request: &mut crate::ComposeRequest,
+    overrides: &[(String, String)],
+) -> Result<(), crate::ConfigError> {
+    for (name, value) in overrides {
+        if !crate::BUILTIN_VARIABLE_NAMES.contains(&name.as_str()) {
+            return Err(crate::ConfigError::new(
+                crate::DiagnosticCode::ErrConfigParse,
+                format!("invalid builtin override `{name}`"),
+            )
+            .with_recovery_hint(crate::RecoveryHint::new(
+                crate::RecoveryHintKind::ReviewConfiguration {
+                    key: format!("use one of {}", crate::BUILTIN_VARIABLE_NAMES.join(", ")),
+                },
+            )));
+        }
+        let variable = crate::VariableName::new(name.clone()).map_err(|error| {
+            crate::ConfigError::new(crate::DiagnosticCode::ErrConfigParse, error.to_string())
+                .with_source(error)
+        })?;
+        request
+            .vars_input
+            .insert(variable, serde_json::Value::String(value.clone()));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;

@@ -125,7 +125,13 @@ fn lint_payload(
     result: Result<crate::commands::template_lint::TemplateContractsReport, CommandError>,
 ) -> (Value, String, i32) {
     match result {
-        Ok(report) => (report.payload, report.raw_json, report.exit_status),
+        Ok(report) => {
+            let status = match report.outcome {
+                sc_composer::TemplateContractsOutcome::Passed => 0,
+                sc_composer::TemplateContractsOutcome::Failed => 2,
+            };
+            (report.payload, report.raw_json, status)
+        }
         Err(error) => {
             let payload = json!({
                 "ok": false,

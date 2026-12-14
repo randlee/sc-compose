@@ -201,98 +201,12 @@ fn run_checked_validate(
     resolved_path: &Path,
     args: &ValidateArgs,
     observer: &mut dyn CompositionObserver,
-    mut diagnostics: Vec<sc_composer::Diagnostic>,
+    diagnostics: Vec<sc_composer::Diagnostic>,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let meta = sc_composer::RenderCheckMeta::for_request(request, resolved_path);
-    let report = match sc_composer::compose_with_observer(request, observer) {
-        Ok(result) => {
-            let checked =
-                sc_composer::check_rendered_output_with_meta(meta.clone(), &result.rendered_text)
-                    .map_err(|error| {
-                        let annotated = error.clone().with_failing_pass(result.failing_pass);
-                        diagnostics.extend(annotated.diagnostics.clone());
-                        annotated
-                    });
-            match checked {
-                Ok(_) => build_render_check_report(
-                    meta,
-                    RenderCheckState::RenderChecked {
-                        checked_context: context_summary(&result.variable_sources),
-                    },
-                    diagnostics.clone(),
-                ),
-                Err(_) => build_render_check_report(
-                    meta,
-                    RenderCheckState::RenderInvalid,
-                    diagnostics.clone(),
-                ),
-            }
-        }
-        Err(error) => {
-            let command_error = CommandError::compose(error);
-            diagnostics.extend(command_error.diagnostics.clone());
-            let context_required = command_error.diagnostics.iter().any(|diagnostic| {
-                matches!(
-                    diagnostic.code,
-                    sc_composer::DiagnosticCode::ErrValMissingRequired
-                        | sc_composer::DiagnosticCode::ErrValMissingNestedField
-                        | sc_composer::DiagnosticCode::ErrValShapeMismatch
-                        | sc_composer::DiagnosticCode::ErrValArrayShapeMismatch
-                        | sc_composer::DiagnosticCode::ErrValUnboundVariable
-                )
-            });
-            if context_required {
-                build_render_check_report(
-                    meta,
-                    RenderCheckState::ContextRequired,
-                    diagnostics.clone(),
-                )
-            } else {
-                build_render_check_report(
-                    meta,
-                    RenderCheckState::ContractInvalid,
-                    diagnostics.clone(),
-                )
-            }
-        }
-    };
-    present_checked_validation_report(&report, diagnostics, args.json, context)?;
+    let report = sc_composer::checked_validate(request, resolved_path, observer, diagnostics);
+    present_checked_validation_report(&report, report.diagnostics().to_vec(), args.json, context)?;
     Ok(checked_validation_exit_code(&report))
-}
-
-#[derive(Debug)]
-enum RenderCheckState {
-    ContractInvalid,
-    ContextRequired,
-    RenderInvalid,
-    RenderChecked { checked_context: String },
-}
-
-/// Build the stable checked-validation report without deciding how to present it.
-fn build_render_check_report(
-    meta: sc_composer::RenderCheckMeta,
-    state: RenderCheckState,
-    diagnostics: Vec<sc_composer::Diagnostic>,
-) -> sc_composer::RenderCheckReport {
-    match state {
-        RenderCheckState::ContractInvalid => {
-            sc_composer::RenderCheckReport::ContractInvalid { meta, diagnostics }
-        }
-        RenderCheckState::ContextRequired => {
-            sc_composer::RenderCheckReport::ContextRequired { meta, diagnostics }
-        }
-        RenderCheckState::RenderInvalid => {
-            sc_composer::RenderCheckReport::RenderInvalid { meta, diagnostics }
-        }
-        RenderCheckState::RenderChecked { checked_context } => {
-            sc_composer::RenderCheckReport::RenderChecked {
-                meta,
-                checked_context,
-                diagnostics,
-            }
-        }
-    }
 }
 
 /// Present an already-built checked-validation report in the selected CLI format.
@@ -337,52 +251,7 @@ const fn checked_validation_exit_code(report: &sc_composer::RenderCheckReport) -
     }
 }
 
-pub(crate) fn context_summary(
-    variable_sources: &BTreeMap<sc_composer::VariableName, sc_composer::VariableSource>,
-) -> String {
-    let mut explicit = Vec::new();
-    let mut environment = Vec::new();
-    let mut template_pack_defaults = Vec::new();
-    let mut root_defaults = Vec::new();
-    let mut included_defaults = Vec::new();
-
-    for (name, source) in variable_sources {
-        match source {
-            sc_composer::VariableSource::ExplicitInput => explicit.push(name.to_string()),
-            sc_composer::VariableSource::Environment => environment.push(name.to_string()),
-            sc_composer::VariableSource::TemplateInputDefault => {
-                template_pack_defaults.push(name.to_string());
-            }
-            sc_composer::VariableSource::FrontmatterDefault => root_defaults.push(name.to_string()),
-            sc_composer::VariableSource::IncludedDefault => {
-                included_defaults.push(name.to_string());
-            }
-            sc_composer::VariableSource::Builtin => {}
-        }
-    }
-
-    format!(
-        "{} explicit caller values{}; {} environment values{}; {} template-pack defaults{}; {} root frontmatter defaults{}; {} included frontmatter defaults{}",
-        explicit.len(),
-        format_context_names(&explicit),
-        environment.len(),
-        format_context_names(&environment),
-        template_pack_defaults.len(),
-        format_context_names(&template_pack_defaults),
-        root_defaults.len(),
-        format_context_names(&root_defaults),
-        included_defaults.len(),
-        format_context_names(&included_defaults),
-    )
-}
-
-fn format_context_names(names: &[String]) -> String {
-    if names.is_empty() {
-        String::new()
-    } else {
-        format!(" ({})", names.join(", "))
-    }
-}
+pub(crate) use sc_composer::context_summary;
 
 fn report_state(report: &sc_composer::RenderCheckReport) -> &'static str {
     match report {
@@ -396,34 +265,49 @@ fn report_state(report: &sc_composer::RenderCheckReport) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        RenderCheckState, build_render_check_report, checked_validation_exit_code,
-        checked_validation_json_payload, report_state,
-    };
+    use super::{checked_validation_exit_code, checked_validation_json_payload, report_state};
     use serde_json::json;
 
     #[test]
     fn checked_validation_report_states_preserve_presentation_and_exit_contracts() {
+        let meta = sc_composer::RenderCheckMeta::for_template("payload.json.j2");
         let cases = [
-            (RenderCheckState::ContractInvalid, "contract_invalid", false),
-            (RenderCheckState::ContextRequired, "context_required", false),
-            (RenderCheckState::RenderInvalid, "render_invalid", false),
             (
-                RenderCheckState::RenderChecked {
+                sc_composer::RenderCheckReport::ContractInvalid {
+                    meta: meta.clone(),
+                    diagnostics: Vec::new(),
+                },
+                "contract_invalid",
+                false,
+            ),
+            (
+                sc_composer::RenderCheckReport::ContextRequired {
+                    meta: meta.clone(),
+                    diagnostics: Vec::new(),
+                },
+                "context_required",
+                false,
+            ),
+            (
+                sc_composer::RenderCheckReport::RenderInvalid {
+                    meta: meta.clone(),
+                    diagnostics: Vec::new(),
+                },
+                "render_invalid",
+                false,
+            ),
+            (
+                sc_composer::RenderCheckReport::RenderChecked {
+                    meta: meta.clone(),
                     checked_context: "1 explicit caller values (value)".to_owned(),
+                    diagnostics: Vec::new(),
                 },
                 "render_checked",
                 true,
             ),
         ];
 
-        for (state, expected_state, expected_valid) in cases {
-            let report = build_render_check_report(
-                sc_composer::RenderCheckMeta::for_template("payload.json.j2"),
-                state,
-                Vec::new(),
-            );
-
+        for (report, expected_state, expected_valid) in cases {
             assert_eq!(report_state(&report), expected_state);
             let payload = checked_validation_json_payload(&report).unwrap();
             let mut expected_payload = json!({

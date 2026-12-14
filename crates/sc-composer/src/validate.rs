@@ -2,11 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::observer::{
-    CompositionObserver, IncludeOutcomeEvent, NoopObserver, ResolveAttemptEvent,
-    ResolveOutcomeEvent, ValidationOutcomeEvent,
-};
-use crate::path_utils::to_forward_slash;
+use crate::observer::{CompositionObserver, NoopObserver, ValidationOutcomeEvent};
 use crate::{ComposeError, ComposeRequest, ExpandedTemplate, ValidationReport};
 
 /// Validate a compose request without rendering output.
@@ -61,46 +57,7 @@ pub fn validate_with_observer_and_delimiters_with_expansion(
     observer: &mut dyn CompositionObserver,
     variable_delimiters: Option<(&str, &str)>,
 ) -> Result<(ValidationReport, ExpandedTemplate), ComposeError> {
-    observer.on_resolve_attempt(&ResolveAttemptEvent {
-        template: match &request.mode {
-            crate::types::ComposeMode::Profile { kind, name } => format!("{kind:?}:{name}"),
-            crate::types::ComposeMode::File { template_path } => to_forward_slash(template_path),
-        },
-    });
-    let resolve_result = crate::resolve_template_path(request).inspect_err(|error| {
-        if let ComposeError::Resolve(resolve_error) = &error {
-            observer.on_resolve_outcome(&ResolveOutcomeEvent {
-                resolved_path: None,
-                attempted_paths: resolve_error.attempted_paths().to_vec(),
-                code: Some(resolve_error.code()),
-            });
-        }
-    })?;
-    observer.on_resolve_outcome(&ResolveOutcomeEvent {
-        resolved_path: Some(resolve_result.resolved_path.clone()),
-        attempted_paths: resolve_result.attempted_paths.clone(),
-        code: None,
-    });
-
-    let expanded = crate::expand_includes(
-        &resolve_result.resolved_path,
-        &request.root,
-        &request.policy,
-    )
-    .inspect_err(|error| {
-        if let ComposeError::Include(include_error) = &error {
-            observer.on_include_outcome(&IncludeOutcomeEvent {
-                resolved_files: Vec::new(),
-                include_chain: include_error.include_chain().to_vec(),
-                code: Some(include_error.code()),
-            });
-        }
-    })?;
-    observer.on_include_outcome(&IncludeOutcomeEvent {
-        resolved_files: expanded.resolved_files.clone(),
-        include_chain: Vec::new(),
-        code: None,
-    });
+    let (resolve_result, expanded) = crate::preflight::resolve_and_expand(request, observer, None)?;
 
     let (mut report, _) = crate::validation::validate_expanded_with_delimiters(
         request,

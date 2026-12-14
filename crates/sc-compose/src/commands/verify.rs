@@ -13,27 +13,23 @@ pub(crate) fn run_verify(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let common = effective_common_args(args)?;
-    let result = if args.all {
+    let mut request = if args.all {
         let pass_inputs =
             parse_pass_inputs(std::env::args_os(), "verify").map_err(pass_inputs_parse_error)?;
-        let mut request = build_multi_pass_request(
+        build_multi_pass_request(
             &common,
             (None, None),
             std::collections::BTreeMap::default(),
             &pass_inputs,
-        )?;
-        context.apply_roots(&mut request);
-        apply_builtin_overrides(&mut request, &args.builtin_vars)?;
-        sc_composer::verify_with_observer(&request, &args.deployed, observer)
-            .map_err(CommandError::compose)?
+        )?
     } else {
-        let mut request =
-            build_request(&common, (None, None), std::collections::BTreeMap::default())?;
-        context.apply_roots(&mut request);
-        apply_builtin_overrides(&mut request, &args.builtin_vars)?;
-        sc_composer::verify_with_observer(&request, &args.deployed, observer)
-            .map_err(CommandError::compose)?
+        build_request(&common, (None, None), std::collections::BTreeMap::default())?
     };
+    context.apply_roots(&mut request);
+    sc_composer::apply_builtin_overrides(&mut request, &args.builtin_vars)
+        .map_err(|error| CommandError::compose(error.into()))?;
+    let result = sc_composer::verify_with_observer(&request, &args.deployed, observer)
+        .map_err(CommandError::compose)?;
 
     if args.json {
         print_json(
@@ -107,31 +103,4 @@ fn pass_inputs_parse_error(error: String) -> CommandError {
                 .to_owned(),
         })],
     )
-}
-
-fn apply_builtin_overrides(
-    request: &mut sc_composer::ComposeRequest,
-    overrides: &[(String, String)],
-) -> Result<(), CommandError> {
-    for (name, value) in overrides {
-        if !sc_composer::BUILTIN_VARIABLE_NAMES.contains(&name.as_str()) {
-            return Err(CommandError::usage_with_code_and_hints(
-                anyhow!("invalid builtin override `{name}`"),
-                DiagnosticCode::ErrConfigParse,
-                vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                    key: format!(
-                        "use one of {}",
-                        sc_composer::BUILTIN_VARIABLE_NAMES.join(", ")
-                    ),
-                })],
-            ));
-        }
-        let variable = sc_composer::VariableName::new(name.clone()).map_err(|error| {
-            CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-        })?;
-        request
-            .vars_input
-            .insert(variable, serde_json::Value::String(value.clone()));
-    }
-    Ok(())
 }

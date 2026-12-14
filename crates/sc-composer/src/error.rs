@@ -5,6 +5,7 @@ use crate::diagnostics::DiagnosticCode;
 use std::fmt;
 
 mod config;
+mod diagnostics;
 mod display;
 mod include;
 mod recovery;

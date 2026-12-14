@@ -24,11 +24,10 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
     let gitignore = canonical_root.join(".gitignore");
     let templates = scan_templates(&canonical_root)?;
 
-    let prompts_dir_missing = !prompts_dir.exists();
-    let mut current_gitignore = read_optional_text_file(&gitignore)?;
-    let gitignore_updated = !current_gitignore
-        .lines()
-        .any(|line| line.trim() == ".prompts/");
+    let state = read_init_state(&canonical_root)?;
+    let prompts_dir_missing = state.prompts_missing;
+    let gitignore_updated = state.gitignore_updated();
+    let mut current_gitignore = state.gitignore;
 
     if !dry_run && !prompts_dir_missing && !gitignore_updated {
         return Err(ConfigError::new(
@@ -174,6 +173,44 @@ fn scan_templates_recursive(
         }
     }
     Ok(())
+}
+
+struct InitState {
+    prompts_missing: bool,
+    gitignore: String,
+}
+impl InitState {
+    fn gitignore_updated(&self) -> bool {
+        !self
+            .gitignore
+            .lines()
+            .any(|line| line.trim() == ".prompts/")
+    }
+    fn planned_changes(&self, root: &Path) -> Vec<PathBuf> {
+        let mut changes = Vec::new();
+        if self.prompts_missing {
+            changes.push(root.join(".prompts"));
+        }
+        if self.gitignore_updated() {
+            changes.push(root.join(".gitignore"));
+        }
+        changes
+    }
+}
+fn read_init_state(root: &Path) -> Result<InitState, ComposeError> {
+    let prompts_missing = !root.join(".prompts").exists();
+    let gitignore = read_optional_text_file(&root.join(".gitignore"))?;
+    Ok(InitState {
+        prompts_missing,
+        gitignore,
+    })
+}
+/// List workspace initialization changes without performing writes.
+///
+/// # Errors
+/// Returns [`ComposeError`] if the existing ignore file cannot be read.
+pub fn planned_init_changes(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
+    Ok(read_init_state(root)?.planned_changes(root))
 }
 
 #[cfg(test)]
