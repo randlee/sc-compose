@@ -68,3 +68,37 @@ fn example_not_found(store: &TemplateStore, name: &str) -> CommandError {
         })],
     )
 }
+
+#[cfg(test)]
+mod injected_settings_tests {
+    #[test]
+    fn missing_executable_directory_keeps_the_develop_config_error() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        std::fs::create_dir(root.join(".sc")).unwrap();
+        let settings = sc_compose_config::load(&sc_compose_config::LoadContext {
+            workspace_root: root.clone(),
+            current_dir: Some(root),
+            home: None,
+            exe_dir: None,
+            environment: Vec::new(),
+        });
+        assert!(settings.data_dir.is_none());
+        assert!(settings.warnings.is_empty());
+        let context = crate::config_context::CommandContext {
+            settings,
+            diagnostics: Vec::new(),
+        };
+        let error = super::examples_store(&context).unwrap_err();
+        assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
+        assert_eq!(
+            error.diagnostic_code,
+            Some(sc_composer::DiagnosticCode::ErrConfigParse)
+        );
+        assert!(matches!(&error.recovery_hints[0].kind,
+            sc_composer::RecoveryHintKind::ReviewConfiguration { key }
+                if key == "set SC_COMPOSE_DATA_DIR"));
+        let envelope = crate::json_output::envelope(serde_json::json!({}), error.diagnostics);
+        assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    }
+}

@@ -8,8 +8,8 @@ use serde_json::json;
 
 #[test]
 fn custom_delimiters_preserve_root_defaults_builtin_paths_and_explicit_precedence() {
-    let root = std::env::temp_dir().join(format!("sc-custom-render-{}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
     let template = root.join("custom.md.j2");
     std::fs::write(&template, "---\ndefaults:\n  name: root\n---\n[[ name ]]|[[ TEMPLATE_NAME ]]|[[ HOSTNAME ]]|{{ untouched }}\n@<child.md.j2>").unwrap();
     std::fs::write(
@@ -61,12 +61,12 @@ fn custom_delimiters_preserve_root_defaults_builtin_paths_and_explicit_precedenc
         defaults.rendered_text,
         "root|caller-name|provided-host|{{ untouched }}\nmissing"
     );
-    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
 fn shared_output_check_preserves_format_policy() {
-    let root = std::env::temp_dir();
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
     let request = ComposeRequest {
         runtime: None,
         mode: ComposeMode::File {

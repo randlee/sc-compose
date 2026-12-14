@@ -44,8 +44,8 @@ fn explicit_sources_override_environment_in_file_and_inline_order() {
 
 #[test]
 fn loading_is_content_driven_and_preserves_read_error_context() {
-    let path =
-        std::env::temp_dir().join(format!("sc-composer-var-file-{}.json", std::process::id()));
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("variables.json");
     std::fs::write(&path, "enabled: true\nitems: [1, two]\n").unwrap();
     let values = load_var_file(&path).unwrap();
     std::fs::remove_file(&path).unwrap();

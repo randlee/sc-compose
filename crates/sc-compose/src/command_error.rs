@@ -198,3 +198,43 @@ fn compose_error_recovery_hints(error: &ComposeError) -> Vec<RecoveryHint> {
         ComposeError::Resolve(_) | ComposeError::Include(_) | ComposeError::Render(_) => Vec::new(),
     }
 }
+
+#[cfg(test)]
+mod write_error_tests {
+    #[test]
+    fn append_precondition_error_preserves_json_path_and_escapes_recovery_text() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("records\u{202e}.jsonl");
+        std::fs::write(&path, "{}").unwrap();
+        let composed = sc_composer::ComposeResult {
+            rendered_text: "{}".to_owned(),
+            resolve_result: sc_composer::ResolveResult {
+                resolved_path: "record.json.j2".into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let native = sc_composer::write_composed(&composed, Some(&path), false, true).unwrap_err();
+        let error = super::CommandError::write_output(native);
+        let envelope =
+            crate::json_output::envelope(serde_json::json!({}), error.diagnostics.clone());
+        assert_eq!(
+            envelope["diagnostics"][0]["code"],
+            "ERR_RENDER_APPEND_NO_FINAL_NEWLINE"
+        );
+        assert_eq!(envelope["diagnostics"][0]["path"], serde_json::json!(path));
+        let human = error.to_string();
+        assert!(!human.contains('\u{202e}'), "{human:?}");
+        assert!(
+            !human
+                .chars()
+                .any(|character| character.is_control() && character != '\n')
+        );
+        let hint = human
+            .lines()
+            .find(|line| line.starts_with("recovery: inspect "))
+            .unwrap();
+        assert!(hint.ends_with("records\\u{202E}.jsonl"), "{hint}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{}");
+    }
+}

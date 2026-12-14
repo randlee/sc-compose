@@ -4,7 +4,8 @@ use sc_composer::{
 
 #[test]
 fn library_template_init_dry_run_and_write_preserve_single_pass_bytes() {
-    let path = std::env::temp_dir().join(format!("sc-template-init-{}.md", std::process::id()));
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("template.md");
     let original = "hello café world\n";
     std::fs::write(&path, original).unwrap();
     let passes = [TemplateInitPass {
@@ -23,13 +24,12 @@ fn library_template_init_dry_run_and_write_preserve_single_pass_bytes() {
     let error = template_init(&path, &passes, false, false).unwrap_err();
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigReadonly));
     assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
-    std::fs::remove_file(path).unwrap();
 }
 
 #[test]
 fn library_template_init_validates_passes_before_io_and_keeps_path_recovery() {
-    let root = std::env::temp_dir().join(format!("sc-template-init-errors-{}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
     let path = root.join("missing.md");
     let error = template_init(&path, &[], false, true).unwrap_err();
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
@@ -53,5 +53,4 @@ fn library_template_init_validates_passes_before_io_and_keeps_path_recovery() {
             .unwrap()
             .is::<std::io::Error>()
     );
-    std::fs::remove_dir_all(root).unwrap();
 }

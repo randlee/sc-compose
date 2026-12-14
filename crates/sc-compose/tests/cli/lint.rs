@@ -11,7 +11,7 @@ fn lint_named_template_reports_same_findings_as_validate_lint() {
 
     let lint = sc_compose()
         .args(["lint", "payload.json.j2", "--root", root, "--json"])
-        .output()
+        .bounded_output()
         .expect("run named template lint");
     let validate = sc_compose()
         .args([
@@ -25,7 +25,7 @@ fn lint_named_template_reports_same_findings_as_validate_lint() {
             "payload.json.j2",
             "--json",
         ])
-        .output()
+        .bounded_output()
         .expect("run validate --lint");
 
     assert_eq!(lint.status.code(), Some(2));
@@ -66,7 +66,7 @@ fn lint_without_template_runs_repository_sweep() {
             fixture.path.to_str().expect("UTF-8 fixture root"),
             "--json",
         ])
-        .output()
+        .bounded_output()
         .expect("run repository template lint");
 
     assert_eq!(output.status.code(), Some(2));

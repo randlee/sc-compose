@@ -3272,7 +3272,7 @@ fn configured_peer_root_allows_confined_include() {
         .arg(&root)
         .arg("--file")
         .arg("template.md.j2")
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(
         output.status.success(),
@@ -3295,7 +3295,7 @@ fn init_with_nonexistent_root_preserves_error_and_loads_cwd_config() {
         .args(["init", "--root"])
         .arg(&destination)
         .arg("--json")
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(!output.status.success());
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -3322,7 +3322,7 @@ fn init_existing_root_still_succeeds() {
     let output = isolated_config_command(&root)
         .args(["init", "--root"])
         .arg(&root)
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(
         output.status.success(),
@@ -3344,7 +3344,7 @@ fn config_warning_appears_in_json_diagnostics() {
         .args(["render", "--mode", "file", "--root"])
         .arg(&root)
         .args(["--file", "template.md.j2", "--json"])
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(
         output.status.success(),
@@ -3376,7 +3376,7 @@ fn custom_delimiter_validation_presents_each_diagnostic_once() {
             "]]",
             "--strict",
         ])
-        .output()
+        .bounded_output()
         .unwrap();
     assert_eq!(output.status.code(), Some(2));
     let stderr = String::from_utf8(output.stderr).unwrap();
@@ -3402,7 +3402,7 @@ fn json_var_file_error_preserves_the_io_cause() {
         .args(["--file", "template.txt.j2", "--var-file"])
         .arg(&missing)
         .arg("--json")
-        .output()
+        .bounded_output()
         .unwrap();
     assert_eq!(output.status.code(), Some(3));
     let payload = parse_stdout(&output);
@@ -3420,7 +3420,7 @@ fn json_template_init_error_preserves_the_io_cause() {
         .arg(&missing)
         .args(["--pass", "1", "--var", "name=literal"])
         .arg("--json")
-        .output()
+        .bounded_output()
         .unwrap();
     assert_eq!(output.status.code(), Some(3));
     let payload = parse_stdout(&output);
@@ -3444,7 +3444,7 @@ fn output_write_errors_preserve_one_cause_in_text_and_json() {
         if json {
             command.arg("--json");
         }
-        let output = command.output().unwrap();
+        let output = command.bounded_output().unwrap();
         assert_eq!(output.status.code(), Some(2));
         let message = if json {
             parse_stdout(&output)["diagnostics"][0]["message"]

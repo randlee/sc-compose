@@ -475,6 +475,13 @@ fn graph_integration_refuses_ambient_beads_dir_before_launching_bd() {
         .env("BEADS_DIR", "must-not-be-used");
     let output = run_command(&mut child);
     assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("graph integration refuses ambient BEADS_DIR; unset it before running"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!String::from_utf8_lossy(&output.stdout).contains(BODY_COMPLETED));
 }
 #[test]
 #[ignore = "real bd: run with scripts/test_real_bd.py (needs BD_EXECUTABLE)"]

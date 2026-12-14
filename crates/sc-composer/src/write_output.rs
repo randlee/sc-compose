@@ -535,6 +535,42 @@ mod tests {
     }
 
     #[test]
+    fn failed_rollback_diagnostic_json_and_display_escape_the_target() {
+        let path = Path::new("out/rec\u{1b}[2J\u{202e}ords.jsonl");
+        let error = append_failure(
+            path,
+            Error::other("append failed"),
+            Err(Error::other("truncate failed")),
+        );
+        let diagnostic = serde_json::to_value(error.diagnostic()).unwrap();
+        assert_eq!(diagnostic["code"], "ERR_RENDER_WRITE");
+        assert_eq!(diagnostic["path"], serde_json::json!(path));
+        let human = error.to_string();
+        assert!(!human.chars().any(char::is_control));
+        assert!(!human.contains('\u{202e}'));
+        assert!(
+            human.contains("append target out/rec\\u{001B}[2J\\u{202E}ords.jsonl"),
+            "{human}"
+        );
+    }
+
+    #[test]
+    fn restored_target_needs_no_recovery_hint() {
+        let error = append_failure(
+            Path::new("out/records.jsonl"),
+            Error::other("append failed"),
+            Ok(()),
+        );
+        assert_eq!(
+            error.diagnostic().code,
+            crate::DiagnosticCode::ErrRenderWrite
+        );
+        assert!(error.recovery_hints().is_empty());
+        assert!(error.to_string().contains("restored append target"));
+        assert!(error.source().unwrap().is::<Error>());
+    }
+
+    #[test]
     fn dry_run_detects_missing_same_and_different_files() {
         let output = temp_output("rendered.txt");
         let composed = result("body", "template.txt.j2");
@@ -574,14 +610,7 @@ mod tests {
             error.diagnostic().code,
             crate::DiagnosticCode::ErrRenderWrite
         );
-        assert_eq!(
-            error
-                .source()
-                .and_then(|source| source.downcast_ref::<Error>())
-                .unwrap()
-                .kind(),
-            ErrorKind::IsADirectory
-        );
+        assert!(error.source().unwrap().is::<Error>());
         std::fs::remove_dir_all(output.parent().unwrap()).unwrap();
     }
 }

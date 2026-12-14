@@ -8,15 +8,6 @@ use sc_composer::{
     derived_output_path, lint_repository_templates, lint_request, planned_init_changes,
 };
 
-fn root(label: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "sc-library-planning-{label}-{}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&path).unwrap();
-    path.canonicalize().unwrap()
-}
-
 fn request(root: &Path, name: &str, source: &str) -> ComposeRequest {
     std::fs::write(root.join(name), source).unwrap();
     ComposeRequest {
@@ -36,7 +27,8 @@ fn request(root: &Path, name: &str, source: &str) -> ComposeRequest {
 
 #[test]
 fn checked_validation_classifies_all_outcomes_and_retains_supplied_diagnostics() {
-    let root = root("checked");
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
     for (name, source, expected) in [
         (
             "valid.json.j2",
@@ -74,12 +66,12 @@ fn checked_validation_classifies_all_outcomes_and_retains_supplied_diagnostics()
         assert_eq!(serde_json::to_value(&report).unwrap()["state"], expected);
         assert_eq!(report.permits_emission(), expected == "render_checked");
     }
-    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
 fn repository_lint_uses_request_analyzer_and_keeps_warnings_nonfatal() {
-    let root = root("lint");
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
     let request = request(&root, "auto.json.j2", "{\"value\": \"{{ value }}\"}");
     let diagnostics = lint_request(&request).unwrap();
     assert_eq!(diagnostics.len(), 1);
@@ -106,12 +98,12 @@ fn repository_lint_uses_request_analyzer_and_keeps_warnings_nonfatal() {
     assert_eq!(report.outcome, TemplateContractsOutcome::Passed);
     assert_eq!(report.payload["ok"], true);
     assert!(!report.payload["diagnostics"].as_array().unwrap().is_empty());
-    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
 fn builtin_overrides_output_paths_and_init_planning_are_callable_without_cli_state() {
-    let root = root("planning");
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
     let mut request = request(&root, "note.md.j2", "text");
     apply_builtin_overrides(
         &mut request,
@@ -156,7 +148,6 @@ fn builtin_overrides_output_paths_and_init_planning_are_callable_without_cli_sta
         std::fs::read_to_string(root.join(".gitignore")).unwrap(),
         "other\n.prompts/\n"
     );
-    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[derive(Default)]
@@ -181,7 +172,8 @@ impl sc_composer::CompositionObserver for Events {
 
 #[test]
 fn checked_validation_retains_the_two_existing_operation_callback_sequences() {
-    let root = root("events");
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
     let request = request(&root, "template.json.j2", "{\"ok\":true}");
     let mut events = Events::default();
     let static_report = sc_composer::validate_with_observer(&request, &mut events).unwrap();
@@ -206,5 +198,4 @@ fn checked_validation_retains_the_two_existing_operation_callback_sequences() {
             "rendered"
         ]
     );
-    std::fs::remove_dir_all(root).unwrap();
 }

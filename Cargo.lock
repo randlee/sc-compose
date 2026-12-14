@@ -736,6 +736,7 @@ dependencies = [
  "sc-observability-types",
  "serde",
  "serde_json",
+ "tempfile",
  "ulid",
  "yaml_serde",
 ]
@@ -798,6 +799,7 @@ dependencies = [
  "serde",
  "serde_json",
  "similar",
+ "tempfile",
  "thiserror",
  "time",
  "toml 0.9.11+spec-1.1.0",
