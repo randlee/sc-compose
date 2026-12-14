@@ -9,8 +9,12 @@ Generated from the CLI command tree. Do not hand-edit.
 Standalone template composition CLI
 
 ```text
-Usage: sc-compose <COMMAND>
+Usage: sc-compose [OPTIONS] <COMMAND>
 ```
+
+**Options:**
+
+- `--json` — Emit machine-readable JSON
 
 Detailed feature manuals ship with this CLI — run `sc-compose help` (or `sc-compose help <topic>`) to read them, starting from the exit-code contract.
 

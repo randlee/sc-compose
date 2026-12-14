@@ -4,8 +4,8 @@ use std::sync::LazyLock;
 use crate::observability::validated_service_name;
 use crate::path_utils::to_forward_slash;
 use sc_composer::{
-    CompositionObserver, IncludeOutcomeEvent, ObservationEvent, ObservationSink,
-    RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent, ValidationOutcomeEvent,
+    CompositionObserver, IncludeOutcomeEvent, RenderOutcomeEvent, ResolveAttemptEvent,
+    ResolveOutcomeEvent, ValidationOutcomeEvent,
 };
 use sc_observability::v2::Logger;
 use sc_observability::{
@@ -248,10 +248,10 @@ impl CompositionObserver for CliObserver {
     }
 
     fn on_resolve_outcome(&mut self, event: &ResolveOutcomeEvent) {
-        let labels = if event.code.is_some() {
-            &*RESOLVE_FAILED
+        let (labels, level, message) = if event.code.is_some() {
+            (&*RESOLVE_FAILED, Level::Error, "resolve failed")
         } else {
-            &*RESOLVE_RESOLVED
+            (&*RESOLVE_RESOLVED, Level::Info, "resolve completed")
         };
         let mut fields = Map::new();
         fields.insert(
@@ -272,16 +272,8 @@ impl CompositionObserver for CliObserver {
         }
         self.emit_record(LogRecord::new(
             labels,
-            if event.code.is_some() {
-                Level::Error
-            } else {
-                Level::Info
-            },
-            if event.code.is_some() {
-                "resolve failed"
-            } else {
-                "resolve completed"
-            },
+            level,
+            message,
             event
                 .code
                 .map(|code| event_diagnostic(code.as_str(), "resolve failed", &fields)),
@@ -290,10 +282,14 @@ impl CompositionObserver for CliObserver {
     }
 
     fn on_include_outcome(&mut self, event: &IncludeOutcomeEvent) {
-        let labels = if event.code.is_some() {
-            &*INCLUDE_FAILED
+        let (labels, level, message) = if event.code.is_some() {
+            (&*INCLUDE_FAILED, Level::Error, "include expansion failed")
         } else {
-            &*INCLUDE_EXPANDED
+            (
+                &*INCLUDE_EXPANDED,
+                Level::Info,
+                "include expansion completed",
+            )
         };
         let mut fields = Map::new();
         fields.insert(
@@ -321,16 +317,8 @@ impl CompositionObserver for CliObserver {
         }
         self.emit_record(LogRecord::new(
             labels,
-            if event.code.is_some() {
-                Level::Error
-            } else {
-                Level::Info
-            },
-            if event.code.is_some() {
-                "include expansion failed"
-            } else {
-                "include expansion completed"
-            },
+            level,
+            message,
             event
                 .code
                 .map(|code| event_diagnostic(code.as_str(), "include expansion failed", &fields)),
@@ -410,26 +398,6 @@ impl CompositionObserver for CliObserver {
                 .map(|code| event_diagnostic(code.as_str(), "render failed", &fields)),
             fields,
         ));
-    }
-}
-
-impl ObservationSink for CliObserver {
-    /// Dispatch `ObservationEvent` values from `sc-composer` observer hooks.
-    ///
-    /// This method is unrelated to the deprecated `sc-observability::Logger::emit()`
-    /// compatibility path; CLI logging writes happen through `Logger::log()`.
-    fn emit(&mut self, event: &ObservationEvent) {
-        match event {
-            ObservationEvent::PassStart(event) => self.on_pass_start(event),
-            ObservationEvent::PassEnd(event) => self.on_pass_end(event),
-            ObservationEvent::VerifyStart(event) => self.on_verify_start(event),
-            ObservationEvent::VerifyEnd(event) => self.on_verify_end(event),
-            ObservationEvent::ResolveAttempt(event) => self.on_resolve_attempt(event),
-            ObservationEvent::ResolveOutcome(event) => self.on_resolve_outcome(event),
-            ObservationEvent::IncludeExpandOutcome(event) => self.on_include_outcome(event),
-            ObservationEvent::ValidationOutcome(event) => self.on_validation_outcome(event),
-            ObservationEvent::RenderOutcome(event) => self.on_render_outcome(event),
-        }
     }
 }
 

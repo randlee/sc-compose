@@ -15,6 +15,8 @@ pub(crate) use crate::commands::reports::{
     after_help = "Detailed feature manuals ship with this CLI — run `sc-compose help` (or `sc-compose help <topic>`) to read them, starting from the exit-code contract."
 )]
 pub(crate) struct Cli {
+    #[arg(long, global = true, help = "Emit machine-readable JSON")]
+    pub(crate) json: bool,
     #[command(subcommand)]
     pub(crate) command: Command,
 }

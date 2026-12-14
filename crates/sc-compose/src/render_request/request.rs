@@ -17,22 +17,7 @@ pub(crate) fn build_request(
     blocks: (Option<String>, Option<String>),
     vars_defaults: BTreeMap<VariableName, InputValue>,
 ) -> Result<ComposeRequest, CommandError> {
-    let root = build_root(&args.root)?;
-    let mode = build_mode(args)?;
-    let mut policy = compose_policy(&args.input);
-    policy.json_escape_mode = args.json_escape_mode.map(Into::into);
-
-    Ok(ComposeRequest {
-        runtime: args.runtime.map(runtime_kind),
-        mode,
-        root,
-        vars_input: load_cli_and_file_vars(&args.input)?,
-        vars_env: load_prefixed_env_vars(&args.input)?,
-        vars_defaults,
-        guidance_block: blocks.0,
-        user_prompt: blocks.1,
-        policy,
-    })
+    build_common_request(args, blocks, vars_defaults, None)
 }
 
 pub(crate) fn build_multi_pass_request(
@@ -41,17 +26,27 @@ pub(crate) fn build_multi_pass_request(
     vars_defaults: BTreeMap<VariableName, InputValue>,
     pass_inputs: &[PassInputArgs],
 ) -> Result<ComposeRequest, CommandError> {
+    build_common_request(args, blocks, vars_defaults, Some(pass_inputs))
+}
+
+fn build_common_request(
+    args: &CommonArgs,
+    blocks: (Option<String>, Option<String>),
+    vars_defaults: BTreeMap<VariableName, InputValue>,
+    pass_inputs: Option<&[PassInputArgs]>,
+) -> Result<ComposeRequest, CommandError> {
     let root = build_root(&args.root)?;
     let mode = build_mode(args)?;
-
-    let vars_input = collect_pass_union(pass_inputs)?;
-    let vars_env = load_prefixed_env_vars(&args.input)?;
-    let mut policy = sc_composer::ComposePolicy {
-        passes: build_pass_configs(pass_inputs)?,
-        ..compose_policy(&args.input)
+    let vars_input = match pass_inputs {
+        Some(passes) => collect_pass_union(passes)?,
+        None => load_cli_and_file_vars(&args.input)?,
     };
+    let vars_env = load_prefixed_env_vars(&args.input)?;
+    let mut policy = compose_policy(&args.input);
+    if let Some(passes) = pass_inputs {
+        policy.passes = build_pass_configs(passes)?;
+    }
     policy.json_escape_mode = args.json_escape_mode.map(Into::into);
-
     Ok(ComposeRequest {
         runtime: args.runtime.map(runtime_kind),
         mode,

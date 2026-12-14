@@ -94,10 +94,10 @@ fn effective_common_args(args: &VerifyArgs) -> Result<CommonArgs, CommandError> 
     Ok(common)
 }
 
-fn pass_inputs_parse_error(error: String) -> CommandError {
+pub(super) fn pass_inputs_parse_error(error: String) -> CommandError {
     CommandError::usage_with_code_and_hints(
         anyhow!(error),
-        DiagnosticCode::ErrConfigParse,
+        sc_composer::DiagnosticCode::ErrConfigParse,
         vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
             key: "when using --all, declare each --pass N group before its --var/--var-file arguments"
                 .to_owned(),

@@ -128,14 +128,11 @@ pub(crate) fn run_render(
         );
     }
 
-    if args.brace_count.is_some() || args.variable_delimiters.is_some() {
-        let mut request = build_render_request(args)?;
-        context.apply_roots(&mut request);
-        return compose_render::execute_custom_delimiter_render(&request, args, observer, context);
-    }
-
     let mut request = build_render_request(args)?;
     context.apply_roots(&mut request);
+    if args.brace_count.is_some() || args.variable_delimiters.is_some() {
+        return compose_render::execute_custom_delimiter_render(&request, args, observer, context);
+    }
     compose_render::execute_render(&request, &args.render, observer, context)
 }
 

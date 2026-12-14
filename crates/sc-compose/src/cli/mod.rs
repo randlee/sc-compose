@@ -132,3 +132,32 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod global_json_position_tests {
+    use super::{Cli, command_wants_json};
+    use clap::Parser;
+
+    #[test]
+    fn json_flag_works_before_and_between_command_levels() {
+        for args in [
+            vec!["sc-compose", "--json", "help"],
+            vec!["sc-compose", "--json", "reports", "verify"],
+            vec!["sc-compose", "reports", "--json", "verify"],
+            vec!["sc-compose", "examples", "--json", "list"],
+            vec!["sc-compose", "templates", "--json", "list"],
+            vec!["sc-compose", "reports", "verify", "--json"],
+            vec![
+                "sc-compose",
+                "bead",
+                "--json",
+                "render",
+                "--request",
+                "in.json",
+            ],
+        ] {
+            let parsed = Cli::try_parse_from(args.clone()).expect("valid global JSON flag");
+            assert!(command_wants_json(&parsed.command), "{args:?}");
+        }
+    }
+}

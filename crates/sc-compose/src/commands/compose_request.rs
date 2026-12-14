@@ -1,9 +1,7 @@
 use std::collections::BTreeMap;
 
-use anyhow::anyhow;
-use sc_composer::{
-    ComposeRequest, ExpandedTemplate, Frontmatter, RecoveryHint, RecoveryHintKind, ResolveResult,
-};
+use crate::commands::verify::pass_inputs_parse_error;
+use sc_composer::{ComposeRequest, ExpandedTemplate, Frontmatter, ResolveResult};
 
 use crate::CommandError;
 use crate::cli::{RenderArgs, ValidateArgs, parse_pass_inputs};
@@ -83,15 +81,4 @@ fn stdin_reads(pass_inputs: &[crate::cli::PassInputArgs]) -> usize {
         .flat_map(|pass| pass.var_files.iter())
         .filter(|path| path.as_str() == "-")
         .count()
-}
-
-fn pass_inputs_parse_error(error: String) -> CommandError {
-    CommandError::usage_with_code_and_hints(
-        anyhow!(error),
-        sc_composer::DiagnosticCode::ErrConfigParse,
-        vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-            key: "when using --all, declare each --pass N group before its --var/--var-file arguments"
-                .to_owned(),
-        })],
-    )
 }
