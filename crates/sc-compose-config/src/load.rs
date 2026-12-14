@@ -220,27 +220,28 @@ impl Loader<'_> {
             .and_then(|value| resolve_path(self.ctx, base, value))
         else {
             self.invalid(key, source, "expected a usable path");
-            match key {
-                "templates_dir" => self.templates_dir = self.default_templates.clone(),
-                "data_dir" => self.data_dir = self.default_data.clone(),
-                "log_root" => {
-                    self.log_root =
-                        builtin(self.ctx.current_dir_or_workspace().join(".sc-compose"));
-                }
-                "bd_executable" => self.bd_executable = None,
-                _ => unreachable!(),
-            }
+            self.set_path(key, None);
             return;
         };
         let resolved = Resolved {
             value: path,
             source: source.clone(),
         };
+        self.set_path(key, Some(resolved));
+    }
+
+    fn set_path(&mut self, key: &str, value: Option<Resolved<PathBuf>>) {
         match key {
-            "templates_dir" => self.templates_dir = Some(resolved),
-            "data_dir" => self.data_dir = Some(resolved),
-            "log_root" => self.log_root = resolved,
-            "bd_executable" => self.bd_executable = Some(resolved),
+            "templates_dir" => {
+                self.templates_dir = value.or_else(|| self.default_templates.clone());
+            }
+            "data_dir" => self.data_dir = value.or_else(|| self.default_data.clone()),
+            "log_root" => {
+                self.log_root = value.unwrap_or_else(|| {
+                    builtin(self.ctx.current_dir_or_workspace().join(".sc-compose"))
+                });
+            }
+            "bd_executable" => self.bd_executable = value,
             _ => unreachable!(),
         }
     }
@@ -360,15 +361,7 @@ impl Loader<'_> {
                         &SettingSource::Env(env.into()),
                         "expected a usable path",
                     );
-                    match key {
-                        "templates_dir" => self.templates_dir = self.default_templates.clone(),
-                        "data_dir" => self.data_dir = self.default_data.clone(),
-                        "log_root" => {
-                            self.log_root =
-                                builtin(self.ctx.current_dir_or_workspace().join(".sc-compose"));
-                        }
-                        _ => unreachable!(),
-                    }
+                    self.set_path(key, None);
                     continue;
                 }
                 let value = if key == "log_root" || path.is_absolute() {
@@ -380,12 +373,7 @@ impl Loader<'_> {
                     value,
                     source: SettingSource::Env(env.into()),
                 };
-                match key {
-                    "templates_dir" => self.templates_dir = Some(resolved),
-                    "data_dir" => self.data_dir = Some(resolved),
-                    "log_root" => self.log_root = resolved,
-                    _ => unreachable!(),
-                }
+                self.set_path(key, Some(resolved));
             }
         }
     }
