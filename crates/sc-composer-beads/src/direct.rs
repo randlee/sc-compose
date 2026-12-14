@@ -222,7 +222,7 @@ fn resolve_direct_source(
     runner: &dyn ProcessRunner,
     active_cache: &mut RegistryCache,
 ) -> Result<(PathBuf, PathBuf), BeadComposeError> {
-    let source = resolve_direct_formula(root, operand, executable, runner, active_cache)
+    let source = resolve_direct_formula(root, operand, executable, runner, active_cache)?
         .ok_or_else(|| BeadComposeError::DirectSourceFailed {
             path: PathBuf::from(operand),
             source: Box::new(std::io::Error::new(
@@ -247,19 +247,21 @@ fn direct_rendered_formula(
     staged_output: PathBuf,
     runner: &dyn ProcessRunner,
     active_cache: &mut RegistryCache,
-) -> PathBuf {
+) -> Result<PathBuf, BeadComposeError> {
     if !matches!(input.render_by, BeadRenderBy::Bd) {
-        return staged_output;
+        return Ok(staged_output);
     }
     let executable = input.bd_executable.as_deref().unwrap_or(Path::new("bd"));
-    cached_active_formulas(root, executable, runner, active_cache)
-        .filter(|registry| {
-            original_source
-                .parent()
-                .and_then(|parent| fs::canonicalize(parent).ok())
-                == fs::canonicalize(registry).ok()
-        })
-        .map_or(staged_output, |registry| registry.join(registry_file))
+    Ok(
+        cached_active_formulas(root, executable, runner, active_cache)?
+            .filter(|registry| {
+                original_source
+                    .parent()
+                    .and_then(|parent| fs::canonicalize(parent).ok())
+                    == fs::canonicalize(registry).ok()
+            })
+            .map_or(staged_output, |registry| registry.join(registry_file)),
+    )
 }
 
 fn direct_pour_request(
@@ -315,7 +317,7 @@ fn direct_pour_request(
         dir.join(&registry_file),
         runner,
         &mut active_cache,
-    );
+    )?;
     let request = BeadComposeRequest {
         allowed_roots: Vec::new(),
         schema: BEADS_SCHEMA_V1.into(),
@@ -468,13 +470,13 @@ fn cached_active_formulas(
     executable: &Path,
     runner: &dyn ProcessRunner,
     cache: &mut RegistryCache,
-) -> Option<PathBuf> {
+) -> Result<Option<PathBuf>, BeadComposeError> {
     if matches!(cache, RegistryCache::Unqueried) {
-        *cache = RegistryCache::Loaded(active_formulas_with_runner(root, executable, runner));
+        *cache = RegistryCache::Loaded(active_formulas_with_runner(root, executable, runner)?);
     }
     match cache {
-        RegistryCache::Loaded(path) => path.clone(),
-        RegistryCache::Unqueried => None,
+        RegistryCache::Loaded(path) => Ok(path.clone()),
+        RegistryCache::Unqueried => Ok(None),
     }
 }
 
@@ -482,18 +484,33 @@ fn active_formulas_with_runner(
     root: &Path,
     executable: &Path,
     runner: &dyn ProcessRunner,
-) -> Option<PathBuf> {
+) -> Result<Option<PathBuf>, BeadComposeError> {
     let output = runner
         .run(&CommandSpec {
             executable: executable.to_path_buf(),
             args: vec!["where".into(), "--json".into()],
             working_directory: root.to_path_buf(),
         })
-        .ok()?;
+        .map_err(|source| BeadComposeError::ActiveRegistryResolutionFailed {
+            exit_status: None,
+            source: Some(Box::new(source)),
+        })?;
     if output.exit_status != Some(0) {
-        return None;
+        return Err(BeadComposeError::ActiveRegistryResolutionFailed {
+            exit_status: output.exit_status,
+            source: Some(Box::new(std::io::Error::other(output.stderr))),
+        });
     }
-    crate::pour::parse_active_beads_dir(&output.stdout).map(|path| path.join("formulas"))
+    let path = crate::pour::parse_active_beads_dir(&output.stdout).ok_or_else(|| {
+        BeadComposeError::ActiveRegistryResolutionFailed {
+            exit_status: output.exit_status,
+            source: Some(Box::new(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "bd where returned no usable registry path",
+            ))),
+        }
+    })?;
+    Ok(Some(path.join("formulas")))
 }
 
 fn resolve_direct_formula(
@@ -502,7 +519,7 @@ fn resolve_direct_formula(
     executable: &Path,
     runner: &dyn ProcessRunner,
     active_cache: &mut RegistryCache,
-) -> Option<PathBuf> {
+) -> Result<Option<PathBuf>, BeadComposeError> {
     let path = Path::new(operand);
     let explicit = if path.is_absolute() {
         path.to_path_buf()
@@ -510,12 +527,12 @@ fn resolve_direct_formula(
         root.join(path)
     };
     if explicit.is_file() {
-        return Some(explicit);
+        return Ok(Some(explicit));
     }
     if operand.contains(['/', '\\']) {
-        return None;
+        return Ok(None);
     }
-    let active = cached_active_formulas(root, executable, runner, active_cache);
+    let active = cached_active_formulas(root, executable, runner, active_cache)?;
     let mut directories = Vec::new();
     if let Some(active) = active {
         directories.push(active);
@@ -527,12 +544,12 @@ fn resolve_direct_formula(
     if let Some(shared) = std::env::var_os("GT_ROOT") {
         directories.push(PathBuf::from(shared).join(".beads/formulas"));
     }
-    let native = native_formula_source_with_runner(root, operand, executable, runner);
+    let native = native_formula_source_with_runner(root, operand, executable, runner)?;
     for directory in directories {
         for suffix in &crate::formula::FORMULA_SUFFIXES {
             let path = directory.join(format!("{operand}{}", suffix.template));
             if path.is_file() {
-                return Some(path);
+                return Ok(Some(path));
             }
         }
         if let Some(path) = &native
@@ -541,10 +558,10 @@ fn resolve_direct_formula(
                 .and_then(|parent| fs::canonicalize(parent).ok())
                 == fs::canonicalize(&directory).ok()
         {
-            return Some(path.clone());
+            return Ok(Some(path.clone()));
         }
     }
-    native
+    Ok(native)
 }
 
 fn native_formula_source_with_runner(
@@ -552,24 +569,42 @@ fn native_formula_source_with_runner(
     operand: &str,
     executable: &Path,
     runner: &dyn ProcessRunner,
-) -> Option<PathBuf> {
+) -> Result<Option<PathBuf>, BeadComposeError> {
     let output = runner
         .run(&CommandSpec {
             executable: executable.to_path_buf(),
             args: vec!["formula".into(), "list".into(), "--json".into()],
             working_directory: root.to_path_buf(),
         })
-        .ok()?;
+        .map_err(|source| BeadComposeError::DirectSourceFailed {
+            path: PathBuf::from(operand),
+            source: Box::new(source),
+        })?;
     if output.exit_status != Some(0) {
-        return None;
+        return Err(BeadComposeError::DirectSourceFailed {
+            path: PathBuf::from(operand),
+            source: Box::new(std::io::Error::other(output.stderr)),
+        });
     }
-    let values: serde_json::Value = serde_json::from_str(&output.stdout).ok()?;
-    values
-        .as_array()?
+    let values: serde_json::Value = serde_json::from_str(&output.stdout).map_err(|source| {
+        BeadComposeError::DirectSourceFailed {
+            path: PathBuf::from(operand),
+            source: Box::new(source),
+        }
+    })?;
+    let entries = values
+        .as_array()
+        .ok_or_else(|| BeadComposeError::DirectSourceFailed {
+            path: PathBuf::from(operand),
+            source: Box::new(std::io::Error::other(
+                "bd formula list returned a non-array",
+            )),
+        })?;
+    Ok(entries
         .iter()
         .find(|entry| entry.get("name").and_then(serde_json::Value::as_str) == Some(operand))
         .and_then(|entry| entry.get("source").and_then(serde_json::Value::as_str))
-        .map(PathBuf::from)
+        .map(PathBuf::from))
 }
 
 #[cfg(test)]
@@ -579,6 +614,73 @@ mod tests {
     use crate::paths::without_verbatim_prefix;
     use serde_json::json;
     use std::path::{Path, PathBuf};
+    fn assert_discovery_failure(fail_where: bool) {
+        use crate::{BeadOperation, BeadRenderBy, CommandSpec, ProcessOutput, ProcessRunner};
+        use std::{error::Error, io, time::Duration};
+        struct Fake {
+            fail_where: bool,
+        }
+        impl ProcessRunner for Fake {
+            fn run(&self, spec: &CommandSpec) -> io::Result<ProcessOutput> {
+                let is_where = spec.args[0] == "where";
+                let fails = is_where == self.fail_where;
+                Ok(ProcessOutput {
+                    exit_status: Some(if fails { 7 } else { 0 }),
+                    stdout: if is_where {
+                        r#"{"path":"/nonexistent-registry"}"#.into()
+                    } else {
+                        "[]".into()
+                    },
+                    stderr: if fails {
+                        "discovery-sentinel".into()
+                    } else {
+                        String::new()
+                    },
+                    elapsed: Duration::ZERO,
+                })
+            }
+        }
+        let workspace = tempfile::tempdir().unwrap();
+        let input = super::DirectPourInput {
+            operand: Some("missing".into()),
+            working_directory: workspace.path().into(),
+            variables: Vec::new(),
+            operation: BeadOperation::Pour,
+            parent: None,
+            render_by: BeadRenderBy::ScCompose,
+            strict: false,
+            allow_uncommitted: false,
+            bd_executable: Some("controlled-bd".into()),
+            allowed_roots: Vec::new(),
+        };
+        let error = super::run_direct_pour_with_runner(input, &Fake { fail_where }).unwrap_err();
+        assert_eq!(
+            error.code(),
+            if fail_where {
+                "BEADS_WHERE_FAILED"
+            } else {
+                "BEADS_DIRECT_SOURCE_FAILED"
+            }
+        );
+        assert!(
+            error
+                .source()
+                .unwrap()
+                .to_string()
+                .contains("discovery-sentinel")
+        );
+    }
+
+    #[test]
+    fn where_failure_preserves_cause() {
+        assert_discovery_failure(true);
+    }
+
+    #[test]
+    fn formula_list_failure_preserves_cause() {
+        assert_discovery_failure(false);
+    }
+
     #[test]
     fn direct_execution_returns_ephemeral_receipt_after_controlled_cook_failure() {
         use crate::{BeadOperation, BeadRenderBy, CommandSpec, ProcessOutput, ProcessRunner};
@@ -648,7 +750,8 @@ mod tests {
                     Path::new("/chosen/bd"),
                     &fake,
                     &mut cache
-                ),
+                )
+                .unwrap(),
                 Some(PathBuf::from("/registry/formulas"))
             );
         }
@@ -687,11 +790,11 @@ mod tests {
         let root = Path::new("/workspace");
         let executable = Path::new("/chosen/bd");
         assert_eq!(
-            super::active_formulas_with_runner(root, executable, &fake),
+            super::active_formulas_with_runner(root, executable, &fake).unwrap(),
             Some(PathBuf::from("/registry/formulas"))
         );
         assert_eq!(
-            super::native_formula_source_with_runner(root, "found", executable, &fake),
+            super::native_formula_source_with_runner(root, "found", executable, &fake).unwrap(),
             Some(PathBuf::from("/registry/formulas/found.formula.toml"))
         );
         let calls = fake.calls.lock().unwrap();

@@ -342,6 +342,8 @@ pub enum BeadComposeError {
     ActiveRegistryResolutionFailed {
         /// Exit status returned by `bd where`, if it started.
         exit_status: Option<i32>,
+        /// Original discovery failure, when one is available.
+        source: Option<Box<dyn std::error::Error + Send + Sync>>,
     },
     /// The rendered formula did not belong to the active registry.
     #[error("formula is outside the active Beads registry: {path}")]

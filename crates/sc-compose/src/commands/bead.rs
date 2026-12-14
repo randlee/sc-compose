@@ -361,6 +361,14 @@ fn human_bead_error(error: &BeadComposeError) -> Result<String, serde_json::Erro
         error.code(),
         escape_human_text(&error.to_string())
     );
+    if let BeadComposeError::ActiveRegistryResolutionFailed {
+        source: Some(source),
+        ..
+    } = error
+    {
+        output.push_str("\nCause: ");
+        output.push_str(&escape_human_text(&source.to_string()));
+    }
     output.push_str(&human_error_fields(&envelope));
     Ok(output)
 }

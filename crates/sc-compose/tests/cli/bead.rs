@@ -1173,16 +1173,33 @@ fn direct_pour_rejects_duplicate_mixed_and_missing_sources_before_staging() {
 #[test]
 fn missing_direct_formula_reports_typed_source_failure() {
     let root = TempFixture::new("direct-pour-missing-source");
+    let fake_bin = root.path.join("fake-bin");
+    fs::create_dir(&fake_bin).unwrap();
+    #[cfg(unix)]
+    fake_exec::install(
+        &fake_bin.join("bd"),
+        "#!/bin/sh\nif [ \"$1\" = where ]; then printf '%s' '{\"path\":\"/nonexistent\"}'; else printf '%s' '[]'; fi\n",
+    );
+    #[cfg(windows)]
+    fs::write(
+        fake_bin.join("bd.cmd"),
+        "@echo off\r\nif /I \"%~1\"==\"where\" (echo {\"path\":\"C:/nonexistent\"}) else (echo [])\r\n",
+    )
+    .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
         .args(["bead", "pour", "missing.formula.toml", "--json"])
         .current_dir(&root.path)
+        .env("PATH", root.path_with_fake_tools())
+        .env("HOME", &root.path)
+        .env("USERPROFILE", &root.path)
+        .env("XDG_CONFIG_HOME", root.path.join("config"))
         .bounded_output()
         .unwrap();
     assert_eq!(output.status.code(), Some(2));
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(text.contains("BEADS_DIRECT_SOURCE_FAILED"), "{text}");
     assert!(text.contains("missing.formula.toml"), "{text}");
-    assert_eq!(fs::read_dir(&root.path).unwrap().count(), 0);
+    assert_eq!(fs::read_dir(&root.path).unwrap().count(), 1);
 }
 
 /// Every path a receipt prints must exist after the command returns, or be
@@ -1936,4 +1953,41 @@ fn revision_cli_reports_exact_graph_change_variants() {
     assert!(changes.contains(&json!({"change":"retain_external_edge", "from":"outside-1", "to":"proj-3", "kind":"blocks"})));
     assert!(changes.contains(&json!({"change":"retain_external_edge", "from":"proj-3", "to":"outside-2", "kind":"blocks"})));
     assert!(changes.contains(&json!({"change":"mark_removed_node", "bead":"proj-3", "status":"closed", "remove_command":"bd delete -- 'proj-3'"})));
+}
+
+#[cfg(unix)]
+#[test]
+fn direct_where_failure_retains_human_stderr_without_changing_json() {
+    let fixture = TempFixture::new("direct-where-stderr");
+    fs::create_dir(fixture.path.join("fake-bin")).unwrap();
+    fake_exec::install(
+        &fixture.path.join("fake-bin/bd"),
+        "#!/bin/sh\nif [ \"$1\" = where ]; then echo registry-sentinel >&2; exit 7; fi\nexit 8\n",
+    );
+    let run = |json: bool| {
+        let mut command = sc_compose();
+        command
+            .args(["bead", "pour", "missing"])
+            .current_dir(&fixture.path)
+            .env("PATH", fixture.path_with_fake_tools());
+        if json {
+            command.arg("--json");
+        }
+        command.bounded_output().unwrap()
+    };
+    let human = run(false);
+    assert_eq!(human.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&human.stderr);
+    assert!(stderr.contains("BEADS_WHERE_FAILED"), "{stderr}");
+    assert!(stderr.contains("registry-sentinel"), "{stderr}");
+    let json = run(true);
+    assert_eq!(json.status.code(), Some(2));
+    let envelope: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(
+        envelope["payload"]["error"],
+        json!({
+            "code": "BEADS_WHERE_FAILED", "message": "active Beads registry resolution failed",
+            "details": null, "recovery": null
+        })
+    );
 }

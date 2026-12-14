@@ -543,6 +543,7 @@ def test_pour_formula_matches_direct_cli_contract(
             'if /I "%~1"=="where" echo '
             f"{active_registry}"
             "\r\n"
+            'if /I "%~1"=="formula" echo []\r\n'
             'if /I "%~1"=="cook" echo '
             f"{cooked_formula}"
             "\r\n"
@@ -558,6 +559,7 @@ def test_pour_formula_matches_direct_cli_contract(
             "#!/bin/sh\n"
             f"printf '%s\\n' \"$1\" >> '{trace}'\n"
             f"if [ \"$1\" = where ]; then printf '%s' '{active_registry}'; fi\n"
+            "if [ \"$1\" = formula ]; then printf '%s' '[]'; fi\n"
                 f"if [ \"$1\" = cook ]; then printf '%s' '{cooked_formula}'; fi\n"
                 f"if [ \"$1\" = create ]; then printf '%s' '{created_ids}'; fi\n",
             encoding="utf-8",
@@ -1169,3 +1171,17 @@ def test_pour_and_repour_expose_the_documented_revision_controls() -> None:
     assert "allow_uncommitted" not in pour_parameters
     assert "root" in repour_parameters and "dry_run" in repour_parameters
     assert "allow_uncommitted" in repour_parameters
+
+@pytest.mark.skipif(os.name == "nt", reason="controlled POSIX executable")
+def test_pour_formula_propagates_registry_discovery_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    executable = tmp_path / "bd"
+    executable.write_text("#!/bin/sh\nprintf '%s' registry-sentinel >&2\nexit 7\n", encoding="utf-8")
+    executable.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(beads.BeadComposeError) as raised:
+        beads.pour_formula("missing", dry_run=True)
+    assert raised.value.code == "BEADS_WHERE_FAILED"

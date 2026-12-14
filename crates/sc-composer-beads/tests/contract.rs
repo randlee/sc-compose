@@ -242,6 +242,7 @@ fn every_advertised_error_has_its_stable_code() {
         (
             BeadComposeError::ActiveRegistryResolutionFailed {
                 exit_status: Some(1),
+                source: None,
             },
             "BEADS_WHERE_FAILED",
         ),
@@ -420,7 +421,10 @@ fn library_owns_error_stages_and_the_pour_authorization_token() {
             Some(BeadStage::Validate),
         ),
         (
-            BeadComposeError::ActiveRegistryResolutionFailed { exit_status: None },
+            BeadComposeError::ActiveRegistryResolutionFailed {
+                exit_status: None,
+                source: None,
+            },
             Some(BeadStage::ResolveActiveRegistry),
         ),
         (

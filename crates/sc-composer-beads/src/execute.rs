@@ -746,9 +746,10 @@ impl StageFailure {
                 exit_status,
                 cause: short_cause(diagnostic),
             },
-            Self::ResolveActiveRegistry => {
-                BeadComposeError::ActiveRegistryResolutionFailed { exit_status }
-            }
+            Self::ResolveActiveRegistry => BeadComposeError::ActiveRegistryResolutionFailed {
+                exit_status,
+                source: None,
+            },
             Self::PreviewPour => BeadComposeError::PreviewPourFailed { exit_status },
             Self::Pour => BeadComposeError::PourFailed { exit_status },
         }

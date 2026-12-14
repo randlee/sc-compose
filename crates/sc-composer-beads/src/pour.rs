@@ -56,7 +56,7 @@ pub(crate) fn execute_pour(
             request,
             normalized.rendered_formula,
             stages,
-            &BeadComposeError::ActiveRegistryResolutionFailed { exit_status: None },
+            &unusable_registry(),
         ));
     };
     if normalized.rendered_formula.parent() != Some(active_beads_dir.join("formulas").as_path()) {
@@ -97,6 +97,13 @@ pub(crate) fn execute_pour(
     }
 
     run_registry_pour(request, runner, normalized, bd, stages, formula_name)
+}
+
+fn unusable_registry() -> BeadComposeError {
+    BeadComposeError::ActiveRegistryResolutionFailed {
+        exit_status: None,
+        source: None,
+    }
 }
 
 fn run_registry_pour(
