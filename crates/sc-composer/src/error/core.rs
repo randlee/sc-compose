@@ -2,7 +2,7 @@ use std::backtrace::Backtrace;
 use std::error::Error as StdError;
 use std::fmt;
 
-use super::display::{BoxedError, write_error_display};
+use super::display::BoxedError;
 use crate::DiagnosticCode;
 
 #[derive(Debug)]
@@ -30,12 +30,7 @@ impl<M, H: Default> ErrorCore<M, H> {
 
 impl<M, H> fmt::Display for ErrorCore<M, H> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write_error_display(
-            f,
-            &self.message,
-            self.source.as_deref().map(|error| error as &dyn StdError),
-            &self.backtrace,
-        )
+        f.write_str(&self.message)
     }
 }
 

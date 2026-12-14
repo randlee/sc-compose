@@ -262,3 +262,34 @@ mod tests {
         assert!(matches!(config, ComposeError::Config(_)));
     }
 }
+
+#[cfg(test)]
+mod display_regressions {
+    use super::{ComposeError, ConfigError};
+    use crate::DiagnosticCode;
+
+    #[test]
+    fn normal_error_display_omits_debugging_sections() {
+        let error = ConfigError::new(DiagnosticCode::ErrConfigRead, "cannot read configuration")
+            .with_source(std::io::Error::other("controlled read failure"));
+        assert_eq!(error.to_string(), "cannot read configuration");
+        assert!(format!("{error:?}").contains("backtrace"));
+    }
+
+    #[test]
+    fn config_diagnostics_preserve_the_underlying_cause_once() {
+        let error = ComposeError::from(
+            ConfigError::new(DiagnosticCode::ErrConfigRead, "cannot read configuration")
+                .with_source(std::io::Error::other("controlled read failure")),
+        );
+        let diagnostics = error.diagnostics();
+        assert_eq!(
+            diagnostics[0]
+                .message
+                .matches("controlled read failure")
+                .count(),
+            1
+        );
+        assert!(diagnostics[0].message.contains("cannot read configuration"));
+    }
+}

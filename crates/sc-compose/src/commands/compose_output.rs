@@ -194,7 +194,7 @@ pub(super) fn single_pass_all_warning() -> Diagnostic {
     )
 }
 
-pub(super) fn format_diagnostic(diagnostic: &Diagnostic) -> String {
+pub(crate) fn format_diagnostic(diagnostic: &Diagnostic) -> String {
     let severity = diagnostic.severity.to_string();
     let location =
         diagnostic

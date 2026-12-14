@@ -163,32 +163,19 @@ pub fn write_composed(
 }
 
 fn write_output(rendered: &str, output: &Path) -> Result<usize, WriteError> {
-    let mut file = File::create(output).map_err(|error| {
-        io_error(
-            format!("failed to write {}: {error}", output.display()),
-            error,
-        )
-    })?;
-    file.write_all(rendered.as_bytes()).map_err(|error| {
-        io_error(
-            format!("failed to write {}: {error}", output.display()),
-            error,
-        )
-    })?;
+    let mut file = File::create(output)
+        .map_err(|error| io_error(format!("failed to write {}", output.display()), error))?;
+    file.write_all(rendered.as_bytes())
+        .map_err(|error| io_error(format!("failed to write {}", output.display()), error))?;
     usize::try_from(
         fs::metadata(output)
-            .map_err(|error| {
-                io_error(
-                    format!("failed to stat {}: {error}", output.display()),
-                    error,
-                )
-            })?
+            .map_err(|error| io_error(format!("failed to stat {}", output.display()), error))?
             .len(),
     )
     .map_err(|error| {
         WriteError::new(
             DiagnosticCode::ErrRenderWrite,
-            format!("output too large to report {}: {error}", output.display()),
+            format!("output too large to report {}", output.display()),
             Vec::new(),
         )
         .with_source(error)
@@ -207,16 +194,11 @@ fn append_json_record(
         .create(true)
         .truncate(false)
         .open(output)
-        .map_err(|error| {
-            io_error(
-                format!("failed to open {}: {error}", output.display()),
-                error,
-            )
-        })?;
+        .map_err(|error| io_error(format!("failed to open {}", output.display()), error))?;
     file.lock().map_err(|error| {
         WriteError::new(
             DiagnosticCode::ErrRenderWrite,
-            format!("failed to lock append target: {error}"),
+            "failed to lock append target",
             Vec::new(),
         )
         .with_source(error)
@@ -226,10 +208,7 @@ fn append_json_record(
         .map_err(|error| {
             WriteError::new(
                 DiagnosticCode::ErrRenderWrite,
-                format!(
-                    "failed to inspect append target {}: {error}",
-                    output.display()
-                ),
+                format!("failed to inspect append target {}", output.display()),
                 Vec::new(),
             )
             .with_source(error)
@@ -237,10 +216,10 @@ fn append_json_record(
         .len();
     if original_len > 0 {
         file.seek(SeekFrom::End(-1))
-            .map_err(|error| io_error(error.to_string(), error))?;
+            .map_err(|error| io_error("failed to access append target".to_owned(), error))?;
         let mut tail = [0];
         file.read_exact(&mut tail)
-            .map_err(|error| io_error(error.to_string(), error))?;
+            .map_err(|error| io_error("failed to access append target".to_owned(), error))?;
         if tail[0] != b'\n' {
             return Err(WriteError::new(
                 DiagnosticCode::ErrRenderAppendNoFinalNewline,
@@ -253,7 +232,7 @@ fn append_json_record(
         }
     }
     file.seek(SeekFrom::End(0))
-        .map_err(|error| io_error(error.to_string(), error))?;
+        .map_err(|error| io_error("failed to access append target".to_owned(), error))?;
     if let Err(error) = file.write_all(line.as_bytes()).and_then(|()| file.flush()) {
         let rollback = file.set_len(original_len);
         return Err(append_failure(output, error, rollback));
@@ -262,17 +241,8 @@ fn append_json_record(
 }
 
 fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, WriteError> {
-    let checked =
-        check_rendered_output(OutputFormat::Json, template_path, rendered).map_err(|error| {
-            let diagnostic = error.diagnostics.first().cloned().unwrap_or_else(|| {
-                Diagnostic::new(
-                    DiagnosticSeverity::Error,
-                    DiagnosticCode::ErrRenderJsonMalformed,
-                    error.to_string(),
-                )
-            });
-            WriteError::from_diagnostic(diagnostic, Vec::new())
-        })?;
+    let checked = check_rendered_output(OutputFormat::Json, template_path, rendered)
+        .map_err(WriteError::from_output_check_error)?;
     if !checked.body().trim_start().starts_with('{') {
         return Err(WriteError::new(
             DiagnosticCode::ErrRenderAppendNotObject,
@@ -287,7 +257,7 @@ fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, Wr
             WriteError::new(
                 DiagnosticCode::ErrRenderJsonMalformed,
                 format!(
-                    "failed to parse checked JSON from template {}: {error}",
+                    "failed to parse checked JSON from template {}",
                     template_path.display()
                 ),
                 Vec::new(),
@@ -297,7 +267,7 @@ fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, Wr
     let mut line = serde_json::to_string(&object).map_err(|error| {
         WriteError::new(
             DiagnosticCode::ErrRenderWrite,
-            error.to_string(),
+            "failed to serialize JSON record",
             Vec::new(),
         )
         .with_source(error)
@@ -314,14 +284,14 @@ fn append_failure(
 ) -> WriteError {
     match rollback {
         Ok(()) => io_error(
-            format!("failed to append JSON record; restored append target: {error}"),
+            "failed to append JSON record; restored append target".to_owned(),
             error,
         ),
         Err(rollback_error) => WriteError::new(
             DiagnosticCode::ErrRenderWrite,
             format!(
                 "failed to append JSON record; rollback also failed ({rollback_error}); a partial last line may remain; inspect and restore the append target {}",
-                escape_output_path(&output.display().to_string())
+                crate::escape_human_text(&output.display().to_string())
             ),
             vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
                 path: output.to_path_buf(),
@@ -330,18 +300,6 @@ fn append_failure(
         .with_path(output)
         .with_source(error),
     }
-}
-
-fn escape_output_path(path: &str) -> String {
-    path.chars()
-        .map(|character| {
-            if character.is_control() {
-                format!("\\u{{{:04X}}}", u32::from(character))
-            } else {
-                character.to_string()
-            }
-        })
-        .collect()
 }
 
 fn compact_json_whitespace(json: &mut String) {
@@ -372,7 +330,7 @@ fn render_would_change(output: &Path, rendered: &str) -> Result<bool, WriteError
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(true),
         Err(error) => Err(WriteError::new(
             DiagnosticCode::ErrRenderWrite,
-            format!("failed to read {}: {error}", output.display()),
+            format!("failed to read {}", output.display()),
             Vec::new(),
         )
         .with_source(error)),
@@ -414,6 +372,37 @@ mod tests {
             },
             ..ComposeResult::default()
         }
+    }
+
+    #[test]
+    fn append_validation_retains_the_output_check_source() {
+        let error =
+            super::render_json_record(Path::new("record.json.j2"), "{invalid}").unwrap_err();
+        assert!(error.source().unwrap().is::<crate::OutputCheckError>());
+    }
+
+    #[test]
+    fn write_context_does_not_repeat_the_io_cause() {
+        let output = temp_output("missing/record.txt");
+        let error = super::write_output("record", &output).unwrap_err();
+        let cause = error.source().unwrap().to_string();
+        assert!(!error.to_string().contains(&cause));
+        assert!(error.to_string().contains("record.txt"));
+        std::fs::remove_dir_all(output.parent().unwrap().parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn rollback_path_escapes_bidi_and_format_characters() {
+        let error = append_failure(
+            Path::new("records\u{202e}\u{200b}\u{feff}.jsonl"),
+            Error::other("append failed"),
+            Err(Error::other("rollback failed")),
+        );
+        let message = &error.diagnostic().message;
+        for escape in ["\\u{202E}", "\\u{200B}", "\\u{FEFF}"] {
+            assert!(message.contains(escape), "{message}");
+        }
+        assert!(!message.contains(['\u{202e}', '\u{200b}', '\u{feff}']));
     }
 
     #[test]

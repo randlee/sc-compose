@@ -3353,3 +3353,100 @@ fn config_warning_appears_in_json_diagnostics() {
                 && diagnostic["severity"] == "warning")
     );
 }
+
+#[test]
+fn custom_delimiter_validation_presents_each_diagnostic_once() {
+    let root = temp_root("custom-validation-diagnostic");
+    write_file(&root.join("template.txt.j2"), "[[ missing ]]\n");
+    let output = sc_compose()
+        .args(["render", "--mode", "file", "--root"])
+        .arg(&root)
+        .args([
+            "--file",
+            "template.txt.j2",
+            "--variable-delimiters",
+            "[[",
+            "]]",
+            "--strict",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(
+        stderr.matches("ERR_VAL_UNDECLARED_TOKEN").count(),
+        1,
+        "{stderr}"
+    );
+    assert!(!stderr.contains("location="), "{stderr}");
+    assert!(!stderr.contains("backtrace:"), "{stderr}");
+    assert!(stderr.contains("missing"), "{stderr}");
+}
+
+#[test]
+fn json_var_file_error_preserves_the_io_cause() {
+    let root = temp_root("json-var-file-cause");
+    write_file(&root.join("template.txt.j2"), "hello\n");
+    let missing = root.join("missing.json");
+    let cause = fs::read_to_string(&missing).unwrap_err().to_string();
+    let output = sc_compose()
+        .args(["render", "--mode", "file", "--root"])
+        .arg(&root)
+        .args(["--file", "template.txt.j2", "--var-file"])
+        .arg(&missing)
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(3));
+    let payload = parse_stdout(&output);
+    let message = payload["diagnostics"][0]["message"].as_str().unwrap();
+    assert_eq!(message.matches(&cause).count(), 1, "{message}");
+}
+
+#[test]
+fn json_template_init_error_preserves_the_io_cause() {
+    let root = temp_root("json-template-init-cause");
+    let missing = root.join("missing.txt.j2");
+    let cause = fs::canonicalize(&missing).unwrap_err().to_string();
+    let output = sc_compose()
+        .arg("template-init")
+        .arg(&missing)
+        .args(["--pass", "1", "--var", "name=literal"])
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(3));
+    let payload = parse_stdout(&output);
+    let message = payload["diagnostics"][0]["message"].as_str().unwrap();
+    assert_eq!(message.matches(&cause).count(), 1, "{message}");
+}
+
+#[test]
+fn output_write_errors_preserve_one_cause_in_text_and_json() {
+    let root = temp_root("write-error-cause");
+    write_file(&root.join("template.txt.j2"), "hello\n");
+    let missing = root.join("missing/output.txt");
+    let cause = fs::File::create(&missing).unwrap_err().to_string();
+    for json in [false, true] {
+        let mut command = sc_compose();
+        command
+            .args(["render", "--mode", "file", "--root"])
+            .arg(&root)
+            .args(["--file", "template.txt.j2", "--output"])
+            .arg(&missing);
+        if json {
+            command.arg("--json");
+        }
+        let output = command.output().unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        let message = if json {
+            parse_stdout(&output)["diagnostics"][0]["message"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        } else {
+            String::from_utf8(output.stderr).unwrap()
+        };
+        assert_eq!(message.matches(&cause).count(), 1, "{message}");
+    }
+}

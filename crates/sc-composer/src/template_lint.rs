@@ -226,8 +226,7 @@ impl TemplateContractsAccumulator {
             },
             "diagnostics": self.diagnostics,
         });
-        let raw_json =
-            serde_json::to_string_pretty(&payload).unwrap_or_else(|_| String::from("{}"));
+        let raw_json = format!("{payload:#}");
         TemplateContractsReport {
             payload,
             raw_json,

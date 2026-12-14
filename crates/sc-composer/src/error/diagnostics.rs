@@ -1,4 +1,6 @@
 //! Canonical diagnostic projection shared by adapters and checked validation.
+use std::error::Error as _;
+
 use crate::{ComposeError, Diagnostic, DiagnosticCode, DiagnosticSeverity};
 
 impl ComposeError {
@@ -32,7 +34,7 @@ fn compose_error_diagnostics(error: &ComposeError) -> Vec<Diagnostic> {
         ComposeError::Config(config) => vec![Diagnostic::new(
             DiagnosticSeverity::Error,
             config.code(),
-            config.message(),
+            config_diagnostic_message(config),
         )],
     }
 }
@@ -53,4 +55,15 @@ fn render_diagnostic(render: &crate::RenderError) -> Diagnostic {
         diagnostic.column = render.column();
     }
     diagnostic
+}
+
+fn config_diagnostic_message(error: &crate::ConfigError) -> String {
+    let mut message = error.message().to_owned();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        message.push_str(": ");
+        message.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    message
 }

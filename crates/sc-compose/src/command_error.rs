@@ -79,13 +79,16 @@ impl CommandError {
     }
 
     pub(crate) fn write_output(error: WriteError) -> Self {
-        let diagnostic = error.diagnostic().clone();
+        let mut diagnostic = error.diagnostic().clone();
+        let recovery_hints = error.recovery_hints().to_vec();
+        let error = anyhow!(error);
+        diagnostic.message = format!("{error:#}");
         Self {
             exit_code: crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
             diagnostic_code: Some(diagnostic.code),
             diagnostics: vec![diagnostic],
-            recovery_hints: error.recovery_hints().to_vec(),
-            error: anyhow!(error),
+            recovery_hints,
+            error,
         }
     }
 
@@ -118,7 +121,19 @@ impl CommandError {
 
 impl fmt::Display for CommandError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(code) = self.diagnostic_code {
+        if matches!(self.error.downcast_ref::<ComposeError>(), Some(ComposeError::Validation(error)) if !error.diagnostics().is_empty())
+        {
+            for (index, diagnostic) in self.diagnostics.iter().enumerate() {
+                if index > 0 {
+                    writeln!(f)?;
+                }
+                write!(
+                    f,
+                    "{}",
+                    crate::commands::compose::format_diagnostic(diagnostic)
+                )?;
+            }
+        } else if let Some(code) = self.diagnostic_code {
             write!(f, "{}: {:#}", code.as_str(), self.error)?;
         } else {
             write!(f, "{:#}", self.error)?;

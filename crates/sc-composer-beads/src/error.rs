@@ -3,7 +3,8 @@
 mod presentation;
 
 pub use crate::revision::GraphConflictReason;
-pub use presentation::{escape_human_text, shell_quote};
+pub use presentation::shell_quote;
+pub use sc_composer::escape_human_text;
 
 use std::path::PathBuf;
 

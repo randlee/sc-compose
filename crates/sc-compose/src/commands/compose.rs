@@ -78,7 +78,8 @@ mod compose_render;
 #[path = "compose_request.rs"]
 mod compose_request;
 
-use compose_output::{emit_single_pass_all_warning, format_diagnostic, single_pass_all_warning};
+pub(crate) use compose_output::format_diagnostic;
+use compose_output::{emit_single_pass_all_warning, single_pass_all_warning};
 pub(crate) use compose_render::execute_render;
 use compose_render::execute_render_with_expanded;
 use compose_request::{

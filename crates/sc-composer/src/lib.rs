@@ -309,3 +309,7 @@ mod tests {
         assert!(error.source().is_some());
     }
 }
+
+mod human_text;
+#[doc(inline)]
+pub use human_text::{escape_human_text, is_format_character};
