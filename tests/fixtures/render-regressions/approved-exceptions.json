@@ -109,6 +109,32 @@
         "code": null
       },
       "regression_test": "crates/sc-compose/tests/adr0026_d9_pass2_newline.rs::pass_two_preserves_variable_line_breaks"
+    },
+    {
+      "id": "Z2.1-PASS-INPUTS",
+      "decision": "global --var or --var-file before --pass without --all fails with exit 3 and ERR_CONFIG_PARSE",
+      "issue": "https://github.com/randlee/sc-compose/issues/1203",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval relayed by team-lead in ATM message 01M9T0VNKBTB7385B321TBBY1N",
+        "date": "2026-12-13"
+      },
+      "reproduction": {
+        "revision": "f4fda4b9",
+        "version": "sc-compose 1.7.0",
+        "build_command": "git worktree add --detach /tmp/tanym-v170-own f4fda4b9 && CARGO_BUILD_JOBS=6 CARGO_TARGET_DIR=/tmp/tanym-v170-own-target cargo build --manifest-path /tmp/tanym-v170-own/Cargo.toml -p sc-compose",
+        "command": "case_root=$(mktemp -d); printf '{{ name }}\\n' > \"$case_root/template.md.j2\"; /tmp/tanym-v170-own-target/debug/sc-compose render --mode file --root \"$case_root\" --file template.md.j2 --var name=global --pass 1 --var name=pass --json"
+      },
+      "before": {
+        "exit": 0,
+        "code": null,
+        "rendered_body": "global"
+      },
+      "after": {
+        "exit": 3,
+        "code": "ERR_CONFIG_PARSE"
+      },
+      "regression_test": "crates/sc-compose/tests/cli/render.rs::render_rejects_global_input_before_pass_without_all"
     }
   ]
 }
