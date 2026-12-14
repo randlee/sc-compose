@@ -21,6 +21,7 @@ impl InputSnapshot {
             .parent()
             .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
                 path: public_path_buf(destination),
+                source: None,
             })?;
         // bd chooses TOML only for the complete .formula.toml suffix.
         let name = destination

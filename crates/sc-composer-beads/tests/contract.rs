@@ -149,7 +149,10 @@ fn every_advertised_error_has_its_stable_code() {
             "BEADS_FORMULA_EXTENSION_UNSUPPORTED",
         ),
         (
-            BeadComposeError::TemplatePathInvalid { path: path.clone() },
+            BeadComposeError::TemplatePathInvalid {
+                path: path.clone(),
+                source: None,
+            },
             "BEADS_TEMPLATE_PATH_INVALID",
         ),
         (
@@ -395,6 +398,11 @@ fn every_advertised_error_has_its_stable_code() {
             graph_codes.push(expected_code);
         }
     }
+    graph_codes.extend([
+        "BEADS_GRAPH_DIRTY",
+        "BEADS_GRAPH_DIRTY_UNKNOWN",
+        "BEADS_GRAPH_APPLY_PARTIAL",
+    ]);
     assert_eq!(BeadComposeError::GRAPH_CODES, graph_codes.as_slice());
     // Phase W retired the atomic-update refusal: no error, code or constant
     // reports it any more, so a mixed update is applied, never refused.

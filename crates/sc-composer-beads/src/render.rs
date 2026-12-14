@@ -238,11 +238,13 @@ fn temporary_output_path(path: &Path) -> Result<std::path::PathBuf, BeadComposeE
         .parent()
         .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
             path: public_path_buf(path),
+            source: None,
         })?;
     let name = path
         .file_name()
         .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
             path: public_path_buf(path),
+            source: None,
         })?;
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)

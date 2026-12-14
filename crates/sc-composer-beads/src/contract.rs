@@ -22,6 +22,18 @@ pub enum BeadRenderBy {
     Bd,
 }
 
+impl TryFrom<&str> for BeadRenderBy {
+    type Error = &'static str;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "sc-compose" => Ok(Self::ScCompose),
+            "bd" => Ok(Self::Bd),
+            _ => Err("render_by must be sc-compose or bd"),
+        }
+    }
+}
+
 /// Additive execution options; the request wire layout remains unchanged.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct BeadExecutionOptions {

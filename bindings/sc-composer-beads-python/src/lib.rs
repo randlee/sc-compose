@@ -13,9 +13,8 @@ use sc_composer_beads::execute_bead_request;
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError as RustBeadComposeError, BeadComposeReceipt,
     BeadComposeRequest, BeadExecutionOptions, BeadId, BeadOperation, BeadOutcome, BeadRenderBy,
-    BeadStage, BeadStageOutcome, BeadStageReceipt, PourAuthorization,
-    execute_bead_request_with_options, execute_graph_revision_with_options,
-    revision_options_for_request,
+    BeadStage, BeadStageOutcome, BeadStageReceipt, ExecuteInput, PourAuthorization,
+    StdProcessRunner,
 };
 use serde_json::Value;
 
@@ -187,27 +186,21 @@ fn rust_error_to_pyerr(py: Python<'_>, error_kind: &RustBeadComposeError) -> PyE
         &error_kind.to_string(),
         None,
     );
-    if let Ok(mut envelope) = serde_json::to_value(error_kind) {
-        if let RustBeadComposeError::GraphIdInvalid { field, .. } = error_kind
-            && let Some(details) = envelope.get_mut("details").and_then(Value::as_object_mut)
-        {
-            details.insert("rule".into(), Value::String(field.rule().to_owned()));
-        }
-        let value = error.value(py);
-        if let Some(details) = envelope.get("details").filter(|details| !details.is_null()) {
-            let details = match json_to_py(py, details) {
-                Ok(details) => details,
-                Err(error) => return error,
-            };
-            if let Err(error) = value.setattr("_details", details) {
-                return error;
-            }
-        }
-        if let Some(recovery) = envelope.get("recovery").and_then(Value::as_str)
-            && let Err(error) = value.setattr("_recovery", recovery)
-        {
+    let diagnostic = sc_composer_beads::BeadDiagnostic::from_error(error_kind);
+    let value = error.value(py);
+    if let Some(details) = diagnostic.details.as_ref() {
+        let details = match json_to_py(py, details) {
+            Ok(details) => details,
+            Err(error) => return error,
+        };
+        if let Err(error) = value.setattr("_details", details) {
             return error;
         }
+    }
+    if let Some(recovery) = diagnostic.recovery.as_deref()
+        && let Err(error) = value.setattr("_recovery", recovery)
+    {
+        return error;
     }
     error
 }
@@ -664,15 +657,6 @@ impl PyBeadComposeRequest {
     }
 }
 
-fn apply_config(py: Python<'_>, request: &mut BeadComposeRequest) -> PyResult<()> {
-    let (allowed_roots, bd_executable) = load_execution_config(py, &request.working_directory)?;
-    request.allowed_roots.extend(allowed_roots);
-    if request.bd_executable.is_none() {
-        request.bd_executable = bd_executable;
-    }
-    Ok(())
-}
-
 fn load_execution_config(
     py: Python<'_>,
     working_directory: &Path,
@@ -721,21 +705,15 @@ fn execute_with_operation(
     render_by: &str,
     strict: bool,
 ) -> PyResult<PyBeadComposeReceipt> {
-    let render_by = match render_by {
-        "sc-compose" => BeadRenderBy::ScCompose,
-        "bd" => BeadRenderBy::Bd,
-        _ => return Err(request_error(py, "render_by must be sc-compose or bd")),
-    };
-    let options = BeadExecutionOptions { render_by, strict };
-    let mut request = request.inner.clone();
-    apply_config(py, &mut request)?;
-    if let Some(operation) = operation {
-        request.operation = operation;
-    }
-    let receipt = py
-        .detach(|| execute_bead_request_with_options(&request, &options))
-        .map_err(|error_kind| rust_error_to_pyerr(py, &error_kind))?;
-    PyBeadComposeReceipt::from_rust(py, receipt)
+    execute_revision(
+        py,
+        request,
+        operation.unwrap_or(request.inner.operation),
+        render_by,
+        strict,
+        None,
+        false,
+    )
 }
 
 fn execute_revision(
@@ -747,35 +725,30 @@ fn execute_revision(
     root: Option<&str>,
     allow_uncommitted: bool,
 ) -> PyResult<PyBeadComposeReceipt> {
-    let render_by = match render_by {
-        "sc-compose" => BeadRenderBy::ScCompose,
-        "bd" => BeadRenderBy::Bd,
-        _ => return Err(request_error(py, "render_by must be sc-compose or bd")),
-    };
+    let render_by =
+        BeadRenderBy::try_from(render_by).map_err(|message| request_error(py, message))?;
     let mut inner = request.inner.clone();
     inner.operation = operation;
     let root = root
         .map(BeadId::new)
         .transpose()
         .map_err(|error| rust_error_to_pyerr(py, &error))?;
-    let Some(revision) = revision_options_for_request(&mut inner, root, allow_uncommitted) else {
-        return execute_with_operation(
-            py,
-            request,
-            Some(operation),
-            match render_by {
-                BeadRenderBy::Bd => "bd",
-                BeadRenderBy::ScCompose => "sc-compose",
-            },
-            strict,
-        );
-    };
-    apply_config(py, &mut inner)?;
+    let (host_roots, bd) = load_execution_config(py, &inner.working_directory)?;
     let options = BeadExecutionOptions { render_by, strict };
-    let receipt = py
-        .detach(|| execute_graph_revision_with_options(&inner, &revision, &options))
+    let outcome = py
+        .detach(|| {
+            sc_composer_beads::execute(ExecuteInput {
+                request: &inner,
+                options: &options,
+                root,
+                allow_uncommitted,
+                host_roots: &host_roots,
+                bd: bd.as_deref(),
+                runner: &StdProcessRunner,
+            })
+        })
         .map_err(|error| rust_error_to_pyerr(py, &error))?;
-    PyBeadComposeReceipt::from_rust(py, receipt)
+    PyBeadComposeReceipt::from_rust(py, outcome.receipt)
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
@@ -976,9 +949,6 @@ fn preview_repour(
 #[pyo3(name = "_native")]
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("BEADS_SCHEMA_V1", BEADS_SCHEMA_V1)?;
-    module.add("BEADS_GRAPH_DIRTY", "BEADS_GRAPH_DIRTY")?;
-    module.add("BEADS_GRAPH_DIRTY_UNKNOWN", "BEADS_GRAPH_DIRTY_UNKNOWN")?;
-    module.add("BEADS_GRAPH_APPLY_PARTIAL", "BEADS_GRAPH_APPLY_PARTIAL")?;
     for &code in RustBeadComposeError::GRAPH_CODES {
         module.add(code, code)?;
     }

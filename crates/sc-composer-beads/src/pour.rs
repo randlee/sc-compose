@@ -28,11 +28,7 @@ pub(crate) fn execute_pour(
         .formula_name
         .as_ref()
         .ok_or(BeadComposeError::FormulaNameRequired)?;
-    let where_spec = CommandSpec {
-        executable: bd.clone(),
-        args: vec![String::from("where"), String::from("--json")],
-        working_directory: normalized.working_directory.clone(),
-    };
+    let where_spec = registry_where_spec(&bd, &normalized.working_directory);
     let where_output = match run_stage_with_output(
         runner,
         StageFailure::ResolveActiveRegistry,
@@ -49,15 +45,17 @@ pub(crate) fn execute_pour(
             ));
         }
     };
-    let Some(active_beads_dir) =
-        parse_active_beads_dir(&where_output.stdout).and_then(|path| fs::canonicalize(path).ok())
-    else {
-        return Ok(failed_last_stage_receipt(
-            request,
-            normalized.rendered_formula,
-            stages,
-            &unusable_registry(),
-        ));
+    let active_beads_dir = match active_registry(&where_output.stdout) {
+        Ok(path) => path,
+        Err(source) => {
+            return Ok(registry_error_receipt(
+                request,
+                normalized.rendered_formula,
+                stages,
+                source,
+                diagnostics,
+            ));
+        }
     };
     if normalized.rendered_formula.parent() != Some(active_beads_dir.join("formulas").as_path()) {
         // Only the active registry may sit outside `working_directory`; any
@@ -99,11 +97,50 @@ pub(crate) fn execute_pour(
     run_registry_pour(request, runner, normalized, bd, stages, formula_name)
 }
 
-fn unusable_registry() -> BeadComposeError {
-    BeadComposeError::ActiveRegistryResolutionFailed {
-        exit_status: None,
-        source: None,
+fn registry_where_spec(bd: &Path, working_directory: &Path) -> CommandSpec {
+    CommandSpec {
+        executable: bd.to_path_buf(),
+        args: vec![String::from("where"), String::from("--json")],
+        working_directory: working_directory.to_path_buf(),
     }
+}
+
+fn active_registry(stdout: &str) -> Result<PathBuf, Option<std::io::Error>> {
+    let path = parse_active_beads_dir(stdout).ok_or(None)?;
+    fs::canonicalize(path).map_err(Some)
+}
+
+fn registry_error_receipt(
+    request: &BeadComposeRequest,
+    rendered_formula: PathBuf,
+    mut stages: Vec<BeadStageReceipt>,
+    source: Option<std::io::Error>,
+    diagnostics: &mut dyn FnMut(&BeadComposeError),
+) -> BeadComposeReceipt {
+    if let Some(source) = &source
+        && let Some(stage) = stages.last_mut()
+    {
+        let detail = if stage.stderr_excerpt.is_empty() {
+            source.to_string()
+        } else {
+            format!("{source}\n{}", stage.stderr_excerpt)
+        };
+        stage.stderr_excerpt = detail.chars().take(16 * 1024).collect();
+    }
+    let error = BeadComposeError::ActiveRegistryResolutionFailed {
+        exit_status: None,
+        source: source.map(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>),
+    };
+    if matches!(
+        error,
+        BeadComposeError::ActiveRegistryResolutionFailed {
+            source: Some(_),
+            ..
+        }
+    ) {
+        diagnostics(&error);
+    }
+    failed_last_stage_receipt(request, rendered_formula, stages, &error)
 }
 
 fn run_registry_pour(
@@ -220,6 +257,31 @@ mod tests {
     use std::fs;
     use std::io;
     use std::path::Path;
+
+    #[test]
+    fn failed_registry_canonicalization_retains_native_cause() {
+        let root = tempfile::tempdir().unwrap();
+        let parent = root.path().join("not-a-directory");
+        fs::write(&parent, "file").unwrap();
+        let invalid = parent.join("beads");
+        let expected = fs::canonicalize(&invalid).unwrap_err().to_string();
+        let mut req = request(root.path(), BeadOperation::PreviewPour);
+        req.bead_variables.clear();
+        let runner = FakeRunner::with_outputs([success("{}"), where_output(&invalid)]);
+        let receipt = execute_bead_request_with_runner(&req, &runner).unwrap();
+        assert_eq!(
+            receipt.outcome,
+            BeadOutcome::Failed {
+                code: "BEADS_WHERE_FAILED".into()
+            }
+        );
+        let stage = receipt.stages.last().unwrap();
+        assert!(
+            stage.stderr_excerpt.contains(&expected),
+            "{:?}",
+            stage.stderr_excerpt
+        );
+    }
 
     /// Runs `hook` before each fake bd command.
     struct HookRunner<F> {

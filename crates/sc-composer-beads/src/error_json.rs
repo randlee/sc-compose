@@ -167,6 +167,12 @@ pub(crate) fn diagnostic(error: &BeadComposeError) -> crate::BeadDiagnostic {
 }
 
 impl crate::BeadDiagnostic {
+    /// Convert a native error to its canonical diagnostic, including identifier rules.
+    #[must_use]
+    pub fn from_error(error: &BeadComposeError) -> Self {
+        Self::graph_id_invalid(error).unwrap_or_else(|| diagnostic(error))
+    }
+
     /// Retain a refused receipt's structured diagnostic when available.
     #[must_use]
     pub fn refused(error: &BeadComposeError) -> Option<Self> {

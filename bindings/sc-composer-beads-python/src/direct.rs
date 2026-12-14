@@ -58,7 +58,7 @@ pub(super) fn pour_formula(
     let working_directory = PathBuf::from(".");
     let (allowed_roots, bd_executable) = load_execution_config(py, &working_directory)?;
     let input = DirectPourInput {
-        operand: Some(operand),
+        operand,
         working_directory,
         variables: bead_variables(py, variables)?,
         operation: if dry_run {

@@ -17,6 +17,91 @@ use crate::runner::{
 };
 use crate::snapshot::InputSnapshot;
 
+/// Inputs shared by Beads adapters when executing a request.
+pub struct ExecuteInput<'a> {
+    /// The typed request to execute.
+    pub request: &'a BeadComposeRequest,
+    /// Rendering and validation options.
+    pub options: &'a BeadExecutionOptions,
+    /// Optional explicit existing graph root.
+    pub root: Option<crate::BeadId>,
+    /// Permit revising an uncommitted graph.
+    pub allow_uncommitted: bool,
+    /// Additional host-provided read roots.
+    pub host_roots: &'a [PathBuf],
+    /// Host default Beads executable when none is specified in the request.
+    pub bd: Option<&'a Path>,
+    /// Process execution boundary.
+    pub runner: &'a dyn ProcessRunner,
+}
+
+impl std::fmt::Debug for ExecuteInput<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ExecuteInput")
+            .field("request", self.request)
+            .field("options", self.options)
+            .field("root", &self.root)
+            .field("allow_uncommitted", &self.allow_uncommitted)
+            .field("host_roots", &self.host_roots)
+            .field("bd", &self.bd)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Receipt and diagnostics from a completed execution.
+#[derive(Debug)]
+pub struct ExecuteOutcome {
+    /// Native receipt.
+    pub receipt: BeadComposeReceipt,
+    /// Diagnostics retained from execution.
+    pub diagnostics: Vec<crate::BeadDiagnostic>,
+    /// Canonical refusal details, if present.
+    pub refusal: Option<crate::BeadDiagnostic>,
+}
+
+/// Execute a request with the same routing and host defaults across adapters.
+///
+/// # Errors
+/// Returns the native error when execution fails before a receipt is produced.
+pub fn execute(input: ExecuteInput<'_>) -> Result<ExecuteOutcome, BeadComposeError> {
+    let mut request = input.request.clone();
+    request.allowed_roots.extend_from_slice(input.host_roots);
+    if request.bd_executable.is_none() {
+        request.bd_executable = input.bd.map(Path::to_path_buf);
+    }
+    let revision =
+        crate::revision_options_for_request(&mut request, input.root, input.allow_uncommitted);
+    let mut diagnostics = Vec::new();
+    let mut refusal = None;
+    let mut record = |error: &BeadComposeError| {
+        if let Some(details) = crate::BeadDiagnostic::refused(error) {
+            refusal = Some(details);
+        }
+        diagnostics.push(crate::BeadDiagnostic::from_error(error));
+    };
+    let receipt = if let Some(revision) = revision {
+        execute_graph_revision_with_diagnostics(
+            &request,
+            &revision,
+            input.options,
+            input.runner,
+            &mut record,
+        )?
+    } else {
+        execute_with_options_runner_and_diagnostics(
+            &request,
+            input.options,
+            input.runner,
+            &mut record,
+        )?
+    };
+    Ok(ExecuteOutcome {
+        receipt,
+        diagnostics,
+        refusal,
+    })
+}
+
 const OUTPUT_EXCERPT_LIMIT: usize = 16 * 1024;
 
 /// Execute a Beads request through the production direct process runner.
@@ -126,6 +211,16 @@ pub fn execute_graph_revision_with_options_and_runner(
     execution: &BeadExecutionOptions,
     runner: &dyn ProcessRunner,
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
+    execute_graph_revision_with_diagnostics(request, options, execution, runner, &mut |_| {})
+}
+
+fn execute_graph_revision_with_diagnostics(
+    request: &BeadComposeRequest,
+    options: &crate::revision::GraphRevisionOptions,
+    execution: &BeadExecutionOptions,
+    runner: &dyn ProcessRunner,
+    diagnostics: &mut dyn FnMut(&BeadComposeError),
+) -> Result<BeadComposeReceipt, BeadComposeError> {
     let mut request = request.clone();
     if matches!(
         request.operation,
@@ -175,7 +270,7 @@ pub fn execute_graph_revision_with_options_and_runner(
         &request,
         execution,
         runner,
-        &mut |_| {},
+        diagnostics,
         Some(options.uncommitted),
         compare_only,
     )?;
@@ -443,10 +538,13 @@ fn normalize_allowed_roots(
         .iter()
         .map(|root| {
             let path = working_directory.join(root);
-            let canonical = fs::canonicalize(&path)
-                .map_err(|_error| BeadComposeError::TemplatePathInvalid { path: path.clone() })?;
+            let canonical =
+                fs::canonicalize(&path).map_err(|error| BeadComposeError::TemplatePathInvalid {
+                    path: path.clone(),
+                    source: Some(Box::new(error)),
+                })?;
             if !canonical.is_dir() {
-                return Err(BeadComposeError::TemplatePathInvalid { path });
+                return Err(BeadComposeError::TemplatePathInvalid { path, source: None });
             }
             Ok(canonical)
         })
@@ -463,11 +561,11 @@ fn normalize_template(
     } else {
         working_directory.join(&request.template)
     };
-    let template = fs::canonicalize(template_path).map_err(|_error| {
-        BeadComposeError::TemplatePathInvalid {
+    let template =
+        fs::canonicalize(template_path).map_err(|error| BeadComposeError::TemplatePathInvalid {
             path: request.template.clone(),
-        }
-    })?;
+            source: Some(Box::new(error)),
+        })?;
     validate_utf8_path(working_directory)?;
     validate_utf8_path(&template)?;
     if !template.is_file() {
@@ -490,9 +588,10 @@ fn validate_request(
     render_by: BeadRenderBy,
 ) -> Result<NormalizedRequest, BeadComposeError> {
     validate_request_preamble(request, render_by, true)?;
-    let working_directory = fs::canonicalize(&request.working_directory).map_err(|_error| {
+    let working_directory = fs::canonicalize(&request.working_directory).map_err(|error| {
         BeadComposeError::TemplatePathInvalid {
             path: request.working_directory.clone(),
+            source: Some(Box::new(error)),
         }
     })?;
     let allowed_roots = normalize_allowed_roots(&request.allowed_roots, &working_directory)?;

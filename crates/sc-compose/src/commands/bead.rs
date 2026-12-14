@@ -7,11 +7,10 @@ use sc_composer_beads::error::escape_human_text;
 #[cfg(test)]
 use sc_composer_beads::error::shell_quote;
 use sc_composer_beads::{
-    BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadComposeRequest, BeadDiagnostic,
-    BeadEdgeAction, BeadErrorClass, BeadExecutionOptions, BeadOperation, BeadOutcome, BeadRenderBy,
-    BeadStageOutcome, RefusedBeadComposeReceipt, RequestParseOutcome,
-    execute_bead_request_with_options_and_diagnostics, execute_graph_revision_with_options,
-    parse_request_for_operation, revision_options_for_request,
+    BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadComposeRequest, BeadEdgeAction,
+    BeadErrorClass, BeadExecutionOptions, BeadOperation, BeadOutcome, BeadRenderBy,
+    BeadStageOutcome, ExecuteInput, RefusedBeadComposeReceipt, RequestParseOutcome, execute,
+    parse_request_for_operation,
 };
 
 use crate::CommandError;
@@ -43,53 +42,50 @@ pub(crate) fn run_bead(
     if args.request.is_none() {
         return run_direct_command(args, operation, root, allow_uncommitted, &options, context);
     }
-    let mut request = match request_from_args(args, operation, json, context) {
+    let request = match request_from_args(args, operation, json, context) {
         Ok(prepared) => prepared,
         Err(response) => return response,
     };
-    request.allowed_roots.extend(
-        context
-            .settings
-            .allowed_roots
-            .iter()
-            .map(|root| root.path.clone()),
-    );
-    if request.bd_executable.is_none() {
-        request.bd_executable = context
+    let host_roots = context
+        .settings
+        .allowed_roots
+        .iter()
+        .map(|root| root.path.clone())
+        .collect::<Vec<_>>();
+    let result = execute(ExecuteInput {
+        request: &request,
+        options: &options,
+        root: root.cloned(),
+        allow_uncommitted,
+        host_roots: &host_roots,
+        bd: context
             .settings
             .bd_executable
             .as_ref()
-            .map(|path| path.value.clone());
-    }
-    let revision = revision_options_for_request(&mut request, root.cloned(), allow_uncommitted);
-    let mut diagnostics = Vec::new();
-    let mut refusal_diagnostic = None;
-    let result = if let Some(revision) = revision {
-        execute_graph_revision_with_options(&request, &revision, &options)
-    } else {
-        execute_bead_request_with_options_and_diagnostics(&request, &options, &mut |error| {
-            refusal_diagnostic = BeadDiagnostic::refused(error);
-            if !json {
-                diagnostics.push(serde_json::to_value(error));
-            }
-        })
-    };
+            .map(|path| path.value.as_path()),
+        runner: &sc_composer_beads::StdProcessRunner,
+    });
     let ephemeral = [];
     match result {
-        Ok(receipt) => {
-            if let Some(error) = refusal_diagnostic {
+        Ok(outcome) => {
+            if let Some(error) = outcome.refusal {
                 return print_refused_receipt(
-                    &RefusedBeadComposeReceipt { receipt, error },
+                    &RefusedBeadComposeReceipt {
+                        receipt: outcome.receipt,
+                        error,
+                    },
                     json,
                     &ephemeral,
                     context,
                 );
             }
-            let diagnostics = diagnostics
-                .into_iter()
+            let diagnostics = outcome
+                .diagnostics
+                .iter()
+                .map(serde_json::to_value)
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|error| CommandError::usage(error.into()))?;
-            print_receipt(&receipt, json, &diagnostics, &ephemeral, context)
+            print_receipt(&outcome.receipt, json, &diagnostics, &ephemeral, context)
         }
         Err(error) => print_bead_error(&error, operation, json, context),
     }
@@ -104,8 +100,18 @@ fn run_direct_command(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let json = args.json;
+    let Some(operand) = args.formula.clone() else {
+        return print_bead_error(
+            &BeadComposeError::DirectRequestInvalid {
+                message: "formula is required".into(),
+            },
+            operation,
+            json,
+            context,
+        );
+    };
     let input = sc_composer_beads::DirectPourInput {
-        operand: args.formula.clone(),
+        operand,
         working_directory: PathBuf::from("."),
         variables: args.vars.clone(),
         operation,

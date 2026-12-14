@@ -1685,3 +1685,41 @@ fn graph_revision_rejects_non_pour_operation_with_request_code() {
         assert!(!workspace.request.rendered_formula.exists());
     }
 }
+#[test]
+fn unified_revision_retains_graph_refusal_diagnostic() {
+    let (mut workspace, bd, root) = poured(&plan_v1());
+    bd.cook(&json!([{"id":"bad/id","title":"Invalid"}]));
+    let before = bd.snapshot();
+    workspace.request.operation = BeadOperation::Repour;
+    let root_id = BeadId::new(&root).unwrap();
+    let options = BeadExecutionOptions {
+        render_by: BeadRenderBy::Bd,
+        strict: false,
+    };
+    let outcome = execute(ExecuteInput {
+        request: &workspace.request,
+        options: &options,
+        root: Some(root_id),
+        allow_uncommitted: true,
+        host_roots: &[],
+        bd: None,
+        runner: &bd,
+    })
+    .unwrap();
+    assert_eq!(
+        outcome.receipt.outcome,
+        BeadOutcome::Refused {
+            code: "BEADS_GRAPH_ID_INVALID".into()
+        }
+    );
+    let refusal = outcome.refusal.expect("revision retains refusal");
+    assert_eq!(refusal.code, "BEADS_GRAPH_ID_INVALID");
+    assert!(refusal.details.unwrap()["rule"].is_string());
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "BEADS_GRAPH_ID_INVALID")
+    );
+    assert_eq!(bd.snapshot(), before);
+}

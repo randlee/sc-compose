@@ -17,7 +17,7 @@ use crate::{
 #[derive(Debug, Clone)]
 pub struct DirectPourInput {
     /// Formula path or registry name.
-    pub operand: Option<String>,
+    pub operand: String,
     /// Workspace for staging and confined reads.
     pub working_directory: PathBuf,
     /// Direct-form variables, retaining duplicates for validation.
@@ -63,35 +63,24 @@ fn run_direct_pour_with_runner(
     mut input: DirectPourInput,
     runner: &dyn ProcessRunner,
 ) -> Result<DirectPourOutcome, BeadComposeError> {
-    let (mut request, staging) = direct_pour_request(&input, runner)?;
-    request.allowed_roots = std::mem::take(&mut input.allowed_roots);
-    request.bd_executable = input.bd_executable.take();
+    let (request, staging) = direct_pour_request(&input, runner)?;
     let options = BeadExecutionOptions {
         render_by: input.render_by,
         strict: input.strict,
     };
-    let revision = crate::revision_options_for_request(
-        &mut request,
-        input.parent.clone(),
-        input.allow_uncommitted,
-    );
-    let mut diagnostics = Vec::new();
-    let mut refusal = None;
-    let receipt = if let Some(revision) = revision {
-        crate::execute_graph_revision_with_options_and_runner(
-            &request, &revision, &options, runner,
-        )?
-    } else {
-        crate::execute::execute_with_options_runner_and_diagnostics(
-            &request,
-            &options,
-            runner,
-            &mut |error| {
-                refusal = BeadDiagnostic::refused(error);
-                diagnostics.push(crate::error_json::diagnostic(error));
-            },
-        )?
-    };
+    let crate::ExecuteOutcome {
+        receipt,
+        diagnostics,
+        refusal,
+    } = crate::execute(crate::ExecuteInput {
+        request: &request,
+        options: &options,
+        root: input.parent.take(),
+        allow_uncommitted: input.allow_uncommitted,
+        host_roots: &input.allowed_roots,
+        bd: input.bd_executable.as_deref(),
+        runner,
+    })?;
     let ephemeral_paths = staging.ephemeral_fields(&receipt);
     drop(staging);
     Ok(DirectPourOutcome {
@@ -268,7 +257,6 @@ fn direct_pour_request(
     input: &DirectPourInput,
     runner: &dyn ProcessRunner,
 ) -> Result<(BeadComposeRequest, DirectStaging), BeadComposeError> {
-    let bad = |message: String| BeadComposeError::DirectRequestInvalid { message };
     let parent = direct_parent(input.operation, input.parent.as_ref())?;
     let variables = direct_variables(input)?;
     let root = if input.working_directory.is_absolute() {
@@ -286,10 +274,7 @@ fn direct_pour_request(
         }
     };
     let executable = input.bd_executable.as_deref().unwrap_or(Path::new("bd"));
-    let operand = input
-        .operand
-        .as_deref()
-        .ok_or_else(|| bad("formula is required".into()))?;
+    let operand = input.operand.as_str();
     let mut active_cache = RegistryCache::Unqueried;
     let (mut source, original_source) =
         resolve_direct_source(&root, operand, executable, runner, &mut active_cache)?;
@@ -642,7 +627,7 @@ mod tests {
         }
         let workspace = tempfile::tempdir().unwrap();
         let input = super::DirectPourInput {
-            operand: Some("missing".into()),
+            operand: "missing".into(),
             working_directory: workspace.path().into(),
             variables: Vec::new(),
             operation: BeadOperation::Pour,
@@ -700,7 +685,7 @@ mod tests {
         let workspace = tempfile::tempdir().unwrap();
         std::fs::write(workspace.path().join("demo.formula.toml.j2"), "formula = \"demo\"\nversion = 1\ntype = \"workflow\"\n[[steps]]\nid = \"build\"\ntitle = \"Build\"\n").unwrap();
         let input = super::DirectPourInput {
-            operand: Some("demo.formula.toml.j2".into()),
+            operand: "demo.formula.toml.j2".into(),
             working_directory: workspace.path().to_path_buf(),
             variables: Vec::new(),
             operation: BeadOperation::Pour,
@@ -723,6 +708,56 @@ mod tests {
         assert_eq!(calls.len(), 1);
         assert_eq!(calls[0].executable, Path::new("/chosen/bd"));
         assert_eq!(calls[0].args.first().map(String::as_str), Some("cook"));
+    }
+
+    #[test]
+    fn direct_revision_retains_invalid_graph_id_refusal() {
+        use crate::{
+            BeadId, BeadOperation, BeadRenderBy, CommandSpec, ProcessOutput, ProcessRunner,
+        };
+        use std::{io, time::Duration};
+        struct Fake;
+        impl ProcessRunner for Fake {
+            fn run(&self, spec: &CommandSpec) -> io::Result<ProcessOutput> {
+                assert_eq!(spec.args.first().map(String::as_str), Some("cook"));
+                Ok(ProcessOutput {
+                    exit_status: Some(0),
+                    stdout: r#"{"formula":"demo","type":"workflow","steps":[{"id":"bad/id","title":"Invalid"}]}"#.into(),
+                    stderr: String::new(),
+                    elapsed: Duration::ZERO,
+                })
+            }
+        }
+        let root = tempfile::tempdir().unwrap();
+        let template = root.path().join("demo.formula.toml.j2");
+        std::fs::write(&template, "formula = \"demo\"\n").unwrap();
+        let input = super::DirectPourInput {
+            operand: template.to_string_lossy().into_owned(),
+            working_directory: root.path().to_path_buf(),
+            variables: Vec::new(),
+            operation: BeadOperation::Repour,
+            parent: Some(BeadId::new("proj-1").unwrap()),
+            render_by: BeadRenderBy::ScCompose,
+            strict: false,
+            allow_uncommitted: true,
+            bd_executable: Some("fake-bd".into()),
+            allowed_roots: Vec::new(),
+        };
+        let result = super::run_direct_pour_with_runner(input, &Fake).unwrap();
+        assert!(matches!(
+            result.receipt.outcome,
+            crate::BeadOutcome::Refused { .. }
+        ));
+        let refusal = result.refusal.expect("revision refusal details");
+        assert_eq!(refusal.code, "BEADS_GRAPH_ID_INVALID");
+        assert!(refusal.details.unwrap()["rule"].is_string());
+        assert!(
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "BEADS_GRAPH_ID_INVALID")
+        );
+        assert!(!result.receipt.rendered_formula.exists());
     }
 
     #[test]

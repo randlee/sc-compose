@@ -230,6 +230,9 @@ pub enum BeadComposeError {
     TemplatePathInvalid {
         /// Template path that could not be normalized safely.
         path: PathBuf,
+        /// Underlying filesystem failure, when normalization reached the filesystem.
+        #[source]
+        source: Option<Box<std::io::Error>>,
     },
     /// The rendered-formula output path could not be normalized.
     #[error("invalid rendered_formula output path `{path}`: {rule}")]
@@ -662,6 +665,15 @@ impl BeadComposeError {
     /// returning to its caller (a receipt, graph or request field).
     pub const OUTPUT_SERIALIZATION_FAILED_CODE: &'static str = "BEADS_OUTPUT_SERIALIZATION_FAILED";
 
+    /// Stable code for [`BeadComposeError::GraphDirty`].
+    pub const GRAPH_DIRTY_CODE: &'static str = "BEADS_GRAPH_DIRTY";
+
+    /// Stable code for [`BeadComposeError::GraphDirtyUnknown`].
+    pub const GRAPH_DIRTY_UNKNOWN_CODE: &'static str = "BEADS_GRAPH_DIRTY_UNKNOWN";
+
+    /// Stable code for [`BeadComposeError::GraphApplyPartial`].
+    pub const GRAPH_APPLY_PARTIAL_CODE: &'static str = "BEADS_GRAPH_APPLY_PARTIAL";
+
     /// Every `BEADS_GRAPH_*` code, in ADR-0023 table order.
     pub const GRAPH_CODES: &'static [&'static str] = &[
         Self::GRAPH_PARENT_NOT_FOUND_CODE,
@@ -675,6 +687,9 @@ impl BeadComposeError {
         Self::GRAPH_READ_FAILED_CODE,
         Self::GRAPH_APPLY_FAILED_CODE,
         Self::GRAPH_APPLY_UNCONFIRMED_CODE,
+        Self::GRAPH_DIRTY_CODE,
+        Self::GRAPH_DIRTY_UNKNOWN_CODE,
+        Self::GRAPH_APPLY_PARTIAL_CODE,
     ];
 
     /// Return the stage this error belongs to, or `None` for a request error
@@ -835,9 +850,9 @@ impl BeadComposeError {
             Self::GraphFormulaUnsupported { .. } => Self::GRAPH_FORMULA_UNSUPPORTED_CODE,
             Self::GraphRelationInvalid { .. } => Self::GRAPH_RELATION_INVALID_CODE,
             Self::GraphPlanChanged { .. } | Self::GraphConflict { .. } => Self::GRAPH_CONFLICT_CODE,
-            Self::GraphDirty => "BEADS_GRAPH_DIRTY",
-            Self::GraphDirtyUnknown { .. } => "BEADS_GRAPH_DIRTY_UNKNOWN",
-            Self::GraphApplyPartial { .. } => "BEADS_GRAPH_APPLY_PARTIAL",
+            Self::GraphDirty => Self::GRAPH_DIRTY_CODE,
+            Self::GraphDirtyUnknown { .. } => Self::GRAPH_DIRTY_UNKNOWN_CODE,
+            Self::GraphApplyPartial { .. } => Self::GRAPH_APPLY_PARTIAL_CODE,
             Self::GraphEdgeConflict { .. } => Self::GRAPH_EDGE_CONFLICT_CODE,
             Self::GraphEdgeMissing { .. } => Self::GRAPH_EDGE_MISSING_CODE,
             Self::GraphReadFailed { .. } => Self::GRAPH_READ_FAILED_CODE,

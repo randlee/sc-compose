@@ -1751,6 +1751,37 @@ fn revision_cli_fixture(fixture: &TempFixture) -> (PathBuf, PathBuf) {
 }
 
 #[test]
+fn revision_cli_retains_invalid_graph_id_refusal_diagnostic() {
+    let fixture = TempFixture::new("revision-bad-step-diagnostic");
+    let (request, trace) = revision_cli_fixture(&fixture);
+    let config_path = fixture.path.join("revision-bd.json");
+    let mut config: serde_json::Value =
+        serde_json::from_slice(&fs::read(&config_path).unwrap()).unwrap();
+    config["bad_step"] = json!(true);
+    write_file(&config_path, &config.to_string());
+    let output = sc_compose()
+        .args(["bead", "repour", "--request"])
+        .arg(&request)
+        .args(["--allow-uncommitted", "--json"])
+        .bounded_output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let body: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        body["payload"]["outcome"]["refused"]["code"],
+        "BEADS_GRAPH_ID_INVALID"
+    );
+    assert_eq!(body["payload"]["error"]["code"], "BEADS_GRAPH_ID_INVALID");
+    assert!(body["payload"]["error"]["details"]["rule"].is_string());
+    let commands = fs::read_to_string(trace).unwrap();
+    assert!(
+        !commands
+            .lines()
+            .any(|line| line.starts_with("create ") || line.starts_with("update "))
+    );
+}
+
+#[test]
 fn revision_cli_refuses_unknown_database_and_previews_with_override() {
     let fixture = TempFixture::new("bead-revision-policy");
     let (request, trace) = revision_cli_fixture(&fixture);
