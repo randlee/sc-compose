@@ -137,3 +137,33 @@ fn init_and_lint_share_generated_directory_exclusions_at_every_depth() {
     assert_eq!(initialized.scanned_templates.len(), 2);
     assert_eq!(linted.payload["data"]["templates_scanned"], 2);
 }
+
+#[cfg(unix)]
+#[test]
+fn initializer_reports_broken_template_symlinks_without_following_directory_links() {
+    let root = tempfile::tempdir().unwrap();
+    let broken = root.path().join("broken.json.j2");
+    std::os::unix::fs::symlink("missing.json", &broken).unwrap();
+    std::os::unix::fs::symlink(root.path(), root.path().join("cycle")).unwrap();
+    let result = init_workspace(root.path(), true).unwrap();
+    assert_eq!(result.scanned_templates.len(), 1);
+    assert_eq!(
+        result.scanned_templates[0].file_name().unwrap(),
+        "broken.json.j2"
+    );
+    assert!(!result.validation_passed);
+    assert!(!result.recommendations.is_empty());
+    let lint = lint_repository_templates(root.path(), &[]).unwrap();
+    assert_eq!(lint.payload["data"]["templates_scanned"], 0);
+}
+
+#[test]
+fn initializer_discovers_all_supported_template_suffixes() {
+    let root = tempfile::tempdir().unwrap();
+    for suffix in ["j2", "JINJA2", "jinja"] {
+        std::fs::write(root.path().join(format!("template.{suffix}")), "plain").unwrap();
+    }
+    let result = init_workspace(root.path(), true).unwrap();
+    assert_eq!(result.scanned_templates.len(), 3);
+    assert!(result.validation_passed);
+}

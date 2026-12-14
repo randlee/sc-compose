@@ -30,7 +30,7 @@ fn visit(
             {
                 visit(&path, predicate, files)?;
             }
-        } else if (kind.is_file() || kind.is_symlink() && path.is_file()) && predicate(&path) {
+        } else if (kind.is_file() || kind.is_symlink() && !path.is_dir()) && predicate(&path) {
             files.push(path);
         }
     }

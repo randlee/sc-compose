@@ -2,11 +2,16 @@
 
 use std::path::Path;
 
-/// Whether a path has a case-insensitive `.j2` extension.
+const TEMPLATE_SUFFIXES: &[&str] = &[".j2", ".jinja2", ".jinja"];
+
+/// Whether a path ends in a supported template suffix, case-insensitively.
 #[must_use]
 pub fn is_j2_template(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("j2"))
+    path.extension().is_some_and(|extension| {
+        TEMPLATE_SUFFIXES
+            .iter()
+            .any(|suffix| extension.eq_ignore_ascii_case(&suffix[1..]))
+    })
 }
 
 /// Remove every recognized template suffix from a filename.
@@ -45,7 +50,7 @@ pub fn is_json_template_path(path: &Path) -> bool {
 }
 
 fn strip_one_template_suffix_case_insensitive(name: &str) -> Option<&str> {
-    [".j2", ".jinja2", ".jinja"].iter().find_map(|suffix| {
+    TEMPLATE_SUFFIXES.iter().find_map(|suffix| {
         let start = name.len().checked_sub(suffix.len())?;
         let candidate = name.get(start..)?;
         candidate

@@ -323,7 +323,7 @@ fn template_json_escape_mode(
 
 /// Traverse the repository for JSON templates.
 fn discover_repository_json_templates(root: &Path) -> std::io::Result<Vec<PathBuf>> {
-    crate::template_walk::discover(root, is_json_template_path)
+    crate::template_walk::discover(root, |path| path.is_file() && is_json_template_path(path))
 }
 
 fn redundant_chain_offset(expression: &str) -> Option<usize> {
