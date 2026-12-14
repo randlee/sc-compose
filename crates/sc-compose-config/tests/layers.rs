@@ -405,3 +405,25 @@ fn non_unicode_optional_override_warns_and_uses_default() {
         |warning| matches!(warning, ConfigWarning::InvalidValue { key, .. } if key == "log_root")
     ));
 }
+
+#[cfg(unix)]
+#[test]
+fn root_canonicalization_loop_reports_invalid_value_with_io_cause() {
+    let dir = tempfile::tempdir().unwrap();
+    let looping = dir.path().join("loop");
+    std::os::unix::fs::symlink("loop", &looping).unwrap();
+    let io_error = looping.canonicalize().unwrap_err();
+    assert_ne!(io_error.kind(), std::io::ErrorKind::NotFound);
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "[allowed_roots]\nlooping = 'loop'\nmissing = 'absent'\n",
+    );
+    let settings = load(&context(dir.path(), None));
+    assert!(settings.warnings.iter().any(|warning| matches!(warning,
+        ConfigWarning::InvalidValue { key, message, .. } if key == "allowed_roots.looping" && message.contains(&io_error.to_string())
+    )), "{:?}", settings.warnings);
+    assert!(settings.warnings.iter().any(|warning| matches!(warning,
+        ConfigWarning::RootMissing { name, .. } if name == "missing"
+    )));
+    assert!(!root_names(&settings).contains(&"looping"));
+}

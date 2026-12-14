@@ -293,13 +293,17 @@ impl Loader<'_> {
                         source: source.clone(),
                     });
             }
-            Err(_) => {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 self.roots.insert(name.into(), None);
                 self.warnings.borrow_mut().push(ConfigWarning::RootMissing {
                     name: name.into(),
                     path,
                     source: source.clone(),
                 });
+            }
+            Err(error) => {
+                self.roots.insert(name.into(), None);
+                self.invalid(&format!("allowed_roots.{name}"), source, &error.to_string());
             }
         }
     }
