@@ -1,35 +1,6 @@
 """Typed Python bindings for the versioned sc-composer-beads contract."""
 
-from os import PathLike as _PathLike
-from typing import Mapping as _Mapping, Optional as _Optional, Union as _Union
-
 from ._native import *
-from ._native import _pour_formula as _pour_formula_native
-
-
-def pour_formula(
-    formula: _Union[str, _PathLike[str]],
-    *,
-    variables: _Optional[_Mapping[str, str]] = None,
-    root: _Optional[_Union[str, _PathLike[str]]] = None,
-    dry_run: bool = False,
-    render_by: _Optional[str] = None,
-    strict: bool = False,
-    allow_uncommitted: bool = False,
-) -> BeadComposeReceipt:
-    """Execute a formula using the direct-pour Beads interface."""
-    options = {
-        "dry_run": dry_run,
-        "strict": strict,
-        "allow_uncommitted": allow_uncommitted,
-    }
-    if render_by is not None:
-        options["render_by"] = render_by
-    if variables is not None:
-        options["variables"] = variables
-    if root is not None:
-        options["root"] = root
-    return _pour_formula_native(formula, options)
 
 __all__ = [
     "BEADS_SCHEMA_V1",

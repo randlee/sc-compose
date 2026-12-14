@@ -437,7 +437,10 @@ impl PyBeadComposeReceipt {
             .map(serde_json::to_value)
             .transpose()
             .map_err(|error| output_serialization_error(py, error.to_string()))?;
-        let error = error.map(|error| json_to_py(py, error)).transpose()?;
+        let error = error_value
+            .as_ref()
+            .map(|error| json_to_py(py, error))
+            .transpose()?;
         if let Some(serialized) = error_value
             && let Some(fields) = wire_value.as_object_mut()
         {

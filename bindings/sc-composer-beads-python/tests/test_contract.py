@@ -776,6 +776,23 @@ def test_python_and_cli_render_use_the_same_configured_peer_root(
     ]
 
 
+def test_pour_formula_rejects_misspelled_keyword() -> None:
+    with pytest.raises(TypeError):
+        beads.pour_formula("x", dryrun=True)
+
+
+def test_pour_formula_rejects_invalid_variables_with_request_code() -> None:
+    with pytest.raises(beads.BeadComposeError) as raised:
+        beads.pour_formula("x", variables={1: 2})
+
+    assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
+
+
+def test_pour_formula_rejects_non_bool_dry_run() -> None:
+    with pytest.raises(TypeError):
+        beads.pour_formula("x", dry_run="bad")
+
+
 def test_pour_refuses_before_starting_the_runner(tmp_path: Path) -> None:
     executable, trace = _write_fake_bd(tmp_path)
 
