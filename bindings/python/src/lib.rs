@@ -4,6 +4,7 @@ mod enums;
 mod errors;
 mod functions;
 mod packs;
+mod reports;
 mod types;
 mod wire;
 
@@ -24,5 +25,6 @@ fn native(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     types::register(module)?;
     functions::register(module)?;
     packs::register(module)?;
+    reports::register(module)?;
     Ok(())
 }

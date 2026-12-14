@@ -1,0 +1,146 @@
+from __future__ import annotations
+
+from datetime import datetime
+import json
+from pathlib import Path
+import os
+import shutil
+
+import pytest
+import sc_compose
+
+from test_library_parity import _cli_payload, _cli_run
+
+
+OPERATIONS = ["init", "smoke", "index", "verify", "many", "catalog", "finalize", "spec", "publish"]
+
+
+def _write(root: Path, path: str, text: str) -> None:
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+
+
+def _smoke(root: Path) -> dict:
+    return _cli_payload("reports", "smoke", "--root", str(root), "--fixture", "reports/smoke/reference-template.html.j2", "--vars", "reports/smoke/sample-vars.json", "--json")
+
+
+def _compare(result, expected: dict, class_name: str) -> None:
+    assert type(result).__name__ == class_name
+    actual = {key: getattr(result, key) for key in expected}
+    if "produced_at" in expected:
+        datetime.fromisoformat(actual.pop("produced_at").replace("Z", "+00:00"))
+        datetime.fromisoformat(expected["produced_at"].replace("Z", "+00:00"))
+        expected = {key: value for key, value in expected.items() if key != "produced_at"}
+    if "manifest" in expected:
+        actual_manifest = dict(actual["manifest"])
+        expected_manifest = dict(expected["manifest"])
+        datetime.fromisoformat(actual_manifest.pop("generated_at").replace("Z", "+00:00"))
+        datetime.fromisoformat(expected_manifest.pop("generated_at").replace("Z", "+00:00"))
+        actual["manifest"] = actual_manifest
+        expected = {**expected, "manifest": expected_manifest}
+    assert actual == expected
+
+
+@pytest.mark.parametrize("operation", OPERATIONS)
+def test_reports_cli_parity(tmp_path: Path, operation: str) -> None:
+    root = tmp_path / "workspace"
+    root.mkdir()
+    initialized = _cli_payload("reports", "init", "--root", str(root), "--json")
+    if operation == "init":
+        original = {path.relative_to(root).as_posix(): path.read_bytes() for path in (root / "reports").rglob("*") if path.is_file()}
+        shutil.rmtree(root / "reports")
+        result = sc_compose.reports_init(root)
+        _compare(result, initialized, "ReportsInitResult")
+        assert {path.relative_to(root).as_posix(): path.read_bytes() for path in (root / "reports").rglob("*") if path.is_file()} == original
+    elif operation == "smoke":
+        result = sc_compose.reports_smoke(root, fixture=Path("reports/smoke/reference-template.html.j2"), vars=Path("reports/smoke/sample-vars.json"))
+        rendered = (root / result.entrypoint).read_bytes()
+        _compare(result, _smoke(root), "ReportsSmokeResult")
+        assert result.warnings == []
+        assert (root / result.entrypoint).read_bytes() == rendered
+    elif operation == "index":
+        result = sc_compose.reports_index(root)
+        _compare(result, _cli_payload("reports", "index", "--root", str(root), "--json"), "ReportIndex")
+    elif operation == "verify":
+        _smoke(root)
+        result = sc_compose.reports_verify(root)
+        _compare(result, _cli_payload("reports", "verify", "--root", str(root), "--json"), "ReportVerifyResult")
+    elif operation == "catalog":
+        result = sc_compose.report_catalog(root)
+        _compare(result, _cli_payload("report-catalog", "--root", str(root), "--json"), "ReportCatalog")
+    elif operation == "many":
+        _write(root, "reports/templates/panel.html.j2", "<article>{{ metadata.title }}|{{ body }}</article>\n")
+        _write(root, "inputs/b.txt", "# title: Bravo\nbravo body\n")
+        _write(root, "inputs/a.txt", "# title: Alpha\nalpha body\n")
+        result = sc_compose.report_render_many(root, id="panels", glob="inputs/*.txt", output_dir=Path("reports/latest/panels"), template="reports/templates/panel.html.j2")
+        rendered = {path: (root / path).read_bytes() for path in result.generated_outputs}
+        expected = _cli_payload("report-render-many", "--root", str(root), "--id", "panels", "--glob", "inputs/*.txt", "--output-dir", "reports/latest/panels", "--template", "reports/templates/panel.html.j2", "--json")
+        _compare(result, expected, "RenderManyResult")
+        assert {path: (root / path).read_bytes() for path in result.generated_outputs} == rendered
+    elif operation == "finalize":
+        _write(root, "reports/latest/custom/index.html", "<p>café</p>\n")
+        result = sc_compose.reports_finalize(root, report_id="custom", kind="custom", entrypoint=Path("reports/latest/custom/index.html"), artifacts=[Path("reports/latest/custom/index.html")])
+        expected = _cli_payload("reports", "finalize", "--root", str(root), "--report-id", "custom", "--kind", "custom", "--entrypoint", "reports/latest/custom/index.html", "--artifact", "reports/latest/custom/index.html", "--json")
+        _compare(result, expected, "MaterializedReport")
+        assert (root / result.entrypoint).read_bytes() == "<p>café</p>\n".encode()
+    elif operation == "spec":
+        _write(root, "spec.toml", '[spec]\nkind = "state_machine"\nid = "states"\ntitle = "States"\n[[states]]\nid = "accepted"\n[[states]]\nid = "done"\nterminal = true\n[[transitions]]\nfrom = "accepted"\nto = "done"\nevent = "finish"\n')
+        result = sc_compose.reports_render_spec(root, spec_path=Path("spec.toml"))
+        rendered = (root / result.entrypoint).read_bytes()
+        expected = _cli_payload("reports", "render-spec", "--root", str(root), "--spec", "spec.toml", "--json")
+        _compare(result, expected, "ReportsSmokeResult")
+        assert (root / result.entrypoint).read_bytes() == rendered
+    elif operation == "publish":
+        _smoke(root)
+        result = sc_compose.reports_publish_manifest(root)
+        _compare(result, _cli_payload("reports", "publish-manifest", "--root", str(root), "--json"), "PublishManifestResult")
+    with pytest.raises(AttributeError):
+        result.unexpected_field = True
+
+
+def test_report_failures_keep_cli_codes(tmp_path: Path) -> None:
+    _cli_payload("reports", "init", "--root", str(tmp_path), "--json")
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.reports_verify(tmp_path)
+    output = _cli_run("reports", "verify", "--root", str(tmp_path), "--json")
+    assert output.returncode != 0
+    assert caught.value.code == json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_CONFIG_PARSE"
+    with pytest.raises(sc_compose.ScConfigError) as missing:
+        sc_compose.report_render_many(tmp_path, id="none", glob="*.txt", output_dir="out")
+    assert missing.value.code == "ERR_CONFIG_PARSE"
+    assert not (tmp_path / "out").exists()
+    with pytest.raises(sc_compose.ScConfigError):
+        sc_compose.report_render_many(tmp_path, id="both", glob="*.txt", output_dir="out", template="one", family="two")
+
+
+def test_reports_smoke_uses_configured_allowed_roots(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for key in list(os.environ):
+        if key.startswith("SC_COMPOSE__"):
+            monkeypatch.delenv(key, raising=False)
+    root = tmp_path / "workspace"
+    peer = tmp_path / "peer"
+    root.mkdir()
+    peer.mkdir()
+    _cli_payload("reports", "init", "--root", str(root), "--json")
+    _write(peer, "shared.md", "Shared café\n")
+    _write(root, ".sc/sc-compose.toml", f'[allowed_roots]\npeer = "{peer.as_posix()}"\n')
+    _write(root, "main.j2", "@<../peer/shared.md>\n")
+    _write(root, "vars.json", "{}")
+    result = sc_compose.reports_smoke(root, fixture="main.j2", vars="vars.json")
+    rendered = (root / result.entrypoint).read_bytes()
+    expected = _cli_payload("reports", "smoke", "--root", str(root), "--fixture", "main.j2", "--vars", "vars.json", "--json")
+    _compare(result, expected, "ReportsSmokeResult")
+    assert (root / result.entrypoint).read_bytes() == rendered
+    assert b"Shared caf" in rendered
+
+
+
+def test_reports_write_failure_keeps_render_error(tmp_path: Path) -> None:
+    _write(tmp_path, "main.j2", "plain body")
+    _write(tmp_path, "vars.json", "{}")
+    with pytest.raises(sc_compose.ScRenderError) as caught:
+        sc_compose.reports_smoke(tmp_path, fixture="main.j2", vars="vars.json")
+    output = _cli_run("reports", "smoke", "--root", str(tmp_path), "--fixture", "main.j2", "--vars", "vars.json", "--json")
+    assert output.returncode != 0
+    assert caught.value.code == json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_RENDER_WRITE"

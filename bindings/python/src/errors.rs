@@ -343,6 +343,18 @@ fn recovery_hint_description(hint: &sc_composer::RecoveryHint) -> String {
     }
 }
 
+pub(crate) fn reports_error_to_pyerr(error: sc_compose_reports::ReportsError) -> PyErr {
+    match error {
+        sc_compose_reports::ReportsError::Usage { code, detail } => {
+            exception_with_attrs::<ScConfigError>(&detail.to_string(), Some(code.as_str()))
+        }
+        sc_compose_reports::ReportsError::RenderWrite { detail } => {
+            exception_with_attrs::<ScRenderError>(&detail.to_string(), Some("ERR_RENDER_WRITE"))
+        }
+        sc_compose_reports::ReportsError::Compose(error) => compose_error_to_pyerr(*error),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;

@@ -16,7 +16,7 @@ constructor = "none"
 roots = []
 
 [dependencies]
-allowed_dependents = ["sc-compose"]
+allowed_dependents = ["sc-compose", "sc-compose-py"]
 allowed_dependencies = ["glob", "sc-composer", "serde", "serde_json", "thiserror", "time", "toml", "yaml_serde"]
 forbidden_edges = []
 
