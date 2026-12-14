@@ -6,6 +6,7 @@ mod layout;
 mod materialization;
 mod metadata;
 
+pub(super) use layout::validate_report_id;
 pub use layout::{ARCHIVE_ROOT_RELATIVE_PATH, LATEST_ROOT_RELATIVE_PATH};
 pub use metadata::ReportMetadata;
 
@@ -49,28 +50,28 @@ pub struct FinalizeReportRequest {
 
 #[derive(Debug, thiserror::Error)]
 pub enum OutputError {
-    #[error("failed to format report timestamp: {0}")]
-    TimeFormat(time::error::Format),
+    #[error("failed to format report timestamp")]
+    TimeFormat(#[source] time::error::Format),
     #[error("invalid report output path {}: {message}", path.display())]
     InvalidPath { path: PathBuf, message: String },
-    #[error("failed to create report output dir {}: {source}", path.display())]
+    #[error("failed to create report output dir {}", path.display())]
     CreateDir {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("failed to copy report artifact {} to {}: {source}", from.display(), to.display())]
+    #[error("failed to copy report artifact {} to {}", from.display(), to.display())]
     CopyFile {
         from: PathBuf,
         to: PathBuf,
         source: std::io::Error,
     },
-    #[error("failed to write report metadata {}: {source}", path.display())]
+    #[error("failed to write report metadata {}", path.display())]
     WriteMetadata {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("failed to serialize report metadata: {0}")]
-    SerializeMetadata(serde_json::Error),
+    #[error("failed to serialize report metadata")]
+    SerializeMetadata(#[source] serde_json::Error),
 }
 
 pub fn write_report_metadata_and_archive(
@@ -79,6 +80,13 @@ pub fn write_report_metadata_and_archive(
 ) -> Result<MaterializedReport, OutputError> {
     let (produced_at, archive_label) = metadata::timestamp_pair()?;
     let latest_report_root = layout::latest_report_root(&request.entrypoint, &request.report_id)?;
+    for artifact in request
+        .latest_artifacts
+        .iter()
+        .chain(std::iter::once(&request.metadata_path))
+    {
+        layout::relative_artifact(artifact, &latest_report_root)?;
+    }
     let metadata = metadata::build(request, produced_at.clone());
     materialization::write_metadata(
         root,
@@ -128,15 +136,7 @@ pub fn finalize_report_outputs(
         if artifact == &request.entrypoint {
             continue;
         }
-        if !artifact.starts_with(&latest_report_root) {
-            return Err(OutputError::InvalidPath {
-                path: artifact.clone(),
-                message: format!(
-                    "artifact must remain under {}",
-                    latest_report_root.display()
-                ),
-            });
-        }
+        layout::relative_artifact(artifact, &latest_report_root)?;
         latest_artifacts.push(artifact.clone());
     }
 
@@ -189,6 +189,35 @@ mod tests {
             ],
             archive,
         }
+    }
+
+    #[test]
+    fn report_error_chain_contains_io_cause_once() {
+        use std::error::Error;
+        let error = crate::config_error(OutputError::CreateDir {
+            path: PathBuf::from("reports"),
+            source: std::io::Error::other("controlled io failure"),
+        });
+        let mut messages = vec![error.to_string()];
+        let mut cause = error.source();
+        assert!(cause.is_some_and(|source| source.downcast_ref::<OutputError>().is_some()));
+        while let Some(current) = cause {
+            messages.push(current.to_string());
+            cause = current.source();
+        }
+        assert_eq!(
+            messages.join(": ").matches("controlled io failure").count(),
+            1
+        );
+    }
+
+    #[test]
+    fn metadata_path_is_checked_even_without_archiving() {
+        let root = temp_root("unsafe-metadata");
+        let mut request = latest_request(false);
+        request.metadata_path = PathBuf::from("reports/latest/demo/../../escape.json");
+        write_report_metadata_and_archive(&root, &request).expect_err("unsafe metadata path");
+        assert!(!root.join("reports/escape.json").exists());
     }
 
     fn write_file(root: &Path, relative: &Path, contents: &str) {

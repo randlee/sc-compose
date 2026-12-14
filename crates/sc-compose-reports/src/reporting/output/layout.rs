@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::OutputError;
+use crate::path_utils::is_normalized_relative_path;
 
 pub const LATEST_ROOT_RELATIVE_PATH: &str = "reports/latest";
 pub const ARCHIVE_ROOT_RELATIVE_PATH: &str = "reports/archive";
@@ -9,14 +10,29 @@ pub(super) fn latest_report_root(
     entrypoint: &Path,
     report_id: &str,
 ) -> Result<PathBuf, OutputError> {
+    validate_report_id(report_id)?;
     let report_root = PathBuf::from(LATEST_ROOT_RELATIVE_PATH).join(report_id);
-    if !entrypoint.starts_with(&report_root) {
+    if !is_normalized_relative_path(entrypoint) || !entrypoint.starts_with(&report_root) {
         return Err(OutputError::InvalidPath {
             path: entrypoint.to_path_buf(),
             message: format!("entrypoint must remain under {}", report_root.display()),
         });
     }
     Ok(report_root)
+}
+
+pub(in crate::reporting) fn validate_report_id(report_id: &str) -> Result<(), OutputError> {
+    let path = Path::new(report_id);
+    if !is_normalized_relative_path(path)
+        || path.components().count() != 1
+        || report_id.contains(['/', '\\'])
+    {
+        return Err(OutputError::InvalidPath {
+            path: path.to_path_buf(),
+            message: "report id must be one normal path component".to_owned(),
+        });
+    }
+    Ok(())
 }
 
 pub(super) fn archive_root(archive_label: &str, report_id: &str) -> PathBuf {
@@ -29,6 +45,12 @@ pub(super) fn relative_artifact(
     artifact: &Path,
     latest_report_root: &Path,
 ) -> Result<PathBuf, OutputError> {
+    if !is_normalized_relative_path(artifact) {
+        return Err(OutputError::InvalidPath {
+            path: artifact.to_path_buf(),
+            message: "artifact must be a normalized relative path".to_owned(),
+        });
+    }
     artifact
         .strip_prefix(latest_report_root)
         .map(PathBuf::from)

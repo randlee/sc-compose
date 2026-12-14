@@ -45,14 +45,14 @@ pub struct ReportVerifyResult {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ReportIndexError {
-    #[error("{0}")]
+    #[error(transparent)]
     Catalog(Box<CatalogError>),
-    #[error("failed to read report metadata {}: {source}", path.display())]
+    #[error("failed to read report metadata {}", path.display())]
     ReadMetadata {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("failed to parse report metadata {}: {source}", path.display())]
+    #[error("failed to parse report metadata {}", path.display())]
     ParseMetadata {
         path: PathBuf,
         source: serde_json::Error,

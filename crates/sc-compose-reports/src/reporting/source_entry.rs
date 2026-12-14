@@ -28,7 +28,7 @@ pub struct SourceEntryRecord {
 
 #[derive(Debug, thiserror::Error)]
 pub enum SourceEntryError {
-    #[error("failed to read source entry {}: {source}", path.display())]
+    #[error("failed to read source entry {}", path.display())]
     Read {
         path: PathBuf,
         source: std::io::Error,
@@ -87,10 +87,20 @@ fn parse_metadata(
         })?;
         return Ok((metadata, spec.sets(), body));
     }
-    if let Some((metadata_text, body)) = parse_block_comment_metadata(raw_source) {
+    if let Some((metadata_text, body)) = parse_block_comment_metadata(raw_source)
+        && matches!(
+            serde_yaml::from_str::<serde_yaml::Value>(metadata_text),
+            Ok(serde_yaml::Value::Mapping(_))
+        )
+    {
         return finalize_metadata(source_path, metadata_text, body);
     }
-    if let Some((metadata_text, body)) = parse_comment_prefix_metadata(raw_source) {
+    if let Some((metadata_text, body)) = parse_comment_prefix_metadata(raw_source)
+        && matches!(
+            serde_yaml::from_str::<serde_yaml::Value>(&metadata_text),
+            Ok(serde_yaml::Value::Mapping(_))
+        )
+    {
         return finalize_metadata(source_path, metadata_text, body);
     }
     Ok((BTreeMap::new(), None, raw_source.to_owned()))
@@ -201,4 +211,18 @@ fn finalize_metadata(
     }
 
     Ok((metadata, sets, body))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn markdown_heading_without_mapping_is_preserved_as_body() {
+        let source = "# Title\nBody text\n";
+        let (metadata, sets, body) = parse_metadata(Path::new("readme.md"), source).unwrap();
+        assert!(metadata.is_empty());
+        assert!(sets.is_none());
+        assert_eq!(body, source);
+    }
 }

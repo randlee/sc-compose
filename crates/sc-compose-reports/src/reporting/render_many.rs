@@ -1,12 +1,12 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use glob::glob;
+use glob::{Pattern, glob};
 use sc_composer::{LoadedTemplateRequest, RenderError, RenderedArtifact, render_loaded_template};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::path_utils::to_forward_slash;
+use crate::path_utils::{is_normalized_relative_path, to_forward_slash};
 use crate::reporting::report_context::{context_from_source_entry, entry_title};
 use crate::reporting::source_entry::{SourceEntry, SourceEntryError};
 use crate::reporting::templates::{
@@ -83,6 +83,8 @@ pub enum RenderManyError {
     GlobWalk { glob: String, message: String },
     #[error("invalid render-many template path {}: {message}", path.display())]
     InvalidTemplatePath { path: PathBuf, message: String },
+    #[error("multiple sources produce report output {}", path.display())]
+    DuplicateOutput { path: PathBuf },
     #[error("failed to create render-many output dir {}", path.display())]
     CreateOutputDir {
         path: PathBuf,
@@ -130,15 +132,29 @@ impl RenderManyRequest {
 // It is not Mermaid-specific and is intended to support Mermaid, SVG, Markdown,
 // SQL, and other text assets that carry embedded metadata.
 pub fn render_many(request: &RenderManyRequest) -> Result<RenderManyResult, RenderManyError> {
+    if !is_normalized_relative_path(&request.source_set.output_dir) {
+        return Err(RenderManyError::InvalidTemplatePath {
+            path: request.source_set.output_dir.clone(),
+            message: "output directory must be a normalized relative path".to_owned(),
+        });
+    }
     let resolved_template = request.resolve_template()?;
+    let mut discovered = discover_sources(request, &resolved_template.output_extension)?;
+    discovered.sort_by(|left, right| left.record.source_path.cmp(&right.record.source_path));
+    let mut outputs = BTreeSet::new();
+    outputs.insert(request.source_set.output_dir.join("manifest.json"));
+    for entry in &discovered {
+        if !outputs.insert(entry.record.output_path.clone()) {
+            return Err(RenderManyError::DuplicateOutput {
+                path: entry.record.output_path.clone(),
+            });
+        }
+    }
     let output_root = request.root.join(&request.source_set.output_dir);
     std::fs::create_dir_all(&output_root).map_err(|source| RenderManyError::CreateOutputDir {
         path: output_root.clone(),
         source,
     })?;
-
-    let mut discovered = discover_sources(request, &resolved_template.output_extension)?;
-    discovered.sort_by(|left, right| left.record.source_path.cmp(&right.record.source_path));
 
     let mut entries = Vec::with_capacity(discovered.len());
     let mut generated_outputs = Vec::with_capacity(discovered.len() + 1);
@@ -172,7 +188,23 @@ fn discover_sources(
                 path: request.root.clone(),
                 message: error.to_string(),
             })?;
-    let pattern = to_forward_slash(&canonical_root.join(&request.source_set.glob));
+    let requested_glob = Path::new(&request.source_set.glob);
+    let relative_glob = if requested_glob.is_absolute() {
+        requested_glob
+            .strip_prefix(&canonical_root)
+            .or_else(|_| requested_glob.strip_prefix(&request.root))
+            .map_err(|error| RenderManyError::InvalidGlob {
+                glob: request.source_set.glob.clone(),
+                message: error.to_string(),
+            })?
+    } else {
+        requested_glob
+    };
+    let pattern = format!(
+        "{}/{}",
+        Pattern::escape(&to_forward_slash(&canonical_root)),
+        to_forward_slash(relative_glob)
+    );
     let paths = glob(&pattern).map_err(|error| RenderManyError::InvalidGlob {
         glob: request.source_set.glob.clone(),
         message: error.to_string(),

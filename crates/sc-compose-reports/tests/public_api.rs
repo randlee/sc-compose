@@ -67,3 +67,141 @@ fn missing_template_is_rejected_before_creating_output() {
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
     assert!(!root.0.join("out").exists());
 }
+
+#[test]
+fn finalize_refuses_traversal_and_absolute_report_ids_before_writing() {
+    use sc_compose_reports::{ReportsFinalizeOptions, reports_finalize};
+    let root = Scratch::new();
+    for (id, entrypoint) in [
+        (
+            "demo".to_owned(),
+            PathBuf::from("reports/latest/demo/../../outside"),
+        ),
+        (
+            "../escape".to_owned(),
+            PathBuf::from("reports/latest/../escape/index.html"),
+        ),
+        (
+            root.0.join("absolute").display().to_string(),
+            root.0.join("absolute/index.html"),
+        ),
+    ] {
+        let error = reports_finalize(
+            &root.0,
+            ReportsFinalizeOptions {
+                report_id: id,
+                kind: "custom".into(),
+                status: "pass".into(),
+                entrypoint,
+                artifacts: Vec::new(),
+                archive: false,
+            },
+        )
+        .expect_err("unsafe output must be rejected");
+        assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+        assert!(!root.0.join("reports/latest/demo/report.json").exists());
+    }
+}
+
+#[test]
+fn finalize_rejects_escaping_artifacts_even_without_archive() {
+    use sc_compose_reports::{ReportsFinalizeOptions, reports_finalize};
+    let root = Scratch::new();
+    let options = ReportsFinalizeOptions {
+        report_id: "demo".into(),
+        kind: "custom".into(),
+        status: "pass".into(),
+        entrypoint: "reports/latest/demo/index.html".into(),
+        artifacts: vec!["reports/latest/demo/../../escape.txt".into()],
+        archive: false,
+    };
+    reports_finalize(&root.0, options).expect_err("unsafe artifact must fail");
+    assert!(!root.0.join("reports/latest/demo/report.json").exists());
+}
+
+#[test]
+fn duplicate_render_outputs_are_rejected_before_creating_output() {
+    use sc_compose_reports::{
+        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
+    };
+    let root = Scratch::new();
+    fs::create_dir(root.0.join("docs")).unwrap();
+    fs::write(root.0.join("docs/a.md"), "first").unwrap();
+    fs::write(root.0.join("docs/a.txt"), "second").unwrap();
+    fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
+    let options = ReportRenderManyOptions {
+        source_set: SourceSetDefinition {
+            id: "test".into(),
+            glob: "docs/*".into(),
+            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+            output_dir: "out".into(),
+        },
+    };
+    let error = report_render_many(&root.0, options).expect_err("duplicate output must fail");
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    assert!(!root.0.join("out").exists());
+}
+
+#[test]
+fn glob_treats_metacharacters_in_workspace_as_literal() {
+    use sc_compose_reports::{
+        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
+    };
+    let scratch = Scratch::new();
+    let root = scratch.0.join("repo[1]");
+    fs::create_dir(&root).unwrap();
+    fs::create_dir(root.join("docs")).unwrap();
+    fs::write(root.join("docs/a.txt"), "hello").unwrap();
+    fs::write(root.join("panel.html.j2"), "{{ body }}").unwrap();
+    let options = ReportRenderManyOptions {
+        source_set: SourceSetDefinition {
+            id: "test".into(),
+            glob: "docs/*.txt".into(),
+            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+            output_dir: "out".into(),
+        },
+    };
+    let result = report_render_many(&root, options).unwrap();
+    assert_eq!(result.entries.len(), 1);
+    assert_eq!(
+        fs::read_to_string(root.join("out/docs/a.html")).unwrap(),
+        "hello"
+    );
+}
+
+#[test]
+fn render_many_rejects_escaping_output_directory() {
+    use sc_compose_reports::{
+        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
+    };
+    let root = Scratch::new();
+    fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
+    for output_dir in [PathBuf::from("nested/../escape"), root.0.join("absolute")] {
+        let options = ReportRenderManyOptions {
+            source_set: SourceSetDefinition {
+                id: "test".into(),
+                glob: "*.txt".into(),
+                template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+                output_dir,
+            },
+        };
+        report_render_many(&root.0, options).expect_err("unsafe output directory must fail");
+    }
+}
+
+#[test]
+fn render_spec_rejects_traversal_before_writing() {
+    use sc_compose_reports::{ReportsRenderSpecOptions, reports_render_spec};
+    let root = Scratch::new();
+    fs::write(root.0.join("spec.toml"), "[spec]\nkind = 'state_machine'\nid = '../outside'\ntitle = 'Test'\n[[states]]\nid = 'open'\n").unwrap();
+    let error = reports_render_spec(
+        &root.0,
+        ReportsRenderSpecOptions {
+            spec_path: "spec.toml".into(),
+            archive: false,
+        },
+    )
+    .expect_err("unsafe report ID");
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    assert!(!root.0.join("reports/outside/index.mmd").exists());
+}

@@ -34,12 +34,12 @@ pub struct ResolvedTemplate {
 
 #[derive(Debug, thiserror::Error)]
 pub enum TemplateError {
-    #[error("failed to read report catalog {}: {source}", path.display())]
+    #[error("failed to read report catalog {}", path.display())]
     ReadCatalog {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("failed to parse report catalog {}: {source}", path.display())]
+    #[error("failed to parse report catalog {}", path.display())]
     ParseCatalog {
         path: PathBuf,
         source: Box<toml::de::Error>,
@@ -53,7 +53,7 @@ pub enum TemplateError {
         family: String,
         supported: Vec<&'static str>,
     },
-    #[error("failed to read report template {}: {source}", path.display())]
+    #[error("failed to read report template {}", path.display())]
     ReadTemplate {
         path: PathBuf,
         source: std::io::Error,

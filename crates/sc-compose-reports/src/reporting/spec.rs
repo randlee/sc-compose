@@ -9,7 +9,9 @@ use serde_json::Value;
 use crate::ReportsError as CommandError;
 use crate::reporting::init::ReportsSmokeResult;
 use crate::reporting::mermaid::render_mermaid;
-use crate::reporting::output::{ReportOutputRequest, write_report_metadata_and_archive};
+use crate::reporting::output::{
+    ReportOutputRequest, validate_report_id, write_report_metadata_and_archive,
+};
 use crate::reporting::path::resolve_relative_path;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,12 +110,12 @@ pub enum ReportSpec {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ReportSpecError {
-    #[error("failed to parse semantic spec TOML: {0}")]
-    ParseToml(toml::de::Error),
+    #[error("failed to parse semantic spec TOML")]
+    ParseToml(#[source] toml::de::Error),
     #[error("unsupported semantic spec kind '{0}'")]
     UnsupportedKind(String),
-    #[error("failed to serialize semantic spec JSON: {0}")]
-    SerializeJson(serde_json::Error),
+    #[error("failed to serialize semantic spec JSON")]
+    SerializeJson(#[source] serde_json::Error),
 }
 
 pub fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, ReportSpecError> {
@@ -165,7 +167,6 @@ pub fn run_render_spec_report(
         )
     })?;
     let (absolute_spec_path, spec) = load_report_spec(&workspace_root, spec_path)?;
-
     let mermaid = render_mermaid(&spec).map_err(|error| {
         CommandError::usage_with_code(
             ErrorDetail::new(error).context(format!(
@@ -263,6 +264,9 @@ fn load_report_spec(
         ));
     };
 
+    validate_report_id(spec.report_id()).map_err(|error| {
+        CommandError::usage_with_code(ErrorDetail::new(error), DiagnosticCode::ErrConfigParse)
+    })?;
     Ok((absolute_spec_path, spec))
 }
 

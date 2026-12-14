@@ -5,29 +5,29 @@ use crate::reporting::index::{ReportIndexEntry, ReportIndexError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PublishManifestError {
-    #[error("{0}")]
+    #[error(transparent)]
     Index(Box<ReportIndexError>),
-    #[error("failed to format publish-manifest timestamp: {0}")]
-    TimeFormat(time::error::Format),
+    #[error("failed to format publish-manifest timestamp")]
+    TimeFormat(#[source] time::error::Format),
     #[error("invalid publish-manifest artifact path for {report_id} {}: {message}", path.display())]
     InvalidArtifactPath {
         report_id: String,
         path: PathBuf,
         message: String,
     },
-    #[error("failed to inspect archive root {}: {source}", path.display())]
+    #[error("failed to inspect archive root {}", path.display())]
     ReadArchiveRoot {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("failed to create publish-manifest dir {}: {source}", path.display())]
+    #[error("failed to create publish-manifest dir {}", path.display())]
     CreateDir {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("failed to serialize publish manifest: {0}")]
-    Serialize(serde_json::Error),
-    #[error("failed to write publish manifest {}: {source}", path.display())]
+    #[error("failed to serialize publish manifest")]
+    Serialize(#[source] serde_json::Error),
+    #[error("failed to write publish manifest {}", path.display())]
     Write {
         path: PathBuf,
         source: std::io::Error,

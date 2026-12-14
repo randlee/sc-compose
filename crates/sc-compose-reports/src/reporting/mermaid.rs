@@ -1,4 +1,5 @@
 use crate::reporting::spec::{ReportSpec, SqlQuerySpec, StateMachineSpec};
+use std::collections::BTreeMap;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{message}")]
@@ -20,11 +21,21 @@ fn render_state_machine(spec: &StateMachineSpec) -> Result<String, MermaidRender
         });
     }
 
+    let mut seen = BTreeMap::new();
+    for id in spec.states.iter().map(|state| state.id.as_str()).chain(
+        spec.transitions
+            .iter()
+            .flat_map(|transition| [transition.from.as_str(), transition.to.as_str()]),
+    ) {
+        check_node_id(&mut seen, id)?;
+    }
+
     let mut lines = vec!["stateDiagram-v2".to_owned()];
     for state in &spec.states {
         if let Some(label) = &state.label {
             lines.push(format!(
-                "  state \"{label}\" as {}",
+                "  state \"{}\" as {}",
+                escape_label(label),
                 sanitize_node_id(&state.id)
             ));
         } else {
@@ -51,7 +62,7 @@ fn render_state_machine(spec: &StateMachineSpec) -> Result<String, MermaidRender
         let label = if label_parts.is_empty() {
             String::new()
         } else {
-            format!(" : {}", label_parts.join(" "))
+            format!(" : {}", escape_label(&label_parts.join(" ")))
         };
         lines.push(format!(
             "  {} --> {}{}",
@@ -70,25 +81,30 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
         });
     }
 
+    validate_sql_ids(spec)?;
+
     let query_id = sanitize_node_id(&spec.spec.id);
     let mut lines = vec!["flowchart TD".to_owned()];
-    lines.push(format!("  {query_id}[\"{}\"]", spec.spec.title));
+    lines.push(format!(
+        "  {query_id}[\"{}\"]",
+        escape_label(&spec.spec.title)
+    ));
 
     for table in &spec.tables_read {
         let node = sanitize_node_id(&format!("read-{table}"));
-        lines.push(format!("  {node}[\"read: {table}\"]"));
+        lines.push(format!("  {node}[\"read: {}\"]", escape_label(table)));
         lines.push(format!("  {query_id} --> {node}"));
     }
     for table in &spec.tables_written {
         let node = sanitize_node_id(&format!("write-{table}"));
-        lines.push(format!("  {node}[\"write: {table}\"]"));
+        lines.push(format!("  {node}[\"write: {}\"]", escape_label(table)));
         lines.push(format!("  {query_id} --> {node}"));
     }
     if !spec.filters.is_empty() {
         let node = sanitize_node_id(&format!("filters-{}", spec.spec.id));
         lines.push(format!(
             "  {node}[\"filters: {}\"]",
-            spec.filters.join("; ")
+            escape_label(&spec.filters.join("; "))
         ));
         lines.push(format!("  {query_id} -.-> {node}"));
     }
@@ -96,7 +112,7 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
         let node = sanitize_node_id(&format!("ordering-{}", spec.spec.id));
         lines.push(format!(
             "  {node}[\"ordering: {}\"]",
-            spec.ordering.join("; ")
+            escape_label(&spec.ordering.join("; "))
         ));
         lines.push(format!("  {query_id} -.-> {node}"));
     }
@@ -104,20 +120,68 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
         let node = sanitize_node_id(&format!("tx-{}", spec.spec.id));
         lines.push(format!(
             "  {node}[\"tx: {}\"]",
-            spec.transactional_assumptions.join("; ")
+            escape_label(&spec.transactional_assumptions.join("; "))
         ));
         lines.push(format!("  {query_id} -.-> {node}"));
     }
     lines.push(format!(
         "  {}[\"cardinality: {}\"]",
         sanitize_node_id(&format!("cardinality-{}", spec.spec.id)),
-        spec.cardinality
+        escape_label(&spec.cardinality)
     ));
     lines.push(format!(
         "  {query_id} -.-> {}",
         sanitize_node_id(&format!("cardinality-{}", spec.spec.id))
     ));
     Ok(lines.join("\n"))
+}
+
+fn validate_sql_ids(spec: &SqlQuerySpec) -> Result<(), MermaidRenderError> {
+    let mut seen = BTreeMap::new();
+    check_node_id(&mut seen, &spec.spec.id)?;
+    for table in &spec.tables_read {
+        check_node_id(&mut seen, &format!("read-{table}"))?;
+    }
+    for table in &spec.tables_written {
+        check_node_id(&mut seen, &format!("write-{table}"))?;
+    }
+    if !spec.filters.is_empty() {
+        check_node_id(&mut seen, &format!("filters-{}", spec.spec.id))?;
+    }
+    if !spec.ordering.is_empty() {
+        check_node_id(&mut seen, &format!("ordering-{}", spec.spec.id))?;
+    }
+    if !spec.transactional_assumptions.is_empty() {
+        check_node_id(&mut seen, &format!("tx-{}", spec.spec.id))?;
+    }
+    check_node_id(&mut seen, &format!("cardinality-{}", spec.spec.id))
+}
+
+fn check_node_id(
+    seen: &mut BTreeMap<String, String>,
+    input: &str,
+) -> Result<(), MermaidRenderError> {
+    let node = sanitize_node_id(input);
+    if let Some(previous) = seen.get(&node)
+        && previous != input
+    {
+        return Err(MermaidRenderError {
+            message: format!("node IDs {previous:?} and {input:?} collide as {node:?}"),
+        });
+    }
+    seen.insert(node, input.to_owned());
+    Ok(())
+}
+
+fn escape_label(label: &str) -> String {
+    label
+        .replace('#', "#35;")
+        .replace('&', "#amp;")
+        .replace('"', "#quot;")
+        .replace('<', "#lt;")
+        .replace('>', "#gt;")
+        .replace("\r\n", "<br/>")
+        .replace(['\r', '\n'], "<br/>")
 }
 
 fn sanitize_node_id(input: &str) -> String {
@@ -132,9 +196,10 @@ fn sanitize_node_id(input: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{render_mermaid, sanitize_node_id};
+    use super::render_mermaid;
     use crate::reporting::spec::{
         ReportSpec, ReportSpecMetadata, SpecHeader, SqlQuerySpec, StateMachineSpec,
+        StateMachineState,
     };
 
     fn spec_header(kind: &str, id: &str, title: &str) -> SpecHeader {
@@ -174,8 +239,53 @@ mod tests {
     }
 
     #[test]
-    fn sanitize_node_id_collides_for_distinct_inputs() {
-        assert_eq!(sanitize_node_id("build:ok"), sanitize_node_id("build/ok"));
-        assert_eq!(sanitize_node_id("build:ok"), "build_ok");
+    fn colliding_state_ids_are_rejected() {
+        let states = ["build:ok", "build/ok"]
+            .into_iter()
+            .map(|id| StateMachineState {
+                id: id.to_owned(),
+                label: None,
+                terminal: false,
+            })
+            .collect();
+        let spec = ReportSpec::StateMachine(StateMachineSpec {
+            spec: spec_header("state_machine", "sample", "Sample"),
+            states,
+            transitions: Vec::new(),
+            metadata: ReportSpecMetadata::default(),
+        });
+        render_mermaid(&spec).expect_err("sanitized IDs must be unique");
+    }
+
+    #[test]
+    fn labels_escape_mermaid_entities_and_line_breaks() {
+        let spec = ReportSpec::StateMachine(StateMachineSpec {
+            spec: spec_header("state_machine", "sample", "Sample"),
+            states: vec![StateMachineState {
+                id: "one".into(),
+                label: Some("&\"<>#\nline".into()),
+                terminal: false,
+            }],
+            transitions: Vec::new(),
+            metadata: ReportSpecMetadata::default(),
+        });
+        let output = render_mermaid(&spec).unwrap();
+        assert!(output.contains("#amp;#quot;#lt;#gt;#35;<br/>line"));
+    }
+
+    #[test]
+    fn colliding_sql_table_ids_are_rejected() {
+        let spec = ReportSpec::SqlQuery(SqlQuerySpec {
+            spec: spec_header("sql_query", "query", "Query"),
+            purpose: "test".into(),
+            tables_read: vec!["table:x".into(), "table/x".into()],
+            tables_written: Vec::new(),
+            filters: Vec::new(),
+            ordering: Vec::new(),
+            cardinality: "one".into(),
+            transactional_assumptions: Vec::new(),
+            metadata: ReportSpecMetadata::default(),
+        });
+        render_mermaid(&spec).expect_err("sanitized table IDs must be unique");
     }
 }

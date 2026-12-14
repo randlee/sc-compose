@@ -2,24 +2,42 @@ use sc_composer::{ComposeError, DiagnosticCode};
 use std::fmt;
 
 /// A report operation failure with its diagnostic classification.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug)]
 pub enum ReportsError {
     /// Invalid report input or configuration.
-    #[error("{detail}")]
     Usage {
         code: DiagnosticCode,
-        #[source]
         detail: ErrorDetail,
     },
     /// A rendering output could not be written.
-    #[error("{detail}")]
-    RenderWrite {
-        #[source]
-        detail: ErrorDetail,
-    },
+    RenderWrite { detail: ErrorDetail },
     /// A composition operation failed.
-    #[error(transparent)]
     Compose(Box<ComposeError>),
+}
+
+impl fmt::Display for ReportsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Usage { detail, .. } | Self::RenderWrite { detail } => f.write_str(
+                detail
+                    .context
+                    .as_deref()
+                    .unwrap_or("report operation failed"),
+            ),
+            Self::Compose(_) => f.write_str("report composition failed"),
+        }
+    }
+}
+
+impl std::error::Error for ReportsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Usage { detail, .. } | Self::RenderWrite { detail } => {
+                Some(detail.source.as_ref())
+            }
+            Self::Compose(error) => Some(error.as_ref()),
+        }
+    }
 }
 
 /// Error context and its original cause.
@@ -48,17 +66,13 @@ impl fmt::Display for ErrorDetail {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.context {
             Some(context) => f.write_str(context),
-            None => write!(f, "{}", self.source),
+            None => f.write_str("report operation failed"),
         }
     }
 }
 impl std::error::Error for ErrorDetail {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        if self.context.is_some() {
-            Some(self.source.as_ref())
-        } else {
-            self.source.source()
-        }
+        Some(self.source.as_ref())
     }
 }
 impl ReportsError {

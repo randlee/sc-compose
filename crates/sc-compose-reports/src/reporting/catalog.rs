@@ -58,12 +58,12 @@ pub struct ReportDefinition {
 
 #[derive(Debug, thiserror::Error)]
 pub enum CatalogError {
-    #[error("failed to read report catalog {}: {source}", path.display())]
+    #[error("failed to read report catalog {}", path.display())]
     Read {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("failed to parse report catalog {}: {source}", path.display())]
+    #[error("failed to parse report catalog {}", path.display())]
     Parse {
         path: PathBuf,
         source: Box<toml::de::Error>,
