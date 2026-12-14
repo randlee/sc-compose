@@ -604,13 +604,16 @@ mod tests {
         std::fs::create_dir(&output).unwrap();
         let composed = result("body", "template.txt.j2");
 
+        let expected = std::fs::read(&output).unwrap_err();
         let error = write_composed(&composed, Some(&output), true, false).unwrap_err();
 
         assert_eq!(
             error.diagnostic().code,
             crate::DiagnosticCode::ErrRenderWrite
         );
-        assert!(error.source().unwrap().is::<Error>());
+        let source = error.source().unwrap().downcast_ref::<Error>().unwrap();
+        assert_eq!(source.kind(), expected.kind());
+        assert_eq!(source.raw_os_error(), expected.raw_os_error());
         std::fs::remove_dir_all(output.parent().unwrap()).unwrap();
     }
 }
