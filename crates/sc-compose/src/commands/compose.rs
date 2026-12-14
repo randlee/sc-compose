@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use crate::cli::{LintArgs, Mode, RenderArgs, ResolveArgs, ValidateArgs};
 use crate::render_request::{build_request, read_block_pair};
@@ -150,6 +149,12 @@ pub(crate) fn run_validate(
     let lint_failed = lint_diagnostics
         .iter()
         .any(|diagnostic| diagnostic.severity == sc_composer::DiagnosticSeverity::Error);
+    if args.check_render {
+        if args.all {
+            request = policy.bind(&request, &[]).map_err(CommandError::compose)?;
+        }
+        return run_checked_validate(&request, &report, observer, lint_diagnostics, context);
+    }
     let mut diagnostics = report
         .warnings
         .iter()
@@ -157,18 +162,6 @@ pub(crate) fn run_validate(
         .cloned()
         .collect::<Vec<_>>();
     diagnostics.extend(lint_diagnostics);
-    if args.check_render {
-        if args.all {
-            request = policy.bind(&request, &[]).map_err(CommandError::compose)?;
-        }
-        return run_checked_validate(
-            &request,
-            &report.resolve_result.resolved_path,
-            observer,
-            diagnostics,
-            context,
-        );
-    }
     present_static_validation(&request, &report, diagnostics, lint_failed, context)
 }
 
@@ -207,12 +200,12 @@ fn present_static_validation(
 
 fn run_checked_validate(
     request: &sc_composer::ComposeRequest,
-    resolved_path: &Path,
+    validation: &sc_composer::ValidationReport,
     observer: &mut dyn CompositionObserver,
     diagnostics: Vec<sc_composer::Diagnostic>,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let report = sc_composer::checked_validate(request, resolved_path, observer, diagnostics)
+    let report = sc_composer::checked_validate_report(request, validation, observer, diagnostics)
         .map_err(CommandError::compose)?;
     present_checked_validation_report(
         &report,

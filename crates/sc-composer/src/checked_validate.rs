@@ -1,5 +1,32 @@
 //! Checked-validation outcomes independent of adapter presentation.
-use crate::{ComposeRequest, CompositionObserver, Diagnostic, RenderCheckReport, context_summary};
+use crate::{
+    ComposeRequest, CompositionObserver, Diagnostic, RenderCheckReport, ValidationReport,
+    context_summary,
+};
+
+/// Check a validated request and retain warning, error, then extra order.
+///
+/// # Errors
+/// Returns the typed template metadata read failure before checking output.
+pub fn checked_validate_report(
+    request: &ComposeRequest,
+    report: &ValidationReport,
+    observer: &mut dyn CompositionObserver,
+    extra: Vec<Diagnostic>,
+) -> Result<RenderCheckReport, crate::ComposeError> {
+    checked_validate(
+        request,
+        &report.resolve_result.resolved_path,
+        observer,
+        report
+            .warnings
+            .iter()
+            .chain(&report.errors)
+            .cloned()
+            .chain(extra)
+            .collect(),
+    )
+}
 
 /// Compose a validated request and classify its checked-render outcome.
 ///

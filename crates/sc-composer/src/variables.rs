@@ -19,10 +19,7 @@ pub fn parse_variable_entry(entry: &str) -> Result<(String, String), ConfigError
     Ok((key.to_owned(), value.to_owned()))
 }
 
-/// Convert a supplied process-environment snapshot to Unicode strings.
-///
-/// This is separate from reading process state so callers can pass a stable
-/// snapshot and tests can cover non-Unicode entries deterministically.
+/// Convert a supplied environment snapshot to Unicode strings.
 ///
 /// # Errors
 /// Returns `ERR_CONFIG_PARSE` when an environment name or value is not Unicode.
@@ -32,27 +29,23 @@ pub fn environment_entries(
     entries
         .into_iter()
         .map(|(name, value)| {
-            let name = name.into_string().map_err(|invalid| {
-                ConfigError::new(
-                    DiagnosticCode::ErrConfigParse,
-                    format!(
-                        "environment variable name is not valid Unicode: `{}`",
-                        invalid.to_string_lossy()
-                    ),
-                )
-            })?;
-            let value = value.into_string().map_err(|invalid| {
-                ConfigError::new(
-                    DiagnosticCode::ErrConfigParse,
-                    format!(
-                        "environment variable `{name}` is not valid Unicode: `{}`",
-                        invalid.to_string_lossy()
-                    ),
-                )
-            })?;
+            let name = decode_environment_value(name, "environment variable name")?;
+            let value = decode_environment_value(value, &format!("environment variable `{name}`"))?;
             Ok((name, value))
         })
         .collect()
+}
+
+fn decode_environment_value(value: OsString, label: &str) -> Result<String, ConfigError> {
+    value.into_string().map_err(|invalid| {
+        ConfigError::new(
+            DiagnosticCode::ErrConfigParse,
+            format!(
+                "{label} is not valid Unicode: `{}`",
+                invalid.to_string_lossy()
+            ),
+        )
+    })
 }
 
 /// Collect variables from supplied inputs without reading process state.
@@ -69,11 +62,11 @@ pub fn collect_variables(
     var_files: impl IntoIterator<Item = BTreeMap<VariableName, InputValue>>,
     variables: &[(String, String)],
     env_prefix: Option<&str>,
-    environment: impl IntoIterator<Item = (String, String)>,
+    environment: impl IntoIterator<Item = (OsString, OsString)>,
 ) -> Result<BTreeMap<VariableName, InputValue>, ConfigError> {
     let mut values = BTreeMap::new();
     if let Some(prefix) = env_prefix {
-        for (key, value) in environment {
+        for (key, value) in environment_entries(environment)? {
             if let Some(suffix) = key.strip_prefix(prefix) {
                 let name = if BUILTIN_VARIABLE_NAMES.contains(&suffix) {
                     suffix.to_owned()
@@ -113,8 +106,9 @@ pub fn collect_variables(
 
 #[cfg(test)]
 mod tests {
-    use super::parse_variable_entry;
+    use super::{collect_variables, parse_variable_entry};
     use crate::DiagnosticCode;
+    use std::collections::BTreeMap;
 
     #[test]
     fn parse_variable_entry_splits_only_at_the_first_separator() {
@@ -144,5 +138,32 @@ mod tests {
         assert_eq!(error.code(), DiagnosticCode::ErrConfigParse);
         assert!(error.message().contains("SC_VALUE"));
         assert!(error.message().contains("not valid Unicode"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn collect_variables_decodes_environment_only_when_a_prefix_is_set() {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+
+        let without_prefix = collect_variables(
+            std::iter::empty::<BTreeMap<crate::VariableName, crate::InputValue>>(),
+            &[],
+            None,
+            [(OsString::from("SC_VALUE"), OsString::from_vec(vec![0xff]))],
+        )
+        .unwrap();
+        assert!(without_prefix.is_empty());
+
+        let error = collect_variables(
+            std::iter::empty::<BTreeMap<crate::VariableName, crate::InputValue>>(),
+            &[],
+            Some("SC_"),
+            [(OsString::from("SC_VALUE"), OsString::from_vec(vec![0xff]))],
+        )
+        .unwrap_err();
+
+        assert_eq!(error.code(), DiagnosticCode::ErrConfigParse);
+        assert!(error.message().contains("SC_VALUE"));
     }
 }

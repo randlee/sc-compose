@@ -165,7 +165,7 @@ pub use verify::{verify, verify_with_observer};
 pub use write_output::{WriteError, WriteOptions, WriteResult, write_composed};
 
 #[doc(inline)]
-pub use checked_validate::checked_validate;
+pub use checked_validate::{checked_validate, checked_validate_report};
 #[doc(inline)]
 pub use init_workspace::planned_init_changes;
 #[doc(inline)]

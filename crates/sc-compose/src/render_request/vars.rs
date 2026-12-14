@@ -39,12 +39,6 @@ pub(super) fn load_prefixed_env_vars_from(
     args: &InputArgs,
     environment: impl IntoIterator<Item = (OsString, OsString)>,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    let environment = if args.env_prefix.is_some() {
-        sc_composer::environment_entries(environment)
-            .map_err(|error| CommandError::compose(error.into()))?
-    } else {
-        Vec::new()
-    };
     sc_composer::collect_variables(
         std::iter::empty(),
         &[],

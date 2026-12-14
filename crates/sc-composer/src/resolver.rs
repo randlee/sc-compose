@@ -315,7 +315,6 @@ mod tests {
     use std::collections::BTreeMap;
     use std::fs;
     use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::{resolve_profile_impl, runtime_chain};
     use crate::observer::{CompositionObserver, ResolveAttemptEvent, ResolveOutcomeEvent};
@@ -540,16 +539,10 @@ mod tests {
 
     #[test]
     fn out_of_root_resolution_does_not_reveal_path_existence() {
-        let root = temp_root("resolver_existence_oracle");
-        let outside = root.parent().unwrap();
-        let candidate = outside.join(format!(
-            "sc-compose-oracle-{}-{}.md.j2",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let sandbox = tempfile::tempdir().unwrap();
+        let root = sandbox.path().join("root");
+        fs::create_dir(&root).unwrap();
+        let candidate = root.join("..").join("oracle.md.j2");
 
         write_file(&candidate, "outside");
         let existing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
@@ -593,8 +586,10 @@ mod tests {
 
     #[test]
     fn dot_dot_escape_has_existence_independent_message() {
-        let root = temp_root("resolver_dot_dot_escape");
-        let candidate = root.join("../sc-compose-dot-dot-oracle.md.j2");
+        let sandbox = tempfile::tempdir().unwrap();
+        let root = sandbox.path().join("root");
+        fs::create_dir(&root).unwrap();
+        let candidate = root.join("..").join("oracle.md.j2");
         write_file(&candidate, "outside");
 
         let existing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
@@ -779,14 +774,12 @@ mod tests {
     }
 
     fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
+        let prefix = format!("sc-compose-{label}-");
+        tempfile::Builder::new()
+            .prefix(&prefix)
+            .tempdir()
             .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
+            .keep()
     }
 
     fn write_file(path: &Path, contents: &str) {

@@ -199,19 +199,9 @@ fn validate(
             check_state: None,
         });
     }
-    let diagnostics = inner
-        .warnings
-        .iter()
-        .chain(&inner.errors)
-        .cloned()
-        .collect();
-    let check_state = sc_composer::checked_validate(
-        &request.inner,
-        &inner.resolve_result.resolved_path,
-        &mut observer,
-        diagnostics,
-    )
-    .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    let check_state =
+        sc_composer::checked_validate_report(&request.inner, &inner, &mut observer, Vec::new())
+            .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
     inner.ok = check_state.permits_emission();
     inner.warnings = check_state
         .diagnostics()
@@ -413,20 +403,15 @@ fn collect_variables(
             })
         })
         .collect::<PyResult<Vec<_>>>()?;
-    let environment = if env_prefix.is_some() {
-        let entries = env.map_or_else(
-            || std::env::vars_os().collect::<Vec<_>>(),
-            |values| {
-                values
-                    .into_iter()
-                    .map(|(key, value)| (OsString::from(key), OsString::from(value)))
-                    .collect()
-            },
-        );
-        sc_composer::environment_entries(entries).map_err(config_error_to_pyerr)?
-    } else {
-        Vec::new()
-    };
+    let environment = env.map_or_else(
+        || std::env::vars_os().collect::<Vec<_>>(),
+        |values| {
+            values
+                .into_iter()
+                .map(|(key, value)| (OsString::from(key), OsString::from(value)))
+                .collect()
+        },
+    );
     let variables =
         sc_composer::collect_variables(std::iter::empty(), &entries, env_prefix, environment)
             .map_err(config_error_to_pyerr)?;

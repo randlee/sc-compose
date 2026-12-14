@@ -20,10 +20,10 @@ fn explicit_sources_override_environment_in_file_and_inline_order() {
         ],
         Some("APP_"),
         [
-            ("APP_NAME".to_owned(), "environment".to_owned()),
-            ("APP_OTHER".to_owned(), "kept".to_owned()),
-            ("APP_RENDER_DATE".to_owned(), "2026-01-01".to_owned()),
-            ("UNRELATED".to_owned(), "ignored".to_owned()),
+            ("APP_NAME".into(), "environment".into()),
+            ("APP_OTHER".into(), "kept".into()),
+            ("APP_RENDER_DATE".into(), "2026-01-01".into()),
+            ("UNRELATED".into(), "ignored".into()),
         ],
     )
     .unwrap();

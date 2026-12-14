@@ -686,7 +686,7 @@ fn validate_json_lint_check_render_combines_diagnostics() {
     let root = temp_root("validate-json-lint-check-render");
     write_file(
         &root.join("payload.json.j2"),
-        "{\"value\": {{ value | frontmatter_safe | yaml_safe }}}",
+        "---\ndefaults:\n  fallback: hello\n---\n{\"fallback\": {{ fallback }}, \"value\": {{ value | frontmatter_safe | yaml_safe }}}",
     );
 
     let output = sc_compose()
@@ -711,11 +711,14 @@ fn validate_json_lint_check_render_combines_diagnostics() {
     let value = parse_stdout(&output);
     assert_envelope(&value);
     assert_eq!(value["payload"]["state"], "render_checked");
-    assert!(
-        value["diagnostics"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|diagnostic| diagnostic["code"] == "WARN_LINT_REDUNDANT_FILTER_CHAIN")
+    let codes = value["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|diagnostic| diagnostic["code"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        codes,
+        ["INFO_VAL_DEFAULT_USED", "WARN_LINT_REDUNDANT_FILTER_CHAIN"]
     );
 }
