@@ -77,7 +77,7 @@ pub(super) fn read_optional_block_with(
     }
 }
 
-fn read_stdin_to_string() -> Result<String, CommandError> {
+pub(super) fn read_stdin_to_string() -> Result<String, CommandError> {
     let mut input = String::new();
     std::io::stdin()
         .read_to_string(&mut input)

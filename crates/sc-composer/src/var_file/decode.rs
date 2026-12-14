@@ -1,5 +1,3 @@
-use anyhow::anyhow;
-
 use super::{VarFileDecodeError, json, yaml};
 
 pub(super) enum DecodedVarKey {
@@ -30,7 +28,7 @@ pub(super) fn decode_var_file(contents: &str) -> Result<DecodedVarObject, VarFil
     }
 
     let value = serde_yaml::from_str::<serde_yaml::Value>(contents)
-        .map_err(|error| VarFileDecodeError::InvalidFormat(anyhow!(error)))?;
+        .map_err(VarFileDecodeError::InvalidFormat)?;
     if let Some((line, column)) = yaml::find_yaml_merge_key(contents) {
         return Err(VarFileDecodeError::UnsupportedYamlMergeKey { line, column });
     }

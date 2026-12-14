@@ -44,6 +44,10 @@ pub mod types;
 pub mod validate;
 /// Variable discovery and validation semantics.
 pub mod validation;
+/// Content-detected JSON/YAML variable files.
+pub mod var_file;
+/// Collection and precedence of supplied variable sources.
+pub mod variables;
 /// Drift-verification entrypoints.
 pub mod verify;
 
@@ -134,6 +138,10 @@ pub use validate::{
     validate_with_observer_and_delimiters, validate_with_observer_and_delimiters_with_expansion,
 };
 pub use validation::BUILTIN_VARIABLE_NAMES;
+#[doc(inline)]
+pub use var_file::{load_var_file, parse_var_file_contents};
+#[doc(inline)]
+pub use variables::collect_variables;
 #[doc(inline)]
 pub use verify::{verify, verify_with_observer};
 

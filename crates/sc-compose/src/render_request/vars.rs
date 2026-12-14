@@ -1,11 +1,6 @@
 use std::collections::BTreeMap;
-use std::io::Read;
 
-use anyhow::anyhow;
-use sc_composer::{
-    BUILTIN_VARIABLE_NAMES, DiagnosticCode, InputValue, PassConfig, RecoveryHint, RecoveryHintKind,
-    UnknownVariablePolicy, VariableName,
-};
+use sc_composer::{InputValue, PassConfig, UnknownVariablePolicy, VariableName};
 
 use crate::CommandError;
 use crate::cli::{InputArgs, PassInputArgs, UnknownVarMode};
@@ -31,10 +26,7 @@ pub(super) fn compose_policy(input: &InputArgs) -> sc_composer::ComposePolicy {
 pub(super) fn load_cli_and_file_vars(
     args: &InputArgs,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    let mut vars = BTreeMap::default();
-    load_var_file_vars(&mut vars, &args.var_file)?;
-    load_cli_vars(&mut vars, &args.vars)?;
-    Ok(vars)
+    load_input_vars(&args.var_file, &args.vars)
 }
 
 pub(super) fn load_prefixed_env_vars(
@@ -47,37 +39,19 @@ pub(super) fn load_prefixed_env_vars_from(
     args: &InputArgs,
     environment: impl IntoIterator<Item = (String, String)>,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    let mut vars = BTreeMap::default();
-    if let Some(prefix) = &args.env_prefix {
-        for (key, value) in environment {
-            if let Some(trimmed) = key.strip_prefix(prefix) {
-                let name = if BUILTIN_VARIABLE_NAMES.contains(&trimmed) {
-                    trimmed.to_owned()
-                } else {
-                    trimmed.to_ascii_lowercase()
-                };
-                vars.insert(
-                    VariableName::new(name).map_err(|error| {
-                        CommandError::usage_with_code(
-                            anyhow!("invalid environment-derived variable `{trimmed}`: {error}"),
-                            DiagnosticCode::ErrConfigParse,
-                        )
-                    })?,
-                    serde_json::Value::String(value),
-                );
-            }
-        }
-    }
-    Ok(vars)
+    sc_composer::collect_variables(
+        std::iter::empty(),
+        &[],
+        args.env_prefix.as_deref(),
+        environment,
+    )
+    .map_err(|error| CommandError::compose(error.into()))
 }
 
 fn load_pass_input_vars(
     pass: &PassInputArgs,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    let mut vars = BTreeMap::new();
-    load_var_file_vars(&mut vars, &pass.var_files)?;
-    load_cli_vars(&mut vars, &pass.vars)?;
-    Ok(vars)
+    load_input_vars(&pass.var_files, &pass.vars)
 }
 
 pub(super) fn build_pass_configs(
@@ -102,59 +76,30 @@ pub(super) fn build_pass_configs(
 pub(super) fn collect_pass_union(
     pass_inputs: &[PassInputArgs],
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    let mut vars = BTreeMap::new();
-    for pass in pass_inputs {
-        vars.extend(load_pass_input_vars(pass)?);
-    }
-    Ok(vars)
+    let inputs = pass_inputs
+        .iter()
+        .map(load_pass_input_vars)
+        .collect::<Result<Vec<_>, _>>()?;
+    sc_composer::collect_variables(inputs, &[], None, std::iter::empty())
+        .map_err(|error| CommandError::compose(error.into()))
 }
 
 fn load_var_source(path: &str) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
     if path == "-" {
-        let mut input = String::new();
-        std::io::stdin()
-            .read_to_string(&mut input)
-            .map_err(|error| {
-                CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-            })?;
-        parse_var_file_contents(&input)
+        parse_var_file_contents(&super::blocks::read_stdin_to_string()?)
     } else {
         load_var_file(std::path::Path::new(path))
     }
 }
 
-fn invalid_var_name_error(
-    key: &str,
-    error: &sc_composer::InvalidVariableNameError,
-) -> CommandError {
-    CommandError::usage_with_code_and_hints(
-        anyhow!("invalid `--var` name `{key}`: {error}"),
-        DiagnosticCode::ErrConfigParse,
-        vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-            key: "use variable names containing only ASCII letters, digits, ., _, or -".to_owned(),
-        })],
-    )
-}
-
-fn load_cli_vars(
-    vars: &mut BTreeMap<VariableName, InputValue>,
-    entries: &[(String, String)],
-) -> Result<(), CommandError> {
-    for (key, value) in entries {
-        vars.insert(
-            VariableName::new(key.clone()).map_err(|error| invalid_var_name_error(key, &error))?,
-            serde_json::Value::String(value.clone()),
-        );
-    }
-    Ok(())
-}
-
-fn load_var_file_vars(
-    vars: &mut BTreeMap<VariableName, InputValue>,
+fn load_input_vars(
     paths: &[String],
-) -> Result<(), CommandError> {
-    for path in paths {
-        vars.extend(load_var_source(path)?);
-    }
-    Ok(())
+    entries: &[(String, String)],
+) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
+    let files = paths
+        .iter()
+        .map(|path| load_var_source(path))
+        .collect::<Result<Vec<_>, _>>()?;
+    sc_composer::collect_variables(files, entries, None, std::iter::empty())
+        .map_err(|error| CommandError::compose(error.into()))
 }

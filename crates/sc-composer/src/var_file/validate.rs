@@ -1,17 +1,16 @@
 use std::collections::BTreeMap;
 
-use anyhow::anyhow;
-use sc_composer::{
+use crate::{
     DiagnosticCode, InputValue, VariableName, input_value_from_yaml, validate_input_value,
 };
 
-use crate::CommandError;
+use crate::ConfigError;
 
 use super::decode::{DecodedVarKey, DecodedVarObject, DecodedVarValue};
 
 pub(super) fn validate_var_object(
     object: DecodedVarObject,
-) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
+) -> Result<BTreeMap<VariableName, InputValue>, ConfigError> {
     let mut vars = BTreeMap::new();
     for entry in object.entries {
         let key = match entry.key {
@@ -19,33 +18,33 @@ pub(super) fn validate_var_object(
             DecodedVarKey::Yaml(key) => key
                 .as_str()
                 .ok_or_else(|| {
-                    CommandError::usage_with_code(
-                        anyhow!("var-file keys must be strings"),
+                    ConfigError::new(
                         DiagnosticCode::ErrConfigVarfile,
+                        "var-file keys must be strings",
                     )
                 })?
                 .to_owned(),
         };
         let variable_name = VariableName::new(key.clone()).map_err(|error| {
-            CommandError::usage_with_code(
-                anyhow!("invalid var-file key `{key}`: {error}"),
+            ConfigError::new(
                 DiagnosticCode::ErrConfigVarfile,
+                format!("invalid var-file key `{key}`: {error}"),
             )
         })?;
         let value = match entry.value {
             DecodedVarValue::Json(value) => {
                 validate_input_value(&value).map_err(|error| {
-                    CommandError::usage_with_code(
-                        anyhow!("invalid var-file value for `{key}`: {error}"),
+                    ConfigError::new(
                         error.code(),
+                        format!("invalid var-file value for `{key}`: {error}"),
                     )
                 })?;
                 value
             }
             DecodedVarValue::Yaml(value) => input_value_from_yaml(value).map_err(|error| {
-                CommandError::usage_with_code(
-                    anyhow!("invalid var-file value for `{key}`: {error}"),
+                ConfigError::new(
                     error.code(),
+                    format!("invalid var-file value for `{key}`: {error}"),
                 )
             })?,
         };
