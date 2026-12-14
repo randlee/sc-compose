@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -10,23 +10,6 @@ use crate::error::{ComposeError, IncludeError};
 use crate::frontmatter::parse_template_document;
 use crate::types::{ComposePolicy, ConfiningRoot, IncludeDepth};
 use sc_sha::{CanonicalSource, HashInput, TemplateSha256, calculate_hash};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-struct CurrentIncludeDepth(u16);
-
-impl CurrentIncludeDepth {
-    const fn root() -> Self {
-        Self(0)
-    }
-
-    const fn get(self) -> u16 {
-        self.0
-    }
-
-    const fn next(self) -> Self {
-        Self(self.0.saturating_add(1))
-    }
-}
 
 /// Include chain from the root template to one source file, inclusive.
 pub(super) type SourceChain = Arc<[PathBuf]>;
@@ -155,7 +138,6 @@ const MAX_SAFE_INCLUDE_DEPTH: u16 = 128;
 #[derive(Default)]
 pub(super) struct ExpansionState {
     pub(super) resolved_files: Vec<PathBuf>,
-    resolved_seen: BTreeSet<PathBuf>,
     pub(super) frontmatters: Vec<(PathBuf, Vec<crate::frontmatter::Frontmatter>)>,
     pub(super) include_chains: BTreeMap<PathBuf, Vec<PathBuf>>,
     pub(super) source_texts: BTreeMap<PathBuf, String>,
@@ -187,7 +169,6 @@ pub(super) fn expand(
         root.as_path(),
         &policy.allowed_roots,
         effective_max_depth,
-        CurrentIncludeDepth::root(),
         &mut Vec::new(),
         &mut state,
     )?;
@@ -200,12 +181,11 @@ fn expand_file(
     root: &Path,
     allowed_roots: &[ConfiningRoot],
     max_depth: IncludeDepth,
-    depth: CurrentIncludeDepth,
     stack: &mut Vec<PathBuf>,
     state: &mut ExpansionState,
 ) -> Result<ExpandedText, ComposeError> {
     let path_buf = path.to_path_buf();
-    if depth.get() > max_depth.get() {
+    if stack.len() > usize::from(max_depth.get()) {
         return Err(IncludeError::new(
             DiagnosticCode::ErrIncludeDepth,
             format!("include depth exceeded maximum of {}", max_depth.get()),
@@ -224,7 +204,7 @@ fn expand_file(
         .into());
     }
 
-    let is_new = !state.resolved_seen.contains(&path_buf);
+    let is_new = !state.source_texts.contains_key(&path_buf);
     stack.push(path_buf.clone());
     state.active_chain.clone_from(stack);
 
@@ -244,9 +224,6 @@ fn expand_file(
             .frontmatters
             .push((path.to_path_buf(), parsed.passes().to_vec()));
     }
-    if is_new {
-        state.resolved_seen.insert(path_buf);
-    }
 
     // File line of the first body line: the body follows the frontmatter.
     let body_first_line = raw
@@ -257,7 +234,6 @@ fn expand_file(
         root,
         allowed_roots,
         max_depth,
-        depth,
         stack,
         state,
     };
@@ -272,7 +248,6 @@ struct ExpansionContext<'a> {
     root: &'a Path,
     allowed_roots: &'a [ConfiningRoot],
     max_depth: IncludeDepth,
-    depth: CurrentIncludeDepth,
     stack: &'a mut Vec<PathBuf>,
     state: &'a mut ExpansionState,
 }
@@ -351,7 +326,6 @@ impl ExpansionContext<'_> {
             self.root,
             self.allowed_roots,
             self.max_depth,
-            self.depth.next(),
             self.stack,
             self.state,
         )
@@ -372,34 +346,30 @@ fn dynamic_include_error(stack: &[PathBuf]) -> ComposeError {
 }
 
 fn classify_read_error(path: &Path, error: &std::io::Error) -> (DiagnosticCode, String) {
-    match crate::diagnostics::classify_filesystem_error(path, error) {
-        crate::diagnostics::FilesystemErrorClass::InvalidData => (
-            DiagnosticCode::ErrConfigRead,
-            format!("template file is not valid UTF-8: {}", path.display()),
+    use crate::diagnostics::{
+        FilesystemErrorClass as Class, FilesystemOperation, classify_filesystem_error,
+        filesystem_error_code,
+    };
+    let class = classify_filesystem_error(path, error);
+    let message = match class {
+        Class::InvalidData => format!("template file is not valid UTF-8: {}", path.display()),
+        Class::PermissionDenied => {
+            format!("permission denied reading include file: {}", path.display())
+        }
+        Class::IsADirectory => format!(
+            "include target is a directory, not a file: {}",
+            path.display()
         ),
-        crate::diagnostics::FilesystemErrorClass::PermissionDenied => (
-            DiagnosticCode::ErrIncludePermissionDenied,
-            format!("permission denied reading include file: {}", path.display()),
+        Class::FilesystemLoop => format!(
+            "include target is a filesystem symlink loop: {}",
+            path.display()
         ),
-        crate::diagnostics::FilesystemErrorClass::IsADirectory => (
-            DiagnosticCode::ErrIncludeIsADirectory,
-            format!(
-                "include target is a directory, not a file: {}",
-                path.display()
-            ),
-        ),
-        crate::diagnostics::FilesystemErrorClass::FilesystemLoop => (
-            DiagnosticCode::ErrIncludeFilesystemLoop,
-            format!(
-                "include target is a filesystem symlink loop: {}",
-                path.display()
-            ),
-        ),
-        crate::diagnostics::FilesystemErrorClass::NotFound => (
-            DiagnosticCode::ErrIncludeNotFound,
-            format!("include file not found: {}", path.display()),
-        ),
-    }
+        Class::NotFound => format!("include file not found: {}", path.display()),
+    };
+    (
+        filesystem_error_code(class, FilesystemOperation::IncludeRead),
+        message,
+    )
 }
 
 fn read_and_hash_source(

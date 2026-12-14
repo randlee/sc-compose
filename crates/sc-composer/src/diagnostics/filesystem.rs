@@ -9,6 +9,33 @@ pub(crate) enum FilesystemErrorClass {
     NotFound,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum FilesystemOperation {
+    IncludeRead,
+    IncludePath,
+    ResolvePath,
+}
+
+pub(crate) const fn filesystem_error_code(
+    class: FilesystemErrorClass,
+    operation: FilesystemOperation,
+) -> crate::DiagnosticCode {
+    use crate::DiagnosticCode as Code;
+    match (class, operation) {
+        (FilesystemErrorClass::PermissionDenied, _) => Code::ErrIncludePermissionDenied,
+        (FilesystemErrorClass::FilesystemLoop, _) => Code::ErrIncludeFilesystemLoop,
+        (FilesystemErrorClass::InvalidData, FilesystemOperation::IncludeRead) => {
+            Code::ErrConfigRead
+        }
+        (
+            FilesystemErrorClass::IsADirectory,
+            FilesystemOperation::IncludeRead | FilesystemOperation::IncludePath,
+        ) => Code::ErrIncludeIsADirectory,
+        (_, FilesystemOperation::ResolvePath) => Code::ErrResolveNotFound,
+        _ => Code::ErrIncludeNotFound,
+    }
+}
+
 pub(crate) fn classify_filesystem_error(
     path: &Path,
     error: &std::io::Error,

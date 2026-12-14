@@ -36,34 +36,27 @@ pub(super) fn canonicalize_include(
     match canonicalize_within_roots(candidate, &root, allowed_roots) {
         Ok(Canonicalization::Existing(canonical)) => Ok(canonical),
         Ok(Canonicalization::Missing { candidate, source }) => {
-            let (code, message) =
-                match crate::diagnostics::classify_filesystem_error(&candidate, &source) {
-                    crate::diagnostics::FilesystemErrorClass::IsADirectory => (
-                        DiagnosticCode::ErrIncludeIsADirectory,
-                        format!(
-                            "include target is a directory, not a file: {}",
-                            candidate.display()
-                        ),
-                    ),
-                    crate::diagnostics::FilesystemErrorClass::FilesystemLoop => (
-                        DiagnosticCode::ErrIncludeFilesystemLoop,
-                        format!(
-                            "include path is a filesystem symlink loop: {}",
-                            candidate.display()
-                        ),
-                    ),
-                    crate::diagnostics::FilesystemErrorClass::PermissionDenied => (
-                        DiagnosticCode::ErrIncludePermissionDenied,
-                        format!(
-                            "permission denied resolving include: {}",
-                            candidate.display()
-                        ),
-                    ),
-                    _ => (
-                        DiagnosticCode::ErrIncludeNotFound,
-                        format!("include file not found: {}", candidate.display()),
-                    ),
-                };
+            use crate::diagnostics::{
+                FilesystemErrorClass as Class, FilesystemOperation, classify_filesystem_error,
+                filesystem_error_code,
+            };
+            let class = classify_filesystem_error(&candidate, &source);
+            let code = filesystem_error_code(class, FilesystemOperation::IncludePath);
+            let message = match class {
+                Class::IsADirectory => format!(
+                    "include target is a directory, not a file: {}",
+                    candidate.display()
+                ),
+                Class::FilesystemLoop => format!(
+                    "include path is a filesystem symlink loop: {}",
+                    candidate.display()
+                ),
+                Class::PermissionDenied => format!(
+                    "permission denied resolving include: {}",
+                    candidate.display()
+                ),
+                _ => format!("include file not found: {}", candidate.display()),
+            };
             Err(IncludeError::new(code, message, stack.to_vec())
                 .with_source(source)
                 .into())

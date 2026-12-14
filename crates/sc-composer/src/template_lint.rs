@@ -278,10 +278,6 @@ fn lint_repository_template(
 ) -> Result<RepositoryTemplateLint, ComposeError> {
     let expanded = expand_includes(template, confining_root, policy)?;
     let mode = template_json_escape_mode(template, &expanded);
-    let mode_name = match mode {
-        JsonEscapeMode::Auto => "auto",
-        JsonEscapeMode::Legacy => "legacy",
-    };
     let mut findings = Vec::new();
     let mut diagnostics = Vec::new();
     let mut error_count = 0;
@@ -301,7 +297,7 @@ fn lint_repository_template(
             diagnostics.push(diagnostic_json.clone());
             findings.push(json!({
                 "template": path.to_string_lossy().replace('\\', "/"),
-                "mode": mode_name,
+                "mode": mode,
                 "location": {
                     "line": diagnostic.line,
                     "column": diagnostic.column,
@@ -326,7 +322,7 @@ fn lint_repository_template(
         diagnostics.push(diagnostic_json.clone());
         findings.push(json!({
             "template": template.to_string_lossy().replace('\\', "/"),
-            "mode": mode_name,
+            "mode": mode,
             "location": {"line": null, "column": null},
             "diagnostic": diagnostic_json,
             "diagnostic_code": diagnostic_code,

@@ -78,19 +78,17 @@ fn compose_expanded(
     observer.on_validation_outcome(&validation_outcome);
     fail_if_invalid(validation_outcome.errors)?;
 
+    let preserve_crlf = expanded.resolved_files.len() > 1 && expanded.text.ends_with("\r\n");
     let (rendered_text, failing_pass) = render_expanded(
         request,
         observer,
         &expanded,
         &mut validation_state,
         &validation_report.resolve_result.resolved_path,
+        preserve_crlf,
     )?;
     report_rendered_bytes(observer, rendered_text.len());
-    let rendered_text = assemble_composed_output(
-        &rendered_text,
-        request,
-        expanded.resolved_files.len() > 1 && expanded.text.ends_with("\r\n"),
-    );
+    let rendered_text = assemble_composed_output(&rendered_text, request, preserve_crlf);
 
     Ok(ComposeResult {
         rendered_text,
@@ -132,8 +130,8 @@ fn render_expanded(
     expanded: &crate::ExpandedTemplate,
     validation_state: &mut crate::validation::ValidationState,
     resolved_path: &Path,
+    preserve_crlf: bool,
 ) -> Result<(String, Option<u8>), ComposeError> {
-    let preserve_crlf = expanded.resolved_files.len() > 1 && expanded.text.ends_with("\r\n");
     let parsed = parsed_root_template(expanded, resolved_path);
     let template_name = resolved_template_name(resolved_path);
     let locate = |error: crate::RenderError| {
@@ -310,39 +308,38 @@ fn build_pass_contexts(
         .map(|pass| (pass.pass_number(), pass.defaults().clone()))
         .collect::<BTreeMap<_, _>>();
 
-    if !pass_configs.is_empty() {
-        return pass_configs
-            .iter()
-            .map(|pass| {
-                let mut context = frontmatter_defaults
-                    .get(&pass.pass_number)
-                    .cloned()
-                    .unwrap_or_default();
-                // Multi-pass contexts currently receive the full flattened validation context.
-                // That is intentionally harmless today because each render pass only resolves
-                // its own brace width, so same-name values from other passes stay inert unless
-                // we ever add a cross-pass surface that ignores delimiter isolation.
-                for (name, value) in &state.context {
-                    context.insert(name.clone(), value.clone());
-                }
-                for (name, value) in &pass.defaults {
-                    context.insert(name.clone(), value.clone());
-                }
-                (pass.pass_number, context)
-            })
-            .collect();
-    }
-
-    passes
+    let configured = pass_configs.iter().map(|pass| {
+        (
+            pass.pass_number,
+            frontmatter_defaults
+                .get(&pass.pass_number)
+                .cloned()
+                .unwrap_or_default(),
+            Some(&pass.defaults),
+        )
+    });
+    let unconfigured = passes
         .iter()
-        .map(|pass| {
-            let mut context = pass.defaults().clone();
-            // See note above: whole-context merging is loose, but currently inert because
-            // lower/higher pass delimiters prevent cross-pass names from resolving here.
-            for (name, value) in &state.context {
-                context.insert(name.clone(), value.clone());
+        .filter(|_| pass_configs.is_empty())
+        .map(|pass| (pass.pass_number(), pass.defaults().clone(), None));
+    configured
+        .chain(unconfigured)
+        .map(|(number, mut context, overrides)| {
+            // Preserve the full flattened validation context in every pass.
+            context.extend(
+                state
+                    .context
+                    .iter()
+                    .map(|(name, value)| (name.clone(), value.clone())),
+            );
+            if let Some(overrides) = overrides {
+                context.extend(
+                    overrides
+                        .iter()
+                        .map(|(name, value)| (name.clone(), value.clone())),
+                );
             }
-            (pass.pass_number(), context)
+            (number, context)
         })
         .collect()
 }

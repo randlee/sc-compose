@@ -14,14 +14,6 @@ use crate::types::{
     ResolverPolicy, RuntimeKind,
 };
 
-const DEFAULT_RUNTIME_ORDER: [RuntimeKind; 5] = [
-    RuntimeKind::Claude,
-    RuntimeKind::Hermes,
-    RuntimeKind::Codex,
-    RuntimeKind::Gemini,
-    RuntimeKind::Opencode,
-];
-
 /// Resolve the template path targeted by a compose request.
 ///
 /// In file mode, this canonicalizes the explicit path under the configured
@@ -140,40 +132,26 @@ pub(crate) fn canonicalize_with_roots(
     match canonicalize_within_roots(path, &root, &containment_roots) {
         Ok(Canonicalization::Existing(canonical)) => Ok(canonical),
         Ok(Canonicalization::Missing { candidate, source }) => {
-            match crate::diagnostics::classify_filesystem_error(&candidate, &source) {
-                crate::diagnostics::FilesystemErrorClass::PermissionDenied => {
-                    return Err(ResolveError::new(
-                        DiagnosticCode::ErrIncludePermissionDenied,
-                        format!(
-                            "permission denied reading template path: {}",
-                            candidate.display()
-                        ),
-                        vec![candidate],
-                    )
-                    .with_source(source)
-                    .into());
-                }
-                crate::diagnostics::FilesystemErrorClass::FilesystemLoop => {
-                    return Err(ResolveError::new(
-                        DiagnosticCode::ErrIncludeFilesystemLoop,
-                        format!(
-                            "template path is a filesystem symlink loop: {}",
-                            candidate.display()
-                        ),
-                        vec![candidate],
-                    )
-                    .with_source(source)
-                    .into());
-                }
-                _ => {}
-            }
-            Err(ResolveError::new(
-                DiagnosticCode::ErrResolveNotFound,
-                format!("template path not found: {}", candidate.display()),
-                vec![candidate],
-            )
-            .with_source(source)
-            .into())
+            use crate::diagnostics::{
+                FilesystemErrorClass as Class, FilesystemOperation, classify_filesystem_error,
+                filesystem_error_code,
+            };
+            let class = classify_filesystem_error(&candidate, &source);
+            let code = filesystem_error_code(class, FilesystemOperation::ResolvePath);
+            let message = match class {
+                Class::PermissionDenied => format!(
+                    "permission denied reading template path: {}",
+                    candidate.display()
+                ),
+                Class::FilesystemLoop => format!(
+                    "template path is a filesystem symlink loop: {}",
+                    candidate.display()
+                ),
+                _ => format!("template path not found: {}", candidate.display()),
+            };
+            Err(ResolveError::new(code, message, vec![candidate])
+                .with_source(source)
+                .into())
         }
         Err(ContainmentEscape { candidate }) => Err(ResolveError::new(
             DiagnosticCode::ErrResolveEscape,
@@ -319,48 +297,24 @@ fn filename_probes(
     }
 }
 
-fn runtime_chain(runtime: RuntimeKind, kind: ProfileKind) -> &'static [&'static str] {
-    match (runtime, kind) {
-        (RuntimeKind::Claude, ProfileKind::Agent) => &[".claude/agents", ".agents/agents"],
-        (RuntimeKind::Hermes, ProfileKind::Agent) => {
-            &[".hermes/agents", ".agents/agents", ".claude/agents"]
+macro_rules! runtime_table {
+    ($($runtime:ident => $directory:literal $(, $fallback:literal)?);+ $(;)?) => {
+        const DEFAULT_RUNTIME_ORDER: &[RuntimeKind] = &[$(RuntimeKind::$runtime),+];
+        fn runtime_chain(runtime: RuntimeKind, kind: ProfileKind) -> &'static [&'static str] {
+            match (runtime, kind) {
+                $((RuntimeKind::$runtime, ProfileKind::Agent) => &[concat!($directory, "/agents"), ".agents/agents" $(, concat!($fallback, "/agents"))?],
+                  (RuntimeKind::$runtime, ProfileKind::Command) => &[concat!($directory, "/commands"), ".agents/commands" $(, concat!($fallback, "/commands"))?],
+                  (RuntimeKind::$runtime, ProfileKind::Skill) => &[concat!($directory, "/skills"), ".agents/skills" $(, concat!($fallback, "/skills"))?],)+
+            }
         }
-        (RuntimeKind::Codex, ProfileKind::Agent) => {
-            &[".codex/agents", ".agents/agents", ".claude/agents"]
-        }
-        (RuntimeKind::Gemini, ProfileKind::Agent) => {
-            &[".gemini/agents", ".agents/agents", ".claude/agents"]
-        }
-        (RuntimeKind::Opencode, ProfileKind::Agent) => {
-            &[".opencode/agents", ".agents/agents", ".claude/agents"]
-        }
-        (RuntimeKind::Claude, ProfileKind::Command) => &[".claude/commands", ".agents/commands"],
-        (RuntimeKind::Hermes, ProfileKind::Command) => {
-            &[".hermes/commands", ".agents/commands", ".claude/commands"]
-        }
-        (RuntimeKind::Codex, ProfileKind::Command) => {
-            &[".codex/commands", ".agents/commands", ".claude/commands"]
-        }
-        (RuntimeKind::Gemini, ProfileKind::Command) => {
-            &[".gemini/commands", ".agents/commands", ".claude/commands"]
-        }
-        (RuntimeKind::Opencode, ProfileKind::Command) => {
-            &[".opencode/commands", ".agents/commands", ".claude/commands"]
-        }
-        (RuntimeKind::Claude, ProfileKind::Skill) => &[".claude/skills", ".agents/skills"],
-        (RuntimeKind::Hermes, ProfileKind::Skill) => {
-            &[".hermes/skills", ".agents/skills", ".claude/skills"]
-        }
-        (RuntimeKind::Codex, ProfileKind::Skill) => {
-            &[".codex/skills", ".agents/skills", ".claude/skills"]
-        }
-        (RuntimeKind::Gemini, ProfileKind::Skill) => {
-            &[".gemini/skills", ".agents/skills", ".claude/skills"]
-        }
-        (RuntimeKind::Opencode, ProfileKind::Skill) => {
-            &[".opencode/skills", ".agents/skills", ".claude/skills"]
-        }
-    }
+    };
+}
+runtime_table! {
+    Claude => ".claude";
+    Hermes => ".hermes", ".claude";
+    Codex => ".codex", ".claude";
+    Gemini => ".gemini", ".claude";
+    Opencode => ".opencode", ".claude";
 }
 
 #[cfg(test)]

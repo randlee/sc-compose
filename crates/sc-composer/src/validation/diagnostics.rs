@@ -179,9 +179,9 @@ fn json_mode_include_conflict_diagnostics(
                     format!(
                         "included template JSON escape mode conflicts with root: root `{}` uses effective mode `{}`, but included template `{}` declares `{}`; included templates must match the root mode",
                         resolved_path.display(),
-                        json_mode_name(root_mode),
+                        serde_json::json!(root_mode),
                         path.display(),
-                        json_mode_name(included_mode),
+                        serde_json::json!(included_mode),
                     ),
                 )
                 .with_path(resolved_path.to_path_buf())
@@ -189,13 +189,6 @@ fn json_mode_include_conflict_diagnostics(
             )
         })
         .collect()
-}
-
-const fn json_mode_name(mode: crate::JsonEscapeMode) -> &'static str {
-    match mode {
-        crate::JsonEscapeMode::Legacy => "legacy",
-        crate::JsonEscapeMode::Auto => "auto",
-    }
 }
 
 fn quoted_json_placeholder_expressions(body: &str) -> Vec<String> {
@@ -222,6 +215,18 @@ fn quoted_json_placeholder_expressions(body: &str) -> Vec<String> {
     expressions
 }
 
+fn policy_target<'a>(
+    policy: UnknownVariablePolicy,
+    warnings: &'a mut Vec<Diagnostic>,
+    errors: &'a mut Vec<Diagnostic>,
+) -> Option<(DiagnosticSeverity, &'a mut Vec<Diagnostic>)> {
+    match policy {
+        UnknownVariablePolicy::Error => Some((DiagnosticSeverity::Error, errors)),
+        UnknownVariablePolicy::Warn => Some((DiagnosticSeverity::Warning, warnings)),
+        UnknownVariablePolicy::Ignore => None,
+    }
+}
+
 fn push_unbound_variable_diagnostics(
     request: &ComposeRequest,
     state: &ValidationState,
@@ -233,9 +238,9 @@ fn push_unbound_variable_diagnostics(
         .policy
         .unbound_variable_policy
         .unwrap_or(request.policy.unknown_variable_policy);
-    if matches!(policy, UnknownVariablePolicy::Ignore) {
+    let Some((severity, target)) = policy_target(policy, warnings, errors) else {
         return;
-    }
+    };
 
     let referenced = per_pass_referenced_variables(state).map_or_else(
         || state.referenced_variables.clone(),
@@ -249,21 +254,13 @@ fn push_unbound_variable_diagnostics(
         }
 
         let diagnostic = Diagnostic::new(
-            match policy {
-                UnknownVariablePolicy::Error => DiagnosticSeverity::Error,
-                UnknownVariablePolicy::Warn => DiagnosticSeverity::Warning,
-                UnknownVariablePolicy::Ignore => unreachable!(),
-            },
+            severity,
             DiagnosticCode::ErrValUnboundVariable,
             format!("unbound variable: {variable}"),
         )
         .with_path(resolved_path.to_path_buf());
 
-        match policy {
-            UnknownVariablePolicy::Error => errors.push(diagnostic),
-            UnknownVariablePolicy::Warn => warnings.push(diagnostic),
-            UnknownVariablePolicy::Ignore => unreachable!(),
-        }
+        target.push(diagnostic);
     }
 }
 
@@ -280,6 +277,11 @@ fn push_extra_input_diagnostics(
     warnings: &mut Vec<Diagnostic>,
     errors: &mut Vec<Diagnostic>,
 ) {
+    let Some((severity, target)) =
+        policy_target(request.policy.unknown_variable_policy, warnings, errors)
+    else {
+        return;
+    };
     let declared_or_referenced = top_level_boundary_names(
         state
             .declared_variables
@@ -302,21 +304,13 @@ fn push_extra_input_diagnostics(
         .collect::<Vec<_>>()
     {
         let diagnostic = Diagnostic::new(
-            match request.policy.unknown_variable_policy {
-                UnknownVariablePolicy::Error => DiagnosticSeverity::Error,
-                UnknownVariablePolicy::Warn => DiagnosticSeverity::Warning,
-                UnknownVariablePolicy::Ignore => continue,
-            },
+            severity,
             DiagnosticCode::ErrValExtraInput,
             format!("extra provided variable: {variable}"),
         )
         .with_path(resolved_path.to_path_buf());
 
-        match request.policy.unknown_variable_policy {
-            UnknownVariablePolicy::Error => errors.push(diagnostic),
-            UnknownVariablePolicy::Warn => warnings.push(diagnostic),
-            UnknownVariablePolicy::Ignore => {}
-        }
+        target.push(diagnostic);
     }
 }
 
