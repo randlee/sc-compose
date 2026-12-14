@@ -42,11 +42,7 @@ pub(crate) fn run_examples_render(
         .get_example(name)
         .map_err(pack_error)?
         .ok_or_else(|| example_not_found(&store, name))?;
-    let mut request = build_named_request(
-        &pack,
-        &args.input,
-        read_block_pair(&args.input, &args.render)?,
-    )?;
+    let mut request = build_named_request(&pack, &args.input, read_block_pair(&args.render)?)?;
     context.apply_roots(&mut request);
     execute_render(&request, &args.render, observer, context)
 }

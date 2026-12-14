@@ -63,7 +63,7 @@ pub(crate) fn run_verify(
     Ok(if result.clean {
         crate::exit_codes::SUCCESS
     } else {
-        1
+        crate::exit_codes::DRIFT
     })
 }
 

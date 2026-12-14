@@ -1,7 +1,9 @@
-use super::blocks::{read_block_pair_with_extra_stdin_reads, read_optional_block_with};
+use super::blocks::{StdinSource, read_block_pair, read_optional_block_with};
 use super::mode::{build_mode, build_root};
 use super::request::{build_multi_pass_request, build_named_request, build_request};
-use super::vars::{collect_pass_union, load_cli_and_file_vars, load_prefixed_env_vars_from};
+use super::vars::{
+    build_pass_configs, collect_pass_union, load_cli_and_file_vars, load_prefixed_env_vars_from,
+};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -101,15 +103,14 @@ fn confining_root_canonicalizes_root_path() {
 
 #[test]
 fn read_block_pair_rejects_conflicting_sources_and_double_stdin() {
-    let input = InputArgs {
-        var_file: vec!["-".to_owned()],
-        ..input_args()
-    };
-    let render = RenderBehaviorArgs {
-        guidance_file: Some("-".to_owned()),
-        ..RenderBehaviorArgs::default()
-    };
-    let error = read_block_pair_with_extra_stdin_reads(&input, &render, 0).unwrap_err();
+    let mut stdin = StdinSource::default();
+    assert_eq!(
+        stdin.read_with(|| Ok("controlled".to_owned())).unwrap(),
+        "controlled"
+    );
+    let error = stdin
+        .read_with(|| panic!("second reader must not run"))
+        .unwrap_err();
     assert_eq!(
         error.diagnostic_code,
         Some(sc_composer::DiagnosticCode::ErrRenderStdinDoubleRead)
@@ -120,7 +121,7 @@ fn read_block_pair_rejects_conflicting_sources_and_double_stdin() {
         guidance_file: Some("guidance.txt".to_owned()),
         ..RenderBehaviorArgs::default()
     };
-    let error = read_block_pair_with_extra_stdin_reads(&input_args(), &render, 0).unwrap_err();
+    let error = read_block_pair(&render).unwrap_err();
     assert_eq!(
         error.diagnostic_code,
         Some(sc_composer::DiagnosticCode::ErrConfigParse)
@@ -176,7 +177,7 @@ fn load_vars_merges_inline_and_var_file_inputs() {
         ..input_args()
     };
 
-    let vars = load_cli_and_file_vars(&args).unwrap();
+    let vars = load_cli_and_file_vars(&args, &mut StdinSource::default()).unwrap();
 
     assert_eq!(
         vars.get(&VariableName::new("name".to_owned()).unwrap()),
@@ -230,7 +231,9 @@ fn collect_pass_union_reads_inline_and_var_file_values() {
         },
     ];
 
-    let vars = collect_pass_union(&pass_inputs).unwrap();
+    let vars =
+        collect_pass_union(&build_pass_configs(&pass_inputs, &mut StdinSource::default()).unwrap())
+            .unwrap();
 
     assert_eq!(
         vars.get(&VariableName::new("name".to_owned()).unwrap()),
@@ -265,7 +268,9 @@ fn collect_pass_union_keeps_inline_values_ahead_of_var_files() {
         ],
     }];
 
-    let vars = collect_pass_union(&pass_inputs).unwrap();
+    let vars =
+        collect_pass_union(&build_pass_configs(&pass_inputs, &mut StdinSource::default()).unwrap())
+            .unwrap();
 
     assert_eq!(
         vars.get(&VariableName::new("x".to_owned()).unwrap()),

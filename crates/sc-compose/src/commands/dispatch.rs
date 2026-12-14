@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use sc_composer::{CompositionObserver, DiagnosticCode, RecoveryHint, RecoveryHintKind};
+use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 
 use crate::CommandError;
 use crate::cli::{Cli, Command, ExamplesSubcommand, TemplatesSubcommand};
@@ -10,92 +10,105 @@ use crate::commands::examples::{run_examples_list, run_examples_render};
 use crate::commands::extract::run_extract;
 use crate::commands::help::run_help;
 use crate::commands::reports::{
-    ReportsArgs, ReportsSubcommand, run_report_catalog, run_report_render_many,
-    run_reports_finalize, run_reports_index, run_reports_init, run_reports_publish_manifest,
-    run_reports_render_spec, run_reports_smoke, run_reports_verify,
+    ReportsSubcommand, run_report_catalog, run_report_render_many, run_reports_finalize,
+    run_reports_index, run_reports_init, run_reports_publish_manifest, run_reports_render_spec,
+    run_reports_smoke, run_reports_verify,
 };
 use crate::commands::template_init::{run_frontmatter_init, run_template_init};
 use crate::commands::templates::{run_templates_add, run_templates_list, run_templates_render};
 use crate::commands::verify::run_verify;
 use crate::commands::workspace::{run_init, run_observability_health};
-use crate::observer_impl::{
-    CliObserver, CommandEndEvent, CommandLifecycleObserver, CommandStartEvent,
-};
+use crate::observer_impl::{CliObserver, CommandEndEvent, CommandStartEvent};
 
 pub(crate) fn run(
     cli: Cli,
     observer: &mut CliObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
+    let name = command_name(&cli.command);
+    let json = crate::cli::command_wants_json(&cli.command);
+    observe_command(observer, name, json, |observer| {
+        dispatch(cli, observer, context)
+    })
+}
+
+fn dispatch(
+    cli: Cli,
+    observer: &mut CliObserver,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
     match cli.command {
-        Command::Reference(args) => {
-            observe_command(observer, "reference", args.json, |_observer| {
-                crate::print_json(
-                    Some(context),
-                    serde_json::json!({"model": crate::cli_reference::model()}),
-                    Vec::new(),
-                )
-                .map_err(CommandError::usage)?;
-                Ok(0)
-            })
+        Command::Reference(_) => {
+            crate::print_json(
+                Some(context),
+                serde_json::json!({"model": crate::cli_reference::model()}),
+                Vec::new(),
+            )
+            .map_err(CommandError::usage)?;
+            Ok(crate::exit_codes::SUCCESS)
         }
-        Command::Lint(args) => observe_command(observer, "lint", args.json, |_observer| {
+        Command::Lint(args) => {
             if args.templates.is_empty() {
                 run_repository_lint(&args, context)
             } else {
                 run_named_lint(&args, context)
             }
-        }),
+        }
         Command::Help(args) => run_help(&args, context),
-        Command::Render(args) => {
-            observe_command(observer, "render", args.render.json, |observer| {
-                run_render(&args, observer, context)
-            })
-        }
-        Command::Resolve(args) => observe_command(observer, "resolve", args.json, |observer| {
-            run_resolve(&args, observer, context)
-        }),
-        Command::Validate(args) => observe_command(observer, "validate", args.json, |observer| {
-            run_validate(&args, observer, context)
-        }),
-        Command::Verify(args) => observe_command(observer, "verify", args.json, |observer| {
-            run_verify(&args, observer, context)
-        }),
-        Command::Extract(args) => observe_command(observer, "extract", args.json, |_observer| {
-            run_extract(&args, context)
-        }),
-        Command::TemplateInit(args) => {
-            observe_command(observer, "template-init", args.json, |_observer| {
-                run_template_init(&args, context)
-            })
-        }
-        Command::FrontmatterInit(args) => {
-            observe_command(observer, "frontmatter-init", args.json, |_observer| {
-                run_frontmatter_init(&args, context)
-            })
-        }
-        Command::Init(args) => observe_command(observer, "init", args.json, |_observer| {
-            run_init(&args, context)
-        }),
-        Command::ObservabilityHealth(args) => {
-            observe_command(observer, "observability-health", args.json, |observer| {
-                run_observability_health(&args, observer, context)
-            })
-        }
+        Command::Render(args) => run_render(&args, observer, context),
+        Command::Resolve(args) => run_resolve(&args, observer, context),
+        Command::Validate(args) => run_validate(&args, observer, context),
+        Command::Verify(args) => run_verify(&args, observer, context),
+        Command::Extract(args) => run_extract(&args, context),
+        Command::TemplateInit(args) => run_template_init(&args, context),
+        Command::FrontmatterInit(args) => run_frontmatter_init(&args, context),
+        Command::Init(args) => run_init(&args, context),
+        Command::ObservabilityHealth(args) => run_observability_health(&args, observer, context),
         Command::Examples(args) => run_examples_command(&args, observer, context),
         Command::Templates(args) => run_templates_command(&args, observer, context),
-        Command::Reports(args) => run_reports_command(&args, observer, context),
+        Command::Reports(args) => match &args.command {
+            ReportsSubcommand::Init(args) => run_reports_init(args, context),
+            ReportsSubcommand::Smoke(args) => run_reports_smoke(args, observer, context),
+            ReportsSubcommand::Finalize(args) => run_reports_finalize(args, context),
+            ReportsSubcommand::RenderSpec(args) => run_reports_render_spec(args, context),
+            ReportsSubcommand::Index(args) => run_reports_index(args, context),
+            ReportsSubcommand::Verify(args) => run_reports_verify(args, context),
+            ReportsSubcommand::PublishManifest(args) => run_reports_publish_manifest(args, context),
+        },
         Command::Bead(args) => run_bead(&args, context),
-        Command::ReportRenderMany(args) => {
-            observe_command(observer, "report-render-many", args.json, |_observer| {
-                run_report_render_many(&args, context)
-            })
-        }
-        Command::ReportCatalog(args) => {
-            observe_command(observer, "report-catalog", args.json, |_observer| {
-                run_report_catalog(&args, context)
-            })
-        }
+        Command::ReportRenderMany(args) => run_report_render_many(&args, context),
+        Command::ReportCatalog(args) => run_report_catalog(&args, context),
+    }
+}
+
+fn command_name(command: &Command) -> &'static str {
+    match command {
+        Command::Reference(_) => "reference",
+        Command::Lint(_) => "lint",
+        Command::Help(_) => "help",
+        Command::Render(_) => "render",
+        Command::Resolve(_) => "resolve",
+        Command::Validate(_) => "validate",
+        Command::Verify(_) => "verify",
+        Command::Extract(_) => "extract",
+        Command::TemplateInit(_) => "template-init",
+        Command::FrontmatterInit(_) => "frontmatter-init",
+        Command::Init(_) => "init",
+        Command::ObservabilityHealth(_) => "observability-health",
+        Command::Examples(_) => "examples",
+        Command::Templates(_) => "templates",
+        Command::Bead(_) => "bead",
+        Command::ReportRenderMany(_) => "report-render-many",
+        Command::ReportCatalog(_) => "report-catalog",
+        Command::Reports(args) => match &args.command {
+            ReportsSubcommand::Init(_) => "reports-init",
+            ReportsSubcommand::Smoke(_) => "reports-smoke",
+            ReportsSubcommand::Finalize(_) => "reports-finalize",
+            ReportsSubcommand::RenderSpec(_) => "reports-render-spec",
+            ReportsSubcommand::Index(_) => "reports-index",
+            ReportsSubcommand::Verify(_) => "reports-verify",
+            ReportsSubcommand::PublishManifest(_) => "reports-publish-manifest",
+        },
     }
 }
 
@@ -124,65 +137,19 @@ fn run_repository_lint(
             result.findings_count, result.report
         );
     }
-    Ok(result.exit_status)
+    Ok(match result.outcome {
+        sc_composer::RepositoryLintOutcome::Passed => crate::exit_codes::SUCCESS,
+        sc_composer::RepositoryLintOutcome::Failed => crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
+        sc_composer::RepositoryLintOutcome::ConfigError => crate::exit_codes::USAGE_FAIL,
+    })
 }
 
-fn run_reports_command(
-    args: &ReportsArgs,
+pub(crate) fn observe_command(
     observer: &mut CliObserver,
-    context: &crate::config_context::CommandContext,
-) -> Result<i32, CommandError> {
-    match &args.command {
-        ReportsSubcommand::Init(init_args) => {
-            observe_command(observer, "reports-init", init_args.json, |_observer| {
-                run_reports_init(init_args, context)
-            })
-        }
-        ReportsSubcommand::Smoke(smoke_args) => {
-            observe_command(observer, "reports-smoke", smoke_args.json, |observer| {
-                run_reports_smoke(smoke_args, observer, context)
-            })
-        }
-        ReportsSubcommand::Finalize(finalize_args) => observe_command(
-            observer,
-            "reports-finalize",
-            finalize_args.json,
-            |_observer| run_reports_finalize(finalize_args, context),
-        ),
-        ReportsSubcommand::RenderSpec(render_args) => observe_command(
-            observer,
-            "reports-render-spec",
-            render_args.json,
-            |_observer| run_reports_render_spec(render_args, context),
-        ),
-        ReportsSubcommand::Index(index_args) => {
-            observe_command(observer, "reports-index", index_args.json, |_observer| {
-                run_reports_index(index_args, context)
-            })
-        }
-        ReportsSubcommand::Verify(verify_args) => {
-            observe_command(observer, "reports-verify", verify_args.json, |_observer| {
-                run_reports_verify(verify_args, context)
-            })
-        }
-        ReportsSubcommand::PublishManifest(publish_args) => observe_command(
-            observer,
-            "reports-publish-manifest",
-            publish_args.json,
-            |_observer| run_reports_publish_manifest(publish_args, context),
-        ),
-    }
-}
-
-pub(crate) fn observe_command<O>(
-    observer: &mut O,
     command_name: &str,
     json_output: bool,
-    action: impl FnOnce(&mut O) -> Result<i32, CommandError>,
-) -> Result<i32, CommandError>
-where
-    O: CompositionObserver + CommandLifecycleObserver,
-{
+    action: impl FnOnce(&mut CliObserver) -> Result<i32, CommandError>,
+) -> Result<i32, CommandError> {
     let started = Instant::now();
     observer.on_command_start(&CommandStartEvent {
         command_name: command_name.to_owned(),
@@ -222,25 +189,16 @@ fn run_examples_command(
         return Err(append_requires_render());
     }
     match &args.command {
-        Some(ExamplesSubcommand::List(list_args)) => {
-            observe_command(observer, "examples", list_args.json, |_observer| {
-                run_examples_list(list_args, context)
-            })
-        }
-        None => observe_command(
-            observer,
-            "examples",
-            args.render.json,
-            |observer| match args.name.as_deref() {
-                Some(name) => run_examples_render(args, name, observer, context),
-                None => run_examples_list(
-                    &crate::cli::ListArgs {
-                        json: args.render.json,
-                    },
-                    context,
-                ),
-            },
-        ),
+        Some(ExamplesSubcommand::List(list_args)) => run_examples_list(list_args, context),
+        None => match args.name.as_deref() {
+            Some(name) => run_examples_render(args, name, observer, context),
+            None => run_examples_list(
+                &crate::cli::ListArgs {
+                    json: args.render.json,
+                },
+                context,
+            ),
+        },
     }
 }
 
@@ -253,19 +211,9 @@ fn run_templates_command(
         return Err(append_requires_render());
     }
     match &args.command {
-        Some(TemplatesSubcommand::List(list_args)) => {
-            observe_command(observer, "templates", list_args.json, |_observer| {
-                run_templates_list(list_args, context)
-            })
-        }
-        Some(TemplatesSubcommand::Add(add_args)) => {
-            observe_command(observer, "templates", add_args.json, |_observer| {
-                run_templates_add(add_args, context)
-            })
-        }
-        None => observe_command(observer, "templates", args.render.json, |observer| {
-            run_templates_render(args, observer, context)
-        }),
+        Some(TemplatesSubcommand::List(args)) => run_templates_list(args, context),
+        Some(TemplatesSubcommand::Add(args)) => run_templates_add(args, context),
+        None => run_templates_render(args, observer, context),
     }
 }
 

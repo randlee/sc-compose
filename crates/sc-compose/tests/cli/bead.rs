@@ -1152,6 +1152,7 @@ fn assert_missing_edge_recovery(
 #[test]
 fn direct_pour_rejects_duplicate_mixed_and_missing_sources_before_staging() {
     let root = TempFixture::new("direct-pour-refusals");
+    let logs = TempFixture::new("direct-pour-refusal-logs");
     let cases: &[&[&str]] = &[
         &[
             "bead", "pour", "plan-fix", "--var", "key=one", "--var", "key=two",
@@ -1162,6 +1163,7 @@ fn direct_pour_rejects_duplicate_mixed_and_missing_sources_before_staging() {
     for args in cases {
         let output = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
             .args(*args)
+            .env("SC_LOG_ROOT", &logs.path)
             .current_dir(&root.path)
             .bounded_output()
             .expect("run direct pour refusal");
@@ -1173,6 +1175,7 @@ fn direct_pour_rejects_duplicate_mixed_and_missing_sources_before_staging() {
 #[test]
 fn missing_direct_formula_reports_typed_source_failure() {
     let root = TempFixture::new("direct-pour-missing-source");
+    let logs = TempFixture::new("direct-pour-missing-source-logs");
     let fake_bin = root.path.join("fake-bin");
     fs::create_dir(&fake_bin).unwrap();
     #[cfg(unix)]
@@ -1188,6 +1191,7 @@ fn missing_direct_formula_reports_typed_source_failure() {
     .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
         .args(["bead", "pour", "missing.formula.toml", "--json"])
+        .env("SC_LOG_ROOT", &logs.path)
         .current_dir(&root.path)
         .env("PATH", root.path_with_fake_tools())
         .env("HOME", &root.path)

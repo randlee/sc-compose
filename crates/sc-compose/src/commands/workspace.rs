@@ -69,9 +69,6 @@ pub(crate) fn run_observability_health(
     observer: &mut CliObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    if std::env::var_os("SC_COMPOSE_TEST_FORCE_QUERY_UNAVAILABLE").is_some() {
-        observer.shutdown();
-    }
     let health = observer.health();
     if args.json {
         print_json(

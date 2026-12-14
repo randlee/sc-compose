@@ -5,15 +5,12 @@ use sc_composer::{ComposeRequest, ExpandedTemplate, Frontmatter, ResolveResult};
 
 use crate::CommandError;
 use crate::cli::{RenderArgs, ValidateArgs, parse_pass_inputs};
-use crate::render_request::{
-    build_multi_pass_request, build_request, read_block_pair,
-    read_block_pair_with_extra_stdin_reads,
-};
+use crate::render_request::{build_multi_pass_request, build_request, read_block_pair};
 
 pub(super) fn build_render_request(args: &RenderArgs) -> Result<ComposeRequest, CommandError> {
     build_request(
         &args.common,
-        read_block_pair(&args.common.input, &args.render)?,
+        read_block_pair(&args.render)?,
         BTreeMap::default(),
     )
 }
@@ -24,11 +21,7 @@ pub(super) fn build_multi_pass_render_request(
 ) -> Result<ComposeRequest, CommandError> {
     build_multi_pass_request(
         &args.common,
-        read_block_pair_with_extra_stdin_reads(
-            &args.common.input,
-            &args.render,
-            stdin_reads(pass_inputs),
-        )?,
+        read_block_pair(&args.render)?,
         BTreeMap::default(),
         pass_inputs,
     )
@@ -38,16 +31,7 @@ pub(super) fn build_validate_request(
     args: &ValidateArgs,
     pass_inputs: &[crate::cli::PassInputArgs],
 ) -> Result<ComposeRequest, CommandError> {
-    build_multi_pass_request(
-        &args.common,
-        read_block_pair_with_extra_stdin_reads(
-            &args.common.input,
-            &crate::cli::RenderBehaviorArgs::default(),
-            stdin_reads(pass_inputs),
-        )?,
-        BTreeMap::default(),
-        pass_inputs,
-    )
+    build_multi_pass_request(&args.common, (None, None), BTreeMap::default(), pass_inputs)
 }
 
 pub(super) fn parse_pass_input_groups(
@@ -73,12 +57,4 @@ pub(super) fn preflight_template(
         .find_map(|(path, passes)| (path == &resolve_result.resolved_path).then(|| passes.clone()))
         .unwrap_or_default();
     Ok((resolve_result, expanded, root_passes))
-}
-
-fn stdin_reads(pass_inputs: &[crate::cli::PassInputArgs]) -> usize {
-    pass_inputs
-        .iter()
-        .flat_map(|pass| pass.var_files.iter())
-        .filter(|path| path.as_str() == "-")
-        .count()
 }

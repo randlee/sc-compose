@@ -4,31 +4,63 @@ use anyhow::anyhow;
 use sc_composer::DiagnosticCode;
 
 use crate::CommandError;
-use crate::cli::{InputArgs, RenderBehaviorArgs};
+use crate::cli::RenderBehaviorArgs;
 
-pub(crate) fn read_block_pair(
-    input: &InputArgs,
-    render: &RenderBehaviorArgs,
-) -> Result<(Option<String>, Option<String>), CommandError> {
-    read_block_pair_with_extra_stdin_reads(input, render, 0)
+#[derive(Debug, Default)]
+pub(crate) struct RequestBlocks {
+    pub(super) guidance: Option<String>,
+    pub(super) prompt: Option<String>,
+    pub(super) stdin: StdinSource,
 }
 
-pub(crate) fn read_block_pair_with_extra_stdin_reads(
-    input: &InputArgs,
-    render: &RenderBehaviorArgs,
-    extra_stdin_reads: usize,
-) -> Result<(Option<String>, Option<String>), CommandError> {
-    validate_block_sources(input, render, extra_stdin_reads)?;
-    let guidance = read_optional_block(render.guidance.clone(), render.guidance_file.as_deref())?;
-    let prompt = read_optional_block(render.prompt.clone(), render.prompt_file.as_deref())?;
-    Ok((guidance, prompt))
+impl From<(Option<String>, Option<String>)> for RequestBlocks {
+    fn from((guidance, prompt): (Option<String>, Option<String>)) -> Self {
+        Self {
+            guidance,
+            prompt,
+            stdin: StdinSource::default(),
+        }
+    }
 }
 
-fn validate_block_sources(
-    input: &InputArgs,
-    render: &RenderBehaviorArgs,
-    extra_stdin_reads: usize,
-) -> Result<(), CommandError> {
+#[derive(Debug, Default)]
+pub(super) struct StdinSource {
+    consumed: bool,
+}
+
+impl StdinSource {
+    pub(super) fn read(&mut self) -> Result<String, CommandError> {
+        self.read_with(read_stdin_to_string)
+    }
+
+    pub(super) fn read_with(
+        &mut self,
+        read: impl FnOnce() -> Result<String, CommandError>,
+    ) -> Result<String, CommandError> {
+        if std::mem::replace(&mut self.consumed, true) {
+            return Err(CommandError::stdin_double_read());
+        }
+        read()
+    }
+}
+
+pub(crate) fn read_block_pair(render: &RenderBehaviorArgs) -> Result<RequestBlocks, CommandError> {
+    validate_block_sources(render)?;
+    let mut blocks = RequestBlocks::default();
+    blocks.guidance = read_optional_block(
+        render.guidance.clone(),
+        render.guidance_file.as_deref(),
+        &mut blocks.stdin,
+    )?;
+    blocks.prompt = read_optional_block(
+        render.prompt.clone(),
+        render.prompt_file.as_deref(),
+        &mut blocks.stdin,
+    )?;
+    Ok(blocks)
+}
+
+fn validate_block_sources(render: &RenderBehaviorArgs) -> Result<(), CommandError> {
     if render.guidance.is_some() && render.guidance_file.is_some() {
         return Err(CommandError::usage_with_code(
             anyhow!("--guidance and --guidance-file are mutually exclusive"),
@@ -41,24 +73,15 @@ fn validate_block_sources(
             DiagnosticCode::ErrConfigParse,
         ));
     }
-    let stdin_reads = input
-        .var_file
-        .iter()
-        .filter(|path| path.as_str() == "-")
-        .count()
-        + usize::from(render.guidance_file.as_deref() == Some("-"))
-        + usize::from(render.prompt_file.as_deref() == Some("-"));
-    if stdin_reads + extra_stdin_reads > 1 {
-        return Err(CommandError::stdin_double_read());
-    }
     Ok(())
 }
 
 fn read_optional_block(
     inline: Option<String>,
     file: Option<&str>,
+    stdin: &mut StdinSource,
 ) -> Result<Option<String>, CommandError> {
-    read_optional_block_with(inline, file, read_stdin_to_string, read_file_to_string)
+    read_optional_block_with(inline, file, || stdin.read(), read_file_to_string)
 }
 
 pub(super) fn read_optional_block_with(

@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use sc_composer::{InputValue, PassConfig, UnknownVariablePolicy, VariableName};
 
+use super::blocks::StdinSource;
 use crate::CommandError;
 use crate::cli::{InputArgs, PassInputArgs, UnknownVarMode};
 use crate::var_file::{load_var_file, parse_var_file_contents};
@@ -25,8 +26,9 @@ pub(super) fn compose_policy(input: &InputArgs) -> sc_composer::ComposePolicy {
 
 pub(super) fn load_cli_and_file_vars(
     args: &InputArgs,
+    stdin: &mut StdinSource,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    load_input_vars(&args.var_file, &args.vars)
+    load_input_vars(&args.var_file, &args.vars, stdin)
 }
 
 pub(super) fn load_prefixed_env_vars(
@@ -50,12 +52,14 @@ pub(super) fn load_prefixed_env_vars_from(
 
 fn load_pass_input_vars(
     pass: &PassInputArgs,
+    stdin: &mut StdinSource,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    load_input_vars(&pass.var_files, &pass.vars)
+    load_input_vars(&pass.var_files, &pass.vars, stdin)
 }
 
 pub(super) fn build_pass_configs(
     pass_inputs: &[PassInputArgs],
+    stdin: &mut StdinSource,
 ) -> Result<Vec<PassConfig>, CommandError> {
     pass_inputs
         .iter()
@@ -66,7 +70,7 @@ pub(super) fn build_pass_configs(
                 } else {
                     pass.pass_number
                 },
-                defaults: load_pass_input_vars(pass)?,
+                defaults: load_pass_input_vars(pass, stdin)?,
                 ..PassConfig::default()
             })
         })
@@ -74,19 +78,23 @@ pub(super) fn build_pass_configs(
 }
 
 pub(super) fn collect_pass_union(
-    pass_inputs: &[PassInputArgs],
+    passes: &[PassConfig],
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    let inputs = pass_inputs
-        .iter()
-        .map(load_pass_input_vars)
-        .collect::<Result<Vec<_>, _>>()?;
-    sc_composer::collect_variables(inputs, &[], None, std::iter::empty())
-        .map_err(|error| CommandError::compose(error.into()))
+    sc_composer::collect_variables(
+        passes.iter().map(|pass| pass.defaults.clone()),
+        &[],
+        None,
+        std::iter::empty(),
+    )
+    .map_err(|error| CommandError::compose(error.into()))
 }
 
-fn load_var_source(path: &str) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
+fn load_var_source(
+    path: &str,
+    stdin: &mut StdinSource,
+) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
     if path == "-" {
-        parse_var_file_contents(&super::blocks::read_stdin_to_string()?)
+        parse_var_file_contents(&stdin.read()?)
     } else {
         load_var_file(std::path::Path::new(path))
     }
@@ -95,10 +103,11 @@ fn load_var_source(path: &str) -> Result<BTreeMap<VariableName, InputValue>, Com
 fn load_input_vars(
     paths: &[String],
     entries: &[(String, String)],
+    stdin: &mut StdinSource,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
     let files = paths
         .iter()
-        .map(|path| load_var_source(path))
+        .map(|path| load_var_source(path, stdin))
         .collect::<Result<Vec<_>, _>>()?;
     sc_composer::collect_variables(files, entries, None, std::iter::empty())
         .map_err(|error| CommandError::compose(error.into()))

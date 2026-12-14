@@ -53,11 +53,7 @@ pub(crate) fn run_templates_render(
             return Err(pack_error(error));
         }
     };
-    let mut request = build_named_request(
-        &pack,
-        &args.input,
-        read_block_pair(&args.input, &args.render)?,
-    )?;
+    let mut request = build_named_request(&pack, &args.input, read_block_pair(&args.render)?)?;
     context.apply_roots(&mut request);
     execute_render(&request, &args.render, observer, context)
 }

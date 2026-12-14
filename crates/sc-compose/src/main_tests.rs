@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::anyhow;
 use clap::Parser;
-use sc_composer::{CompositionObserver, DiagnosticCode};
+use sc_composer::DiagnosticCode;
 use sc_observability_types::{MaintenanceWorkerState, QueryHealthState};
 
 use crate::CommandError;
@@ -12,55 +12,49 @@ use crate::cli::Cli;
 use crate::commands::dispatch::observe_command;
 use crate::exit_codes;
 use crate::observability::build_logger_for_root;
-use crate::observer_impl::{
-    CliObserver, CommandEndEvent, CommandLifecycleObserver, CommandStartEvent,
-};
+use crate::observer_impl::CliObserver;
 
-#[derive(Default)]
-struct CapturingObserver {
-    started: Vec<CommandStartEvent>,
-    ended: Vec<CommandEndEvent>,
-}
-
-impl CompositionObserver for CapturingObserver {}
-
-impl CommandLifecycleObserver for CapturingObserver {
-    fn on_command_start(&mut self, event: &CommandStartEvent) {
-        self.started.push(event.clone());
-    }
-
-    fn on_command_end(&mut self, event: &CommandEndEvent) {
-        self.ended.push(event.clone());
-    }
+fn command_events(observer: &mut CliObserver) -> Vec<serde_json::Value> {
+    observer.shutdown();
+    fs::read_to_string(observer.health().active_log_path)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+        .filter(|event| event["target"] == "compose.command")
+        .collect()
 }
 
 #[test]
 fn observe_command_emits_start_and_end_for_success() {
-    let mut observer = CapturingObserver::default();
+    let mut observer = test_observer("command-success");
     let result = observe_command(&mut observer, "render", false, |_observer| Ok(0));
     assert_eq!(result.unwrap(), 0);
-    assert_eq!(observer.started.len(), 1);
-    assert_eq!(observer.ended.len(), 1);
-    assert_eq!(observer.started[0].command_name, "render");
-    assert!(!observer.started[0].json_output);
-    assert_eq!(observer.ended[0].exit_code, 0);
-    assert!(observer.ended[0].success);
+    let events = command_events(&mut observer);
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0]["action"], "started");
+    assert_eq!(events[1]["action"], "completed");
+    assert_eq!(events[0]["fields"]["command"], "render");
+    assert_eq!(events[0]["fields"]["json_output"], false);
+    assert_eq!(events[1]["fields"]["exit_code"], 0);
+    assert_eq!(events[1]["outcome"], "success");
 }
 
 #[test]
 fn observe_command_treats_successful_nonzero_exit_as_success() {
-    let mut observer = CapturingObserver::default();
+    let mut observer = test_observer("command-nonzero");
     let result = observe_command(&mut observer, "validate", true, |_observer| Ok(2));
     assert_eq!(result.unwrap(), 2);
-    assert_eq!(observer.started.len(), 1);
-    assert_eq!(observer.ended.len(), 1);
-    assert_eq!(observer.ended[0].exit_code, 2);
-    assert!(observer.ended[0].success);
+    let events = command_events(&mut observer);
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0]["action"], "started");
+    assert_eq!(events[1]["action"], "completed");
+    assert_eq!(events[1]["fields"]["exit_code"], 2);
+    assert_eq!(events[1]["outcome"], "success");
 }
 
 #[test]
 fn observe_command_emits_start_and_end_for_failure() {
-    let mut observer = CapturingObserver::default();
+    let mut observer = test_observer("command-failure");
     let result = observe_command(&mut observer, "render", true, |_observer| {
         Err(CommandError::usage_with_code(
             anyhow!("boom"),
@@ -68,15 +62,26 @@ fn observe_command_emits_start_and_end_for_failure() {
         ))
     });
     let _ = result.unwrap_err();
-    assert_eq!(observer.started.len(), 1);
-    assert_eq!(observer.ended.len(), 1);
-    assert!(observer.started[0].json_output);
-    assert_eq!(observer.ended[0].exit_code, exit_codes::USAGE_FAIL);
-    assert!(!observer.ended[0].success);
+    let events = command_events(&mut observer);
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0]["action"], "started");
+    assert_eq!(events[1]["action"], "failed");
+    assert_eq!(events[0]["fields"]["json_output"], true);
+    assert_eq!(events[1]["fields"]["exit_code"], exit_codes::USAGE_FAIL);
+    assert_eq!(events[1]["outcome"], "failure");
     assert_eq!(
-        observer.ended[0].diagnostic_code.as_deref(),
-        Some(DiagnosticCode::ErrRenderStdinDoubleRead.as_str())
+        events[1]["fields"]["diagnostic_code"],
+        "ERR_RENDER_STDIN_DOUBLE_READ"
     );
+}
+
+#[test]
+fn unavailable_health_projection_is_driven_by_explicit_shutdown() {
+    let mut observer = test_observer("health-unavailable-projection");
+    observer.shutdown();
+    let value = crate::observability::health_json_value(&observer.health());
+    assert!(value["query"].is_null());
+    assert_eq!(value["maintenance"]["state"], "Stopped");
 }
 
 #[test]

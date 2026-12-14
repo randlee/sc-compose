@@ -37,7 +37,7 @@ fn observability_health_json_uses_diagnostic_envelope_and_stays_stdout_clean() {
 }
 
 #[test]
-fn observability_health_json_nulls_unavailable_query_state() {
+fn legacy_test_environment_cannot_shut_down_the_shipped_logger() {
     let root = temp_root("observability-health-json-null-query");
 
     let output = sc_compose()
@@ -55,10 +55,10 @@ fn observability_health_json_nulls_unavailable_query_state() {
     );
     let value = parse_stdout(&output);
     assert_envelope(&value);
-    assert!(value["payload"]["logging"]["query"].is_null());
+    assert_eq!(value["payload"]["logging"]["query"]["state"], "Healthy");
     assert_eq!(
         value["payload"]["logging"]["maintenance"]["state"],
-        "Stopped"
+        "Running"
     );
 }
 

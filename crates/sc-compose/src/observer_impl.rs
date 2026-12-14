@@ -119,11 +119,6 @@ pub(crate) struct CommandEndEvent {
     pub diagnostic_message: Option<String>,
 }
 
-pub(crate) trait CommandLifecycleObserver {
-    fn on_command_start(&mut self, event: &CommandStartEvent);
-    fn on_command_end(&mut self, event: &CommandEndEvent);
-}
-
 pub(crate) struct CliObserver {
     logger: Logger,
     stopped: bool,
@@ -401,8 +396,8 @@ impl CompositionObserver for CliObserver {
     }
 }
 
-impl CommandLifecycleObserver for CliObserver {
-    fn on_command_start(&mut self, event: &CommandStartEvent) {
+impl CliObserver {
+    pub(crate) fn on_command_start(&mut self, event: &CommandStartEvent) {
         let mut fields = Map::new();
         fields.insert("command".to_owned(), json!(event.command_name));
         fields.insert("json_output".to_owned(), json!(event.json_output));
@@ -415,7 +410,7 @@ impl CommandLifecycleObserver for CliObserver {
         ));
     }
 
-    fn on_command_end(&mut self, event: &CommandEndEvent) {
+    pub(crate) fn on_command_end(&mut self, event: &CommandEndEvent) {
         let success = event.success;
         let mut fields = Map::new();
         fields.insert("command".to_owned(), json!(event.command_name));
@@ -579,11 +574,11 @@ mod tests {
 
     use super::{
         COMMAND_COMPLETED, COMMAND_FAILED, COMMAND_STARTED, CliObserver, CommandEndEvent,
-        CommandLifecycleObserver, CommandStartEvent, EventLabels, INCLUDE_EXPANDED, INCLUDE_FAILED,
-        LABEL_NORMALIZATIONS, LogRecord, RENDER_COMPLETED, RENDER_FAILED, RESOLVE_ATTEMPT,
-        RESOLVE_FAILED, RESOLVE_RESOLVED, RenderOutcomeEvent, ResolveAttemptEvent,
-        ResolveOutcomeEvent, VALIDATE_COMPLETED, VALIDATE_FAILED, ValidationOutcomeEvent,
-        action_name, outcome_label, schema_version, service_name, target_category,
+        CommandStartEvent, EventLabels, INCLUDE_EXPANDED, INCLUDE_FAILED, LABEL_NORMALIZATIONS,
+        LogRecord, RENDER_COMPLETED, RENDER_FAILED, RESOLVE_ATTEMPT, RESOLVE_FAILED,
+        RESOLVE_RESOLVED, RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent,
+        VALIDATE_COMPLETED, VALIDATE_FAILED, ValidationOutcomeEvent, action_name, outcome_label,
+        schema_version, service_name, target_category,
     };
     use sc_composer::{
         CompositionObserver, Diagnostic, DiagnosticCode, DiagnosticSeverity, IncludeOutcomeEvent,
