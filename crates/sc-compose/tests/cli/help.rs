@@ -85,6 +85,20 @@ fn closed_stdout_templates_list_is_render_write() {
 }
 
 #[cfg(unix)]
+#[test]
+fn closed_stdout_examples_list_is_render_write() {
+    let data = tempfile::tempdir().unwrap();
+    write_file(&data.path().join("examples/one.md.j2"), "hello");
+    let env = [(sc_compose_config::DATA_DIR_ENV, data.path().as_os_str())];
+    for args in [
+        ["examples", "list"].as_slice(),
+        ["examples", "list", "--json"].as_slice(),
+    ] {
+        assert_render_write(&run_with_closed_stdout(args, &env));
+    }
+}
+
+#[cfg(unix)]
 fn assert_render_write(output: &std::process::Output) {
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     let stderr = String::from_utf8_lossy(&output.stderr);

@@ -30,10 +30,7 @@ pub(crate) fn run_init(
         let payload = if args.dry_run {
             serde_json::json!({
                 "action": "init",
-                "would_affect": planned_changes
-                    .iter()
-                    .map(|path| to_forward_slash(path))
-                    .collect::<Vec<_>>(),
+                "would_affect": crate::forward_slashes(&planned_changes),
                 "changed": false,
                 "would_change": !planned_changes.is_empty(),
                 "skipped": planned_changes.is_empty(),

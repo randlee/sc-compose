@@ -21,7 +21,7 @@ fn print_pack_list(
     packs: &[TemplateMeta],
     json: bool,
     context: &crate::config_context::CommandContext,
-) -> anyhow::Result<()> {
+) -> Result<(), CommandError> {
     if json {
         print_json(
             Some(context),

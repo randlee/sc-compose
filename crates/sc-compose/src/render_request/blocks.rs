@@ -13,16 +13,6 @@ pub(crate) struct RequestBlocks {
     pub(super) stdin: StdinSource,
 }
 
-impl From<(Option<String>, Option<String>)> for RequestBlocks {
-    fn from((guidance, prompt): (Option<String>, Option<String>)) -> Self {
-        Self {
-            guidance,
-            prompt,
-            stdin: StdinSource::default(),
-        }
-    }
-}
-
 #[derive(Debug, Default)]
 pub(super) struct StdinSource {
     consumed: bool,

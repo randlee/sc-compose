@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
-use anyhow::anyhow;
-use sc_composer::{ComposeRequest, ConfiningRoot, DiagnosticCode, InputValue, VariableName};
+use sc_composer::ComposeRequest;
 
 use super::blocks::RequestBlocks;
 use crate::CommandError;
@@ -14,11 +13,9 @@ use sc_compose_packs::TemplatePack;
 
 pub(crate) fn build_request(
     args: &CommonArgs,
-    blocks: impl Into<RequestBlocks>,
-    vars_defaults: BTreeMap<VariableName, InputValue>,
+    mut blocks: RequestBlocks,
     pass_inputs: Option<&[PassInputArgs]>,
 ) -> Result<(ComposeRequest, sc_composer::MultiPassPolicy), CommandError> {
-    let mut blocks = blocks.into();
     let root = build_root(&args.root)?;
     let mode = build_mode(args)?;
     let mut policy = compose_policy(&args.input);
@@ -41,7 +38,7 @@ pub(crate) fn build_request(
             root,
             vars_input,
             vars_env,
-            vars_defaults,
+            vars_defaults: BTreeMap::new(),
             guidance_block: blocks.guidance,
             user_prompt: blocks.prompt,
             policy,
@@ -56,15 +53,7 @@ pub(crate) fn build_named_request(
     blocks: impl Into<RequestBlocks>,
 ) -> Result<ComposeRequest, CommandError> {
     let mut blocks = blocks.into();
-    let root = ConfiningRoot::new(&pack.root).map_err(|error| {
-        CommandError::usage_with_code(
-            anyhow!(error).context(format!(
-                "failed to canonicalize root {}",
-                pack.root.display()
-            )),
-            DiagnosticCode::ErrConfigParse,
-        )
-    })?;
+    let root = build_root(&pack.root)?;
 
     Ok(ComposeRequest {
         runtime: None,

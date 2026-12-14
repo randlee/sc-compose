@@ -7,34 +7,11 @@ use crate::exit_codes;
 use crate::help_topics;
 use crate::print_json;
 
-fn print_topic_index_json(
-    topics: &[&'static str],
-    context: &crate::config_context::CommandContext,
-) -> Result<(), CommandError> {
-    print_json(
-        Some(context),
-        serde_json::json!({ "topics": topics }),
-        Vec::new(),
-    )
-}
-
 pub(crate) fn run_help(
     args: &HelpArgs,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    if args.list {
-        let topics = help_topics::topic_names();
-        if context.json {
-            print_topic_index_json(&topics, context)?;
-        } else {
-            for topic in topics {
-                crate::checked_println!("{topic}");
-            }
-        }
-        return Ok(exit_codes::SUCCESS);
-    }
-
-    if let Some(topic) = args.topic.as_deref() {
+    if let Some(topic) = args.topic.as_deref().filter(|_| !args.list) {
         if let Some(manual) = help_topics::find(topic) {
             if context.json {
                 print_json(
@@ -60,11 +37,24 @@ pub(crate) fn run_help(
         ));
     }
 
+    let topics = help_topics::topic_names();
     if context.json {
-        let topics = help_topics::topic_names();
-        print_topic_index_json(&topics, context)?;
+        print_json(
+            Some(context),
+            serde_json::json!({ "topics": topics }),
+            Vec::new(),
+        )?;
     } else {
-        crate::checked_print!("{}", help_topics::index());
+        if !args.list {
+            crate::checked_println!("Available manual topics:");
+        }
+        for topic in topics {
+            if args.list {
+                crate::checked_println!("{topic}");
+            } else {
+                crate::checked_println!("  {topic}");
+            }
+        }
     }
     Ok(exit_codes::SUCCESS)
 }

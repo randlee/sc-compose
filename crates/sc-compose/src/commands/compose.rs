@@ -1,9 +1,7 @@
-use std::collections::BTreeMap;
-
 use crate::cli::{LintArgs, Mode, RenderArgs, ResolveArgs, ValidateArgs};
-use crate::render_request::{build_request, read_block_pair};
+use crate::render_request::{RequestBlocks, build_request, build_root, read_block_pair};
 use crate::{CommandError, print_json};
-use anyhow::{Context, anyhow};
+use anyhow::anyhow;
 use sc_composer::to_forward_slash;
 use sc_composer::{CompositionObserver, DiagnosticCode};
 
@@ -11,30 +9,21 @@ pub(crate) fn run_named_lint(
     args: &LintArgs,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let root = sc_composer::ConfiningRoot::new(&args.root)
-        .with_context(|| format!("failed to canonicalize root {}", args.root.display()))
-        .map_err(|error| CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse))?;
+    let root = build_root(&args.root)?;
     let policy = sc_composer::ComposePolicy {
         allowed_roots: context.confining_roots(),
         ..sc_composer::ComposePolicy::default()
     };
     let report = sc_composer::lint_templates(&args.templates, &root, &policy)
         .map_err(CommandError::compose)?;
-    let exit_status = if report.valid {
-        crate::exit_codes::SUCCESS
-    } else {
-        crate::exit_codes::VALIDATION_OR_RENDER_FAIL
-    };
     if context.json {
         print_json(Some(context), &report, report.diagnostics.clone())?;
     } else if report.diagnostics.is_empty() {
         crate::checked_println!("valid (static_only)");
     } else {
-        for diagnostic in &report.diagnostics {
-            crate::checked_println!("{}", format_diagnostic(diagnostic));
-        }
+        print_diagnostics(&report.diagnostics)?;
     }
-    Ok(exit_status)
+    Ok(validation_exit(report.valid))
 }
 
 #[path = "compose_output.rs"]
@@ -51,12 +40,8 @@ pub(crate) fn run_render(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let passes = args.all.then(|| context.pass_inputs()).transpose()?;
-    let (mut request, policy) = build_request(
-        &args.common,
-        read_block_pair(&args.render)?,
-        BTreeMap::new(),
-        passes,
-    )?;
+    let (mut request, policy) =
+        build_request(&args.common, read_block_pair(&args.render)?, passes)?;
     context.apply_roots(&mut request);
     if args.all {
         return compose_render::execute_multi_pass_render(
@@ -104,23 +89,14 @@ pub(crate) fn run_resolve(
             DiagnosticCode::ErrConfigMode,
         ));
     }
-    let (mut request, _) = build_request(
-        &args.common,
-        (None, None),
-        std::collections::BTreeMap::default(),
-        None,
-    )?;
+    let (mut request, _) = build_request(&args.common, RequestBlocks::default(), None)?;
     context.apply_roots(&mut request);
     let result = sc_composer::resolve_profile_with_observer(&request, observer)
         .map_err(CommandError::compose)?;
     if context.json {
         let payload = serde_json::json!({
             "resolved_path": to_forward_slash(&result.resolved_path),
-            "search_trace": result
-                .attempted_paths
-                .iter()
-                .map(|path| to_forward_slash(path))
-                .collect::<Vec<_>>(),
+            "search_trace": crate::forward_slashes(&result.attempted_paths),
             "found": true,
         });
         print_json(Some(context), payload, Vec::new())?;
@@ -139,8 +115,7 @@ pub(crate) fn run_validate(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let pass_inputs = args.all.then(|| context.pass_inputs()).transpose()?;
-    let (mut request, policy) =
-        build_request(&args.common, (None, None), BTreeMap::new(), pass_inputs)?;
+    let (mut request, policy) = build_request(&args.common, RequestBlocks::default(), pass_inputs)?;
     context.apply_roots(&mut request);
     let report = if args.all {
         sc_composer::validate_multi_pass(&request, &policy, observer)
@@ -160,7 +135,19 @@ pub(crate) fn run_validate(
         if args.all {
             request = policy.bind(&request, &[]).map_err(CommandError::compose)?;
         }
-        return run_checked_validate(&request, &report, observer, lint_diagnostics, context);
+        let checked =
+            sc_composer::checked_validate_report(&request, &report, observer, lint_diagnostics)
+                .map_err(CommandError::compose)?;
+        if context.json {
+            print_json(
+                Some(context),
+                report_payload(&checked, checked.permits_emission())?,
+                checked.diagnostics().to_vec(),
+            )?;
+        } else {
+            crate::checked_print!("{}", checked_validation_text_output(&checked));
+        }
+        return Ok(validation_exit(checked.permits_emission()));
     }
     let mut diagnostics = report
         .warnings
@@ -187,64 +174,41 @@ fn present_static_validation(
         diagnostics: diagnostics.clone(),
     };
     if context.json {
-        let mut payload = serde_json::to_value(render_report)
-            .map_err(|error| CommandError::usage(anyhow!(error)))?;
-        payload["valid"] = serde_json::Value::Bool(report.ok);
-        print_json(Some(context), payload, diagnostics)?;
+        print_json(
+            Some(context),
+            report_payload(&render_report, report.ok)?,
+            diagnostics,
+        )?;
     } else if diagnostics.is_empty() {
         crate::checked_println!("valid (static_only)");
     } else {
-        for diagnostic in &diagnostics {
-            crate::checked_println!("{}", format_diagnostic(diagnostic));
-        }
+        print_diagnostics(&diagnostics)?;
     }
-    Ok(if report.ok && !lint_failed {
+    Ok(validation_exit(report.ok && !lint_failed))
+}
+
+const fn validation_exit(ok: bool) -> i32 {
+    if ok {
         crate::exit_codes::SUCCESS
     } else {
         crate::exit_codes::VALIDATION_OR_RENDER_FAIL
-    })
+    }
 }
 
-fn run_checked_validate(
-    request: &sc_composer::ComposeRequest,
-    validation: &sc_composer::ValidationReport,
-    observer: &mut dyn CompositionObserver,
-    diagnostics: Vec<sc_composer::Diagnostic>,
-    context: &crate::config_context::CommandContext,
-) -> Result<i32, CommandError> {
-    let report = sc_composer::checked_validate_report(request, validation, observer, diagnostics)
-        .map_err(CommandError::compose)?;
-    present_checked_validation_report(
-        &report,
-        report.diagnostics().to_vec(),
-        context.json,
-        context,
-    )?;
-    Ok(checked_validation_exit_code(&report))
-}
-
-/// Present an already-built checked-validation report in the selected CLI format.
-fn present_checked_validation_report(
-    report: &sc_composer::RenderCheckReport,
-    diagnostics: Vec<sc_composer::Diagnostic>,
-    json: bool,
-    context: &crate::config_context::CommandContext,
-) -> Result<(), CommandError> {
-    if json {
-        let payload = checked_validation_json_payload(report)?;
-        print_json(Some(context), payload, diagnostics)?;
-    } else {
-        crate::checked_print!("{}", checked_validation_text_output(report));
+fn print_diagnostics(diagnostics: &[sc_composer::Diagnostic]) -> Result<(), CommandError> {
+    for diagnostic in diagnostics {
+        crate::checked_println!("{}", format_diagnostic(diagnostic));
     }
     Ok(())
 }
 
-fn checked_validation_json_payload(
+fn report_payload(
     report: &sc_composer::RenderCheckReport,
+    valid: bool,
 ) -> Result<serde_json::Value, CommandError> {
     let mut payload =
         serde_json::to_value(report).map_err(|error| CommandError::usage(anyhow!(error)))?;
-    payload["valid"] = serde_json::Value::Bool(report.permits_emission());
+    payload["valid"] = serde_json::Value::Bool(valid);
     Ok(payload)
 }
 
@@ -255,14 +219,6 @@ fn checked_validation_text_output(report: &sc_composer::RenderCheckReport) -> St
         output.push('\n');
     }
     output
-}
-
-const fn checked_validation_exit_code(report: &sc_composer::RenderCheckReport) -> i32 {
-    if report.permits_emission() {
-        crate::exit_codes::SUCCESS
-    } else {
-        crate::exit_codes::VALIDATION_OR_RENDER_FAIL
-    }
 }
 
 fn report_state(report: &sc_composer::RenderCheckReport) -> &'static str {
@@ -277,7 +233,7 @@ fn report_state(report: &sc_composer::RenderCheckReport) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{checked_validation_exit_code, checked_validation_json_payload, report_state};
+    use super::{report_payload, report_state, validation_exit};
     use serde_json::json;
 
     #[cfg(unix)]
@@ -290,7 +246,7 @@ mod tests {
             meta: sc_composer::RenderCheckMeta::for_template(path),
             diagnostics: Vec::new(),
         };
-        super::checked_validation_json_payload(&report).unwrap_err();
+        super::report_payload(&report, report.permits_emission()).unwrap_err();
         assert_eq!(
             super::checked_validation_text_output(&report),
             "state: static_only\n"
@@ -338,7 +294,7 @@ mod tests {
 
         for (report, expected_state, expected_valid) in cases {
             assert_eq!(report_state(&report), expected_state);
-            let payload = checked_validation_json_payload(&report).unwrap();
+            let payload = report_payload(&report, report.permits_emission()).unwrap();
             let mut expected_payload = json!({
                 "state": expected_state,
                 "template": "payload.json.j2",
@@ -352,7 +308,7 @@ mod tests {
             }
             assert_eq!(payload, expected_payload);
             assert_eq!(
-                checked_validation_exit_code(&report),
+                validation_exit(report.permits_emission()),
                 if expected_valid {
                     crate::exit_codes::SUCCESS
                 } else {

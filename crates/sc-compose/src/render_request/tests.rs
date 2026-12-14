@@ -1,4 +1,4 @@
-use super::blocks::{StdinSource, read_block_pair, read_optional_block_with};
+use super::blocks::{RequestBlocks, StdinSource, read_block_pair, read_optional_block_with};
 use super::mode::{build_mode, build_root};
 use super::request::{build_named_request, build_request};
 use super::vars::{load_cli_and_file_vars, load_pass_inputs, load_prefixed_env_vars_from};
@@ -341,8 +341,11 @@ fn build_request_maps_runtime_mode_and_policy() {
 
     let (request, passes) = build_request(
         &args,
-        (Some("guidance".to_owned()), Some("prompt".to_owned())),
-        BTreeMap::new(),
+        RequestBlocks {
+            guidance: Some("guidance".to_owned()),
+            prompt: Some("prompt".to_owned()),
+            ..RequestBlocks::default()
+        },
         None,
     )
     .unwrap();
@@ -376,7 +379,7 @@ fn build_request_maps_hermes_runtime() {
     let mut args = common_args(&root);
     args.runtime = Some(Ai::Hermes);
 
-    let (request, passes) = build_request(&args, (None, None), BTreeMap::new(), None).unwrap();
+    let (request, passes) = build_request(&args, RequestBlocks::default(), None).unwrap();
 
     assert!(passes.0.is_empty());
     assert_eq!(request.runtime, Some(RuntimeKind::Hermes));
@@ -403,8 +406,7 @@ fn build_multi_pass_request_normalizes_pass_zero_and_builds_union() {
 
     let (request, passes) = build_request(
         &common_args(&root),
-        (None, None),
-        BTreeMap::new(),
+        RequestBlocks::default(),
         Some(&pass_inputs),
     )
     .unwrap();
@@ -455,7 +457,10 @@ fn build_named_request_uses_pack_root_template_and_defaults() {
             unknown_var_mode: UnknownVarMode::Error,
             ..input_args()
         },
-        (Some("guidance".to_owned()), None),
+        RequestBlocks {
+            guidance: Some("guidance".to_owned()),
+            ..RequestBlocks::default()
+        },
     )
     .unwrap();
 

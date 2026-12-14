@@ -13,6 +13,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Examples and template pack listings preserve `ERR_RENDER_WRITE` and exit status 2 when stdout cannot be written.
+
 - Lint findings template paths no longer show the Windows verbatim prefix.
 
 - Pass-2+ render diagnostics now carry the template path.

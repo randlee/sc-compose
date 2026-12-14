@@ -1,4 +1,4 @@
-use anyhow::Result;
+use crate::CommandError;
 use sc_compose_packs::Example;
 use sc_composer::to_forward_slash;
 
@@ -6,7 +6,7 @@ pub(super) fn print(
     packs: &[Example],
     json: bool,
     context: &crate::config_context::CommandContext,
-) -> Result<()> {
+) -> Result<(), CommandError> {
     if json {
         crate::print_json(
             Some(context),

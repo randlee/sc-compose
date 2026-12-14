@@ -49,13 +49,3 @@ pub(crate) fn find(topic: &str) -> Option<&'static str> {
         .find(|(name, _)| *name == topic)
         .map(|(_, manual)| *manual)
 }
-
-pub(crate) fn index() -> String {
-    let mut output = String::from("Available manual topics:\n");
-    for (topic, _) in TOPICS {
-        output.push_str("  ");
-        output.push_str(topic);
-        output.push('\n');
-    }
-    output
-}

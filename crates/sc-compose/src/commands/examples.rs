@@ -26,7 +26,7 @@ pub(crate) fn run_examples_list(
 ) -> Result<i32, CommandError> {
     let store = examples_store(context)?;
     let packs = load_examples(&store).map_err(pack_error)?;
-    catalog::print(&packs, context.json, context).map_err(CommandError::usage)?;
+    catalog::print(&packs, context.json, context)?;
     Ok(crate::exit_codes::SUCCESS)
 }
 

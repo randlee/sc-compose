@@ -211,13 +211,7 @@ fn composer_diagnostic(diagnostic: &sc_composer::Diagnostic) -> Diagnostic {
     if !diagnostic.include_chain.is_empty() {
         details.insert(
             "include_chain".to_owned(),
-            json!(
-                diagnostic
-                    .include_chain
-                    .iter()
-                    .map(|path| to_forward_slash(path))
-                    .collect::<Vec<_>>()
-            ),
+            json!(crate::forward_slashes(&diagnostic.include_chain)),
         );
     }
     event_diagnostic(diagnostic.code.as_str(), &diagnostic.message, &details)
@@ -251,13 +245,7 @@ impl CompositionObserver for CliObserver {
         let mut fields = Map::new();
         fields.insert(
             "attempted_paths".to_owned(),
-            json!(
-                event
-                    .attempted_paths
-                    .iter()
-                    .map(|path| to_forward_slash(path))
-                    .collect::<Vec<_>>()
-            ),
+            json!(crate::forward_slashes(&event.attempted_paths)),
         );
         if let Some(path) = &event.resolved_path {
             fields.insert("resolved_path".to_owned(), json!(to_forward_slash(path)));
@@ -289,23 +277,11 @@ impl CompositionObserver for CliObserver {
         let mut fields = Map::new();
         fields.insert(
             "resolved_files".to_owned(),
-            json!(
-                event
-                    .resolved_files
-                    .iter()
-                    .map(|path| to_forward_slash(path))
-                    .collect::<Vec<_>>()
-            ),
+            json!(crate::forward_slashes(&event.resolved_files)),
         );
         fields.insert(
             "include_chain".to_owned(),
-            json!(
-                event
-                    .include_chain
-                    .iter()
-                    .map(|path| to_forward_slash(path))
-                    .collect::<Vec<_>>()
-            ),
+            json!(crate::forward_slashes(&event.include_chain)),
         );
         if let Some(code) = event.code {
             fields.insert("diagnostic_code".to_owned(), json!(code.as_str()));

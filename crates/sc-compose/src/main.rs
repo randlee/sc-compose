@@ -98,9 +98,7 @@ fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
         DiagnosticCode::ErrConfigParse,
     );
     if wants_json {
-        if let Err(write_error) = report_error(&command_error, true, None) {
-            return write_error.exit_code;
-        }
+        return report_error(&command_error, true, None);
     } else if let Err(write_error) = print_rendered(&rendered, error.use_stderr()) {
         eprintln!("{write_error}");
         return write_error.exit_code;
@@ -124,9 +122,7 @@ where
         Ok(context) => context,
         Err(error) => {
             let error = CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse);
-            return report_error(&error, wants_json, None)
-                .err()
-                .map_or(error.exit_code, |write_error| write_error.exit_code);
+            return report_error(&error, wants_json, None);
         }
     };
     if !wants_json {
@@ -137,9 +133,7 @@ where
     let logger = match build_logger(context.settings.log_root.value.clone(), wants_json) {
         Ok(logger) => logger,
         Err(error) => {
-            return report_error(&error, wants_json, Some(&context))
-                .err()
-                .map_or(error.exit_code, |write_error| write_error.exit_code);
+            return report_error(&error, wants_json, Some(&context));
         }
     };
     let (code, _observer) = run_cli_with_observer_and_context(
@@ -169,9 +163,7 @@ fn run_cli_with_observer_and_context(
 ) -> (i32, observer_impl::CliObserver) {
     let code = match commands::dispatch::run(cli, &mut observer, context) {
         Ok(code) => code,
-        Err(error) => report_error(&error, wants_json, Some(context))
-            .err()
-            .map_or(error.exit_code, |write_error| write_error.exit_code),
+        Err(error) => report_error(&error, wants_json, Some(context)),
     };
     observer.shutdown();
     (code, observer)
@@ -182,6 +174,13 @@ pub(crate) fn print_diagnostic_messages(diagnostics: &[Diagnostic]) -> Result<()
         checked_println!("{}", diagnostic.message);
     }
     Ok(())
+}
+
+pub(crate) fn forward_slashes(paths: &[std::path::PathBuf]) -> Vec<String> {
+    paths
+        .iter()
+        .map(|path| sc_composer::to_forward_slash(path))
+        .collect()
 }
 
 pub(crate) fn print_json(
@@ -237,7 +236,7 @@ fn report_error(
     error: &CommandError,
     wants_json: bool,
     context: Option<&config_context::CommandContext>,
-) -> Result<(), CommandError> {
+) -> i32 {
     let mut diagnostics = error.diagnostics.clone();
     let is_escape = |diagnostic: &Diagnostic| {
         matches!(
@@ -261,7 +260,7 @@ fn report_error(
     if wants_json {
         if let Err(print_error) = print_json_error(context, error, diagnostics) {
             eprintln!("{error}\n{print_error:#}");
-            return Err(print_error);
+            return print_error.exit_code;
         }
     } else {
         eprintln!("{error}");
@@ -269,7 +268,7 @@ fn report_error(
             eprintln!("Allowed roots:\n{roots}");
         }
     }
-    Ok(())
+    error.exit_code
 }
 
 #[cfg(test)]

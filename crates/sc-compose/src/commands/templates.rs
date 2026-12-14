@@ -25,7 +25,7 @@ pub(crate) fn run_templates_list(
 ) -> Result<i32, CommandError> {
     let store = templates_store(context)?;
     let packs = store.list().map_err(pack_error)?;
-    print_pack_list(&packs, context.json, context).map_err(CommandError::render_write)?;
+    print_pack_list(&packs, context.json, context)?;
     Ok(crate::exit_codes::SUCCESS)
 }
 

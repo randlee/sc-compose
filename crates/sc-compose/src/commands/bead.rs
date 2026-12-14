@@ -1,6 +1,5 @@
 //! Thin command-line presentation for the versioned Beads request protocol.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use sc_composer_beads::error::escape_human_text;
@@ -10,7 +9,6 @@ use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadComposeRequest, BeadEdgeAction,
     BeadErrorClass, BeadExecutionOptions, BeadOperation, BeadOutcome, BeadRenderBy,
     BeadStageOutcome, ExecuteInput, RefusedBeadComposeReceipt, RequestParseOutcome, execute,
-    parse_request_for_operation,
 };
 
 use crate::CommandError;
@@ -48,7 +46,8 @@ pub(crate) fn run_bead(
         },
         strict: args.strict,
     };
-    let Some(request_path) = args.request.as_deref() else {
+    let prepared = context.prepared_bead.borrow_mut().take();
+    let Some(prepared) = prepared else {
         return run_direct_command(
             args,
             operation,
@@ -58,8 +57,8 @@ pub(crate) fn run_bead(
             context,
         );
     };
-    let request = match request_from_args(request_path, operation, json, context) {
-        Ok(prepared) => prepared,
+    let request = match finish_parsed_request(prepared, operation, json, context) {
+        Ok(request) => request,
         Err(response) => return response,
     };
     let host_roots = context
@@ -200,33 +199,6 @@ pub(crate) fn revision_arguments(
             args.allow_uncommitted,
         ),
     }
-}
-
-fn request_from_args(
-    request_path: &Path,
-    operation: BeadOperation,
-    json: bool,
-    context: &crate::config_context::CommandContext,
-) -> Result<BeadComposeRequest, Result<i32, CommandError>> {
-    if let Some(prepared) = context.prepared_bead.borrow_mut().take() {
-        return finish_parsed_request(prepared, operation, json, context);
-    }
-    let input = match fs::read_to_string(request_path) {
-        Ok(input) => input,
-        Err(error) => {
-            let error = BeadComposeError::RequestReadFailed {
-                path: request_path.to_path_buf(),
-                source: error,
-            };
-            return Err(print_bead_error(&error, operation, json, context));
-        }
-    };
-    finish_parsed_request(
-        parse_request_for_operation(&input, operation),
-        operation,
-        json,
-        context,
-    )
 }
 
 fn finish_parsed_request(

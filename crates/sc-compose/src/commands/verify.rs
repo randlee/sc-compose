@@ -3,7 +3,7 @@ use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 
 use crate::cli::{CommonArgs, VerifyArgs};
 use crate::observer_impl::CliObserver;
-use crate::render_request::build_request;
+use crate::render_request::{RequestBlocks, build_request};
 use crate::{CommandError, print_json};
 use sc_composer::to_forward_slash;
 
@@ -14,12 +14,7 @@ pub(crate) fn run_verify(
 ) -> Result<i32, CommandError> {
     let common = effective_common_args(args)?;
     let passes = args.all.then(|| context.pass_inputs()).transpose()?;
-    let (mut request, policy) = build_request(
-        &common,
-        (None, None),
-        std::collections::BTreeMap::default(),
-        passes,
-    )?;
+    let (mut request, policy) = build_request(&common, RequestBlocks::default(), passes)?;
     if args.all {
         request = policy.bind(&request, &[]).map_err(CommandError::compose)?;
     }

@@ -1,4 +1,4 @@
-use sc_composer::{ComposeRequest, CompositionObserver, Diagnostic};
+use sc_composer::{ComposeRequest, CompositionObserver};
 
 use super::compose_output::emit_render_output;
 use crate::cli::RenderBehaviorArgs;
@@ -11,19 +11,9 @@ pub(crate) fn execute_render(
     observer: &mut dyn CompositionObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    execute_render_with_extra_warnings(request, args, observer, Vec::new(), context)
-}
-
-pub(super) fn execute_render_with_extra_warnings(
-    request: &ComposeRequest,
-    args: &RenderBehaviorArgs,
-    observer: &mut dyn CompositionObserver,
-    extra_warnings: Vec<Diagnostic>,
-    context: &crate::config_context::CommandContext,
-) -> Result<i32, CommandError> {
     let result =
         sc_composer::compose_with_observer(request, observer).map_err(CommandError::compose)?;
-    finish_render(request, args, &result, extra_warnings, context)
+    finish_render(request, args, &result, context)
 }
 
 pub(super) fn execute_multi_pass_render(
@@ -35,7 +25,7 @@ pub(super) fn execute_multi_pass_render(
 ) -> Result<i32, CommandError> {
     let result = sc_composer::compose_multi_pass(request, policy, observer)
         .map_err(CommandError::compose)?;
-    finish_render(request, args, &result, Vec::new(), context)
+    finish_render(request, args, &result, context)
 }
 
 pub(super) fn execute_custom_delimiter_render(
@@ -48,18 +38,17 @@ pub(super) fn execute_custom_delimiter_render(
 ) -> Result<i32, CommandError> {
     let result = sc_composer::compose_with_delimiters(request, open, close, observer)
         .map_err(CommandError::compose)?;
-    finish_render(request, args, &result, Vec::new(), context)
+    finish_render(request, args, &result, context)
 }
 
 fn finish_render(
     request: &ComposeRequest,
     args: &RenderBehaviorArgs,
     result: &sc_composer::ComposeResult,
-    mut warnings: Vec<Diagnostic>,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let (checked_output, render_check) = checked_render_output(request, result, args)?;
-    warnings.extend(result.warnings.iter().cloned());
+    let warnings = result.warnings.clone();
     emit_render_output(
         request,
         args,

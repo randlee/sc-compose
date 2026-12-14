@@ -19,7 +19,7 @@ pub(super) fn build_mode(args: &CommonArgs) -> Result<ComposeMode, CommandError>
     }
 }
 
-pub(super) fn build_root(root: &std::path::Path) -> Result<ConfiningRoot, CommandError> {
+pub(crate) fn build_root(root: &std::path::Path) -> Result<ConfiningRoot, CommandError> {
     ConfiningRoot::new(root)
         .with_context(|| format!("failed to canonicalize root {}", root.display()))
         .map_err(|error| CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse))
