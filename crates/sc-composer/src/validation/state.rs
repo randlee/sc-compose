@@ -19,21 +19,6 @@ pub(crate) fn collect_validation_state(
     request: &ComposeRequest,
     expanded: &ExpandedTemplate,
 ) -> ValidationState {
-    collect_state(request, expanded, false)
-}
-
-pub(crate) fn collect_custom_render_state(
-    request: &ComposeRequest,
-    expanded: &ExpandedTemplate,
-) -> ValidationState {
-    collect_state(request, expanded, true)
-}
-
-fn collect_state(
-    request: &ComposeRequest,
-    expanded: &ExpandedTemplate,
-    custom: bool,
-) -> ValidationState {
     let mut state = ValidationState {
         source_texts: expanded.source_texts.clone(),
         ..ValidationState::default()
@@ -45,13 +30,7 @@ fn collect_state(
                 .resolved_files
                 .first()
                 .is_some_and(|root| root == path);
-            if custom && !is_root {
-                continue;
-            }
-            for frontmatter in frontmatters
-                .iter()
-                .take(if custom { 1 } else { usize::MAX })
-            {
+            for frontmatter in frontmatters {
                 merge_frontmatter(path, frontmatter, expanded, &mut state, is_root);
             }
         }
@@ -176,10 +155,6 @@ pub(crate) fn inject_builtin_vars(state: &mut ValidationState, template_path: &P
             |name| name.to_string_lossy().into_owned(),
         ),
     );
-}
-
-pub(crate) fn inject_custom_builtin_vars(state: &mut ValidationState, template_path: &Path) {
-    inject_builtins(state, crate::to_forward_slash(template_path));
 }
 
 fn inject_builtins(state: &mut ValidationState, template_name: String) {

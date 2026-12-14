@@ -7,7 +7,7 @@ use sc_composer::{
 use serde_json::json;
 
 #[test]
-fn custom_delimiters_preserve_root_defaults_builtin_paths_and_explicit_precedence() {
+fn custom_delimiters_share_defaults_builtin_filename_and_explicit_precedence() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     let template = root.join("custom.md.j2");
@@ -41,10 +41,9 @@ fn custom_delimiters_preserve_root_defaults_builtin_paths_and_explicit_precedenc
         json!("provided-host"),
     );
     let result = compose_with_delimiters(&request, "[[", "]]", &mut NoopObserver).unwrap();
-    let resolved = sc_composer::to_forward_slash(&result.resolve_result.resolved_path);
     assert_eq!(
         result.rendered_text,
-        format!("input|{resolved}|provided-host|{{{{ untouched }}}}\nmissing")
+        "input|custom.md.j2|provided-host|{{ untouched }}\nincluded"
     );
     let checked = check_composed_output(&request, &result, false).unwrap();
     assert_eq!(checked.body(), result.rendered_text);
@@ -59,7 +58,7 @@ fn custom_delimiters_preserve_root_defaults_builtin_paths_and_explicit_precedenc
     let defaults = compose_with_delimiters(&request, "[[", "]]", &mut NoopObserver).unwrap();
     assert_eq!(
         defaults.rendered_text,
-        "root|caller-name|provided-host|{{ untouched }}\nmissing"
+        "root|caller-name|provided-host|{{ untouched }}\nincluded"
     );
 }
 

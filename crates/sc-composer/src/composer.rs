@@ -37,7 +37,7 @@ pub fn compose_with_observer(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
 ) -> Result<ComposeResult, ComposeError> {
-    compose_request(request, observer, None)
+    compose_request(request, observer, None, None)
 }
 
 /// Compose with an explicit all-pass input contract and observer callbacks.
@@ -51,13 +51,14 @@ pub fn compose_multi_pass(
     policy: &crate::MultiPassPolicy,
     observer: &mut dyn CompositionObserver,
 ) -> Result<ComposeResult, ComposeError> {
-    compose_request(request, observer, Some(policy))
+    compose_request(request, observer, Some(policy), None)
 }
 
-fn compose_request(
+pub(crate) fn compose_request(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
     policy: Option<&crate::MultiPassPolicy>,
+    variable_delimiters: Option<(&str, &str)>,
 ) -> Result<ComposeResult, ComposeError> {
     let (resolve_result, expanded) = crate::preflight::resolve_and_expand(request, observer, None)?;
     let prepared = crate::multi_pass::prepare(
@@ -66,7 +67,14 @@ fn compose_request(
         &expanded.template,
         &resolve_result.resolved_path,
     );
-    compose_expanded(&prepared, observer, resolve_result, expanded, policy)
+    compose_expanded(
+        &prepared,
+        observer,
+        resolve_result,
+        expanded,
+        policy,
+        variable_delimiters,
+    )
 }
 
 /// Compose using a template expansion that was already resolved and read.
@@ -89,7 +97,7 @@ pub fn compose_with_observer_and_expanded(
     let (resolve_result, expanded) =
         crate::preflight::resolve_and_expand(request, observer, Some((resolve_result, expanded)))?;
 
-    compose_expanded(request, observer, resolve_result, expanded, None)
+    compose_expanded(request, observer, resolve_result, expanded, None, None)
 }
 
 fn compose_expanded(
@@ -98,6 +106,7 @@ fn compose_expanded(
     resolve_result: crate::ResolveResult,
     source: crate::include::ExpandedSource,
     policy: Option<&crate::MultiPassPolicy>,
+    variable_delimiters: Option<(&str, &str)>,
 ) -> Result<ComposeResult, ComposeError> {
     let crate::include::ExpandedSource {
         template: expanded,
@@ -111,7 +120,12 @@ fn compose_expanded(
         true,
     )?;
     let (mut validation_report, mut validation_state) =
-        crate::validation::validate_expanded(request, &expanded, resolve_result);
+        crate::validation::validate_expanded_with_delimiters(
+            request,
+            &expanded,
+            resolve_result,
+            variable_delimiters,
+        );
     if let Some(warning) = fallback {
         validation_report.warnings.insert(0, warning);
     }
@@ -130,7 +144,7 @@ fn compose_expanded(
         &origins,
         &mut validation_state,
         &validation_report.resolve_result.resolved_path,
-        preserve_crlf,
+        (preserve_crlf, variable_delimiters),
     )?;
     report_rendered_bytes(observer, rendered_text.len());
     let rendered_text = assemble_composed_output(&rendered_text, request, preserve_crlf);
@@ -176,8 +190,9 @@ fn render_expanded(
     origins: &crate::include::SourceOrigins,
     validation_state: &mut crate::validation::ValidationState,
     resolved_path: &Path,
-    preserve_crlf: bool,
+    options: (bool, Option<(&str, &str)>),
 ) -> Result<(String, Option<u8>), ComposeError> {
+    let (preserve_crlf, variable_delimiters) = options;
     let parsed = parsed_root_template(expanded, resolved_path);
     let template_name = resolved_template_name(resolved_path);
     let locate = |error: crate::RenderError| {
@@ -187,7 +202,7 @@ fn render_expanded(
             error.located_in(expanded, resolved_path, &request.root, &request.policy)
         }
     };
-    let rendered = if parsed.passes().len() > 1 {
+    let rendered = if variable_delimiters.is_none() && parsed.passes().len() > 1 {
         let contexts = build_pass_contexts(
             parsed.passes(),
             &request.policy.passes,
@@ -211,10 +226,20 @@ fn render_expanded(
         )?;
         (passes.body, passes.failing_pass)
     } else {
-        let renderer = Renderer::with_json_escape_mode(crate::resolve_json_escape_mode(
+        let json_escape_mode = crate::resolve_json_escape_mode(
             request.policy.json_escape_mode,
             parsed.frontmatter().and_then(Frontmatter::json_escape_mode),
-        ))
+        );
+        let renderer = if let Some((open, close)) = variable_delimiters {
+            Renderer::with_delimiters_and_json_escape_mode(open, close, json_escape_mode).map_err(
+                |error| {
+                    ConfigError::new(DiagnosticCode::ErrConfigParse, error.to_string())
+                        .with_source(error)
+                },
+            )?
+        } else {
+            Renderer::with_json_escape_mode(json_escape_mode)
+        }
         .preserve_trailing_newline(preserve_crlf);
         (
             renderer

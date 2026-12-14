@@ -239,6 +239,58 @@
           "regression_test": "crates/sc-composer/tests/extract_structural_parity.rs::nested_yaml_duplicate_keys_use_one_code"
         }
       ]
+    },
+    {
+      "id": "Z3.3-CUSTOM-DELIMITER-CONTEXT",
+      "decision": "Custom expression delimiters use the standard composer pipeline: TEMPLATE_NAME is the resolved filename and included-template defaults participate in the render context. Variable sources match standard rendering, including injected builtins.",
+      "issue": "comp-phase-z.15 option A; comp-bq2q3; comp-1j2mn.61/.62/.63; FR-24.2",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand option A relayed by team-lead in ATM 01M9TK78Q4FDHXZATPC1CTWHPK; variable_sources confirmed in arch-comp relay 01M9TKH8YW6WKMWAKBQTHBEXAB",
+        "date": "2026-12-14"
+      },
+      "normalization": "<ROOT> denotes the canonical fixture root written with forward slashes; no other output normalization.",
+      "cases": [
+        {
+          "case": "root.md.j2 contains [[ TEMPLATE_NAME ]]",
+          "before": {
+            "rendered_body": "<ROOT>/root.md.j2"
+          },
+          "after": {
+            "rendered_body": "root.md.j2"
+          },
+          "regression_test": "crates/sc-composer/tests/custom_delimiter_unification.rs::custom_template_name_is_the_filename"
+        },
+        {
+          "case": "root.md.j2 includes child.md.j2 with default child=included and body [[ child | default('missing') ]]",
+          "before": {
+            "rendered_body": "missing"
+          },
+          "after": {
+            "rendered_body": "included"
+          },
+          "regression_test": "crates/sc-composer/tests/custom_delimiter_unification.rs::custom_included_default_matches_its_reported_source"
+        },
+        {
+          "case": "Standard and custom versions of the same root/child template report variable sources",
+          "before": {
+            "variable_sources": {
+              "child": "included_default"
+            }
+          },
+          "after": {
+            "variable_sources": {
+              "HOSTNAME": "builtin",
+              "RENDER_DATE": "builtin",
+              "RENDER_TIMESTAMP": "builtin",
+              "TEMPLATE_NAME": "builtin",
+              "USERNAME": "builtin",
+              "child": "included_default"
+            }
+          },
+          "regression_test": "crates/sc-composer/tests/custom_delimiter_unification.rs::standard_and_custom_delimiters_report_identical_variable_sources"
+        }
+      ]
     }
   ]
 }

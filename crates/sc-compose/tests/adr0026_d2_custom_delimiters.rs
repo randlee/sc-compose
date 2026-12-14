@@ -140,3 +140,33 @@ fn custom_delimiter_output_write_failure_remains_a_write_error() {
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stdout).contains("ERR_RENDER_WRITE"));
 }
+
+#[test]
+fn custom_delimiters_use_filename_and_included_defaults() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    write_file(
+        &root.join("root.md.j2"),
+        "<< TEMPLATE_NAME >>\n@<child.md.j2>",
+    );
+    write_file(
+        &root.join("child.md.j2"),
+        "---\ndefaults:\n  child: included\n---\n<< child | default('missing') >>",
+    );
+    let output = sc_compose()
+        .args(["render", "--mode", "file", "--root"])
+        .arg(root)
+        .args([
+            "--file",
+            "root.md.j2",
+            "--variable-delimiters",
+            "<<",
+            ">>",
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(envelope["payload"]["body"], "root.md.j2\nincluded");
+}
