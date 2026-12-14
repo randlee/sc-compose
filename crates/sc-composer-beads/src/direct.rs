@@ -564,6 +564,9 @@ fn native_formula_source_with_runner(
             source: Box::new(source),
         }
     })?;
+    if values.is_null() {
+        return Ok(None);
+    }
     let entries = values
         .as_array()
         .ok_or_else(|| BeadComposeError::DirectSourceFailed {
@@ -641,6 +644,58 @@ mod tests {
                 .to_string()
                 .contains("discovery-sentinel")
         );
+    }
+
+    #[test]
+    fn real_formula_list_shapes_and_malformed_output() {
+        use crate::{CommandSpec, ProcessOutput, ProcessRunner};
+        use std::{io, time::Duration};
+        struct Output(&'static str);
+        impl ProcessRunner for Output {
+            fn run(&self, spec: &CommandSpec) -> io::Result<ProcessOutput> {
+                assert_eq!(spec.args, ["formula", "list", "--json"]);
+                Ok(ProcessOutput {
+                    exit_status: Some(0),
+                    stdout: self.0.into(),
+                    stderr: String::new(),
+                    elapsed: Duration::ZERO,
+                })
+            }
+        }
+        let root = tempfile::tempdir().unwrap();
+        for response in ["null\n", "[]"] {
+            assert_eq!(
+                super::native_formula_source_with_runner(
+                    root.path(),
+                    "demo",
+                    Path::new("bd"),
+                    &Output(response)
+                )
+                .unwrap(),
+                None
+            );
+        }
+        let populated = r#"[{"name":"demo","type":"workflow","description":"","source":"/tmp/demo.formula.toml","steps":1,"vars":0}]"#;
+        assert_eq!(
+            super::native_formula_source_with_runner(
+                root.path(),
+                "demo",
+                Path::new("bd"),
+                &Output(populated)
+            )
+            .unwrap(),
+            Some(PathBuf::from("/tmp/demo.formula.toml"))
+        );
+        for response in ["not-json", "42", "{}"] {
+            let error = super::native_formula_source_with_runner(
+                root.path(),
+                "demo",
+                Path::new("bd"),
+                &Output(response),
+            )
+            .unwrap_err();
+            assert_eq!(error.code(), "BEADS_DIRECT_SOURCE_FAILED");
+        }
     }
 
     #[test]
