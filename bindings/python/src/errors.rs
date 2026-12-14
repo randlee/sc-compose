@@ -134,7 +134,9 @@ pub(crate) fn compose_error_to_pyerr(error: ComposeError) -> PyErr {
     reason = "These helpers accept owned error values from map_err and enum matching."
 )]
 pub(crate) fn resolve_error_to_pyerr(error: ResolveError) -> PyErr {
-    exception_with_attrs::<ScResolveError>(error.message(), Some(error.code().as_str()))
+    let py_error =
+        exception_with_attrs::<ScResolveError>(error.message(), Some(error.code().as_str()));
+    attach_error_source(py_error, std::error::Error::source(&error))
 }
 
 #[allow(
@@ -142,7 +144,9 @@ pub(crate) fn resolve_error_to_pyerr(error: ResolveError) -> PyErr {
     reason = "These helpers accept owned error values from map_err and enum matching."
 )]
 pub(crate) fn include_error_to_pyerr(error: IncludeError) -> PyErr {
-    exception_with_attrs::<ScIncludeError>(error.message(), Some(error.code().as_str()))
+    let py_error =
+        exception_with_attrs::<ScIncludeError>(error.message(), Some(error.code().as_str()));
+    attach_error_source(py_error, std::error::Error::source(&error))
 }
 
 #[allow(
@@ -150,7 +154,20 @@ pub(crate) fn include_error_to_pyerr(error: IncludeError) -> PyErr {
     reason = "These helpers accept owned error values from map_err and enum matching."
 )]
 pub(crate) fn validation_error_to_pyerr(error: ValidationError) -> PyErr {
-    exception_with_attrs::<ScValidationError>(error.message(), Some(error.code().as_str()))
+    let recovery_hints = error
+        .recovery_hints()
+        .iter()
+        .map(recovery_hint_description)
+        .collect();
+    let py_error = exception_with_details::<ScValidationError>(
+        error.message(),
+        Some(error.code().as_str()),
+        ExceptionDetails {
+            recovery_hints,
+            ..ExceptionDetails::default()
+        },
+    );
+    attach_error_source(py_error, std::error::Error::source(&error))
 }
 
 /// Raise a checked-render rejection with the CLI's diagnostic code
@@ -193,7 +210,11 @@ pub(crate) fn write_error_to_pyerr(error: &WriteError) -> PyErr {
     reason = "These helpers accept owned error values from map_err and enum matching."
 )]
 pub(crate) fn render_error_to_pyerr(error: RenderError) -> PyErr {
-    exception_with_attrs::<ScRenderError>(error.message(), error.code().map(DiagnosticCode::as_str))
+    let py_error = exception_with_attrs::<ScRenderError>(
+        error.message(),
+        error.code().map(DiagnosticCode::as_str),
+    );
+    attach_error_source(py_error, std::error::Error::source(&error))
 }
 
 #[allow(
@@ -201,7 +222,20 @@ pub(crate) fn render_error_to_pyerr(error: RenderError) -> PyErr {
     reason = "These helpers accept owned error values from map_err and enum matching."
 )]
 pub(crate) fn config_error_to_pyerr(error: ConfigError) -> PyErr {
-    exception_with_attrs::<ScConfigError>(error.message(), Some(error.code().as_str()))
+    let recovery_hints = error
+        .recovery_hints()
+        .iter()
+        .map(recovery_hint_description)
+        .collect();
+    let py_error = exception_with_details::<ScConfigError>(
+        error.message(),
+        Some(error.code().as_str()),
+        ExceptionDetails {
+            recovery_hints,
+            ..ExceptionDetails::default()
+        },
+    );
+    attach_error_source(py_error, std::error::Error::source(&error))
 }
 
 #[allow(
@@ -344,15 +378,44 @@ fn recovery_hint_description(hint: &sc_composer::RecoveryHint) -> String {
 }
 
 pub(crate) fn reports_error_to_pyerr(error: sc_compose_reports::ReportsError) -> PyErr {
+    let code = error.code().map(DiagnosticCode::as_str);
     match error {
-        sc_compose_reports::ReportsError::Usage { code, detail } => {
-            exception_with_attrs::<ScConfigError>(&detail.to_string(), Some(code.as_str()))
+        sc_compose_reports::ReportsError::Usage { detail, .. } => {
+            let py_error = exception_with_attrs::<ScConfigError>(&detail.to_string(), code);
+            attach_error_source(py_error, std::error::Error::source(&detail))
         }
         sc_compose_reports::ReportsError::RenderWrite { detail } => {
-            exception_with_attrs::<ScRenderError>(&detail.to_string(), Some("ERR_RENDER_WRITE"))
+            let py_error = exception_with_attrs::<ScRenderError>(&detail.to_string(), code);
+            attach_error_source(py_error, std::error::Error::source(&detail))
         }
         sc_compose_reports::ReportsError::Compose(error) => compose_error_to_pyerr(*error),
     }
+}
+
+fn attach_error_source(
+    py_error: PyErr,
+    source: Option<&(dyn std::error::Error + 'static)>,
+) -> PyErr {
+    let Some(source) = source else {
+        return py_error;
+    };
+
+    let mut messages = Vec::new();
+    let mut current = Some(source);
+    while let Some(error) = current {
+        messages.push(error.to_string());
+        current = error.source();
+    }
+    Python::attach(|py| {
+        let mut cause = None;
+        for message in messages.into_iter().rev() {
+            let next = PyException::new_err(message);
+            next.set_cause(py, cause);
+            cause = Some(next);
+        }
+        py_error.set_cause(py, cause);
+    });
+    py_error
 }
 
 #[cfg(test)]

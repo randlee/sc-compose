@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use pyo3::prelude::*;
-use sc_compose_packs::{PackError, TemplateStore};
+use sc_compose_packs::{Example, GetTemplateError, PackError, TemplateStore, load_examples};
 use sc_composer::{RecoveryHintKind, to_forward_slash};
 
 use crate::convert::{coerce_path_like, json_to_py};
@@ -15,6 +15,30 @@ struct PyTemplateMeta {
     path: String,
     description: Option<String>,
     version: Option<String>,
+}
+
+#[pyclass(name = "Example", frozen, get_all)]
+struct PyExample {
+    name: String,
+    path: String,
+    description: Option<String>,
+    version: Option<String>,
+    required_variables: Option<Vec<String>>,
+    sample_vars: Option<String>,
+}
+
+impl From<Example> for PyExample {
+    fn from(value: Example) -> Self {
+        let meta = value.meta;
+        Self {
+            name: meta.name,
+            path: to_forward_slash(&meta.path),
+            description: meta.description,
+            version: meta.version,
+            required_variables: value.required_variables,
+            sample_vars: value.sample_vars.as_deref().map(to_forward_slash),
+        }
+    }
 }
 
 impl From<sc_compose_packs::TemplateMeta> for PyTemplateMeta {
@@ -118,13 +142,9 @@ fn classified_pack_error(error: &PackError) -> PyErr {
 
 #[pyfunction]
 #[pyo3(signature = (*, data_dir=None))]
-fn list_examples(
-    py: Python<'_>,
-    data_dir: Option<&Bound<'_, PyAny>>,
-) -> PyResult<Vec<PyTemplateMeta>> {
-    store(py, data_dir, true)?
-        .list()
-        .map(|items| items.into_iter().map(PyTemplateMeta::from).collect())
+fn list_examples(py: Python<'_>, data_dir: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<PyExample>> {
+    load_examples(&store(py, data_dir, true)?)
+        .map(|items| items.into_iter().map(PyExample::from).collect())
         .map_err(|error| classified_pack_error(&error))
 }
 
@@ -154,6 +174,23 @@ fn list_templates(
 }
 
 #[pyfunction]
+#[pyo3(signature = (name, *, templates_dir=None))]
+fn get_template(
+    py: Python<'_>,
+    name: &str,
+    templates_dir: Option<&Bound<'_, PyAny>>,
+) -> PyResult<Option<PyTemplatePack>> {
+    store(py, templates_dir, false)?
+        .get_template(name)
+        .map(|pack| pack.map(|inner| PyTemplatePack { inner }))
+        .map_err(|error| match error {
+            GetTemplateError::Parse(error) | GetTemplateError::NotRenderable(error) => {
+                classified_pack_error(&error)
+            }
+        })
+}
+
+#[pyfunction]
 #[pyo3(signature = (source, *, name=None, templates_dir=None))]
 fn add_template(
     py: Python<'_>,
@@ -175,11 +212,13 @@ fn add_template(
 
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyTemplateMeta>()?;
+    module.add_class::<PyExample>()?;
     module.add_class::<PyTemplatePack>()?;
     module.add_class::<PyTemplateAddResult>()?;
     module.add_function(wrap_pyfunction!(list_examples, module)?)?;
     module.add_function(wrap_pyfunction!(get_example, module)?)?;
     module.add_function(wrap_pyfunction!(list_templates, module)?)?;
+    module.add_function(wrap_pyfunction!(get_template, module)?)?;
     module.add_function(wrap_pyfunction!(add_template, module)?)?;
     Ok(())
 }

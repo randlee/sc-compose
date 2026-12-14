@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import textwrap
 from pathlib import Path
+from types import MappingProxyType
 
 import pytest
 
@@ -47,6 +51,7 @@ def test_import_surface_exposes_c2_api() -> None:
         "Diagnostic",
         "DiagnosticCode",
         "DiagnosticSeverity",
+        "JsonEscapeMode",
         "ExpandedTemplate",
         "ExtractionDiagnostic",
         "ExtractionPathSegment",
@@ -108,6 +113,7 @@ def test_import_surface_exposes_c2_api() -> None:
 
     for name in required:
         assert getattr(sc_compose, name) is not None
+
     for runtime in ["CLAUDE", "HERMES", "CODEX", "GEMINI", "OPENCODE"]:
         assert getattr(sc_compose.RuntimeKind, runtime) == runtime.lower()
     for code in [
@@ -144,6 +150,98 @@ def test_import_surface_exposes_c2_api() -> None:
         "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED",
     ]:
         assert getattr(sc_compose.DiagnosticCode, code) == code
+
+    assert sc_compose.JsonEscapeMode.AUTO == "auto"
+    assert sc_compose.JsonEscapeMode.LEGACY == "legacy"
+    policy = sc_compose.ComposePolicy(json_escape_mode=sc_compose.JsonEscapeMode.LEGACY)
+    assert policy.json_escape_mode == "legacy"
+
+
+def test_python_context_conversion_bounds_depth_and_detects_cycles() -> None:
+    nested: object = None
+    for _ in range(128):
+        nested = [nested]
+
+    with pytest.raises(sc_compose.ScValidationError):
+        sc_compose.render_template("constant", {"nested": nested})
+
+    cycle: list[object] = []
+    cycle.append(cycle)
+    with pytest.raises(sc_compose.ScValidationError):
+        sc_compose.render_template("constant", {"cycle": cycle})
+
+
+def test_python_context_conversion_accepts_mappings_and_tuples_but_rejects_other_iterables() -> None:
+    context = MappingProxyType({"profile": MappingProxyType({"name": "Ada"})})
+    assert sc_compose.render_template("{{ profile.name }}", context) == "Ada"
+    assert sc_compose.render_template("{{ values[1] }}", {"values": (1, 2)}) == "2"
+
+    for invalid in (iter([1, 2]), 2**100, -(2**100)):
+        with pytest.raises(sc_compose.ScValidationError):
+            sc_compose.render_template("constant", {"value": invalid})
+
+
+def test_load_var_file_read_error_preserves_recovery_hint(tmp_path: Path) -> None:
+    missing = tmp_path / "missing.json"
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.load_var_file(missing)
+
+    assert caught.value.code == "ERR_CONFIG_READ"
+    assert caught.value.recovery_hints == [f"inspect path: {missing}"]
+
+
+def test_load_var_file_read_error_preserves_source_chain(tmp_path: Path) -> None:
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.load_var_file(tmp_path / "missing.json")
+
+    assert isinstance(caught.value.__cause__, Exception)
+    assert str(caught.value.__cause__)
+
+
+def test_collect_variables_handles_environment_without_racing_process_state() -> None:
+    if not hasattr(os, "environb"):
+        pytest.skip("non-Unicode process environments are supported on Unix only")
+
+    package_root = Path(sc_compose.__file__).resolve().parent.parent
+    environment = {b"PYTHONPATH": os.fsencode(package_root)}
+    environment[b"SC_COMPOSE_TEST_NONUNICODE"] = b"\xff"
+    script = textwrap.dedent(
+        """
+        import json
+        import sys
+        import sc_compose
+        try:
+            values = sc_compose.collect_variables(env_prefix=sys.argv[1] or None)
+        except BaseException as error:
+            print(json.dumps({"type": type(error).__name__, "code": getattr(error, "code", None)}))
+        else:
+            print(json.dumps({"values": values}))
+        """
+    )
+
+    without_prefix = subprocess.run(
+        [sys.executable, "-c", script, ""], env=environment, capture_output=True, text=True
+    )
+    with_prefix = subprocess.run(
+        [sys.executable, "-c", script, "SC_"], env=environment, capture_output=True, text=True
+    )
+
+    assert without_prefix.returncode == 0, without_prefix.stderr
+    assert without_prefix.stdout.strip() == '{"values": {}}'
+    assert with_prefix.returncode == 0, with_prefix.stderr
+    assert with_prefix.stdout.strip() == (
+        '{"type": "ScConfigError", "code": "ERR_CONFIG_PARSE"}'
+    )
+
+
+def test_readme_python_example_prints_render_template_result(capsys: pytest.CaptureFixture[str]) -> None:
+    readme = Path(__file__).resolve().parents[1] / "README.md"
+    example = readme.read_text(encoding="utf-8").split("## Example", maxsplit=1)[1]
+    code = example.split("```python\n", maxsplit=1)[1].split("```", maxsplit=1)[0]
+
+    exec(compile(code, str(readme), "exec"), {})
+
+    assert capsys.readouterr().out == "Hello world\n"
 
 
 def test_resolve_profile_supports_hermes_layout(tmp_path: Path) -> None:

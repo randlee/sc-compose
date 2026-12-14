@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use pyo3::prelude::*;
@@ -337,10 +338,8 @@ fn collect_variables(
             Ok((key.to_owned(), value.to_owned()))
         })
         .collect::<PyResult<Vec<_>>>()?;
-    let environment = match env {
-        Some(environment) => environment.into_iter().collect::<Vec<_>>(),
-        None => std::env::vars().collect::<Vec<_>>(),
-    };
+    let environment =
+        environment_for_prefix(env_prefix, env, || environment_entries(std::env::vars_os()))?;
     let variables =
         sc_composer::collect_variables(std::iter::empty(), &entries, env_prefix, environment)
             .map_err(config_error_to_pyerr)?;
@@ -351,6 +350,48 @@ fn collect_variables(
         }
         Ok(values.into_any().unbind())
     })
+}
+
+fn environment_entries(
+    entries: impl IntoIterator<Item = (OsString, OsString)>,
+) -> PyResult<Vec<(String, String)>> {
+    entries
+        .into_iter()
+        .map(|(name, value)| {
+            let name = name.into_string().map_err(|invalid| {
+                config_error(
+                    format!(
+                        "environment variable name is not valid Unicode: `{}`",
+                        invalid.to_string_lossy()
+                    ),
+                    Some("ERR_CONFIG_PARSE"),
+                )
+            })?;
+            let value = value.into_string().map_err(|invalid| {
+                config_error(
+                    format!(
+                        "environment variable `{name}` is not valid Unicode: `{}`",
+                        invalid.to_string_lossy()
+                    ),
+                    Some("ERR_CONFIG_PARSE"),
+                )
+            })?;
+            Ok((name, value))
+        })
+        .collect()
+}
+
+fn environment_for_prefix(
+    env_prefix: Option<&str>,
+    supplied: Option<BTreeMap<String, String>>,
+    load_process_environment: impl FnOnce() -> PyResult<Vec<(String, String)>>,
+) -> PyResult<Vec<(String, String)>> {
+    match env_prefix {
+        None => Ok(Vec::new()),
+        Some(_) => supplied.map_or_else(load_process_environment, |values| {
+            Ok(values.into_iter().collect())
+        }),
+    }
 }
 
 /// Load and validate a variable file through the composer library.
@@ -560,6 +601,42 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn collect_variables_does_not_load_environment_without_a_prefix() {
+        let mut loaded = false;
+        let environment = environment_for_prefix(None, None, || {
+            loaded = true;
+            Ok(Vec::new())
+        })
+        .unwrap();
+
+        assert!(environment.is_empty());
+        assert!(!loaded);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn environment_entries_reject_non_unicode_values_with_typed_config_error() {
+        use std::os::unix::ffi::OsStringExt;
+
+        Python::initialize();
+        Python::attach(|py| {
+            let entries = [(OsString::from("SC_VALUE"), OsString::from_vec(vec![0xff]))];
+            let error = environment_entries(entries).unwrap_err();
+            let value = error.value(py);
+
+            assert_eq!(value.get_type().name().unwrap(), "ScConfigError");
+            assert_eq!(
+                value
+                    .getattr("code")
+                    .unwrap()
+                    .extract::<Option<String>>()
+                    .unwrap(),
+                Some("ERR_CONFIG_PARSE".to_owned())
+            );
+        });
+    }
 
     #[test]
     fn discover_tokens_wrapper_returns_python_variable_names() {

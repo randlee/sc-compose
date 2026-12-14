@@ -24,7 +24,7 @@ pip install -i https://test.pypi.org/simple/ sc-compose
 from sc_compose import render_template
 
 result = render_template("Hello {{ name }}", {"name": "world"})
-print(result.output)
+print(result)
 ```
 
 ## Project

@@ -226,6 +226,104 @@ pub enum DiagnosticCode {
 }
 
 impl DiagnosticCode {
+    /// Canonical list of every stable diagnostic code.
+    pub const ALL: &[Self] = &[
+        Self::ErrResolveNotFound,
+        Self::ErrResolveEscape,
+        Self::ErrResolveAmbiguous,
+        Self::ErrIncludeEscape,
+        Self::ErrIncludeNotFound,
+        Self::ErrIncludePermissionDenied,
+        Self::ErrIncludeIsADirectory,
+        Self::ErrIncludeFilesystemLoop,
+        Self::ErrIncludeCycle,
+        Self::ErrIncludeDepth,
+        Self::ErrIncludeDynamicUnresolved,
+        Self::ErrValObjectShape,
+        Self::ErrValNestedArrayUnsupported,
+        Self::ErrValDuplicate,
+        Self::WarnValConflictingDefaultSections,
+        Self::WarnConfigUnknownFrontmatterKey,
+        Self::WarnConfigSinglePassAllFallback,
+        Self::WarnConfigFileUnparsable,
+        Self::WarnConfigFileUnreadable,
+        Self::WarnConfigUnknownKey,
+        Self::WarnConfigRootMissing,
+        Self::WarnConfigRootNotFolder,
+        Self::WarnConfigInvalidValue,
+        Self::WarnLintRedundantFilterChain,
+        Self::WarnJsonLegacyEscapeMode,
+        Self::WarnJsonQuotedPlaceholder,
+        Self::ErrJsonModeContract,
+        Self::ErrJsonModeIncludeConflict,
+        Self::ErrValEmpty,
+        Self::ErrValMissingFrontmatter,
+        Self::ErrValMissingRequired,
+        Self::ErrValMissingNestedField,
+        Self::ErrValShapeMismatch,
+        Self::ErrValArrayShapeMismatch,
+        Self::ErrValUndeclaredToken,
+        Self::ErrValExtraInput,
+        Self::ErrValUnboundVariable,
+        Self::InfoValDefaultUsed,
+        Self::ErrRenderStdinDoubleRead,
+        Self::ErrRenderTemplate,
+        Self::ErrRenderRaised,
+        Self::ErrRenderWrite,
+        Self::ErrRenderAppendNotObject,
+        Self::ErrRenderAppendNoFinalNewline,
+        Self::ErrConfigReadonly,
+        Self::ErrConfigMode,
+        Self::ErrJsonEscapeModeNonJson,
+        Self::ErrJsonLegacyNonString,
+        Self::ErrRenderJsonMalformed,
+        Self::ErrRenderJsonDepthLimit,
+        Self::ErrConfigRead,
+        Self::ErrConfigParse,
+        Self::ErrConfigVarfile,
+        Self::ErrConfigPackNotFound,
+        Self::ErrConfigHelpTopicNotFound,
+        Self::ErrConfigPackNotRenderable,
+        Self::ErrConfigTemplateExists,
+        Self::ErrExtractInvalidRequest,
+        Self::ErrExtractMalformed,
+        Self::ErrExtractUnsupported,
+        Self::ErrExtractAmbiguous,
+        Self::WarnExtractNotObserved,
+        Self::WarnExtractLowConfidence,
+        Self::WarnExtractDirtyPrefixStripped,
+        Self::ErrExtractJsonMalformed,
+        Self::ErrExtractJsonDuplicateKey,
+        Self::ErrExtractJsonPathMissing,
+        Self::ErrExtractJsonShapeMismatch,
+        Self::ErrExtractJsonValueUnsupported,
+        Self::ErrExtractJsonAmbiguous,
+        Self::ErrExtractTemplateUnsupported,
+        Self::ErrExtractXmlElementMismatch,
+        Self::ErrExtractXmlAttributeMismatch,
+        Self::ErrExtractXmlChildStructureMismatch,
+        Self::ErrExtractXmlStaticMismatch,
+        Self::ErrExtractXmlControlFlowUnsupported,
+        Self::ErrExtractXmlDynamicElementName,
+        Self::ErrExtractXmlNamespaceUnsupported,
+        Self::ErrExtractFormatUnsupported,
+        Self::ErrExtractYamlMalformed,
+        Self::ErrExtractYamlDuplicateKey,
+        Self::ErrExtractYamlAliasUnsupported,
+        Self::ErrExtractYamlDocumentStream,
+        Self::ErrExtractYamlPathMissing,
+        Self::ErrExtractYamlShapeMismatch,
+        Self::ErrExtractYamlValueUnsupported,
+        Self::ErrExtractYamlAmbiguous,
+        Self::ErrExtractTomlMalformed,
+        Self::ErrExtractInputLimit,
+        Self::ErrExtractTomlDuplicateKey,
+        Self::ErrExtractTomlPathMissing,
+        Self::ErrExtractTomlShapeMismatch,
+        Self::ErrExtractTomlValueUnsupported,
+        Self::ErrExtractTomlAmbiguous,
+    ];
+
     /// Return the stable string representation of the code.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -538,6 +636,14 @@ mod tests {
         ];
 
         assert_eq!(codes.len(), 94);
+        assert_eq!(
+            DiagnosticCode::ALL,
+            codes
+                .iter()
+                .map(|(code, _)| *code)
+                .collect::<Vec<_>>()
+                .as_slice()
+        );
         for (code, spelling) in codes {
             assert_eq!(code.as_str(), spelling);
             assert_eq!(

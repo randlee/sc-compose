@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
+use pyo3::types::{PyDict, PyList, PyTuple};
 use sc_composer::ConfiningRoot;
 
 use super::{
@@ -170,6 +170,65 @@ fn py_to_json_value_rejects_non_string_object_keys_non_finite_and_unsupported_ty
             .eval(pyo3::ffi::c_str!("complex(1, 2)"), None, None)
             .unwrap();
         let (ty, _, code) = py_error_details(py, &py_to_json_value(&complex).unwrap_err());
+        assert_eq!(ty, "ScValidationError");
+        assert_eq!(code, None);
+    });
+}
+
+#[test]
+fn py_to_json_value_accepts_mappings_and_list_tuple_sequences_only() {
+    Python::initialize();
+    Python::attach(|py| {
+        let dict = PyDict::new(py);
+        dict.set_item("answer", 42).unwrap();
+        let proxy = py
+            .import("types")
+            .unwrap()
+            .getattr("MappingProxyType")
+            .unwrap()
+            .call1((dict,))
+            .unwrap();
+        assert_eq!(
+            py_to_json_value(&proxy).unwrap(),
+            serde_json::json!({"answer": 42})
+        );
+        assert_eq!(
+            py_to_json_value(&PyTuple::new(py, ["x", "y"]).unwrap()).unwrap(),
+            serde_json::json!(["x", "y"])
+        );
+
+        let assert_unsupported = |value: &Bound<'_, PyAny>| {
+            let (ty, _, code) = py_error_details(py, &py_to_json_value(value).unwrap_err());
+            assert_eq!(ty, "ScValidationError");
+            assert_eq!(code, None);
+        };
+        assert_unsupported(
+            &py.eval(pyo3::ffi::c_str!("iter([1, 2])"), None, None)
+                .unwrap(),
+        );
+        assert_unsupported(&py.eval(pyo3::ffi::c_str!("range(2)"), None, None).unwrap());
+        assert_unsupported(&py.eval(pyo3::ffi::c_str!("2**100"), None, None).unwrap());
+        assert_unsupported(&py.eval(pyo3::ffi::c_str!("-(2**100)"), None, None).unwrap());
+    });
+}
+
+#[test]
+fn py_to_json_value_bounds_depth_and_rejects_cycles_with_a_typed_error() {
+    Python::initialize();
+    Python::attach(|py| {
+        let cycle = PyList::empty(py);
+        cycle.append(cycle.as_any()).unwrap();
+        let (ty, _, code) = py_error_details(py, &py_to_json_value(cycle.as_any()).unwrap_err());
+        assert_eq!(ty, "ScValidationError");
+        assert_eq!(code, None);
+
+        let mut nested = pyo3::types::PyInt::new(py, 0).into_any();
+        for _ in 0..=sc_composer::render_check::MAX_JSON_NESTING_DEPTH {
+            let parent = PyList::empty(py);
+            parent.append(&nested).unwrap();
+            nested = parent.into_any();
+        }
+        let (ty, _, code) = py_error_details(py, &py_to_json_value(&nested).unwrap_err());
         assert_eq!(ty, "ScValidationError");
         assert_eq!(code, None);
     });

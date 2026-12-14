@@ -19,11 +19,13 @@ from ._native import (
     reports_publish_manifest,
 
     TemplateMeta,
+    Example,
     TemplatePack,
     TemplateAddResult,
     list_examples,
     get_example,
     list_templates,
+    get_template,
     add_template,
 
     ComposeMode,
@@ -34,6 +36,7 @@ from ._native import (
     Diagnostic,
     DiagnosticCode,
     DiagnosticSeverity,
+    JsonEscapeMode,
     ExpandedTemplate,
     ExtractionDiagnostic,
     ExtractionPathSegment,
@@ -122,11 +125,13 @@ __all__ = [
     "reports_publish_manifest",
 
     "TemplateMeta",
+    "Example",
     "TemplatePack",
     "TemplateAddResult",
     "list_examples",
     "get_example",
     "list_templates",
+    "get_template",
     "add_template",
 
     "ComposeMode",
@@ -137,6 +142,7 @@ __all__ = [
     "Diagnostic",
     "DiagnosticCode",
     "DiagnosticSeverity",
+    "JsonEscapeMode",
     "ExpandedTemplate",
     "ExtractionDiagnostic",
     "ExtractionPathSegment",

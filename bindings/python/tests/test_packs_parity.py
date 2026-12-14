@@ -16,13 +16,28 @@ def test_pt018_examples_discovery_and_lookup(
     data = tmp_path / "data"
     examples = data / "examples"
     examples.mkdir(parents=True)
-    (examples / "hello.j2").write_text("Hello {{ name }}!\n", encoding="utf-8")
+    (examples / "hello.j2").write_text(
+        "---\nrequired_variables: [name]\n---\nHello {{ name }}!\n", encoding="utf-8"
+    )
+    sample_vars = examples / "hello.sample-vars.json"
+    sample_vars.write_text('{"name": "Casey"}\n', encoding="utf-8")
     monkeypatch.setenv("SC_COMPOSE_DATA_DIR", str(data))
     listed = sc_compose.list_examples(data_dir=data)
     cli = _cli_payload(sc_compose_cli, "examples", "list", "--json")
-    assert [{"name": item.name, "path": item.path} for item in listed] == [
-        {key: pack[key] for key in ("name", "path")} for pack in cli["packs"]
+    assert [
+        {
+            "name": item.name,
+            "path": item.path,
+            "required_variables": item.required_variables,
+            "sample_vars": item.sample_vars,
+        }
+        for item in listed
+    ] == [
+        {key: pack[key] for key in ("name", "path", "required_variables", "sample_vars")}
+        for pack in cli["packs"]
     ]
+    assert listed[0].required_variables == ["name"]
+    assert listed[0].sample_vars == sample_vars.as_posix()
     assert [item.name for item in sc_compose.list_examples()] == ["hello"]
     pack = sc_compose.get_example("hello", data_dir=data)
     assert isinstance(pack, sc_compose.TemplatePack)
@@ -34,7 +49,12 @@ def test_pt018_examples_discovery_and_lookup(
         sc_compose_cli, "examples", "hello", "--var", "name=Casey", "--output", str(rendered)
     )
     assert output.returncode == 0, output.stderr
-    assert sc_compose.render_template((Path(pack.root) / pack.template_path).read_text(), {"name": "Casey"}) .encode("utf-8") == rendered.read_bytes()
+    request = sc_compose.ComposeRequest(
+        root=examples,
+        mode=sc_compose.ComposeMode.file("hello.j2"),
+        vars_input={"name": "Casey"},
+    )
+    assert sc_compose.compose_file(request).rendered_text.encode("utf-8") == rendered.read_bytes()
     assert sc_compose.get_example("missing", data_dir=data) is None
     monkeypatch.chdir(tmp_path)
     assert sc_compose.get_example("hello", data_dir=Path("data")).root == examples.as_posix()
@@ -59,6 +79,11 @@ def test_pt019_templates_list_metadata(
     assert listed[0].version == "1"
     assert sc_compose.list_templates()[0].path == pack.as_posix()
     assert sc_compose.list_templates(templates_dir=tmp_path / "missing") == []
+    loaded = sc_compose.get_template("hello", templates_dir=templates)
+    assert isinstance(loaded, sc_compose.TemplatePack)
+    assert loaded.root == pack.as_posix()
+    assert loaded.template_path == "main.j2"
+    assert sc_compose.get_template("missing", templates_dir=templates) is None
 
 
 def test_pt020_add_template_and_duplicate_error(

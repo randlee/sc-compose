@@ -147,3 +147,5 @@ def test_reports_write_failure_keeps_render_error(tmp_path: Path, sc_compose_cli
     output = _cli_run(sc_compose_cli, "reports", "smoke", "--root", str(tmp_path), "--fixture", "main.j2", "--vars", "vars.json", "--json")
     assert output.returncode != 0
     assert caught.value.code == json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_RENDER_WRITE"
+    assert isinstance(caught.value.__cause__, Exception)
+    assert str(caught.value.__cause__)
