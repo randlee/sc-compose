@@ -172,16 +172,20 @@ impl Loader<'_> {
                 self.file(path.clone(), home, &SettingSource::User(path));
             }
         }
-        if let Some(project) = self.ctx.workspace_root.ancestors().find(|dir| {
-            dir.join(".sc").is_dir()
-                && self
-                    .ctx
+        if let Some(project) = self
+            .ctx
+            .workspace_root
+            .ancestors()
+            .find(|dir| dir.join(".sc").is_dir())
+            .filter(|dir| {
+                self.ctx
                     .home
                     .as_ref()
                     .and_then(|home| home.canonicalize().ok())
                     .as_deref()
                     != Some(*dir)
-        }) {
+            })
+        {
             let path = project.join(".sc/sc-compose.toml");
             self.file(path.clone(), project, &SettingSource::Project(path));
             let path = project.join(".sc/sc-compose.local.toml");

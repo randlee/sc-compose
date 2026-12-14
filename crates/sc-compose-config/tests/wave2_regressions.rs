@@ -58,6 +58,29 @@ fn home_config_is_not_read_again_as_project() {
     assert_eq!(settings.warnings.iter().filter(|warning| matches!(warning, ConfigWarning::UnknownKey { key, .. } if key == "unexpected")).count(), 1);
 }
 
+#[test]
+fn home_nearest_project_does_not_fall_through_to_an_older_ancestor() {
+    let dir = tempfile::tempdir().unwrap();
+    let parent = dir.path();
+    let home = parent.join("home");
+    let project = home.join("child");
+    std::fs::create_dir_all(parent.join(".sc")).unwrap();
+    std::fs::create_dir_all(home.join(".sc")).unwrap();
+    std::fs::create_dir(&project).unwrap();
+    std::fs::write(parent.join(".sc/sc-compose.toml"), "distant = true\n").unwrap();
+    std::fs::write(home.join(".sc/sc-compose.toml"), "home_only = true\n").unwrap();
+    let settings = load(&context(&project, Some(&home)));
+    let unknown = settings
+        .warnings
+        .iter()
+        .filter_map(|warning| match warning {
+            ConfigWarning::UnknownKey { key, .. } => Some(key.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(unknown, ["home_only"]);
+}
+
 #[cfg(unix)]
 #[test]
 fn non_unicode_legacy_overrides_warn_and_keep_defaults() {
