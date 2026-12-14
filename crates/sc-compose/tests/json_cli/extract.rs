@@ -497,7 +497,7 @@ fn extract_json_xml_block_format_emits_canonical_content_source() {
 }
 
 #[test]
-fn extract_json_raw_format_maps_static_mismatch_to_unsupported() {
+fn extract_json_raw_format_reports_static_mismatch() {
     let (template, rendered) = raw_fixture("markdown-static-mismatch");
     let output = sc_compose()
         .arg("extract")
@@ -513,5 +513,5 @@ fn extract_json_raw_format_maps_static_mismatch_to_unsupported() {
     assert!(output.stderr.is_empty(), "JSON must remain stdout-clean");
     let value = parse_stdout(&output);
     assert_envelope(&value);
-    assert_first_code(&value, "ERR_EXTRACT_UNSUPPORTED");
+    assert_first_code(&value, "ERR_EXTRACT_RAW_STATIC_MISMATCH");
 }

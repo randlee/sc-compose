@@ -119,7 +119,7 @@ fn raw_fixture_corpus_preserves_rejection_codes() {
     .unwrap_err();
     assert_eq!(
         static_mismatch.code(),
-        sc_composer::DiagnosticCode::ErrExtractUnsupported
+        sc_composer::DiagnosticCode::ErrExtractRawStaticMismatch
     );
 }
 
@@ -768,7 +768,7 @@ fn json_rejects_array_shape_static_and_adjacent_variable_mismatches() {
     .unwrap_err();
     assert_eq!(
         adjacent.code(),
-        sc_composer::DiagnosticCode::ErrExtractJsonAmbiguous
+        sc_composer::DiagnosticCode::ErrExtractAmbiguous
     );
 }
 
@@ -899,7 +899,7 @@ fn yaml_fixture_rejects_malformed_and_duplicate_documents() {
     .unwrap_err();
     assert_eq!(
         typed.code(),
-        sc_composer::DiagnosticCode::ErrExtractYamlValueUnsupported
+        sc_composer::DiagnosticCode::ErrExtractYamlShapeMismatch
     );
 
     let missing = extract(&ExtractRequest::new(

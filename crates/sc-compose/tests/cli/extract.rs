@@ -428,3 +428,38 @@ fn extract_xml_deeply_nested_input_does_not_abort_the_process() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_EXTRACT_INPUT_LIMIT"));
 }
+
+#[test]
+fn extract_error_text_includes_library_cause() {
+    use std::error::Error as _;
+    let root = tempfile::tempdir().unwrap();
+    let template = root.path().join("template.json.j2");
+    let rendered = root.path().join("rendered.json");
+    let source = r#"{"value": {{ value }}}"#;
+    let output = r#"{"value": 7}"#;
+    std::fs::write(&template, source).unwrap();
+    std::fs::write(&rendered, output).unwrap();
+    let error = sc_composer::extract(&sc_composer::ExtractRequest::new(
+        source,
+        output,
+        sc_composer::ExtractFormat::Json,
+        &[],
+        &[],
+    ))
+    .unwrap_err();
+    let cause = error.source().unwrap().to_string();
+    let result = sc_compose()
+        .arg("extract")
+        .arg(&template)
+        .arg(&rendered)
+        .args(["--format", "json"])
+        .bounded_output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    let stderr = String::from_utf8(result.stderr).unwrap();
+    assert!(stderr.contains(error.code().as_str()), "{stderr}");
+    assert!(
+        stderr.contains(&cause),
+        "missing source {cause:?} in {stderr}"
+    );
+}

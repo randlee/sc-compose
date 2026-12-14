@@ -439,7 +439,7 @@ mod tests {
 
         assert_eq!(
             error.code(),
-            crate::diagnostics::DiagnosticCode::ErrExtractYamlAmbiguous
+            crate::diagnostics::DiagnosticCode::ErrExtractAmbiguous
         );
     }
 

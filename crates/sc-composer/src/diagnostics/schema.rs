@@ -195,6 +195,8 @@ diagnostic_codes! {
     ErrExtractJsonAmbiguous => "ERR_EXTRACT_JSON_AMBIGUOUS",
     /// A template expression is outside the supported known-template subset.
     ErrExtractTemplateUnsupported => "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
+    /// Static raw text differs from the known template.
+    ErrExtractRawStaticMismatch => "ERR_EXTRACT_RAW_STATIC_MISMATCH",
     /// A rendered XML element name differs from the known template.
     ErrExtractXmlElementMismatch => "ERR_EXTRACT_XML_ELEMENT_MISMATCH",
     /// A rendered XML attribute shape differs from the known template.
@@ -379,6 +381,10 @@ mod tests {
                 "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
             ),
             (
+                ErrExtractRawStaticMismatch,
+                "ERR_EXTRACT_RAW_STATIC_MISMATCH",
+            ),
+            (
                 ErrExtractXmlElementMismatch,
                 "ERR_EXTRACT_XML_ELEMENT_MISMATCH",
             ),
@@ -445,7 +451,7 @@ mod tests {
             (ErrExtractTomlAmbiguous, "ERR_EXTRACT_TOML_AMBIGUOUS"),
         ];
 
-        assert_eq!(codes.len(), 94);
+        assert_eq!(codes.len(), 95);
         assert_eq!(
             DiagnosticCode::ALL,
             codes

@@ -28,7 +28,7 @@ pub(crate) fn run_extract(
         &include,
         &exclude,
     );
-    let report = sc_composer::extract(&request).map_err(|error| extract_error(&error))?;
+    let report = sc_composer::extract(&request).map_err(extract_error)?;
 
     if context.json {
         emit_json(args, &report, context).map_err(json_output_error)?;
@@ -71,18 +71,20 @@ fn parse_filter(
         .collect()
 }
 
-fn extract_error(error: &ExtractError) -> CommandError {
+fn extract_error(error: ExtractError) -> CommandError {
     let code = error.code();
-    let message = extract_error_message(error);
+    let message = extract_error_message(&error);
+    let exit_code = if matches!(&error, ExtractError::InvalidRequest { .. }) {
+        crate::exit_codes::USAGE_FAIL
+    } else {
+        crate::exit_codes::VALIDATION_OR_RENDER_FAIL
+    };
+    let recovery_hints = error.recovery_hints().to_vec();
     CommandError::with_code(
-        if matches!(error, ExtractError::InvalidRequest { .. }) {
-            crate::exit_codes::USAGE_FAIL
-        } else {
-            crate::exit_codes::VALIDATION_OR_RENDER_FAIL
-        },
+        exit_code,
         code,
-        anyhow!(message),
-        error.recovery_hints().to_vec(),
+        anyhow!(error).context(message),
+        recovery_hints,
     )
 }
 
@@ -354,5 +356,27 @@ mod tests {
         assert_eq!(error.diagnostic_code, Some(DiagnosticCode::ErrRenderWrite));
         assert_eq!(error.diagnostics[0].code, DiagnosticCode::ErrRenderWrite);
         assert_eq!(error.recovery_hints.len(), 1);
+    }
+
+    #[test]
+    fn extract_conversion_retains_library_error_and_its_source() {
+        use std::error::Error as _;
+        let error = sc_composer::extract(&sc_composer::ExtractRequest::new(
+            r#"{"value": {{ value }}}"#,
+            r#"{"value": 7}"#,
+            sc_composer::ExtractFormat::Json,
+            &[],
+            &[],
+        ))
+        .unwrap_err();
+        let code = error.code();
+        let cause = error.source().unwrap().to_string();
+        let converted = super::extract_error(error);
+        let retained = converted
+            .error
+            .downcast_ref::<sc_composer::ExtractError>()
+            .unwrap();
+        assert_eq!(converted.diagnostic_code, Some(code));
+        assert_eq!(retained.source().map(ToString::to_string), Some(cause));
     }
 }

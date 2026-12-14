@@ -117,7 +117,7 @@ fn raw_error(error: RawTextMatchError) -> ExtractError {
             },
         ),
         RawTextMatchError::StaticMismatch { span, message } => ExtractError::format_error(
-            DiagnosticCode::ErrExtractUnsupported,
+            DiagnosticCode::ErrExtractRawStaticMismatch,
             ExtractionDiagnosticKind::Unsupported,
             raw_text::format_diagnostic_message(&message, span),
             RecoveryHintKind::InspectInput {
@@ -224,7 +224,7 @@ mod tests {
             (
                 "Hello {{ name }}",
                 "Goodbye Ada",
-                DiagnosticCode::ErrExtractUnsupported,
+                DiagnosticCode::ErrExtractRawStaticMismatch,
             ),
             (
                 "{{ first }}{{ second }}",

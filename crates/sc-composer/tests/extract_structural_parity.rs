@@ -5,26 +5,23 @@ use sc_composer::{
 };
 
 fn compare_cases(format: ExtractFormat, cases: &[(&str, &str, &str, bool)]) {
-    let (shape, malformed, duplicate, ambiguous, value) = match format {
+    let (shape, malformed, duplicate, value) = match format {
         ExtractFormat::Json => (
             DiagnosticCode::ErrExtractJsonShapeMismatch,
             DiagnosticCode::ErrExtractJsonMalformed,
             DiagnosticCode::ErrExtractJsonDuplicateKey,
-            DiagnosticCode::ErrExtractJsonAmbiguous,
             DiagnosticCode::ErrExtractJsonValueUnsupported,
         ),
         ExtractFormat::Toml => (
             DiagnosticCode::ErrExtractTomlShapeMismatch,
             DiagnosticCode::ErrExtractTomlMalformed,
             DiagnosticCode::ErrExtractTomlDuplicateKey,
-            DiagnosticCode::ErrExtractTomlAmbiguous,
             DiagnosticCode::ErrExtractTomlValueUnsupported,
         ),
         ExtractFormat::Yaml => (
             DiagnosticCode::ErrExtractYamlShapeMismatch,
             DiagnosticCode::ErrExtractYamlMalformed,
             DiagnosticCode::ErrExtractYamlDuplicateKey,
-            DiagnosticCode::ErrExtractYamlAmbiguous,
             DiagnosticCode::ErrExtractYamlValueUnsupported,
         ),
         _ => unreachable!(),
@@ -60,9 +57,8 @@ fn compare_cases(format: ExtractFormat, cases: &[(&str, &str, &str, bool)]) {
                 let code = match *label {
                     "duplicate" => duplicate,
                     "malformed" => malformed,
-                    "adjacent" => ambiguous,
+                    "adjacent" => DiagnosticCode::ErrExtractAmbiguous,
                     "dynamic-key" => value,
-                    "string-type" if format == ExtractFormat::Yaml => value,
                     "statements" => DiagnosticCode::ErrExtractTemplateUnsupported,
                     _ => shape,
                 };

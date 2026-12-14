@@ -81,7 +81,7 @@
       "kind": "unsupported",
       "template": "count: \"{{ count }}\"\n",
       "rendered": "count: 42\n",
-      "expected_code": "ERR_EXTRACT_YAML_VALUE_UNSUPPORTED"
+      "expected_code": "ERR_EXTRACT_YAML_SHAPE_MISMATCH"
     },
     {
       "id": "toml-success",

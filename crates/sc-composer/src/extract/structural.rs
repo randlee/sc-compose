@@ -154,15 +154,6 @@ impl Matched {
             (Node::String(template), Node::String(rendered)) => {
                 self.string(template, rendered, path)?;
             }
-            (Node::String(_), Node::Scalar(_) | Node::Null)
-                if matches!(self.format, Format::Yaml) =>
-            {
-                return Err(self
-                    .format
-                    .errors()
-                    .value
-                    .error("YAML placeholders are supported only in string scalar values"));
-            }
             (Node::String(_), _) => {
                 let kind = if matches!(self.format, Format::Yaml) {
                     "scalar"

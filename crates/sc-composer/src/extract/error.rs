@@ -408,9 +408,9 @@ impl FormatErrors {
             RawTextMatchError::StaticMismatch { span, message } => {
                 self.shape(path, format_diagnostic_message(&message, span))
             }
-            RawTextMatchError::AmbiguousDelimiter { span, message } => self
-                .ambiguity
-                .error(format_diagnostic_message(&message, span)),
+            RawTextMatchError::AmbiguousDelimiter { span, message } => {
+                ExtractError::ambiguous_delimiter(format_diagnostic_message(&message, span))
+            }
         }
     }
 }
