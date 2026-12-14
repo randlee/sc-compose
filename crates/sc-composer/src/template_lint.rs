@@ -15,28 +15,55 @@ use crate::{ComposeError, ConfigError};
 /// # Errors
 /// Returns [`ComposeError`] when template resolution or include expansion fails.
 pub fn lint_request(request: &ComposeRequest) -> Result<Vec<Diagnostic>, ComposeError> {
+    Ok(lint_request_report(request)?.diagnostics)
+}
+
+/// Request analysis retains the findings projected from its effective mode.
+pub(crate) struct RequestLintReport {
+    pub diagnostics: Vec<Diagnostic>,
+    pub findings: Vec<Value>,
+}
+
+pub(crate) fn lint_request_report(
+    request: &ComposeRequest,
+) -> Result<RequestLintReport, ComposeError> {
     let resolved = crate::resolve_template_path(request)?;
     let expanded = crate::expand_includes(&resolved.resolved_path, &request.root, &request.policy)?;
-
     let declared = expanded
         .root_passes(&[&resolved.resolved_path])
         .first()
         .and_then(crate::Frontmatter::json_escape_mode);
     let mode = resolve_json_escape_mode(request.policy.json_escape_mode, declared);
     let json_context = is_json_template_path(&resolved.resolved_path);
+    let mut diagnostics = Vec::new();
+    let mut findings = Vec::new();
+    for (path, source) in &expanded.source_texts {
+        let chain = expanded
+            .include_chains
+            .get(path)
+            .cloned()
+            .unwrap_or_default();
+        for diagnostic in analyze_template_source(path, source, mode, json_context, &chain) {
+            findings.push(lint_finding(path, mode, &diagnostic));
+            diagnostics.push(diagnostic);
+        }
+    }
+    Ok(RequestLintReport {
+        diagnostics,
+        findings,
+    })
+}
 
-    Ok(expanded
-        .source_texts
-        .iter()
-        .flat_map(|(path, source)| {
-            let chain = expanded
-                .include_chains
-                .get(path)
-                .cloned()
-                .unwrap_or_default();
-            analyze_template_source(path, source, mode, json_context, &chain)
-        })
-        .collect())
+fn lint_finding(path: &Path, mode: JsonEscapeMode, diagnostic: &Diagnostic) -> Value {
+    json!({
+        "template": path.to_string_lossy().replace('\\', "/"),
+        "mode": mode,
+        "location": {"line": diagnostic.line, "column": diagnostic.column},
+        "diagnostic": diagnostic,
+        "diagnostic_code": diagnostic.code.as_str(),
+        "migration_recommendation": crate::JSON_LEGACY_WARNING,
+        "context_backed_render": false,
+    })
 }
 
 #[cfg(test)]
@@ -245,21 +272,8 @@ fn lint_repository_template(
             if diagnostic.severity == DiagnosticSeverity::Error {
                 error_count += 1;
             }
-            let diagnostic_code = diagnostic.code.as_str();
-            let diagnostic_json = json!(diagnostic);
-            diagnostics.push(diagnostic_json.clone());
-            findings.push(json!({
-                "template": path.to_string_lossy().replace('\\', "/"),
-                "mode": mode,
-                "location": {
-                    "line": diagnostic.line,
-                    "column": diagnostic.column,
-                },
-                "diagnostic": diagnostic_json,
-                "diagnostic_code": diagnostic_code,
-                "migration_recommendation": crate::JSON_LEGACY_WARNING,
-                "context_backed_render": false,
-            }));
+            findings.push(lint_finding(path, mode, &diagnostic));
+            diagnostics.push(json!(diagnostic));
         }
     }
 
@@ -270,18 +284,8 @@ fn lint_repository_template(
             crate::JSON_LEGACY_WARNING,
         )
         .with_path(template.to_path_buf());
-        let diagnostic_code = diagnostic.code.as_str();
-        let diagnostic_json = json!(diagnostic);
-        diagnostics.push(diagnostic_json.clone());
-        findings.push(json!({
-            "template": template.to_string_lossy().replace('\\', "/"),
-            "mode": mode,
-            "location": {"line": null, "column": null},
-            "diagnostic": diagnostic_json,
-            "diagnostic_code": diagnostic_code,
-            "migration_recommendation": crate::JSON_LEGACY_WARNING,
-            "context_backed_render": false,
-        }));
+        findings.push(lint_finding(template, mode, &diagnostic));
+        diagnostics.push(json!(diagnostic));
     }
 
     Ok(RepositoryTemplateLint {

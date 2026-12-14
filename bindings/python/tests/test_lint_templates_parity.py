@@ -77,3 +77,20 @@ def test_lint_templates_parity_resolves_symlinked_template(
     cli = _cli_lint(sc_compose_cli, root, str(link))
 
     assert _wheel_report(wheel) == cli
+
+
+def test_named_lint_finding_has_mode_and_migration(tmp_path: Path, sc_compose_cli: Path) -> None:
+    root = tmp_path.resolve()
+    template = root / "invalid.json.j2"
+    template.write_text('{"value": "{{ value }}"}\n', encoding="utf-8")
+    wheel = sc_compose.lint_templates([template], root=root)
+    output = cli_run(sc_compose_cli, "lint", str(template), "--root", str(root), "--json")
+    assert output.returncode == 2, output.stderr
+    cli = json.loads(output.stdout)
+    assert _wheel_report(wheel) == cli
+    finding = cli["payload"]["findings"][0]
+    assert finding["mode"] == "auto"
+    assert finding["diagnostic_code"] == "ERR_JSON_MODE_CONTRACT"
+    assert "migration" in finding["migration_recommendation"]
+    sweep = sc_compose.lint_templates(root=root)
+    assert sweep.payload["findings"][0] == finding

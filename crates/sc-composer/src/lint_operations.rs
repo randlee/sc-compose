@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::{
     ComposeError, ComposePolicy, ComposeRequest, ConfigError, ConfiningRoot, Diagnostic,
     DiagnosticCode, DiagnosticSeverity, RenderCheckMeta, RenderCheckReport,
-    TemplateContractsOutcome, lint_repository_templates, lint_request, resolve_template_path,
+    TemplateContractsOutcome, lint_repository_templates, resolve_template_path,
 };
 
 /// Static lint reports for the requested templates.
@@ -18,6 +18,8 @@ use crate::{
 pub struct NamedLintReport {
     /// One static-only report per requested template, in input order.
     pub templates: Vec<RenderCheckReport>,
+    /// Findings with the effective mode and repository-compatible migration guidance.
+    pub findings: Vec<Value>,
     /// Whether all requested templates have no error diagnostics.
     pub valid: bool,
     /// Combined diagnostics, presented beside the serialized payload.
@@ -36,6 +38,7 @@ pub fn lint_templates(
 ) -> Result<NamedLintReport, ComposeError> {
     let mut reports = Vec::with_capacity(templates.len());
     let mut diagnostics = Vec::new();
+    let mut findings = Vec::new();
     for template_path in templates {
         let request = ComposeRequest {
             runtime: None,
@@ -51,18 +54,20 @@ pub fn lint_templates(
             policy: policy.clone(),
         };
         let path = resolve_template_path(&request)?.resolved_path;
-        let lint_diagnostics = lint_request(&request)?;
+        let lint = crate::template_lint::lint_request_report(&request)?;
         reports.push(RenderCheckReport::StaticOnly {
             meta: RenderCheckMeta::for_request(&request, &path),
-            diagnostics: lint_diagnostics.clone(),
+            diagnostics: lint.diagnostics.clone(),
         });
-        diagnostics.extend(lint_diagnostics);
+        diagnostics.extend(lint.diagnostics);
+        findings.extend(lint.findings);
     }
     let valid = !diagnostics
         .iter()
         .any(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error);
     Ok(NamedLintReport {
         templates: reports,
+        findings,
         valid,
         diagnostics,
     })
