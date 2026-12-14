@@ -1523,10 +1523,10 @@ Layout rules:
   `sc-composer` or the `sc-compose` CLI,
 - it owns discovery, named lookup, and user-template import for one source
   root,
-- concrete store roots are selected by `StoreKind::{Examples, Templates}`,
-- minimum field shape:
-  - `source_dir: PathBuf`
-  - `kind: StoreKind`
+- `TemplateStore` stays the public facade. It is built from explicit resolved
+  `PathBuf`s (examples root and templates root, which callers resolve from
+  `sc-compose-config`), and the example/template split is internal; no public
+  `StoreKind` (Z1.6, architect 2026-12-13),
 - `TemplateMeta` carries:
   - `name: String`
   - `path: PathBuf`
