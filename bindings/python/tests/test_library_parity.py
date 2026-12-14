@@ -6,13 +6,17 @@ from pathlib import Path
 import subprocess
 from typing import Any
 
+import pytest
 import sc_compose
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
-def _cli_payload(*args: str, env: dict[str, str] | None = None) -> dict[str, Any]:
+def _cli_run(
+    *args: str,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
     child_env = os.environ.copy()
     if env is not None:
         child_env = {key: value for key, value in child_env.items() if not key.startswith("PT_")}
@@ -31,10 +35,22 @@ def _cli_payload(*args: str, env: dict[str, str] | None = None) -> dict[str, Any
         ],
         cwd=REPO_ROOT,
         env=child_env,
-        check=True,
+        check=False,
         capture_output=True,
         text=True,
     )
+    return output
+
+
+def _cli_payload(*args: str, env: dict[str, str] | None = None) -> dict[str, Any]:
+    output = _cli_run(*args, env=env)
+    if output.returncode != 0:
+        raise subprocess.CalledProcessError(
+            output.returncode,
+            output.args,
+            output.stdout,
+            output.stderr,
+        )
     return json.loads(output.stdout)["payload"]
 
 
@@ -151,6 +167,39 @@ def test_compose_request_guidance_and_prompt_match_cli(tmp_path: Path) -> None:
     )
 
     assert wheel_result.rendered_text == cli["body"]
+
+
+def test_malformed_json_template_is_rejected_by_wheel_and_cli(tmp_path: Path) -> None:
+    template = tmp_path / "malformed.json.j2"
+    template.write_text('{"value": {{ value }},}', encoding="utf-8")
+    request = sc_compose.ComposeRequest(
+        root=tmp_path,
+        mode=sc_compose.ComposeMode.file(template.name),
+        vars_input={"value": 1},
+    )
+
+    with pytest.raises(sc_compose.ScRenderError) as wheel_error:
+        sc_compose.compose(request)
+
+    output = _cli_run(
+        "render",
+        "--mode",
+        "file",
+        "--root",
+        str(tmp_path),
+        "--file",
+        template.name,
+        "--var",
+        "value=1",
+        "--output",
+        str(tmp_path / "output.json"),
+        "--json",
+    )
+    assert output.returncode == 2
+    cli_envelope = json.loads(output.stdout)
+    assert cli_envelope["diagnostics"][0]["code"] == wheel_error.value.code
+    assert wheel_error.value.code == "ERR_RENDER_JSON_MALFORMED"
+    assert not (tmp_path / "output.json").exists()
 
 
 def test_template_init_wraps_frontmatter_init_result_without_writing_during_dry_run(

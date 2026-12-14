@@ -320,16 +320,13 @@ fn extract_template_init_passes(
 /// Write, append, or preview the output of a completed composition.
 #[pyfunction]
 #[pyo3(signature = (result, *, output=None, dry_run=false, append=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the owned result wrapper from the Python call."
-)]
 fn write_composed(
-    result: PyRef<'_, PyComposeResult>,
+    result: &Bound<'_, PyAny>,
     output: Option<&Bound<'_, PyAny>>,
     dry_run: bool,
     append: bool,
 ) -> PyResult<PyWriteResult> {
+    let result: PyRef<'_, PyComposeResult> = result.extract()?;
     let output = output.map(coerce_path_like).transpose()?;
     sc_composer::write_composed(
         &result.inner,
@@ -338,7 +335,7 @@ fn write_composed(
         append,
     )
     .map(|inner| PyWriteResult { inner })
-    .map_err(write_error_to_pyerr)
+    .map_err(|error| write_error_to_pyerr(&error))
 }
 
 #[pyfunction]

@@ -58,6 +58,17 @@ impl WriteError {
         }
     }
 
+    fn from_output_check_error(error: crate::OutputCheckError) -> Self {
+        let diagnostic = error.diagnostics.first().cloned().unwrap_or_else(|| {
+            Diagnostic::new(
+                DiagnosticSeverity::Error,
+                DiagnosticCode::ErrRenderJsonMalformed,
+                error.to_string(),
+            )
+        });
+        Self::from_diagnostic(diagnostic, Vec::new()).with_source(error)
+    }
+
     fn with_source(mut self, source: impl StdError + Send + Sync + 'static) -> Self {
         self.source = Some(Box::new(source));
         self
@@ -114,9 +125,18 @@ pub fn write_composed(
         ));
     }
 
+    let template_path = &result.resolve_result.resolved_path;
+    let checked = crate::check_rendered_output(
+        OutputFormat::from_template_path(template_path),
+        template_path,
+        &result.rendered_text,
+    )
+    .map_err(WriteError::from_output_check_error)?;
+    let rendered_text = checked.body();
+
     let would_change = if dry_run {
         output
-            .map(|path| render_would_change(path, &result.rendered_text))
+            .map(|path| render_would_change(path, rendered_text))
             .transpose()?
     } else {
         None
@@ -125,13 +145,9 @@ pub fn write_composed(
         None
     } else if let Some(output) = output {
         let bytes = if append {
-            append_json_record(
-                output,
-                &result.resolve_result.resolved_path,
-                &result.rendered_text,
-            )?
+            append_json_record(output, template_path, rendered_text)?
         } else {
-            write_output(&result.rendered_text, output)?
+            write_output(rendered_text, output)?
         };
         Some(bytes)
     } else {
@@ -371,7 +387,7 @@ fn io_error(message: String, source: std::io::Error) -> WriteError {
 mod tests {
     use std::error::Error as _;
     use std::io::{Error, ErrorKind};
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::{append_failure, write_composed};
@@ -448,6 +464,25 @@ mod tests {
             &error.recovery_hints()[0].kind,
             crate::RecoveryHintKind::InspectInput { .. }
         ));
+        std::fs::remove_dir_all(output.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn write_rejects_malformed_json_before_creating_output() {
+        let output = temp_output("malformed.json");
+        let result = result("{\"value\":1,}", "template.json.j2");
+
+        let error = write_composed(&result, Some(&output), false, false).unwrap_err();
+
+        assert_eq!(
+            error.diagnostic().code,
+            crate::DiagnosticCode::ErrRenderJsonMalformed
+        );
+        assert_eq!(
+            error.diagnostic().path.as_deref(),
+            Some(Path::new("template.json.j2"))
+        );
+        assert!(!output.exists());
         std::fs::remove_dir_all(output.parent().unwrap()).unwrap();
     }
 

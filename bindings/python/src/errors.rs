@@ -171,11 +171,7 @@ pub(crate) fn output_check_error_to_pyerr(error: OutputCheckError) -> PyErr {
     )
 }
 
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "This helper accepts the owned error produced by map_err."
-)]
-pub(crate) fn write_error_to_pyerr(error: WriteError) -> PyErr {
+pub(crate) fn write_error_to_pyerr(error: &WriteError) -> PyErr {
     let diagnostic = error.diagnostic();
     let details = ExceptionDetails {
         recovery_hints: error
