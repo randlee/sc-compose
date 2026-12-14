@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use pyo3::prelude::*;
-use sc_compose_packs::{AddError, TemplateStore};
-use sc_composer::to_forward_slash;
+use sc_compose_packs::{PackError, TemplateStore};
+use sc_composer::{RecoveryHintKind, to_forward_slash};
 
 use crate::convert::{coerce_path_like, json_to_py};
 use crate::errors::{config_error, config_error_with_recovery_hints};
@@ -99,6 +99,25 @@ fn pack_error(message: String) -> PyErr {
     config_error(message, Some("ERR_CONFIG_PARSE"))
 }
 
+fn classified_pack_error(error: &PackError) -> PyErr {
+    let message = match std::error::Error::source(error) {
+        Some(source) => format!("{error}: {source}"),
+        None => error.to_string(),
+    };
+    let hints = error
+        .recovery_hints()
+        .into_iter()
+        .map(|hint| match hint.kind {
+            RecoveryHintKind::InspectPath { path } => {
+                format!("inspect {}", to_forward_slash(&path))
+            }
+            RecoveryHintKind::ReviewConfiguration { key } => key,
+            other => format!("{other:?}"),
+        })
+        .collect();
+    config_error_with_recovery_hints(message, Some(error.code().as_str()), hints)
+}
+
 #[pyfunction]
 #[pyo3(signature = (*, data_dir=None))]
 fn list_examples(
@@ -108,13 +127,7 @@ fn list_examples(
     store(py, data_dir, true)?
         .list()
         .map(|items| items.into_iter().map(PyTemplateMeta::from).collect())
-        .map_err(|error| {
-            config_error_with_recovery_hints(
-                error.to_string(),
-                Some("ERR_CONFIG_PACK_NOT_RENDERABLE"),
-                vec!["add a .j2 file to the template pack directory".to_owned()],
-            )
-        })
+        .map_err(|error| classified_pack_error(&error))
 }
 
 #[pyfunction]
@@ -127,13 +140,7 @@ fn get_example(
     store(py, data_dir, true)?
         .get_example(name)
         .map(|pack| pack.map(|inner| PyTemplatePack { inner }))
-        .map_err(|error| {
-            config_error_with_recovery_hints(
-                error.to_string(),
-                Some("ERR_CONFIG_PACK_NOT_RENDERABLE"),
-                vec!["add a .j2 file to the template pack directory".to_owned()],
-            )
-        })
+        .map_err(|error| classified_pack_error(&error))
 }
 
 #[pyfunction]
@@ -145,7 +152,7 @@ fn list_templates(
     store(py, templates_dir, false)?
         .list()
         .map(|items| items.into_iter().map(PyTemplateMeta::from).collect())
-        .map_err(|error| pack_error(error.to_string()))
+        .map_err(|error| classified_pack_error(&error))
 }
 
 #[pyfunction]
@@ -159,17 +166,7 @@ fn add_template(
     let source = PathBuf::from(coerce_path_like(source)?);
     let value = store(py, templates_dir, false)?
         .add(&source, name)
-        .map_err(|error| match error {
-            AddError::AlreadyExists { destination } => config_error_with_recovery_hints(
-                format!("template pack already exists at {}", destination.display()),
-                Some("ERR_CONFIG_TEMPLATE_EXISTS"),
-                vec![
-                    format!("inspect {}", to_forward_slash(&destination)),
-                    "delete the existing template or use a different name".to_owned(),
-                ],
-            ),
-            AddError::Other(error) => pack_error(error.to_string()),
-        })?;
+        .map_err(|error| classified_pack_error(&error.into_pack_error()))?;
     Ok(PyTemplateAddResult {
         name: value.name,
         source: to_forward_slash(&value.source),

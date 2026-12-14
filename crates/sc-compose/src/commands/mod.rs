@@ -11,8 +11,6 @@ pub(crate) mod templates;
 pub(crate) mod verify;
 pub(crate) mod workspace;
 
-use std::path::PathBuf;
-
 use anyhow::anyhow;
 use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 
@@ -74,25 +72,8 @@ fn store_root_error(error: anyhow::Error, env_var: &'static str) -> CommandError
     )
 }
 
-fn pack_not_renderable_error(error: anyhow::Error) -> CommandError {
-    CommandError::usage_with_code_and_hints(
-        error,
-        DiagnosticCode::ErrConfigPackNotRenderable,
-        vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-            key: "add a .j2 file to the template pack directory".to_owned(),
-        })],
-    )
-}
-
-fn template_exists_error(destination: PathBuf) -> CommandError {
-    CommandError::usage_with_code_and_hints(
-        anyhow!("template pack already exists at {}", destination.display()),
-        DiagnosticCode::ErrConfigTemplateExists,
-        vec![
-            RecoveryHint::new(RecoveryHintKind::InspectPath { path: destination }),
-            RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                key: "delete the existing template or use a different name".to_owned(),
-            }),
-        ],
-    )
+fn pack_error(error: sc_compose_packs::PackError) -> CommandError {
+    let code = error.code();
+    let hints = error.recovery_hints();
+    CommandError::usage_with_code_and_hints(error.into(), code, hints)
 }

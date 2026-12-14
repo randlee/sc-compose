@@ -4,7 +4,7 @@ use sc_composer::{CompositionObserver, DiagnosticCode, RecoveryHint, RecoveryHin
 use crate::CommandError;
 use crate::cli::{ExamplesArgs, ListArgs};
 use crate::commands::compose::execute_render;
-use crate::commands::{pack_not_found_error, pack_not_renderable_error, store_root_error};
+use crate::commands::{pack_error, pack_not_found_error, store_root_error};
 use crate::render_request::{build_named_request, read_block_pair};
 use sc_compose_packs::{TemplateStore, load_examples, nearest_example};
 
@@ -26,7 +26,7 @@ pub(crate) fn run_examples_list(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let store = examples_store(context)?;
-    let packs = load_examples(&store).map_err(|error| pack_not_renderable_error(error.into()))?;
+    let packs = load_examples(&store).map_err(pack_error)?;
     catalog::print(&packs, args.json, context).map_err(CommandError::usage)?;
     Ok(crate::exit_codes::SUCCESS)
 }
@@ -40,7 +40,7 @@ pub(crate) fn run_examples_render(
     let store = examples_store(context)?;
     let pack = store
         .get_example(name)
-        .map_err(|error| pack_not_renderable_error(error.into()))?
+        .map_err(pack_error)?
         .ok_or_else(|| example_not_found(&store, name))?;
     let mut request = build_named_request(
         &pack,

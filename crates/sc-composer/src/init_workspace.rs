@@ -160,15 +160,7 @@ fn scan_templates_recursive(
         }
         if path.is_dir() {
             scan_templates_recursive(root, &path, templates)?;
-        } else if path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| {
-                Path::new(name)
-                    .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("j2"))
-            })
-        {
+        } else if crate::is_j2_template(&path) {
             templates.push(path);
         }
     }

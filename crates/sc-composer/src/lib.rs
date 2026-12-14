@@ -39,6 +39,7 @@ pub mod renderer;
 pub mod resolver;
 /// Template filename extension helpers.
 pub mod template_ext;
+pub use template_ext::is_j2_template;
 mod template_init;
 mod template_lint;
 /// Shared lexical scanning for Jinja variable expressions.

@@ -2,6 +2,13 @@
 
 use std::path::Path;
 
+/// Whether a path has a case-insensitive `.j2` extension.
+#[must_use]
+pub fn is_j2_template(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("j2"))
+}
+
 /// Remove every recognized template suffix from a filename.
 ///
 /// Template suffixes are compared case-insensitively so path classification

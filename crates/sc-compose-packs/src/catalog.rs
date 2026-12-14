@@ -69,7 +69,10 @@ fn template_extensions(source: &str) -> BTreeSet<String> {
     source
         .split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, '.' | '_' | '-'))
         .filter_map(|token| {
-            let token = token.strip_suffix(".j2")?;
+            if !sc_composer::is_j2_template(std::path::Path::new(token)) {
+                return None;
+            }
+            let token = token.get(..token.len().checked_sub(3)?)?;
             let (_, extension) = token.rsplit_once('.')?;
             (!extension.is_empty()).then(|| extension.to_ascii_lowercase())
         })

@@ -3,10 +3,10 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{PackError, Result};
+use crate::{PackError, PackErrorKind, Result};
 
 macro_rules! pack_error { ($($arg:tt)*) => { PackError::Message(format!($($arg)*)) }; }
-use sc_composer::{InputValue, VariableName, validate_input_value};
+use sc_composer::{InputValue, VariableName, is_j2_template, validate_input_value};
 use serde::Deserialize;
 
 const TEMPLATE_ROOT_README: &str = "# sc-compose templates\n\n\
@@ -57,6 +57,17 @@ pub enum AddError {
     AlreadyExists { destination: PathBuf },
     #[error(transparent)]
     Other(#[from] PackError),
+}
+
+impl AddError {
+    /// Convert an import error to the shared classified error.
+    #[must_use]
+    pub fn into_pack_error(self) -> PackError {
+        match self {
+            Self::AlreadyExists { destination } => PackError::AlreadyExists { destination },
+            Self::Other(error) => error,
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -204,6 +215,23 @@ impl TemplateStore {
         }
         self.ensure_templates_root().map_err(AddError::Other)?;
 
+        if fs::symlink_metadata(source)
+            .map_err(|error| {
+                AddError::Other(PackError::context(
+                    error,
+                    format!("failed to inspect {}", source.display()),
+                ))
+            })?
+            .file_type()
+            .is_symlink()
+            && source.is_dir()
+        {
+            return Err(AddError::Other(pack_error!(
+                "directory symlink is not supported: {}",
+                source.display()
+            )));
+        }
+
         let source = fs::canonicalize(source)
             .map_err(|error| {
                 PackError::context(
@@ -212,44 +240,38 @@ impl TemplateStore {
                 )
             })
             .map_err(AddError::Other)?;
-        let pack_name = requested_name.map_or_else(
-            || default_pack_name(&source),
-            std::borrow::ToOwned::to_owned,
-        );
+        let pack_name = if let Some(name) = requested_name {
+            name.to_owned()
+        } else {
+            let name = default_pack_name(&source);
+            if name.is_empty() {
+                return Err(AddError::Other(pack_error!(
+                    "source has no usable name; pass an explicit name"
+                )));
+            }
+            name
+        };
         validate_pack_name(&pack_name).map_err(AddError::Other)?;
         let destination = self.source_dir.join(&pack_name);
         if destination.exists() {
             return Err(AddError::AlreadyExists { destination });
         }
 
-        if source.is_dir() {
-            copy_directory_recursive(&source, &destination).map_err(AddError::Other)?;
-        } else {
-            fs::create_dir_all(&destination)
-                .map_err(|error| {
-                    PackError::context(
-                        error,
-                        format!("failed to create template pack {}", destination.display()),
-                    )
-                })
-                .map_err(AddError::Other)?;
-            let file_name = source
-                .file_name()
-                .ok_or_else(|| pack_error!("missing source filename for {}", source.display()))
-                .map_err(AddError::Other)?;
-            fs::copy(&source, destination.join(file_name))
-                .map_err(|error| {
-                    PackError::context(
-                        error,
-                        format!(
-                            "failed to copy {} into {}",
-                            source.display(),
-                            destination.display()
-                        ),
-                    )
-                })
-                .map_err(AddError::Other)?;
+        let root = fs::canonicalize(&self.source_dir)
+            .map_err(|error| {
+                PackError::context(
+                    error,
+                    format!("failed to resolve {}", self.source_dir.display()),
+                )
+            })
+            .map_err(AddError::Other)?;
+        if source.is_dir() && root.join(&pack_name).starts_with(&source) {
+            return Err(AddError::Other(pack_error!(
+                "destination must be outside the source directory"
+            )));
         }
+
+        copy_import(&source, &destination).map_err(AddError::Other)?;
 
         Ok(TemplateAddResult {
             name: pack_name,
@@ -397,7 +419,7 @@ fn default_pack_name(source: &Path) -> String {
         return source
             .file_name()
             .and_then(OsStr::to_str)
-            .unwrap_or("template")
+            .unwrap_or_default()
             .to_owned();
     }
 
@@ -405,31 +427,37 @@ fn default_pack_name(source: &Path) -> String {
         source
             .file_stem()
             .and_then(OsStr::to_str)
-            .unwrap_or("template")
+            .unwrap_or_default()
             .to_owned()
     })
 }
 
 fn example_name_collision_error(name: &str, paths: &[PathBuf]) -> PackError {
-    pack_error!(
-        "example pack name `{name}` is ambiguous between {}",
-        paths
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect::<Vec<_>>()
-            .join(", ")
-    )
+    PackError::Classified {
+        kind: PackErrorKind::Collision,
+        message: format!(
+            "example pack name `{name}` is ambiguous between {}",
+            paths
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
 }
 
 fn load_manifest(path: &Path) -> Result<Option<TemplateManifest>> {
     let manifest_path = path.join("template.json");
-    if !manifest_path.exists() {
-        return Ok(None);
-    }
-
-    let contents = fs::read_to_string(&manifest_path).map_err(|error| {
-        PackError::context(error, format!("failed to read {}", manifest_path.display()))
-    })?;
+    let contents = match fs::read_to_string(&manifest_path) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            return Err(PackError::context(
+                error,
+                format!("failed to read {}", manifest_path.display()),
+            ));
+        }
+    };
     serde_json::from_str::<TemplateManifest>(&contents)
         .map_err(|error| {
             PackError::context(
@@ -490,27 +518,64 @@ fn resolve_template_entrypoint(path: &Path) -> std::result::Result<PathBuf, GetT
 
     match templates.len() {
         1 => Ok(templates.remove(0)),
-        0 => Err(GetTemplateError::NotRenderable(pack_error!(
-            "template pack {} is not renderable because it has no root-level `*.j2` file",
-            path.display()
-        ))),
-        _ => Err(GetTemplateError::NotRenderable(pack_error!(
-            "template pack {} is not renderable because it has multiple root-level `*.j2` files",
-            path.display()
-        ))),
+        0 => Err(GetTemplateError::NotRenderable(PackError::Classified {
+            kind: PackErrorKind::NotRenderable,
+            message: format!(
+                "template pack {} is not renderable because it has no root-level `*.j2` file",
+                path.display()
+            ),
+        })),
+        _ => Err(GetTemplateError::NotRenderable(PackError::Classified {
+            kind: PackErrorKind::NotRenderable,
+            message: format!(
+                "template pack {} is not renderable because it has multiple root-level `*.j2` files",
+                path.display()
+            ),
+        })),
     }
 }
 
-fn is_j2_template(path: &Path) -> bool {
-    path.extension()
-        .and_then(OsStr::to_str)
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("j2"))
+fn copy_import(source: &Path, destination: &Path) -> Result<()> {
+    fs::create_dir(destination).map_err(|error| {
+        PackError::context(error, format!("failed to create {}", destination.display()))
+    })?;
+    let result = if source.is_dir() {
+        copy_directory_recursive(source, destination)
+    } else {
+        source
+            .file_name()
+            .ok_or_else(|| pack_error!("missing source filename for {}", source.display()))
+            .and_then(|name| {
+                fs::copy(source, destination.join(name))
+                    .map(|_| ())
+                    .map_err(|error| {
+                        PackError::context(
+                            error,
+                            format!(
+                                "failed to copy {} into {}",
+                                source.display(),
+                                destination.display()
+                            ),
+                        )
+                    })
+            })
+    };
+    if let Err(error) = result {
+        fs::remove_dir_all(destination).map_err(|cleanup| {
+            PackError::context(
+                cleanup,
+                format!(
+                    "failed to remove partial import {} after {error}",
+                    destination.display()
+                ),
+            )
+        })?;
+        return Err(error);
+    }
+    Ok(())
 }
 
 fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
-    fs::create_dir_all(destination).map_err(|error| {
-        PackError::context(error, format!("failed to create {}", destination.display()))
-    })?;
     for entry in fs::read_dir(source).map_err(|error| {
         PackError::context(error, format!("failed to read {}", source.display()))
     })? {
@@ -519,7 +584,29 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
         })?;
         let source_path = entry.path();
         let destination_path = destination.join(entry.file_name());
+        if entry
+            .file_type()
+            .map_err(|error| {
+                PackError::context(
+                    error,
+                    format!("failed to inspect {}", source_path.display()),
+                )
+            })?
+            .is_symlink()
+            && source_path.is_dir()
+        {
+            return Err(pack_error!(
+                "directory symlink is not supported: {}",
+                source_path.display()
+            ));
+        }
         if source_path.is_dir() {
+            fs::create_dir(&destination_path).map_err(|error| {
+                PackError::context(
+                    error,
+                    format!("failed to create {}", destination_path.display()),
+                )
+            })?;
             copy_directory_recursive(&source_path, &destination_path)?;
         } else {
             fs::copy(&source_path, &destination_path).map_err(|error| {
@@ -535,4 +622,15 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod import_name_tests {
+    #[test]
+    fn filesystem_root_has_no_implicit_name() {
+        assert!(
+            super::default_pack_name(std::path::Path::new(std::path::MAIN_SEPARATOR_STR))
+                .is_empty()
+        );
+    }
 }

@@ -8,14 +8,47 @@ pub use store::{
     AddError, GetTemplateError, TemplateAddResult, TemplateMeta, TemplatePack, TemplateStore,
 };
 
+use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
+
+/// Classification of a pack operation failure.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PackErrorKind {
+    /// A filesystem operation failed.
+    Io,
+    /// A manifest is invalid.
+    Manifest,
+    /// Multiple examples have the same name.
+    Collision,
+    /// A source or pack name is invalid.
+    InvalidName,
+    /// A pack has no unique renderable template.
+    NotRenderable,
+    /// The destination already exists.
+    AlreadyExists,
+}
+
 /// A pack discovery, parsing, or filesystem failure.
 #[derive(Debug, thiserror::Error)]
 pub enum PackError {
     /// An invalid pack or source.
     #[error("{0}")]
     Message(String),
+    /// A classified pack failure.
+    #[error("{message}")]
+    Classified {
+        /// Failure category.
+        kind: PackErrorKind,
+        /// Context for the failure.
+        message: String,
+    },
+    /// A destination pack already exists.
+    #[error("template pack already exists at {}", .destination.display())]
+    AlreadyExists {
+        /// Existing destination.
+        destination: std::path::PathBuf,
+    },
     /// A failure with its filesystem or parser context.
-    #[error("{context}: {source}")]
+    #[error("{context}")]
     Context {
         /// Operation that failed.
         context: String,
@@ -28,6 +61,55 @@ pub enum PackError {
 type Result<T> = std::result::Result<T, PackError>;
 
 impl PackError {
+    /// Return the failure category.
+    #[must_use]
+    pub fn kind(&self) -> PackErrorKind {
+        match self {
+            Self::Message(_) => PackErrorKind::InvalidName,
+            Self::Classified { kind, .. } => *kind,
+            Self::AlreadyExists { .. } => PackErrorKind::AlreadyExists,
+            Self::Context { source, .. } if source.is::<std::io::Error>() => PackErrorKind::Io,
+            Self::Context { .. } => PackErrorKind::Manifest,
+        }
+    }
+
+    /// Return the stable diagnostic code for this failure.
+    #[must_use]
+    pub fn code(&self) -> DiagnosticCode {
+        match self.kind() {
+            PackErrorKind::Io => DiagnosticCode::ErrConfigRead,
+            PackErrorKind::Collision | PackErrorKind::NotRenderable => {
+                DiagnosticCode::ErrConfigPackNotRenderable
+            }
+            PackErrorKind::AlreadyExists => DiagnosticCode::ErrConfigTemplateExists,
+            PackErrorKind::Manifest | PackErrorKind::InvalidName => DiagnosticCode::ErrConfigParse,
+        }
+    }
+
+    /// Return actionable recovery hints for this failure.
+    #[must_use]
+    pub fn recovery_hints(&self) -> Vec<RecoveryHint> {
+        match self.kind() {
+            PackErrorKind::Collision | PackErrorKind::NotRenderable => {
+                vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+                    key: "add a .j2 file to the template pack directory".to_owned(),
+                })]
+            }
+            PackErrorKind::AlreadyExists => match self {
+                Self::AlreadyExists { destination } => vec![
+                    RecoveryHint::new(RecoveryHintKind::InspectPath {
+                        path: destination.clone(),
+                    }),
+                    RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+                        key: "delete the existing template or use a different name".to_owned(),
+                    }),
+                ],
+                _ => Vec::new(),
+            },
+            _ => Vec::new(),
+        }
+    }
+
     fn context(source: impl std::error::Error + Send + Sync + 'static, context: String) -> Self {
         Self::Context {
             context,

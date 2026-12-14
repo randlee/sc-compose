@@ -1,16 +1,13 @@
 use anyhow::anyhow;
-use sc_composer::{CompositionObserver, DiagnosticCode};
+use sc_composer::CompositionObserver;
 
 use crate::cli::{ListArgs, TemplatesAddArgs, TemplatesArgs};
 use crate::commands::compose::execute_render;
-use crate::commands::{
-    pack_not_found_error, pack_not_renderable_error, print_pack_list, store_root_error,
-    template_exists_error,
-};
+use crate::commands::{pack_error, pack_not_found_error, print_pack_list, store_root_error};
 use crate::path_utils::to_forward_slash;
 use crate::render_request::{build_named_request, read_block_pair};
 use crate::{CommandError, print_json};
-use sc_compose_packs::{AddError, GetTemplateError, TemplateStore};
+use sc_compose_packs::{GetTemplateError, TemplateStore};
 
 fn templates_store(
     context: &crate::config_context::CommandContext,
@@ -28,9 +25,7 @@ pub(crate) fn run_templates_list(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let store = templates_store(context)?;
-    let packs = store.list().map_err(|error| {
-        CommandError::usage_with_code(error.into(), DiagnosticCode::ErrConfigParse)
-    })?;
+    let packs = store.list().map_err(pack_error)?;
     print_pack_list(&packs, args.json, context).map_err(CommandError::usage)?;
     Ok(crate::exit_codes::SUCCESS)
 }
@@ -54,14 +49,8 @@ pub(crate) fn run_templates_render(
                 "sc-compose templates list",
             ));
         }
-        Err(GetTemplateError::Parse(error)) => {
-            return Err(CommandError::usage_with_code(
-                error.into(),
-                DiagnosticCode::ErrConfigParse,
-            ));
-        }
-        Err(GetTemplateError::NotRenderable(error)) => {
-            return Err(pack_not_renderable_error(error.into()));
+        Err(GetTemplateError::Parse(error) | GetTemplateError::NotRenderable(error)) => {
+            return Err(pack_error(error));
         }
     };
     let mut request = build_named_request(
@@ -80,15 +69,7 @@ pub(crate) fn run_templates_add(
     let store = templates_store(context)?;
     let result = match store.add(&args.src, args.name.as_deref()) {
         Ok(result) => result,
-        Err(AddError::AlreadyExists { destination }) => {
-            return Err(template_exists_error(destination));
-        }
-        Err(AddError::Other(error)) => {
-            return Err(CommandError::usage_with_code(
-                error.into(),
-                DiagnosticCode::ErrConfigParse,
-            ));
-        }
+        Err(error) => return Err(pack_error(error.into_pack_error())),
     };
     if args.json {
         print_json(
