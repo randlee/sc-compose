@@ -16,8 +16,8 @@ constructor = "none"
 roots = []
 
 [dependencies]
-allowed_dependents = ["sc-compose", "sc-compose-py"]
-allowed_dependencies = ["sc-composer", "sc-compose-config", "serde", "serde_json", "strsim", "thiserror"]
+allowed_dependents = ["sc-compose"]
+allowed_dependencies = ["sc-composer", "serde", "serde_json", "strsim", "thiserror"]
 forbidden_edges = []
 
 [references]
@@ -29,4 +29,4 @@ allowed_test_double_paths = []
 forbidden_test_bypasses = []
 
 [status]
-state = "planned"
+state = "active"
