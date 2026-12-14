@@ -184,8 +184,16 @@ pub fn load(ctx: &LoadContext) -> Settings {
 
 impl Loader<'_> {
     fn file(&mut self, path: PathBuf, base: &Path, source: &SettingSource) {
+        let display_path = match source {
+            SettingSource::DropIn(path)
+            | SettingSource::User(path)
+            | SettingSource::Project(path)
+            | SettingSource::Local(path) => path.clone(),
+            _ => path.clone(),
+        };
         let layer = LenientFile {
-            path: path.clone(),
+            path,
+            display_path: display_path.clone(),
             warnings: Rc::clone(&self.warnings),
         };
         match Layers::new().push(layer).resolve() {
@@ -200,7 +208,7 @@ impl Loader<'_> {
                 .warnings
                 .borrow_mut()
                 .push(ConfigWarning::FileUnreadable {
-                    path,
+                    path: display_path,
                     message: error.to_string(),
                 }),
         }
@@ -262,13 +270,13 @@ impl Loader<'_> {
             self.file(
                 path,
                 &display,
-                &SettingSource::Project(display.join(".sc/sc-compose.toml")),
+                &SettingSource::Project(display.join(".sc").join("sc-compose.toml")),
             );
             let path = project.join(".sc/sc-compose.local.toml");
             self.file(
                 path,
                 &display,
-                &SettingSource::Local(display.join(".sc/sc-compose.local.toml")),
+                &SettingSource::Local(display.join(".sc").join("sc-compose.local.toml")),
             );
         }
     }

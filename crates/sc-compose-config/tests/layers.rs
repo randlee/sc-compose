@@ -507,3 +507,24 @@ fn symlink_workspace_discovers_the_canonical_parent_project() {
         .expect("canonical parent project configuration must load");
     assert_eq!(peer.path, project.join("peer").canonicalize().unwrap());
 }
+
+#[test]
+fn project_parse_warning_uses_presented_workspace_path() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    let home = temp.path().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    write(&project.join(".sc/sc-compose.toml"), "[allowed_roots\n");
+    let mut ctx = context(&project, Some(&home));
+    ctx.workspace_display_root = Some(project.clone());
+    let settings = load(&ctx);
+    let warning = settings
+        .warnings
+        .iter()
+        .find_map(|warning| match warning {
+            ConfigWarning::FileUnparsable { path, .. } => Some(path),
+            _ => None,
+        })
+        .expect("parse warning");
+    assert_eq!(warning, &project.join(".sc").join("sc-compose.toml"));
+}

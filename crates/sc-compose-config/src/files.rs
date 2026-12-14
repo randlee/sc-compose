@@ -11,6 +11,7 @@ use crate::ConfigWarning;
 
 pub(crate) struct LenientFile {
     pub path: PathBuf,
+    pub display_path: PathBuf,
     pub warnings: Rc<RefCell<Vec<ConfigWarning>>>,
 }
 
@@ -21,19 +22,22 @@ impl LayerSource for LenientFile {
             Err(error) => {
                 let warning = match error {
                     ConfigError::Parse {
-                        path,
                         line,
                         column,
                         message,
+                        ..
                     } => ConfigWarning::FileUnparsable {
-                        path,
+                        path: self.display_path.clone(),
                         line,
                         column,
                         message,
                     },
                     other => ConfigWarning::FileUnreadable {
-                        path: self.path.clone(),
-                        message: other.to_string(),
+                        path: self.display_path.clone(),
+                        message: other.to_string().replace(
+                            self.path.to_string_lossy().as_ref(),
+                            self.display_path.to_string_lossy().as_ref(),
+                        ),
                     },
                 };
                 self.warnings.borrow_mut().push(warning);

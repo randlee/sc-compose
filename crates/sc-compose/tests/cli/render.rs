@@ -3618,12 +3618,20 @@ fn json_escape_diagnostic_preserves_configured_root_paths() {
         .filter_map(|item| item["message"].as_str())
         .find(|message| message.contains("peer:"))
         .expect("root report");
+    #[cfg(windows)]
+    assert!(!message.contains(r"\\?\"), "{message}");
     assert!(
-        message.contains(&root.join("../peer").display().to_string()),
+        message.contains(&root.join("..").join("peer").display().to_string()),
         "{message}"
     );
     assert!(
-        message.contains(&root.join(".sc/sc-compose.toml").display().to_string()),
+        message.contains(
+            &root
+                .join(".sc")
+                .join("sc-compose.toml")
+                .display()
+                .to_string()
+        ),
         "{message}"
     );
 }

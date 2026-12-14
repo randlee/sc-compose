@@ -158,6 +158,7 @@ pub(super) fn expand(
         root.as_path(),
         &policy.allowed_roots,
         &[],
+        false,
     )?;
 
     let effective_max_depth =
