@@ -92,10 +92,14 @@ fn is_builtin_function_call(candidate: &str, expression: &str) -> bool {
             let end = start + candidate.len();
             let before = expression[..start].chars().next_back();
             let after = &expression[end..];
-            before.is_some_and(is_identifier_char)
-                || after.chars().next().is_some_and(is_identifier_char)
+            before.is_some_and(is_candidate_char)
+                || after.chars().next().is_some_and(is_candidate_char)
                 || after.trim_start().starts_with('(')
         })
+}
+
+fn is_candidate_char(character: char) -> bool {
+    character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.')
 }
 
 fn join_indexed_attributes(expression: &str) -> String {
