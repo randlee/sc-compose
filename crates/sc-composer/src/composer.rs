@@ -146,7 +146,7 @@ fn compose_expanded(
     })
 }
 
-fn assemble_composed_output(
+pub(crate) fn assemble_composed_output(
     rendered_text: &str,
     request: &ComposeRequest,
     preserve_crlf: bool,

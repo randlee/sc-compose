@@ -11,6 +11,27 @@ use crate::renderer::{JsonEscapeMode, resolve_json_escape_mode};
 use crate::types::ComposeRequest;
 use crate::{is_json_template_path, parse_template_document};
 
+/// Check composed output using the request contract and preserve failing-pass context.
+///
+/// JSON is always checked. Other formats are checked when `check_render` is true.
+///
+/// # Errors
+/// Returns [`OutputCheckError`] when the rendered body violates its output format.
+pub fn check_composed_output(
+    request: &ComposeRequest,
+    result: &crate::ComposeResult,
+    check_render: bool,
+) -> Result<CheckedOutput, OutputCheckError> {
+    let path = &result.resolve_result.resolved_path;
+    let meta = RenderCheckMeta::for_request(request, path);
+    let checked = if check_render || meta.output_format() == OutputFormat::Json {
+        check_rendered_output_with_meta(meta, &result.rendered_text)
+    } else {
+        check_rendered_output(OutputFormat::Text, path, &result.rendered_text)
+    };
+    checked.map_err(|error| error.with_failing_pass(result.failing_pass))
+}
+
 /// Maximum supported number of nested JSON objects and arrays.
 ///
 /// Keeps parsing, value destruction and append serialization within the

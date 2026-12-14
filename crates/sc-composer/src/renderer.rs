@@ -130,12 +130,7 @@ fn cdata_escape_filter(value: &str) -> JinjaValue {
 }
 
 fn turtle_escape_filter(value: &str) -> String {
-    value
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('\n', "\\n")
-        .replace('\r', "\\r")
-        .replace('\t', "\\t")
+    escape_string_contents(value, false)
 }
 
 fn md_table_safe_filter(value: &str) -> String {
@@ -217,30 +212,28 @@ fn frontmatter_safe_filter(value: &str) -> JinjaValue {
 }
 
 fn yaml_safe_filter(value: &str) -> String {
-    let escaped = value
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('\n', "\\n")
-        .replace('\t', "\\t")
-        .replace('\r', "\\r");
-    format!("\"{escaped}\"")
+    format!("\"{}\"", turtle_escape_filter(value))
 }
 
 fn toml_string_contents(value: &JinjaValue) -> String {
     let rendered = value
         .as_str()
         .map_or_else(|| value.to_string(), ToOwned::to_owned);
+    escape_string_contents(&rendered, true)
+}
+
+fn escape_string_contents(rendered: &str, all_controls: bool) -> String {
     let mut escaped = String::with_capacity(rendered.len());
     for character in rendered.chars() {
         match character {
             '\\' => escaped.push_str("\\\\"),
             '"' => escaped.push_str("\\\""),
-            '\u{0008}' => escaped.push_str("\\b"),
+            '\u{0008}' if all_controls => escaped.push_str("\\b"),
             '\t' => escaped.push_str("\\t"),
             '\n' => escaped.push_str("\\n"),
-            '\u{000c}' => escaped.push_str("\\f"),
+            '\u{000c}' if all_controls => escaped.push_str("\\f"),
             '\r' => escaped.push_str("\\r"),
-            character if character.is_control() => {
+            character if all_controls && character.is_control() => {
                 write!(escaped, "\\u{:04X}", character as u32)
                     .expect("writing to a String cannot fail");
             }
@@ -418,16 +411,11 @@ impl Renderer {
         close: &str,
         json_escape_mode: JsonEscapeMode,
     ) -> Result<Self, RenderError> {
-        let open = open.to_owned();
-        let close = close.to_owned();
-        Self::try_with_json_escape_mode(json_escape_mode, |env| {
-            let syntax = minijinja::syntax::SyntaxConfig::builder()
-                .variable_delimiters(open, close)
-                .build()
-                .map_err(RenderError::render)?;
-            env.set_syntax(syntax);
-            Ok(())
-        })
+        Self::with_delimiters_and_escape_mode(
+            open,
+            close,
+            TemplateEscapeMode::Json(json_escape_mode),
+        )
     }
 
     /// Create a renderer with non-default variable delimiters and an explicit
@@ -628,8 +616,7 @@ pub fn render_loaded_template_with_json_escape_mode(
     request: LoadedTemplateRequest,
     json_escape_mode: JsonEscapeMode,
 ) -> Result<RenderedArtifact, RenderError> {
-    let mut env = Environment::new();
-    configure_environment(&mut env, TemplateEscapeMode::Json(json_escape_mode));
+    let mut env = Renderer::with_json_escape_mode(json_escape_mode).env;
     for asset in request.supporting_templates {
         env.add_template_owned(asset.template_name, asset.template_text)
             .map_err(template_render_error)?;

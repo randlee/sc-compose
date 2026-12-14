@@ -33,13 +33,8 @@ fn compose(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
     let inner = sc_composer::compose(&request.inner).map_err(compose_error_to_pyerr)?;
     // Same checked-render contract as `sc-compose render`: a JSON output that
     // is not one complete JSON document is an error, never a returned body.
-    let meta = sc_composer::RenderCheckMeta::for_request(
-        &request.inner,
-        &inner.resolve_result.resolved_path,
-    );
-    sc_composer::check_rendered_output_with_meta(meta, &inner.rendered_text).map_err(|error| {
-        output_check_error_to_pyerr(error.with_failing_pass(inner.failing_pass))
-    })?;
+    sc_composer::check_composed_output(&request.inner, &inner, true)
+        .map_err(output_check_error_to_pyerr)?;
     Ok(PyComposeResult { inner })
 }
 

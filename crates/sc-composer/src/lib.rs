@@ -7,6 +7,7 @@
 
 /// End-to-end composition orchestration.
 pub mod composer;
+mod custom_render;
 /// Structured diagnostics and the stable `ERR_*` code registry.
 pub mod diagnostics;
 /// Parser-backed inspection of Jinja template-loading directives.
@@ -57,6 +58,8 @@ pub use composer::{
     protect_higher_braces, render_all,
 };
 #[doc(inline)]
+pub use custom_render::compose_with_delimiters;
+#[doc(inline)]
 pub use diagnostics::{
     DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticCode, DiagnosticEnvelope, DiagnosticSeverity,
 };
@@ -102,7 +105,8 @@ pub use path_utils::to_forward_slash;
 #[doc(inline)]
 pub use render_check::{
     CheckedOutput, ContextSummary, OutputCheckError, OutputCheckReason, OutputFormat,
-    RenderCheckMeta, RenderCheckReport, check_rendered_output, check_rendered_output_with_meta,
+    RenderCheckMeta, RenderCheckReport, check_composed_output, check_rendered_output,
+    check_rendered_output_with_meta,
 };
 #[doc(inline)]
 pub use renderer::{
