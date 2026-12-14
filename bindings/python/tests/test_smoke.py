@@ -332,6 +332,7 @@ def test_json_extraction_matches_realistic_atm_fixture() -> None:
         "message_id": "01KZ2BV5Z6VCRQYDQWYSAZA8GB",
         "sender": TEAM_LEAD_SENDER,
     }
+
     action = next(
         occurrence
         for occurrence in report.occurrences
@@ -342,6 +343,23 @@ def test_json_extraction_matches_realistic_atm_fixture() -> None:
         ("array_index", "0", 0),
         ("object_key", "action", None),
     ]
+
+
+@pytest.mark.parametrize("field", ["include", "exclude"])
+def test_extract_filter_invalid_entry_names_its_field(field: str) -> None:
+    with pytest.raises(sc_compose.ScConfigError) as raised:
+        sc_compose.extract_variables("hello", "hello", format="raw", **{field: [42]})
+    assert raised.value.code == "ERR_EXTRACT_INVALID_REQUEST"
+    assert f"{field} entries must be strings or VariableName instances" in raised.value.message
+    assert "required_variables" not in raised.value.message
+
+
+def test_required_variable_invalid_entry_keeps_its_message() -> None:
+    with pytest.raises(sc_compose.ScValidationError) as raised:
+        sc_compose.PassConfig(1, required_variables=[42])
+    assert raised.value.message == (
+        "required_variables entries must be strings or VariableName instances"
+    )
 
 
 def test_yaml_extraction_matches_realistic_atm_fixture_and_skips_frontmatter() -> None:

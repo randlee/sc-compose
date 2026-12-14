@@ -204,14 +204,14 @@ fn extract_variables(
     exclude: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyExtractionReport> {
     let format = parse_extract_format(format)?;
-    let include = crate::convert::extract_variable_names(include).map_err(|error| {
+    let include = crate::convert::extract_variable_names(include, "include").map_err(|error| {
         config_error_with_recovery_hints(
             format!("invalid extraction include filter: {error}"),
             Some("ERR_EXTRACT_INVALID_REQUEST"),
             vec!["use valid variable names in the include filter".to_owned()],
         )
     })?;
-    let exclude = crate::convert::extract_variable_names(exclude).map_err(|error| {
+    let exclude = crate::convert::extract_variable_names(exclude, "exclude").map_err(|error| {
         config_error_with_recovery_hints(
             format!("invalid extraction exclude filter: {error}"),
             Some("ERR_EXTRACT_INVALID_REQUEST"),

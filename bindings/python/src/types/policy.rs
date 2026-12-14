@@ -357,7 +357,10 @@ impl PyPassConfig {
                 } else {
                     pass_number
                 },
-                required_variables: extract_variable_names(required_variables)?,
+                required_variables: extract_variable_names(
+                    required_variables,
+                    "required_variables",
+                )?,
                 defaults: extract_var_map(defaults)?,
                 metadata: extract_metadata_map(metadata)?,
             },

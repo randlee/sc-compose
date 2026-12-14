@@ -40,6 +40,7 @@ pub(crate) fn extract_runtime_kind(
 
 pub(crate) fn extract_variable_names(
     value: Option<&Bound<'_, PyAny>>,
+    field: &str,
 ) -> PyResult<Vec<VariableName>> {
     let Some(value) = value else {
         return Ok(Vec::new());
@@ -54,7 +55,7 @@ pub(crate) fn extract_variable_names(
 
         let raw = item.extract::<String>().map_err(|_error| {
             validation_error(
-                "required_variables entries must be strings or VariableName instances".to_owned(),
+                format!("{field} entries must be strings or VariableName instances"),
                 None,
             )
         })?;
