@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::ffi::CString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
@@ -713,21 +713,34 @@ impl PyBeadComposeRequest {
 }
 
 fn apply_config(py: Python<'_>, request: &mut BeadComposeRequest) -> PyResult<()> {
-    let Ok(root) = request.working_directory.canonicalize() else {
-        return Ok(());
+    let (allowed_roots, bd_executable) = load_execution_config(py, &request.working_directory)?;
+    request.allowed_roots.extend(allowed_roots);
+    if request.bd_executable.is_none() {
+        request.bd_executable = bd_executable;
+    }
+    Ok(())
+}
+
+fn load_execution_config(
+    py: Python<'_>,
+    working_directory: &Path,
+) -> PyResult<(Vec<PathBuf>, Option<PathBuf>)> {
+    let Ok(root) = working_directory.canonicalize() else {
+        return Ok((Vec::new(), None));
     };
     let settings = sc_compose_config::load(&sc_compose_config::LoadContext::from_process(root));
     let warnings = py.import("warnings")?;
     for warning in &settings.warnings {
         warnings.call_method1("warn", (format!("{}: {warning:?}", warning.code()),))?;
     }
-    request
-        .allowed_roots
-        .extend(settings.allowed_roots.into_iter().map(|root| root.path));
-    if request.bd_executable.is_none() {
-        request.bd_executable = settings.bd_executable.map(|path| path.value);
-    }
-    Ok(())
+    Ok((
+        settings
+            .allowed_roots
+            .into_iter()
+            .map(|root| root.path)
+            .collect(),
+        settings.bd_executable.map(|path| path.value),
+    ))
 }
 
 #[pyfunction]
@@ -745,6 +758,8 @@ fn load_allowed_roots(py: Python<'_>, start: &Bound<'_, PyAny>) -> PyResult<PyEf
         warnings: settings.warnings,
     })
 }
+
+mod direct;
 
 fn execute_with_operation(
     py: Python<'_>,
@@ -1030,6 +1045,7 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(validate, module)?)?;
     module.add_function(wrap_pyfunction!(preview_pour, module)?)?;
     module.add_function(wrap_pyfunction!(pour, module)?)?;
+    module.add_function(wrap_pyfunction!(direct::pour_formula, module)?)?;
     module.add_function(wrap_pyfunction!(preview_attach, module)?)?;
     module.add_function(wrap_pyfunction!(attach, module)?)?;
     module.add_function(wrap_pyfunction!(repour, module)?)?;

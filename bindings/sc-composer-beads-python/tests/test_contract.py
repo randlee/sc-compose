@@ -4,6 +4,7 @@ import builtins
 import inspect
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -479,6 +480,107 @@ def test_python_and_cli_preview_receipts_have_the_same_stages(tmp_path: Path, sc
         stage.stage for stage in python_receipt.stages
     ]
     assert cli_receipt["outcome"] == python_receipt.outcome.kind
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_pour_formula_matches_direct_cli_contract(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    sc_compose_cli: Path,
+    dry_run: bool,
+) -> None:
+    fake_bd, trace = _write_fake_bd(tmp_path)
+    bd_name = "bd.cmd" if os.name == "nt" else "bd"
+    active_registry = json.dumps({"path": str(tmp_path / ".beads")})
+    cooked_formula = json.dumps(
+        {"formula": "demo", "type": "workflow", "steps": [{"id": "build", "title": "Build phase-z"}]}
+    )
+    created_ids = json.dumps(
+        {"ids": {"_root": "proj-1", "step:build": "proj-1.chain-build"}}
+    )
+    if os.name == "nt":
+        fake_bd.write_text(
+            "@echo off\r\n"
+            'if /I "%~1"=="where" echo '
+            f"{active_registry}"
+            "\r\n"
+            'if /I "%~1"=="cook" echo '
+            f"{cooked_formula}"
+            "\r\n"
+            'if /I "%~1"=="create" echo '
+            f"{created_ids}"
+            "\r\n"
+            f'echo %~1>>"{trace}"\r\n',
+            encoding="utf-8",
+            newline="",
+        )
+    else:
+        fake_bd.write_text(
+            "#!/bin/sh\n"
+            f"printf '%s\\n' \"$1\" >> '{trace}'\n"
+            f"if [ \"$1\" = where ]; then printf '%s' '{active_registry}'; fi\n"
+                f"if [ \"$1\" = cook ]; then printf '%s' '{cooked_formula}'; fi\n"
+                f"if [ \"$1\" = create ]; then printf '%s' '{created_ids}'; fi\n",
+            encoding="utf-8",
+        )
+        fake_bd.chmod(fake_bd.stat().st_mode | stat.S_IXUSR)
+    shutil.copy2(fake_bd, tmp_path / bd_name)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ.get('PATH', '')}")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".beads" / "formulas").mkdir(parents=True)
+    formula = tmp_path / ".beads" / "formulas" / "demo.formula.toml.j2"
+    formula.write_text(
+        'formula = "demo"\nversion = 1\ntype = "workflow"\n'
+        "[vars.plan]\nrequired = true\n"
+        '[[steps]]\nid = "build"\ntitle = "Build {{ plan }}"\n',
+        encoding="utf-8",
+    )
+    variables = {"plan": "phase-z"}
+
+    wheel_receipt = beads.pour_formula(formula, variables=variables, dry_run=dry_run).to_json()
+    arguments = [
+        str(sc_compose_cli), "bead", "pour", "demo",
+        "--var", "plan=phase-z", "--json",
+    ]
+    if dry_run:
+        arguments.append("--dry-run")
+    completed = subprocess.run(
+        arguments,
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    cli_receipt = json.loads(completed.stdout)["payload"]
+
+    def comparable(receipt: dict[str, object]) -> dict[str, object]:
+        stages = receipt["stages"]
+        assert isinstance(stages, list)
+        return {
+            "schema": receipt["schema"],
+            "operation": receipt["operation"],
+            "rendered_formula": re.sub(
+                r"\.sc-compose-pour-\d+-\d+", ".sc-compose-pour", receipt["rendered_formula"]
+            ),
+            "outcome": receipt["outcome"],
+            "pour_mode": receipt["pour_mode"],
+            "stages": [
+                {
+                    key: [
+                        re.sub(r"\.sc-compose-pour-\d+-\d+", ".sc-compose-pour", argument)
+                        for argument in value
+                    ]
+                    if key == "argv" and isinstance(value, list)
+                    else value
+                    for key, value in stage.items()
+                    if key != "elapsed_ms"
+                }
+                for stage in stages
+            ],
+        }
+
+    assert comparable(wheel_receipt) == comparable(cli_receipt)
 
 
 def test_python_and_cli_render_use_the_same_configured_peer_root(

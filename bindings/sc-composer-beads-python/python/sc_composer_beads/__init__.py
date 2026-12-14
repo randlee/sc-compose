@@ -34,6 +34,7 @@ from ._native import (
     repour,
     preview_pour,
     preview_repour,
+    pour_formula,
     render,
     validate,
 )
@@ -57,6 +58,7 @@ __all__ = [
     "pour",
     "attach", "preview_attach", "repour",
     "preview_pour", "preview_repour",
+    "pour_formula",
     "render",
     "validate",
 ]
