@@ -137,7 +137,8 @@ Each fix bead starts with a test that fails on develop; each issue closes when i
 | #1164 relation rules | Z4.3 | sc-composer-beads expands `options` / `each` / format-string endpoints from `<formula>.relations.json` into concrete relations |
 | #1046 floors.toml | Z4.4 | read a template's declared sc-compose minimum and report it |
 | #607 html_escape_mode | Z4.5 | front-matter switch plus a diagnostic for unmarked fragments; both additive |
-| #1149 benchmark report pack | Z4.6 | example pack in sc-compose-packs (after Z1.6) |
+| #1149 benchmark report pack | Z4.6 | example pack in sc-compose-packs (after Z1.6); reuse closed PR #1150 |
+| #1151 sccache | Z4.7 | sccache action in existing ci.yml jobs (Rand named it 2026-12-13) |
 
 Not in phase Z:
 - **Already fixed:** #611 (wheels are abi3-py39), so close it.
@@ -152,7 +153,6 @@ Not in phase Z:
   - #502;
   - #469.
 - **CI:**
-  - #1151 needs a new action, so it needs Rand;
   - #851;
   - #353.
 - **Blocked:** #1146 (beads-cache unpublished).
