@@ -160,7 +160,7 @@ pub fn render_many(request: &RenderManyRequest) -> Result<RenderManyResult, Rend
     let mut generated_outputs = Vec::with_capacity(discovered.len() + 1);
 
     for source_entry in discovered {
-        let job = render_job(source_entry, &request.source_set.id, &resolved_template)?;
+        let job = render_job(source_entry, &resolved_template)?;
         write_rendered_entry(&request.root, &job)?;
         generated_outputs.push(job.source_entry.record.output_path.clone());
         entries.push(manifest_entry_from_source(&job.source_entry));
@@ -233,15 +233,13 @@ fn discover_sources(
 
 fn render_job(
     source_entry: SourceEntry,
-    template_name: &str,
     template: &ResolvedTemplate,
 ) -> Result<RenderJob, RenderManyError> {
-    let rendered = render_entry(&source_entry, template_name, template).map_err(|source| {
-        RenderManyError::Render {
+    let rendered =
+        render_entry(&source_entry, template).map_err(|source| RenderManyError::Render {
             source_path: source_entry.record.source_path.clone(),
             source: Box::new(source),
-        }
-    })?;
+        })?;
     Ok(RenderJob {
         source_entry,
         rendered,
@@ -327,7 +325,6 @@ fn relative_source_path<'a>(
 
 fn render_entry(
     entry: &SourceEntry,
-    template_name: &str,
     template: &ResolvedTemplate,
 ) -> Result<RenderedArtifact, RenderError> {
     if template.uses_report_context {
@@ -337,27 +334,10 @@ fn render_entry(
         );
     }
 
-    let mut context = BTreeMap::new();
-    context.insert(
-        "source_path".to_owned(),
-        Value::String(to_forward_slash(&entry.record.source_path)),
-    );
-    context.insert(
-        "output_path".to_owned(),
-        Value::String(to_forward_slash(&entry.record.output_path)),
-    );
-    context.insert(
-        "metadata".to_owned(),
-        serde_json::json!(entry.record.metadata),
-    );
-    context.insert(
-        "sets".to_owned(),
-        entry
-            .record
-            .sets
-            .clone()
-            .map_or(Value::Null, |sets| serde_json::json!(sets)),
-    );
+    let Value::Object(record) = serde_json::json!(entry.record) else {
+        unreachable!("source entry record serializes as an object");
+    };
+    let mut context: BTreeMap<String, Value> = record.into_iter().collect();
     context.insert(
         "raw_source".to_owned(),
         Value::String(entry.raw_source.clone()),
@@ -365,11 +345,7 @@ fn render_entry(
     context.insert("body".to_owned(), Value::String(entry.body.clone()));
 
     render_loaded_template(LoadedTemplateRequest {
-        template_name: if template.template_name.is_empty() {
-            template_name.to_owned()
-        } else {
-            template.template_name.clone()
-        },
+        template_name: template.template_name.clone(),
         template_text: template.template_text.clone(),
         context,
         supporting_templates: template.supporting_templates.clone(),

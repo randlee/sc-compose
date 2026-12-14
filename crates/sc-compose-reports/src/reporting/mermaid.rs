@@ -90,49 +90,33 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
         escape_label(&spec.spec.title)
     ));
 
-    for table in &spec.tables_read {
-        let node = sanitize_node_id(&format!("read-{table}"));
-        lines.push(format!("  {node}[\"read: {}\"]", escape_label(table)));
-        lines.push(format!("  {query_id} --> {node}"));
+    for (role, tables) in [("read", &spec.tables_read), ("write", &spec.tables_written)] {
+        for table in tables {
+            let node = sanitize_node_id(&format!("{role}-{table}"));
+            lines.push(format!("  {node}[\"{role}: {}\"]", escape_label(table)));
+            lines.push(format!("  {query_id} --> {node}"));
+        }
     }
-    for table in &spec.tables_written {
-        let node = sanitize_node_id(&format!("write-{table}"));
-        lines.push(format!("  {node}[\"write: {}\"]", escape_label(table)));
-        lines.push(format!("  {query_id} --> {node}"));
+    for (role, items) in [
+        ("filters", &spec.filters),
+        ("ordering", &spec.ordering),
+        ("tx", &spec.transactional_assumptions),
+    ] {
+        if !items.is_empty() {
+            let node = sanitize_node_id(&format!("{role}-{}", spec.spec.id));
+            lines.push(format!(
+                "  {node}[\"{role}: {}\"]",
+                escape_label(&items.join("; "))
+            ));
+            lines.push(format!("  {query_id} -.-> {node}"));
+        }
     }
-    if !spec.filters.is_empty() {
-        let node = sanitize_node_id(&format!("filters-{}", spec.spec.id));
-        lines.push(format!(
-            "  {node}[\"filters: {}\"]",
-            escape_label(&spec.filters.join("; "))
-        ));
-        lines.push(format!("  {query_id} -.-> {node}"));
-    }
-    if !spec.ordering.is_empty() {
-        let node = sanitize_node_id(&format!("ordering-{}", spec.spec.id));
-        lines.push(format!(
-            "  {node}[\"ordering: {}\"]",
-            escape_label(&spec.ordering.join("; "))
-        ));
-        lines.push(format!("  {query_id} -.-> {node}"));
-    }
-    if !spec.transactional_assumptions.is_empty() {
-        let node = sanitize_node_id(&format!("tx-{}", spec.spec.id));
-        lines.push(format!(
-            "  {node}[\"tx: {}\"]",
-            escape_label(&spec.transactional_assumptions.join("; "))
-        ));
-        lines.push(format!("  {query_id} -.-> {node}"));
-    }
+    let cardinality = sanitize_node_id(&format!("cardinality-{}", spec.spec.id));
     lines.push(format!(
-        "  {}[\"cardinality: {}\"]",
-        sanitize_node_id(&format!("cardinality-{}", spec.spec.id)),
+        "  {cardinality}[\"cardinality: {}\"]",
         escape_label(&spec.cardinality)
     ));
-    lines.push(format!(
-        "  {query_id} -.-> {}",
-        sanitize_node_id(&format!("cardinality-{}", spec.spec.id))
-    ));
+    lines.push(format!("  {query_id} -.-> {cardinality}"));
     Ok(lines.join("\n"))
 }
 

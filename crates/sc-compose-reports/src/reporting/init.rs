@@ -13,7 +13,7 @@ use crate::ReportsError as CommandError;
 use crate::reporting::output::{
     MaterializedReport, ReportOutputRequest, write_report_metadata_and_archive,
 };
-use crate::reporting::path::resolve_relative_path;
+use crate::reporting::path::{canonicalize_root, resolve_relative_path};
 use crate::reporting::scaffold::{
     SMOKE_ENTRYPOINT_RELATIVE_PATH, SMOKE_METADATA_RELATIVE_PATH, write_report_scaffold,
 };
@@ -44,15 +44,7 @@ pub struct ReportsSmokeResult {
 }
 
 pub fn init_report_scaffold(root: &Path) -> Result<ReportsInitResult, CommandError> {
-    let workspace_root = fs::canonicalize(root).map_err(|error| {
-        CommandError::usage_with_code(
-            ErrorDetail::new(error).context(format!(
-                "failed to canonicalize workspace root {}",
-                root.display()
-            )),
-            DiagnosticCode::ErrConfigParse,
-        )
-    })?;
+    let workspace_root = canonicalize_root(root)?;
 
     let created_paths = write_report_scaffold(&workspace_root)?;
     Ok(ReportsInitResult {
@@ -69,15 +61,7 @@ pub fn run_smoke_report(
     observer: &mut dyn CompositionObserver,
     allowed_roots: &[ConfiningRoot],
 ) -> Result<ReportsSmokeResult, CommandError> {
-    let workspace_root = fs::canonicalize(root).map_err(|error| {
-        CommandError::usage_with_code(
-            ErrorDetail::new(error).context(format!(
-                "failed to canonicalize workspace root {}",
-                root.display()
-            )),
-            DiagnosticCode::ErrConfigParse,
-        )
-    })?;
+    let workspace_root = canonicalize_root(root)?;
     let fixture_path = resolve_relative_path(&workspace_root, fixture)?;
     let vars_path = resolve_relative_path(&workspace_root, vars)?;
     let template_path = fixture_path

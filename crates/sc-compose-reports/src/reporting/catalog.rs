@@ -38,12 +38,6 @@ impl Serialize for ReportCatalog {
     }
 }
 
-impl ReportCatalog {
-    pub(crate) fn load(repo_root: &Path) -> Result<Self, CatalogError> {
-        load_report_catalog(repo_root)
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReportDefinition {
     pub id: String,
@@ -83,14 +77,7 @@ pub(super) fn parse_catalog(contents: &str) -> Result<CatalogDocument, toml::de:
 }
 
 pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogError> {
-    load_report_catalog_from_path(repo_root, Path::new(REPORT_CATALOG_RELATIVE_PATH))
-}
-
-pub fn load_report_catalog_from_path(
-    repo_root: &Path,
-    catalog_path: &Path,
-) -> Result<ReportCatalog, CatalogError> {
-    let catalog_path = resolve_catalog_path(repo_root, catalog_path);
+    let catalog_path = repo_root.join(REPORT_CATALOG_RELATIVE_PATH);
     let contents = std::fs::read_to_string(&catalog_path).map_err(|source| CatalogError::Read {
         path: catalog_path.clone(),
         source,
@@ -216,12 +203,4 @@ fn normalized_relative_path(
     }
 
     Ok(path)
-}
-
-fn resolve_catalog_path(repo_root: &Path, catalog_path: &Path) -> PathBuf {
-    if catalog_path.is_absolute() {
-        catalog_path.to_path_buf()
-    } else {
-        repo_root.join(catalog_path)
-    }
 }

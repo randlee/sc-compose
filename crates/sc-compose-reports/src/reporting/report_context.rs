@@ -88,28 +88,18 @@ pub fn stable_path_key(path: &Path) -> String {
 }
 
 fn panel_copy_json(entry: &SourceEntry) -> Option<String> {
-    entry
-        .record
-        .metadata
-        .get("copy_json")
-        .map(|value| serde_json::to_string(value).unwrap_or_else(|_| String::from("null")))
+    entry.record.metadata.get("copy_json").map(Value::to_string)
 }
 
 fn panel_fragment_href(entry: &SourceEntry) -> Option<String> {
-    entry
-        .record
-        .metadata
-        .get("fragment_href")
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-        .or_else(|| {
-            entry
-                .record
-                .metadata
-                .get("fragment")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-        })
+    ["fragment_href", "fragment"].iter().find_map(|key| {
+        entry
+            .record
+            .metadata
+            .get(*key)
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    })
 }
 
 #[cfg(test)]

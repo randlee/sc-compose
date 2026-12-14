@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::reporting::catalog::{CatalogError, ReportCatalog};
+use crate::reporting::catalog::{CatalogError, load_report_catalog};
 use crate::reporting::output::ReportMetadata;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -75,7 +75,7 @@ fn display_paths(paths: &[PathBuf]) -> String {
 }
 
 pub fn build_report_index(root: &Path) -> Result<ReportIndex, ReportIndexError> {
-    let catalog = ReportCatalog::load(root)
+    let catalog = load_report_catalog(root)
         .map_err(Box::new)
         .map_err(ReportIndexError::Catalog)?;
     let mut entries = Vec::with_capacity(catalog.reports.len());

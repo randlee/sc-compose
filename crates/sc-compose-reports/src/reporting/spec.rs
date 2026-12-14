@@ -12,7 +12,7 @@ use crate::reporting::mermaid::render_mermaid;
 use crate::reporting::output::{
     ReportOutputRequest, validate_report_id, write_report_metadata_and_archive,
 };
-use crate::reporting::path::resolve_relative_path;
+use crate::reporting::path::{canonicalize_root, resolve_relative_path};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpecHeader {
@@ -157,15 +157,7 @@ pub fn run_render_spec_report(
     spec_path: &Path,
     archive: bool,
 ) -> Result<ReportsSmokeResult, CommandError> {
-    let workspace_root = std::fs::canonicalize(root).map_err(|error| {
-        CommandError::usage_with_code(
-            ErrorDetail::new(error).context(format!(
-                "failed to canonicalize workspace root {}",
-                root.display()
-            )),
-            DiagnosticCode::ErrConfigParse,
-        )
-    })?;
+    let workspace_root = canonicalize_root(root)?;
     let (absolute_spec_path, spec) = load_report_spec(&workspace_root, spec_path)?;
     let mermaid = render_mermaid(&spec).map_err(|error| {
         CommandError::usage_with_code(

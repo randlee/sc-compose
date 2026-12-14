@@ -5,6 +5,18 @@ use sc_composer::DiagnosticCode;
 
 use crate::ReportsError as CommandError;
 
+pub fn canonicalize_root(root: &Path) -> Result<PathBuf, CommandError> {
+    std::fs::canonicalize(root).map_err(|error| {
+        CommandError::usage_with_code(
+            ErrorDetail::new(error).context(format!(
+                "failed to canonicalize workspace root {}",
+                root.display()
+            )),
+            DiagnosticCode::ErrConfigParse,
+        )
+    })
+}
+
 pub fn resolve_relative_path(workspace_root: &Path, path: &Path) -> Result<PathBuf, CommandError> {
     let joined = if path.is_absolute() {
         path.to_path_buf()

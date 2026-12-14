@@ -268,47 +268,15 @@ fn supporting_templates() -> Vec<NamedTemplateAsset> {
 }
 
 fn render_context_map(context: &ReportTemplateContext) -> BTreeMap<String, Value> {
-    let primary_panel = context.panels.first();
-    let panels = context
-        .panels
-        .iter()
-        .map(|panel| {
-            let mut panel_map = serde_json::Map::new();
-            panel_map.insert("panel_id".to_owned(), Value::String(panel.panel_id.clone()));
-            panel_map.insert("title".to_owned(), Value::String(panel.title.clone()));
-            panel_map.insert("body".to_owned(), Value::String(panel.body.clone()));
-            panel_map.insert(
-                "copy_text".to_owned(),
-                Value::String(panel.copy_text.clone()),
-            );
-            panel_map.insert(
-                "copy_json".to_owned(),
-                panel.copy_json.clone().map_or(Value::Null, Value::String),
-            );
-            panel_map.insert(
-                "fragment_href".to_owned(),
-                panel
-                    .fragment_href
-                    .clone()
-                    .map_or(Value::Null, Value::String),
-            );
-            Value::Object(panel_map)
-        })
-        .collect();
-
-    let mut map = BTreeMap::new();
-    map.insert("title".to_owned(), Value::String(context.title.clone()));
-    map.insert("panels".to_owned(), Value::Array(panels));
+    let Value::Object(mut map) = serde_json::json!(context) else {
+        unreachable!("report template context serializes as an object");
+    };
     map.insert(
         "panel_body_text".to_owned(),
-        primary_panel.map_or(Value::Null, |panel| Value::String(panel.body.clone())),
-    );
-    map.insert(
-        "report_metadata".to_owned(),
         context
-            .report_metadata
-            .as_ref()
-            .map_or(Value::Null, |metadata| serde_json::json!(metadata)),
+            .panels
+            .first()
+            .map_or(Value::Null, |panel| Value::String(panel.body.clone())),
     );
-    map
+    map.into_iter().collect()
 }
