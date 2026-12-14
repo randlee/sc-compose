@@ -27,7 +27,7 @@ fn render_state_machine(spec: &StateMachineSpec) -> Result<String, MermaidRender
             .iter()
             .flat_map(|transition| [transition.from.as_str(), transition.to.as_str()]),
     ) {
-        check_node_id(&mut seen, id)?;
+        check_node_id(&mut seen, id, "state")?;
     }
 
     let mut lines = vec!["stateDiagram-v2".to_owned()];
@@ -138,38 +138,43 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
 
 fn validate_sql_ids(spec: &SqlQuerySpec) -> Result<(), MermaidRenderError> {
     let mut seen = BTreeMap::new();
-    check_node_id(&mut seen, &spec.spec.id)?;
+    check_node_id(&mut seen, &spec.spec.id, "query")?;
     for table in &spec.tables_read {
-        check_node_id(&mut seen, &format!("read-{table}"))?;
+        check_node_id(&mut seen, &format!("read-{table}"), "read")?;
     }
     for table in &spec.tables_written {
-        check_node_id(&mut seen, &format!("write-{table}"))?;
+        check_node_id(&mut seen, &format!("write-{table}"), "write")?;
     }
     if !spec.filters.is_empty() {
-        check_node_id(&mut seen, &format!("filters-{}", spec.spec.id))?;
+        check_node_id(&mut seen, &format!("filters-{}", spec.spec.id), "filters")?;
     }
     if !spec.ordering.is_empty() {
-        check_node_id(&mut seen, &format!("ordering-{}", spec.spec.id))?;
+        check_node_id(&mut seen, &format!("ordering-{}", spec.spec.id), "ordering")?;
     }
     if !spec.transactional_assumptions.is_empty() {
-        check_node_id(&mut seen, &format!("tx-{}", spec.spec.id))?;
+        check_node_id(&mut seen, &format!("tx-{}", spec.spec.id), "transaction")?;
     }
-    check_node_id(&mut seen, &format!("cardinality-{}", spec.spec.id))
+    check_node_id(
+        &mut seen,
+        &format!("cardinality-{}", spec.spec.id),
+        "cardinality",
+    )
 }
 
 fn check_node_id(
-    seen: &mut BTreeMap<String, String>,
+    seen: &mut BTreeMap<String, (String, &'static str)>,
     input: &str,
+    role: &'static str,
 ) -> Result<(), MermaidRenderError> {
     let node = sanitize_node_id(input);
-    if let Some(previous) = seen.get(&node)
-        && previous != input
+    if let Some((previous, previous_role)) = seen.get(&node)
+        && (previous != input || *previous_role != role)
     {
         return Err(MermaidRenderError {
             message: format!("node IDs {previous:?} and {input:?} collide as {node:?}"),
         });
     }
-    seen.insert(node, input.to_owned());
+    seen.insert(node, (input.to_owned(), role));
     Ok(())
 }
 
@@ -287,5 +292,21 @@ mod tests {
             metadata: ReportSpecMetadata::default(),
         });
         render_mermaid(&spec).expect_err("sanitized table IDs must be unique");
+    }
+
+    #[test]
+    fn query_and_table_with_same_raw_node_name_are_rejected() {
+        let spec = ReportSpec::SqlQuery(SqlQuerySpec {
+            spec: spec_header("sql_query", "read-users", "Query"),
+            purpose: "test".into(),
+            tables_read: vec!["users".into()],
+            tables_written: Vec::new(),
+            filters: Vec::new(),
+            ordering: Vec::new(),
+            cardinality: "one".into(),
+            transactional_assumptions: Vec::new(),
+            metadata: ReportSpecMetadata::default(),
+        });
+        render_mermaid(&spec).expect_err("different node roles must not collapse");
     }
 }
