@@ -519,20 +519,7 @@ fn copy_import(source: &Path, destination: &Path) -> Result<()> {
         source
             .file_name()
             .ok_or_else(|| pack_error!("missing source filename for {}", source.display()))
-            .and_then(|name| {
-                fs::copy(source, destination.join(name))
-                    .map(|_| ())
-                    .map_err(|error| {
-                        PackError::context(
-                            error,
-                            format!(
-                                "failed to copy {} into {}",
-                                source.display(),
-                                destination.display()
-                            ),
-                        )
-                    })
-            })
+            .and_then(|name| copy_file(source, &destination.join(name), destination))
     };
     finish_import(result, destination, || fs::remove_dir_all(destination))
 }
@@ -584,19 +571,23 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
             })?;
             copy_directory_recursive(&source_path, &destination_path)?;
         } else {
-            fs::copy(&source_path, &destination_path).map_err(|error| {
-                PackError::context(
-                    error,
-                    format!(
-                        "failed to copy {} into {}",
-                        source_path.display(),
-                        destination_path.display()
-                    ),
-                )
-            })?;
+            copy_file(&source_path, &destination_path, &destination_path)?;
         }
     }
     Ok(())
+}
+
+fn copy_file(source: &Path, destination: &Path, context: &Path) -> Result<()> {
+    fs::copy(source, destination).map(|_| ()).map_err(|error| {
+        PackError::context(
+            error,
+            format!(
+                "failed to copy {} into {}",
+                source.display(),
+                context.display()
+            ),
+        )
+    })
 }
 
 #[cfg(test)]
