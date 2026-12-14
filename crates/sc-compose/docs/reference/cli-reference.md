@@ -282,8 +282,12 @@ Usage: sc-compose init [OPTIONS]
 Lint repository templates
 
 ```text
-Usage: sc-compose lint [OPTIONS]
+Usage: sc-compose lint [OPTIONS] [TEMPLATE]...
 ```
+
+**Arguments:**
+
+- `templates`
 
 **Options:**
 

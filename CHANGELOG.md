@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `sc-compose lint [<template>...]` runs the existing template analyzer for named templates, or the repository template-contract sweep with no template. The Python wheel exposes the same behavior as `sc_compose.lint_templates()`.
 - Beads composition requests accept optional `allowed_roots` for confined template reads. Output and Beads operations remain confined to the working directory; existing requests remain compatible.
 - Layered sc-compose configuration supplies read roots and optional path overrides to the CLI and Python bindings.
 

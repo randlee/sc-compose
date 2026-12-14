@@ -1,13 +1,80 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use crate::cli::{Mode, RenderArgs, ResolveArgs, ValidateArgs};
+use crate::cli::{LintArgs, Mode, RenderArgs, ResolveArgs, ValidateArgs};
 use crate::commands::template_lint::lint_request;
 use crate::path_utils::to_forward_slash;
 use crate::render_request::build_request;
 use crate::{CommandError, print_json};
-use anyhow::anyhow;
+use anyhow::{Context, anyhow};
 use sc_composer::{CompositionObserver, DiagnosticCode};
+
+pub(crate) fn run_named_lint(
+    args: &LintArgs,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
+    let root = sc_composer::ConfiningRoot::new(&args.root)
+        .with_context(|| format!("failed to canonicalize root {}", args.root.display()))
+        .map_err(|error| CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse))?;
+    let mut diagnostics = Vec::new();
+    let mut reports = Vec::new();
+    for template in &args.templates {
+        let mut request = sc_composer::ComposeRequest {
+            runtime: None,
+            mode: sc_composer::ComposeMode::File {
+                template_path: template.clone(),
+            },
+            root: root.clone(),
+            vars_input: BTreeMap::new(),
+            vars_env: BTreeMap::new(),
+            vars_defaults: BTreeMap::new(),
+            guidance_block: None,
+            user_prompt: None,
+            policy: sc_composer::ComposePolicy::default(),
+        };
+        context.apply_roots(&mut request);
+        let path = if template.is_absolute() {
+            template.clone()
+        } else {
+            root.as_path().join(template)
+        };
+        let path = path
+            .canonicalize()
+            .map_err(|error| CommandError::usage(anyhow!(error)))?;
+        let lint_diagnostics = lint_request(&request)?;
+        let meta = sc_composer::RenderCheckMeta::for_request(&request, &path);
+        reports.push(
+            serde_json::to_value(sc_composer::RenderCheckReport::StaticOnly {
+                meta,
+                diagnostics: lint_diagnostics.clone(),
+            })
+            .map_err(|error| CommandError::usage(anyhow!(error)))?,
+        );
+        diagnostics.extend(lint_diagnostics);
+    }
+    let exit_status = if diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.severity == sc_composer::DiagnosticSeverity::Error)
+    {
+        crate::exit_codes::VALIDATION_OR_RENDER_FAIL
+    } else {
+        crate::exit_codes::SUCCESS
+    };
+    if args.json {
+        let payload = serde_json::json!({
+            "templates": reports,
+            "valid": exit_status == crate::exit_codes::SUCCESS,
+        });
+        print_json(Some(context), payload, diagnostics).map_err(CommandError::usage)?;
+    } else if diagnostics.is_empty() {
+        println!("valid (static_only)");
+    } else {
+        for diagnostic in &diagnostics {
+            println!("{}", format_diagnostic(diagnostic));
+        }
+    }
+    Ok(exit_status)
+}
 
 #[path = "compose_output.rs"]
 mod compose_output;

@@ -10,6 +10,8 @@ mod frontmatter_discovery;
 mod fuzz_regressions;
 #[path = "cli/help.rs"]
 mod help;
+#[path = "cli/lint.rs"]
+mod lint;
 #[path = "cli/observability.rs"]
 mod observability;
 #[path = "cli/render.rs"]

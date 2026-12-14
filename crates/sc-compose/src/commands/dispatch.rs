@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use crate::CommandError;
 use crate::cli::{Cli, Command, ExamplesSubcommand, TemplatesSubcommand};
 use crate::commands::bead::run_bead;
-use crate::commands::compose::{run_render, run_resolve, run_validate};
+use crate::commands::compose::{run_named_lint, run_render, run_resolve, run_validate};
 use crate::commands::examples::{run_examples_list, run_examples_render};
 use crate::commands::extract::run_extract;
 use crate::commands::help::run_help;
@@ -42,7 +42,11 @@ pub(crate) fn run(
             })
         }
         Command::Lint(args) => observe_command(observer, "lint", args.json, |_observer| {
-            run_repository_lint(&args, context)
+            if args.templates.is_empty() {
+                run_repository_lint(&args, context)
+            } else {
+                run_named_lint(&args, context)
+            }
         }),
         Command::Help(args) => run_help(&args, context),
         Command::Render(args) => {

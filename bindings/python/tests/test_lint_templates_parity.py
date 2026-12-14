@@ -1,0 +1,65 @@
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+from typing import Any
+
+import sc_compose
+
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _cli_lint(root: Path, *templates: str) -> dict[str, Any]:
+    output = subprocess.run(
+        [
+            "cargo",
+            "run",
+            "--quiet",
+            "--manifest-path",
+            str(REPO_ROOT / "Cargo.toml"),
+            "-p",
+            "sc-compose",
+            "--",
+            "lint",
+            *templates,
+            "--root",
+            str(root),
+            "--json",
+        ],
+        cwd=REPO_ROOT,
+        env=os.environ.copy(),
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert output.returncode in (0, 2), output.stderr
+    return json.loads(output.stdout)
+
+
+def _wheel_report(report: sc_compose.LintReport) -> dict[str, Any]:
+    return {
+        "schema_version": report.schema_version,
+        "payload": report.payload,
+        "diagnostics": report.diagnostics,
+    }
+
+
+def test_lint_templates_parity(tmp_path: Path) -> None:
+    root = tmp_path.resolve()
+    clean = root / "templates" / "clean.json.j2"
+    invalid = root / "nested" / "invalid.json.j2"
+    clean.parent.mkdir(parents=True)
+    invalid.parent.mkdir(parents=True)
+    clean.write_text('{"value": {{ value | tojson }}}\n', encoding="utf-8")
+    invalid.write_text('{"value": "{{ value }}"}\n', encoding="utf-8")
+
+    named_wheel = sc_compose.lint_templates([Path("nested/invalid.json.j2")], root=root)
+    named_cli = _cli_lint(root, "nested/invalid.json.j2")
+    assert _wheel_report(named_wheel) == named_cli
+
+    sweep_wheel = sc_compose.lint_templates(root=root)
+    sweep_cli = _cli_lint(root)
+    assert _wheel_report(sweep_wheel) == sweep_cli

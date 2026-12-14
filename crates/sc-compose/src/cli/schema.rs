@@ -73,6 +73,8 @@ pub(crate) struct ReferenceArgs {
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct LintArgs {
+    #[arg(value_name = "TEMPLATE")]
+    pub(crate) templates: Vec<PathBuf>,
     #[arg(long, default_value = ".", help = "Repository root to scan")]
     pub(crate) root: PathBuf,
     #[arg(long, help = "Emit the lint report as machine-readable JSON")]

@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
+use serde_json::{Value, json};
 
 use crate::convert::{
     coerce_path_like, extract_json_context, extract_pass_contexts, json_to_py, py_to_json_value,
@@ -19,6 +20,172 @@ use crate::types::{
     PyParsedTemplate, PyRenderedArtifact, PyResolveResult, PyValidationReport, PyVariableName,
     PyVerifyResult, PyWriteResult,
 };
+
+#[pyclass(name = "LintReport")]
+#[derive(Clone, Debug)]
+struct PyLintReport {
+    inner: Value,
+}
+
+#[pymethods]
+impl PyLintReport {
+    #[getter]
+    fn schema_version(&self) -> String {
+        self.inner["schema_version"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    #[getter]
+    fn payload(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        json_to_py(py, &self.inner["payload"])
+    }
+
+    #[getter]
+    fn diagnostics(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        json_to_py(py, &self.inner["diagnostics"])
+    }
+}
+
+fn lint_report(payload: &Value, diagnostics: &Value) -> PyLintReport {
+    PyLintReport {
+        inner: json!({
+            "schema_version": sc_composer::DIAGNOSTIC_SCHEMA_VERSION,
+            "payload": payload,
+            "diagnostics": diagnostics,
+        }),
+    }
+}
+
+/// Run template lint for the named templates, or the repository sweep when
+/// no templates are supplied.
+#[pyfunction]
+#[pyo3(signature = (templates=None, *, root=None))]
+fn lint_templates(
+    py: Python<'_>,
+    templates: Option<&Bound<'_, PyAny>>,
+    root: Option<&Bound<'_, PyAny>>,
+) -> PyResult<PyLintReport> {
+    let templates = extract_lint_templates(templates)?;
+    let root_path = root
+        .map(coerce_path_like)
+        .transpose()?
+        .map_or_else(|| PathBuf::from("."), PathBuf::from)
+        .canonicalize()
+        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
+    let confining_root = sc_composer::ConfiningRoot::from_path_buf(root_path.clone());
+    let mut policy = sc_composer::ComposePolicy::default();
+    crate::config::apply_config(py, &confining_root, &mut policy)?;
+    if templates.is_empty() {
+        repository_lint_report(&root_path, &policy.allowed_roots)
+    } else {
+        named_lint_report(&templates, &root_path, &confining_root, &policy)
+    }
+}
+
+fn extract_lint_templates(templates: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<String>> {
+    templates.map_or_else(
+        || Ok(Vec::new()),
+        |templates| {
+            templates
+                .try_iter()?
+                .map(|item| item.and_then(|item| coerce_path_like(&item)))
+                .collect()
+        },
+    )
+}
+
+fn repository_lint_report(
+    root: &Path,
+    allowed_roots: &[sc_composer::ConfiningRoot],
+) -> PyResult<PyLintReport> {
+    let report = sc_composer::lint_repository_templates(root, allowed_roots)
+        .map_err(compose_error_to_pyerr)?;
+    let exit_status = match report.outcome {
+        sc_composer::TemplateContractsOutcome::Passed => 0,
+        sc_composer::TemplateContractsOutcome::Failed => 2,
+    };
+    let findings = report
+        .payload
+        .pointer("/data/findings")
+        .cloned()
+        .filter(Value::is_array)
+        .unwrap_or_else(|| Value::Array(Vec::new()));
+    let findings_count = findings.as_array().map_or(0, Vec::len);
+    let diagnostics = report
+        .payload
+        .get("diagnostics")
+        .cloned()
+        .filter(|value| value.as_array().is_some_and(|items| !items.is_empty()))
+        .or_else(|| report.payload.get("error").map(|error| json!([error])))
+        .unwrap_or_else(|| Value::Array(Vec::new()));
+    let payload = json!({
+        "command_id": "template-contracts",
+        "target": "template-contracts",
+        "outcome": if exit_status == 0 { "pass" } else { "failed" },
+        "exit_status": exit_status,
+        "stdout": report.raw_json,
+        "stderr": "",
+        "raw_payload": report.payload,
+        "diagnostics": diagnostics,
+        "findings": findings,
+        "findings_count": findings_count,
+        "raw_artifact": "reports/latest/sc-lint/raw/template-contracts.json",
+        "report": "reports/latest/sc-lint/index.html",
+    });
+    Ok(lint_report(&payload, &Value::Array(Vec::new())))
+}
+
+fn named_lint_report(
+    templates: &[String],
+    root_path: &Path,
+    root: &sc_composer::ConfiningRoot,
+    policy: &sc_composer::ComposePolicy,
+) -> PyResult<PyLintReport> {
+    let mut reports = Vec::with_capacity(templates.len());
+    let mut diagnostics = Vec::new();
+    for template in templates {
+        let template_path = Path::new(template);
+        let request = sc_composer::ComposeRequest {
+            runtime: None,
+            mode: sc_composer::ComposeMode::File {
+                template_path: template_path.to_path_buf(),
+            },
+            root: root.clone(),
+            vars_input: BTreeMap::new(),
+            vars_env: BTreeMap::new(),
+            vars_defaults: BTreeMap::new(),
+            guidance_block: None,
+            user_prompt: None,
+            policy: policy.clone(),
+        };
+        let resolved_path = if template_path.is_absolute() {
+            template_path.to_path_buf()
+        } else {
+            root_path.join(template_path)
+        };
+        let lint_diagnostics =
+            sc_composer::lint_request(&request).map_err(compose_error_to_pyerr)?;
+        reports.push(
+            serde_json::to_value(sc_composer::RenderCheckReport::StaticOnly {
+                meta: sc_composer::RenderCheckMeta::for_request(&request, &resolved_path),
+                diagnostics: lint_diagnostics.clone(),
+            })
+            .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?,
+        );
+        diagnostics.extend(lint_diagnostics);
+    }
+    let valid = !diagnostics
+        .iter()
+        .any(|diagnostic: &sc_composer::Diagnostic| {
+            diagnostic.severity == sc_composer::DiagnosticSeverity::Error
+        });
+    let diagnostics = serde_json::to_value(diagnostics)
+        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
+    let payload = json!({"templates": reports, "valid": valid});
+    Ok(lint_report(&payload, &diagnostics))
+}
 
 /// Render a parsed multi-pass template from fully resolved per-pass contexts.
 ///
@@ -423,6 +590,8 @@ fn discover_all_pass_tokens(
 }
 
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<PyLintReport>()?;
+    module.add_function(wrap_pyfunction!(lint_templates, module)?)?;
     module.add_function(wrap_pyfunction!(compose, module)?)?;
     module.add_function(wrap_pyfunction!(compose_file, module)?)?;
     module.add_function(wrap_pyfunction!(validate, module)?)?;
