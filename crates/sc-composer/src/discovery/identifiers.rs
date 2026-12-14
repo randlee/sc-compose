@@ -49,7 +49,6 @@ const KEYWORDS: &[&str] = &[
     "call",
     "endcall",
     "recursive",
-    "raise_exception",
 ];
 
 pub(super) fn collect_identifiers(
@@ -72,6 +71,7 @@ pub(super) fn collect_identifiers(
             || !candidate
                 .chars()
                 .any(|character| character.is_ascii_alphabetic())
+            || is_builtin_function_call(candidate, &masked_expression)
         {
             continue;
         }
@@ -84,6 +84,15 @@ pub(super) fn collect_identifiers(
             tokens.insert(variable);
         }
     }
+}
+
+fn is_builtin_function_call(candidate: &str, expression: &str) -> bool {
+    candidate == "raise_exception"
+        && expression.match_indices(candidate).all(|(start, _)| {
+            expression[start + candidate.len()..]
+                .trim_start()
+                .starts_with('(')
+        })
 }
 
 fn join_indexed_attributes(expression: &str) -> String {

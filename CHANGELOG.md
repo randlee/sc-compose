@@ -13,6 +13,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Pass-2+ render diagnostics now carry the template path.
+- Bare references to `raise_exception` render no internal function name.
 - `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
 
 ### Changed

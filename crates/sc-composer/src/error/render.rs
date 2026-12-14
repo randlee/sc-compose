@@ -1,7 +1,7 @@
 use std::backtrace::Backtrace;
 use std::error::Error as StdError;
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::display::BoxedError;
 use crate::diagnostics::DiagnosticCode;
@@ -27,6 +27,7 @@ pub struct RenderError {
 struct ErrorLocation {
     engine: EngineLocation,
     source: Option<SourceLocation>,
+    pass_input_path: Option<PathBuf>,
 }
 
 /// Where the template engine reported the failure, in the text it was given.
@@ -104,6 +105,7 @@ impl RenderError {
                 line_text: line_text.to_owned(),
             },
             source: None,
+            pass_input_path: None,
         }));
         self
     }
@@ -192,12 +194,15 @@ impl RenderError {
     /// Pass 2 and later render the output of the previous pass, so their line
     /// numbers do not correspond to any source file.
     #[must_use]
-    pub(crate) fn in_pass_input(mut self, pass: u8) -> Self {
-        if let Some(located) = &self.location {
-            let replacement = format!(
+    pub(crate) fn in_pass_input(mut self, pass: u8, template_path: Option<&Path>) -> Self {
+        let replacement = self.location.as_deref_mut().map(|located| {
+            located.pass_input_path = template_path.map(Path::to_owned);
+            format!(
                 "{}:{} of the pass {pass} input",
                 located.engine.template_name, located.engine.line
-            );
+            )
+        });
+        if let Some(replacement) = replacement {
             self.relocate_message(&replacement);
         }
         self
@@ -208,6 +213,12 @@ impl RenderError {
     #[must_use]
     pub fn location(&self) -> Option<&SourceLocation> {
         self.location.as_ref()?.source.as_ref()
+    }
+
+    /// Return the template path for an error in a later pass input.
+    #[must_use]
+    pub(crate) fn pass_input_path(&self) -> Option<&Path> {
+        self.location.as_ref()?.pass_input_path.as_deref()
     }
 
     /// Return the one-based column in the source line, when known.
