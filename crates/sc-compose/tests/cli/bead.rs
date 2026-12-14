@@ -1172,6 +1172,23 @@ fn direct_pour_rejects_duplicate_mixed_and_missing_sources_before_staging() {
     }
 }
 
+#[cfg(windows)]
+fn install_missing_formula_fake_bd(fake_bin: &Path, home: &Path) {
+    let fake_bd = fake_bin.join("bd.cmd");
+    fs::write(
+        &fake_bd,
+        "@echo off\r\nif /I \"%~1\"==\"where\" (\r\n  echo {\"path\":\"C:/nonexistent\"}\r\n  exit /b 0\r\n)\r\necho []\r\nexit /b 0\r\n",
+    )
+    .unwrap();
+    let config_dir = home.join(".sc");
+    fs::create_dir(&config_dir).unwrap();
+    fs::write(
+        config_dir.join("sc-compose.toml"),
+        format!("bd_executable = \"{}\"\n", json_safe_path(&fake_bd)),
+    )
+    .unwrap();
+}
+
 #[test]
 fn missing_direct_formula_reports_typed_source_failure() {
     let root = TempFixture::new("direct-pour-missing-source");
@@ -1184,21 +1201,7 @@ fn missing_direct_formula_reports_typed_source_failure() {
         "#!/bin/sh\nif [ \"$1\" = where ]; then printf '%s' '{\"path\":\"/nonexistent\"}'; else printf '%s' '[]'; fi\n",
     );
     #[cfg(windows)]
-    {
-        let fake_bd = fake_bin.join("bd.cmd");
-        fs::write(
-            &fake_bd,
-            "@echo off\r\nif /I \"%~1\"==\"where\" (\r\n  echo {\"path\":\"C:/nonexistent\"}\r\n  exit /b 0\r\n)\r\necho []\r\nexit /b 0\r\n",
-        )
-        .unwrap();
-        let config_dir = logs.path.join(".sc");
-        fs::create_dir(&config_dir).unwrap();
-        fs::write(
-            config_dir.join("sc-compose.toml"),
-            format!("bd_executable = \"{}\"\n", json_safe_path(&fake_bd)),
-        )
-        .unwrap();
-    }
+    install_missing_formula_fake_bd(&fake_bin, &logs.path);
     let output = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
         .args(["bead", "pour", "missing.formula.toml", "--json"])
         .env("SC_LOG_ROOT", &logs.path)
