@@ -23,8 +23,6 @@ pub(crate) struct Cli {
 pub(crate) enum Command {
     #[command(about = "Export the CLI reference model")]
     Reference(ReferenceArgs),
-    #[command(about = "Run an allowlisted sc-lint target and write its report")]
-    Lint(ScLintArgs),
     #[command(about = "Show a feature manual, or list available manual topics")]
     Help(HelpArgs),
     #[command(about = "Render a template or resolved profile")]
@@ -212,16 +210,6 @@ pub(crate) struct HelpArgs {
     #[arg(long, conflicts_with = "topic", help = "List available manual topics")]
     pub(crate) list: bool,
     #[arg(long, help = "Emit the manual response as a diagnostic JSON envelope")]
-    pub(crate) json: bool,
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ScLintArgs {
-    #[arg(long, default_value = "full", help = "Allowlisted sc-lint target")]
-    pub(crate) target: String,
-    #[arg(long, default_value = ".", help = "Repository root passed to sc-lint")]
-    pub(crate) root: PathBuf,
-    #[arg(long, help = "Emit the sc-lint envelope as machine-readable JSON")]
     pub(crate) json: bool,
 }
 
