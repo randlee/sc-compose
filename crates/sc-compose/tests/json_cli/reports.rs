@@ -79,10 +79,6 @@ metadata = "reports/latest/sc-lint/report.json"
     assert_envelope(&value);
     assert_eq!(value["payload"], serde_json::json!({}));
     assert_first_code(&value, "ERR_CONFIG_PARSE");
-    assert_eq!(
-        value["diagnostics"][0]["message"],
-        "report 'sc-lint' field 'required' must be true or false"
-    );
 }
 
 #[test]

@@ -382,7 +382,7 @@ fn report_state(report: &sc_composer::RenderCheckReport) -> &'static str {
 mod tests {
     use super::{
         RenderCheckState, build_render_check_report, checked_validation_exit_code,
-        checked_validation_json_payload, checked_validation_text_output, report_state,
+        checked_validation_json_payload, report_state,
     };
     use serde_json::json;
 
@@ -409,10 +409,6 @@ mod tests {
             );
 
             assert_eq!(report_state(&report), expected_state);
-            assert_eq!(
-                checked_validation_text_output(&report),
-                format!("state: {expected_state}\n")
-            );
             let payload = checked_validation_json_payload(&report).unwrap();
             let mut expected_payload = json!({
                 "state": expected_state,

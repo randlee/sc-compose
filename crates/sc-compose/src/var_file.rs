@@ -217,26 +217,30 @@ mod tests {
     }
 
     #[test]
-    fn top_level_non_object_messages_are_format_neutral() {
+    fn top_level_non_object_codes_are_format_neutral() {
         let json = parse_var_file_contents("42").unwrap_err();
         let yaml = parse_var_file_contents("hello").unwrap_err();
 
-        assert_eq!(json.error.to_string(), yaml.error.to_string());
+        assert_eq!(json.diagnostic_code, Some(DiagnosticCode::ErrConfigVarfile));
+        assert_eq!(yaml.diagnostic_code, Some(DiagnosticCode::ErrConfigVarfile));
     }
 
     #[test]
-    fn all_top_level_non_object_shapes_share_the_same_message() {
-        let messages = ["42", "[1, 2, 3]", "hello", "- one\n- two\n"]
+    fn all_top_level_non_object_shapes_share_the_same_code() {
+        let codes = ["42", "[1, 2, 3]", "hello", "- one\n- two\n"]
             .into_iter()
             .map(|contents| {
                 parse_var_file_contents(contents)
                     .unwrap_err()
-                    .error
-                    .to_string()
+                    .diagnostic_code
             })
             .collect::<Vec<_>>();
 
-        assert!(messages.windows(2).all(|pair| pair[0] == pair[1]));
+        assert!(
+            codes
+                .iter()
+                .all(|code| *code == Some(DiagnosticCode::ErrConfigVarfile))
+        );
     }
 
     #[test]
@@ -250,17 +254,15 @@ mod tests {
         let merge_error =
             parse_var_file_contents("defaults: &defaults\n  name: base\nitem:\n  <<: *defaults\n")
                 .unwrap_err();
-        assert!(
-            merge_error
-                .error
-                .to_string()
-                .contains("unsupported YAML merge key `<<`")
+        assert_eq!(
+            merge_error.diagnostic_code,
+            Some(DiagnosticCode::ErrConfigVarfile)
         );
 
         let invalid_error = parse_var_file_contents("{\n").unwrap_err();
         assert_eq!(
-            invalid_error.error.to_string(),
-            "var-file must be valid JSON or YAML"
+            invalid_error.diagnostic_code,
+            Some(DiagnosticCode::ErrConfigParse)
         );
     }
 
@@ -314,7 +316,6 @@ mod tests {
             error.diagnostic_code,
             Some(DiagnosticCode::ErrConfigVarfile)
         );
-        assert!(error.error.to_string().contains("invalid var-file key"));
     }
 
     #[test]
@@ -328,8 +329,10 @@ mod tests {
             Some(DiagnosticCode::ErrConfigVarfile)
         );
         let message = error.error.to_string();
-        assert!(message.contains("unsupported YAML merge key `<<`"));
-        assert!(message.contains("line 5, column 3"));
+        assert_eq!(
+            error.diagnostic_code,
+            Some(DiagnosticCode::ErrConfigVarfile)
+        );
         assert!(message.contains("expand the mapping explicitly"));
     }
 
@@ -346,12 +349,9 @@ mod tests {
                 Some(DiagnosticCode::ErrConfigVarfile),
                 "contents: {contents}"
             );
-            assert!(
-                error
-                    .error
-                    .to_string()
-                    .contains("unsupported YAML merge key"),
-                "contents: {contents}"
+            assert_eq!(
+                error.diagnostic_code,
+                Some(DiagnosticCode::ErrConfigVarfile)
             );
         }
     }

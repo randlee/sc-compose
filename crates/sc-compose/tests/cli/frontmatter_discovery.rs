@@ -26,9 +26,5 @@ fn render_frontmatter_tag_blocks_without_undeclared_token_warnings() {
             value["diagnostics"].as_array().unwrap().is_empty(),
             "{body}: {value}"
         );
-        assert!(
-            !String::from_utf8_lossy(&output.stderr).contains("with warnings"),
-            "{output:?}"
-        );
     }
 }

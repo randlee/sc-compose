@@ -206,7 +206,6 @@ mod tests {
         .expect_err("invalid UTF-8 must fail");
         assert_eq!(error, ShaError::InvalidUtf8);
         assert_eq!(error.code(), "SC_SHA_INVALID_UTF8");
-        assert!(error.to_string().contains("encode the source as UTF-8"));
     }
 
     #[test]

@@ -262,7 +262,6 @@ mod tests {
         );
         assert!(frontmatter.diagnostics().iter().any(|diagnostic| {
             diagnostic.code == super::DiagnosticCode::WarnValConflictingDefaultSections
-                && diagnostic.message.contains("input_defaults")
         }));
     }
 

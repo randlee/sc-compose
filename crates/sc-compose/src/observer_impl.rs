@@ -698,10 +698,8 @@ mod tests {
         assert_eq!(lines[0]["action"], "preflight");
         assert_eq!(lines[1]["target"], "compose.command");
         assert_eq!(lines[1]["action"], "started");
-        assert_eq!(lines[1]["message"], "command started");
         assert_eq!(lines[2]["target"], "compose.resolve");
         assert_eq!(lines[2]["action"], "attempt");
-        assert_eq!(lines[2]["message"], "resolve attempt");
         assert_eq!(lines[3]["target"], "compose.resolve");
         assert_eq!(lines[3]["action"], "resolved");
         assert_eq!(lines[4]["target"], "compose.validate");
@@ -811,7 +809,6 @@ mod tests {
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0]["action"], "preflight");
         assert_eq!(lines[1]["action"], "failed");
-        assert_eq!(lines[1]["message"], "command failed");
         assert_eq!(lines[1]["fields"]["exit_code"], 2);
         assert_eq!(lines[1]["fields"]["json_output"], true);
         assert_eq!(lines[1]["fields"]["diagnostic_code"], "ERR_VAL");

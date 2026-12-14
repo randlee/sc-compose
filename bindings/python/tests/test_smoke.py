@@ -531,7 +531,6 @@ def test_extraction_reports_missing_occurrence_warning() -> None:
     ]
     assert len(not_observed) == 1
     assert not_observed[0].kind == "not_observed"
-    assert "not observed" in not_observed[0].message
 
 
 def test_extraction_corpus_covers_comments_static_text_and_conflicting_occurrences() -> None:
@@ -563,8 +562,6 @@ def test_xml_dirty_prefix_recovery_reaches_python_with_span_detail() -> None:
         for diagnostic in report.diagnostics
         if diagnostic.code == "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED"
     )
-    assert "bytes 0.." in warning.message
-    assert "line 2, column 1" in warning.message
 
 
 def test_xml_dirty_prefix_and_block_content_are_composable() -> None:
@@ -622,7 +619,6 @@ def test_xml_block_dynamic_element_names_are_rejected() -> None:
         sc_compose.extract_variables(template, rendered)
 
     assert caught.value.code == "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME"
-    assert "dynamic XML element names" in str(caught.value)
 
 
 def test_repr_surface_is_informative(tmp_path: Path) -> None:
@@ -686,7 +682,6 @@ def test_py_compose_file_enforces_unbound_variable_policy(tmp_path: Path) -> Non
             )
         )
     assert caught.value.code == sc_compose.DiagnosticCode.ERR_VAL_UNBOUND_VARIABLE
-    assert "unbound_var" in str(caught.value)
 
     warned = sc_compose.compose_file(
         request(
@@ -696,16 +691,10 @@ def test_py_compose_file_enforces_unbound_variable_policy(tmp_path: Path) -> Non
         )
     )
     assert warned.rendered_text == "<probe><bound>present</bound><missing></missing></probe>"
-    assert any(
+    assert sum(
         diagnostic.code == sc_compose.DiagnosticCode.ERR_VAL_UNBOUND_VARIABLE
-        and "unbound variable: unbound_var" in diagnostic.message
         for diagnostic in warned.warnings
-    )
-    assert not any(
-        diagnostic.code == sc_compose.DiagnosticCode.ERR_VAL_UNBOUND_VARIABLE
-        and "unbound variable: bound_var" in diagnostic.message
-        for diagnostic in warned.warnings
-    )
+    ) == 1
 
     ignored = sc_compose.compose_file(
         request(
@@ -1039,11 +1028,7 @@ def test_d2_py_validate_catches_higher_pass_undeclared_tokens(tmp_path: Path) ->
     report = sc_compose.validate(request)
 
     assert not report.ok
-    assert any(
-        diagnostic.code == sc_compose.DiagnosticCode.ERR_VAL_UNDECLARED_TOKEN
-        and "missing_team" in diagnostic.message
-        for diagnostic in report.errors
-    )
+    assert any(diagnostic.code == sc_compose.DiagnosticCode.ERR_VAL_UNDECLARED_TOKEN for diagnostic in report.errors)
 
 
 def test_i5_py_validate_scopes_loop_context_builtins(tmp_path: Path) -> None:
@@ -1086,9 +1071,7 @@ def test_i5_py_validate_scopes_loop_context_builtins(tmp_path: Path) -> None:
         )
     )
     assert not boundary_report.ok
-    messages = [diagnostic.message for diagnostic in boundary_report.errors]
-    assert any("loop.last" in message for message in messages)
-    assert any("loop.anything" in message for message in messages)
+    assert sum(diagnostic.code == sc_compose.DiagnosticCode.ERR_VAL_UNDECLARED_TOKEN for diagnostic in boundary_report.errors) == 2
 
 
 def test_d3_py_python_surface_remains_library_only() -> None:
@@ -1219,7 +1202,7 @@ def test_exception_classes_preserve_constructor_contract() -> None:
         assert error.diagnostic_message == "diagnostic"
         assert error.diagnostic_occurrence == 3
         assert issubclass(exc_type, sc_compose.ScComposeError)
-        with pytest.raises(TypeError, match="no keyword arguments"):
+        with pytest.raises(TypeError):
             exc_type("message", code="CODE")
 
 

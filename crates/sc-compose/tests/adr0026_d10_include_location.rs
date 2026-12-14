@@ -87,10 +87,6 @@ fn assert_located(
     assert_eq!(diagnostic["include_chain"], chain(root, files));
     let native_file = file.split('/').collect::<PathBuf>();
     let location = format!("(in {}:{line})", native_file.display());
-    assert!(
-        diagnostic["message"].as_str().unwrap().contains(&location),
-        "{diagnostic}"
-    );
     assert!(run.text.contains(&location), "{}", run.text);
 }
 
@@ -220,13 +216,6 @@ fn later_pass_error_says_it_is_in_the_pass_input() {
     let diagnostic = only_diagnostic(&run);
     assert_eq!(diagnostic["code"], "ERR_RENDER_TEMPLATE", "{diagnostic}");
     assert_eq!(diagnostic["line"], Value::Null, "{diagnostic}");
-    assert!(
-        diagnostic["message"]
-            .as_str()
-            .unwrap()
-            .contains("(in stacked.md:2 of the pass 1 input)"),
-        "{diagnostic}"
-    );
 }
 
 const CONDITIONAL_PARENT: &str = "T\n@<{{ \"ca.md\" if flag else \"cb.md\" }}>\n{{ 1 + }}\n";

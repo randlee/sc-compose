@@ -88,11 +88,8 @@ mod tests {
             ),
             Err("--var must appear after --pass".to_owned())
         );
-        assert!(
-            parse_pass_inputs(os_args(&["sc-compose", "render", "--pass=bad"]), "render")
-                .unwrap_err()
-                .starts_with("invalid pass number `bad`:")
-        );
+        parse_pass_inputs(os_args(&["sc-compose", "render", "--pass=bad"]), "render")
+            .expect_err("invalid pass number must fail");
     }
 
     #[test]

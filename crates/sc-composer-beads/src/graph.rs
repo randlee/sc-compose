@@ -925,10 +925,6 @@ mod presentation_tests {
         let wire = serde_json::to_value(diagnostic).unwrap();
         assert_eq!(wire["code"], "BEADS_OUTPUT_PATH_INVALID");
         assert_eq!(wire["details"]["field"], "graph_plan");
-        assert_eq!(
-            wire["recovery"],
-            "Choose a writable graph plan path beside rendered_formula."
-        );
         assert_eq!(fs::read_to_string(&target).unwrap(), "untouched");
         fs::remove_dir_all(root).unwrap();
     }

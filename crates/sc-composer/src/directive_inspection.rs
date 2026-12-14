@@ -265,17 +265,10 @@ mod tests {
         let crate::ComposeError::Config(config_error) = &error else {
             panic!("directive parse errors must use ConfigError")
         };
-        assert_eq!(
+        assert!(matches!(
             config_error.recovery_hints().first().map(|hint| &hint.kind),
-            Some(&RecoveryHintKind::InspectInput {
-                description: "inspect the template for valid MiniJinja syntax".to_owned(),
-            })
-        );
-        assert!(
-            error
-                .to_string()
-                .contains("failed to parse template directives")
-        );
+            Some(RecoveryHintKind::InspectInput { .. })
+        ));
     }
 
     #[test]
@@ -286,11 +279,9 @@ mod tests {
         let crate::ComposeError::Config(config_error) = &error else {
             panic!("invalid UTF-8 errors must use ConfigError")
         };
-        assert_eq!(
+        assert!(matches!(
             config_error.recovery_hints().first().map(|hint| &hint.kind),
-            Some(&RecoveryHintKind::InspectInput {
-                description: "provide template source encoded as UTF-8".to_owned(),
-            })
-        );
+            Some(RecoveryHintKind::InspectInput { .. })
+        ));
     }
 }

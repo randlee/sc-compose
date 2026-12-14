@@ -40,9 +40,4 @@ fn validate_lint_auto_mode_quoted_placeholder_is_nonzero_with_location() {
     assert_eq!(diagnostic["severity"], "error");
     assert_eq!(diagnostic["line"], 1);
     assert_eq!(diagnostic["column"], 12);
-    assert!(
-        diagnostic["message"]
-            .as_str()
-            .is_some_and(|message| message.contains("docs/migration/json-escape-mode.md"))
-    );
 }

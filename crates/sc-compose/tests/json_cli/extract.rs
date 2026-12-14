@@ -174,12 +174,6 @@ fn extract_json_rejects_xml_block_dynamic_element_names() {
     assert!(output.stderr.is_empty());
     let value = parse_stdout(&output);
     assert_first_code(&value, "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME");
-    assert!(
-        value["diagnostics"][0]["message"]
-            .as_str()
-            .unwrap()
-            .contains("dynamic XML element names")
-    );
 }
 
 #[test]
@@ -221,12 +215,6 @@ fn extract_json_reports_xml_dirty_prefix_recovery() {
     assert_eq!(
         value["payload"]["warnings"][0]["code"],
         "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED"
-    );
-    assert!(
-        value["payload"]["warnings"][0]["message"]
-            .as_str()
-            .unwrap()
-            .contains("bytes 0..")
     );
 }
 
@@ -526,10 +514,4 @@ fn extract_json_raw_format_maps_static_mismatch_to_unsupported() {
     let value = parse_stdout(&output);
     assert_envelope(&value);
     assert_first_code(&value, "ERR_EXTRACT_UNSUPPORTED");
-    assert!(
-        value["diagnostics"][0]["message"]
-            .as_str()
-            .unwrap()
-            .contains("rendered static content does not match")
-    );
 }

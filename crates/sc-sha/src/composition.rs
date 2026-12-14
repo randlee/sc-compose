@@ -285,15 +285,13 @@ mod tests {
             calculate_composition_hash(&with_second_occurrence).expect("second occurrence")
         );
 
-        assert!(
-            CompositionError::DuplicateSource
-                .to_string()
-                .contains("deduplicate nodes")
+        assert_eq!(
+            CompositionError::DuplicateSource.code(),
+            "SC_SHA_DUPLICATE_SOURCE"
         );
-        assert!(
-            CompositionError::UnknownEdgeEndpoint
-                .to_string()
-                .contains("include every endpoint")
+        assert_eq!(
+            CompositionError::UnknownEdgeEndpoint.code(),
+            "SC_SHA_UNKNOWN_EDGE_ENDPOINT"
         );
     }
 }

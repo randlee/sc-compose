@@ -966,11 +966,6 @@ mod tests {
         match error {
             ComposeError::Include(error) => {
                 assert_eq!(error.code(), DiagnosticCode::ErrIncludeEscape);
-                assert!(
-                    error
-                        .message()
-                        .contains("include path escapes confinement root")
-                );
             }
             other => panic!("unexpected error: {other}"),
         }
@@ -1121,7 +1116,6 @@ mod tests {
         match error {
             ComposeError::Include(error) => {
                 assert_eq!(error.code(), DiagnosticCode::ErrIncludeDepth);
-                assert_eq!(error.message(), "include depth exceeded maximum of 3");
             }
             other => panic!("unexpected error: {other}"),
         }

@@ -594,7 +594,10 @@ mod tests {
             diagnostics[0].severity,
             sc_composer::DiagnosticSeverity::Warning
         );
-        assert_eq!(diagnostics[0].message, sc_composer::JSON_LEGACY_WARNING);
+        assert_eq!(
+            diagnostics[0].code,
+            sc_composer::DiagnosticCode::WarnJsonLegacyEscapeMode
+        );
     }
 
     #[test]
@@ -625,7 +628,10 @@ mod tests {
             diagnostics[0].severity,
             sc_composer::DiagnosticSeverity::Error
         );
-        assert!(diagnostics[0].message.contains("incompatible with auto"));
+        assert_eq!(
+            diagnostics[0].code,
+            sc_composer::DiagnosticCode::ErrJsonModeContract
+        );
     }
 
     #[test]

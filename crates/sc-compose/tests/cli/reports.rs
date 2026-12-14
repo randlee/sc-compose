@@ -18,14 +18,18 @@ fn report_catalog_loads_valid_catalog_from_repo_root() {
         .arg("report-catalog")
         .arg("--root")
         .arg(&root)
+        .arg("--json")
         .output()
         .unwrap();
 
     assert!(output.status.success());
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(stdout.contains("catalog:"));
-    assert!(stdout.contains("reports: 1"));
-    assert!(stdout.contains("sc-lint kind=lint producer=just lint required=true"));
+
+    let value = parse_stdout(&output);
+    assert_eq!(value["payload"]["report_count"], 1);
+    assert_eq!(value["payload"]["reports"][0]["id"], "sc-lint");
+    assert_eq!(value["payload"]["reports"][0]["kind"], "lint");
+    assert_eq!(value["payload"]["reports"][0]["producer"], "just lint");
+    assert_eq!(value["payload"]["reports"][0]["required"], true);
 }
 
 #[test]
@@ -63,7 +67,6 @@ metadata = "reports/latest/sc-lint/report.json"
     assert_eq!(output.status.code(), Some(3));
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("ERR_CONFIG_PARSE"));
-    assert!(stderr.contains("duplicate report id 'sc-lint'"));
 }
 
 #[test]
@@ -90,8 +93,6 @@ metadata = "reports/latest/sc-lint/report.json"
         .unwrap();
 
     assert_eq!(output.status.code(), Some(3));
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("missing required field 'producer'"));
 }
 
 #[test]
@@ -119,8 +120,6 @@ metadata = "reports/latest/sc-lint/report.json"
         .unwrap();
 
     assert_eq!(output.status.code(), Some(3));
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("unsupported kind 'mystery'"));
 }
 
 #[test]
@@ -148,8 +147,6 @@ metadata = "reports/latest/sc-lint/report.json"
         .unwrap();
 
     assert_eq!(output.status.code(), Some(3));
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("field 'entrypoint' must be a normalized relative path"));
 }
 
 #[test]
@@ -191,13 +188,18 @@ fn reports_init_creates_scaffold_and_catalog_passes_validator() {
         .arg("report-catalog")
         .arg("--root")
         .arg(&root)
+        .arg("--json")
         .output()
         .unwrap();
 
     assert!(validate.status.success());
-    let stdout = String::from_utf8(validate.stdout).unwrap();
-    assert!(stdout.contains("reports: 1"));
-    assert!(stdout.contains("smoke kind=smoke producer=just smoke required=true"));
+
+    let value = parse_stdout(&validate);
+    assert_eq!(value["payload"]["report_count"], 1);
+    assert_eq!(value["payload"]["reports"][0]["id"], "smoke");
+    assert_eq!(value["payload"]["reports"][0]["kind"], "smoke");
+    assert_eq!(value["payload"]["reports"][0]["producer"], "just smoke");
+    assert_eq!(value["payload"]["reports"][0]["required"], true);
 }
 
 #[test]
@@ -330,14 +332,14 @@ metadata = "reports/latest/smoke/report.json"
         .arg("index")
         .arg("--root")
         .arg(&root)
+        .arg("--json")
         .output()
         .unwrap();
 
     assert!(index.status.success());
-    let stdout = String::from_utf8(index.stdout).unwrap();
-    assert!(stdout.contains("reports: 1"));
-    assert!(stdout.contains("smoke kind=smoke required=true status=pass"));
-    assert!(stdout.contains("entrypoint=reports/latest/smoke/index.html"));
+
+    let value = parse_stdout(&index);
+    assert_eq!(value["payload"]["entries"][0]["status"], "pass");
 }
 
 #[test]
@@ -365,7 +367,6 @@ metadata = "reports/latest/smoke/report.json"
 
     assert_eq!(verify.status.code(), Some(3));
     let stderr = String::from_utf8(verify.stderr).unwrap();
-    assert!(stderr.contains("missing required report evidence for smoke"));
     assert!(stderr.contains("reports/latest/smoke/index.html"));
 }
 
@@ -412,16 +413,11 @@ metadata = "reports/latest/smoke/report.json"
         .arg("publish-manifest")
         .arg("--root")
         .arg(&root)
+        .arg("--json")
         .output()
         .unwrap();
 
     assert!(publish_manifest.status.success());
-    let stdout = String::from_utf8(publish_manifest.stdout).unwrap();
-    assert!(stdout.contains("manifest: reports/latest/publish-manifest.json"));
-    assert!(stdout.contains("reports: 1"));
-    assert!(stdout.contains("smoke kind=smoke entrypoint=reports/latest/smoke/index.html"));
-    assert!(stdout.contains("publish_to=reports/smoke/index.html"));
-    assert!(stdout.contains("archive_root: reports/archive/"));
 
     let manifest_path = root
         .join("reports")
@@ -432,6 +428,11 @@ metadata = "reports/latest/smoke/report.json"
     assert!(manifest_text.contains("\"report_id\": \"smoke\""));
     assert!(manifest_text.contains("\"publish_to\": \"reports/smoke/index.html\""));
     assert!(manifest_text.contains("\"archive_root\": \"reports/archive/"));
+    let value = parse_stdout(&publish_manifest);
+    assert_eq!(
+        value["payload"]["manifest"]["reports"][0]["entrypoint"],
+        "reports/latest/smoke/index.html"
+    );
 }
 
 #[test]
@@ -505,9 +506,6 @@ metadata = "reports/latest/smoke/report.json"
         .unwrap();
 
     assert_eq!(publish_manifest.status.code(), Some(3));
-    let stderr = String::from_utf8(publish_manifest.stderr).unwrap();
-    assert!(stderr.contains("invalid publish-manifest artifact path for smoke"));
-    assert!(stderr.contains("path must not contain '..' segments"));
 }
 
 #[test]

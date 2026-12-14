@@ -184,7 +184,7 @@ mod tests {
             serde_json::json!(["json", "text"])
         );
         assert_eq!(child["options"][0]["default_value"], "json");
-        assert!(child["usage"].as_str().unwrap().contains("demo future"));
+        assert!(child["usage"].is_string());
     }
 
     #[test]

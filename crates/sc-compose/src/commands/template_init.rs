@@ -643,8 +643,10 @@ mod tests {
         )
         .unwrap_err();
 
-        assert!(format!("{error:#}").contains("could not be substituted without overlap"));
-        assert!(format!("{error:#}").contains("second=alpha"));
+        assert_eq!(
+            error.diagnostic_code,
+            Some(sc_composer::DiagnosticCode::ErrConfigParse)
+        );
     }
 
     #[test]
@@ -699,8 +701,10 @@ mod tests {
         )
         .unwrap_err();
 
-        assert!(format!("{error:#}").contains("values not found in file"));
-        assert!(format!("{error:#}").contains("team=wyvern"));
+        assert_eq!(
+            error.diagnostic_code,
+            Some(sc_composer::DiagnosticCode::ErrConfigParse)
+        );
     }
 
     #[test]
@@ -722,8 +726,7 @@ mod tests {
         }
 
         let error = serialize_header(&FailingSerialize).unwrap_err();
-        assert!(format!("{error:#}").contains("failed to serialize template-init header"));
-        assert!(format!("{error:#}").contains("boom"));
+        assert!(error.error.downcast_ref::<serde_yaml::Error>().is_some());
     }
 
     fn temp_root(label: &str) -> PathBuf {

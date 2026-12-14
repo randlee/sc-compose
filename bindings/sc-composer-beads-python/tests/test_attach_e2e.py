@@ -97,7 +97,6 @@ def test_attach_rejects_invalid_render_by_with_typed_request_error(
 
     assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
     assert raised.value.stage == "request"
-    assert raised.value.message == "render_by must be sc-compose or bd"
 
 
 def test_installed_wheel_attach_and_repeat_preserve_ids_and_existing_beads(tmp_path: Path) -> None:

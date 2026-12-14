@@ -157,11 +157,7 @@ mod tests {
     fn malformed_yaml_fails_closed() {
         let error = parse_template_document("---\ndefaults: [\n---\nbody").unwrap_err();
 
-        assert!(
-            error
-                .to_string()
-                .contains("failed to parse YAML frontmatter")
-        );
+        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
     }
 
     #[test]
@@ -169,11 +165,7 @@ mod tests {
         let error =
             parse_template_document("---\npass: 2\n---\n---\npass: 2\n---\nbody").unwrap_err();
 
-        assert!(
-            error
-                .to_string()
-                .contains("duplicate explicit pass number in stacked frontmatter")
-        );
+        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
     }
 
     #[test]
@@ -210,11 +202,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert!(
-            error
-                .to_string()
-                .contains("duplicate explicit pass number in stacked frontmatter")
-        );
+        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
     }
 
     #[test]

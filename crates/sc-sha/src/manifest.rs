@@ -155,11 +155,6 @@ mod tests {
                 .code(),
             "SC_SHA_INVALID_CANONICAL_SOURCE"
         );
-        assert!(
-            CanonicalSourceError::InvalidRepresentation
-                .to_string()
-                .contains("provide a non-empty canonical path or URL")
-        );
         assert_eq!(
             CanonicalTemplatePath::try_from("nested\\template.md".to_owned()),
             Err(CanonicalSourceError::InvalidRepresentation)

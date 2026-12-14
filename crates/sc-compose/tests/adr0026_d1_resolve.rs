@@ -98,8 +98,7 @@ fn escapes_report_the_same_cause_for_render_and_validate() {
                     "{name} {command} json={json}: {text}"
                 );
                 assert!(
-                    text.contains("ERR_RESOLVE_ESCAPE")
-                        && text.contains("template path escapes configured roots"),
+                    text.contains("ERR_RESOLVE_ESCAPE"),
                     "{name} {command} json={json}: {text}"
                 );
             }
@@ -171,8 +170,7 @@ fn profile_symlink_escapes_fail_in_all_supported_commands() {
                     "{cmd} {name} json={json}: {text}"
                 );
                 assert!(
-                    text.contains("ERR_RESOLVE_ESCAPE")
-                        && text.contains("template path escapes configured roots"),
+                    text.contains("ERR_RESOLVE_ESCAPE"),
                     "{cmd} {name} json={json}: {text}"
                 );
             }

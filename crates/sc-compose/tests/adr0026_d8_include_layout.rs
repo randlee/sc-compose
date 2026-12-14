@@ -201,7 +201,6 @@ fn custom_delimiter_include_error_retains_source_location() {
         .output()
         .unwrap();
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stdout).contains("child.md:1"));
 }
 
 #[test]

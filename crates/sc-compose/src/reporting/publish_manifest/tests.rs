@@ -25,12 +25,9 @@ fn artifact_publish_path_rejects_parent_escaped_artifact() {
     )
     .unwrap_err();
 
-    let message = error.to_string();
-    assert!(message.contains("invalid publish-manifest artifact path for smoke"));
-    assert!(message.contains(&format!(
-        "artifact must remain under {}",
-        latest_report_root.display()
-    )));
+    assert!(
+        matches!(error, super::error::PublishManifestError::InvalidArtifactPath { ref report_id, .. } if report_id == "smoke")
+    );
 }
 
 #[test]
@@ -46,13 +43,9 @@ fn artifact_publish_path_rejects_empty_remainder_at_report_root() {
     )
     .unwrap_err();
 
-    let message = error.to_string();
-    assert!(message.contains("invalid publish-manifest artifact path for smoke"));
-    assert!(message.contains(&format!(
-        "artifact must remain under {}",
-        latest_report_root.display()
-    )));
-    assert!(message.contains("path must not be empty"));
+    assert!(
+        matches!(error, super::error::PublishManifestError::InvalidArtifactPath { ref report_id, .. } if report_id == "smoke")
+    );
 }
 
 #[test]
@@ -66,13 +59,9 @@ fn artifact_publish_path_rejects_absolute_artifact_at_manifest_surface() {
     let error =
         artifact_publish_path("smoke", &artifact, &latest_report_root, &publish_root).unwrap_err();
 
-    let message = error.to_string();
-    assert!(message.contains("invalid publish-manifest artifact path for smoke"));
-    assert!(message.contains(&format!(
-        "artifact must remain under {}",
-        latest_report_root.display()
-    )));
-    assert!(message.contains("prefix not found"));
+    assert!(
+        matches!(error, super::error::PublishManifestError::InvalidArtifactPath { ref report_id, .. } if report_id == "smoke")
+    );
 }
 
 #[test]

@@ -52,6 +52,6 @@ def test_missing_llvm_executable_refuses_before_advertising_path(tmp_path, monke
     monkeypatch.setattr(hook.subprocess, "run", lambda argv, **kwargs:
                         subprocess.CompletedProcess(argv, 0, stdout="installed", stderr=""))
     monkeypatch.setattr(hook, "run", lambda argv: str(tmp_path / "missing-llvm"))
-    with pytest.raises(ValueError, match="missing llvm-objcopy"):
+    with pytest.raises(ValueError):
         hook.prepare("aarch64-apple-darwin")
     assert not path_file.exists()

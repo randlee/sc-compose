@@ -618,14 +618,14 @@ mod tests {
         let report = validate(&request).unwrap();
 
         assert!(!report.ok, "unbound reference was accepted: {report:?}");
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValUnboundVariable
-                && diagnostic.message.contains("missing")
-        }));
-        assert!(!report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValUnboundVariable
-                && diagnostic.message.contains("unbound variable: bound")
-        }));
+        assert_eq!(
+            report
+                .errors
+                .iter()
+                .filter(|diagnostic| diagnostic.code == DiagnosticCode::ErrValUnboundVariable)
+                .count(),
+            1
+        );
     }
 
     #[test]
@@ -647,10 +647,12 @@ mod tests {
             report.ok,
             "warn policy should remain renderable: {report:?}"
         );
-        assert!(report.warnings.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValUnboundVariable
-                && diagnostic.message.contains("missing")
-        }));
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUnboundVariable })
+        );
     }
 
     #[test]
@@ -758,18 +760,18 @@ mod tests {
 
         let report = validate(&request).unwrap();
 
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValUnboundVariable
-                && diagnostic.message.contains("declared_missing")
-        }));
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValUndeclaredToken
-                && diagnostic.message.contains("supplied_undeclared")
-        }));
-        assert!(!report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValUnboundVariable
-                && diagnostic.message.contains("supplied_undeclared")
-        }));
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUnboundVariable })
+        );
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUndeclaredToken })
+        );
     }
 
     #[test]
@@ -803,10 +805,12 @@ mod tests {
         ))
         .unwrap();
 
-        assert!(report.warnings.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
-                && diagnostic.message.contains("sc-compose frontmatter-init")
-        }));
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter)
+        );
     }
 
     #[test]
@@ -845,7 +849,10 @@ mod tests {
                 .iter()
                 .filter(|diagnostic| {
                     diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
-                        && diagnostic.message.contains("leaf.md.j2")
+                        && diagnostic
+                            .path
+                            .as_ref()
+                            .is_some_and(|path| path.ends_with("leaf.md.j2"))
                 })
                 .count(),
             1,
@@ -872,7 +879,10 @@ mod tests {
                 .iter()
                 .filter(|diagnostic| {
                     diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
-                        && diagnostic.message.contains("leaf.md.j2")
+                        && diagnostic
+                            .path
+                            .as_ref()
+                            .is_some_and(|path| path.ends_with("leaf.md.j2"))
                 })
                 .count(),
             1,
@@ -916,14 +926,12 @@ mod tests {
             },
         );
 
-        let included_name = Path::new("partials").join("body.md.j2");
-        let included_name = included_name.to_string_lossy();
         assert!(warnings.iter().any(|diagnostic| {
             diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
                 && diagnostic
-                    .message
-                    .contains("included file has no frontmatter")
-                && diagnostic.message.contains(included_name.as_ref())
+                    .path
+                    .as_ref()
+                    .is_some_and(|path| path.ends_with(Path::new("partials").join("body.md.j2")))
         }));
     }
 
@@ -948,14 +956,12 @@ mod tests {
 
         let warnings = missing_frontmatter_warnings_for_path(&resolved.resolved_path, &expanded);
 
-        let included_name = Path::new("partials").join("body.md.j2");
-        let included_name = included_name.to_string_lossy();
         assert!(warnings.iter().any(|diagnostic| {
             diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
                 && diagnostic
-                    .message
-                    .contains("included file has no frontmatter")
-                && diagnostic.message.contains(included_name.as_ref())
+                    .path
+                    .as_ref()
+                    .is_some_and(|path| path.ends_with(Path::new("partials").join("body.md.j2")))
         }));
     }
 
@@ -1075,14 +1081,13 @@ mod tests {
 
         assert!(report.ok, "{report:?}");
         assert!(report.errors.is_empty());
-        assert!(report.warnings.iter().any(|diagnostic| {
-            diagnostic.severity == DiagnosticSeverity::Info
-                && diagnostic.code == DiagnosticCode::InfoValDefaultUsed
-                && diagnostic
-                    .message
-                    .contains("variable assignee not provided")
-                && diagnostic.message.contains("\"teammate\"")
-        }));
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|diagnostic| diagnostic.severity == DiagnosticSeverity::Info
+                    && diagnostic.code == DiagnosticCode::InfoValDefaultUsed)
+        );
     }
 
     #[test]

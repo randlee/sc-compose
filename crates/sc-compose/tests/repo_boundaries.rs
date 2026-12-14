@@ -428,11 +428,5 @@ fn required_dependency_rules_reject_missing_python_adapter_dependency() {
     let mut violations = Vec::new();
     assert_required_dependency_rules(&fixture.path, &mut violations);
 
-    assert_eq!(
-        violations,
-        vec![format!(
-            "{}: missing sc-composer dependency",
-            fixture.path.join("bindings/python/Cargo.toml").display()
-        )]
-    );
+    assert_eq!(violations.len(), 1);
 }

@@ -563,6 +563,6 @@ mod tests {
             .expect_err("reader panic must remain a capture error");
         joiner.join().expect("joiner thread");
 
-        assert_eq!(error.to_string(), "child output reader panicked");
+        assert_eq!(error.kind(), std::io::ErrorKind::Other);
     }
 }

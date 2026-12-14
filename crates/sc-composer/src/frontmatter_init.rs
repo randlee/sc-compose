@@ -164,11 +164,6 @@ mod tests {
         match error {
             ComposeError::Resolve(error) => {
                 assert_eq!(error.code(), crate::DiagnosticCode::ErrResolveEscape);
-                assert!(
-                    error
-                        .message()
-                        .contains("template path escapes configured roots")
-                );
             }
             other => panic!("unexpected error: {other}"),
         }

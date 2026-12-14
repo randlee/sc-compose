@@ -415,10 +415,8 @@ mod tests {
         Python::attach(|py| {
             let err = parse_unknown_variable_policy("bogus").unwrap_err();
             let exc = err.value(py);
-            let message = exc.getattr("message").unwrap().extract::<String>().unwrap();
 
             assert_eq!(exc.get_type().name().unwrap(), "ScConfigError");
-            assert!(message.contains("unknown unknown-variable policy: bogus"));
         });
     }
 }

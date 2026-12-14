@@ -15,19 +15,22 @@ fn observability_health_text_reports_process_local_status() {
     let health = sc_compose()
         .arg("observability-health")
         .env("SC_LOG_ROOT", &log_root)
+        .arg("--json")
         .output()
         .unwrap();
 
     assert!(health.status.success());
-    let stdout = String::from_utf8_lossy(&health.stdout);
-    assert!(stdout.contains("state: Healthy"));
-    assert!(stdout.contains("query_state: Healthy"));
-    assert!(stdout.contains("maintenance_state: Running"));
-    assert!(stdout.contains("sink jsonl-file: Healthy"));
-    assert!(stdout.contains(&format!(
-        "active_log_path: {}",
-        normalize_path_str(log_root.join("logs").join("sc-compose.log.jsonl"))
-    )));
+
+    let value = parse_stdout(&health);
+    assert_eq!(
+        value["payload"]["logging"]["sink_statuses"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|sink| sink["name"] == "jsonl-file")
+            .unwrap()["state"],
+        "Healthy"
+    );
 }
 
 #[test]

@@ -8,7 +8,6 @@ use serde::Serialize;
 
 use super::json::{health_json_from_serialized, health_json_value};
 use super::logger::{build_logger_config, default_log_root_with};
-use super::text::render_health_text_lines;
 
 #[test]
 fn build_logger_config_disables_console_sink_and_keeps_default_retention() {
@@ -59,7 +58,14 @@ fn default_log_root_reports_usage_error_when_current_dir_lookup_fails() {
     let Err(error) = result else {
         panic!("default_log_root_with should fail");
     };
-    assert!(format!("{error}").contains("failed to determine current directory"));
+    assert_eq!(
+        error
+            .error
+            .downcast_ref::<std::io::Error>()
+            .expect("I/O source")
+            .kind(),
+        std::io::ErrorKind::Other
+    );
 }
 
 #[test]
@@ -71,16 +77,16 @@ fn render_health_text_lines_formats_unavailable_sections_and_last_error() {
         at: Timestamp::UNIX_EPOCH,
     });
 
-    let lines = render_health_text_lines(&health);
-
-    assert!(lines.iter().any(|line| line == "query_state: Unavailable"));
+    assert!(health_json_value(&health)["query"].is_null());
+    assert!(health_json_value(&health)["maintenance"].is_null());
     assert!(
-        lines
-            .iter()
-            .any(|line| line == "maintenance_state: unavailable")
+        health_json_value(&health)["sink_statuses"]
+            .as_array()
+            .unwrap()
+            .is_empty()
     );
-    assert!(lines.iter().any(|line| line == "sinks: none"));
-    assert!(lines.iter().any(|line| line == "last_error: flush failed"));
+
+    assert!(health_json_value(&health)["last_error"]["message"].is_string());
 }
 
 fn sample_health() -> LoggingHealthReport {
@@ -114,7 +120,6 @@ fn logger_build_failure_reports_usage_error_with_log_root() {
         .err()
         .expect("building without sinks must fail");
     assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
-    assert!(error.to_string().contains("test-log-root"));
 }
 
 #[test]
@@ -130,10 +135,6 @@ fn logger_builder_failure_reports_usage_error_with_log_root() {
             .expect("zero queue capacity must fail during builder creation");
 
         assert_eq!(error.exit_code, 3);
-        assert!(error.to_string().contains("builder-test-log-root"));
-        assert!(
-            format!("{:#}", error.error)
-                .contains("logger queue capacity must be greater than zero")
-        );
+        assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
     }
 }

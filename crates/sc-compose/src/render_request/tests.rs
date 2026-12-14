@@ -125,7 +125,7 @@ fn read_block_pair_rejects_conflicting_sources_and_double_stdin() {
         error.diagnostic_code,
         Some(sc_composer::DiagnosticCode::ErrConfigParse)
     );
-    assert!(error.error.to_string().contains("mutually exclusive"));
+    assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
 }
 
 #[test]

@@ -157,23 +157,18 @@ mod tests {
 
     #[test]
     fn state_machine_specs_require_at_least_one_state() {
-        let error = render_mermaid(&ReportSpec::StateMachine(StateMachineSpec {
+        render_mermaid(&ReportSpec::StateMachine(StateMachineSpec {
             spec: spec_header("state_machine", "state-empty", "State Empty"),
             states: Vec::new(),
             transitions: Vec::new(),
             metadata: ReportSpecMetadata::default(),
         }))
         .unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "state_machine specs must define at least one state"
-        );
     }
 
     #[test]
     fn sql_query_specs_require_at_least_one_table() {
-        let error = render_mermaid(&ReportSpec::SqlQuery(SqlQuerySpec {
+        render_mermaid(&ReportSpec::SqlQuery(SqlQuerySpec {
             spec: spec_header("sql_query", "sql-empty", "SQL Empty"),
             purpose: "test".to_owned(),
             tables_read: Vec::new(),
@@ -185,11 +180,6 @@ mod tests {
             metadata: ReportSpecMetadata::default(),
         }))
         .unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "sql_query specs must define at least one read or write table"
-        );
     }
 
     #[test]

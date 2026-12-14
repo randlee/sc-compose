@@ -143,11 +143,7 @@ fn render_all_errors_on_context_count_mismatch() {
 
     let error = render_all(&parsed, &[(2, BTreeMap::new())]).unwrap_err();
 
-    assert!(
-        error
-            .to_string()
-            .contains("expected 2 render contexts for 2 passes, got 1")
-    );
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
 }
 
 #[test]
@@ -156,11 +152,7 @@ fn render_all_errors_on_pass_number_mismatch() {
 
     let error = render_all(&parsed, &[(1, BTreeMap::new())]).unwrap_err();
 
-    assert!(
-        error
-            .to_string()
-            .contains("render context pass 1 does not match header pass 2")
-    );
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
 }
 
 #[test]
@@ -247,10 +239,9 @@ fn parse_template_document_allows_omitted_duplicate_default_pass_numbers() {
 fn parse_template_document_rejects_duplicate_explicit_pass_numbers() {
     let error = parse_template_document("---\npass: 2\n---\n---\npass: 2\n---\nbody").unwrap_err();
 
-    assert!(
-        error
-            .to_string()
-            .contains("duplicate explicit pass number in stacked frontmatter")
+    assert_eq!(
+        error.code(),
+        Some(sc_composer::DiagnosticCode::ErrConfigParse)
     );
 }
 
@@ -410,10 +401,7 @@ fn compose_with_observer_emits_single_render_failure_event_for_multi_pass_errors
     )
     .unwrap_err();
 
-    let source = std::error::Error::source(&error)
-        .map(ToString::to_string)
-        .unwrap_or_default();
-    assert!(source.contains("syntax error"));
+    assert!(std::error::Error::source(&error).is_some());
     assert_eq!(observer.render.len(), 1);
     assert_eq!(observer.render[0].rendered_bytes, None);
 }

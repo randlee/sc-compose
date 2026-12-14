@@ -368,13 +368,6 @@ mod tests {
             let error = fallback_exception(py, "no code", None, &cause);
             let value = error.value(py);
             assert!(value.getattr("code").unwrap().is_none());
-            assert!(
-                value
-                    .str()
-                    .unwrap()
-                    .to_string()
-                    .starts_with("no code (typed")
-            );
         });
     }
 

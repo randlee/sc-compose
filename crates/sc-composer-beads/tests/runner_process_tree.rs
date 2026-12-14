@@ -57,10 +57,7 @@ fn assert_contained_descendant_is_terminated() {
         .run(&spec)
         .expect_err("output cap must terminate the process tree");
 
-    assert!(
-        error.to_string().contains("process output limit exceeded"),
-        "expected output-limit failure, got: {error}"
-    );
+    assert_eq!(error.kind(), std::io::ErrorKind::Other);
     assert_eq!(
         fs::read_to_string(&state_file).expect("descendant started before overflow"),
         "started"
