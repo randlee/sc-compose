@@ -3,12 +3,12 @@ use crate::config_context::CommandContext;
 use super::map_report_error;
 use crate::commands::reports::{ReportsFinalizeArgs, ReportsPublishManifestArgs};
 use crate::exit_codes;
-use crate::path_utils::to_forward_slash;
 use crate::{CommandError, print_json};
 use sc_compose_reports::{
     ReportsFinalizeOptions, ReportsPublishManifestOptions, reports_finalize,
     reports_publish_manifest,
 };
+use sc_composer::to_forward_slash;
 
 pub(crate) fn run_reports_finalize(
     args: &ReportsFinalizeArgs,
@@ -27,21 +27,10 @@ pub(crate) fn run_reports_finalize(
     )
     .map_err(map_report_error)?;
 
-    if args.json {
+    if context.json {
         print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
     } else {
-        println!("report_id: {}", result.report_id);
-        println!("kind: {}", result.kind);
-        println!("produced_at: {}", result.produced_at);
-        println!("status: {}", result.status);
-        println!("entrypoint: {}", to_forward_slash(&result.entrypoint));
-        println!("metadata: {}", to_forward_slash(&result.metadata));
-        for artifact in &result.latest_artifacts {
-            println!("artifact: {}", to_forward_slash(artifact));
-        }
-        for artifact in &result.archived_artifacts {
-            println!("archived: {}", to_forward_slash(artifact));
-        }
+        print_report_result!(&result, result.latest_artifacts);
     }
     Ok(exit_codes::SUCCESS)
 }
@@ -52,7 +41,7 @@ pub(crate) fn run_reports_publish_manifest(
 ) -> Result<i32, CommandError> {
     let result = reports_publish_manifest(&args.root, ReportsPublishManifestOptions)
         .map_err(map_report_error)?;
-    if args.json {
+    if context.json {
         print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!("manifest: {}", to_forward_slash(&result.manifest_path));

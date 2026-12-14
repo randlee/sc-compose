@@ -17,23 +17,6 @@ pub(crate) fn build_request(
     args: &CommonArgs,
     blocks: impl Into<RequestBlocks>,
     vars_defaults: BTreeMap<VariableName, InputValue>,
-) -> Result<ComposeRequest, CommandError> {
-    build_common_request(args, blocks, vars_defaults, None)
-}
-
-pub(crate) fn build_multi_pass_request(
-    args: &CommonArgs,
-    blocks: impl Into<RequestBlocks>,
-    vars_defaults: BTreeMap<VariableName, InputValue>,
-    pass_inputs: &[PassInputArgs],
-) -> Result<ComposeRequest, CommandError> {
-    build_common_request(args, blocks, vars_defaults, Some(pass_inputs))
-}
-
-fn build_common_request(
-    args: &CommonArgs,
-    blocks: impl Into<RequestBlocks>,
-    vars_defaults: BTreeMap<VariableName, InputValue>,
     pass_inputs: Option<&[PassInputArgs]>,
 ) -> Result<ComposeRequest, CommandError> {
     let mut blocks = blocks.into();

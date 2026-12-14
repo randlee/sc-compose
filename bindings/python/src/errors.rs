@@ -6,7 +6,7 @@ use pyo3::sync::PyOnceLock;
 use pyo3::types::PyType;
 use sc_composer::{
     ComposeError, ConfigError, DiagnosticCode, ExtractError, IncludeError, OutputCheckError,
-    RecoveryHintKind, RenderError, ResolveError, ValidationError, WriteError,
+    RenderError, ResolveError, ValidationError, WriteError,
 };
 
 #[derive(Default)]
@@ -157,7 +157,7 @@ pub(crate) fn validation_error_to_pyerr(error: ValidationError) -> PyErr {
     let recovery_hints = error
         .recovery_hints()
         .iter()
-        .map(recovery_hint_description)
+        .map(ToString::to_string)
         .collect();
     let py_error = exception_with_details::<ScValidationError>(
         error.message(),
@@ -194,7 +194,7 @@ pub(crate) fn write_error_to_pyerr(error: &WriteError) -> PyErr {
         recovery_hints: error
             .recovery_hints()
             .iter()
-            .map(recovery_hint_description)
+            .map(ToString::to_string)
             .collect(),
         ..ExceptionDetails::default()
     };
@@ -225,7 +225,7 @@ pub(crate) fn config_error_to_pyerr(error: ConfigError) -> PyErr {
     let recovery_hints = error
         .recovery_hints()
         .iter()
-        .map(recovery_hint_description)
+        .map(ToString::to_string)
         .collect();
     let py_error = exception_with_details::<ScConfigError>(
         error.message(),
@@ -286,7 +286,7 @@ pub(crate) fn extract_error_to_pyerr(error: ExtractError) -> PyErr {
         recovery_hints: error
             .recovery_hints()
             .iter()
-            .map(recovery_hint_description)
+            .map(ToString::to_string)
             .collect(),
         diagnostic_kind: diagnostic.map(|diagnostic| crate::wire::enum_string(diagnostic.kind)),
         diagnostic_message: diagnostic.map(|diagnostic| diagnostic.message.clone()),
@@ -352,28 +352,13 @@ fn fallback_exception(
 }
 
 fn extract_error_message(error: &ExtractError) -> String {
-    match error {
-        ExtractError::InvalidRequest { message, .. } => message.clone(),
-        ExtractError::MalformedXml { diagnostic, .. }
-        | ExtractError::UnsupportedSyntax { diagnostic, .. }
-        | ExtractError::AmbiguousStructure { diagnostic, .. }
-        | ExtractError::FormatError { diagnostic, .. } => diagnostic.message.clone(),
-    }
-}
-
-fn recovery_hint_description(hint: &sc_composer::RecoveryHint) -> String {
-    match &hint.kind {
-        RecoveryHintKind::RunCommand { command } => format!("run command: {command}"),
-        RecoveryHintKind::InspectPath { path } => format!("inspect path: {}", path.display()),
-        RecoveryHintKind::ProvideVariable { variable } => {
-            format!("provide variable: {variable}")
-        }
-        RecoveryHintKind::ReviewConfiguration { key } => {
-            format!("review configuration: {key}")
-        }
-        RecoveryHintKind::InspectInput { description }
-        | RecoveryHintKind::DisambiguateOccurrences { description }
-        | RecoveryHintKind::UnsupportedConstruct { description } => description.clone(),
+    if let ExtractError::InvalidRequest { message, .. } = error {
+        message.clone()
+    } else {
+        error.diagnostic().map_or_else(
+            || error.to_string(),
+            |diagnostic| diagnostic.message.clone(),
+        )
     }
 }
 

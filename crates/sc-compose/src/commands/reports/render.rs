@@ -3,12 +3,12 @@ use crate::config_context::CommandContext;
 use super::map_report_error;
 use crate::commands::reports::{ReportCatalogArgs, ReportRenderManyArgs, ReportsRenderSpecArgs};
 use crate::exit_codes;
-use crate::path_utils::to_forward_slash;
 use crate::{CommandError, print_json};
 use sc_compose_reports::{
     ReportRenderManyOptions, ReportsRenderSpecOptions, SourceSetDefinition, TemplateChoice,
     report_catalog, report_render_many, reports_render_spec,
 };
+use sc_composer::to_forward_slash;
 
 pub(crate) fn run_reports_render_spec(
     args: &ReportsRenderSpecArgs,
@@ -22,21 +22,10 @@ pub(crate) fn run_reports_render_spec(
         },
     )
     .map_err(map_report_error)?;
-    if args.json {
+    if context.json {
         print_json(Some(context), &result, result.warnings.clone()).map_err(CommandError::usage)?;
     } else {
-        println!("report_id: {}", result.report_id);
-        println!("kind: {}", result.kind);
-        println!("produced_at: {}", result.produced_at);
-        println!("status: {}", result.status);
-        println!("entrypoint: {}", to_forward_slash(&result.entrypoint));
-        println!("metadata: {}", to_forward_slash(&result.metadata));
-        for artifact in &result.artifacts {
-            println!("artifact: {}", to_forward_slash(artifact));
-        }
-        for artifact in &result.archived_artifacts {
-            println!("archived: {}", to_forward_slash(artifact));
-        }
+        print_report_result!(&result, result.artifacts);
     }
     Ok(exit_codes::SUCCESS)
 }
@@ -47,7 +36,7 @@ pub(crate) fn run_report_catalog(
 ) -> Result<i32, CommandError> {
     let catalog = report_catalog(&args.root).map_err(map_report_error)?;
 
-    if args.json {
+    if context.json {
         print_json(Some(context), &catalog, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!("catalog: {}", to_forward_slash(&catalog.catalog_path));
@@ -87,7 +76,7 @@ pub(crate) fn run_report_render_many(
     };
     let result = report_render_many(&args.root, request).map_err(map_report_error)?;
 
-    if args.json {
+    if context.json {
         print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!("manifest: {}", to_forward_slash(&result.manifest_path));

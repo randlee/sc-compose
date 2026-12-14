@@ -15,6 +15,8 @@ pub(crate) use crate::commands::reports::{
     after_help = "Detailed feature manuals ship with this CLI — run `sc-compose help` (or `sc-compose help <topic>`) to read them, starting from the exit-code contract."
 )]
 pub(crate) struct Cli {
+    #[arg(skip = Ok(Vec::new()))]
+    pub(crate) pass_inputs: Result<Vec<super::PassInputArgs>, String>,
     #[arg(long, global = true, help = "Emit machine-readable JSON")]
     pub(crate) json: bool,
     #[command(subcommand)]
@@ -24,7 +26,7 @@ pub(crate) struct Cli {
 #[derive(Debug, Subcommand)]
 pub(crate) enum Command {
     #[command(about = "Export the CLI reference model")]
-    Reference(ReferenceArgs),
+    Reference,
     #[command(about = "Lint repository templates")]
     Lint(LintArgs),
     #[command(about = "Show a feature manual, or list available manual topics")]
@@ -49,7 +51,7 @@ pub(crate) enum Command {
     Init(InitArgs),
     #[command(name = "observability-health")]
     #[command(about = "Report process-local logging health")]
-    ObservabilityHealth(ObservabilityHealthArgs),
+    ObservabilityHealth,
     #[command(about = "List or render bundled example templates")]
     Examples(ExamplesArgs),
     #[command(about = "List, add, or render user template packs")]
@@ -65,22 +67,11 @@ pub(crate) enum Command {
 }
 
 #[derive(Debug, Clone, Args)]
-pub(crate) struct ReferenceArgs {
-    #[arg(
-        long,
-        help = "Emit the reference model in the diagnostic JSON envelope"
-    )]
-    pub(crate) json: bool,
-}
-
-#[derive(Debug, Clone, Args)]
 pub(crate) struct LintArgs {
     #[arg(value_name = "TEMPLATE")]
     pub(crate) templates: Vec<PathBuf>,
     #[arg(long, default_value = ".", help = "Repository root to scan")]
     pub(crate) root: PathBuf,
-    #[arg(long, help = "Emit the lint report as machine-readable JSON")]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -200,11 +191,6 @@ pub(crate) struct BeadRequestArgs {
     pub(crate) render_by: BeadRenderByArg,
     #[arg(long, help = "Enable schema-scoped undeclared-variable validation")]
     pub(crate) strict: bool,
-    #[arg(
-        long,
-        help = "Emit the Beads receipt in the standard diagnostic JSON envelope"
-    )]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -223,8 +209,6 @@ pub(crate) struct HelpArgs {
     pub(crate) topic: Option<String>,
     #[arg(long, conflicts_with = "topic", help = "List available manual topics")]
     pub(crate) list: bool,
-    #[arg(long, help = "Emit the manual response as a diagnostic JSON envelope")]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -340,8 +324,6 @@ pub(crate) struct RenderBehaviorArgs {
     pub(crate) prompt: Option<String>,
     #[arg(long, help = "Read the user prompt block from a file or stdin")]
     pub(crate) prompt_file: Option<String>,
-    #[arg(long, help = "Emit machine-readable JSON output")]
-    pub(crate) json: bool,
     #[arg(long, help = "Report the derived output target without writing files")]
     pub(crate) dry_run: bool,
     #[arg(
@@ -355,8 +337,6 @@ pub(crate) struct RenderBehaviorArgs {
 pub(crate) struct ResolveArgs {
     #[command(flatten)]
     pub(crate) common: CommonArgs,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -379,8 +359,6 @@ pub(crate) struct ValidateArgs {
         help = "Render in memory and check the exact output without emitting a body or file"
     )]
     pub(crate) check_render: bool,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -425,8 +403,6 @@ pub(crate) struct VerifyArgs {
         help = "Override one builtin variable as key=value for deterministic verification"
     )]
     pub(crate) builtin_vars: Vec<(String, String)>,
-    #[arg(long, help = "Emit machine-readable JSON output")]
-    pub(crate) json: bool,
     #[arg(help = "Concrete deployed file to compare against")]
     pub(crate) deployed: PathBuf,
 }
@@ -458,11 +434,6 @@ pub(crate) struct ExtractArgs {
         help = "Exclude this variable; repeat for multiple names"
     )]
     pub(crate) exclude: Vec<String>,
-    #[arg(
-        long,
-        help = "Emit machine-readable JSON output (format is XML by default)"
-    )]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -505,8 +476,6 @@ pub(crate) struct TemplateInitArgs {
     #[arg(long)]
     pub(crate) force: bool,
     #[arg(long)]
-    pub(crate) json: bool,
-    #[arg(long)]
     pub(crate) dry_run: bool,
 }
 
@@ -517,8 +486,6 @@ pub(crate) struct FrontmatterInitArgs {
     #[arg(long)]
     pub(crate) force: bool,
     #[arg(long)]
-    pub(crate) json: bool,
-    #[arg(long)]
     pub(crate) dry_run: bool,
 }
 
@@ -527,15 +494,7 @@ pub(crate) struct InitArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
     #[arg(long)]
-    pub(crate) json: bool,
-    #[arg(long)]
     pub(crate) dry_run: bool,
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ObservabilityHealthArgs {
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -554,7 +513,7 @@ pub(crate) struct ExamplesArgs {
 #[derive(Debug, Clone, Subcommand)]
 pub(crate) enum ExamplesSubcommand {
     #[command(about = "List bundled example packs")]
-    List(ListArgs),
+    List,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -573,15 +532,9 @@ pub(crate) struct TemplatesArgs {
 #[derive(Debug, Clone, Subcommand)]
 pub(crate) enum TemplatesSubcommand {
     #[command(about = "List user template packs")]
-    List(ListArgs),
+    List,
     #[command(about = "Import a file or directory as one user template pack")]
     Add(TemplatesAddArgs),
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ListArgs {
-    #[arg(long, help = "Emit machine-readable JSON output")]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -590,8 +543,6 @@ pub(crate) struct TemplatesAddArgs {
     pub(crate) src: PathBuf,
     /// Optional pack name override.
     pub(crate) name: Option<String>,
-    #[arg(long, help = "Emit machine-readable JSON output")]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]

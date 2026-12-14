@@ -25,7 +25,7 @@ pub(crate) fn run_help(
 ) -> Result<i32, CommandError> {
     if args.list {
         let topics = help_topics::topic_names();
-        if args.json {
+        if context.json {
             print_topic_index_json(&topics, context)?;
         } else {
             for topic in topics {
@@ -37,7 +37,7 @@ pub(crate) fn run_help(
 
     if let Some(topic) = args.topic.as_deref() {
         if let Some(manual) = help_topics::find(topic) {
-            if args.json {
+            if context.json {
                 print_json(
                     Some(context),
                     serde_json::json!({ "topic": topic, "manual": manual }),
@@ -62,7 +62,7 @@ pub(crate) fn run_help(
         ));
     }
 
-    if args.json {
+    if context.json {
         let topics = help_topics::topic_names();
         print_topic_index_json(&topics, context)?;
     } else {

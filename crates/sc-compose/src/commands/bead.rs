@@ -27,7 +27,7 @@ pub(crate) fn run_bead(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let (args, operation, root, allow_uncommitted) = revision_arguments(args);
-    let json = args.json;
+    let json = context.json;
     let root = match root.map(ParsedBeadRoot::get).transpose() {
         Ok(root) => root,
         Err(error) => return print_bead_error(&error, operation, json, context),
@@ -39,10 +39,10 @@ pub(crate) fn run_bead(
         },
         strict: args.strict,
     };
-    if args.request.is_none() {
+    let Some(request_path) = args.request.as_deref() else {
         return run_direct_command(args, operation, root, allow_uncommitted, &options, context);
-    }
-    let request = match request_from_args(args, operation, json, context) {
+    };
+    let request = match request_from_args(request_path, operation, json, context) {
         Ok(prepared) => prepared,
         Err(response) => return response,
     };
@@ -99,7 +99,7 @@ fn run_direct_command(
     options: &BeadExecutionOptions,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let json = args.json;
+    let json = context.json;
     let Some(operand) = args.formula.clone() else {
         return print_bead_error(
             &BeadComposeError::DirectRequestInvalid {
@@ -205,22 +205,16 @@ fn revision_arguments(
 }
 
 fn request_from_args(
-    args: &BeadRequestArgs,
+    request_path: &Path,
     operation: BeadOperation,
     json: bool,
     context: &crate::config_context::CommandContext,
 ) -> Result<BeadComposeRequest, Result<i32, CommandError>> {
-    let Some(request_path) = &args.request else {
-        let error = BeadComposeError::DirectRequestInvalid {
-            message: "formula is required".into(),
-        };
-        return Err(print_bead_error(&error, operation, json, context));
-    };
     let input = match fs::read_to_string(request_path) {
         Ok(input) => input,
         Err(error) => {
             let error = BeadComposeError::RequestReadFailed {
-                path: request_path.clone(),
+                path: request_path.to_path_buf(),
                 source: error,
             };
             return Err(print_bead_error(&error, operation, json, context));
@@ -410,7 +404,7 @@ fn print_human_receipt(
     if let Some(mode) = receipt.pour_mode {
         println!("pour_mode: {}", mode.as_str());
     }
-    println!("outcome: {}", outcome_summary(&receipt.outcome));
+    println!("outcome: {}", receipt.outcome.as_str());
     for stage in &receipt.stages {
         let state = match &stage.outcome {
             BeadStageOutcome::Failed { code } => format!("failed ({code})"),
@@ -483,10 +477,6 @@ fn print_human_graph(graph: &sc_composer_beads::BeadGraph, ephemeral: &[&str]) {
             human_path(plan_path, PLAN_PATH_FIELD, ephemeral)
         );
     }
-}
-
-fn outcome_summary(outcome: &BeadOutcome) -> &str {
-    outcome.as_str()
 }
 
 fn missing_edge_recovery_commands(

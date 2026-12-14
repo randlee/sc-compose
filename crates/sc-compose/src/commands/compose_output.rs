@@ -8,8 +8,8 @@ use sc_composer::{
 };
 
 use crate::cli::RenderBehaviorArgs;
-use crate::path_utils::to_forward_slash;
 use crate::{CommandError, print_diagnostic_messages, print_json};
+use sc_composer::to_forward_slash;
 
 pub(super) fn emit_render_output(
     request: &ComposeRequest,
@@ -18,11 +18,11 @@ pub(super) fn emit_render_output(
     checked_output: &sc_composer::CheckedOutput,
     warnings: Vec<Diagnostic>,
     render_check: Option<sc_composer::RenderCheckReport>,
-    includes: bool,
+    context: &crate::config_context::CommandContext,
 ) -> Result<(), CommandError> {
     let resolved_path = &result.resolve_result.resolved_path;
     let rendered_text = checked_output.body();
-    let add_stdout_newline = !(includes
+    let add_stdout_newline = !(result.resolved_files.len() > 1
         && request.guidance_block.as_deref().is_none_or(str::is_empty)
         && request.user_prompt.as_deref().is_none_or(str::is_empty)
         && rendered_text.ends_with("\r\n"));
@@ -35,10 +35,10 @@ pub(super) fn emit_render_output(
         rendered_text,
         add_stdout_newline,
     )?;
-    if args.json {
+    if context.json {
         emit_render_json(
             args,
-            output_path,
+            context,
             resolved_path,
             rendered_text,
             render_check,
@@ -100,13 +100,14 @@ fn prepare_render_output(
 
 fn emit_render_json(
     args: &RenderBehaviorArgs,
-    output_path: Option<&Path>,
+    context: &crate::config_context::CommandContext,
     resolved_path: &Path,
     rendered_text: &str,
     render_check: Option<sc_composer::RenderCheckReport>,
     output: &RenderOutputInfo,
     warnings: Vec<Diagnostic>,
 ) -> Result<(), CommandError> {
+    let output_path = args.output.as_deref().or(args.append.as_deref());
     let mut payload = if args.dry_run {
         serde_json::json!({
             "would_write": to_forward_slash(&output.derived_path),
@@ -132,7 +133,7 @@ fn emit_render_json(
         payload["appended"] = serde_json::Value::Bool(true);
     }
     add_render_check(&mut payload, render_check)?;
-    print_json(None, payload, warnings).map_err(CommandError::usage)
+    print_json(Some(context), payload, warnings).map_err(CommandError::usage)
 }
 
 fn emit_render_dry_run(

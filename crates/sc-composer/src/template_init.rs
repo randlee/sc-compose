@@ -27,6 +27,35 @@ pub struct TemplateInitPass {
     pub variables: Vec<(VariableName, String)>,
 }
 
+impl TemplateInitPass {
+    /// Validate literal replacement names without changing order or duplicates.
+    ///
+    /// # Errors
+    /// Returns `ERR_CONFIG_PARSE` when a variable name is invalid.
+    pub fn try_new(
+        pass_number: u8,
+        pairs: impl IntoIterator<Item = (String, String)>,
+    ) -> Result<Self, ConfigError> {
+        let variables = pairs
+            .into_iter()
+            .map(|(name, value)| {
+                VariableName::new(name.clone())
+                    .map(|name| (name, value))
+                    .map_err(|error| {
+                        ConfigError::new(
+                            DiagnosticCode::ErrConfigParse,
+                            format!("invalid template-init variable `{name}`: {error}"),
+                        )
+                    })
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
+            pass_number,
+            variables,
+        })
+    }
+}
+
 #[derive(Clone, Debug)]
 struct PlannedReplacement {
     pass_number: u8,

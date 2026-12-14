@@ -1,11 +1,11 @@
 use anyhow::anyhow;
 use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 
-use crate::cli::{CommonArgs, VerifyArgs, parse_pass_inputs};
+use crate::cli::{CommonArgs, VerifyArgs};
 use crate::observer_impl::CliObserver;
-use crate::path_utils::to_forward_slash;
-use crate::render_request::{build_multi_pass_request, build_request};
+use crate::render_request::build_request;
 use crate::{CommandError, print_json};
+use sc_composer::to_forward_slash;
 
 pub(crate) fn run_verify(
     args: &VerifyArgs,
@@ -14,16 +14,20 @@ pub(crate) fn run_verify(
 ) -> Result<i32, CommandError> {
     let common = effective_common_args(args)?;
     let mut request = if args.all {
-        let pass_inputs =
-            parse_pass_inputs(std::env::args_os(), "verify").map_err(pass_inputs_parse_error)?;
-        build_multi_pass_request(
+        let pass_inputs = context.pass_inputs()?;
+        build_request(
             &common,
             (None, None),
             std::collections::BTreeMap::default(),
-            &pass_inputs,
+            Some(pass_inputs),
         )?
     } else {
-        build_request(&common, (None, None), std::collections::BTreeMap::default())?
+        build_request(
+            &common,
+            (None, None),
+            std::collections::BTreeMap::default(),
+            None,
+        )?
     };
     context.apply_roots(&mut request);
     sc_composer::apply_builtin_overrides(&mut request, &args.builtin_vars)
@@ -31,7 +35,7 @@ pub(crate) fn run_verify(
     let result = sc_composer::verify_with_observer(&request, &args.deployed, observer)
         .map_err(CommandError::compose)?;
 
-    if args.json {
+    if context.json {
         print_json(
             Some(context),
             serde_json::json!({
@@ -92,15 +96,4 @@ fn effective_common_args(args: &VerifyArgs) -> Result<CommonArgs, CommandError> 
         common.file.clone_from(&args.against);
     }
     Ok(common)
-}
-
-pub(super) fn pass_inputs_parse_error(error: String) -> CommandError {
-    CommandError::usage_with_code_and_hints(
-        anyhow!(error),
-        sc_composer::DiagnosticCode::ErrConfigParse,
-        vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-            key: "when using --all, declare each --pass N group before its --var/--var-file arguments"
-                .to_owned(),
-        })],
-    )
 }

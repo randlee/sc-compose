@@ -1,6 +1,6 @@
 use super::blocks::{StdinSource, read_block_pair, read_optional_block_with};
 use super::mode::{build_mode, build_root};
-use super::request::{build_multi_pass_request, build_named_request, build_request};
+use super::request::{build_named_request, build_request};
 use super::vars::{
     build_pass_configs, collect_pass_union, load_cli_and_file_vars, load_prefixed_env_vars_from,
 };
@@ -298,6 +298,7 @@ fn build_request_maps_runtime_mode_and_policy() {
         &args,
         (Some("guidance".to_owned()), Some("prompt".to_owned())),
         BTreeMap::new(),
+        None,
     )
     .unwrap();
 
@@ -329,7 +330,7 @@ fn build_request_maps_hermes_runtime() {
     let mut args = common_args(&root);
     args.runtime = Some(Ai::Hermes);
 
-    let request = build_request(&args, (None, None), BTreeMap::new()).unwrap();
+    let request = build_request(&args, (None, None), BTreeMap::new(), None).unwrap();
 
     assert_eq!(request.runtime, Some(RuntimeKind::Hermes));
 }
@@ -353,11 +354,11 @@ fn build_multi_pass_request_normalizes_pass_zero_and_builds_union() {
         },
     ];
 
-    let request = build_multi_pass_request(
+    let request = build_request(
         &common_args(&root),
         (None, None),
         BTreeMap::new(),
-        &pass_inputs,
+        Some(&pass_inputs),
     )
     .unwrap();
 

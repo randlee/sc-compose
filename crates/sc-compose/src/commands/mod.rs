@@ -6,7 +6,6 @@ pub(crate) mod extract;
 pub(crate) mod help;
 pub(crate) mod reports;
 pub(crate) mod template_init;
-pub(crate) mod template_lint;
 pub(crate) mod templates;
 pub(crate) mod verify;
 pub(crate) mod workspace;
@@ -14,9 +13,9 @@ pub(crate) mod workspace;
 use anyhow::anyhow;
 use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 
-use crate::path_utils::to_forward_slash;
 use crate::{CommandError, print_json};
 use sc_compose_packs::TemplateMeta;
+use sc_composer::to_forward_slash;
 
 fn print_pack_list(
     packs: &[TemplateMeta],

@@ -2,7 +2,7 @@ use serde_json::{Map, Value, json};
 use std::sync::LazyLock;
 
 use crate::observability::validated_service_name;
-use crate::path_utils::to_forward_slash;
+use sc_composer::to_forward_slash;
 use sc_composer::{
     CompositionObserver, IncludeOutcomeEvent, RenderOutcomeEvent, ResolveAttemptEvent,
     ResolveOutcomeEvent, ValidationOutcomeEvent,

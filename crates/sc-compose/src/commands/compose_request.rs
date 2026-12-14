@@ -1,44 +1,5 @@
-use std::collections::BTreeMap;
-
-use crate::commands::verify::pass_inputs_parse_error;
-use sc_composer::{ComposeRequest, ExpandedTemplate, Frontmatter, ResolveResult};
-
 use crate::CommandError;
-use crate::cli::{RenderArgs, ValidateArgs, parse_pass_inputs};
-use crate::render_request::{build_multi_pass_request, build_request, read_block_pair};
-
-pub(super) fn build_render_request(args: &RenderArgs) -> Result<ComposeRequest, CommandError> {
-    build_request(
-        &args.common,
-        read_block_pair(&args.render)?,
-        BTreeMap::default(),
-    )
-}
-
-pub(super) fn build_multi_pass_render_request(
-    args: &RenderArgs,
-    pass_inputs: &[crate::cli::PassInputArgs],
-) -> Result<ComposeRequest, CommandError> {
-    build_multi_pass_request(
-        &args.common,
-        read_block_pair(&args.render)?,
-        BTreeMap::default(),
-        pass_inputs,
-    )
-}
-
-pub(super) fn build_validate_request(
-    args: &ValidateArgs,
-    pass_inputs: &[crate::cli::PassInputArgs],
-) -> Result<ComposeRequest, CommandError> {
-    build_multi_pass_request(&args.common, (None, None), BTreeMap::default(), pass_inputs)
-}
-
-pub(super) fn parse_pass_input_groups(
-    command: &str,
-) -> Result<Vec<crate::cli::PassInputArgs>, CommandError> {
-    parse_pass_inputs(std::env::args_os(), command).map_err(pass_inputs_parse_error)
-}
+use sc_composer::{ComposeRequest, ExpandedTemplate, Frontmatter, ResolveResult};
 
 pub(super) fn preflight_template(
     request: &ComposeRequest,

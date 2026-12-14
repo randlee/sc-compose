@@ -1,8 +1,8 @@
-use crate::cli::{InitArgs, ObservabilityHealthArgs};
+use crate::cli::InitArgs;
 use crate::observer_impl::CliObserver;
-use crate::path_utils::to_forward_slash;
 use crate::{CommandError, observability, print_diagnostic_messages, print_json};
 use anyhow::{Result, anyhow};
+use sc_composer::to_forward_slash;
 use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 
 pub(crate) fn run_init(
@@ -26,7 +26,7 @@ pub(crate) fn run_init(
         sc_composer::planned_init_changes(&canonical_root).map_err(CommandError::compose)?;
     let result =
         sc_composer::init_workspace(&args.root, args.dry_run).map_err(CommandError::compose)?;
-    if args.json {
+    if context.json {
         let payload = if args.dry_run {
             serde_json::json!({
                 "action": "init",
@@ -65,12 +65,11 @@ pub(crate) fn run_init(
 }
 
 pub(crate) fn run_observability_health(
-    args: &ObservabilityHealthArgs,
     observer: &mut CliObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let health = observer.health();
-    if args.json {
+    if context.json {
         print_json(
             Some(context),
             serde_json::json!({ "logging": observability::health_json_value(&health) }),

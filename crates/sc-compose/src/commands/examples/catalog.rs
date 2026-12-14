@@ -1,6 +1,6 @@
-use crate::path_utils::to_forward_slash;
 use anyhow::Result;
 use sc_compose_packs::Example;
+use sc_composer::to_forward_slash;
 
 pub(super) fn print(
     packs: &[Example],

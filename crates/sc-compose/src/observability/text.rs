@@ -1,6 +1,6 @@
 use sc_observability::LoggingHealthReport;
 
-use crate::path_utils::to_forward_slash;
+use sc_composer::to_forward_slash;
 
 pub(crate) fn print_observability_health(health: &LoggingHealthReport) {
     for line in render_health_text_lines(health) {

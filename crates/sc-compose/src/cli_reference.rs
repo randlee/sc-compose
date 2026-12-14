@@ -48,11 +48,33 @@ pub(crate) fn model() -> Value {
 }
 
 fn command_model(command: &Command, path: &str) -> CommandModel {
-    let (options, arguments) = command_arguments(command);
+    command_model_with_globals(command, path, &[])
+}
+
+fn command_model_with_globals(
+    command: &Command,
+    path: &str,
+    inherited: &[clap::Arg],
+) -> CommandModel {
+    let mut command = command.clone();
+    for argument in inherited {
+        if !command
+            .get_arguments()
+            .any(|own| own.get_id() == argument.get_id())
+        {
+            command = command.arg(argument.clone());
+        }
+    }
+    let globals = command
+        .get_arguments()
+        .filter(|argument| argument.is_global_set())
+        .cloned()
+        .collect::<Vec<_>>();
+    let (options, arguments) = command_arguments(&command);
     let mut subcommands: Vec<_> = command
         .get_subcommands()
         .filter(|c| !c.is_hide_set())
-        .map(|c| command_model(c, &format!("{path} {}", c.get_name())))
+        .map(|c| command_model_with_globals(c, &format!("{path} {}", c.get_name()), &globals))
         .collect();
     subcommands.sort_by(|a, b| a.name.cmp(&b.name));
     CommandModel {

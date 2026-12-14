@@ -9,6 +9,8 @@ use sc_composer::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
 use crate::cli::{Cli, Command, ReportsSubcommand};
 
 pub(crate) struct CommandContext {
+    pub json: bool,
+    pub(crate) passes: std::result::Result<Vec<crate::cli::PassInputArgs>, String>,
     pub settings: Settings,
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -42,8 +44,25 @@ impl CommandContext {
             })
             .collect();
         Ok(Self {
+            json: cli.json,
+            passes: cli.pass_inputs.clone(),
             settings,
             diagnostics,
+        })
+    }
+
+    pub(crate) fn pass_inputs(&self) -> Result<&[crate::cli::PassInputArgs], crate::CommandError> {
+        self.passes.as_deref().map_err(|error| {
+            crate::CommandError::usage_with_code_and_hints(
+                anyhow::anyhow!(error.clone()),
+                DiagnosticCode::ErrConfigParse,
+                vec![sc_composer::RecoveryHint::new(
+                    sc_composer::RecoveryHintKind::ReviewConfiguration {
+                        key: "declare each --pass N group before its --var/--var-file arguments"
+                            .to_owned(),
+                    },
+                )],
+            )
         })
     }
 

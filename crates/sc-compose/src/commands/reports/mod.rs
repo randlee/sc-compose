@@ -2,6 +2,30 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
 
+macro_rules! print_report_result {
+    ($result:expr, $artifacts:expr) => {
+        let result = $result;
+        println!("report_id: {}", result.report_id);
+        println!("kind: {}", result.kind);
+        println!("produced_at: {}", result.produced_at);
+        println!("status: {}", result.status);
+        println!(
+            "entrypoint: {}",
+            sc_composer::to_forward_slash(&result.entrypoint)
+        );
+        println!(
+            "metadata: {}",
+            sc_composer::to_forward_slash(&result.metadata)
+        );
+        for artifact in &$artifacts {
+            println!("artifact: {}", sc_composer::to_forward_slash(artifact));
+        }
+        for artifact in &result.archived_artifacts {
+            println!("archived: {}", sc_composer::to_forward_slash(artifact));
+        }
+    };
+}
+
 pub(crate) mod publish;
 pub(crate) mod render;
 pub(crate) mod scaffold;
@@ -40,8 +64,6 @@ pub(crate) enum ReportsSubcommand {
 pub(crate) struct ReportsInitArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -54,8 +76,6 @@ pub(crate) struct ReportsSmokeArgs {
     pub(crate) vars: PathBuf,
     #[arg(long)]
     pub(crate) archive: bool,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -74,8 +94,6 @@ pub(crate) struct ReportsFinalizeArgs {
     pub(crate) artifacts: Vec<PathBuf>,
     #[arg(long)]
     pub(crate) archive: bool,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -86,40 +104,30 @@ pub(crate) struct ReportsRenderSpecArgs {
     pub(crate) spec_path: PathBuf,
     #[arg(long)]
     pub(crate) archive: bool,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct ReportsIndexArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct ReportsVerifyArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct ReportsPublishManifestArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
 pub(crate) struct ReportCatalogArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -136,8 +144,6 @@ pub(crate) struct ReportRenderManyArgs {
     pub(crate) template_family: Option<String>,
     #[arg(long = "output-dir")]
     pub(crate) output_dir: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 fn map_report_error(error: sc_compose_reports::ReportsError) -> crate::CommandError {

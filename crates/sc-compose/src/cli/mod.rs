@@ -1,11 +1,10 @@
-mod capability;
 mod pass_input;
 mod schema;
 
-pub(crate) use capability::command_wants_json;
+#[cfg(test)]
+pub(crate) use pass_input::parse_pass_inputs;
 pub(crate) use pass_input::{
-    PassInputArgs, filtered_args_for_clap, parse_cli_from, parse_pass_inputs, parse_var,
-    raw_args_want_json,
+    PassInputArgs, filtered_args_for_clap, parse_cli_from, parse_var, raw_args_want_json,
 };
 pub(crate) use schema::*;
 
@@ -190,7 +189,7 @@ mod tests {
 
 #[cfg(test)]
 mod global_json_position_tests {
-    use super::{Cli, command_wants_json};
+    use super::Cli;
     use clap::Parser;
 
     #[test]
@@ -212,7 +211,10 @@ mod global_json_position_tests {
             ],
         ] {
             let parsed = Cli::try_parse_from(args.clone()).expect("valid global JSON flag");
-            assert!(command_wants_json(&parsed.command), "{args:?}");
+            assert!(parsed.json, "{args:?}");
         }
     }
 }
+
+#[cfg(test)]
+mod json_tests;

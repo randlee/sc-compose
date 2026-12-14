@@ -6,19 +6,19 @@ use crate::commands::reports::{
     ReportsIndexArgs, ReportsInitArgs, ReportsSmokeArgs, ReportsVerifyArgs,
 };
 use crate::exit_codes;
-use crate::path_utils::to_forward_slash;
 use crate::{CommandError, print_diagnostic_messages, print_json};
 use sc_compose_reports::{
     ReportsIndexOptions, ReportsInitOptions, ReportsSmokeOptions, ReportsVerifyOptions,
     reports_index, reports_init, reports_smoke, reports_verify,
 };
+use sc_composer::to_forward_slash;
 
 pub(crate) fn run_reports_init(
     args: &ReportsInitArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
     let result = reports_init(&args.root, ReportsInitOptions).map_err(map_report_error)?;
-    if args.json {
+    if context.json {
         print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!(
@@ -49,21 +49,10 @@ pub(crate) fn run_reports_smoke(
             .collect(),
     };
     let result = reports_smoke(&args.root, options, observer).map_err(map_report_error)?;
-    if args.json {
+    if context.json {
         print_json(Some(context), &result, result.warnings.clone()).map_err(CommandError::usage)?;
     } else {
-        println!("report_id: {}", result.report_id);
-        println!("kind: {}", result.kind);
-        println!("produced_at: {}", result.produced_at);
-        println!("status: {}", result.status);
-        println!("entrypoint: {}", to_forward_slash(&result.entrypoint));
-        println!("metadata: {}", to_forward_slash(&result.metadata));
-        for artifact in &result.artifacts {
-            println!("artifact: {}", to_forward_slash(artifact));
-        }
-        for artifact in &result.archived_artifacts {
-            println!("archived: {}", to_forward_slash(artifact));
-        }
+        print_report_result!(&result, result.artifacts);
         if !result.warnings.is_empty() {
             print_diagnostic_messages(&result.warnings);
         }
@@ -76,7 +65,7 @@ pub(crate) fn run_reports_index(
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
     let index = reports_index(&args.root, ReportsIndexOptions).map_err(map_report_error)?;
-    if args.json {
+    if context.json {
         print_json(Some(context), &index, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!("reports: {}", index.entries.len());
@@ -105,7 +94,7 @@ pub(crate) fn run_reports_verify(
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
     let result = reports_verify(&args.root, ReportsVerifyOptions).map_err(map_report_error)?;
-    if args.json {
+    if context.json {
         print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!(

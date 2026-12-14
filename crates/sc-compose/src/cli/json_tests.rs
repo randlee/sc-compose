@@ -1,84 +1,8 @@
-use super::{
-    BeadArgs, BeadSubcommand, Command, ExamplesArgs, ExamplesSubcommand, ReportsArgs,
-    ReportsSubcommand, TemplatesArgs, TemplatesSubcommand,
-};
-
-pub(crate) fn command_wants_json(command: &Command) -> bool {
-    match command {
-        Command::Reference(args) => args.json,
-        Command::Lint(args) => args.json,
-        Command::Help(args) => args.json,
-        Command::Render(args) => args.render.json,
-        Command::Resolve(args) => args.json,
-        Command::Validate(args) => args.json,
-        Command::Verify(args) => args.json,
-        Command::Extract(args) => args.json,
-        Command::TemplateInit(args) => args.json,
-        Command::FrontmatterInit(args) => args.json,
-        Command::Init(args) => args.json,
-        Command::ObservabilityHealth(args) => args.json,
-        Command::Examples(args) => examples_want_json(args),
-        Command::Templates(args) => templates_want_json(args),
-        Command::Reports(args) => reports_want_json(args),
-        Command::Bead(args) => bead_wants_json(args),
-        Command::ReportRenderMany(args) => args.json,
-        Command::ReportCatalog(args) => args.json,
-    }
-}
-
-fn examples_want_json(args: &ExamplesArgs) -> bool {
-    args.command
-        .as_ref()
-        .map_or(args.render.json, examples_subcommand_wants_json)
-}
-
-const fn examples_subcommand_wants_json(command: &ExamplesSubcommand) -> bool {
-    match command {
-        ExamplesSubcommand::List(args) => args.json,
-    }
-}
-
-fn templates_want_json(args: &TemplatesArgs) -> bool {
-    args.command
-        .as_ref()
-        .map_or(args.render.json, templates_subcommand_wants_json)
-}
-
-const fn templates_subcommand_wants_json(command: &TemplatesSubcommand) -> bool {
-    match command {
-        TemplatesSubcommand::List(args) => args.json,
-        TemplatesSubcommand::Add(args) => args.json,
-    }
-}
-
-const fn reports_want_json(args: &ReportsArgs) -> bool {
-    match &args.command {
-        ReportsSubcommand::Init(args) => args.json,
-        ReportsSubcommand::Smoke(args) => args.json,
-        ReportsSubcommand::Finalize(args) => args.json,
-        ReportsSubcommand::RenderSpec(args) => args.json,
-        ReportsSubcommand::Index(args) => args.json,
-        ReportsSubcommand::Verify(args) => args.json,
-        ReportsSubcommand::PublishManifest(args) => args.json,
-    }
-}
-
-const fn bead_wants_json(args: &BeadArgs) -> bool {
-    match &args.command {
-        BeadSubcommand::Render(args)
-        | BeadSubcommand::Validate(args)
-        | BeadSubcommand::PreviewAttach(args)
-        | BeadSubcommand::Attach(args) => args.json,
-        BeadSubcommand::PreviewPour(args) | BeadSubcommand::Pour(args) => args.request.json,
-        BeadSubcommand::Repour(args) => args.request.json,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use clap::Parser;
 
-    use super::{super::Cli, command_wants_json};
+    use super::super::Cli;
 
     #[test]
     #[allow(
@@ -394,8 +318,7 @@ mod tests {
         for (args, expected) in cases {
             let cli = Cli::try_parse_from(*args).expect("valid CLI arguments");
             assert_eq!(
-                command_wants_json(&cli.command),
-                *expected,
+                cli.json, *expected,
                 "unexpected JSON capability for {args:?}",
             );
         }
@@ -413,10 +336,10 @@ mod tests {
             "--allow-uncommitted",
         ])
         .unwrap();
-        let super::Command::Bead(args) = cli.command else {
+        let crate::cli::Command::Bead(args) = cli.command else {
             panic!("bead command")
         };
-        let super::BeadSubcommand::Repour(args) = args.command else {
+        let crate::cli::BeadSubcommand::Repour(args) = args.command else {
             panic!("repour")
         };
         assert_eq!(args.root.unwrap().get().unwrap().as_str(), "proj-1");

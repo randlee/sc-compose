@@ -442,23 +442,8 @@ fn extract_template_init_passes(
     groups
         .into_iter()
         .map(|(pass_number, variables)| {
-            let variables = variables
-                .into_iter()
-                .map(|(name, value)| {
-                    let variable =
-                        sc_composer::VariableName::new(name.clone()).map_err(|error| {
-                            config_error(
-                                format!("invalid template-init variable `{name}`: {error}"),
-                                Some("ERR_CONFIG_PARSE"),
-                            )
-                        })?;
-                    Ok((variable, value))
-                })
-                .collect::<PyResult<Vec<_>>>()?;
-            Ok(sc_composer::TemplateInitPass {
-                pass_number,
-                variables,
-            })
+            sc_composer::TemplateInitPass::try_new(pass_number, variables)
+                .map_err(config_error_to_pyerr)
         })
         .collect()
 }

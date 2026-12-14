@@ -2,11 +2,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::cli::{LintArgs, Mode, RenderArgs, ResolveArgs, ValidateArgs};
-use crate::commands::template_lint::lint_request;
-use crate::path_utils::to_forward_slash;
-use crate::render_request::build_request;
+use crate::render_request::{build_request, read_block_pair};
 use crate::{CommandError, print_json};
 use anyhow::{Context, anyhow};
+use sc_composer::to_forward_slash;
 use sc_composer::{CompositionObserver, DiagnosticCode};
 
 pub(crate) fn run_named_lint(
@@ -32,7 +31,7 @@ pub(crate) fn run_named_lint(
     } else {
         crate::exit_codes::VALIDATION_OR_RENDER_FAIL
     };
-    if args.json {
+    if context.json {
         print_json(Some(context), &report, report.diagnostics.clone())
             .map_err(CommandError::usage)?;
     } else if report.diagnostics.is_empty() {
@@ -56,10 +55,7 @@ pub(crate) use compose_output::format_diagnostic;
 use compose_output::{emit_single_pass_all_warning, single_pass_all_warning};
 pub(crate) use compose_render::execute_render;
 use compose_render::execute_render_with_expanded;
-use compose_request::{
-    build_multi_pass_render_request, build_render_request, build_validate_request,
-    parse_pass_input_groups, preflight_template,
-};
+use compose_request::preflight_template;
 
 pub(crate) fn run_render(
     args: &RenderArgs,
@@ -67,21 +63,17 @@ pub(crate) fn run_render(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     if args.all {
-        let pass_inputs = parse_pass_input_groups("render")?;
-        let mut request = build_multi_pass_render_request(args, &pass_inputs)?;
+        let pass_inputs = context.pass_inputs()?;
+        let mut request = build_request(
+            &args.common,
+            read_block_pair(&args.render)?,
+            BTreeMap::new(),
+            Some(pass_inputs),
+        )?;
         context.apply_roots(&mut request);
         let (resolve_result, expanded, root_passes) = preflight_template(&request)?;
         if root_passes.len() <= 1 {
             emit_single_pass_all_warning(observer);
-            return compose_render::execute_render_with_expanded(
-                &request,
-                &args.render,
-                observer,
-                resolve_result,
-                expanded,
-                vec![single_pass_all_warning()],
-                context,
-            );
         } else if pass_inputs.len() != root_passes.len() {
             return Err(CommandError::usage_with_code(
                 anyhow!(
@@ -98,12 +90,21 @@ pub(crate) fn run_render(
             observer,
             resolve_result,
             expanded,
-            Vec::new(),
+            if root_passes.len() <= 1 {
+                vec![single_pass_all_warning()]
+            } else {
+                Vec::new()
+            },
             context,
         );
     }
 
-    let mut request = build_render_request(args)?;
+    let mut request = build_request(
+        &args.common,
+        read_block_pair(&args.render)?,
+        BTreeMap::new(),
+        None,
+    )?;
     context.apply_roots(&mut request);
     if args.brace_count.is_some() || args.variable_delimiters.is_some() {
         return compose_render::execute_custom_delimiter_render(&request, args, observer, context);
@@ -126,11 +127,12 @@ pub(crate) fn run_resolve(
         &args.common,
         (None, None),
         std::collections::BTreeMap::default(),
+        None,
     )?;
     context.apply_roots(&mut request);
     let result = sc_composer::resolve_profile_with_observer(&request, observer)
         .map_err(CommandError::compose)?;
-    if args.json {
+    if context.json {
         let payload = serde_json::json!({
             "resolved_path": to_forward_slash(&result.resolved_path),
             "search_trace": result
@@ -156,8 +158,13 @@ pub(crate) fn run_validate(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let request = if args.all {
-        let pass_inputs = parse_pass_input_groups("validate")?;
-        let mut request = build_validate_request(args, &pass_inputs)?;
+        let pass_inputs = context.pass_inputs()?;
+        let mut request = build_request(
+            &args.common,
+            (None, None),
+            BTreeMap::new(),
+            Some(pass_inputs),
+        )?;
         context.apply_roots(&mut request);
         let (_, _, root_passes) = preflight_template(&request)?;
         if root_passes.len() <= 1 {
@@ -166,7 +173,7 @@ pub(crate) fn run_validate(
         (request, root_passes.len() <= 1)
     } else {
         (
-            build_request(&args.common, (None, None), BTreeMap::default())?,
+            build_request(&args.common, (None, None), BTreeMap::default(), None)?,
             false,
         )
     };
@@ -180,7 +187,7 @@ pub(crate) fn run_validate(
         report.warnings.push(single_pass_all_warning());
     }
     let lint_diagnostics = if args.lint {
-        lint_request(&request)?
+        sc_composer::lint_request(&request).map_err(CommandError::compose)?
     } else {
         Vec::new()
     };
@@ -198,20 +205,29 @@ pub(crate) fn run_validate(
         return run_checked_validate(
             &request,
             &report.resolve_result.resolved_path,
-            args,
             observer,
             diagnostics,
             context,
         );
     }
+    present_static_validation(&request, &report, diagnostics, lint_failed, context)
+}
+
+fn present_static_validation(
+    request: &sc_composer::ComposeRequest,
+    report: &sc_composer::ValidationReport,
+    diagnostics: Vec<sc_composer::Diagnostic>,
+    lint_failed: bool,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
     let render_report = sc_composer::RenderCheckReport::StaticOnly {
         meta: sc_composer::RenderCheckMeta::for_request(
-            &request,
+            request,
             &report.resolve_result.resolved_path,
         ),
         diagnostics: diagnostics.clone(),
     };
-    if args.json {
+    if context.json {
         let mut payload = serde_json::to_value(render_report)
             .map_err(|error| CommandError::usage(anyhow!(error)))?;
         payload["valid"] = serde_json::Value::Bool(report.ok);
@@ -233,13 +249,17 @@ pub(crate) fn run_validate(
 fn run_checked_validate(
     request: &sc_composer::ComposeRequest,
     resolved_path: &Path,
-    args: &ValidateArgs,
     observer: &mut dyn CompositionObserver,
     diagnostics: Vec<sc_composer::Diagnostic>,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let report = sc_composer::checked_validate(request, resolved_path, observer, diagnostics);
-    present_checked_validation_report(&report, report.diagnostics().to_vec(), args.json, context)?;
+    present_checked_validation_report(
+        &report,
+        report.diagnostics().to_vec(),
+        context.json,
+        context,
+    )?;
     Ok(checked_validation_exit_code(&report))
 }
 
@@ -284,8 +304,6 @@ const fn checked_validation_exit_code(report: &sc_composer::RenderCheckReport) -
         crate::exit_codes::VALIDATION_OR_RENDER_FAIL
     }
 }
-
-pub(crate) use sc_composer::context_summary;
 
 fn report_state(report: &sc_composer::RenderCheckReport) -> &'static str {
     match report {

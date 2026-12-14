@@ -35,8 +35,22 @@ impl CommandError {
         diagnostic_code: DiagnosticCode,
         recovery_hints: Vec<RecoveryHint>,
     ) -> Self {
+        Self::with_code(
+            crate::exit_codes::USAGE_FAIL,
+            diagnostic_code,
+            error,
+            recovery_hints,
+        )
+    }
+
+    pub(crate) fn with_code(
+        exit_code: i32,
+        diagnostic_code: DiagnosticCode,
+        error: Error,
+        recovery_hints: Vec<RecoveryHint>,
+    ) -> Self {
         Self {
-            exit_code: crate::exit_codes::USAGE_FAIL,
+            exit_code,
             diagnostic_code: Some(diagnostic_code),
             diagnostics: vec![Diagnostic::new(
                 DiagnosticSeverity::Error,
@@ -65,17 +79,12 @@ impl CommandError {
     }
 
     pub(crate) fn render_write(error: Error) -> Self {
-        Self {
-            exit_code: crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
-            diagnostic_code: Some(DiagnosticCode::ErrRenderWrite),
-            diagnostics: vec![Diagnostic::new(
-                DiagnosticSeverity::Error,
-                DiagnosticCode::ErrRenderWrite,
-                format!("{error:#}"),
-            )],
-            recovery_hints: Vec::new(),
+        Self::with_code(
+            crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
+            DiagnosticCode::ErrRenderWrite,
             error,
-        }
+            Vec::new(),
+        )
     }
 
     pub(crate) fn write_output(error: WriteError) -> Self {
@@ -105,17 +114,18 @@ impl CommandError {
     }
 
     pub(crate) fn stdin_double_read() -> Self {
-        Self {
-            exit_code: crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
-            diagnostic_code: Some(DiagnosticCode::ErrRenderStdinDoubleRead),
-            diagnostics: vec![Diagnostic::new(
-                DiagnosticSeverity::Error,
-                DiagnosticCode::ErrRenderStdinDoubleRead,
-                "guidance and prompt cannot both read from stdin",
-            )],
-            recovery_hints: Vec::new(),
-            error: anyhow!("guidance and prompt cannot both read from stdin"),
-        }
+        Self::with_code(
+            crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
+            DiagnosticCode::ErrRenderStdinDoubleRead,
+            anyhow!("guidance and prompt cannot both read from stdin"),
+            Vec::new(),
+        )
+    }
+}
+
+impl From<sc_composer::ConfigError> for CommandError {
+    fn from(error: sc_composer::ConfigError) -> Self {
+        Self::compose(error.into())
     }
 }
 
@@ -152,26 +162,11 @@ impl std::error::Error for CommandError {}
 
 fn format_recovery_hint(hint: &RecoveryHint) -> String {
     match &hint.kind {
-        RecoveryHintKind::RunCommand { command } => format!("run `{command}`"),
         RecoveryHintKind::InspectPath { path } => format!(
             "inspect {}",
             sc_composer_beads::error::escape_human_text(&path.display().to_string())
         ),
-        RecoveryHintKind::ProvideVariable { variable } => {
-            format!("provide variable `{}`", variable.as_str())
-        }
-        RecoveryHintKind::ReviewConfiguration { key } => {
-            format!("review configuration: {key}")
-        }
-        RecoveryHintKind::InspectInput { description } => {
-            format!("inspect input: {description}")
-        }
-        RecoveryHintKind::DisambiguateOccurrences { description } => {
-            format!("disambiguate occurrences: {description}")
-        }
-        RecoveryHintKind::UnsupportedConstruct { description } => {
-            format!("replace unsupported construct: {description}")
-        }
+        _ => hint.to_string(),
     }
 }
 

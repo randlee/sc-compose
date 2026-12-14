@@ -2,7 +2,7 @@ use sc_observability::LoggingHealthReport;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::path_utils::to_forward_slash;
+use sc_composer::to_forward_slash;
 
 /// Convert `LoggingHealthReport` into the CLI JSON payload shape.
 pub(crate) fn health_json_value(health: &LoggingHealthReport) -> Value {

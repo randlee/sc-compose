@@ -26,7 +26,7 @@ pub(crate) fn run(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let name = command_name(&cli.command);
-    let json = crate::cli::command_wants_json(&cli.command);
+    let json = cli.json;
     observe_command(observer, name, json, |observer| {
         dispatch(cli, observer, context)
     })
@@ -38,7 +38,7 @@ fn dispatch(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     match cli.command {
-        Command::Reference(_) => {
+        Command::Reference => {
             crate::print_json(
                 Some(context),
                 serde_json::json!({"model": crate::cli_reference::model()}),
@@ -63,7 +63,7 @@ fn dispatch(
         Command::TemplateInit(args) => run_template_init(&args, context),
         Command::FrontmatterInit(args) => run_frontmatter_init(&args, context),
         Command::Init(args) => run_init(&args, context),
-        Command::ObservabilityHealth(args) => run_observability_health(&args, observer, context),
+        Command::ObservabilityHealth => run_observability_health(observer, context),
         Command::Examples(args) => run_examples_command(&args, observer, context),
         Command::Templates(args) => run_templates_command(&args, observer, context),
         Command::Reports(args) => match &args.command {
@@ -83,7 +83,7 @@ fn dispatch(
 
 fn command_name(command: &Command) -> &'static str {
     match command {
-        Command::Reference(_) => "reference",
+        Command::Reference => "reference",
         Command::Lint(_) => "lint",
         Command::Help(_) => "help",
         Command::Render(_) => "render",
@@ -94,7 +94,7 @@ fn command_name(command: &Command) -> &'static str {
         Command::TemplateInit(_) => "template-init",
         Command::FrontmatterInit(_) => "frontmatter-init",
         Command::Init(_) => "init",
-        Command::ObservabilityHealth(_) => "observability-health",
+        Command::ObservabilityHealth => "observability-health",
         Command::Examples(_) => "examples",
         Command::Templates(_) => "templates",
         Command::Bead(_) => "bead",
@@ -124,7 +124,7 @@ fn run_repository_lint(
         .collect::<Vec<_>>();
     let result =
         sc_composer::lint_repository_report(&args.root, &roots).map_err(CommandError::compose)?;
-    if args.json {
+    if context.json {
         crate::print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
     } else {
         let outcome = match result.outcome {
@@ -189,15 +189,10 @@ fn run_examples_command(
         return Err(append_requires_render());
     }
     match &args.command {
-        Some(ExamplesSubcommand::List(list_args)) => run_examples_list(list_args, context),
+        Some(ExamplesSubcommand::List) => run_examples_list(context),
         None => match args.name.as_deref() {
             Some(name) => run_examples_render(args, name, observer, context),
-            None => run_examples_list(
-                &crate::cli::ListArgs {
-                    json: args.render.json,
-                },
-                context,
-            ),
+            None => run_examples_list(context),
         },
     }
 }
@@ -211,7 +206,7 @@ fn run_templates_command(
         return Err(append_requires_render());
     }
     match &args.command {
-        Some(TemplatesSubcommand::List(args)) => run_templates_list(args, context),
+        Some(TemplatesSubcommand::List) => run_templates_list(context),
         Some(TemplatesSubcommand::Add(args)) => run_templates_add(args, context),
         None => run_templates_render(args, observer, context),
     }

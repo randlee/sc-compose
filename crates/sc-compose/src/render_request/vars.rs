@@ -5,21 +5,18 @@ use sc_composer::{InputValue, PassConfig, UnknownVariablePolicy, VariableName};
 use super::blocks::StdinSource;
 use crate::CommandError;
 use crate::cli::{InputArgs, PassInputArgs, UnknownVarMode};
-use crate::var_file::{load_var_file, parse_var_file_contents};
+use sc_composer::{load_var_file, parse_var_file_contents};
 
 pub(super) fn compose_policy(input: &InputArgs) -> sc_composer::ComposePolicy {
+    let unknown = match input.unknown_var_mode {
+        UnknownVarMode::Error => UnknownVariablePolicy::Error,
+        UnknownVarMode::Warn => UnknownVariablePolicy::Warn,
+        UnknownVarMode::Ignore => UnknownVariablePolicy::Ignore,
+    };
     sc_composer::ComposePolicy {
         strict_undeclared_variables: input.strict,
-        unknown_variable_policy: match input.unknown_var_mode {
-            UnknownVarMode::Error => UnknownVariablePolicy::Error,
-            UnknownVarMode::Warn => UnknownVariablePolicy::Warn,
-            UnknownVarMode::Ignore => UnknownVariablePolicy::Ignore,
-        },
-        unbound_variable_policy: Some(match input.unknown_var_mode {
-            UnknownVarMode::Error => UnknownVariablePolicy::Error,
-            UnknownVarMode::Warn => UnknownVariablePolicy::Warn,
-            UnknownVarMode::Ignore => UnknownVariablePolicy::Ignore,
-        }),
+        unknown_variable_policy: unknown,
+        unbound_variable_policy: Some(unknown),
         ..sc_composer::ComposePolicy::default()
     }
 }
@@ -94,9 +91,9 @@ fn load_var_source(
     stdin: &mut StdinSource,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
     if path == "-" {
-        parse_var_file_contents(&stdin.read()?)
+        parse_var_file_contents(&stdin.read()?).map_err(CommandError::from)
     } else {
-        load_var_file(std::path::Path::new(path))
+        load_var_file(std::path::Path::new(path)).map_err(CommandError::from)
     }
 }
 

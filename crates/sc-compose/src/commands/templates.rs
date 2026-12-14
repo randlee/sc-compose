@@ -1,13 +1,13 @@
 use anyhow::anyhow;
 use sc_composer::CompositionObserver;
 
-use crate::cli::{ListArgs, TemplatesAddArgs, TemplatesArgs};
+use crate::cli::{TemplatesAddArgs, TemplatesArgs};
 use crate::commands::compose::execute_render;
 use crate::commands::{pack_error, pack_not_found_error, print_pack_list, store_root_error};
-use crate::path_utils::to_forward_slash;
 use crate::render_request::{build_named_request, read_block_pair};
 use crate::{CommandError, print_json};
 use sc_compose_packs::{GetTemplateError, TemplateStore};
+use sc_composer::to_forward_slash;
 
 fn templates_store(
     context: &crate::config_context::CommandContext,
@@ -21,12 +21,11 @@ fn templates_store(
 }
 
 pub(crate) fn run_templates_list(
-    args: &ListArgs,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let store = templates_store(context)?;
     let packs = store.list().map_err(pack_error)?;
-    print_pack_list(&packs, args.json, context).map_err(CommandError::usage)?;
+    print_pack_list(&packs, context.json, context).map_err(CommandError::usage)?;
     Ok(crate::exit_codes::SUCCESS)
 }
 
@@ -67,7 +66,7 @@ pub(crate) fn run_templates_add(
         Ok(result) => result,
         Err(error) => return Err(pack_error(error.into_pack_error())),
     };
-    if args.json {
+    if context.json {
         print_json(
             Some(context),
             serde_json::json!({
@@ -102,6 +101,8 @@ mod injected_settings_tests {
         assert!(settings.templates_dir.is_none());
         assert!(settings.warnings.is_empty());
         let context = crate::config_context::CommandContext {
+            json: false,
+            passes: Ok(Vec::new()),
             settings,
             diagnostics: Vec::new(),
         };

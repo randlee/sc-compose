@@ -10,8 +10,8 @@ use sc_composer::{
 };
 
 use crate::cli::ExtractArgs;
-use crate::path_utils::to_forward_slash;
 use crate::{CommandError, print_json};
+use sc_composer::to_forward_slash;
 
 pub(crate) fn run_extract(
     args: &ExtractArgs,
@@ -30,7 +30,7 @@ pub(crate) fn run_extract(
     );
     let report = sc_composer::extract(&request).map_err(|error| extract_error(&error))?;
 
-    if args.json {
+    if context.json {
         emit_json(args, &report, context).map_err(json_output_error)?;
     } else {
         emit_text(args, &report);
@@ -74,19 +74,16 @@ fn parse_filter(
 fn extract_error(error: &ExtractError) -> CommandError {
     let code = error.code();
     let message = extract_error_message(error);
-    CommandError {
-        exit_code: match error {
-            ExtractError::InvalidRequest { .. } => crate::exit_codes::USAGE_FAIL,
-            ExtractError::MalformedXml { .. }
-            | ExtractError::UnsupportedSyntax { .. }
-            | ExtractError::AmbiguousStructure { .. }
-            | ExtractError::FormatError { .. } => crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
+    CommandError::with_code(
+        if matches!(error, ExtractError::InvalidRequest { .. }) {
+            crate::exit_codes::USAGE_FAIL
+        } else {
+            crate::exit_codes::VALIDATION_OR_RENDER_FAIL
         },
-        diagnostic_code: Some(code),
-        diagnostics: vec![Diagnostic::new(DiagnosticSeverity::Error, code, &message)],
-        recovery_hints: error.recovery_hints().to_vec(),
-        error: anyhow!(message),
-    }
+        code,
+        anyhow!(message),
+        error.recovery_hints().to_vec(),
+    )
 }
 
 fn json_output_error(error: anyhow::Error) -> CommandError {
@@ -100,12 +97,13 @@ fn json_output_error(error: anyhow::Error) -> CommandError {
 }
 
 fn extract_error_message(error: &ExtractError) -> String {
-    match error {
-        ExtractError::InvalidRequest { message, .. } => message.clone(),
-        ExtractError::MalformedXml { diagnostic, .. }
-        | ExtractError::UnsupportedSyntax { diagnostic, .. }
-        | ExtractError::AmbiguousStructure { diagnostic, .. }
-        | ExtractError::FormatError { diagnostic, .. } => diagnostic.message.clone(),
+    if let ExtractError::InvalidRequest { message, .. } = error {
+        message.clone()
+    } else {
+        error.diagnostic().map_or_else(
+            || error.to_string(),
+            |diagnostic| diagnostic.message.clone(),
+        )
     }
 }
 

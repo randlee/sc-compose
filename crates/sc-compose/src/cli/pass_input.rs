@@ -129,7 +129,15 @@ where
     if let Some(message) = validate_pass_input_usage(&args) {
         return Err(clap::Error::raw(ErrorKind::ValueValidation, message));
     }
-    Cli::try_parse_from(super::filtered_args_for_clap(args))
+    let mut cli = Cli::try_parse_from(super::filtered_args_for_clap(args.clone()))?;
+    cli.pass_inputs = match &cli.command {
+        super::Command::Render(input) if input.all => parse_pass_inputs(args, "render"),
+        super::Command::Validate(input) if input.all => parse_pass_inputs(args, "validate"),
+        super::Command::Verify(input) if input.all => parse_pass_inputs(args, "verify"),
+        super::Command::TemplateInit(_) => parse_pass_inputs(args, "template-init"),
+        _ => Ok(Vec::new()),
+    };
+    Ok(cli)
 }
 
 fn validate_pass_input_usage(args: &[OsString]) -> Option<String> {
