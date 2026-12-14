@@ -58,7 +58,7 @@ impl PlanKey {
         if attach {
             Self(step.to_string())
         } else {
-            Self(crate::contract::GraphEndpoint::Step(step.clone()).encoded())
+            Self(crate::contract::GraphEndpoint::Step(step.clone()).to_string())
         }
     }
 

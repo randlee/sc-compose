@@ -279,8 +279,8 @@ fn validate_relations(
                 return Err(unsupported(Unsupported::StepGraph));
             }
             pairs.insert((
-                GraphEndpoint::Step(step.id.clone()).encoded(),
-                GraphEndpoint::Step(dep.clone()).encoded(),
+                GraphEndpoint::Step(step.id.clone()).to_string(),
+                GraphEndpoint::Step(dep.clone()).to_string(),
             ));
         }
     }

@@ -141,9 +141,11 @@ fn restore_public_formula_paths(
     formula_input: &InputSnapshot,
     normalized: &NormalizedRequest,
 ) {
-    let snapshot = public_path_display(formula_input.path());
-    let source = public_path_display(&normalized.rendered_formula);
-    crate::paths::rewrite_stage_paths(&mut result.stages, &snapshot, &source);
+    crate::paths::present_snapshot_paths(
+        &mut result.stages,
+        formula_input.path(),
+        &normalized.rendered_formula,
+    );
 }
 
 fn graph_mode_is_pour(request: &BeadComposeRequest) -> bool {

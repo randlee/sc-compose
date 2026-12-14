@@ -18,6 +18,27 @@ use std::time::Duration;
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+fn execute_graph_revision_with_options_and_runner(
+    request: &BeadComposeRequest,
+    revision: &GraphRevisionOptions,
+    options: &BeadExecutionOptions,
+    runner: &dyn ProcessRunner,
+) -> Result<BeadComposeReceipt, BeadComposeError> {
+    let ExistingGraphTarget::PourRoot(root) = &revision.target else {
+        panic!("this helper requires a pour root");
+    };
+    execute(ExecuteInput {
+        request,
+        options,
+        root: Some(root.clone()),
+        allow_uncommitted: revision.uncommitted == UncommittedPolicy::Allow,
+        host_roots: &[],
+        bd: None,
+        runner,
+    })
+    .map(|outcome| outcome.receipt)
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Store {
     rows: BTreeMap<String, Value>,

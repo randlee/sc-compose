@@ -9,9 +9,9 @@ use crate::contract::{
     BeadOutcome, BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, PourAuthorization,
 };
 use crate::error::{BeadComposeError, short_cause};
-use crate::paths::{public_path_buf, public_path_display};
+use crate::paths::{present_snapshot_paths, public_path_buf, public_path_display};
 use crate::render::{render_formula_with_options, validate_output_destination};
-use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner, StdProcessRunner};
+use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner, StdProcessRunner, excerpt};
 use crate::snapshot::InputSnapshot;
 
 /// Inputs shared by Beads adapters when executing a request.
@@ -99,8 +99,6 @@ pub fn execute(input: ExecuteInput<'_>) -> Result<ExecuteOutcome, BeadComposeErr
     })
 }
 
-const OUTPUT_EXCERPT_LIMIT: usize = 16 * 1024;
-
 /// Execute a Beads request through the production direct process runner.
 ///
 /// # Errors
@@ -133,18 +131,6 @@ pub fn execute_bead_request_with_diagnostics(
     )
 }
 
-/// Execute with explicit options and retain typed diagnostics for adapters.
-///
-/// # Errors
-/// Returns the same request and process errors as [`execute_bead_request`].
-pub fn execute_bead_request_with_options_and_diagnostics(
-    request: &BeadComposeRequest,
-    options: &BeadExecutionOptions,
-    diagnostics: &mut dyn FnMut(&BeadComposeError),
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_with_options_runner_and_diagnostics(request, options, &StdProcessRunner, diagnostics)
-}
-
 /// Execute a Beads request through an injected direct process runner.
 ///
 /// # Errors
@@ -158,17 +144,6 @@ pub fn execute_bead_request_with_runner(
     execute_bead_request_with_options_and_runner(request, &BeadExecutionOptions::default(), runner)
 }
 
-/// Compare or revise a named graph using the production process runner.
-///
-/// # Errors
-/// Returns the same request and process errors as [`execute_bead_request`].
-pub fn execute_graph_revision(
-    request: &BeadComposeRequest,
-    options: &crate::revision::GraphRevisionOptions,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_graph_revision_with_runner(request, options, &StdProcessRunner)
-}
-
 /// Compare or revise a named graph with an injected process runner.
 ///
 /// # Errors
@@ -178,37 +153,13 @@ pub fn execute_graph_revision_with_runner(
     options: &crate::revision::GraphRevisionOptions,
     runner: &dyn ProcessRunner,
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_graph_revision_with_options_and_runner(
+    execute_graph_revision_with_diagnostics(
         request,
         options,
         &BeadExecutionOptions::default(),
         runner,
+        &mut |_| {},
     )
-}
-
-/// Revise a graph with explicit rendering options and the production runner.
-///
-/// # Errors
-/// Returns the same errors as [`execute_graph_revision`].
-pub fn execute_graph_revision_with_options(
-    request: &BeadComposeRequest,
-    revision: &crate::revision::GraphRevisionOptions,
-    execution: &BeadExecutionOptions,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_graph_revision_with_options_and_runner(request, revision, execution, &StdProcessRunner)
-}
-
-/// Revise a graph with explicit rendering options and an injected runner.
-///
-/// # Errors
-/// Returns the same errors as [`execute_graph_revision`].
-pub fn execute_graph_revision_with_options_and_runner(
-    request: &BeadComposeRequest,
-    options: &crate::revision::GraphRevisionOptions,
-    execution: &BeadExecutionOptions,
-    runner: &dyn ProcessRunner,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_graph_revision_with_diagnostics(request, options, execution, runner, &mut |_| {})
 }
 
 fn merge_bead_variables(request: &mut BeadComposeRequest) -> Result<(), BeadComposeError> {
@@ -495,7 +446,7 @@ fn bd_executable(request: &BeadComposeRequest) -> PathBuf {
     request
         .bd_executable
         .clone()
-        .unwrap_or_else(|| PathBuf::from("bd"))
+        .unwrap_or_else(|| PathBuf::from(crate::runner::DEFAULT_BD))
 }
 
 fn is_pour(operation: BeadOperation) -> bool {
@@ -888,12 +839,6 @@ pub(crate) fn run_stage_with_output(
     }
 }
 
-fn present_snapshot_paths(stages: &mut [BeadStageReceipt], snapshot: &Path, source: &Path) {
-    let snapshot = public_path_display(snapshot);
-    let source = public_path_display(source);
-    crate::paths::rewrite_stage_paths(stages, snapshot.as_ref(), source.as_ref());
-}
-
 pub(crate) fn receipt(
     request: &BeadComposeRequest,
     rendered_formula: PathBuf,
@@ -974,10 +919,6 @@ pub(crate) fn failed_last_stage_receipt(
 
 fn elapsed_ms(duration: std::time::Duration) -> u64 {
     duration.as_millis().try_into().unwrap_or(u64::MAX)
-}
-
-pub(crate) fn excerpt(value: &str) -> String {
-    value.chars().take(OUTPUT_EXCERPT_LIMIT).collect()
 }
 
 #[cfg(test)]

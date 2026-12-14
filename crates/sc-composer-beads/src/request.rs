@@ -203,7 +203,7 @@ pub(crate) fn parse_request_with_outcome(
                     BeadStageOutcome::Failed {
                         code: error.code().into(),
                     },
-                    crate::execute::excerpt(&error.to_string()),
+                    crate::runner::excerpt(&error.to_string()),
                 )],
                 BeadOutcome::Refused {
                     code: error.code().into(),
@@ -325,7 +325,11 @@ fn validate_endpoint_prefixes(relations: &Value) -> Result<(), BeadComposeError>
     Ok(())
 }
 
-pub(crate) fn parse_relations(value: Value) -> Result<Vec<BeadRelation>, BeadComposeError> {
+/// Parse relation JSON, preserving request endpoint errors.
+///
+/// # Errors
+/// Returns an invalid-endpoint or request-deserialization error for malformed data.
+pub fn parse_relations(value: Value) -> Result<Vec<BeadRelation>, BeadComposeError> {
     validate_endpoint_prefixes(&value)?;
     serde_json::from_value(value).map_err(|error| request_error(&error))
 }

@@ -97,7 +97,7 @@ pub(crate) fn execute_pour(
     run_registry_pour(request, runner, normalized, bd, stages, formula_name)
 }
 
-fn registry_where_spec(bd: &Path, working_directory: &Path) -> CommandSpec {
+pub(crate) fn registry_where_spec(bd: &Path, working_directory: &Path) -> CommandSpec {
     CommandSpec {
         executable: bd.to_path_buf(),
         args: vec![String::from("where"), String::from("--json")],
@@ -125,7 +125,7 @@ fn registry_error_receipt(
         } else {
             format!("{source}\n{}", stage.stderr_excerpt)
         };
-        stage.stderr_excerpt = detail.chars().take(16 * 1024).collect();
+        stage.stderr_excerpt = crate::runner::excerpt(&detail);
     }
     let error = BeadComposeError::ActiveRegistryResolutionFailed {
         exit_status: None,

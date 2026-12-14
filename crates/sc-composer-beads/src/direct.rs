@@ -5,8 +5,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::paths::without_verbatim_prefix;
-
 use crate::{
     BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadComposeRequest, BeadDiagnostic,
     BeadExecutionOptions, BeadId, BeadOperation, BeadRenderBy, CommandSpec, FormulaName,
@@ -155,13 +153,7 @@ const PLAN_PATH_FIELD: &str = "graph.plan_path";
 /// Private staging directory of a direct pour, removed when the command ends.
 struct DirectStaging {
     path: PathBuf,
-    /// Every spelling a receipt path inside this directory can take: the
-    /// requested path and its canonical form, each without a Windows verbatim
-    /// prefix. The engine canonicalizes the output parent and prints it through
-    /// its public display, so on Windows a receipt names the canonical long path
-    /// without `\\?\`, which neither the raw (possibly 8.3) path nor the raw
-    /// canonical (`\\?\`-prefixed) path matches.
-    spellings: Vec<String>,
+    rendered_staged: bool,
     armed: bool,
 }
 
@@ -169,7 +161,7 @@ impl DirectStaging {
     /// Takes ownership of an already created staging directory; it is removed
     /// on drop even when resolving its canonical spelling fails.
     fn new(path: PathBuf) -> Result<Self, BeadComposeError> {
-        let canonical = fs::canonicalize(&path).map_err(|source| {
+        fs::canonicalize(&path).map_err(|source| {
             let error = BeadComposeError::DirectStagingFailed {
                 path: path.clone(),
                 source: Box::new(source),
@@ -179,16 +171,11 @@ impl DirectStaging {
                 result => result,
             })
         })?;
-        let mut staging = Self {
+        Ok(Self {
             path,
-            spellings: Vec::new(),
+            rendered_staged: false,
             armed: true,
-        };
-        staging.spellings = [staging.path.as_path(), canonical.as_path()]
-            .into_iter()
-            .map(|spelling| without_verbatim_prefix(&spelling.to_string_lossy()).into_owned())
-            .collect();
-        Ok(staging)
+        })
     }
 
     fn cleanup(self) -> std::io::Result<()> {
@@ -203,42 +190,21 @@ impl DirectStaging {
         remove(&self.path)
     }
 
-    fn contains(&self, path: &Path) -> bool {
-        path.starts_with(&self.path) || staging_contains(&self.spellings, path)
-    }
-
     /// Receipt fields whose paths are removed with this staging directory.
     fn ephemeral_fields(&self, receipt: &BeadComposeReceipt) -> Vec<&'static str> {
-        let plan_path = receipt
+        if !self.rendered_staged {
+            return Vec::new();
+        }
+        let mut fields = vec![RENDERED_FORMULA_FIELD];
+        if receipt
             .graph
             .as_ref()
-            .and_then(|graph| graph.plan_path.as_deref());
-        [
-            (
-                RENDERED_FORMULA_FIELD,
-                Some(receipt.rendered_formula.as_path()),
-            ),
-            (PLAN_PATH_FIELD, plan_path),
-        ]
-        .into_iter()
-        .filter_map(|(field, path)| path.filter(|path| self.contains(path)).map(|_| field))
-        .collect()
+            .is_some_and(|graph| graph.plan_path.is_some())
+        {
+            fields.push(PLAN_PATH_FIELD);
+        }
+        fields
     }
-}
-
-/// Whether `path`, compared without a Windows verbatim prefix, is one of the
-/// staging `spellings` or lies beneath one. Pure string comparison so the
-/// Windows spellings are exercised identically on every host.
-fn staging_contains(spellings: &[String], path: &Path) -> bool {
-    let text = path.to_string_lossy();
-    let candidate = without_verbatim_prefix(&text);
-    spellings.iter().any(|spelling| {
-        let dir = spelling.trim_end_matches(['/', '\\']);
-        !dir.is_empty()
-            && candidate
-                .strip_prefix(dir)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '\\']))
-    })
 }
 
 impl Drop for DirectStaging {
@@ -312,7 +278,10 @@ fn direct_rendered_formula(
     if !matches!(input.render_by, BeadRenderBy::Bd) {
         return Ok(staged_output);
     }
-    let executable = input.bd_executable.as_deref().unwrap_or(Path::new("bd"));
+    let executable = input
+        .bd_executable
+        .as_deref()
+        .unwrap_or(Path::new(crate::runner::DEFAULT_BD));
     Ok(
         cached_active_formulas(root, executable, runner, active_cache)?
             .filter(|registry| {
@@ -345,7 +314,10 @@ fn direct_pour_request(
             cwd.join(&input.working_directory)
         }
     };
-    let executable = input.bd_executable.as_deref().unwrap_or(Path::new("bd"));
+    let executable = input
+        .bd_executable
+        .as_deref()
+        .unwrap_or(Path::new(crate::runner::DEFAULT_BD));
     let operand = input.operand.as_str();
     let mut active_cache = None;
     let (source, original_source) =
@@ -358,7 +330,7 @@ fn direct_pour_request(
     let external_snapshot = capture_external_source(&original_source, &canonical_root, operand)?;
     let name = direct_formula_name(&source)?;
     let formula_name = FormulaName::new(&name)?;
-    let staging = create_direct_staging(&root)?;
+    let mut staging = create_direct_staging(&root)?;
     let prepared = prepare_staged_sources(
         input,
         runner,
@@ -375,6 +347,7 @@ fn direct_pour_request(
             return Err(with_cleanup_error(error, &path, || staging.cleanup()));
         }
     };
+    staging.rendered_staged = rendered_formula.starts_with(&staging.path);
     let request = BeadComposeRequest {
         allowed_roots: Vec::new(),
         schema: BEADS_SCHEMA_V1.into(),
@@ -560,11 +533,7 @@ fn active_formulas_with_runner(
     runner: &dyn ProcessRunner,
 ) -> Result<Option<PathBuf>, BeadComposeError> {
     let output = runner
-        .run(&CommandSpec {
-            executable: executable.to_path_buf(),
-            args: vec!["where".into(), "--json".into()],
-            working_directory: root.to_path_buf(),
-        })
+        .run(&crate::pour::registry_where_spec(executable, root))
         .map_err(|source| {
             crate::runner::classify_process_error(
                 source,
@@ -691,7 +660,7 @@ fn native_formula_source_with_runner(
 
 #[cfg(test)]
 mod tests {
-    use super::{DirectStaging, PLAN_PATH_FIELD, RENDERED_FORMULA_FIELD, staging_contains};
+    use super::{DirectStaging, PLAN_PATH_FIELD, RENDERED_FORMULA_FIELD};
     use crate::BeadComposeReceipt;
     use crate::paths::without_verbatim_prefix;
     use serde_json::json;
@@ -1187,32 +1156,6 @@ mod tests {
 
     /// Staging directory spelling of the hosted Windows failure (PR954 run
     /// 42196008975): `fs::canonicalize` returns the verbatim form.
-    const WINDOWS_CANONICAL_STAGING: &str = r"\\?\C:\Users\runneradmin\AppData\Local\Temp\sc-compose-fixture-bead-graph-e2e-6748-1793958490840348900-11\.sc-compose-pour-212-0";
-    /// The engine's receipt spelling of a file in that directory.
-    const WINDOWS_RECEIPT_FORMULA: &str = r"C:\Users\runneradmin\AppData\Local\Temp\sc-compose-fixture-bead-graph-e2e-6748-1793958490840348900-11\.sc-compose-pour-212-0\plan-fix.formula.toml";
-
-    /// Staging spellings as `DirectStaging::new` derives them from a raw path
-    /// and its canonical form.
-    fn spellings(raw: &str, canonical: &str) -> Vec<String> {
-        [raw, canonical]
-            .into_iter()
-            .map(|spelling| without_verbatim_prefix(spelling).into_owned())
-            .collect()
-    }
-
-    /// A staging value with controlled spellings whose drop touches nothing:
-    /// its own path names a directory this test never creates.
-    fn controlled_staging(raw: &str, canonical: &str) -> DirectStaging {
-        DirectStaging {
-            path: std::env::temp_dir().join(format!(
-                "sc-compose-never-created-staging-{}",
-                std::process::id()
-            )),
-            spellings: spellings(raw, canonical),
-            armed: false,
-        }
-    }
-
     #[test]
     fn verbatim_prefix_is_removed_like_the_engine_public_display() {
         for (input, expected) in [
@@ -1229,66 +1172,12 @@ mod tests {
     }
 
     #[test]
-    fn windows_receipt_spelling_inside_verbatim_canonical_staging_is_contained() {
-        // The raw spelling is the 8.3 TEMP form; only the canonical one names
-        // the long path the engine prints.
-        let staging = spellings(
-            r"C:\Users\RUNNER~1\AppData\Local\Temp\sc-compose-fixture-bead-graph-e2e-6748-1793958490840348900-11\.sc-compose-pour-212-0",
-            WINDOWS_CANONICAL_STAGING,
-        );
-        for receipt in [
-            WINDOWS_RECEIPT_FORMULA,
-            &format!("{WINDOWS_RECEIPT_FORMULA}.graph.json"),
-            &format!(r"\\?\{WINDOWS_RECEIPT_FORMULA}"),
-            &WINDOWS_CANONICAL_STAGING[4..],
-        ] {
-            assert!(staging_contains(&staging, Path::new(receipt)), "{receipt}");
-        }
-    }
-
-    #[test]
-    fn verbatim_unc_staging_contains_unc_receipt_spelling() {
-        let staging = spellings(
-            r"\\server\share\ws\.sc-compose-pour-1-0",
-            r"\\?\UNC\server\share\ws\.sc-compose-pour-1-0",
-        );
-        assert!(staging_contains(
-            &staging,
-            Path::new(r"\\server\share\ws\.sc-compose-pour-1-0\f.formula.toml")
-        ));
-    }
-
-    #[test]
-    fn paths_outside_staging_are_not_contained() {
-        let staging = spellings(WINDOWS_CANONICAL_STAGING, WINDOWS_CANONICAL_STAGING);
-        let (outside_root, _) = WINDOWS_CANONICAL_STAGING[4..]
-            .rsplit_once('\\')
-            .expect("staging parent");
-        for path in [
-            // Sibling staging directories sharing a name prefix.
-            format!(
-                "{}0\\plan-fix.formula.toml",
-                &WINDOWS_CANONICAL_STAGING[4..]
-            ),
-            format!(
-                "{}-x\\plan-fix.formula.toml",
-                &WINDOWS_CANONICAL_STAGING[4..]
-            ),
-            format!("{outside_root}\\plan-fix.formula.toml"),
-            r"D:\Users\runneradmin\plan-fix.formula.toml".to_owned(),
-            "plan-fix.formula.toml".to_owned(),
-        ] {
-            assert!(!staging_contains(&staging, Path::new(&path)), "{path}");
-        }
-        assert!(!staging_contains(&[String::new()], Path::new("anything")));
-    }
-
-    #[test]
     fn hosted_windows_receipt_flags_both_ephemeral_fields() {
-        let staging = controlled_staging(
-            r"C:\Users\RUNNER~1\AppData\Local\Temp\x\.sc-compose-pour-212-0",
-            WINDOWS_CANONICAL_STAGING,
-        );
+        let staging = DirectStaging {
+            path: PathBuf::new(),
+            rendered_staged: true,
+            armed: false,
+        };
         let receipt = |formula: &str| -> BeadComposeReceipt {
             serde_json::from_value(json!({
                 "schema": "sc-compose/beads/v1",
@@ -1305,40 +1194,41 @@ mod tests {
             .expect("receipt")
         };
         assert_eq!(
-            staging.ephemeral_fields(&receipt(WINDOWS_RECEIPT_FORMULA)),
+            staging.ephemeral_fields(&receipt(r"C:\Users\runneradmin\plan.formula.toml")),
             [RENDERED_FORMULA_FIELD, PLAN_PATH_FIELD]
         );
+        let unstaged = DirectStaging {
+            path: PathBuf::new(),
+            rendered_staged: false,
+            armed: false,
+        };
         assert!(
-            staging
+            unstaged
                 .ephemeral_fields(&receipt(r"C:\Users\runneradmin\kept.formula.toml"))
                 .is_empty()
+        );
+        let mut without_graph = receipt(r"C:\Users\runneradmin\plan.formula.toml");
+        without_graph.graph = None;
+        assert_eq!(
+            staging.ephemeral_fields(&without_graph),
+            [RENDERED_FORMULA_FIELD]
         );
     }
 
     #[test]
-    fn real_staging_directory_flags_canonical_children_and_is_removed() {
-        let dir = std::env::temp_dir().join(format!(
-            "sc-compose-staging-unit-{}-{}",
-            std::process::id(),
-            line!()
-        ));
-        std::fs::create_dir(&dir).expect("create staging");
-        let staging = DirectStaging::new(dir.clone()).expect("staging");
-        let canonical: PathBuf = std::fs::canonicalize(&dir).expect("canonical");
-        assert!(staging.contains(&dir.join("f.formula.toml")));
-        assert!(staging.contains(&canonical.join("f.formula.toml")));
-        assert!(!staging.contains(&dir.with_extension("other").join("f.formula.toml")));
+    fn real_staging_directory_is_removed() {
+        let parent = tempfile::tempdir().unwrap();
+        let dir = parent.path().join("stage");
+        std::fs::create_dir(&dir).unwrap();
+        let staging = DirectStaging::new(dir.clone()).unwrap();
         drop(staging);
         assert!(!dir.exists(), "staging must be removed on drop");
     }
 
     #[test]
     fn unresolvable_staging_directory_is_an_explicit_error() {
-        let missing = std::env::temp_dir().join(format!(
-            "sc-compose-staging-missing-{}-{}",
-            std::process::id(),
-            line!()
-        ));
+        let parent = tempfile::tempdir().unwrap();
+        let missing = parent.path().join("missing");
         assert!(DirectStaging::new(missing).is_err());
     }
 }

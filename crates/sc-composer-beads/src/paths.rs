@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 /// The spelling the engine's public path display gives a canonical Windows
 /// path: `\\?\C:\x` becomes `C:\x` and `\\?\UNC\server\share\x` becomes
 /// `\\server\share\x`; every other spelling is unchanged.
+#[cfg(any(windows, test))]
 pub(crate) fn without_verbatim_prefix(text: &str) -> std::borrow::Cow<'_, str> {
     if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
         return std::borrow::Cow::Owned(format!(r"\\{rest}"));
@@ -71,6 +72,16 @@ pub(crate) fn rewrite_stage_paths(
         stage.stderr_excerpt = stage.stderr_excerpt.replace(snapshot, source);
         stage.stdout_excerpt = stage.stdout_excerpt.replace(snapshot, source);
     }
+}
+
+pub(crate) fn present_snapshot_paths(
+    stages: &mut [crate::BeadStageReceipt],
+    snapshot: &Path,
+    source: &Path,
+) {
+    let snapshot = public_path_display(snapshot);
+    let source = public_path_display(source);
+    rewrite_stage_paths(stages, snapshot.as_ref(), source.as_ref());
 }
 
 #[cfg(test)]

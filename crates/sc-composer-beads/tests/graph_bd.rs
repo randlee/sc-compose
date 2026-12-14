@@ -16,6 +16,17 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
+fn execute_graph_revision(
+    request: &BeadComposeRequest,
+    options: &sc_composer_beads::GraphRevisionOptions,
+) -> Result<BeadComposeReceipt, sc_composer_beads::BeadComposeError> {
+    sc_composer_beads::execute_graph_revision_with_runner(
+        request,
+        options,
+        &sc_composer_beads::StdProcessRunner,
+    )
+}
+
 static SERIAL: Mutex<()> = Mutex::new(());
 const PIPE_DRAIN_TEST_CHILD_ENV: &str = "SC_COMPOSER_GRAPH_BD_PIPE_DRAIN_CHILD";
 const PIPE_DRAIN_TEST_OUTPUT_BYTES: usize = 256 * 1024;
@@ -173,8 +184,7 @@ impl Workspace {
                 sc_composer_beads::ExistingGraphTarget::PourRoot(req.parent.clone().expect("root")),
                 sc_composer_beads::UncommittedPolicy::Allow,
             );
-            return sc_composer_beads::execute_graph_revision(req, &options)
-                .expect("valid revision");
+            return execute_graph_revision(req, &options).expect("valid revision");
         }
         execute_bead_request_with_options(
             req,
@@ -1243,14 +1253,14 @@ fn repour_unknown_database_refuses_until_explicit_override() {
             sc_composer_beads::UncommittedPolicy::Refuse,
         );
         let before = w.snapshot();
-        let error = sc_composer_beads::execute_graph_revision(&request, &refuse).unwrap_err();
+        let error = execute_graph_revision(&request, &refuse).unwrap_err();
         assert_eq!(error.code(), "BEADS_GRAPH_DIRTY_UNKNOWN", "{error}");
         assert_eq!(w.snapshot(), before);
         let allow = sc_composer_beads::GraphRevisionOptions::new(
             target,
             sc_composer_beads::UncommittedPolicy::Allow,
         );
-        let result = sc_composer_beads::execute_graph_revision(&request, &allow).unwrap();
+        let result = execute_graph_revision(&request, &allow).unwrap();
         assert_eq!(result.outcome, BeadOutcome::Succeeded, "{result:#?}");
     });
 }
@@ -1260,7 +1270,6 @@ fn repour_unknown_database_refuses_until_explicit_override() {
 fn repour_flattens_and_reverses_edges_with_external_edges_intact() {
     use sc_composer_beads::{
         ExistingGraphTarget, GraphChange, GraphRevisionOptions, UncommittedPolicy,
-        execute_graph_revision,
     };
     with_workspace(|w| {
         let graph = w
@@ -1341,9 +1350,7 @@ fn repour_flattens_and_reverses_edges_with_external_edges_intact() {
 #[ignore = "separate isolated database-mode qualification only"]
 /// A typed unknown is reported as unsupported, not as a qualified mode.
 fn repour_clean_dirty_database_mode() {
-    use sc_composer_beads::{
-        ExistingGraphTarget, GraphRevisionOptions, UncommittedPolicy, execute_graph_revision,
-    };
+    use sc_composer_beads::{ExistingGraphTarget, GraphRevisionOptions, UncommittedPolicy};
     with_workspace(|w| {
         let graph = w
             .success(&w.request(BeadOperation::Pour, None))

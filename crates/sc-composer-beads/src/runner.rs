@@ -2,7 +2,7 @@
 
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::process::{ChildStderr, ChildStdout, Command, ExitStatus, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -22,6 +22,11 @@ pub const PROCESS_OUTPUT_LIMIT_BYTES: usize = 64 * 1024;
 pub const GRAPH_OUTPUT_LIMIT_BYTES: usize = 16 * 1024 * 1024;
 
 const OUTPUT_LIMIT_ERROR_MARKER: &str = "sc-composer-beads process output limit exceeded";
+pub(crate) const DEFAULT_BD: &str = "bd";
+
+pub(crate) fn excerpt(value: &str) -> String {
+    value.chars().take(16 * 1024).collect()
+}
 
 /// One direct process invocation.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -63,10 +68,7 @@ pub trait ProcessRunner {
     ///
     /// On a per-stream output-cap breach, the production runner terminates the
     /// contained process tree before returning an error. Unix uses a dedicated
-    /// process group and Windows uses a Job Object. Other platforms retain the
-    /// direct-child behavior because they have no equivalent containment
-    /// primitive in this implementation; they make no descendant-tree cleanup
-    /// guarantee.
+    /// process group and Windows uses a Job Object.
     ///
     /// # Errors
     ///
@@ -114,15 +116,17 @@ fn run_bounded(spec: &CommandSpec, stdout_limit: usize) -> io::Result<ProcessOut
 }
 
 fn capture_child(
-    mut child: Box<dyn ManagedChild>,
+    mut child: Box<dyn ChildWrapper>,
     started: Instant,
     stdout_limit: usize,
 ) -> io::Result<ProcessOutput> {
     let stdout = child
-        .take_stdout()
+        .stdout()
+        .take()
         .ok_or_else(|| io::Error::other("child stdout was not captured"))?;
     let stderr = child
-        .take_stderr()
+        .stderr()
+        .take()
         .ok_or_else(|| io::Error::other("child stderr was not captured"))?;
     let (capture_sender, capture_receiver) = mpsc::channel();
     let stdout_reader = spawn_capture(
@@ -192,52 +196,6 @@ pub(crate) fn is_post_spawn_error(error: &io::Error) -> bool {
     matches!(error.get_ref(), Some(source) if source.is::<PostSpawnError>())
 }
 
-trait ManagedChild {
-    fn take_stdout(&mut self) -> Option<ChildStdout>;
-    fn take_stderr(&mut self) -> Option<ChildStderr>;
-    fn wait(&mut self) -> io::Result<ExitStatus>;
-    fn terminate(&mut self) -> io::Result<ExitStatus>;
-}
-
-impl ManagedChild for std::process::Child {
-    fn take_stdout(&mut self) -> Option<ChildStdout> {
-        self.stdout.take()
-    }
-
-    fn take_stderr(&mut self) -> Option<ChildStderr> {
-        self.stderr.take()
-    }
-
-    fn wait(&mut self) -> io::Result<ExitStatus> {
-        std::process::Child::wait(self)
-    }
-
-    fn terminate(&mut self) -> io::Result<ExitStatus> {
-        self.kill()?;
-        self.wait()
-    }
-}
-
-#[cfg(any(unix, windows))]
-impl ManagedChild for Box<dyn ChildWrapper> {
-    fn take_stdout(&mut self) -> Option<ChildStdout> {
-        ChildWrapper::stdout(self.as_mut()).take()
-    }
-
-    fn take_stderr(&mut self) -> Option<ChildStderr> {
-        ChildWrapper::stderr(self.as_mut()).take()
-    }
-
-    fn wait(&mut self) -> io::Result<ExitStatus> {
-        ChildWrapper::wait(self.as_mut())
-    }
-
-    fn terminate(&mut self) -> io::Result<ExitStatus> {
-        ChildWrapper::start_kill(self.as_mut())?;
-        ChildWrapper::wait(self.as_mut())
-    }
-}
-
 fn configure_command(command: &mut Command, spec: &CommandSpec) {
     command
         .args(&spec.args)
@@ -248,37 +206,25 @@ fn configure_command(command: &mut Command, spec: &CommandSpec) {
 
 fn terminate_capture_failure(
     requires_termination: bool,
-    child: &mut dyn ManagedChild,
+    child: &mut dyn ChildWrapper,
     terminated: &mut bool,
 ) -> io::Result<()> {
     if requires_termination && !*terminated {
-        child.terminate().map(|_status| ())?;
+        child.start_kill()?;
+        child.wait()?;
         *terminated = true;
     }
     Ok(())
 }
 
-fn spawn_contained(spec: &CommandSpec) -> io::Result<Box<dyn ManagedChild>> {
-    #[cfg(any(unix, windows))]
-    {
-        let mut command =
-            CommandWrap::with_new(&spec.executable, |command| configure_command(command, spec));
-        #[cfg(unix)]
-        command.wrap(ProcessGroup::leader());
-        #[cfg(windows)]
-        command.wrap(JobObject);
-        command
-            .spawn()
-            .map(|child| Box::new(child) as Box<dyn ManagedChild>)
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        let mut command = Command::new(&spec.executable);
-        configure_command(&mut command, spec);
-        command
-            .spawn()
-            .map(|child| Box::new(child) as Box<dyn ManagedChild>)
-    }
+fn spawn_contained(spec: &CommandSpec) -> io::Result<Box<dyn ChildWrapper>> {
+    let mut command =
+        CommandWrap::with_new(&spec.executable, |command| configure_command(command, spec));
+    #[cfg(unix)]
+    command.wrap(ProcessGroup::leader());
+    #[cfg(windows)]
+    command.wrap(JobObject);
+    command.spawn()
 }
 
 #[derive(Debug)]

@@ -264,9 +264,7 @@ pub struct RefusedBeadComposeReceipt {
 ///
 /// Returns [`BeadComposeError::RelationEndpointInvalid`] for an unrecognized
 /// endpoint prefix, or a request-deserialization error for other malformed data.
-pub fn parse_relations(value: Value) -> Result<Vec<BeadRelation>, BeadComposeError> {
-    crate::request::parse_relations(value)
-}
+pub use crate::request::parse_relations;
 
 /// Completed host-neutral Beads composition operation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -681,8 +679,8 @@ impl From<BeadEndpoint> for String {
 impl std::fmt::Display for BeadEndpoint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Bead(id) => write_endpoint(f, "bead:", id.as_ref()),
-            Self::Step(id) => write_endpoint(f, "step:", id.as_ref()),
+            Self::Bead(id) => write!(f, "bead:{id}"),
+            Self::Step(id) => write!(f, "step:{id}"),
         }
     }
 }
@@ -768,22 +766,11 @@ impl TryFrom<String> for GraphEndpoint {
     }
 }
 
-impl GraphEndpoint {
-    pub(crate) fn encoded(&self) -> String {
-        self.to_string()
-    }
-}
-
-fn write_endpoint(output: &mut impl std::fmt::Write, prefix: &str, id: &str) -> std::fmt::Result {
-    output.write_str(prefix)?;
-    output.write_str(id)
-}
-
 impl std::fmt::Display for GraphEndpoint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Bead(id) => write_endpoint(f, "", id.as_ref()),
-            Self::Step(id) => write_endpoint(f, "step:", id.as_ref()),
+            Self::Bead(id) => write!(f, "{id}"),
+            Self::Step(id) => write!(f, "step:{id}"),
             Self::Root => f.write_str("_root"),
         }
     }
