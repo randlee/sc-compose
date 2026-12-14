@@ -112,29 +112,62 @@
     },
     {
       "id": "Z2.1-PASS-INPUTS",
-      "decision": "global --var or --var-file before --pass without --all fails with exit 3 and ERR_CONFIG_PARSE",
+      "decision": "Pass groups without --all, global inputs before --pass without --all, and global inputs mixed with --all fail with exit 3 and ERR_CONFIG_PARSE.",
       "issue": "https://github.com/randlee/sc-compose/issues/1203",
       "approval": {
         "kind": "explicit-user",
-        "reference": "Rand approval relayed by team-lead in ATM message 01M9T0VNKBTB7385B321TBBY1N",
-        "date": "2026-12-13"
+        "reference": "Rand comp-phase-z.14 option A (issue #1203), relayed by team-lead in ATM 01M9TRP5WN2SEABG0FW0AXDA3P; initial Z2.1 approval relayed in ATM 01M9T0VNKBTB7385B321TBBY1N",
+        "date": "2026-12-14"
       },
       "reproduction": {
         "revision": "f4fda4b9",
         "version": "sc-compose 1.7.0",
-        "build_command": "git worktree add --detach /tmp/tanym-v170-own f4fda4b9 && CARGO_BUILD_JOBS=6 CARGO_TARGET_DIR=/tmp/tanym-v170-own-target cargo build --manifest-path /tmp/tanym-v170-own/Cargo.toml -p sc-compose",
-        "command": "case_root=$(mktemp -d); printf '{{ name }}\\n' > \"$case_root/template.md.j2\"; /tmp/tanym-v170-own-target/debug/sc-compose render --mode file --root \"$case_root\" --file template.md.j2 --var name=global --pass 1 --var name=pass --json"
+        "build_command": "git worktree add --detach /tmp/tanym-v170-own f4fda4b9 && CARGO_BUILD_JOBS=6 CARGO_TARGET_DIR=/tmp/tanym-v170-own-target cargo build --manifest-path /tmp/tanym-v170-own/Cargo.toml -p sc-compose"
       },
-      "before": {
-        "exit": 0,
-        "code": null,
-        "rendered_body": "global"
-      },
-      "after": {
-        "exit": 3,
-        "code": "ERR_CONFIG_PARSE"
-      },
-      "regression_test": "crates/sc-compose/tests/cli/render.rs::render_rejects_global_input_before_pass_without_all"
+      "cases": [
+        {
+          "case": "global --var or --var-file before --pass without --all",
+          "command": "case_root=$(mktemp -d); printf '{{ name }}\\n' > \"$case_root/template.md.j2\"; /tmp/tanym-v170-own-target/debug/sc-compose render --mode file --root \"$case_root\" --file template.md.j2 --var name=global --pass 1 --var name=pass --json",
+          "before": {
+            "exit": 0,
+            "code": null,
+            "rendered_body": "global"
+          },
+          "after": {
+            "exit": 3,
+            "code": "ERR_CONFIG_PARSE"
+          },
+          "regression_test": "crates/sc-compose/tests/cli/render.rs::render_rejects_global_input_before_pass_without_all"
+        },
+        {
+          "case": "--pass groups without --all",
+          "command": "case_root=$(mktemp -d); printf '{{ name }}\\n' > \"$case_root/template.md.j2\"; /tmp/tanym-v170-own-target/debug/sc-compose render --mode file --root \"$case_root\" --file template.md.j2 --pass 1 --var name=pass --json",
+          "before": {
+            "exit": 0,
+            "code": null,
+            "rendered_body": ""
+          },
+          "after": {
+            "exit": 3,
+            "code": "ERR_CONFIG_PARSE"
+          },
+          "regression_test": "crates/sc-compose/tests/cli/render.rs::render_validate_and_verify_reject_pass_groups_without_all"
+        },
+        {
+          "case": "global --var or --var-file mixed with --all after a command flag ends a --pass group",
+          "command": "case_root=$(mktemp -d); printf '{{ name }}\\n' > \"$case_root/template.md.j2\"; /tmp/tanym-v170-own-target/debug/sc-compose render --mode file --root \"$case_root\" --file template.md.j2 --all --pass 1 --var name=pass --dry-run --var name=global --json",
+          "before": {
+            "exit": 0,
+            "code": null,
+            "rendered_preview": "global"
+          },
+          "after": {
+            "exit": 3,
+            "code": "ERR_CONFIG_PARSE"
+          },
+          "regression_test": "crates/sc-compose/tests/cli/render.rs::render_rejects_global_vars_mixed_with_all_pass_inputs"
+        }
+      ]
     },
     {
       "id": "Z3.8-REPORT-WRITE",
