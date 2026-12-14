@@ -196,19 +196,16 @@ fn rust_error_to_pyerr(py: Python<'_>, error_kind: &RustBeadComposeError) -> PyE
         error_kind.code(),
         Some(rust_error_stage(error_kind)),
         &error_kind.to_string(),
-        rust_error_details(error_kind),
+        None,
     );
-    if matches!(
-        error_kind,
-        RustBeadComposeError::GraphPlanChanged { .. }
-            | RustBeadComposeError::GraphPlanPathInvalid { .. }
-            | RustBeadComposeError::GraphDirty
-            | RustBeadComposeError::GraphDirtyUnknown { .. }
-            | RustBeadComposeError::GraphApplyPartial { .. }
-    ) && let Ok(envelope) = serde_json::to_value(error_kind)
-    {
+    if let Ok(mut envelope) = serde_json::to_value(error_kind) {
+        if let RustBeadComposeError::GraphIdInvalid { field, .. } = error_kind
+            && let Some(details) = envelope.get_mut("details").and_then(Value::as_object_mut)
+        {
+            details.insert("rule".into(), Value::String(field.rule().to_owned()));
+        }
         let value = error.value(py);
-        if let Some(details) = envelope.get("details") {
+        if let Some(details) = envelope.get("details").filter(|details| !details.is_null()) {
             let details = match json_to_py(py, details) {
                 Ok(details) => details,
                 Err(error) => return error,
@@ -224,28 +221,6 @@ fn rust_error_to_pyerr(py: Python<'_>, error_kind: &RustBeadComposeError) -> PyE
         }
     }
     error
-}
-
-/// Structured `details` of the errors that name an offending field value.
-fn rust_error_details(error_kind: &RustBeadComposeError) -> Option<BTreeMap<String, String>> {
-    let (field, value, rule) = match error_kind {
-        RustBeadComposeError::OutputPathInvalid { path, rule } => (
-            "rendered_formula".to_owned(),
-            path.to_string_lossy().into_owned(),
-            rule.clone(),
-        ),
-        RustBeadComposeError::GraphIdInvalid { field, value } => (
-            field.as_str().to_owned(),
-            value.clone(),
-            field.rule().to_owned(),
-        ),
-        _ => return None,
-    };
-    Some(BTreeMap::from([
-        ("field".to_owned(), field),
-        ("value".to_owned(), value),
-        ("rule".to_owned(), rule),
-    ]))
 }
 
 fn coerce_path(py: Python<'_>, value: &Bound<'_, PyAny>, field: &str) -> PyResult<PathBuf> {
@@ -329,17 +304,8 @@ fn parse_bead_variables(
     let dict = value
         .cast::<PyDict>()
         .map_err(|_error| request_error(py, "bead_variables must be a string mapping"))?;
-    let mut variables = BTreeMap::new();
-    for (key, value) in dict.iter() {
-        let key = key
-            .extract::<String>()
-            .map_err(|_error| request_error(py, "bead_variables keys must be strings"))?;
-        let value = value
-            .extract::<String>()
-            .map_err(|_error| request_error(py, "bead_variables values must be strings"))?;
-        variables.insert(key, value);
-    }
-    Ok(variables)
+    dict.extract::<BTreeMap<String, String>>()
+        .map_err(|_error| request_error(py, "bead_variables keys and values must be strings"))
 }
 
 #[pyclass(name = "BeadOperation")]
@@ -495,14 +461,11 @@ impl PyBeadComposeReceipt {
 }
 
 fn stage_outcome(inner: &BeadStageOutcome) -> PyBeadStageOutcome {
-    match inner {
-        BeadStageOutcome::Succeeded | BeadStageOutcome::Skipped => PyBeadStageOutcome {
-            kind: inner.as_str().to_owned(),
-            code: None,
-        },
-        BeadStageOutcome::Failed { code } => PyBeadStageOutcome {
-            kind: inner.as_str().to_owned(),
-            code: Some(code.clone()),
+    PyBeadStageOutcome {
+        kind: inner.as_str().to_owned(),
+        code: match inner {
+            BeadStageOutcome::Failed { code } => Some(code.clone()),
+            _ => None,
         },
     }
 }
@@ -1130,6 +1093,32 @@ mod tests {
             assert_eq!(
                 plain.getattr("stage").unwrap().extract::<String>().unwrap(),
                 REQUEST_STAGE
+            );
+        });
+    }
+
+    #[test]
+    fn unconfirmed_apply_exposes_core_recovery_and_details() {
+        Python::initialize();
+        Python::attach(|py| {
+            let error = RustBeadComposeError::GraphApplyUnconfirmed {
+                command: vec!["bd".into(), "create".into()],
+                cause: "missing ids".into(),
+                ids: Vec::new(),
+            };
+            let value = rust_error_to_pyerr(py, &error)
+                .into_value(py)
+                .into_bound(py);
+            let recovery: String = value.getattr("recovery").unwrap().extract().unwrap();
+            assert!(recovery.contains("Reconcile"));
+            let details = value.getattr("details").unwrap();
+            assert_eq!(
+                details
+                    .get_item("cause")
+                    .unwrap()
+                    .extract::<String>()
+                    .unwrap(),
+                "missing ids"
             );
         });
     }
