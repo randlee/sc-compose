@@ -156,3 +156,14 @@ def test_report_catalog_error_string_contains_the_cause(tmp_path: Path) -> None:
         sc_compose.report_catalog(tmp_path)
     assert caught.value.code == "ERR_CONFIG_PARSE"
     assert "failed to read report catalog" in str(caught.value)
+
+
+def test_reports_output_directory_error_matches_cli(tmp_path: Path, sc_compose_cli: Path) -> None:
+    (tmp_path / "reports").write_text("not a directory", encoding="utf-8")
+    output = _cli_run(sc_compose_cli, "reports", "init", "--root", str(tmp_path), "--json")
+    assert output.returncode == 2
+    assert json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_RENDER_WRITE"
+    with pytest.raises(sc_compose.ScRenderError) as caught:
+        sc_compose.reports_init(tmp_path)
+    assert type(caught.value) is sc_compose.ScRenderError
+    assert caught.value.code == "ERR_RENDER_WRITE"

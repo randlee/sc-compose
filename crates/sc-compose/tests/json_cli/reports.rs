@@ -617,3 +617,19 @@ path = "reports/templates/lint/report.html.j2"
     .unwrap();
     assert!(rendered.contains("Lint override"));
 }
+
+#[test]
+fn reports_init_output_directory_failure_reports_render_write() {
+    let root = temp_root("reports-init-write-error");
+    std::fs::write(root.join("reports"), "not a directory").unwrap();
+    let output = sc_compose()
+        .args(["reports", "init", "--root"])
+        .arg(&root)
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    let value = parse_stdout(&output);
+    assert_envelope(&value);
+    assert_first_code(&value, "ERR_RENDER_WRITE");
+}

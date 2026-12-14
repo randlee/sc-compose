@@ -74,6 +74,27 @@ pub enum OutputError {
     SerializeMetadata(#[source] serde_json::Error),
 }
 
+pub(crate) fn classify_output_error(
+    error: OutputError,
+    context: Option<&str>,
+) -> crate::ReportsError {
+    let is_write = matches!(
+        error,
+        OutputError::CreateDir { .. }
+            | OutputError::CopyFile { .. }
+            | OutputError::WriteMetadata { .. }
+    );
+    let mut detail = crate::ErrorDetail::new(error);
+    if let Some(context) = context {
+        detail = detail.context(context);
+    }
+    if is_write {
+        crate::ReportsError::render_write(detail)
+    } else {
+        crate::ReportsError::usage_with_code(detail, sc_composer::DiagnosticCode::ErrConfigParse)
+    }
+}
+
 pub fn write_report_metadata_and_archive(
     root: &Path,
     request: &ReportOutputRequest,

@@ -175,13 +175,10 @@ pub fn run_render_spec_report(
     let absolute_output = workspace_root.join(&entrypoint);
     if let Some(parent) = absolute_output.parent() {
         std::fs::create_dir_all(parent).map_err(|error| {
-            CommandError::usage_with_code(
-                ErrorDetail::new(error).context(format!(
-                    "failed to create semantic spec output dir {}",
-                    parent.display()
-                )),
-                DiagnosticCode::ErrConfigParse,
-            )
+            CommandError::render_write(ErrorDetail::new(error).context(format!(
+                "failed to create semantic spec output dir {}",
+                parent.display()
+            )))
         })?;
     }
     std::fs::write(&absolute_output, &mermaid).map_err(|error| {
@@ -207,9 +204,9 @@ pub fn run_render_spec_report(
         },
     )
     .map_err(|error| {
-        CommandError::usage_with_code(
-            ErrorDetail::new(error).context("failed to materialize semantic spec outputs"),
-            DiagnosticCode::ErrConfigParse,
+        crate::reporting::output::classify_output_error(
+            error,
+            Some("failed to materialize semantic spec outputs"),
         )
     })?;
 

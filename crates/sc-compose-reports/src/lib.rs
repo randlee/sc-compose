@@ -119,7 +119,7 @@ pub fn reports_finalize(
             archive,
         },
     )
-    .map_err(config_error)
+    .map_err(|error| reporting::output::classify_output_error(error, None))
 }
 /// Render a semantic report spec.
 /// # Errors
@@ -142,7 +142,19 @@ pub fn report_render_many(
         root: root.to_owned(),
         source_set: options.source_set,
     })
-    .map_err(config_error)
+    .map_err(|error| {
+        let is_write = matches!(
+            error,
+            reporting::render_many::RenderManyError::CreateOutputDir { .. }
+                | reporting::render_many::RenderManyError::WriteOutput { .. }
+                | reporting::render_many::RenderManyError::WriteManifest { .. }
+        );
+        if is_write {
+            ReportsError::render_write(ErrorDetail::new(error))
+        } else {
+            config_error(error)
+        }
+    })
 }
 /// Publish a report manifest.
 /// # Errors
@@ -151,7 +163,14 @@ pub fn reports_publish_manifest(
     root: &Path,
     _: ReportsPublishManifestOptions,
 ) -> Result<PublishManifestResult, ReportsError> {
-    reporting::publish_manifest::write_publish_manifest(root).map_err(config_error)
+    reporting::publish_manifest::write_publish_manifest(root).map_err(|error| {
+        let is_write = error.is_write();
+        if is_write {
+            ReportsError::render_write(ErrorDetail::new(error))
+        } else {
+            config_error(error)
+        }
+    })
 }
 fn config_error(error: impl std::error::Error + Send + Sync + 'static) -> ReportsError {
     ReportsError::usage_with_code(ErrorDetail::new(error), DiagnosticCode::ErrConfigParse)

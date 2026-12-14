@@ -135,6 +135,28 @@
         "code": "ERR_CONFIG_PARSE"
       },
       "regression_test": "crates/sc-compose/tests/cli/render.rs::render_rejects_global_input_before_pass_without_all"
+    },
+    {
+      "id": "Z3.8-REPORT-WRITE",
+      "decision": "Report output write, copy and directory creation failures use the render-write error classification.",
+      "issue": "comp-phase-z.12; comp-rseyh",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand option A ruling recorded in comp-phase-z.12; class and exit interpretation relayed by arch-comp in ATM 01M9TFH4CWSQ6FHDPNADCM81E7",
+        "date": "2026-12-14"
+      },
+      "case": "Existing file blocks the report output directory",
+      "before": {
+        "exit": 3,
+        "code": "ERR_CONFIG_PARSE",
+        "python_exception": "ScConfigError"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE",
+        "python_exception": "ScRenderError"
+      },
+      "regression_test": "bindings/python/tests/test_reports_parity.py::test_reports_output_directory_error_matches_cli"
     }
   ]
 }

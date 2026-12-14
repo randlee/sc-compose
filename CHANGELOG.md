@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Report output write, copy, and directory-creation failures now return `ERR_RENDER_WRITE` (CLI exit 2 and Python `ScRenderError`) instead of `ERR_CONFIG_PARSE` (exit 3 and `ScConfigError`).
 - The Rust Beads direct-pour input now requires a formula operand rather than accepting an absent one.
 - Beads template-path normalization errors retain the underlying filesystem error. The internal `TemplatePathInvalid` variant now includes an optional error source; its diagnostic code and JSON envelope remain unchanged.
 - Direct Beads formula discovery reports a failed `bd where` command with code `BEADS_WHERE_FAILED`; failed `bd formula list` commands retain their underlying cause. The internal `sc-composer-beads` registry failure variant now carries an optional error source.

@@ -350,3 +350,86 @@ fn report_compose_error_displays_the_original_message() {
     let error = sc_compose_reports::ReportsError::Compose(Box::new(original));
     assert_eq!(error.to_string(), expected);
 }
+
+#[test]
+fn scaffold_output_directory_failure_is_render_write() {
+    let root = Scratch::new();
+    fs::write(root.0.join("reports"), "not a directory").unwrap();
+    let error = reports_init(&root.0, ReportsInitOptions).unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
+}
+
+#[test]
+fn finalize_output_directory_failure_is_render_write() {
+    use sc_compose_reports::{ReportsFinalizeOptions, reports_finalize};
+    let root = Scratch::new();
+    fs::write(root.0.join("reports"), "not a directory").unwrap();
+    let error = reports_finalize(
+        &root.0,
+        ReportsFinalizeOptions {
+            report_id: "demo".into(),
+            kind: "custom".into(),
+            status: "pass".into(),
+            entrypoint: "reports/latest/demo/index.html".into(),
+            artifacts: Vec::new(),
+            archive: false,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
+}
+
+#[test]
+fn finalize_copy_failure_is_render_write() {
+    use sc_compose_reports::{ReportsFinalizeOptions, reports_finalize};
+    let root = Scratch::new();
+    let error = reports_finalize(
+        &root.0,
+        ReportsFinalizeOptions {
+            report_id: "demo".into(),
+            kind: "custom".into(),
+            status: "pass".into(),
+            entrypoint: "reports/latest/demo/missing.html".into(),
+            artifacts: Vec::new(),
+            archive: true,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
+}
+
+#[test]
+fn render_many_output_directory_failure_is_render_write() {
+    use sc_compose_reports::{
+        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
+    };
+    let root = Scratch::new();
+    fs::create_dir(root.0.join("input")).unwrap();
+    fs::write(root.0.join("input/a.txt"), "data").unwrap();
+    fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
+    fs::write(root.0.join("out"), "not a directory").unwrap();
+    let error = report_render_many(
+        &root.0,
+        ReportRenderManyOptions {
+            source_set: SourceSetDefinition {
+                id: "test".into(),
+                glob: "input/*.txt".into(),
+                template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+                output_dir: "out".into(),
+            },
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
+}
+
+#[test]
+fn publish_manifest_output_directory_failure_is_render_write() {
+    use sc_compose_reports::{ReportsPublishManifestOptions, reports_publish_manifest};
+    let root = Scratch::new();
+    fs::create_dir_all(root.0.join("reports/catalog")).unwrap();
+    fs::write(root.0.join("reports/catalog/reports.toml"), "report = []\n").unwrap();
+    fs::write(root.0.join("reports/latest"), "not a directory").unwrap();
+    let error = reports_publish_manifest(&root.0, ReportsPublishManifestOptions).unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
+}

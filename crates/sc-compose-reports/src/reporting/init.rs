@@ -146,9 +146,9 @@ fn write_smoke_outputs(
         },
     )
     .map_err(|error| {
-        CommandError::usage_with_code(
-            ErrorDetail::new(error).context("failed to materialize smoke report outputs"),
-            DiagnosticCode::ErrConfigParse,
+        crate::reporting::output::classify_output_error(
+            error,
+            Some("failed to materialize smoke report outputs"),
         )
     })
 }

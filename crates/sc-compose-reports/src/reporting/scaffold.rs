@@ -2,7 +2,6 @@ use std::fs;
 use std::path::Path;
 
 use crate::error::ErrorDetail;
-use sc_composer::DiagnosticCode;
 
 use crate::ReportsError as CommandError;
 use crate::reporting::catalog::REPORT_CATALOG_RELATIVE_PATH;
@@ -107,9 +106,8 @@ fn ensure_dir(
     let path = workspace_root.join(relative);
     if !path.exists() {
         fs::create_dir_all(&path).map_err(|error| {
-            CommandError::usage_with_code(
+            CommandError::render_write(
                 ErrorDetail::new(error).context(format!("failed to create {}", path.display())),
-                DiagnosticCode::ErrConfigParse,
             )
         })?;
         created_paths.push(format!("{relative}/"));
@@ -126,17 +124,15 @@ fn write_if_missing(
     let path = workspace_root.join(relative);
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| {
-            CommandError::usage_with_code(
+            CommandError::render_write(
                 ErrorDetail::new(error).context(format!("failed to create {}", parent.display())),
-                DiagnosticCode::ErrConfigParse,
             )
         })?;
     }
     if !path.exists() {
         fs::write(&path, contents).map_err(|error| {
-            CommandError::usage_with_code(
+            CommandError::render_write(
                 ErrorDetail::new(error).context(format!("failed to write {}", path.display())),
-                DiagnosticCode::ErrConfigParse,
             )
         })?;
         created_paths.push(relative.to_owned());

@@ -34,6 +34,12 @@ pub enum PublishManifestError {
     },
 }
 
+impl PublishManifestError {
+    pub(crate) fn is_write(&self) -> bool {
+        matches!(self, Self::CreateDir { .. } | Self::Write { .. })
+    }
+}
+
 pub(super) fn invalid_artifact_path(
     report_id: &str,
     path: &Path,
