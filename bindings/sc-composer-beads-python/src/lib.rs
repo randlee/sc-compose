@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
-use pyo3::types::{PyDict, PyFloat, PyList, PyTuple, PyType};
+use pyo3::types::{PyDict, PyList, PyTuple, PyType};
 use sc_compose_config::{AllowedRoot, ConfigWarning};
 #[cfg(test)]
 use sc_composer_beads::execute_bead_request;
@@ -87,63 +87,12 @@ fn error(
     stage: Option<&str>,
     message: impl Into<String>,
 ) -> PyErr {
-    error_with_details(py, &code.into(), stage, &message.into(), None)
-}
-
-/// Builds the typed `BeadComposeError`, or the adapter's one fallback when the
-/// class cannot be loaded.
-fn error_with_details(
-    py: Python<'_>,
-    code: &str,
-    stage: Option<&str>,
-    message: &str,
-    details: Option<BTreeMap<String, String>>,
-) -> PyErr {
     match bead_error_type(py) {
-        Ok(class) => match details {
-            Some(details) => PyErr::from_type(
-                class,
-                (
-                    code.to_owned(),
-                    message.to_owned(),
-                    stage.map(str::to_owned),
-                    details,
-                ),
-            ),
-            None => PyErr::from_type(
-                class,
-                (
-                    code.to_owned(),
-                    message.to_owned(),
-                    stage.map(str::to_owned),
-                ),
-            ),
-        },
-        Err(construction_error) => fallback_error(py, code, stage, message, &construction_error),
-    }
-}
-
-/// The fallback when the typed class cannot be loaded: a plain `Exception`
-/// that still carries the stable `code`, `stage` and `message` as attributes
-/// and in its text, with the construction failure.
-fn fallback_error(
-    py: Python<'_>,
-    code: &str,
-    stage: Option<&str>,
-    message: &str,
-    construction_error: &PyErr,
-) -> PyErr {
-    let error = pyo3::exceptions::PyException::new_err(format!(
-        "{message} [{code}] (typed exception construction failed: {construction_error})"
-    ));
-    let value = error.value(py);
-    match value
-        .setattr("code", code)
-        .and_then(|()| value.setattr("message", message))
-        .and_then(|()| value.setattr("stage", stage))
-    {
-        Ok(()) => error,
-        Err(attribute_error) => attribute_error,
+        Ok(class) => PyErr::from_type(
+            class,
+            (code.into(), message.into(), stage.map(str::to_owned)),
+        ),
+        Err(error) => error,
     }
 }
 
@@ -179,12 +128,11 @@ fn rust_error_stage(error_kind: &RustBeadComposeError) -> &'static str {
 }
 
 fn rust_error_to_pyerr(py: Python<'_>, error_kind: &RustBeadComposeError) -> PyErr {
-    let error = error_with_details(
+    let error = error(
         py,
         error_kind.code(),
         Some(rust_error_stage(error_kind)),
-        &error_kind.to_string(),
-        None,
+        error_kind.to_string(),
     );
     let diagnostic = sc_composer_beads::BeadDiagnostic::from_error(error_kind);
     let value = error.value(py);
@@ -230,13 +178,6 @@ fn validate_json_input(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<()>
         for item in items.iter() {
             validate_json_input(py, &item)?;
         }
-    } else if let Ok(number) = value.cast::<PyFloat>()
-        && !number.value().is_finite()
-    {
-        return Err(request_error(
-            py,
-            "compose_variables floating-point values must be finite",
-        ));
     }
     Ok(())
 }
@@ -254,9 +195,13 @@ fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Value> {
     serde_json::from_str(&serialized).map_err(|error| request_error(py, error.to_string()))
 }
 
-fn json_to_py(py: Python<'_>, value: &Value) -> PyResult<Py<PyAny>> {
+fn json_to_py(py: Python<'_>, value: &impl serde::Serialize) -> PyResult<Py<PyAny>> {
     let serialized = serde_json::to_string(value)
         .map_err(|error| output_serialization_error(py, error.to_string()))?;
+    json_wire_to_py(py, &serialized)
+}
+
+fn json_wire_to_py(py: Python<'_>, serialized: &str) -> PyResult<Py<PyAny>> {
     let json_module = py
         .import("json")
         .map_err(|error| output_serialization_error(py, error.to_string()))?;
@@ -437,13 +382,7 @@ impl PyBeadComposeReceipt {
 
     /// Return the canonical Rust receipt JSON as Python JSON data.
     fn to_json(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let value = serde_json::from_str(&self.wire).map_err(|error| {
-            receipt_deserialization_error(
-                py,
-                format!("failed to decode receipt for JSON conversion: {error}"),
-            )
-        })?;
-        json_to_py(py, &value)
+        json_wire_to_py(py, &self.wire)
     }
 }
 
@@ -487,15 +426,9 @@ impl PyBeadComposeReceipt {
         let graph = inner
             .graph
             .as_ref()
-            .map(|graph| {
-                let value = serde_json::to_value(graph)
-                    .map_err(|error| output_serialization_error(py, error.to_string()))?;
-                json_to_py(py, &value)
-            })
+            .map(|graph| json_to_py(py, graph))
             .transpose()?;
-        let missing_edges = serde_json::to_value(&inner.missing_edges)
-            .map_err(|error| output_serialization_error(py, error.to_string()))?;
-        let missing_edges = json_to_py(py, &missing_edges)?;
+        let missing_edges = json_to_py(py, &inner.missing_edges)?;
         Ok(Self {
             wire,
             schema: inner.schema,
@@ -656,9 +589,7 @@ impl PyBeadComposeRequest {
 
     #[getter]
     fn relations(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let relations = serde_json::to_value(&self.inner.relations)
-            .map_err(|error| output_serialization_error(py, error.to_string()))?;
-        json_to_py(py, &relations)
+        json_to_py(py, &self.inner.relations)
     }
 }
 
@@ -757,19 +688,15 @@ fn execute_revision(
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
 fn execute(
     py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
+    request: &PyBeadComposeRequest,
     render_by: &str,
     strict: bool,
 ) -> PyResult<PyBeadComposeReceipt> {
     execute_revision(
         py,
-        &request,
+        request,
         request.inner.operation,
         render_by,
         strict,
@@ -779,33 +706,25 @@ fn execute(
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
 fn render(
     py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
+    request: &PyBeadComposeRequest,
     render_by: &str,
     strict: bool,
 ) -> PyResult<PyBeadComposeReceipt> {
-    execute_with_operation(py, &request, Some(BeadOperation::Render), render_by, strict)
+    execute_with_operation(py, request, Some(BeadOperation::Render), render_by, strict)
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
 fn validate(
     py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
+    request: &PyBeadComposeRequest,
     render_by: &str,
     strict: bool,
 ) -> PyResult<PyBeadComposeReceipt> {
     execute_with_operation(
         py,
-        &request,
+        request,
         Some(BeadOperation::Validate),
         render_by,
         strict,
@@ -813,20 +732,16 @@ fn validate(
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
 fn preview_pour(
     py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
+    request: &PyBeadComposeRequest,
     render_by: &str,
     strict: bool,
     root: Option<&str>,
 ) -> PyResult<PyBeadComposeReceipt> {
     execute_revision(
         py,
-        &request,
+        request,
         BeadOperation::PreviewPour,
         render_by,
         strict,
@@ -836,13 +751,9 @@ fn preview_pour(
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, dry_run=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
 fn pour(
     py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
+    request: &PyBeadComposeRequest,
     render_by: &str,
     strict: bool,
     root: Option<&str>,
@@ -850,7 +761,7 @@ fn pour(
 ) -> PyResult<PyBeadComposeReceipt> {
     execute_revision(
         py,
-        &request,
+        request,
         if dry_run {
             BeadOperation::PreviewPour
         } else {
@@ -864,46 +775,34 @@ fn pour(
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
 fn preview_attach(
     py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
+    request: &PyBeadComposeRequest,
     render_by: &str,
     strict: bool,
 ) -> PyResult<PyBeadComposeReceipt> {
     execute_with_operation(
         py,
-        &request,
+        request,
         Some(BeadOperation::PreviewAttach),
         render_by,
         strict,
     )
 }
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
 fn attach(
     py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
+    request: &PyBeadComposeRequest,
     render_by: &str,
     strict: bool,
 ) -> PyResult<PyBeadComposeReceipt> {
-    execute_with_operation(py, &request, Some(BeadOperation::Attach), render_by, strict)
+    execute_with_operation(py, request, Some(BeadOperation::Attach), render_by, strict)
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, dry_run=false, allow_uncommitted=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
 fn repour(
     py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
+    request: &PyBeadComposeRequest,
     render_by: &str,
     strict: bool,
     root: Option<&str>,
@@ -917,7 +816,7 @@ fn repour(
     };
     execute_revision(
         py,
-        &request,
+        request,
         operation,
         render_by,
         strict,
@@ -927,13 +826,9 @@ fn repour(
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, allow_uncommitted=false))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracts the Python-owned request through a PyRef argument."
-)]
 fn preview_repour(
     py: Python<'_>,
-    request: PyRef<'_, PyBeadComposeRequest>,
+    request: &PyBeadComposeRequest,
     render_by: &str,
     strict: bool,
     root: Option<&str>,
@@ -941,7 +836,7 @@ fn preview_repour(
 ) -> PyResult<PyBeadComposeReceipt> {
     execute_revision(
         py,
-        &request,
+        request,
         BeadOperation::PreviewRepour,
         render_by,
         strict,
@@ -989,41 +884,6 @@ mod tests {
     use super::*;
     use sc_composer_beads::BeadPourMode;
     use serde_json::json;
-
-    /// A typed class that cannot be loaded is simulated with a controlled
-    /// construction error; the fallback keeps code, stage and message.
-    #[test]
-    fn fallback_error_keeps_code_stage_and_message() {
-        Python::initialize();
-        Python::attach(|py| {
-            let cause = pyo3::exceptions::PyImportError::new_err("helper import failed");
-            let error = fallback_error(py, "BEADS_X", Some("request"), "bad request", &cause);
-            let value = error.value(py);
-            assert_eq!(value.get_type().name().unwrap(), "Exception");
-            assert_eq!(
-                value.getattr("code").unwrap().extract::<String>().unwrap(),
-                "BEADS_X"
-            );
-            assert_eq!(
-                value.getattr("stage").unwrap().extract::<String>().unwrap(),
-                "request"
-            );
-            assert_eq!(
-                value
-                    .getattr("message")
-                    .unwrap()
-                    .extract::<String>()
-                    .unwrap(),
-                "bad request"
-            );
-            let text = value.str().unwrap().to_string();
-            assert!(text.starts_with("bad request [BEADS_X]"), "{text}");
-            assert!(text.contains("helper import failed"), "{text}");
-
-            let error = fallback_error(py, "BEADS_Y", None, "m", &cause);
-            assert!(error.value(py).getattr("stage").unwrap().is_none());
-        });
-    }
 
     /// Both detail-bearing errors share one branch and keep their exact
     /// `details`; other errors carry none.
