@@ -29,3 +29,109 @@ fn wrong_store_operations_return_errors_without_touching_the_filesystem() {
         Err(AddError::Other(_))
     ));
 }
+
+#[test]
+fn collision_invalidates_every_example_lookup() {
+    let root = tempfile::tempdir().unwrap();
+    for name in ["duplicate.j2", "duplicate.html.j2", "unique.j2"] {
+        std::fs::write(root.path().join(name), "hello").unwrap();
+    }
+    let store = TemplateStore::examples(root.path().into());
+    assert_eq!(
+        store.list().unwrap_err().kind(),
+        sc_compose_packs::PackErrorKind::Collision
+    );
+    assert_eq!(
+        store.get_example("unique").unwrap_err().kind(),
+        sc_compose_packs::PackErrorKind::Collision
+    );
+    assert_eq!(
+        store.get_example("missing").unwrap_err().kind(),
+        sc_compose_packs::PackErrorKind::Collision
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_loop_is_not_a_missing_store_or_pack() {
+    use sc_composer::DiagnosticCode;
+    let root = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink("loop", root.path().join("loop")).unwrap();
+    let examples = TemplateStore::examples(root.path().join("loop"));
+    assert_eq!(
+        examples.list().unwrap_err().code(),
+        DiagnosticCode::ErrConfigRead
+    );
+    assert_eq!(
+        examples.get_example("name").unwrap_err().code(),
+        DiagnosticCode::ErrConfigRead
+    );
+    let templates = TemplateStore::templates(root.path().into());
+    assert_eq!(
+        templates.list().unwrap_err().code(),
+        DiagnosticCode::ErrConfigRead
+    );
+    let GetTemplateError::Parse(error) = templates.get_template("loop").unwrap_err() else {
+        panic!("expected read error")
+    };
+    assert_eq!(error.code(), DiagnosticCode::ErrConfigRead);
+}
+
+#[test]
+fn recovery_distinguishes_collisions_missing_and_multiple_templates() {
+    use sc_composer::RecoveryHintKind;
+    let root = tempfile::tempdir().unwrap();
+    let examples = root.path().join("examples");
+    std::fs::create_dir(&examples).unwrap();
+    for name in ["demo.j2", "demo.html.j2"] {
+        std::fs::write(examples.join(name), "hello").unwrap();
+    }
+    let collision = TemplateStore::examples(examples).list().unwrap_err();
+    let hints = collision.recovery_hints();
+    assert!(
+        matches!(&hints[0].kind, RecoveryHintKind::ReviewConfiguration { key } if key.contains("rename"))
+    );
+    let templates = root.path().join("templates");
+    std::fs::create_dir_all(templates.join("empty")).unwrap();
+    std::fs::create_dir_all(templates.join("many")).unwrap();
+    std::fs::write(templates.join("many/a.j2"), "a").unwrap();
+    std::fs::write(templates.join("many/b.j2"), "b").unwrap();
+    let store = TemplateStore::templates(templates);
+    let GetTemplateError::NotRenderable(empty) = store.get_template("empty").unwrap_err() else {
+        panic!("expected missing template error")
+    };
+    let GetTemplateError::NotRenderable(many) = store.get_template("many").unwrap_err() else {
+        panic!("expected multiple template error")
+    };
+    assert!(
+        matches!(&empty.recovery_hints()[0].kind, RecoveryHintKind::ReviewConfiguration { key } if key.contains("add"))
+    );
+    assert!(
+        matches!(&many.recovery_hints()[0].kind, RecoveryHintKind::ReviewConfiguration { key } if key.contains("one"))
+    );
+    assert_ne!(empty.recovery_hints(), many.recovery_hints());
+}
+
+#[test]
+fn suggest_reuses_example_matcher_and_propagates_listing_error() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("hello.j2"), "hello").unwrap();
+    let store = TemplateStore::examples(root.path().into());
+    assert_eq!(
+        sc_compose_packs::suggest(&store, "helo")
+            .unwrap()
+            .as_deref(),
+        Some("hello")
+    );
+    assert_eq!(
+        sc_compose_packs::suggest(&store, "completely-different").unwrap(),
+        None
+    );
+    std::fs::write(root.path().join("hello.html.j2"), "collision").unwrap();
+    assert_eq!(
+        sc_compose_packs::suggest(&store, "helo")
+            .unwrap_err()
+            .kind(),
+        sc_compose_packs::PackErrorKind::Collision
+    );
+}

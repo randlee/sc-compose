@@ -6,7 +6,7 @@ use crate::cli::ExamplesArgs;
 use crate::commands::compose::execute_render;
 use crate::commands::{pack_error, pack_not_found_error, store_root_error};
 use crate::render_request::{build_named_request, read_block_pair};
-use sc_compose_packs::{TemplateStore, load_examples, nearest_example};
+use sc_compose_packs::{TemplateStore, load_examples, suggest};
 
 mod catalog;
 
@@ -49,9 +49,7 @@ pub(crate) fn run_examples_render(
 fn example_not_found(store: &TemplateStore, name: &str) -> CommandError {
     // Suggestions are best effort; a broken unrelated pack must not mask the
     // stable missing-pack diagnostic or its list recovery.
-    let suggestion = load_examples(store)
-        .ok()
-        .and_then(|packs| nearest_example(name, &packs).map(str::to_owned));
+    let suggestion = suggest(store, name).ok().flatten();
     let Some(suggestion) = suggestion else {
         return pack_not_found_error("example", name, "sc-compose examples list");
     };

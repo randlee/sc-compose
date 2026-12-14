@@ -150,6 +150,17 @@ fn list_examples(py: Python<'_>, data_dir: Option<&Bound<'_, PyAny>>) -> PyResul
 
 #[pyfunction]
 #[pyo3(signature = (name, *, data_dir=None))]
+fn suggest_example(
+    py: Python<'_>,
+    name: &str,
+    data_dir: Option<&Bound<'_, PyAny>>,
+) -> PyResult<Option<String>> {
+    sc_compose_packs::suggest(&store(py, data_dir, true)?, name)
+        .map_err(|error| classified_pack_error(&error))
+}
+
+#[pyfunction]
+#[pyo3(signature = (name, *, data_dir=None))]
 fn get_example(
     py: Python<'_>,
     name: &str,
@@ -216,6 +227,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyTemplatePack>()?;
     module.add_class::<PyTemplateAddResult>()?;
     module.add_function(wrap_pyfunction!(list_examples, module)?)?;
+    module.add_function(wrap_pyfunction!(suggest_example, module)?)?;
     module.add_function(wrap_pyfunction!(get_example, module)?)?;
     module.add_function(wrap_pyfunction!(list_templates, module)?)?;
     module.add_function(wrap_pyfunction!(get_template, module)?)?;

@@ -104,3 +104,12 @@ pub fn nearest_example<'a>(name: &str, packs: &'a [Example]) -> Option<&'a str> 
         .min()
         .map(|(_, name)| name)
 }
+
+/// Suggest the closest available example name.
+///
+/// # Errors
+/// Returns the same discovery or read failure as listing examples.
+pub fn suggest(store: &TemplateStore, name: &str) -> Result<Option<String>> {
+    let examples = load_examples(store)?;
+    Ok(nearest_example(name, &examples).map(str::to_owned))
+}

@@ -3,7 +3,7 @@
 mod catalog;
 mod store;
 
-pub use catalog::{Example, load_examples, nearest_example};
+pub use catalog::{Example, load_examples, nearest_example, suggest};
 pub use store::{
     AddError, GetTemplateError, TemplateAddResult, TemplateMeta, TemplatePack, TemplateStore,
 };
@@ -41,6 +41,25 @@ pub enum PackError {
         /// Context for the failure.
         message: String,
     },
+    /// A pack does not have exactly one root template.
+    #[error("template pack {} is not renderable because it has {count} root-level `*.j2` files", path.display())]
+    TemplateCount {
+        /// Pack directory.
+        path: std::path::PathBuf,
+        /// Number of root template files.
+        count: usize,
+    },
+    /// A failed import whose cleanup also failed.
+    #[error("failed to remove partial import {}: {cleanup}", path.display())]
+    Rollback {
+        /// Partial destination.
+        path: std::path::PathBuf,
+        /// The original import failure.
+        #[source]
+        source: Box<PackError>,
+        /// The cleanup failure.
+        cleanup: std::io::Error,
+    },
     /// A destination pack already exists.
     #[error("template pack already exists at {}", .destination.display())]
     AlreadyExists {
@@ -68,6 +87,8 @@ impl PackError {
             Self::Message(_) => PackErrorKind::InvalidName,
             Self::Classified { kind, .. } => *kind,
             Self::AlreadyExists { .. } => PackErrorKind::AlreadyExists,
+            Self::TemplateCount { .. } => PackErrorKind::NotRenderable,
+            Self::Rollback { source, .. } => source.kind(),
             Self::Context { source, .. } if source.is::<std::io::Error>() => PackErrorKind::Io,
             Self::Context { .. } => PackErrorKind::Manifest,
         }
@@ -90,9 +111,19 @@ impl PackError {
     #[must_use]
     pub fn recovery_hints(&self) -> Vec<RecoveryHint> {
         match self.kind() {
-            PackErrorKind::Collision | PackErrorKind::NotRenderable => {
+            PackErrorKind::Collision => {
                 vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                    key: "add a .j2 file to the template pack directory".to_owned(),
+                    key: "rename one colliding example".to_owned(),
+                })]
+            }
+            PackErrorKind::NotRenderable => {
+                let key = match self {
+                    Self::TemplateCount { count: 0, .. } => "add a root .j2 file",
+                    Self::TemplateCount { .. } => "keep exactly one root .j2 file",
+                    _ => "ensure exactly one root .j2 file",
+                };
+                vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+                    key: key.to_owned(),
                 })]
             }
             PackErrorKind::AlreadyExists => match self {

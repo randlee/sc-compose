@@ -129,7 +129,7 @@ impl TemplateStore {
     /// # Errors
     /// Returns an error if discovery or metadata parsing fails.
     pub fn list(&self) -> Result<Vec<TemplateMeta>> {
-        if !self.source_dir.exists() {
+        if optional_metadata(&self.source_dir)?.is_none() {
             return Ok(Vec::new());
         }
 
@@ -151,7 +151,7 @@ impl TemplateStore {
                 "TemplateStore::get_example requires an examples store"
             ));
         }
-        if !self.source_dir.exists() {
+        if optional_metadata(&self.source_dir)?.is_none() {
             return Ok(None);
         }
 
@@ -187,6 +187,7 @@ impl TemplateStore {
         }
         validate_pack_name(name).map_err(GetTemplateError::Parse)?;
         self.find_template_dir(name)
+            .map_err(GetTemplateError::Parse)?
             .map(|path| load_template_pack(&path))
             .transpose()
     }
@@ -245,10 +246,6 @@ impl TemplateStore {
         };
         validate_pack_name(&pack_name).map_err(AddError::Other)?;
         let destination = self.source_dir.join(&pack_name);
-        if destination.exists() {
-            return Err(AddError::AlreadyExists { destination });
-        }
-
         let root = fs::canonicalize(&self.source_dir)
             .map_err(|error| {
                 PackError::context(
@@ -263,7 +260,10 @@ impl TemplateStore {
             )));
         }
 
-        copy_import(&source, &destination).map_err(AddError::Other)?;
+        copy_import(&source, &destination).map_err(|error| match error {
+            PackError::AlreadyExists { destination } => AddError::AlreadyExists { destination },
+            other => AddError::Other(other),
+        })?;
 
         Ok(TemplateAddResult {
             name: pack_name,
@@ -295,11 +295,18 @@ impl TemplateStore {
         for entry in read_directory(&self.source_dir)? {
             let entry = entry?;
             let path = entry.path();
-            if !path.is_file() || !is_j2_template(&path) {
+            if !optional_metadata(&path)?.is_some_and(|metadata| metadata.is_file())
+                || !is_j2_template(&path)
+            {
                 continue;
             }
             if let Some(name) = example_name_for_path(&path) {
                 entries.entry(name).or_default().push(path);
+            }
+        }
+        for (name, paths) in &entries {
+            if paths.len() > 1 {
+                return Err(example_name_collision_error(name, paths));
             }
         }
         Ok(entries)
@@ -310,7 +317,7 @@ impl TemplateStore {
         for entry in read_directory(&self.source_dir)? {
             let entry = entry?;
             let path = entry.path();
-            if !path.is_dir() {
+            if !optional_metadata(&path)?.is_some_and(|metadata| metadata.is_dir()) {
                 continue;
             }
             let name = path
@@ -329,12 +336,22 @@ impl TemplateStore {
         Ok(packs)
     }
 
-    fn find_template_dir(&self, name: &str) -> Option<PathBuf> {
-        if !self.source_dir.exists() {
-            return None;
-        }
+    fn find_template_dir(&self, name: &str) -> Result<Option<PathBuf>> {
         let candidate = self.source_dir.join(name);
-        candidate.is_dir().then_some(candidate)
+        Ok(optional_metadata(&candidate)?
+            .is_some_and(|metadata| metadata.is_dir())
+            .then_some(candidate))
+    }
+}
+
+fn optional_metadata(path: &Path) -> Result<Option<fs::Metadata>> {
+    match fs::metadata(path) {
+        Ok(metadata) => Ok(Some(metadata)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(PackError::context(
+            error,
+            format!("failed to inspect {}", path.display()),
+        )),
     }
 }
 
@@ -463,7 +480,11 @@ fn resolve_template_entrypoint(path: &Path) -> std::result::Result<PathBuf, GetT
     for entry in read_directory(path).map_err(GetTemplateError::Parse)? {
         let entry = entry.map_err(GetTemplateError::Parse)?;
         let entry_path = entry.path();
-        if entry_path.is_file() && is_j2_template(&entry_path) {
+        if optional_metadata(&entry_path)
+            .map_err(GetTemplateError::Parse)?
+            .is_some_and(|metadata| metadata.is_file())
+            && is_j2_template(&entry_path)
+        {
             templates.push(
                 entry_path
                     .file_name()
@@ -476,26 +497,22 @@ fn resolve_template_entrypoint(path: &Path) -> std::result::Result<PathBuf, GetT
 
     match templates.len() {
         1 => Ok(templates.remove(0)),
-        0 => Err(GetTemplateError::NotRenderable(PackError::Classified {
-            kind: PackErrorKind::NotRenderable,
-            message: format!(
-                "template pack {} is not renderable because it has no root-level `*.j2` file",
-                path.display()
-            ),
-        })),
-        _ => Err(GetTemplateError::NotRenderable(PackError::Classified {
-            kind: PackErrorKind::NotRenderable,
-            message: format!(
-                "template pack {} is not renderable because it has multiple root-level `*.j2` files",
-                path.display()
-            ),
+        count => Err(GetTemplateError::NotRenderable(PackError::TemplateCount {
+            path: path.to_path_buf(),
+            count,
         })),
     }
 }
 
 fn copy_import(source: &Path, destination: &Path) -> Result<()> {
     fs::create_dir(destination).map_err(|error| {
-        PackError::context(error, format!("failed to create {}", destination.display()))
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
+            PackError::AlreadyExists {
+                destination: destination.to_path_buf(),
+            }
+        } else {
+            PackError::context(error, format!("failed to create {}", destination.display()))
+        }
     })?;
     let result = if source.is_dir() {
         copy_directory_recursive(source, destination)
@@ -518,16 +535,22 @@ fn copy_import(source: &Path, destination: &Path) -> Result<()> {
                     })
             })
     };
+    finish_import(result, destination, || fs::remove_dir_all(destination))
+}
+
+fn finish_import(
+    result: Result<()>,
+    destination: &Path,
+    cleanup: impl FnOnce() -> std::io::Result<()>,
+) -> Result<()> {
     if let Err(error) = result {
-        fs::remove_dir_all(destination).map_err(|cleanup| {
-            PackError::context(
+        if let Err(cleanup) = cleanup() {
+            return Err(PackError::Rollback {
+                path: destination.to_path_buf(),
+                source: Box::new(error),
                 cleanup,
-                format!(
-                    "failed to remove partial import {} after {error}",
-                    destination.display()
-                ),
-            )
-        })?;
+            });
+        }
         return Err(error);
     }
     Ok(())
@@ -585,6 +608,44 @@ mod import_name_tests {
         assert!(
             super::default_pack_name(std::path::Path::new(std::path::MAIN_SEPARATOR_STR))
                 .is_empty()
+        );
+    }
+}
+
+#[cfg(test)]
+mod failure_regressions {
+    use super::{PackError, copy_import, finish_import};
+    use std::{error::Error, io};
+
+    #[test]
+    fn rollback_failure_retains_original_copy_cause() {
+        let original = PackError::context(
+            io::Error::new(io::ErrorKind::PermissionDenied, "copy denied"),
+            "copy operation".into(),
+        );
+        let destination = std::path::Path::new("controlled-destination");
+        let error = finish_import(Err(original), destination, || {
+            Err(io::Error::other("cleanup denied"))
+        })
+        .unwrap_err();
+        let cause = error.source().expect("original import failure");
+        assert!(cause.to_string().contains("copy operation"), "{cause}");
+        assert!(cause.source().unwrap().to_string().contains("copy denied"));
+        assert!(error.to_string().contains("cleanup denied"));
+    }
+
+    #[test]
+    fn atomic_create_existing_destination_is_already_exists() {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("source.j2");
+        let destination = root.path().join("existing");
+        std::fs::write(&source, "hello").unwrap();
+        std::fs::create_dir(&destination).unwrap();
+        let error = copy_import(&source, &destination).unwrap_err();
+        assert_eq!(error.kind(), crate::PackErrorKind::AlreadyExists);
+        assert_eq!(
+            error.code(),
+            sc_composer::DiagnosticCode::ErrConfigTemplateExists
         );
     }
 }

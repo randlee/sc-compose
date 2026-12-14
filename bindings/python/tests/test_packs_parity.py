@@ -109,3 +109,29 @@ def test_pt020_add_template_and_duplicate_error(
     assert failed.returncode != 0
     assert caught.value.code == json.loads(failed.stdout)["diagnostics"][0]["code"] == "ERR_CONFIG_TEMPLATE_EXISTS"
     assert sc_compose.add_template(source, name="default-root").destination == (templates / "default-root").as_posix()
+
+
+def test_suggest_example_matches_and_reports_listing_failure(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    examples = data / "examples"
+    examples.mkdir(parents=True)
+    (examples / "hello.j2").write_text("hello", encoding="utf-8")
+    assert sc_compose.suggest_example("helo", data_dir=data) == "hello"
+    assert sc_compose.suggest_example("completely-different", data_dir=data) is None
+    (examples / "hello.html.j2").write_text("collision", encoding="utf-8")
+    with pytest.raises(sc_compose.ScConfigError) as listed:
+        sc_compose.list_examples(data_dir=data)
+    with pytest.raises(sc_compose.ScConfigError) as suggested:
+        sc_compose.suggest_example("helo", data_dir=data)
+    assert suggested.value.code == listed.value.code
+
+
+def test_suggest_example_reports_same_read_error_as_listing(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "examples").write_text("not a directory", encoding="utf-8")
+    with pytest.raises(sc_compose.ScConfigError) as listed:
+        sc_compose.list_examples(data_dir=data)
+    with pytest.raises(sc_compose.ScConfigError) as suggested:
+        sc_compose.suggest_example("helo", data_dir=data)
+    assert listed.value.code == suggested.value.code == "ERR_CONFIG_READ"
