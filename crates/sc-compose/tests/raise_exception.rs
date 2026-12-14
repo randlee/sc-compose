@@ -92,7 +92,7 @@ fn strict_raise_exception_call_ignores_identifier_suffix_occurrence() {
     let root = temp_root("raise-call-identifier-suffix");
     write_file(
         &root.join("call.j2"),
-        "---\ndefaults:\n  my_raise_exception: false\n---\n{{ raise_exception('bad') if my_raise_exception else 'ok' }}\n",
+        "---\ndefaults:\n  my_raise_exception: false\n  raise_exception_flag: false\n---\n{{ raise_exception('bad') if my_raise_exception or raise_exception_flag else 'ok' }}\n",
     );
 
     let output = sc_compose()
