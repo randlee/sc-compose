@@ -57,7 +57,14 @@ fn all_single_pass_warning_is_library_policy() {
     assert!(
         sc_composer::compose_multi_pass(
             &request,
-            &sc_composer::MultiPassPolicy::All,
+            &sc_composer::MultiPassPolicy(
+                request
+                    .policy
+                    .passes
+                    .iter()
+                    .map(|pass| (Some(u32::from(pass.pass_number)), pass.clone()))
+                    .collect()
+            ),
             &mut sc_composer::NoopObserver
         )
         .unwrap()
@@ -68,7 +75,14 @@ fn all_single_pass_warning_is_library_policy() {
     assert!(
         sc_composer::validate_multi_pass(
             &request,
-            &sc_composer::MultiPassPolicy::All,
+            &sc_composer::MultiPassPolicy(
+                request
+                    .policy
+                    .passes
+                    .iter()
+                    .map(|pass| (Some(u32::from(pass.pass_number)), pass.clone()))
+                    .collect()
+            ),
             &mut sc_composer::NoopObserver
         )
         .unwrap()
@@ -88,13 +102,27 @@ fn all_render_checks_group_count_but_validation_does_not() {
     compose(&request).expect("without all the existing inferred pass contexts are valid");
     sc_composer::validate_multi_pass(
         &request,
-        &sc_composer::MultiPassPolicy::All,
+        &sc_composer::MultiPassPolicy(
+            request
+                .policy
+                .passes
+                .iter()
+                .map(|pass| (Some(u32::from(pass.pass_number)), pass.clone()))
+                .collect(),
+        ),
         &mut sc_composer::NoopObserver,
     )
     .unwrap();
     let error = sc_composer::compose_multi_pass(
         &request,
-        &sc_composer::MultiPassPolicy::All,
+        &sc_composer::MultiPassPolicy(
+            request
+                .policy
+                .passes
+                .iter()
+                .map(|pass| (Some(u32::from(pass.pass_number)), pass.clone()))
+                .collect(),
+        ),
         &mut sc_composer::NoopObserver,
     )
     .expect_err("two headers require two input groups");
@@ -229,7 +257,14 @@ fn all_with_matching_groups_renders_stacked_headers() {
     ];
     let result = sc_composer::compose_multi_pass(
         &request,
-        &sc_composer::MultiPassPolicy::All,
+        &sc_composer::MultiPassPolicy(
+            request
+                .policy
+                .passes
+                .iter()
+                .map(|pass| (Some(u32::from(pass.pass_number)), pass.clone()))
+                .collect(),
+        ),
         &mut sc_composer::NoopObserver,
     )
     .unwrap();
@@ -251,9 +286,21 @@ fn ordered_policy_inputs_are_bound_by_the_library() {
         "---\npass: 2\n---\n---\npass: 1\n---\n{{{ value }}}/{{ value }}",
     );
     let value = sc_composer::VariableName::new("value").unwrap();
-    let policy = sc_composer::MultiPassPolicy::Inputs(vec![
-        BTreeMap::from([(value.clone(), serde_json::json!("first"))]),
-        BTreeMap::from([(value, serde_json::json!("second"))]),
+    let policy = sc_composer::MultiPassPolicy(vec![
+        (
+            None,
+            sc_composer::PassConfig {
+                defaults: BTreeMap::from([(value.clone(), serde_json::json!("first"))]),
+                ..Default::default()
+            },
+        ),
+        (
+            None,
+            sc_composer::PassConfig {
+                defaults: BTreeMap::from([(value, serde_json::json!("second"))]),
+                ..Default::default()
+            },
+        ),
     ]);
     let result =
         sc_composer::compose_multi_pass(&request, &policy, &mut sc_composer::NoopObserver).unwrap();

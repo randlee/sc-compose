@@ -1,13 +1,10 @@
 use super::blocks::{StdinSource, read_block_pair, read_optional_block_with};
 use super::mode::{build_mode, build_root};
 use super::request::{build_named_request, build_request};
-use super::vars::{
-    build_pass_configs, collect_pass_union, load_cli_and_file_vars, load_prefixed_env_vars_from,
-};
+use super::vars::{load_cli_and_file_vars, load_pass_inputs, load_prefixed_env_vars_from};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use sc_composer::{
     ComposeMode, InputValue, PassConfig, ProfileKind, RuntimeKind, UnknownVariablePolicy,
@@ -20,16 +17,11 @@ use crate::cli::{
 use sc_compose_packs::TemplatePack;
 
 fn temp_root(label: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
+    tempfile::Builder::new()
+        .prefix(&format!("sc-compose-render-request-{label}-"))
+        .tempdir()
         .unwrap()
-        .as_nanos();
-    let root = std::env::temp_dir().join(format!(
-        "sc-compose-render-request-{label}-{}-{nanos}",
-        std::process::id()
-    ));
-    fs::create_dir_all(&root).unwrap();
-    root
+        .keep()
 }
 
 fn write_file(path: &Path, contents: &str) {
@@ -266,9 +258,18 @@ fn collect_pass_union_reads_inline_and_var_file_values() {
         },
     ];
 
-    let vars =
-        collect_pass_union(&build_pass_configs(&pass_inputs, &mut StdinSource::default()).unwrap())
-            .unwrap();
+    let vars = load_pass_inputs(&pass_inputs, &mut StdinSource::default())
+        .unwrap()
+        .bind(
+            &sc_composer::ComposeRequest::file(
+                PathBuf::from("template.j2"),
+                build_root(&root).unwrap(),
+                sc_composer::ComposePolicy::default(),
+            ),
+            &[],
+        )
+        .unwrap()
+        .vars_input;
 
     assert_eq!(
         vars.get(&VariableName::new("name".to_owned()).unwrap()),
@@ -303,9 +304,18 @@ fn collect_pass_union_keeps_inline_values_ahead_of_var_files() {
         ],
     }];
 
-    let vars =
-        collect_pass_union(&build_pass_configs(&pass_inputs, &mut StdinSource::default()).unwrap())
-            .unwrap();
+    let vars = load_pass_inputs(&pass_inputs, &mut StdinSource::default())
+        .unwrap()
+        .bind(
+            &sc_composer::ComposeRequest::file(
+                PathBuf::from("template.j2"),
+                build_root(&root).unwrap(),
+                sc_composer::ComposePolicy::default(),
+            ),
+            &[],
+        )
+        .unwrap()
+        .vars_input;
 
     assert_eq!(
         vars.get(&VariableName::new("x".to_owned()).unwrap()),
@@ -329,7 +339,7 @@ fn build_request_maps_runtime_mode_and_policy() {
     args.input.unknown_var_mode = UnknownVarMode::Warn;
     args.input.var_file = vec![vars_path.display().to_string()];
 
-    let request = build_request(
+    let (request, passes) = build_request(
         &args,
         (Some("guidance".to_owned()), Some("prompt".to_owned())),
         BTreeMap::new(),
@@ -337,6 +347,7 @@ fn build_request_maps_runtime_mode_and_policy() {
     )
     .unwrap();
 
+    assert!(passes.0.is_empty());
     assert_eq!(request.runtime, Some(RuntimeKind::Gemini));
     assert_eq!(
         request.mode,
@@ -365,8 +376,9 @@ fn build_request_maps_hermes_runtime() {
     let mut args = common_args(&root);
     args.runtime = Some(Ai::Hermes);
 
-    let request = build_request(&args, (None, None), BTreeMap::new(), None).unwrap();
+    let (request, passes) = build_request(&args, (None, None), BTreeMap::new(), None).unwrap();
 
+    assert!(passes.0.is_empty());
     assert_eq!(request.runtime, Some(RuntimeKind::Hermes));
 }
 
@@ -389,7 +401,7 @@ fn build_multi_pass_request_normalizes_pass_zero_and_builds_union() {
         },
     ];
 
-    let request = build_request(
+    let (request, passes) = build_request(
         &common_args(&root),
         (None, None),
         BTreeMap::new(),
@@ -397,6 +409,7 @@ fn build_multi_pass_request_normalizes_pass_zero_and_builds_union() {
     )
     .unwrap();
 
+    let request = passes.bind(&request, &[]).unwrap();
     assert_eq!(
         request
             .vars_input

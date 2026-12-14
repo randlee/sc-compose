@@ -54,43 +54,27 @@ pub(super) fn load_prefixed_env_vars_from(
     .map_err(|error| CommandError::compose(error.into()))
 }
 
-fn load_pass_input_vars(
-    pass: &PassInputArgs,
-    stdin: &mut StdinSource,
-) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    load_input_vars(&pass.var_files, &pass.vars, stdin)
-}
-
-pub(super) fn build_pass_configs(
+pub(super) fn load_pass_inputs(
     pass_inputs: &[PassInputArgs],
     stdin: &mut StdinSource,
-) -> Result<Vec<PassConfig>, CommandError> {
+) -> Result<sc_composer::MultiPassPolicy, CommandError> {
     pass_inputs
         .iter()
         .map(|pass| {
-            Ok(PassConfig {
-                pass_number: if pass.pass_number == 0 {
-                    sc_composer::types::default_pass_number()
-                } else {
-                    pass.pass_number
+            let defaults = load_input_vars(&pass.var_files, &pass.vars, stdin)?;
+            let number = pass
+                .pass_number
+                .max(sc_composer::types::default_pass_number());
+            Ok((
+                Some(u32::from(number)),
+                PassConfig {
+                    defaults,
+                    ..PassConfig::default()
                 },
-                defaults: load_pass_input_vars(pass, stdin)?,
-                ..PassConfig::default()
-            })
+            ))
         })
-        .collect()
-}
-
-pub(super) fn collect_pass_union(
-    passes: &[PassConfig],
-) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    sc_composer::collect_variables(
-        passes.iter().map(|pass| pass.defaults.clone()),
-        &[],
-        None,
-        std::iter::empty(),
-    )
-    .map_err(|error| CommandError::compose(error.into()))
+        .collect::<Result<_, CommandError>>()
+        .map(sc_composer::MultiPassPolicy)
 }
 
 fn load_var_source(

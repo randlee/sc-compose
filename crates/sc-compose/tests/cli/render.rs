@@ -3635,3 +3635,65 @@ fn json_escape_diagnostic_preserves_configured_root_paths() {
         "{message}"
     );
 }
+
+#[test]
+fn verify_all_binds_every_group_without_an_all_warning() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    // Stacked and fallback modes both retain the existing verify warning policy.
+    for header in ["---\npass: 2\n---\n---\npass: 1\n---\n", ""] {
+        write_file(
+            &root.join("template.j2"),
+            &format!("{header}{{{{ left }}}}/{{{{ right }}}}"),
+        );
+        write_file(&root.join("deployed.md"), "first/second");
+        let mut invocation = sc_compose();
+        invocation.args([
+            "verify",
+            "--root",
+            root.to_str().unwrap(),
+            "--against",
+            "template.j2",
+            root.join("deployed.md").to_str().unwrap(),
+            "--all",
+            "--json",
+        ]);
+        if header.is_empty() {
+            invocation.args([
+                "--pass",
+                "1",
+                "--var",
+                "left=first",
+                "--var",
+                "right=second",
+            ]);
+        } else {
+            invocation.args([
+                "--pass",
+                "2",
+                "--var",
+                "left=first",
+                "--pass",
+                "1",
+                "--var",
+                "right=second",
+            ]);
+        }
+        let output = invocation.bounded_output().unwrap();
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(json["payload"]["clean"], true);
+        assert!(
+            !json["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|d| d["code"] == "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK")
+        );
+    }
+}

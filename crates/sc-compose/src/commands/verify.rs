@@ -13,22 +13,16 @@ pub(crate) fn run_verify(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let common = effective_common_args(args)?;
-    let mut request = if args.all {
-        let pass_inputs = context.pass_inputs()?;
-        build_request(
-            &common,
-            (None, None),
-            std::collections::BTreeMap::default(),
-            Some(pass_inputs),
-        )?
-    } else {
-        build_request(
-            &common,
-            (None, None),
-            std::collections::BTreeMap::default(),
-            None,
-        )?
-    };
+    let passes = args.all.then(|| context.pass_inputs()).transpose()?;
+    let (mut request, policy) = build_request(
+        &common,
+        (None, None),
+        std::collections::BTreeMap::default(),
+        passes,
+    )?;
+    if args.all {
+        request = policy.bind(&request, &[]).map_err(CommandError::compose)?;
+    }
     context.apply_roots(&mut request);
     sc_composer::apply_builtin_overrides(&mut request, &args.builtin_vars)
         .map_err(|error| CommandError::compose(error.into()))?;

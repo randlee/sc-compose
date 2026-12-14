@@ -18,7 +18,7 @@ pub fn frontmatter_init(
     let edit = crate::template_edit::TemplateEdit::load(
         path.as_ref(),
         force,
-        crate::template_edit::EditKind::Frontmatter,
+        crate::DiagnosticCode::ErrResolveNotFound,
     )?;
     let parsed = &edit.parsed;
     let discovered = discover_tokens(parsed.body())

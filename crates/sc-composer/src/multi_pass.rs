@@ -35,32 +35,33 @@ pub(crate) fn check(
     Ok(None)
 }
 
-/// Bind ordered input groups after expansion, preserving all request defaults.
-pub(crate) fn prepare<'a>(
-    request: &'a ComposeRequest,
-    policy: Option<&crate::MultiPassPolicy>,
-    expanded: &ExpandedTemplate,
-    path: &std::path::Path,
-) -> std::borrow::Cow<'a, ComposeRequest> {
-    let Some(crate::MultiPassPolicy::Inputs(groups)) = policy else {
-        return std::borrow::Cow::Borrowed(request);
-    };
-    let mut prepared = request.clone();
-    let headers = expanded.root_passes(&[path]);
-    prepared.policy.passes = groups
-        .iter()
-        .enumerate()
-        .map(|(index, defaults)| crate::PassConfig {
-            pass_number: headers.get(index).map_or_else(
-                crate::types::default_pass_number,
-                crate::Frontmatter::pass_number,
-            ),
-            defaults: defaults.clone(),
-            ..crate::PassConfig::default()
-        })
-        .collect();
-    for group in groups {
-        prepared.vars_input.extend(group.clone());
+impl crate::MultiPassPolicy {
+    /// Bind ordered rows without emitting all-pass warnings.
+    /// Rows without an explicit number use the matching expanded header.
+    /// # Errors
+    /// Returns `ERR_CONFIG_PARSE` if an explicit number exceeds the supported range.
+    pub fn bind(
+        &self,
+        request: &ComposeRequest,
+        headers: &[crate::Frontmatter],
+    ) -> Result<ComposeRequest, ComposeError> {
+        let mut prepared = request.clone();
+        prepared.policy.passes.clear();
+        for (index, (number, row)) in self.0.iter().enumerate() {
+            let mut pass = row.clone();
+            pass.pass_number = match number {
+                Some(number) => u8::try_from(*number).map_err(|error| {
+                    ConfigError::new(DiagnosticCode::ErrConfigParse, error.to_string())
+                        .with_source(error)
+                })?,
+                None => headers.get(index).map_or_else(
+                    crate::types::default_pass_number,
+                    crate::Frontmatter::pass_number,
+                ),
+            };
+            prepared.vars_input.extend(pass.defaults.clone());
+            prepared.policy.passes.push(pass);
+        }
+        Ok(prepared)
     }
-    std::borrow::Cow::Owned(prepared)
 }

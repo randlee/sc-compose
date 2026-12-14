@@ -371,14 +371,8 @@ impl Default for PassConfig {
 }
 
 /// Opt-in contract for rendering every root frontmatter pass.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MultiPassPolicy {
-    /// Require one caller input group per stacked root header; warn on single-pass fallback.
-    All,
-    /// Ordered caller inputs, bound to the expanded root headers by the library.
-    Inputs(Vec<BTreeMap<VariableName, InputValue>>),
-}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct MultiPassPolicy(pub Vec<(Option<u32>, PassConfig)>);
 
 /// Policy bundle for the composition pipeline.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

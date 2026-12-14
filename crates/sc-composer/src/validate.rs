@@ -82,9 +82,11 @@ pub(crate) fn validate_with_source(
     let (resolve_result, source) = crate::preflight::resolve_and_expand(request, observer, None)?;
 
     let expanded = &source.template;
-    let prepared =
-        crate::multi_pass::prepare(request, policy, expanded, &resolve_result.resolved_path);
-    let request = prepared.as_ref();
+    let headers = expanded.root_passes(&[&resolve_result.resolved_path]);
+    let prepared = policy
+        .map(|policy| policy.bind(request, headers))
+        .transpose()?;
+    let request = prepared.as_ref().unwrap_or(request);
     let (mut report, _) = crate::validation::validate_expanded_with_delimiters(
         request,
         expanded,

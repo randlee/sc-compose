@@ -529,7 +529,7 @@ def compose(request: ComposeRequest) -> ComposeResult: ...
 def compose_multi_pass(
     request: ComposeRequest,
     *,
-    passes: Sequence[Mapping[str, Any]] = (),
+    passes: Sequence[dict[str, Any]] = (),
 ) -> ComposeResult: ...
 
 

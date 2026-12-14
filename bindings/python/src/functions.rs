@@ -151,34 +151,24 @@ fn compose_multi_pass(
     let request = request.borrow();
     let groups = passes
         .into_iter()
-        .map(|pass| multi_pass_input(&pass))
+        .map(|pass| {
+            let defaults = crate::convert::extract_var_map(Some(&pass))?;
+            Ok((
+                None,
+                sc_composer::PassConfig {
+                    defaults,
+                    ..sc_composer::PassConfig::default()
+                },
+            ))
+        })
         .collect::<PyResult<Vec<_>>>()?;
-    let policy = sc_composer::MultiPassPolicy::Inputs(groups);
+    let policy = sc_composer::MultiPassPolicy(groups);
     let inner =
         sc_composer::compose_multi_pass(&request.inner, &policy, &mut sc_composer::NoopObserver)
             .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
     sc_composer::check_composed_output(&request.inner, &inner, true)
         .map_err(checked_compose_error_to_pyerr)?;
     Ok(PyComposeResult { inner })
-}
-
-fn multi_pass_input(
-    value: &Bound<'_, PyAny>,
-) -> PyResult<BTreeMap<sc_composer::VariableName, Value>> {
-    let Value::Object(values) = py_to_json_value(value)? else {
-        return Err(validation_error(
-            "passes entries must be mappings".to_owned(),
-            None,
-        ));
-    };
-    values
-        .into_iter()
-        .map(|(name, value)| {
-            sc_composer::VariableName::new(name)
-                .map(|name| (name, value))
-                .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))
-        })
-        .collect()
 }
 
 #[pyfunction]

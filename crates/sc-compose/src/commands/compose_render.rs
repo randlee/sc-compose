@@ -29,13 +29,13 @@ pub(super) fn execute_render_with_extra_warnings(
 
 pub(super) fn execute_multi_pass_render(
     request: &ComposeRequest,
+    policy: &sc_composer::MultiPassPolicy,
     args: &RenderBehaviorArgs,
     observer: &mut dyn CompositionObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let result =
-        sc_composer::compose_multi_pass(request, &sc_composer::MultiPassPolicy::All, observer)
-            .map_err(CommandError::compose)?;
+    let result = sc_composer::compose_multi_pass(request, policy, observer)
+        .map_err(CommandError::compose)?;
     finish_render(request, args, &result, Vec::new(), context)
 }
 

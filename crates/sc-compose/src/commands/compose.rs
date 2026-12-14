@@ -58,7 +58,7 @@ pub(crate) fn run_render(
 ) -> Result<i32, CommandError> {
     if args.all {
         let pass_inputs = context.pass_inputs()?;
-        let mut request = build_request(
+        let (mut request, policy) = build_request(
             &args.common,
             read_block_pair(&args.render)?,
             BTreeMap::new(),
@@ -67,13 +67,14 @@ pub(crate) fn run_render(
         context.apply_roots(&mut request);
         return compose_render::execute_multi_pass_render(
             &request,
+            &policy,
             &args.render,
             observer,
             context,
         );
     }
 
-    let mut request = build_request(
+    let (mut request, _) = build_request(
         &args.common,
         read_block_pair(&args.render)?,
         BTreeMap::new(),
@@ -97,7 +98,7 @@ pub(crate) fn run_resolve(
             DiagnosticCode::ErrConfigMode,
         ));
     }
-    let mut request = build_request(
+    let (mut request, _) = build_request(
         &args.common,
         (None, None),
         std::collections::BTreeMap::default(),
@@ -131,15 +132,12 @@ pub(crate) fn run_validate(
     observer: &mut dyn CompositionObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let pass_inputs = if args.all {
-        Some(context.pass_inputs()?)
-    } else {
-        None
-    };
-    let mut request = build_request(&args.common, (None, None), BTreeMap::new(), pass_inputs)?;
+    let pass_inputs = args.all.then(|| context.pass_inputs()).transpose()?;
+    let (mut request, policy) =
+        build_request(&args.common, (None, None), BTreeMap::new(), pass_inputs)?;
     context.apply_roots(&mut request);
     let report = if args.all {
-        sc_composer::validate_multi_pass(&request, &sc_composer::MultiPassPolicy::All, observer)
+        sc_composer::validate_multi_pass(&request, &policy, observer)
     } else {
         sc_composer::validate_with_observer(&request, observer)
     }
@@ -160,6 +158,9 @@ pub(crate) fn run_validate(
         .collect::<Vec<_>>();
     diagnostics.extend(lint_diagnostics);
     if args.check_render {
+        if args.all {
+            request = policy.bind(&request, &[]).map_err(CommandError::compose)?;
+        }
         return run_checked_validate(
             &request,
             &report.resolve_result.resolved_path,

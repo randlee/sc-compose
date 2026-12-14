@@ -103,7 +103,7 @@ pub fn template_init(
     let edit = crate::template_edit::TemplateEdit::load(
         path.as_ref(),
         force,
-        crate::template_edit::EditKind::Literal,
+        DiagnosticCode::ErrConfigParse,
     )?;
     let canonical = &edit.path;
     let contents = &edit.contents;

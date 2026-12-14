@@ -61,14 +61,14 @@ pub(crate) fn compose_request(
     variable_delimiters: Option<(&str, &str)>,
 ) -> Result<ComposeResult, ComposeError> {
     let (resolve_result, expanded) = crate::preflight::resolve_and_expand(request, observer, None)?;
-    let prepared = crate::multi_pass::prepare(
-        request,
-        policy,
-        &expanded.template,
-        &resolve_result.resolved_path,
-    );
+    let headers = expanded
+        .template
+        .root_passes(&[&resolve_result.resolved_path]);
+    let prepared = policy
+        .map(|policy| policy.bind(request, headers))
+        .transpose()?;
     compose_expanded(
-        &prepared,
+        prepared.as_ref().unwrap_or(request),
         observer,
         resolve_result,
         expanded,
