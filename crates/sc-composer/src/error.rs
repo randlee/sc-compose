@@ -1,6 +1,6 @@
 //! Canonical crate-owned error families.
 
-use crate::diagnostics::DiagnosticCode;
+use crate::diagnostics::{DiagnosticCode, ErrorClass};
 
 mod config;
 mod core;
@@ -50,6 +50,20 @@ impl ComposeError {
             Self::Validation(error) => Some(error.code()),
             Self::Render(error) => error.code(),
             Self::Config(error) => Some(error.code()),
+        }
+    }
+
+    /// Return the class of the failing family. It equals `code().class()`
+    /// except for codes some families reuse (for example `ERR_CONFIG_READ`
+    /// raised by include expansion keeps the include class).
+    #[must_use]
+    pub const fn class(&self) -> ErrorClass {
+        match self {
+            Self::Resolve(_) => ErrorClass::Resolve,
+            Self::Include(_) => ErrorClass::Include,
+            Self::Validation(_) => ErrorClass::Validation,
+            Self::Render(_) => ErrorClass::Render,
+            Self::Config(_) => ErrorClass::Config,
         }
     }
 }
