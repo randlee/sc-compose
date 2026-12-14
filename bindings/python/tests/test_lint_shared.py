@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import sc_compose
 
-from test_library_parity import _cli_run
+from _cli import cli_run
 
 
 def _report(report: sc_compose.LintReport) -> dict:
@@ -15,7 +15,7 @@ def _report(report: sc_compose.LintReport) -> dict:
             "diagnostics": report.diagnostics}
 
 
-def test_wheel_sweep_writes_both_reported_artifacts(tmp_path: Path) -> None:
+def test_wheel_sweep_writes_both_reported_artifacts(tmp_path: Path, sc_compose_cli: Path) -> None:
     root = tmp_path.resolve()
     (root / "clean.json.j2").write_text('{"value": {{ value | tojson }}}\n', encoding="utf-8")
     wheel = sc_compose.lint_templates(root=root)
@@ -26,16 +26,16 @@ def test_wheel_sweep_writes_both_reported_artifacts(tmp_path: Path) -> None:
     assert html.is_file()
     assert raw.read_text(encoding="utf-8") == payload["stdout"]
     assert json.loads(raw.read_text(encoding="utf-8")) == payload["raw_payload"]
-    cli = _cli_run("lint", "--root", str(root), "--json")
+    cli = cli_run(sc_compose_cli, "lint", "--root", str(root), "--json")
     assert cli.returncode == payload["exit_status"] == 0, cli.stderr
     assert _report(wheel) == json.loads(cli.stdout)
 
 
-def test_sweep_configuration_error_returns_the_cli_report(tmp_path: Path) -> None:
+def test_sweep_configuration_error_returns_the_cli_report(tmp_path: Path, sc_compose_cli: Path) -> None:
     root = tmp_path.resolve()
     (root / "broken.json.j2").write_text('@<absent.json.j2>\n', encoding="utf-8")
     wheel = sc_compose.lint_templates(root=root)
-    cli = _cli_run("lint", "--root", str(root), "--json")
+    cli = cli_run(sc_compose_cli, "lint", "--root", str(root), "--json")
     assert cli.returncode == 3, cli.stderr
     assert _report(wheel) == json.loads(cli.stdout)
     assert wheel.payload["outcome"] == "config_error"
@@ -44,11 +44,11 @@ def test_sweep_configuration_error_returns_the_cli_report(tmp_path: Path) -> Non
     assert (root / wheel.payload["report"]).is_file()
 
 
-def test_artifact_write_failure_keeps_the_cli_error_code(tmp_path: Path) -> None:
+def test_artifact_write_failure_keeps_the_cli_error_code(tmp_path: Path, sc_compose_cli: Path) -> None:
     root = tmp_path.resolve()
     (root / "clean.json.j2").write_text('{"value": {{ value | tojson }}}\n', encoding="utf-8")
     (root / "reports").write_text("a file blocks the artifact directory", encoding="utf-8")
-    cli = _cli_run("lint", "--root", str(root), "--json")
+    cli = cli_run(sc_compose_cli, "lint", "--root", str(root), "--json")
     assert cli.returncode == 3, cli.stderr
     assert json.loads(cli.stdout)["diagnostics"][0]["code"] == "ERR_RENDER_WRITE"
     with pytest.raises(sc_compose.ScConfigError) as caught:
