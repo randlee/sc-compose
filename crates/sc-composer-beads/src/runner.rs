@@ -1,7 +1,7 @@
 //! Direct executable invocation without a shell.
 
 use std::io::{self, Read};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{ChildStderr, ChildStdout, Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -454,6 +454,40 @@ pub(crate) fn output_limit_bytes(error: &io::Error) -> Option<usize> {
             (error.kind() == io::ErrorKind::Other && error.to_string() == OUTPUT_LIMIT_ERROR_MARKER)
                 .then_some(PROCESS_OUTPUT_LIMIT_BYTES)
         })
+}
+
+pub(crate) fn classify_process_error(
+    error: io::Error,
+    stage: crate::BeadStage,
+    executable: &Path,
+    presented_message: Option<String>,
+    legacy_limit: bool,
+) -> crate::BeadComposeError {
+    use crate::BeadComposeError as Error;
+    if let Some(limit_bytes) = output_limit_bytes(&error) {
+        Error::ProcessOutputLimitExceeded {
+            stage,
+            limit_bytes: if legacy_limit {
+                PROCESS_OUTPUT_LIMIT_BYTES
+            } else {
+                limit_bytes
+            },
+        }
+    } else if is_post_spawn_error(&error) {
+        Error::ProcessCaptureFailed {
+            executable: executable.to_path_buf(),
+            source: Box::new(error),
+        }
+    } else if error.kind() == io::ErrorKind::InvalidInput {
+        Error::ProcessArgumentInvalid {
+            executable: executable.to_path_buf(),
+            message: presented_message.unwrap_or_else(|| error.to_string()),
+        }
+    } else {
+        Error::BdUnavailable {
+            executable: executable.to_path_buf(),
+        }
+    }
 }
 
 pub(crate) fn is_process_output_limit_error(error: &io::Error) -> bool {

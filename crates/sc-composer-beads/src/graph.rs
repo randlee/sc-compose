@@ -398,7 +398,7 @@ fn partial_error(
     error: BeadComposeError,
     applied: &[crate::GraphChange],
     pending: &[crate::GraphChange],
-    command: &[String],
+    prior_stages: Option<usize>,
     count: usize,
     total: usize,
     runtime: &Runtime<'_>,
@@ -421,8 +421,10 @@ fn partial_error(
         details: Box::new(crate::GraphApplyPartial {
             applied: applied.to_vec(),
             pending: pending.to_vec(),
-            failed_operation: command
-                .iter()
+            failed_operation: prior_stages
+                .map_or_else(|| runtime.stages.last(), |index| runtime.stages.get(index))
+                .into_iter()
+                .flat_map(|stage| &stage.argv)
                 .map(|arg| crate::error::shell_quote(arg))
                 .collect::<Vec<_>>()
                 .join(" "),
@@ -550,26 +552,13 @@ impl Runtime<'_> {
         }
         let output = attempted.map_err(|error| {
             let stderr = present(&error.to_string());
-            let failure = if let Some(limit_bytes) = crate::runner::output_limit_bytes(&error) {
-                BeadComposeError::ProcessOutputLimitExceeded {
-                    stage: self.stage,
-                    limit_bytes,
-                }
-            } else if crate::runner::is_post_spawn_error(&error) {
-                BeadComposeError::ProcessCaptureFailed {
-                    executable: self.bd.clone(),
-                    source: Box::new(error),
-                }
-            } else if error.kind() == std::io::ErrorKind::InvalidInput {
-                BeadComposeError::ProcessArgumentInvalid {
-                    executable: self.bd.clone(),
-                    message: stderr.clone(),
-                }
-            } else {
-                BeadComposeError::BdUnavailable {
-                    executable: self.bd.clone(),
-                }
-            };
+            let failure = crate::runner::classify_process_error(
+                error,
+                self.stage,
+                &self.bd,
+                Some(stderr.clone()),
+                false,
+            );
             self.stages.push(process_receipt(
                 self.stage,
                 &presented_spec,
@@ -886,12 +875,20 @@ mod presentation_tests {
             rendered_formula: "workspace/plan.toml".into(),
             advanced: true,
         };
+        let mut attempted = BeadStageReceipt::no_process(
+            BeadStage::Repour,
+            BeadStageOutcome::Failed {
+                code: "BEADS_BD_CAPTURE_FAILED".into(),
+            },
+            String::new(),
+        );
+        attempted.argv = vec!["bd".into(), "update".into()];
         let runtime = Runtime {
             runner: &NeverRun,
             normalized: &normalized,
             bd: "bd".into(),
             stage: BeadStage::Repour,
-            stages: Vec::new(),
+            stages: vec![attempted],
             policy: None,
             compare_only: false,
             applied_changes: Vec::new(),
@@ -903,15 +900,7 @@ mod presentation_tests {
         let pending = [crate::GraphChange::AddNode {
             step: crate::StepId::new("first").unwrap(),
         }];
-        let error = partial_error(
-            failure,
-            &[],
-            &pending,
-            &["bd".into(), "update".into()],
-            0,
-            1,
-            &runtime,
-        );
+        let error = partial_error(failure, &[], &pending, None, 0, 1, &runtime);
         let BeadComposeError::GraphApplyPartial { details } = error else {
             panic!("expected uncertain partial write")
         };
@@ -920,6 +909,7 @@ mod presentation_tests {
         assert!(details.to_string().contains("0 confirmed changes applied"));
         assert!(details.to_string().contains("write outcome uncertain"));
         assert_eq!(details.cause_code, "BEADS_BD_CAPTURE_FAILED");
+        assert_eq!(details.failed_operation, "'bd' 'update'");
         assert!(details.cause.contains("controlled capture failure"));
     }
 

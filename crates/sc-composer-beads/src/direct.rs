@@ -56,9 +56,10 @@ pub struct DirectPourOutcome {
 /// # Errors
 /// Returns the existing typed preparation, request, or execution error.
 pub fn run_direct_pour(input: DirectPourInput) -> Result<DirectPourOutcome, BeadComposeError> {
-    run_direct_pour_with_runner(input, &StdProcessRunner)
+    run_direct_pour_with_cleanup(input, &StdProcessRunner, remove_staging_dir)
 }
 
+#[cfg(test)]
 fn run_direct_pour_with_runner(
     input: DirectPourInput,
     runner: &dyn ProcessRunner,
@@ -76,7 +77,7 @@ fn run_direct_pour_with_cleanup(
         render_by: input.render_by,
         strict: input.strict,
     };
-    let result = crate::execute(crate::ExecuteInput {
+    let outcome = crate::execute(crate::ExecuteInput {
         request: &request,
         options: &options,
         root: input.parent.take(),
@@ -84,22 +85,13 @@ fn run_direct_pour_with_cleanup(
         host_roots: &input.allowed_roots,
         bd: input.bd_executable.as_deref(),
         runner,
+    })
+    .map(|outcome| DirectPourOutcome {
+        ephemeral_paths: staging.ephemeral_fields(&outcome.receipt),
+        receipt: outcome.receipt,
+        diagnostics: outcome.diagnostics,
+        refusal: outcome.refusal,
     });
-    let outcome = result.map(
-        |crate::ExecuteOutcome {
-             receipt,
-             diagnostics,
-             refusal,
-         }| {
-            let ephemeral_paths = staging.ephemeral_fields(&receipt);
-            DirectPourOutcome {
-                receipt,
-                diagnostics,
-                refusal,
-                ephemeral_paths,
-            }
-        },
-    );
     let path = staging.path.clone();
     finish_direct_cleanup(outcome, &path, || staging.cleanup_with(remove))
 }
@@ -127,18 +119,30 @@ fn finish_direct_cleanup(
     path: &Path,
     cleanup: impl FnOnce() -> std::io::Result<()>,
 ) -> Result<DirectPourOutcome, BeadComposeError> {
-    match (result, cleanup()) {
-        (Ok(mut outcome), Err(error)) => {
-            outcome.ephemeral_paths.clear();
-            outcome.diagnostics.push(cleanup_warning(path, &error));
+    match result {
+        Ok(mut outcome) => {
+            if let Err(error) = cleanup() {
+                outcome.ephemeral_paths.clear();
+                outcome.diagnostics.push(cleanup_warning(path, &error));
+            }
             Ok(outcome)
         }
-        (Err(error), Err(cleanup)) => Err(BeadComposeError::CleanupFailed {
+        Err(error) => Err(with_cleanup_error(error, path, cleanup)),
+    }
+}
+
+fn with_cleanup_error(
+    error: BeadComposeError,
+    path: &Path,
+    cleanup: impl FnOnce() -> std::io::Result<()>,
+) -> BeadComposeError {
+    match cleanup() {
+        Ok(()) => error,
+        Err(cleanup) => BeadComposeError::CleanupFailed {
             error: Box::new(error),
             path: path.to_path_buf(),
             cleanup,
-        }),
-        (result, Ok(())) => result,
+        },
     }
 }
 
@@ -165,24 +169,16 @@ impl DirectStaging {
     /// Takes ownership of an already created staging directory; it is removed
     /// on drop even when resolving its canonical spelling fails.
     fn new(path: PathBuf) -> Result<Self, BeadComposeError> {
-        let canonical = match fs::canonicalize(&path) {
-            Ok(canonical) => canonical,
-            Err(source) => {
-                let error = BeadComposeError::DirectStagingFailed {
-                    path: path.clone(),
-                    source: Box::new(source),
-                };
-                return Err(match fs::remove_dir_all(&path) {
-                    Ok(()) => error,
-                    Err(cleanup) if cleanup.kind() == std::io::ErrorKind::NotFound => error,
-                    Err(cleanup) => BeadComposeError::CleanupFailed {
-                        error: Box::new(error),
-                        path,
-                        cleanup,
-                    },
-                });
-            }
-        };
+        let canonical = fs::canonicalize(&path).map_err(|source| {
+            let error = BeadComposeError::DirectStagingFailed {
+                path: path.clone(),
+                source: Box::new(source),
+            };
+            with_cleanup_error(error, &path, || match remove_staging_dir(&path) {
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                result => result,
+            })
+        })?;
         let mut staging = Self {
             path,
             spellings: Vec::new(),
@@ -329,7 +325,12 @@ fn direct_rendered_formula(
     )
 }
 
-fn direct_workspace(input: &DirectPourInput) -> Result<PathBuf, BeadComposeError> {
+fn direct_pour_request(
+    input: &DirectPourInput,
+    runner: &dyn ProcessRunner,
+) -> Result<(BeadComposeRequest, DirectStaging), BeadComposeError> {
+    let parent = direct_parent(input.operation, input.parent.as_ref())?;
+    let variables = direct_variables(input)?;
     let root = if input.working_directory.is_absolute() {
         input.working_directory.clone()
     } else {
@@ -344,20 +345,10 @@ fn direct_workspace(input: &DirectPourInput) -> Result<PathBuf, BeadComposeError
             cwd.join(&input.working_directory)
         }
     };
-    Ok(root)
-}
-
-fn direct_pour_request(
-    input: &DirectPourInput,
-    runner: &dyn ProcessRunner,
-) -> Result<(BeadComposeRequest, DirectStaging), BeadComposeError> {
-    let parent = direct_parent(input.operation, input.parent.as_ref())?;
-    let variables = direct_variables(input)?;
-    let root = direct_workspace(input)?;
     let executable = input.bd_executable.as_deref().unwrap_or(Path::new("bd"));
     let operand = input.operand.as_str();
     let mut active_cache = None;
-    let (mut source, original_source) =
+    let (source, original_source) =
         resolve_direct_source(&root, operand, executable, runner, &mut active_cache)?;
     let canonical_root =
         fs::canonicalize(&root).map_err(|error| BeadComposeError::DirectStagingFailed {
@@ -368,55 +359,69 @@ fn direct_pour_request(
     let name = direct_formula_name(&source)?;
     let formula_name = FormulaName::new(&name)?;
     let staging = create_direct_staging(&root)?;
-    let result = (|| {
-        let dir = staging.path.clone();
-        if let Some((source_root, files)) = external_snapshot {
-            source = write_source_snapshot(&dir, &source_root, &original_source, files)?;
-        }
-        let suffix = crate::formula::source_suffix(&source, true)
-            .unwrap_or(&crate::formula::FORMULA_SUFFIXES[0]);
-        let registry_file = format!("{name}{}", suffix.output);
-        let rendered_formula = direct_rendered_formula(
-            input,
-            &root,
-            &original_source,
-            &registry_file,
-            dir.join(&registry_file),
-            runner,
-            &mut active_cache,
-        )?;
-        let request = BeadComposeRequest {
-            allowed_roots: Vec::new(),
-            schema: BEADS_SCHEMA_V1.into(),
-            operation: input.operation,
-            working_directory: root,
-            template: source,
-            rendered_formula,
-            compose_variables: serde_json::Map::new(),
-            formula_name: Some(formula_name),
-            bead_variables: variables,
-            bd_executable: None,
-            pour_authorization: Some(PourAuthorization::CreatePersistentBeads),
-            parent,
-            ref_: None,
-            relations: Vec::new(),
-        };
-        Ok(request)
-    })();
-    match result {
-        Ok(request) => Ok((request, staging)),
+    let prepared = prepare_staged_sources(
+        input,
+        runner,
+        &root,
+        &staging.path,
+        (&source, &original_source, external_snapshot),
+        &name,
+        &mut active_cache,
+    );
+    let (source, rendered_formula) = match prepared {
+        Ok(prepared) => prepared,
         Err(error) => {
             let path = staging.path.clone();
-            match staging.cleanup() {
-                Ok(()) => Err(error),
-                Err(cleanup) => Err(BeadComposeError::CleanupFailed {
-                    error: Box::new(error),
-                    path,
-                    cleanup,
-                }),
-            }
+            return Err(with_cleanup_error(error, &path, || staging.cleanup()));
         }
-    }
+    };
+    let request = BeadComposeRequest {
+        allowed_roots: Vec::new(),
+        schema: BEADS_SCHEMA_V1.into(),
+        operation: input.operation,
+        working_directory: root,
+        template: source,
+        rendered_formula,
+        compose_variables: serde_json::Map::new(),
+        formula_name: Some(formula_name),
+        bead_variables: variables,
+        bd_executable: None,
+        pour_authorization: Some(PourAuthorization::CreatePersistentBeads),
+        parent,
+        ref_: None,
+        relations: Vec::new(),
+    };
+    Ok((request, staging))
+}
+
+fn prepare_staged_sources(
+    input: &DirectPourInput,
+    runner: &dyn ProcessRunner,
+    root: &Path,
+    dir: &Path,
+    sources: (&Path, &Path, Option<SourceSnapshot>),
+    name: &str,
+    active_cache: &mut RegistryCache,
+) -> Result<(PathBuf, PathBuf), BeadComposeError> {
+    let (source, original_source, external_snapshot) = sources;
+    let source = if let Some((source_root, files)) = external_snapshot {
+        write_source_snapshot(dir, &source_root, original_source, files)?
+    } else {
+        source.to_path_buf()
+    };
+    let suffix = crate::formula::source_suffix(&source, true)
+        .unwrap_or(&crate::formula::FORMULA_SUFFIXES[0]);
+    let registry_file = format!("{name}{}", suffix.output);
+    let rendered_formula = direct_rendered_formula(
+        input,
+        root,
+        original_source,
+        &registry_file,
+        dir.join(&registry_file),
+        runner,
+        active_cache,
+    )?;
+    Ok((source, rendered_formula))
 }
 
 fn direct_parent(
@@ -561,26 +566,13 @@ fn active_formulas_with_runner(
             working_directory: root.to_path_buf(),
         })
         .map_err(|source| {
-            if let Some(limit_bytes) = crate::runner::output_limit_bytes(&source) {
-                BeadComposeError::ProcessOutputLimitExceeded {
-                    stage: crate::BeadStage::ResolveActiveRegistry,
-                    limit_bytes,
-                }
-            } else if crate::runner::is_post_spawn_error(&source) {
-                BeadComposeError::ProcessCaptureFailed {
-                    executable: executable.to_path_buf(),
-                    source: Box::new(source),
-                }
-            } else if source.kind() == std::io::ErrorKind::InvalidInput {
-                BeadComposeError::ProcessArgumentInvalid {
-                    executable: executable.to_path_buf(),
-                    message: source.to_string(),
-                }
-            } else {
-                BeadComposeError::BdUnavailable {
-                    executable: executable.to_path_buf(),
-                }
-            }
+            crate::runner::classify_process_error(
+                source,
+                crate::BeadStage::ResolveActiveRegistry,
+                executable,
+                None,
+                false,
+            )
         })?;
     if output.exit_status != Some(0) {
         return Err(BeadComposeError::ActiveRegistryResolutionFailed {

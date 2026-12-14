@@ -1,7 +1,7 @@
 //! Ordered application of a planned graph revision.
 
 use super::{
-    BTreeMap, BeadComposeError, BeadEdgeAction, BeadGraph, BeadId, BeadNodeAction, CommandSpec,
+    BTreeMap, BeadComposeError, BeadEdgeAction, BeadGraph, BeadId, BeadNodeAction,
     GraphDependencyType, InputSnapshot, PendingCreate, PlanKey, Runtime, Value, graph_plan_path,
     partial_error, process_failure_cause, repour, short_cause, take_changes, write,
 };
@@ -22,19 +22,8 @@ fn apply_removals(
             from.to_string(),
             to.to_string(),
         ];
-        write(runtime, args.clone()).map_err(|error| {
-            partial_error(
-                error,
-                done,
-                pending,
-                &runtime
-                    .stages
-                    .last()
-                    .map_or_else(Vec::new, |stage| stage.argv.clone()),
-                *applied_count,
-                total,
-                runtime,
-            )
+        write(runtime, args).map_err(|error| {
+            partial_error(error, done, pending, None, *applied_count, total, runtime)
         })?;
         take_changes(
             pending,
@@ -60,19 +49,8 @@ fn apply_updates_and_edges(
             let mut args = vec!["update".into()];
             args.extend(call.args);
             args.extend(["--".into(), update.id.to_string()]);
-            write(runtime, args.clone()).map_err(|error| {
-                partial_error(
-                    error,
-                    done,
-                    pending,
-                    &runtime
-                        .stages
-                        .last()
-                        .map_or_else(Vec::new, |stage| stage.argv.clone()),
-                    *applied_count,
-                    total,
-                    runtime,
-                )
+            write(runtime, args).map_err(|error| {
+                partial_error(error, done, pending, None, *applied_count, total, runtime)
             })?;
             take_changes(pending, done, |change| call.changes.contains(change));
             *applied_count += 1;
@@ -88,19 +66,8 @@ fn apply_updates_and_edges(
             from.to_string(),
             to.to_string(),
         ];
-        write(runtime, args.clone()).map_err(|error| {
-            partial_error(
-                error,
-                done,
-                pending,
-                &runtime
-                    .stages
-                    .last()
-                    .map_or_else(Vec::new, |stage| stage.argv.clone()),
-                *applied_count,
-                total,
-                runtime,
-            )
+        write(runtime, args).map_err(|error| {
+            partial_error(error, done, pending, None, *applied_count, total, runtime)
         })?;
         take_changes(
             pending,
@@ -210,15 +177,11 @@ impl PendingCreate {
                 .collect();
             let prior_stages = runtime.stages.len();
             if let Err(error) = self.create(runtime, false) {
-                let command = runtime
-                    .stages
-                    .get(prior_stages)
-                    .map_or_else(Vec::new, |stage| stage.argv.clone());
                 return Err(partial_error(
                     error,
                     done,
                     pending,
-                    &command,
+                    Some(prior_stages),
                     *applied_count,
                     total,
                     runtime,
@@ -270,15 +233,11 @@ impl PendingCreate {
             args.push("--dry-run".into());
         }
         args.push("--json".into());
-        let mut presented_args = args.clone();
-        presented_args[2] = public_path.to_string_lossy().into_owned();
-        let command = CommandSpec {
-            executable: runtime.bd.clone(),
-            args: presented_args,
-            working_directory: runtime.normalized.working_directory.clone(),
-        }
-        .argv();
         let output = runtime.invoke_presenting(args, Some((plan_input.path(), &public_path)))?;
+        let command = runtime
+            .stages
+            .last()
+            .map_or_else(Vec::new, |stage| stage.argv.clone());
         let present = |text: &str| {
             text.replace(
                 plan_input.path().to_string_lossy().as_ref(),

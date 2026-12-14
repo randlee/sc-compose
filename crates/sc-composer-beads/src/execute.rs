@@ -11,10 +11,7 @@ use crate::contract::{
 use crate::error::{BeadComposeError, short_cause};
 use crate::paths::{public_path_buf, public_path_display};
 use crate::render::{render_formula_with_options, validate_output_destination};
-use crate::runner::{
-    CommandSpec, PROCESS_OUTPUT_LIMIT_BYTES, ProcessOutput, ProcessRunner, StdProcessRunner,
-    is_process_output_limit_error,
-};
+use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner, StdProcessRunner};
 use crate::snapshot::InputSnapshot;
 
 /// Inputs shared by Beads adapters when executing a request.
@@ -861,26 +858,7 @@ pub(crate) fn run_stage_with_output(
 ) -> Result<Result<ProcessOutput, BeadOutcome>, BeadComposeError> {
     let stage = failure.stage();
     let output = runner.run(spec).map_err(|error| {
-        if is_process_output_limit_error(&error) {
-            BeadComposeError::ProcessOutputLimitExceeded {
-                stage,
-                limit_bytes: PROCESS_OUTPUT_LIMIT_BYTES,
-            }
-        } else if crate::runner::is_post_spawn_error(&error) {
-            BeadComposeError::ProcessCaptureFailed {
-                executable: spec.executable.clone(),
-                source: Box::new(error),
-            }
-        } else if error.kind() == std::io::ErrorKind::InvalidInput {
-            BeadComposeError::ProcessArgumentInvalid {
-                executable: spec.executable.clone(),
-                message: error.to_string(),
-            }
-        } else {
-            BeadComposeError::BdUnavailable {
-                executable: spec.executable.clone(),
-            }
-        }
+        crate::runner::classify_process_error(error, stage, &spec.executable, None, true)
     })?;
     if output.exit_status == Some(0) {
         stages.push(process_receipt(

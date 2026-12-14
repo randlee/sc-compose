@@ -65,7 +65,6 @@ pub(crate) fn run_bead(
             .map(|path| path.value.as_path()),
         runner: &sc_composer_beads::StdProcessRunner,
     });
-    let ephemeral = [];
     match result {
         Ok(outcome) => {
             if let Some(error) = outcome.refusal {
@@ -75,18 +74,12 @@ pub(crate) fn run_bead(
                         error,
                     },
                     json,
-                    &ephemeral,
+                    &[],
                     &[],
                     context,
                 );
             }
-            let diagnostics = outcome
-                .diagnostics
-                .iter()
-                .map(serde_json::to_value)
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|error| CommandError::usage(error.into()))?;
-            print_receipt(&outcome.receipt, json, &diagnostics, &ephemeral, context)
+            print_receipt(&outcome.receipt, json, &outcome.diagnostics, &[], context)
         }
         Err(error) => print_bead_error(&error, operation, json, context),
     }
@@ -147,16 +140,10 @@ fn run_direct_command(
                     context,
                 );
             }
-            let diagnostics = outcome
-                .diagnostics
-                .iter()
-                .map(serde_json::to_value)
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|error| CommandError::usage(error.into()))?;
             print_receipt(
                 &outcome.receipt,
                 json,
-                &diagnostics,
+                &outcome.diagnostics,
                 &outcome.ephemeral_paths,
                 context,
             )
@@ -314,7 +301,7 @@ fn human_path(path: &Path, field: &str, ephemeral: &[&str]) -> String {
 fn print_receipt(
     receipt: &BeadComposeReceipt,
     json: bool,
-    diagnostics: &[serde_json::Value],
+    diagnostics: &[sc_composer_beads::BeadDiagnostic],
     ephemeral: &[&str],
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
@@ -326,10 +313,15 @@ fn print_receipt(
         print_json(
             Some(context),
             with_ephemeral_paths(receipt, ephemeral)?,
-            cleanup_diagnostics_json(diagnostics),
+            cleanup_diagnostics(diagnostics),
         )?;
     } else {
-        print_human_receipt(receipt, diagnostics, ephemeral)?;
+        let values = diagnostics
+            .iter()
+            .map(serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| CommandError::usage(error.into()))?;
+        print_human_receipt(receipt, &values, ephemeral)?;
     }
     Ok(exit_code)
 }
@@ -349,24 +341,6 @@ fn cleanup_diagnostics(
         .iter()
         .filter(|warning| warning.code == "WARN_BEADS_STAGING_CLEANUP")
         .map(cleanup_diagnostic)
-        .collect()
-}
-
-fn cleanup_diagnostics_json(warnings: &[serde_json::Value]) -> Vec<sc_composer::Diagnostic> {
-    warnings
-        .iter()
-        .filter(|warning| {
-            warning.get("code").and_then(serde_json::Value::as_str)
-                == Some("WARN_BEADS_STAGING_CLEANUP")
-        })
-        .filter_map(|warning| warning.get("message").and_then(serde_json::Value::as_str))
-        .map(|message| {
-            sc_composer::Diagnostic::new(
-                sc_composer::DiagnosticSeverity::Warning,
-                sc_composer::DiagnosticCode::WarnBeadsStagingCleanup,
-                message,
-            )
-        })
         .collect()
 }
 
@@ -695,10 +669,20 @@ mod tests {
     #[test]
     fn cleanup_warning_is_the_only_added_json_diagnostic() {
         let warnings = vec![
-            serde_json::json!({"code": "WARN_BEADS_STAGING_CLEANUP", "message": "cleanup denied"}),
-            serde_json::json!({"code": "UNRELATED", "message": "not in this scope"}),
+            sc_composer_beads::BeadDiagnostic {
+                code: "WARN_BEADS_STAGING_CLEANUP".into(),
+                message: "cleanup denied".into(),
+                details: None,
+                recovery: None,
+            },
+            sc_composer_beads::BeadDiagnostic {
+                code: "UNRELATED".into(),
+                message: "not in this scope".into(),
+                details: None,
+                recovery: None,
+            },
         ];
-        let diagnostics = super::cleanup_diagnostics_json(&warnings);
+        let diagnostics = super::cleanup_diagnostics(&warnings);
         let serialized =
             crate::json_output::serialize(serde_json::json!({"outcome": "succeeded"}), diagnostics)
                 .unwrap();
