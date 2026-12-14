@@ -21,6 +21,44 @@ FIXTURE_ROOT = Path(__file__).resolve().parent / "fixtures"
 GRAPH_FIXTURE_ROOT = FIXTURE_ROOT / "graph"
 CLI_BUILD_HANG_GUARD_SECONDS = 30 * 60
 BD_INIT_HANG_GUARD_SECONDS = 5 * 60
+PINNED_FIXTURE_HANG_GUARD_SECONDS = 10 * 60
+PINNED_FIXTURE_CHILD_ENV = "SC_COMPOSER_BEADS_PINNED_FIXTURE_CHILD"
+
+
+class _PinnedFixtureTimeout(RuntimeError):
+    code = "BEADS_FIXTURE_TIMEOUT"
+    stage = "preview_pour"
+
+
+def _run_pinned_fixture_child(command, environment, *, run=subprocess.run):
+    try:
+        return run(
+            command, cwd=REPOSITORY_ROOT, env=environment, capture_output=True,
+            text=True, timeout=PINNED_FIXTURE_HANG_GUARD_SECONDS, check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise _PinnedFixtureTimeout(
+            f"{_PinnedFixtureTimeout.code} stage={_PinnedFixtureTimeout.stage}: "
+            f"pinned Beads fixture exceeded its {PINNED_FIXTURE_HANG_GUARD_SECONDS}s "
+            f"failure-only deadline; stdout={error.stdout!r}; stderr={error.stderr!r}"
+        ) from error
+
+
+def test_pinned_fixture_deadline_is_typed_and_does_not_retry():
+    calls = []
+
+    def expired(command, **options):
+        calls.append((command, options))
+        raise subprocess.TimeoutExpired(command, options["timeout"], output="before", stderr="blocked")
+
+    with pytest.raises(_PinnedFixtureTimeout) as caught:
+        _run_pinned_fixture_child(["controlled-child"], {}, run=expired)
+    assert caught.value.code == "BEADS_FIXTURE_TIMEOUT"
+    assert caught.value.stage == "preview_pour"
+    assert isinstance(caught.value.__cause__, subprocess.TimeoutExpired)
+    assert "before" in str(caught.value) and "blocked" in str(caught.value)
+    assert len(calls) == 1
+    assert calls[0][1]["timeout"] == PINNED_FIXTURE_HANG_GUARD_SECONDS
 
 
 def _run_cli_with_failure_output(command: list[str], *, purpose: str, **options):
@@ -899,6 +937,19 @@ def test_compose_variables_reject_non_finite_floats(tmp_path: Path, value: float
 )
 def test_installed_wheel_runs_the_pinned_beads_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Exercise the installed wheel with the same canonical fixture as R.1/R.2."""
+    if os.environ.get(PINNED_FIXTURE_CHILD_ENV) != "1":
+        environment = os.environ.copy()
+        environment[PINNED_FIXTURE_CHILD_ENV] = "1"
+        completed = _run_pinned_fixture_child(
+            [sys.executable, "-m", "pytest", "-q",
+             f"{Path(__file__).resolve()}::test_installed_wheel_runs_the_pinned_beads_fixture"],
+            environment,
+        )
+        assert completed.returncode == 0, (
+            f"pinned fixture child failed with exit {completed.returncode}; "
+            f"stdout={completed.stdout!r}; stderr={completed.stderr!r}"
+        )
+        return
     executable = Path(os.environ["BD_EXECUTABLE"])
     monkeypatch.setenv("BEADS_NO_DAEMON", "1")
     _init_bd(executable, tmp_path)

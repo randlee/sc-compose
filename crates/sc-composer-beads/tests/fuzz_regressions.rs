@@ -2,6 +2,7 @@
 
 use sc_composer_beads::*;
 use serde_json::{Value, json};
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::fs;
 use std::io;
@@ -981,33 +982,40 @@ fn fuzz_021_invalid_refs_and_relation_steps_keep_typed_errors() {
     }
 }
 
-/// Coordinates both real threads at each bd read, with bounded waits on failure.
-struct ConcurrentRunner {
-    peer: std::sync::mpsc::Sender<&'static str>,
-    ready: Mutex<std::sync::mpsc::Receiver<&'static str>>,
+/// Runs the peer request synchronously at one precisely selected bd read.
+struct InterleavingRunner<'a> {
+    inner: &'a dyn ProcessRunner,
+    command: &'static str,
+    occurrence: Cell<usize>,
+    before: RefCell<Option<Box<dyn FnOnce() + 'a>>>,
+}
+
+impl ProcessRunner for InterleavingRunner<'_> {
+    fn run(&self, spec: &CommandSpec) -> io::Result<ProcessOutput> {
+        if spec.args[0] == self.command {
+            let occurrence = self.occurrence.get();
+            if occurrence == 0 {
+                let before = self.before.borrow_mut().take();
+                if let Some(before) = before {
+                    before();
+                }
+            } else {
+                self.occurrence.set(occurrence - 1);
+            }
+        }
+        self.inner.run(spec)
+    }
+}
+
+struct ScriptedAttachRunner {
     formula: Mutex<Option<Value>>,
     plan: Mutex<Option<Value>>,
 }
 
-impl ConcurrentRunner {
-    fn rendezvous(&self, stage: &'static str) {
-        self.peer.send(stage).expect("peer alive");
-        assert_eq!(
-            self.ready
-                .lock()
-                .expect("ready")
-                .recv_timeout(Duration::from_secs(10))
-                .expect("peer reached read"),
-            stage
-        );
-    }
-}
-
-impl ProcessRunner for ConcurrentRunner {
+impl ProcessRunner for ScriptedAttachRunner {
     fn run(&self, spec: &CommandSpec) -> io::Result<ProcessOutput> {
         match spec.args[0].as_str() {
             "cook" => {
-                self.rendezvous("cook");
                 let path = std::path::Path::new(&spec.args[1]);
                 assert!(
                     path.to_string_lossy().ends_with(".formula.toml")
@@ -1028,7 +1036,6 @@ impl ProcessRunner for ConcurrentRunner {
             }
             "show" => Ok(parent()),
             "create" => {
-                self.rendezvous("create");
                 let plan: Value =
                     serde_json::from_slice(&fs::read(&spec.args[2]).expect("own graph input"))
                         .expect("graph JSON");
@@ -1054,146 +1061,149 @@ impl ProcessRunner for ConcurrentRunner {
 #[test]
 #[allow(
     clippy::too_many_lines,
-    reason = "Keep the coordinated concurrent requests and their complete payload/receipt oracles together."
+    reason = "Keep the scripted interleavings and complete payload/receipt oracles together."
 )]
 fn fuzz_014_concurrent_attaches_keep_complete_inputs_and_receipts() {
-    for suffix in ["toml", "json"] {
-        let mut w = Workspace::new();
-        w.req.operation = BeadOperation::Attach;
-        w.req.template = w.root.join(format!("sample.formula.{suffix}.j2"));
-        w.req.rendered_formula = w.root.join(format!("sample.formula.{suffix}"));
-        fs::write(&w.req.template, if suffix == "toml" {
+    for stage in ["cook", "create"] {
+        for suffix in ["toml", "json"] {
+            let mut w = Workspace::new();
+            w.req.operation = BeadOperation::Attach;
+            w.req.template = w.root.join(format!("sample.formula.{suffix}.j2"));
+            w.req.rendered_formula = w.root.join(format!("sample.formula.{suffix}"));
+            fs::write(&w.req.template, if suffix == "toml" {
             "formula = \"sample\"\ntype = \"workflow\"\n[[steps]]\nid = \"{{{ step }}}\"\ntitle = \"{{{ title }}}\"\ndescription = \"{{{ description }}}\"\n"
         } else {
             r#"{"formula":"sample","type":"workflow","steps":[{"id":"{{{ step }}}","title":"{{{ title }}}","description":"{{{ description }}}"}]}"#
         }).expect("template");
-        let (tx_a, rx_a) = std::sync::mpsc::channel();
-        let (tx_b, rx_b) = std::sync::mpsc::channel();
-        let runners = [
-            ConcurrentRunner {
-                peer: tx_b,
-                ready: Mutex::new(rx_a),
-                formula: Mutex::new(None),
-                plan: Mutex::new(None),
-            },
-            ConcurrentRunner {
-                peer: tx_a,
-                ready: Mutex::new(rx_b),
-                formula: Mutex::new(None),
-                plan: Mutex::new(None),
-            },
-        ];
-        let requests: Vec<_> = ["alpha", "beta"]
-            .into_iter()
-            .map(|step| {
-                let mut request = w.req.clone();
-                request.ref_ = Some(GraphRef::new(step).expect("ref"));
-                request.compose_variables = serde_json::Map::from_iter([
-                    ("step".into(), json!(step)),
-                    ("title".into(), json!(format!("{step} – own title"))),
-                    (
-                        "description".into(),
-                        json!(format!("{step} {}", step.repeat(100))),
-                    ),
-                ]);
-                request
-            })
-            .collect();
-        let receipts = std::thread::scope(|scope| {
-            let a = scope.spawn(|| {
-                execute_bead_request_with_runner(&requests[0], &runners[0]).expect("first request")
-            });
-            let b = scope.spawn(|| {
-                execute_bead_request_with_runner(&requests[1], &runners[1]).expect("second request")
-            });
-            [
-                a.join().expect("first thread"),
-                b.join().expect("second thread"),
-            ]
-        });
-        for ((request, runner), receipt) in requests.iter().zip(&runners).zip(&receipts) {
-            assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
-            let step = request.compose_variables["step"].as_str().expect("step");
-            let expected_formula = json!({"formula":"sample","type":"workflow","steps":[{
-                "id":step,"title":request.compose_variables["title"],"description":request.compose_variables["description"]
-            }]});
-            assert_eq!(
-                runner
-                    .formula
-                    .lock()
-                    .expect("formula")
-                    .as_ref()
-                    .expect("consumed formula"),
-                &expected_formula
+            let runners = [
+                ScriptedAttachRunner {
+                    formula: Mutex::new(None),
+                    plan: Mutex::new(None),
+                },
+                ScriptedAttachRunner {
+                    formula: Mutex::new(None),
+                    plan: Mutex::new(None),
+                },
+            ];
+            let requests: Vec<_> = ["alpha", "beta"]
+                .into_iter()
+                .map(|step| {
+                    let mut request = w.req.clone();
+                    request.ref_ = Some(GraphRef::new(step).expect("ref"));
+                    request.compose_variables = serde_json::Map::from_iter([
+                        ("step".into(), json!(step)),
+                        ("title".into(), json!(format!("{step} – own title"))),
+                        (
+                            "description".into(),
+                            json!(format!("{step} {}", step.repeat(100))),
+                        ),
+                    ]);
+                    request
+                })
+                .collect();
+            let peer_receipt = RefCell::new(None);
+            let interleaved = InterleavingRunner {
+                inner: &runners[0],
+                command: stage,
+                occurrence: Cell::new(0),
+                before: RefCell::new(Some(Box::new(|| {
+                    *peer_receipt.borrow_mut() = Some(
+                        execute_bead_request_with_runner(&requests[1], &runners[1])
+                            .expect("peer request"),
+                    );
+                }))),
+            };
+            let first = execute_bead_request_with_runner(&requests[0], &interleaved)
+                .expect("first request");
+            let receipts = [
+                first,
+                peer_receipt.borrow_mut().take().expect("scripted peer ran"),
+            ];
+            for ((request, runner), receipt) in requests.iter().zip(&runners).zip(&receipts) {
+                assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
+                let step = request.compose_variables["step"].as_str().expect("step");
+                let expected_formula = json!({"formula":"sample","type":"workflow","steps":[{
+                    "id":step,"title":request.compose_variables["title"],"description":request.compose_variables["description"]
+                }]});
+                assert_eq!(
+                    runner
+                        .formula
+                        .lock()
+                        .expect("formula")
+                        .as_ref()
+                        .expect("consumed formula"),
+                    &expected_formula
+                );
+                let plan = runner.plan.lock().expect("plan");
+                let plan = plan.as_ref().expect("consumed plan");
+                let graph = receipt.graph.as_ref().expect("graph");
+                let id = format!("proj-1.{step}-{step}");
+                assert_eq!(graph.ids[&StepId::new(step).expect("step")].as_str(), id);
+                assert_eq!(graph.ref_.as_ref().expect("ref").as_str(), step);
+                assert_eq!(graph.nodes[0].action, BeadNodeAction::Created);
+                assert_eq!(graph.nodes[0].id.as_ref().expect("node id").as_str(), id);
+                let provenance = &plan["nodes"][0]["metadata"][PROVENANCE_KEY];
+                assert_eq!(provenance["ref"], step);
+                assert_eq!(provenance["step"], step);
+                assert_eq!(provenance["revision"], json!(graph.revision));
+                assert_eq!(
+                    plan,
+                    &json!({"edges":[],"nodes":[{
+                        "key":step,"id":id,"parent_id":"proj-1", "title":request.compose_variables["title"],
+                        "description":request.compose_variables["description"],"metadata":{PROVENANCE_KEY:provenance}
+                    }]})
+                );
+                assert_eq!(
+                    receipt.rendered_formula,
+                    PathBuf::from(public_path(&w.req.rendered_formula))
+                );
+                assert_eq!(
+                    graph.plan_path.as_ref().expect("public plan"),
+                    &PathBuf::from(public_path(
+                        &w.req
+                            .rendered_formula
+                            .with_extension(format!("{suffix}.graph.json")),
+                    ))
+                );
+            }
+            let public_formula =
+                fs::read_to_string(&w.req.rendered_formula).expect("published formula");
+            let public_formula: Value = if suffix == "json" {
+                serde_json::from_str(&public_formula).unwrap()
+            } else {
+                serde_json::to_value(toml::from_str::<toml::Value>(&public_formula).unwrap())
+                    .unwrap()
+            };
+            assert!(
+                runners
+                    .iter()
+                    .any(|runner| runner.formula.lock().unwrap().as_ref() == Some(&public_formula)),
+                "public formula must be one complete request"
             );
-            let plan = runner.plan.lock().expect("plan");
-            let plan = plan.as_ref().expect("consumed plan");
-            let graph = receipt.graph.as_ref().expect("graph");
-            let id = format!("proj-1.{step}-{step}");
-            assert_eq!(graph.ids[&StepId::new(step).expect("step")].as_str(), id);
-            assert_eq!(graph.ref_.as_ref().expect("ref").as_str(), step);
-            assert_eq!(graph.nodes[0].action, BeadNodeAction::Created);
-            assert_eq!(graph.nodes[0].id.as_ref().expect("node id").as_str(), id);
-            let provenance = &plan["nodes"][0]["metadata"][PROVENANCE_KEY];
-            assert_eq!(provenance["ref"], step);
-            assert_eq!(provenance["step"], step);
-            assert_eq!(provenance["revision"], json!(graph.revision));
-            assert_eq!(
-                plan,
-                &json!({"edges":[],"nodes":[{
-                    "key":step,"id":id,"parent_id":"proj-1", "title":request.compose_variables["title"],
-                    "description":request.compose_variables["description"],"metadata":{PROVENANCE_KEY:provenance}
-                }]})
-            );
-            assert_eq!(
-                receipt.rendered_formula,
-                PathBuf::from(public_path(&w.req.rendered_formula))
-            );
-            assert_eq!(
-                graph.plan_path.as_ref().expect("public plan"),
-                &PathBuf::from(public_path(
-                    &w.req
+            let public_plan: Value = serde_json::from_slice(
+                &fs::read(
+                    w.req
                         .rendered_formula
                         .with_extension(format!("{suffix}.graph.json")),
-                ))
+                )
+                .expect("published plan"),
+            )
+            .expect("plan JSON");
+            assert!(
+                runners
+                    .iter()
+                    .any(|runner| runner.plan.lock().unwrap().as_ref() == Some(&public_plan)),
+                "public plan must be one complete request"
+            );
+            assert!(
+                !fs::read_dir(&w.root).unwrap().any(|entry| entry
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".sc-compose")),
+                "private inputs must be cleaned up"
             );
         }
-        let public_formula =
-            fs::read_to_string(&w.req.rendered_formula).expect("published formula");
-        let public_formula: Value = if suffix == "json" {
-            serde_json::from_str(&public_formula).unwrap()
-        } else {
-            serde_json::to_value(toml::from_str::<toml::Value>(&public_formula).unwrap()).unwrap()
-        };
-        assert!(
-            runners
-                .iter()
-                .any(|runner| runner.formula.lock().unwrap().as_ref() == Some(&public_formula)),
-            "public formula must be one complete request"
-        );
-        let public_plan: Value = serde_json::from_slice(
-            &fs::read(
-                w.req
-                    .rendered_formula
-                    .with_extension(format!("{suffix}.graph.json")),
-            )
-            .expect("published plan"),
-        )
-        .expect("plan JSON");
-        assert!(
-            runners
-                .iter()
-                .any(|runner| runner.plan.lock().unwrap().as_ref() == Some(&public_plan)),
-            "public plan must be one complete request"
-        );
-        assert!(
-            !fs::read_dir(&w.root).unwrap().any(|entry| entry
-                .unwrap()
-                .file_name()
-                .to_string_lossy()
-                .starts_with(".sc-compose")),
-            "private inputs must be cleaned up"
-        );
     }
 }
 
@@ -1291,29 +1301,18 @@ fn assert_native_bead_id_error(error: &BeadComposeError, invalid: &str) {
     assert_eq!(wire["details"], json!({"field":"bead", "value":invalid}));
 }
 
-struct ByPathConcurrentRunner {
-    peer: std::sync::mpsc::Sender<&'static str>,
-    ready: Mutex<std::sync::mpsc::Receiver<&'static str>>,
+struct ScriptedByPathRunner {
     registry: PathBuf,
     label: &'static str,
     cooked: Mutex<Vec<Value>>,
     calls: Mutex<Vec<CommandSpec>>,
 }
 
-impl ProcessRunner for ByPathConcurrentRunner {
+impl ProcessRunner for ScriptedByPathRunner {
     fn run(&self, spec: &CommandSpec) -> io::Result<ProcessOutput> {
         self.calls.lock().expect("calls").push(spec.clone());
         match spec.args[0].as_str() {
             "cook" => {
-                self.peer.send("cook").expect("peer alive");
-                assert_eq!(
-                    self.ready
-                        .lock()
-                        .expect("ready")
-                        .recv_timeout(Duration::from_secs(10))
-                        .expect("peer cook"),
-                    "cook"
-                );
                 let path = std::path::Path::new(&spec.args[1]);
                 let text = fs::read_to_string(path).expect("cook input");
                 let formula: Value = if path.extension().is_some_and(|ext| ext == "json") {
@@ -1356,140 +1355,140 @@ impl ProcessRunner for ByPathConcurrentRunner {
 #[test]
 #[allow(
     clippy::too_many_lines,
-    reason = "Keep both cook-input and receipt-stage oracles beside the concurrent requests for both pour modes and formats."
+    reason = "Keep both cook-input and receipt-stage oracles beside scripted requests for both pour modes and formats."
 )]
 fn fuzz_014b_concurrent_bypath_pours_validate_their_own_initial_cook_inputs() {
-    for operation in [BeadOperation::PreviewPour, BeadOperation::Pour] {
-        for suffix in ["toml", "json"] {
-            let mut w = Workspace::new();
-            w.req.operation = operation;
-            w.req.parent = None;
-            w.req.ref_ = None;
-            w.req.template = w.root.join(format!("sample.formula.{suffix}.j2"));
-            w.req.rendered_formula = w.root.join(format!("sample.formula.{suffix}"));
-            fs::write(&w.req.template, if suffix == "toml" {
+    for cook_index in [0, 1] {
+        for operation in [BeadOperation::PreviewPour, BeadOperation::Pour] {
+            for suffix in ["toml", "json"] {
+                let mut w = Workspace::new();
+                w.req.operation = operation;
+                w.req.parent = None;
+                w.req.ref_ = None;
+                w.req.template = w.root.join(format!("sample.formula.{suffix}.j2"));
+                w.req.rendered_formula = w.root.join(format!("sample.formula.{suffix}"));
+                fs::write(&w.req.template, if suffix == "toml" {
                 "formula = \"sample\"\ntype = \"workflow\"\n[[steps]]\nid = \"{{{ step }}}\"\ntitle = \"{{{ title }}}\"\n"
             } else {
                 r#"{"formula":"sample","type":"workflow","steps":[{"id":"{{{ step }}}","title":"{{{ title }}}"}]}"#
             }).expect("template");
-            let registry = w.root.join(".beads");
-            fs::create_dir(&registry).expect("registry");
-            let (tx_a, rx_a) = std::sync::mpsc::channel();
-            let (tx_b, rx_b) = std::sync::mpsc::channel();
-            let runners = [
-                ByPathConcurrentRunner {
-                    peer: tx_b,
-                    ready: Mutex::new(rx_a),
-                    registry: registry.clone(),
-                    label: "alpha",
-                    cooked: Mutex::new(Vec::new()),
-                    calls: Mutex::new(Vec::new()),
-                },
-                ByPathConcurrentRunner {
-                    peer: tx_a,
-                    ready: Mutex::new(rx_b),
-                    registry,
-                    label: "beta",
-                    cooked: Mutex::new(Vec::new()),
-                    calls: Mutex::new(Vec::new()),
-                },
-            ];
-            let requests: Vec<_> = ["alpha", "beta"]
-                .into_iter()
-                .map(|step| {
-                    let mut request = w.req.clone();
-                    request.compose_variables = serde_json::Map::from_iter([
-                        ("step".into(), json!(step)),
-                        ("title".into(), json!(format!("{step} own title"))),
-                    ]);
-                    request
-                })
-                .collect();
-            let receipts = std::thread::scope(|scope| {
-                let a = scope.spawn(|| {
-                    execute_bead_request_with_runner(&requests[0], &runners[0])
-                        .expect("first request")
-                });
-                let b = scope.spawn(|| {
-                    execute_bead_request_with_runner(&requests[1], &runners[1])
-                        .expect("second request")
-                });
-                [
-                    a.join().expect("first thread"),
-                    b.join().expect("second thread"),
-                ]
-            });
-            for (runner, receipt) in runners.iter().zip(&receipts) {
-                assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
-                let expected = json!({"formula":"sample","type":"workflow","steps":[{"id":runner.label,"title":format!("{} own title",runner.label)}]});
-                let cooked = runner.cooked.lock().expect("cooked");
-                assert_eq!(cooked.len(), 2, "both initial and graph cooks must run");
-                assert_eq!(
-                    cooked[0], expected,
-                    "initial Phase R cook must validate this request's complete content"
-                );
-                assert_eq!(cooked[1], expected, "graph cook must use the same content");
-                let calls = runner.calls.lock().expect("calls");
-                assert_eq!(
-                    calls
-                        .iter()
-                        .map(|call| call.args[0].as_str())
-                        .collect::<Vec<_>>(),
-                    ["cook", "where", "cook", "create"]
-                );
-                assert_eq!(&calls[0].args[2..], ["--dry-run", "--json"]);
-                assert_eq!(calls[1].args, ["where", "--json"]);
-                assert_eq!(&calls[2].args[2..], ["--json"]);
-                assert_eq!(
-                    public_path(Path::new(&calls[0].args[1])),
-                    public_path(Path::new(&calls[2].args[1])),
-                    "both cooks must use the same public snapshot path"
-                );
-                assert_ne!(calls[0].args[1], w.req.rendered_formula.to_string_lossy());
-                let graph_stage = if operation == BeadOperation::Pour {
-                    BeadStage::Pour
-                } else {
-                    BeadStage::PreviewPour
+                let registry = w.root.join(".beads");
+                fs::create_dir(&registry).expect("registry");
+                let runners = [
+                    ScriptedByPathRunner {
+                        registry: registry.clone(),
+                        label: "alpha",
+                        cooked: Mutex::new(Vec::new()),
+                        calls: Mutex::new(Vec::new()),
+                    },
+                    ScriptedByPathRunner {
+                        registry,
+                        label: "beta",
+                        cooked: Mutex::new(Vec::new()),
+                        calls: Mutex::new(Vec::new()),
+                    },
+                ];
+                let requests: Vec<_> = ["alpha", "beta"]
+                    .into_iter()
+                    .map(|step| {
+                        let mut request = w.req.clone();
+                        request.compose_variables = serde_json::Map::from_iter([
+                            ("step".into(), json!(step)),
+                            ("title".into(), json!(format!("{step} own title"))),
+                        ]);
+                        request
+                    })
+                    .collect();
+                let peer_receipt = RefCell::new(None);
+                let interleaved = InterleavingRunner {
+                    inner: &runners[0],
+                    command: "cook",
+                    occurrence: Cell::new(cook_index),
+                    before: RefCell::new(Some(Box::new(|| {
+                        *peer_receipt.borrow_mut() = Some(
+                            execute_bead_request_with_runner(&requests[1], &runners[1])
+                                .expect("peer request"),
+                        );
+                    }))),
                 };
-                assert_eq!(
-                    receipt
-                        .stages
-                        .iter()
-                        .map(|stage| stage.stage)
-                        .collect::<Vec<_>>(),
-                    [
-                        BeadStage::Render,
-                        BeadStage::Validate,
-                        BeadStage::ResolveActiveRegistry,
-                        graph_stage,
-                        graph_stage
-                    ]
-                );
-                assert_eq!(receipt.pour_mode, Some(BeadPourMode::Graph));
-                assert_eq!(
-                    receipt.rendered_formula,
-                    PathBuf::from(public_path(&w.req.rendered_formula))
-                );
-                let graph = receipt.graph.as_ref().expect("graph");
-                assert_eq!(graph.nodes.len(), 2);
-                assert_eq!(
-                    graph.nodes[1].step.as_ref().expect("step").as_str(),
-                    runner.label
-                );
-                if operation == BeadOperation::Pour {
+                let first = execute_bead_request_with_runner(&requests[0], &interleaved)
+                    .expect("first request");
+                let receipts = [
+                    first,
+                    peer_receipt.borrow_mut().take().expect("scripted peer ran"),
+                ];
+                for (runner, receipt) in runners.iter().zip(&receipts) {
+                    assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
+                    let expected = json!({"formula":"sample","type":"workflow","steps":[{"id":runner.label,"title":format!("{} own title",runner.label)}]});
+                    let cooked = runner.cooked.lock().expect("cooked");
+                    assert_eq!(cooked.len(), 2, "both initial and graph cooks must run");
                     assert_eq!(
-                        graph.ids[&StepId::new(runner.label).expect("step")].as_str(),
-                        format!("root-{}.{}", runner.label, runner.label)
+                        cooked[0], expected,
+                        "initial Phase R cook must validate this request's complete content"
                     );
+                    assert_eq!(cooked[1], expected, "graph cook must use the same content");
+                    let calls = runner.calls.lock().expect("calls");
+                    assert_eq!(
+                        calls
+                            .iter()
+                            .map(|call| call.args[0].as_str())
+                            .collect::<Vec<_>>(),
+                        ["cook", "where", "cook", "create"]
+                    );
+                    assert_eq!(&calls[0].args[2..], ["--dry-run", "--json"]);
+                    assert_eq!(calls[1].args, ["where", "--json"]);
+                    assert_eq!(&calls[2].args[2..], ["--json"]);
+                    assert_eq!(
+                        public_path(Path::new(&calls[0].args[1])),
+                        public_path(Path::new(&calls[2].args[1])),
+                        "both cooks must use the same public snapshot path"
+                    );
+                    assert_ne!(calls[0].args[1], w.req.rendered_formula.to_string_lossy());
+                    let graph_stage = if operation == BeadOperation::Pour {
+                        BeadStage::Pour
+                    } else {
+                        BeadStage::PreviewPour
+                    };
+                    assert_eq!(
+                        receipt
+                            .stages
+                            .iter()
+                            .map(|stage| stage.stage)
+                            .collect::<Vec<_>>(),
+                        [
+                            BeadStage::Render,
+                            BeadStage::Validate,
+                            BeadStage::ResolveActiveRegistry,
+                            graph_stage,
+                            graph_stage
+                        ]
+                    );
+                    assert_eq!(receipt.pour_mode, Some(BeadPourMode::Graph));
+                    assert_eq!(
+                        receipt.rendered_formula,
+                        PathBuf::from(public_path(&w.req.rendered_formula))
+                    );
+                    let graph = receipt.graph.as_ref().expect("graph");
+                    assert_eq!(graph.nodes.len(), 2);
+                    assert_eq!(
+                        graph.nodes[1].step.as_ref().expect("step").as_str(),
+                        runner.label
+                    );
+                    if operation == BeadOperation::Pour {
+                        assert_eq!(
+                            graph.ids[&StepId::new(runner.label).expect("step")].as_str(),
+                            format!("root-{}.{}", runner.label, runner.label)
+                        );
+                    }
                 }
+                assert!(!fs::read_dir(&w.root).expect("directory").any(|entry| {
+                    entry
+                        .expect("entry")
+                        .file_name()
+                        .to_string_lossy()
+                        .starts_with(".sc-compose")
+                }));
             }
-            assert!(!fs::read_dir(&w.root).expect("directory").any(|entry| {
-                entry
-                    .expect("entry")
-                    .file_name()
-                    .to_string_lossy()
-                    .starts_with(".sc-compose")
-            }));
         }
     }
 }

@@ -184,6 +184,15 @@ fn append_json_record(
     template_path: &Path,
     rendered: &str,
 ) -> Result<usize, WriteError> {
+    append_json_record_with_lock(output, template_path, rendered, File::lock)
+}
+
+fn append_json_record_with_lock(
+    output: &Path,
+    template_path: &Path,
+    rendered: &str,
+    lock: impl FnOnce(&File) -> std::io::Result<()>,
+) -> Result<usize, WriteError> {
     let line = render_json_record(template_path, rendered)?;
     let mut file = OpenOptions::new()
         .read(true)
@@ -192,7 +201,7 @@ fn append_json_record(
         .truncate(false)
         .open(output)
         .map_err(|error| io_error(format!("failed to open {}", output.display()), error))?;
-    file.lock().map_err(|error| {
+    lock(&file).map_err(|error| {
         WriteError::new(
             DiagnosticCode::ErrRenderWrite,
             "failed to lock append target",
@@ -369,6 +378,47 @@ mod tests {
             },
             ..ComposeResult::default()
         }
+    }
+
+    #[test]
+    fn append_waits_for_held_lock_then_appends_whole_record() {
+        let directory = tempfile::tempdir().unwrap();
+        let output = directory.path().join("records.jsonl");
+        let previous = "{\"old\":true}\n";
+        std::fs::write(&output, previous).unwrap();
+        let owner = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&output)
+            .unwrap();
+        owner.lock().unwrap();
+        let mut contended = false;
+        let count = super::append_json_record_with_lock(
+            &output,
+            Path::new("record.json.j2"),
+            "{\"id\":1}",
+            |file| {
+                assert!(matches!(
+                    file.try_lock(),
+                    Err(std::fs::TryLockError::WouldBlock)
+                ));
+                let mut locked = &owner;
+                std::io::Seek::rewind(&mut locked).unwrap();
+                let mut unchanged = String::new();
+                std::io::Read::read_to_string(&mut locked, &mut unchanged).unwrap();
+                assert_eq!(unchanged, previous);
+                contended = true;
+                owner.unlock().unwrap();
+                file.lock()
+            },
+        )
+        .unwrap();
+        assert!(contended);
+        assert_eq!(count, b"{\"id\":1}\n".len());
+        assert_eq!(
+            std::fs::read_to_string(output).unwrap(),
+            "{\"old\":true}\n{\"id\":1}\n"
+        );
     }
 
     #[test]

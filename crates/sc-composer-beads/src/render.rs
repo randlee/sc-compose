@@ -300,7 +300,7 @@ fn is_transient_replace_error(error: &std::io::Error) -> bool {
 #[cfg(any(windows, test))]
 fn retry_transient<T>(
     attempts: u32,
-    delay: std::time::Duration,
+    mut delay: impl FnMut(),
     mut operation: impl FnMut() -> std::io::Result<T>,
 ) -> std::io::Result<T> {
     let mut attempt = 1;
@@ -308,7 +308,7 @@ fn retry_transient<T>(
         match operation() {
             Err(error) if is_transient_replace_error(&error) && attempt < attempts => {
                 attempt += 1;
-                std::thread::sleep(delay);
+                delay();
             }
             result => return result,
         }
@@ -322,7 +322,11 @@ fn retry_transient<T>(
 /// refusal that persists, is returned unchanged.
 #[cfg(windows)]
 fn retry_delete_pending<T>(operation: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
-    retry_transient(50, std::time::Duration::from_millis(10), operation)
+    retry_transient(
+        50,
+        || std::thread::sleep(std::time::Duration::from_millis(10)),
+        operation,
+    )
 }
 
 #[cfg(not(windows))]
@@ -599,35 +603,52 @@ mod tests {
     }
 
     #[test]
-    fn retry_is_bounded_and_skips_non_transient_errors() {
+    fn retry_transient_stops_after_attempts_without_sleeping() {
         use std::io::Error;
-        use std::time::Duration;
         let mut calls = 0;
-        let result: std::io::Result<()> = super::retry_transient(3, Duration::ZERO, || {
-            calls += 1;
-            Err(Error::from_raw_os_error(32))
-        });
-        assert!(result.is_err());
+        let mut delays = 0;
+        let result: std::io::Result<()> = super::retry_transient(
+            3,
+            || delays += 1,
+            || {
+                calls += 1;
+                Err(Error::from_raw_os_error(32))
+            },
+        );
+        assert_eq!(result.unwrap_err().raw_os_error(), Some(32));
         assert_eq!(calls, 3, "a persistent transient error stops at the bound");
+        assert_eq!(delays, 2);
 
         let mut calls = 0;
-        let result: std::io::Result<()> = super::retry_transient(3, Duration::ZERO, || {
-            calls += 1;
-            Err(Error::from_raw_os_error(2))
-        });
-        assert!(result.is_err());
+        let mut delays = 0;
+        let result: std::io::Result<()> = super::retry_transient(
+            3,
+            || delays += 1,
+            || {
+                calls += 1;
+                Err(Error::from_raw_os_error(2))
+            },
+        );
+        assert_eq!(result.unwrap_err().raw_os_error(), Some(2));
         assert_eq!(calls, 1, "other errors are not retried");
+        assert_eq!(delays, 0);
 
         let mut calls = 0;
-        let result = super::retry_transient(3, Duration::ZERO, || {
-            calls += 1;
-            if calls < 2 {
-                Err(Error::from_raw_os_error(5))
-            } else {
-                Ok(calls)
-            }
-        });
+        let mut delays = 0;
+        let result = super::retry_transient(
+            3,
+            || delays += 1,
+            || {
+                calls += 1;
+                if calls < 2 {
+                    Err(Error::from_raw_os_error(5))
+                } else {
+                    Ok(calls)
+                }
+            },
+        );
         assert_eq!(result.expect("second attempt succeeds"), 2);
+        assert_eq!(delays, 1);
     }
 
     #[test]

@@ -5,7 +5,6 @@
 )]
 use crate::support::*;
 use serde_json::Value;
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -648,53 +647,37 @@ fn render_append_reports_write_error_for_read_only_destination() {
 }
 
 #[test]
-fn render_append_serializes_sixteen_concurrent_processes() {
-    let root = temp_root("append-concurrent");
+fn render_append_twice_produces_two_lines() {
+    let root = temp_root("append-serial");
     write_file(&root.join("record.json.j2"), "{\"id\": {{ id }}}");
     let destination = root.join("records.jsonl");
-    let mut children = Vec::new();
-    for id in 0..16 {
-        children.push(
-            Command::new(env!("CARGO_BIN_EXE_sc-compose"))
-                .args([
-                    "render",
-                    "--mode",
-                    "file",
-                    "--root",
-                    root.to_str().unwrap(),
-                    "--file",
-                    "record.json.j2",
-                    "--var",
-                    &format!("id={id}"),
-                    "--append",
-                    destination.to_str().unwrap(),
-                ])
-                .spawn()
-                .unwrap(),
-        );
-    }
-    for (index, mut child) in children.into_iter().enumerate() {
+    for id in ["first", "second"] {
+        let output = sc_compose()
+            .args([
+                "render",
+                "--mode",
+                "file",
+                "--root",
+                root.to_str().unwrap(),
+                "--file",
+                "record.json.j2",
+                "--var",
+                &format!("id={id}"),
+                "--append",
+                destination.to_str().unwrap(),
+            ])
+            .output()
+            .unwrap();
         assert!(
-            child.wait().unwrap().success(),
-            "append process {index} failed"
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
         );
     }
-    let records: Vec<Value> = fs::read_to_string(destination)
-        .unwrap()
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect();
-    assert_eq!(records.len(), 16);
-    let ids: BTreeSet<String> = records
-        .iter()
-        .map(|record| {
-            record["id"]
-                .as_str()
-                .expect("id must be a string")
-                .to_owned()
-        })
-        .collect();
-    assert_eq!(ids, (0..16).map(|id| id.to_string()).collect());
+    assert_eq!(
+        std::fs::read_to_string(destination).unwrap(),
+        "{\"id\":\"first\"}\n{\"id\":\"second\"}\n"
+    );
 }
 
 #[test]
