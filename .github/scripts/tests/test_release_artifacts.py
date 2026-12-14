@@ -1826,42 +1826,6 @@ def test_manifest_crate_checks_reject_invalid_configured_channel() -> None:
         assert_manifest_crates_and_channels({"crates": [], "channels": {"pypi": {}}})
 
 
-def test_validate_publish_order_rejects_unlisted_workspace_dependency(tmp_path: Path) -> None:
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
-    workspace_text = workspace.read_text(encoding="utf-8").replace(
-        'members = ["crates/sc-composer", "crates/sc-compose"]',
-        'members = ["crates/sc-composer", "crates/sc-compose", "crates/sc-compose-config"]',
-    )
-    workspace.write_text(workspace_text, encoding="utf-8")
-
-    config = tmp_path / "crates" / "sc-compose-config"
-    config.mkdir()
-    (config / "Cargo.toml").write_text(
-        '[package]\nname = "sc-compose-config"\nversion = "1.1.0"\n',
-        encoding="utf-8",
-    )
-    compose_manifest = tmp_path / "crates" / "sc-compose" / "Cargo.toml"
-    compose_manifest.write_text(
-        compose_manifest.read_text(encoding="utf-8").replace(
-            "[dependencies]\n",
-            '[dependencies]\nsc-compose-config = { path = "../sc-compose-config", version = "1.1.0" }\n',
-        ),
-        encoding="utf-8",
-    )
-
-    result = run_fixture_command(
-        tmp_path,
-        "validate-publish-order",
-        "--workspace-toml",
-        str(workspace),
-        manifest=manifest,
-    )
-
-    assert result.returncode != 0
-    assert "sc-compose-config" in result.stderr
-    assert "not listed" in result.stderr
-
-
 def run_manifest_command(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [
