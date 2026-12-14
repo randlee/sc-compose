@@ -341,10 +341,35 @@ fn unreadable_file_warns_without_blocking_other_layers() {
             .iter()
             .any(|warning| matches!(warning, ConfigWarning::FileUnreadable { .. }))
     );
-    assert_eq!(
-        settings.log_root.value,
-        dir.path().canonicalize().unwrap().join("logs")
-    );
+    #[cfg(windows)]
+    let expected = {
+        use std::path::{Component, PathBuf, Prefix};
+
+        let canonical = dir.path().canonicalize().unwrap();
+        let mut components = canonical.components();
+        let Some(Component::Prefix(prefix)) = components.next() else {
+            panic!("canonical Windows path must have a prefix");
+        };
+        let mut display = match prefix.kind() {
+            Prefix::VerbatimDisk(drive) => PathBuf::from(format!("{}:\\", char::from(drive))),
+            Prefix::VerbatimUNC(server, share) => {
+                let mut path = PathBuf::from(r"\\");
+                path.push(server);
+                path.push(share);
+                path
+            }
+            _ => panic!("expected a canonical disk or UNC path"),
+        };
+        for component in components {
+            if !matches!(component, Component::RootDir) {
+                display.push(component.as_os_str());
+            }
+        }
+        display.join("logs")
+    };
+    #[cfg(not(windows))]
+    let expected = dir.path().canonicalize().unwrap().join("logs");
+    assert_eq!(settings.log_root.value, expected);
 }
 
 #[cfg(unix)]
