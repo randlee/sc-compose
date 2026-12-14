@@ -14,6 +14,11 @@ pub enum DiagnosticSeverity {
     Info,
 }
 
+impl DiagnosticSeverity {
+    /// All supported values in declaration order.
+    pub const ALL: &[Self] = &[Self::Error, Self::Warning, Self::Info];
+}
+
 impl fmt::Display for DiagnosticSeverity {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let severity = match self {

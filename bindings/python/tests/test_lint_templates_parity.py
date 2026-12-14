@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+import pytest
 import sc_compose
 from _cli import cli_run
 
@@ -94,3 +95,19 @@ def test_named_lint_finding_has_mode_and_migration(tmp_path: Path, sc_compose_cl
     assert "migration" in finding["migration_recommendation"]
     sweep = sc_compose.lint_templates(root=root)
     assert sweep.payload["findings"][0] == finding
+
+
+def test_native_lint_signature_and_generator_inputs_stay_compatible(tmp_path: Path) -> None:
+    import inspect
+
+    signature = inspect.signature(sc_compose.lint_templates)
+    assert signature.parameters["templates"].default == ()
+    assert signature.parameters["root"].default == "."
+    assert signature.parameters["root"].kind == inspect.Parameter.KEYWORD_ONLY
+    template = tmp_path / "plain.md.j2"
+    template.write_text("plain text\n", encoding="utf-8")
+    listed = sc_compose.lint_templates([template], root=tmp_path)
+    generated = sc_compose.lint_templates((path for path in [template]), root=tmp_path)
+    assert _wheel_report(generated) == _wheel_report(listed)
+    with pytest.raises(TypeError):
+        sc_compose.lint_templates(42, root=tmp_path)

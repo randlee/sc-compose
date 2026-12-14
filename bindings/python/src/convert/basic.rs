@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use pyo3::prelude::*;
 use sc_composer::{InputValue, NamedTemplateAsset, ProfileName, RuntimeKind, VariableName};
 
+use crate::convert::helpers::collect_optional;
 use crate::convert::maps::extract_var_map;
 use crate::enums::parse_runtime_kind;
 use crate::errors::{config_error, validation_error};
@@ -11,16 +12,12 @@ use crate::types::{PyNamedTemplateAsset, PyPassConfig, PyProfileName, PyVariable
 pub(crate) fn extract_supporting_templates(
     value: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Vec<NamedTemplateAsset>> {
-    let Some(value) = value else {
-        return Ok(Vec::new());
-    };
-    let mut assets = Vec::new();
-    for item in value.try_iter()? {
-        let item = item?;
-        let asset = item.extract::<PyRef<'_, PyNamedTemplateAsset>>()?;
-        assets.push(asset.inner.clone());
-    }
-    Ok(assets)
+    collect_optional(value, |item| {
+        Ok(item
+            .extract::<PyRef<'_, PyNamedTemplateAsset>>()?
+            .inner
+            .clone())
+    })
 }
 
 pub(crate) fn extract_profile_name(value: &Bound<'_, PyAny>) -> PyResult<ProfileName> {
@@ -42,51 +39,35 @@ pub(crate) fn extract_variable_names(
     value: Option<&Bound<'_, PyAny>>,
     field: &str,
 ) -> PyResult<Vec<VariableName>> {
-    let Some(value) = value else {
-        return Ok(Vec::new());
-    };
-    let mut variables = Vec::new();
-    for item in value.try_iter()? {
-        let item = item?;
+    collect_optional(value, |item| {
         if let Ok(variable) = item.extract::<PyRef<'_, PyVariableName>>() {
-            variables.push(variable.inner.clone());
-            continue;
+            return Ok(variable.inner.clone());
         }
-
         let raw = item.extract::<String>().map_err(|_error| {
             validation_error(
                 format!("{field} entries must be strings or VariableName instances"),
                 None,
             )
         })?;
-        let variable = VariableName::new(raw.clone()).map_err(|error| {
+        VariableName::new(raw.clone()).map_err(|error| {
             validation_error(format!("invalid variable name `{raw}`: {error}"), None)
-        })?;
-        variables.push(variable);
-    }
-    Ok(variables)
+        })
+    })
 }
 
 pub(crate) fn extract_pass_configs(
     value: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Vec<sc_composer::PassConfig>> {
-    let Some(value) = value else {
-        return Ok(Vec::new());
-    };
-    let mut passes = Vec::new();
-    for item in value.try_iter()? {
-        let item = item?;
-        let pass = item
-            .extract::<PyRef<'_, PyPassConfig>>()
+    collect_optional(value, |item| {
+        item.extract::<PyRef<'_, PyPassConfig>>()
+            .map(|pass| pass.inner.clone())
             .map_err(|_error| {
                 validation_error(
                     "passes entries must be PassConfig instances".to_owned(),
                     None,
                 )
-            })?;
-        passes.push(pass.inner.clone());
-    }
-    Ok(passes)
+            })
+    })
 }
 
 pub(crate) fn extract_pass_contexts(

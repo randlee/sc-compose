@@ -1,6 +1,7 @@
 use pyo3::prelude::*;
 use sc_composer::{
-    DiagnosticCode, ExtractFormat, JsonEscapeMode, ProfileKind, RuntimeKind, UnknownVariablePolicy,
+    DiagnosticCode, DiagnosticSeverity, ExtractFormat, JsonEscapeMode, ProfileKind, RuntimeKind,
+    UnknownVariablePolicy, VariableSource,
 };
 
 use crate::errors::config_error;
@@ -8,88 +9,20 @@ use crate::errors::config_error;
 #[pyclass(name = "RuntimeKind")]
 pub(crate) struct PyRuntimeKind;
 
-#[pymethods]
-impl PyRuntimeKind {
-    #[classattr]
-    const CLAUDE: &'static str = "claude";
-    #[classattr]
-    const HERMES: &'static str = "hermes";
-    #[classattr]
-    const CODEX: &'static str = "codex";
-    #[classattr]
-    const GEMINI: &'static str = "gemini";
-    #[classattr]
-    const OPENCODE: &'static str = "opencode";
-}
-
 #[pyclass(name = "ProfileKind")]
 pub(crate) struct PyProfileKind;
-
-#[pymethods]
-impl PyProfileKind {
-    #[classattr]
-    const AGENT: &'static str = "agent";
-    #[classattr]
-    const COMMAND: &'static str = "command";
-    #[classattr]
-    const SKILL: &'static str = "skill";
-}
 
 #[pyclass(name = "UnknownVariablePolicy")]
 pub(crate) struct PyUnknownVariablePolicy;
 
-#[pymethods]
-impl PyUnknownVariablePolicy {
-    #[classattr]
-    const ERROR: &'static str = "error";
-    #[classattr]
-    const WARN: &'static str = "warn";
-    #[classattr]
-    const IGNORE: &'static str = "ignore";
-}
-
 #[pyclass(name = "JsonEscapeMode")]
 pub(crate) struct PyJsonEscapeMode;
-
-#[pymethods]
-impl PyJsonEscapeMode {
-    #[classattr]
-    const AUTO: &'static str = "auto";
-    #[classattr]
-    const LEGACY: &'static str = "legacy";
-}
 
 #[pyclass(name = "VariableSource")]
 pub(crate) struct PyVariableSource;
 
-#[pymethods]
-impl PyVariableSource {
-    #[classattr]
-    const EXPLICIT_INPUT: &'static str = "explicit_input";
-    #[classattr]
-    const ENVIRONMENT: &'static str = "environment";
-    #[classattr]
-    const BUILTIN: &'static str = "builtin";
-    #[classattr]
-    const TEMPLATE_INPUT_DEFAULT: &'static str = "template_input_default";
-    #[classattr]
-    const FRONTMATTER_DEFAULT: &'static str = "frontmatter_default";
-    #[classattr]
-    const INCLUDED_DEFAULT: &'static str = "included_default";
-}
-
 #[pyclass(name = "DiagnosticSeverity")]
 pub(crate) struct PyDiagnosticSeverity;
-
-#[pymethods]
-impl PyDiagnosticSeverity {
-    #[classattr]
-    const ERROR: &'static str = "error";
-    #[classattr]
-    const WARNING: &'static str = "warning";
-    #[classattr]
-    const INFO: &'static str = "info";
-}
 
 #[pyclass(name = "DiagnosticCode")]
 pub(crate) struct PyDiagnosticCode;
@@ -102,9 +35,25 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyVariableSource>()?;
     module.add_class::<PyDiagnosticSeverity>()?;
     module.add_class::<PyDiagnosticCode>()?;
-    let diagnostic_code = module.getattr("DiagnosticCode")?;
-    for code in DiagnosticCode::ALL {
-        diagnostic_code.setattr(code.as_str(), code.as_str())?;
+    add_values(module, "RuntimeKind", RuntimeKind::ALL)?;
+    add_values(module, "ProfileKind", ProfileKind::ALL)?;
+    add_values(module, "UnknownVariablePolicy", UnknownVariablePolicy::ALL)?;
+    add_values(module, "JsonEscapeMode", JsonEscapeMode::ALL)?;
+    add_values(module, "VariableSource", VariableSource::ALL)?;
+    add_values(module, "DiagnosticSeverity", DiagnosticSeverity::ALL)?;
+    add_values(module, "DiagnosticCode", DiagnosticCode::ALL)?;
+    Ok(())
+}
+
+fn add_values<T: serde::Serialize>(
+    module: &Bound<'_, PyModule>,
+    name: &str,
+    values: &[T],
+) -> PyResult<()> {
+    let class = module.getattr(name)?;
+    for value in values {
+        let value = crate::wire::enum_string(value);
+        class.setattr(value.to_ascii_uppercase(), value)?;
     }
     Ok(())
 }
@@ -117,42 +66,26 @@ fn parse_enum<T: serde::de::DeserializeOwned>(
         .map_err(|_error| error())
 }
 
-pub(crate) fn parse_runtime_kind(value: &Bound<'_, PyAny>) -> PyResult<RuntimeKind> {
-    let value = value.extract::<String>()?;
-    parse_enum(&value, || {
-        config_error(
-            format!("unknown runtime kind: {value}"),
-            Some("ERR_CONFIG_MODE"),
-        )
+fn parse_mode<T: serde::de::DeserializeOwned>(value: &str, noun: &str) -> PyResult<T> {
+    parse_enum(value, || {
+        config_error(format!("unknown {noun}: {value}"), Some("ERR_CONFIG_MODE"))
     })
+}
+
+pub(crate) fn parse_runtime_kind(value: &Bound<'_, PyAny>) -> PyResult<RuntimeKind> {
+    parse_mode(&value.extract::<String>()?, "runtime kind")
 }
 
 pub(crate) fn parse_profile_kind(value: &Bound<'_, PyAny>) -> PyResult<ProfileKind> {
-    let value = value.extract::<String>()?;
-    parse_enum(&value, || {
-        config_error(
-            format!("unknown profile kind: {value}"),
-            Some("ERR_CONFIG_MODE"),
-        )
-    })
+    parse_mode(&value.extract::<String>()?, "profile kind")
 }
 
 pub(crate) fn parse_unknown_variable_policy(value: &str) -> PyResult<UnknownVariablePolicy> {
-    parse_enum(value, || {
-        config_error(
-            format!("unknown unknown-variable policy: {value}"),
-            Some("ERR_CONFIG_MODE"),
-        )
-    })
+    parse_mode(value, "unknown-variable policy")
 }
 
 pub(crate) fn parse_json_escape_mode(value: &str) -> PyResult<JsonEscapeMode> {
-    parse_enum(value, || {
-        config_error(
-            format!("unknown JSON escape mode: {value}"),
-            Some("ERR_CONFIG_MODE"),
-        )
-    })
+    parse_mode(value, "JSON escape mode")
 }
 
 pub(crate) fn parse_extract_format(value: &str) -> PyResult<ExtractFormat> {
@@ -170,7 +103,38 @@ pub(crate) fn parse_extract_format(value: &str) -> PyResult<ExtractFormat> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sc_composer::{DiagnosticSeverity, VariableSource};
+
+    #[test]
+    fn enum_stubs_match_core_registries() {
+        fn check<T: serde::Serialize>(name: &str, values: &[T]) {
+            let stub = include_str!("../python/sc_compose/_native.pyi");
+            let header = format!("class {name}:\n");
+            let mut actual = stub
+                .split_once(&header)
+                .expect("enum stub exists")
+                .1
+                .split("\nclass ")
+                .next()
+                .unwrap()
+                .lines()
+                .filter_map(|line| line.trim().strip_suffix(": str"))
+                .map(str::to_owned)
+                .collect::<Vec<_>>();
+            let mut expected = values
+                .iter()
+                .map(|value| crate::wire::enum_string(value).to_ascii_uppercase())
+                .collect::<Vec<_>>();
+            actual.sort_unstable();
+            expected.sort_unstable();
+            assert_eq!(actual, expected, "{name}");
+        }
+        check("RuntimeKind", RuntimeKind::ALL);
+        check("ProfileKind", ProfileKind::ALL);
+        check("UnknownVariablePolicy", UnknownVariablePolicy::ALL);
+        check("JsonEscapeMode", JsonEscapeMode::ALL);
+        check("VariableSource", VariableSource::ALL);
+        check("DiagnosticSeverity", DiagnosticSeverity::ALL);
+    }
 
     #[test]
     fn diagnostic_code_stub_matches_the_core_registry() {

@@ -85,7 +85,7 @@ from ._native import (
     init_workspace,
     load_allowed_roots,
     load_var_file,
-    lint_templates as _lint_templates,
+    lint_templates,
     input_value_from_yaml,
     parse_template_document,
     render_all,
@@ -101,10 +101,6 @@ from ._native import (
     write_composed,
 )
 
-
-def lint_templates(templates=(), *, root=".") -> LintReport:
-    """Lint named templates or scan repository templates when none are given."""
-    return _lint_templates(templates, root=root)
 
 __all__ = [
     "BUILTIN_VARIABLE_NAMES",

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use pyo3::prelude::*;
 use pyo3::types::PyType;
@@ -16,6 +17,13 @@ use crate::convert::{json_to_py, py_to_json_value};
 use crate::errors::render_error_to_pyerr;
 use crate::types::PyVariableName;
 use crate::types::policy::python_bool_repr;
+
+fn display_paths(paths: &[PathBuf]) -> Vec<String> {
+    paths
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect()
+}
 
 /// Effective configuration roots and non-fatal configuration warnings.
 #[pyclass(name = "EffectiveRoots")]
@@ -107,11 +115,7 @@ impl PyDiagnostic {
 
     #[getter]
     fn include_chain(&self) -> Vec<String> {
-        self.inner
-            .include_chain
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect()
+        display_paths(&self.inner.include_chain)
     }
 }
 
@@ -400,20 +404,12 @@ impl PyResolveResult {
 
     #[getter]
     fn attempted_paths(&self) -> Vec<String> {
-        self.inner
-            .attempted_paths
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect()
+        display_paths(&self.inner.attempted_paths)
     }
 
     #[getter]
     fn ambiguity_candidates(&self) -> Vec<String> {
-        self.inner
-            .ambiguity_candidates
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect()
+        display_paths(&self.inner.ambiguity_candidates)
     }
 }
 
@@ -432,11 +428,7 @@ impl PyComposeResult {
 
     #[getter]
     fn resolved_files(&self) -> Vec<String> {
-        self.inner
-            .resolved_files
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect()
+        display_paths(&self.inner.resolved_files)
     }
 
     #[getter]
@@ -540,12 +532,9 @@ impl PyFrontmatter {
 
     #[getter]
     fn required_variables(&self) -> Vec<PyVariableName> {
-        self.inner
-            .required_variables()
-            .iter()
-            .cloned()
-            .map(|inner| PyVariableName { inner })
-            .collect()
+        crate::wire::wrap(self.inner.required_variables(), |inner| PyVariableName {
+            inner,
+        })
     }
 
     #[getter]
@@ -560,12 +549,7 @@ impl PyFrontmatter {
 
     #[getter]
     fn diagnostics(&self) -> Vec<PyDiagnostic> {
-        self.inner
-            .diagnostics()
-            .iter()
-            .cloned()
-            .map(|inner| PyDiagnostic { inner })
-            .collect()
+        crate::wire::wrap(self.inner.diagnostics(), |inner| PyDiagnostic { inner })
     }
 }
 
@@ -587,12 +571,7 @@ impl PyParsedTemplate {
 
     #[getter]
     fn passes(&self) -> Vec<PyFrontmatter> {
-        self.inner
-            .passes()
-            .iter()
-            .cloned()
-            .map(|inner| PyFrontmatter { inner })
-            .collect()
+        crate::wire::wrap(self.inner.passes(), |inner| PyFrontmatter { inner })
     }
 
     #[getter]
@@ -616,11 +595,7 @@ impl PyExpandedTemplate {
 
     #[getter]
     fn resolved_files(&self) -> Vec<String> {
-        self.inner
-            .resolved_files
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect()
+        display_paths(&self.inner.resolved_files)
     }
 
     /// Return the legacy single-frontmatter view for each expanded file.
@@ -654,11 +629,7 @@ impl PyExpandedTemplate {
             .map(|(path, frontmatters)| {
                 (
                     path.display().to_string(),
-                    frontmatters
-                        .iter()
-                        .cloned()
-                        .map(|inner| PyFrontmatter { inner })
-                        .collect(),
+                    crate::wire::wrap(frontmatters, |inner| PyFrontmatter { inner }),
                 )
             })
             .collect()
@@ -669,15 +640,7 @@ impl PyExpandedTemplate {
         self.inner
             .include_chains
             .iter()
-            .map(|(path, chain)| {
-                (
-                    path.display().to_string(),
-                    chain
-                        .iter()
-                        .map(|entry| entry.display().to_string())
-                        .collect(),
-                )
-            })
+            .map(|(path, chain)| (path.display().to_string(), display_paths(chain)))
             .collect()
     }
 
@@ -778,11 +741,7 @@ impl PyInitResult {
 
     #[getter]
     fn scanned_templates(&self) -> Vec<String> {
-        self.inner
-            .scanned_templates
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect()
+        display_paths(&self.inner.scanned_templates)
     }
 
     #[getter]

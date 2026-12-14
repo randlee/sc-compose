@@ -1,10 +1,7 @@
-use std::collections::BTreeMap;
-
 use pyo3::prelude::*;
 use pyo3::types::PyString;
 use sc_composer::{
-    ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, PassConfig, ResolverPolicy,
-    VariableName,
+    ComposeMode, ComposePolicy, ConfiningRoot, PassConfig, ResolverPolicy, VariableName,
 };
 
 use crate::convert::{
@@ -145,21 +142,10 @@ impl PyConfiningRoot {
 
     fn confine(&self, candidate: &Bound<'_, PyAny>) -> PyResult<String> {
         let candidate = coerce_path_like(candidate)?;
-        let canonical = sc_composer::resolve_template_path(&ComposeRequest {
-            runtime: None,
-            mode: ComposeMode::File {
-                template_path: candidate,
-            },
-            root: self.inner.clone(),
-            vars_input: BTreeMap::new(),
-            vars_env: BTreeMap::new(),
-            vars_defaults: BTreeMap::new(),
-            guidance_block: None,
-            user_prompt: None,
-            policy: ComposePolicy::default(),
-        })
-        .map_err(compose_error_to_pyerr)?;
-        Ok(canonical.resolved_path.display().to_string())
+        self.inner
+            .confine(candidate)
+            .map(|path| path.display().to_string())
+            .map_err(compose_error_to_pyerr)
     }
 
     fn __str__(&self) -> String {
@@ -403,6 +389,8 @@ mod tests {
 
     use super::super::request::{PyComposeRequest, compose_request_repr};
     use super::*;
+    use sc_composer::ComposeRequest;
+    use std::collections::BTreeMap;
 
     #[test]
     fn python_repr_helpers_match_python_style_output() {

@@ -23,3 +23,14 @@ pub(super) fn extract_string_key(value: &Bound<'_, PyAny>, message: &str) -> PyR
         .extract::<String>()
         .map_err(|_error| validation_error(message.to_owned(), None))
 }
+
+/// Convert an optional iterable without restricting its Python iterable protocol.
+pub(super) fn collect_optional<T>(
+    value: Option<&Bound<'_, PyAny>>,
+    mut convert: impl FnMut(&Bound<'_, PyAny>) -> PyResult<T>,
+) -> PyResult<Vec<T>> {
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
+    value.try_iter()?.map(|item| convert(&item?)).collect()
+}

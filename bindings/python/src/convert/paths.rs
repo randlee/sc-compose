@@ -1,21 +1,14 @@
 use pyo3::prelude::*;
 use sc_composer::ConfiningRoot;
 
-use crate::convert::helpers::coerce_path_like;
+use crate::convert::helpers::{coerce_path_like, collect_optional};
 use crate::errors::config_error;
 use crate::types::PyConfiningRoot;
 
 pub(crate) fn extract_allowed_roots(
     value: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Vec<ConfiningRoot>> {
-    let Some(value) = value else {
-        return Ok(Vec::new());
-    };
-    let mut roots = Vec::new();
-    for item in value.try_iter()? {
-        roots.push(extract_allowed_root(&item?)?);
-    }
-    Ok(roots)
+    collect_optional(value, extract_allowed_root)
 }
 
 fn extract_allowed_root(value: &Bound<'_, PyAny>) -> PyResult<ConfiningRoot> {

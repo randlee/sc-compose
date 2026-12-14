@@ -239,6 +239,17 @@ pub enum RuntimeKind {
     Opencode,
 }
 
+impl RuntimeKind {
+    /// All supported values in declaration order.
+    pub const ALL: &[Self] = &[
+        Self::Claude,
+        Self::Hermes,
+        Self::Codex,
+        Self::Gemini,
+        Self::Opencode,
+    ];
+}
+
 /// Logical profile kind resolved by shared or runtime-specific prompt lookup.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -249,6 +260,11 @@ pub enum ProfileKind {
     Command,
     /// Skill prompt profile.
     Skill,
+}
+
+impl ProfileKind {
+    /// All supported values in declaration order.
+    pub const ALL: &[Self] = &[Self::Agent, Self::Command, Self::Skill];
 }
 
 /// Validated profile identifier used by profile-mode resolution.
@@ -328,6 +344,11 @@ pub enum UnknownVariablePolicy {
     /// Ignore extra variables.
     #[default]
     Ignore,
+}
+
+impl UnknownVariablePolicy {
+    /// All supported values in declaration order.
+    pub const ALL: &[Self] = &[Self::Error, Self::Warn, Self::Ignore];
 }
 
 /// Data-driven resolver policy placeholder carried through request types.
@@ -475,6 +496,18 @@ pub enum VariableSource {
     FrontmatterDefault,
     /// Default declared in an included document frontmatter.
     IncludedDefault,
+}
+
+impl VariableSource {
+    /// All supported values in declaration order.
+    pub const ALL: &[Self] = &[
+        Self::ExplicitInput,
+        Self::Environment,
+        Self::Builtin,
+        Self::TemplateInputDefault,
+        Self::FrontmatterDefault,
+        Self::IncludedDefault,
+    ];
 }
 
 /// Resolve trace returned from profile or file resolution.

@@ -29,6 +29,11 @@ pub enum JsonEscapeMode {
     Auto,
 }
 
+impl JsonEscapeMode {
+    /// All supported values in declaration order.
+    pub const ALL: &[Self] = &[Self::Legacy, Self::Auto];
+}
+
 /// Output escaping policy selected by the caller for a template render.
 ///
 /// The renderer only consumes this opaque policy. Callers remain responsible

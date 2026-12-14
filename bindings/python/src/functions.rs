@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use pyo3::prelude::*;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::convert::{coerce_path_like, extract_pass_contexts, json_to_py, py_to_json_value};
 use crate::enums::parse_extract_format;
@@ -22,61 +22,49 @@ use crate::types::{
 #[pyclass(name = "LintReport")]
 #[derive(Clone, Debug)]
 struct PyLintReport {
-    inner: Value,
+    inner: sc_composer::DiagnosticEnvelope<Value>,
 }
 
 #[pymethods]
 impl PyLintReport {
     #[getter]
     fn schema_version(&self) -> String {
-        self.inner["schema_version"]
-            .as_str()
-            .unwrap_or_default()
-            .to_owned()
+        self.inner.schema_version.clone()
     }
 
     #[getter]
     fn payload(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        json_to_py(py, &self.inner["payload"])
+        json_to_py(py, &self.inner.payload)
     }
 
     #[getter]
     fn diagnostics(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        json_to_py(py, &self.inner["diagnostics"])
-    }
-}
-
-fn lint_report(payload: &Value, diagnostics: &Value) -> PyLintReport {
-    PyLintReport {
-        inner: json!({
-            "schema_version": sc_composer::DIAGNOSTIC_SCHEMA_VERSION,
-            "payload": payload,
-            "diagnostics": diagnostics,
-        }),
+        let diagnostics = serde_json::to_value(&self.inner.diagnostics)
+            .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
+        json_to_py(py, &diagnostics)
     }
 }
 
 /// Run template lint for the named templates, or the repository sweep when
 /// no templates are supplied.
 #[pyfunction]
-#[pyo3(signature = (templates=None, *, root=None))]
+#[pyo3(signature = (templates=None, *, root=None), text_signature = "(templates=(), *, root='.')")]
 fn lint_templates(
     py: Python<'_>,
     templates: Option<&Bound<'_, PyAny>>,
     root: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyLintReport> {
     let templates = extract_lint_templates(templates)?;
-    let root_path = root
-        .map(coerce_path_like)
-        .transpose()?
-        .unwrap_or_else(|| PathBuf::from("."))
-        .canonicalize()
-        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
-    let confining_root = sc_composer::ConfiningRoot::from_path_buf(root_path.clone());
+    let confining_root = sc_composer::ConfiningRoot::new(
+        root.map(coerce_path_like)
+            .transpose()?
+            .unwrap_or_else(|| PathBuf::from(".")),
+    )
+    .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
     let mut policy = sc_composer::ComposePolicy::default();
     crate::config::apply_config(py, &confining_root, &mut policy)?;
     if templates.is_empty() {
-        repository_lint_report(&root_path, &policy.allowed_roots)
+        repository_lint_report(confining_root.as_path(), &policy.allowed_roots)
     } else {
         named_lint_report(&templates, &confining_root, &policy)
     }
@@ -102,7 +90,9 @@ fn repository_lint_report(
         sc_composer::lint_repository_report(root, allowed_roots).map_err(compose_error_to_pyerr)?;
     let payload = serde_json::to_value(report)
         .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
-    Ok(lint_report(&payload, &Value::Array(Vec::new())))
+    Ok(PyLintReport {
+        inner: sc_composer::DiagnosticEnvelope::new(payload, Vec::new()),
+    })
 }
 
 fn named_lint_report(
@@ -114,9 +104,9 @@ fn named_lint_report(
         sc_composer::lint_templates(templates, root, policy).map_err(compose_error_to_pyerr)?;
     let payload = serde_json::to_value(&report)
         .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
-    let diagnostics = serde_json::to_value(&report.diagnostics)
-        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
-    Ok(lint_report(&payload, &diagnostics))
+    Ok(PyLintReport {
+        inner: sc_composer::DiagnosticEnvelope::new(payload, report.diagnostics),
+    })
 }
 
 /// Render a parsed multi-pass template from fully resolved per-pass contexts.

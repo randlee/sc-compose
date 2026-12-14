@@ -14,6 +14,16 @@ use crate::types::{
     ResolverPolicy, RuntimeKind,
 };
 
+impl ConfiningRoot {
+    /// Resolve an existing candidate path inside this confinement root.
+    ///
+    /// # Errors
+    /// Returns the resolver error for missing, unreadable or escaping paths.
+    pub fn confine(&self, candidate: impl AsRef<Path>) -> Result<PathBuf, ComposeError> {
+        canonicalize_with_roots(candidate, self.as_path(), &[])
+    }
+}
+
 /// Resolve the template path targeted by a compose request.
 ///
 /// In file mode, this canonicalizes the explicit path under the configured
@@ -801,5 +811,34 @@ mod tests {
             Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => false,
             Err(error) => panic!("failed to create symlink: {error}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod confine_tests {
+    use super::*;
+
+    #[test]
+    fn confine_resolves_inside_and_rejects_escape_and_missing() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let directory = sandbox.path().join("root");
+        std::fs::create_dir(&directory).unwrap();
+        let inside = directory.join("inside.j2");
+        let outside = sandbox.path().join("outside.j2");
+        std::fs::write(&inside, "inside").unwrap();
+        std::fs::write(&outside, "outside").unwrap();
+        let root = ConfiningRoot::new(&directory).unwrap();
+        assert_eq!(
+            root.confine("inside.j2").unwrap(),
+            inside.canonicalize().unwrap()
+        );
+        assert_eq!(
+            root.confine(&outside).unwrap_err().code(),
+            Some(DiagnosticCode::ErrResolveEscape)
+        );
+        assert_eq!(
+            root.confine("missing.j2").unwrap_err().code(),
+            Some(DiagnosticCode::ErrResolveNotFound)
+        );
     }
 }
