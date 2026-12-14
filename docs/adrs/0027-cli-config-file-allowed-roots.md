@@ -49,10 +49,11 @@ Configuration is file and environment I/O, a driven adapter: it is loaded at
 each deliverable's edge, never in the cores. `crates/sc-compose-config`
 depends only on `sc-config` (TOML feature) and approved serde/error crates. It
 knows the `[allowed_roots]` schema, layer order, drop-ins, path resolution and
-provenance, and nothing about templates. It exposes one call:
-
-`load_allowed_roots(start: &Path) -> EffectiveRoots`: each entry
-`{name, path, source}` plus warnings.
+provenance, and nothing about templates. It exposes `load_from(start: &Path)`
+(and `load(&LoadContext)` for an explicit context), returning `Settings`: the
+allowed roots, each `{name, path, source}`, the other path settings, and
+warnings. Each wheel projects `Settings` into its own `EffectiveRoots` value.
+(Amended 2026-12-14 to the shipped interface; comp-hnh2v.125.)
 
 `sc-composer` and `sc-composer-beads` do not depend on it; they keep taking
 roots as data. Every deliverable that confines reads (the `sc-compose` CLI,
