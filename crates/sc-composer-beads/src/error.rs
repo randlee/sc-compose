@@ -553,15 +553,6 @@ impl BeadComposeError {
     pub const REQUEST_DESERIALIZATION_FAILED_CODE: &'static str =
         "BEADS_REQUEST_DESERIALIZATION_FAILED";
 
-    /// Stable invalid direct-pour request code.
-    pub const DIRECT_REQUEST_INVALID_CODE: &'static str = "BEADS_DIRECT_REQUEST_INVALID";
-    /// Stable direct-pour staging failure code.
-    pub const DIRECT_STAGING_FAILED_CODE: &'static str = "BEADS_DIRECT_STAGING_FAILED";
-    /// Stable direct-pour source lookup failure code.
-    pub const DIRECT_SOURCE_FAILED_CODE: &'static str = "BEADS_DIRECT_SOURCE_FAILED";
-    /// Stable direct-pour source snapshot failure code.
-    pub const DIRECT_SNAPSHOT_FAILED_CODE: &'static str = "BEADS_DIRECT_SNAPSHOT_FAILED";
-
     /// Stable code for [`BeadComposeError::RelationEndpointInvalid`].
     pub const RELATION_ENDPOINT_INVALID_CODE: &'static str = "BEADS_RELATION_ENDPOINT_INVALID";
 
@@ -614,9 +605,6 @@ impl BeadComposeError {
 
     /// Stable code for [`BeadComposeError::BdUnavailable`].
     pub const BD_UNAVAILABLE_CODE: &'static str = "BEADS_BD_UNAVAILABLE";
-
-    /// Stable code for [`BeadComposeError::ProcessCaptureFailed`].
-    pub const BD_CAPTURE_FAILED_CODE: &'static str = "BEADS_BD_CAPTURE_FAILED";
 
     /// Stable code for [`BeadComposeError::ProcessArgumentInvalid`].
     pub const PROCESS_ARGUMENT_INVALID_CODE: &'static str = "BEADS_PROCESS_ARGUMENT_INVALID";
@@ -849,10 +837,10 @@ impl BeadComposeError {
     pub const fn code(&self) -> &'static str {
         match self {
             Self::CleanupFailed { error, .. } => error.code(),
-            Self::DirectRequestInvalid { .. } => Self::DIRECT_REQUEST_INVALID_CODE,
-            Self::DirectStagingFailed { .. } => Self::DIRECT_STAGING_FAILED_CODE,
-            Self::DirectSourceFailed { .. } => Self::DIRECT_SOURCE_FAILED_CODE,
-            Self::DirectSnapshotFailed { .. } => Self::DIRECT_SNAPSHOT_FAILED_CODE,
+            Self::DirectRequestInvalid { .. } => "BEADS_DIRECT_REQUEST_INVALID",
+            Self::DirectStagingFailed { .. } => "BEADS_DIRECT_STAGING_FAILED",
+            Self::DirectSourceFailed { .. } => "BEADS_DIRECT_SOURCE_FAILED",
+            Self::DirectSnapshotFailed { .. } => "BEADS_DIRECT_SNAPSHOT_FAILED",
             Self::RequestReadFailed { .. } => Self::REQUEST_READ_FAILED_CODE,
             Self::RequestDeserializationFailed { .. } => Self::REQUEST_DESERIALIZATION_FAILED_CODE,
             Self::RelationEndpointInvalid { .. } => Self::RELATION_ENDPOINT_INVALID_CODE,
@@ -874,7 +862,7 @@ impl BeadComposeError {
             Self::PourAuthorizationRequired => Self::POUR_AUTH_REQUIRED_CODE,
             Self::PourAuthorizationInvalid => Self::POUR_AUTH_INVALID_CODE,
             Self::BdUnavailable { .. } => Self::BD_UNAVAILABLE_CODE,
-            Self::ProcessCaptureFailed { .. } => Self::BD_CAPTURE_FAILED_CODE,
+            Self::ProcessCaptureFailed { .. } => "BEADS_BD_CAPTURE_FAILED",
             Self::ProcessArgumentInvalid { .. } => Self::PROCESS_ARGUMENT_INVALID_CODE,
             Self::ProcessOutputLimitExceeded { .. } => Self::PROCESS_OUTPUT_LIMIT_CODE,
             Self::RenderFailed { .. } => Self::RENDER_FAILED_CODE,

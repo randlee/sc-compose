@@ -304,11 +304,7 @@ fn check_dirty(runtime: &mut Runtime<'_>) -> Result<(), BeadComposeError> {
         "--json".into(),
     ])?;
     if output.exit_status != Some(0) {
-        let cause = if output.stderr.is_empty() {
-            output.stdout
-        } else {
-            output.stderr
-        };
+        let cause = output.diagnostic().to_owned();
         let error = BeadComposeError::GraphReadFailed {
             command: runtime
                 .stages
@@ -634,11 +630,7 @@ fn all_missing(output: &ProcessOutput) -> bool {
 }
 
 fn process_failure_cause(output: &ProcessOutput) -> String {
-    let diagnostic = if output.stderr.trim().is_empty() {
-        &output.stdout
-    } else {
-        &output.stderr
-    };
+    let diagnostic = output.diagnostic();
     if let Ok(value) = serde_json::from_str::<Value>(diagnostic)
         && let Some(cause) = value.get("error").and_then(Value::as_str)
     {

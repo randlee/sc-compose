@@ -820,11 +820,7 @@ pub(crate) fn run_stage_with_output(
         ));
         Ok(Ok(output))
     } else {
-        let diagnostic = if output.stderr.trim().is_empty() {
-            &output.stdout
-        } else {
-            &output.stderr
-        };
+        let diagnostic = output.diagnostic();
         let code = failure
             .error(output.exit_status, diagnostic)
             .code()

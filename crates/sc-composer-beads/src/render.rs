@@ -1,21 +1,15 @@
 //! Fixed-delimiter formula rendering.
 
-use std::collections::BTreeMap;
-use std::fs::{self, OpenOptions};
-use std::io::Write;
-use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use serde_json::Map;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
 
 use crate::error::BeadComposeError;
 use crate::paths::public_path_buf;
 
 const OPEN_DELIMITER: &str = "{{{";
 const CLOSE_DELIMITER: &str = "}}}";
-
-static TEMPORARY_OUTPUT_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 /// Render one Beads formula template with triple-brace composition delimiters.
 ///
@@ -211,15 +205,8 @@ pub(crate) fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), BeadCompo
     validate_output_destination(path)?;
     let temporary = temporary_output_path(path)?;
     let result = (|| {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)
+        crate::snapshot::write_new_synced(&temporary, contents)
             .map_err(|error| render_error(&error))?;
-        file.write_all(contents)
-            .map_err(|error| render_error(&error))?;
-        file.sync_all().map_err(|error| render_error(&error))?;
-        drop(file);
         replace_output(&temporary, path)
     })();
     if result.is_err() {
@@ -241,17 +228,9 @@ fn temporary_output_path(path: &Path) -> Result<std::path::PathBuf, BeadComposeE
             path: public_path_buf(path),
             source: None,
         })?;
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|error| BeadComposeError::RenderFailed {
-            message: error.to_string(),
-        })?
-        .as_nanos();
-    let sequence = TEMPORARY_OUTPUT_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    Ok(parent.join(format!(
-        ".{}.sc-compose-{}-{timestamp}-{sequence}.tmp",
-        name.to_string_lossy(),
-        std::process::id(),
+    Ok(parent.join(crate::snapshot::unique_name(
+        &format!(".{}.sc-compose-", name.to_string_lossy()),
+        ".tmp",
     )))
 }
 

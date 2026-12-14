@@ -47,22 +47,22 @@ fn error_envelope(error: &BeadComposeError) -> ErrorEnvelope<'static> {
         )),
         _ => graph_error_context(error),
     };
-    let (details, recovery) = match context {
-        Some((details, recovery)) => (Some(details), Some(recovery.to_owned())),
-        None => (None, None),
+    let (details, recovery) = match (error, context) {
+        (BeadComposeError::GraphPlanChanged { reason, changes }, _) => (
+            Some(json!({ "reason": reason, "changes": changes })),
+            Some(format!(
+                "The existing graph conflicts because {reason}: {}. Run sc-compose bead repour FORMULA --root ROOT (or sc-compose bead repour --request REQUEST for an attachment) with the original target to apply the intended revision.",
+                crate::revision::change_summary(changes)
+            )),
+        ),
+        (_, Some((details, recovery))) => (Some(details), Some(recovery.to_owned())),
+        (_, None) => (None, None),
     };
     ErrorEnvelope {
         code: error.code(),
         message: error.to_string(),
         details,
-        recovery: if let BeadComposeError::GraphPlanChanged { reason, changes } = error {
-            Some(format!(
-                "The existing graph conflicts because {reason}: {}. Run sc-compose bead repour FORMULA --root ROOT (or sc-compose bead repour --request REQUEST for an attachment) with the original target to apply the intended revision.",
-                crate::revision::change_summary(changes)
-            ))
-        } else {
-            recovery
-        },
+        recovery,
     }
 }
 
@@ -135,10 +135,6 @@ fn graph_error_context(error: &BeadComposeError) -> Option<(Value, &'static str)
 
 fn revision_error_context(error: &BeadComposeError) -> Option<(Value, &'static str)> {
     match error {
-        BeadComposeError::GraphPlanChanged { reason, changes } => Some((
-            json!({ "reason": reason, "changes": changes }),
-            "Run repour to apply the requested graph changes.",
-        )),
         BeadComposeError::GraphDirty => Some((
             json!({"reason": "dirty"}),
             "Run bd dolt commit or use --allow-uncommitted.",

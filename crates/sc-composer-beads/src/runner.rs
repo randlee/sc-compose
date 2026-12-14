@@ -62,6 +62,17 @@ pub struct ProcessOutput {
     pub elapsed: Duration,
 }
 
+impl ProcessOutput {
+    /// Stderr, or stdout when stderr is blank: the text that explains a failed run.
+    pub(crate) fn diagnostic(&self) -> &str {
+        if self.stderr.trim().is_empty() {
+            &self.stdout
+        } else {
+            &self.stderr
+        }
+    }
+}
+
 /// Executes a direct command for a Beads operation.
 pub trait ProcessRunner {
     /// Run `spec` directly and capture its bounded outcome.
@@ -346,29 +357,14 @@ where
     }
 }
 
-fn join_capture(reader: thread::JoinHandle<()>) -> io::Result<()> {
-    reader
-        .join()
-        .map_err(|_panic_payload| io::Error::other("child output reader panicked"))
-}
-
 fn join_capture_readers(
-    stdout_reader: thread::JoinHandle<()>,
-    stderr_reader: thread::JoinHandle<()>,
+    stdout: thread::JoinHandle<()>,
+    stderr: thread::JoinHandle<()>,
 ) -> io::Result<()> {
-    join_both(
-        || join_capture(stdout_reader),
-        || join_capture(stderr_reader),
-    )
-}
-
-fn join_both(
-    first: impl FnOnce() -> io::Result<()>,
-    second: impl FnOnce() -> io::Result<()>,
-) -> io::Result<()> {
-    let first_result = first();
-    let second_result = second();
-    first_result.and(second_result)
+    let panicked = |_payload| io::Error::other("child output reader panicked");
+    let stdout = stdout.join().map_err(panicked);
+    let stderr = stderr.join().map_err(panicked);
+    stdout.and(stderr)
 }
 
 #[derive(Debug)]
@@ -452,7 +448,7 @@ mod tests {
 
     use super::{
         CaptureEvent, CaptureTracker, CapturedStream, PROCESS_OUTPUT_LIMIT_BYTES, StreamKind,
-        capture_stream, is_process_output_limit_error, join_both, process_output_limit_error,
+        capture_stream, is_process_output_limit_error, process_output_limit_error,
     };
 
     #[test]
@@ -542,21 +538,17 @@ mod tests {
     }
 
     #[test]
-    fn reader_join_attempts_both_after_a_first_reader_panic() {
-        let calls = std::cell::Cell::new(0);
-        let error = join_both(
-            || {
-                calls.set(calls.get() + 1);
-                Err(std::io::Error::other("synthetic reader panic"))
-            },
-            || {
-                assert_eq!(calls.get(), 1);
-                calls.set(calls.get() + 1);
-                Ok(())
-            },
-        )
-        .expect_err("reader panic must remain a capture error");
-        assert_eq!(calls.get(), 2);
-        assert_eq!(error.kind(), std::io::ErrorKind::Other);
+    fn diagnostic_prefers_nonblank_stderr() {
+        let mut output = super::ProcessOutput {
+            exit_status: Some(1),
+            stdout: "stdout".into(),
+            stderr: String::new(),
+            elapsed: std::time::Duration::ZERO,
+        };
+        assert_eq!(output.diagnostic(), "stdout");
+        output.stderr = " \n\t".into();
+        assert_eq!(output.diagnostic(), "stdout");
+        output.stderr = "stderr".into();
+        assert_eq!(output.diagnostic(), "stderr");
     }
 }

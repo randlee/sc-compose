@@ -3,7 +3,6 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::{
     BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadComposeRequest, BeadDiagnostic,
@@ -144,8 +143,6 @@ fn with_cleanup_error(
     }
 }
 
-static STAGING_SEQUENCE: AtomicU64 = AtomicU64::new(0);
-
 /// Receipt fields a direct pour reports inside its private staging directory.
 const RENDERED_FORMULA_FIELD: &str = "rendered_formula";
 const PLAN_PATH_FIELD: &str = "graph.plan_path";
@@ -219,11 +216,7 @@ impl Drop for DirectStaging {
 /// returned value owns the directory and removes it on drop, including when
 /// resolving its canonical spelling fails after creation.
 fn create_direct_staging(root: &Path) -> Result<DirectStaging, BeadComposeError> {
-    let dir = root.join(format!(
-        ".sc-compose-pour-{}-{}",
-        std::process::id(),
-        STAGING_SEQUENCE.fetch_add(1, Ordering::Relaxed)
-    ));
+    let dir = root.join(crate::snapshot::unique_name(".sc-compose-pour-", ""));
     fs::create_dir(&dir).map_err(|source| BeadComposeError::DirectStagingFailed {
         path: dir.clone(),
         source: Box::new(source),
@@ -300,20 +293,12 @@ fn direct_pour_request(
 ) -> Result<(BeadComposeRequest, DirectStaging), BeadComposeError> {
     let parent = direct_parent(input.operation, input.parent.as_ref())?;
     let variables = direct_variables(input)?;
-    let root = if input.working_directory.is_absolute() {
-        input.working_directory.clone()
-    } else {
-        let cwd =
-            std::env::current_dir().map_err(|source| BeadComposeError::DirectStagingFailed {
-                path: PathBuf::from("."),
-                source: Box::new(source),
-            })?;
-        if input.working_directory == Path::new(".") {
-            cwd
-        } else {
-            cwd.join(&input.working_directory)
+    let root = std::path::absolute(&input.working_directory).map_err(|source| {
+        BeadComposeError::DirectStagingFailed {
+            path: input.working_directory.clone(),
+            source: Box::new(source),
         }
-    };
+    })?;
     let executable = input
         .bd_executable
         .as_deref()

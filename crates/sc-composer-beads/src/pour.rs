@@ -127,17 +127,12 @@ fn registry_error_receipt(
         };
         stage.stderr_excerpt = crate::runner::excerpt(&detail);
     }
+    let had_source = source.is_some();
     let error = BeadComposeError::ActiveRegistryResolutionFailed {
         exit_status: None,
         source: source.map(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>),
     };
-    if matches!(
-        error,
-        BeadComposeError::ActiveRegistryResolutionFailed {
-            source: Some(_),
-            ..
-        }
-    ) {
+    if had_source {
         diagnostics(&error);
     }
     failed_last_stage_receipt(request, rendered_formula, stages, &error)

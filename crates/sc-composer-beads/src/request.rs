@@ -220,19 +220,11 @@ pub(crate) fn parse_request_with_outcome(
 fn refused_formula_path(
     request: &BeadComposeRequest,
 ) -> Result<std::path::PathBuf, BeadComposeError> {
-    let path = if request.rendered_formula.is_absolute() {
-        request.rendered_formula.clone()
-    } else if request.working_directory.is_absolute() {
-        request.working_directory.join(&request.rendered_formula)
-    } else {
-        std::env::current_dir()
-            .map_err(|source| BeadComposeError::RequestReadFailed {
-                path: request.working_directory.clone(),
-                source,
-            })?
-            .join(&request.working_directory)
-            .join(&request.rendered_formula)
-    };
+    let path = std::path::absolute(request.working_directory.join(&request.rendered_formula))
+        .map_err(|source| BeadComposeError::RequestReadFailed {
+            path: request.working_directory.clone(),
+            source,
+        })?;
     // Refusal requires no filesystem validation: normalize lexically so missing
     // templates or output directories cannot mask the native identifier error.
     let mut normalized = std::path::PathBuf::new();

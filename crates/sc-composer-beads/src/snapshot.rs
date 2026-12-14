@@ -11,12 +11,32 @@ use crate::paths::public_path_buf;
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+/// Generate a process-unique name with a timestamp to avoid stale PID reuse.
+pub(crate) fn unique_name(prefix: &str, suffix: &str) -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    format!("{prefix}{}-{nanos}-{sequence}{suffix}", std::process::id())
+}
+
+/// Create and sync a new file, removing an incomplete file on write failure.
+pub(crate) fn write_new_synced(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    let result = file.write_all(contents).and_then(|()| file.sync_all());
+    drop(file);
+    if result.is_err() {
+        let _ = fs::remove_file(path);
+    }
+    result
+}
+
 pub(crate) struct InputSnapshot {
     path: PathBuf,
 }
 
 impl InputSnapshot {
-    pub(crate) fn reserve(destination: &Path) -> Result<Self, BeadComposeError> {
+    fn snapshot_path(destination: &Path) -> Result<PathBuf, BeadComposeError> {
         let parent = destination
             .parent()
             .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
@@ -37,15 +57,11 @@ impl InputSnapshot {
             },
             |format| format.output.trim_start_matches('.'),
         );
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(render_error)?
-            .as_nanos();
-        let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let path = parent.join(format!(
-            ".sc-compose-input-{}-{timestamp}-{sequence}.{suffix}",
-            std::process::id()
-        ));
+        Ok(parent.join(unique_name(".sc-compose-input-", &format!(".{suffix}"))))
+    }
+
+    pub(crate) fn reserve(destination: &Path) -> Result<Self, BeadComposeError> {
+        let path = Self::snapshot_path(destination)?;
         OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -55,14 +71,9 @@ impl InputSnapshot {
     }
 
     pub(crate) fn write(destination: &Path, contents: &[u8]) -> Result<Self, BeadComposeError> {
-        let snapshot = Self::reserve(destination)?;
-        let mut file = OpenOptions::new()
-            .write(true)
-            .open(snapshot.path())
-            .map_err(render_error)?;
-        file.write_all(contents).map_err(render_error)?;
-        file.sync_all().map_err(render_error)?;
-        Ok(snapshot)
+        let path = Self::snapshot_path(destination)?;
+        write_new_synced(&path, contents).map_err(render_error)?;
+        Ok(Self { path })
     }
 
     pub(crate) fn path(&self) -> &Path {
