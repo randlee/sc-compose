@@ -117,43 +117,14 @@ FR-24.24 = v1.7.0 (f4fda4b9) functions reachable with `--render-by bd`; FR-24.2 
 | Z3.3 non-UTF-8 wheel paths | Inside FR-24.2 if adopted: "non-UTF-8 path arguments accepted instead of `UnicodeEncodeError`; rendered bytes unchanged". **Rand approval item 5** |
 | Z1.19 sc-lint removal | Outside: `sc-compose lint` runner is not a rendering function; release note entry (Rand ruling 2026-12-13) |
 
-## GitHub issues (Rand 2026-12-13: "1148 and most gh issues were to be addressed")
-
-Each fix bead starts with a test that fails on develop; each issue closes when its bead lands.
+## GitHub issues (Rand 2026-12-13: "all gh issues more recent than 1148", plus #1148)
 
 | Issue | Bead | Work |
 |---|---|---|
-| #1144 final newline dropped | Z3.3 | `assemble_output` keeps the template's trailing newline (composer.rs:526) |
-| #998 `--output` also prints to stdout | Z3.3 | text mode writes only the file |
-| #818 frontmatter-init relative `--file` | Z3.3 | resolve against cwd like `validate` |
-| #615 missing `.beads/formulas/` | Z3.3 | create it, or pour the rendered formula by path |
-| #240 ERR_CONFIG_PARSE no path/line/column | Z3.3 | fill them in (field presence is unchanged; values now set) |
-| #169 quadratic nesting rejection | Z3.3 | stop at the depth cap; test is a step-count bound, not timing |
-| #357 temp_root non-RAII | Z3.3 | `tempfile::TempDir` in the ~12 test files |
-| #601 preflight fail-open | Z3.3 | generator failure fails the existing job (no new action) |
-| #168 `--var-file` not confined | Z3.6 | confine to `--root` plus config allowed roots (ADR-0027). **Pending Rand: FR-24.2 exception** |
-| #1148 raise_exception | Z4.1 | already on develop (6c1d52da, tests/raise_exception.rs); add the `--strict` known-name test, then close |
-| #1152 full front matter | Z4.2 | library returns all front-matter keys; CLI `--json` and wheel expose them |
-| #1164 relation rules | Z4.3 | sc-composer-beads expands `options` / `each` / format-string endpoints from `<formula>.relations.json` into concrete relations |
-| #1046 floors.toml | Z4.4 | read a template's declared sc-compose minimum and report it |
-| #607 html_escape_mode | Z4.5 | front-matter switch plus a diagnostic for unmarked fragments; both additive |
+| #1148 raise_exception | Z4.1 | already on develop (6c1d52da); add the `--strict` known-name test, then close |
 | #1149 benchmark report pack | Z4.6 | example pack in sc-compose-packs (after Z1.6); reuse closed PR #1150 |
-| #1151 sccache | Z4.7 | sccache action in existing ci.yml jobs (Rand named it 2026-12-13) |
+| #1151 sccache | Z4.7 | sccache action in the existing ci.yml jobs |
+| #1152 full front matter | Z4.2 | library returns all keys; CLI `--json` and wheel expose them |
+| #1164 relation rules | Z4.3 | sc-composer-beads expands `options` / `each` / format-string endpoints from `<formula>.relations.json` |
 
-Not in phase Z:
-- **Already fixed:** #611 (wheels are abi3-py39), so close it.
-- **Shipped:** #551 (bead attach/pour exist), so close it.
-- **Superseded by wave 1:** #572.
-- **Another repo:**
-  - #361 sc-lint;
-  - #503 ATM.
-- **Release process, for the next publish:**
-  - #648;
-  - #505;
-  - #502;
-  - #469.
-- **CI:**
-  - #851;
-  - #353.
-- **Blocked:** #1146 (beads-cache unpublished).
-- **Its own phase:** #56.
+Older issues are not in phase Z.
