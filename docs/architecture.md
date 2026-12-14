@@ -1547,16 +1547,17 @@ Layout rules:
 - required methods:
   - `list() -> Result<Vec<TemplateMeta>>`
   - `get_example(name: &str) -> Result<Option<TemplatePack>>`
-  - `get_template(name: &str) -> Result<Option<TemplatePack>, GetTemplateError>`
-  - `add(source: &Path, requested_name: Option<&str>) -> Result<TemplateAddResult, AddError>`
+  - `get_template(name: &str) -> Result<Option<TemplatePack>, PackError>`
+  - `add(source: &Path, requested_name: Option<&str>) -> Result<TemplateAddResult, PackError>`
 - examples and templates use the same abstraction with different layout rules:
   - examples list and named lookup operate on flat `*.j2` files,
   - templates list and named lookup operate on subdirectories and resolve the
     single root-level `*.j2` entry file when renderable,
-  - `AddError::AlreadyExists` is the structured duplicate-import path,
-  - `GetTemplateError::NotRenderable` is reserved for zero-or-many root-level
+  - `PackError::AlreadyExists` is the structured duplicate-import path,
+  - `PackError::NotRenderable` is reserved for zero-or-many root-level
     `*.j2` files,
-  - `GetTemplateError::Parse` covers manifest and filesystem read failures.
+  - manifest and filesystem read failures are `PackError` read/parse
+    variants (amended 2026-12-14: one error type; comp-hnh2v.127).
 
 Command extraction:
 
