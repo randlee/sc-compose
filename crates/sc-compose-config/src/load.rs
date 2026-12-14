@@ -31,10 +31,7 @@ struct Root {
 
 fn display_path(path: &Path) -> PathBuf {
     path.components()
-        .filter(|component| {
-            !matches!(component, std::path::Component::CurDir)
-                && !matches!(component, std::path::Component::Normal(value) if *value == ".")
-        })
+        .filter(|component| !matches!(component, std::path::Component::CurDir))
         .collect()
 }
 
@@ -183,17 +180,10 @@ pub fn load(ctx: &LoadContext) -> Settings {
 }
 
 impl Loader<'_> {
-    fn file(&mut self, path: PathBuf, base: &Path, source: &SettingSource) {
-        let display_path = match source {
-            SettingSource::DropIn(path)
-            | SettingSource::User(path)
-            | SettingSource::Project(path)
-            | SettingSource::Local(path) => path.clone(),
-            _ => path.clone(),
-        };
+    fn file(&mut self, path: &Path, display_path: &Path, base: &Path, source: &SettingSource) {
         let layer = LenientFile {
-            path,
-            display_path: display_path.clone(),
+            path: path.to_path_buf(),
+            display_path: display_path.to_path_buf(),
             warnings: Rc::clone(&self.warnings),
         };
         match Layers::new().push(layer).resolve() {
@@ -208,7 +198,7 @@ impl Loader<'_> {
                 .warnings
                 .borrow_mut()
                 .push(ConfigWarning::FileUnreadable {
-                    path: display_path,
+                    path: display_path.to_path_buf(),
                     message: error.to_string(),
                 }),
         }
@@ -225,7 +215,7 @@ impl Loader<'_> {
                         &mut self.warnings.borrow_mut(),
                     );
                     for path in paths {
-                        self.file(path.clone(), home, &SettingSource::DropIn(path));
+                        self.file(&path, &path, home, &SettingSource::DropIn(path.clone()));
                     }
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -239,7 +229,7 @@ impl Loader<'_> {
             }
             for name in ["sc-compose.toml", "sc-compose.local.toml"] {
                 let path = home.join(".sc").join(name);
-                self.file(path.clone(), home, &SettingSource::User(path));
+                self.file(&path, &path, home, &SettingSource::User(path.clone()));
             }
         }
         if let Some(project) = self
@@ -268,13 +258,15 @@ impl Loader<'_> {
                 .map_or_else(|| canonical_display(project), Path::to_path_buf);
             let path = project.join(".sc/sc-compose.toml");
             self.file(
-                path,
+                &path,
+                &display.join(".sc").join("sc-compose.toml"),
                 &display,
                 &SettingSource::Project(display.join(".sc").join("sc-compose.toml")),
             );
             let path = project.join(".sc/sc-compose.local.toml");
             self.file(
-                path,
+                &path,
+                &display.join(".sc").join("sc-compose.local.toml"),
                 &display,
                 &SettingSource::Local(display.join(".sc").join("sc-compose.local.toml")),
             );

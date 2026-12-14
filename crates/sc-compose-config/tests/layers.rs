@@ -45,6 +45,30 @@ fn fallible_defaults_are_none_without_process_paths() {
 }
 
 #[test]
+fn unreadable_project_config_uses_display_path_in_read_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("project");
+    std::fs::create_dir_all(project.join("nested")).unwrap();
+    std::fs::create_dir_all(project.join(".sc/sc-compose.toml")).unwrap();
+    let display = project.join("nested/..");
+    let mut ctx = context(&project, None);
+    ctx.workspace_display_root = Some(display.clone());
+    let expected_path = display.join(".sc/sc-compose.toml");
+    let expected_message = sc_config::ConfigError::Read {
+        path: expected_path.clone(),
+        source: std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "configuration path is not a regular file",
+        ),
+    }
+    .to_string();
+    let settings = load(&ctx);
+    assert!(settings.warnings.iter().any(|warning| matches!(warning,
+        ConfigWarning::FileUnreadable { path, message } if path == &expected_path && message == &expected_message
+    )), "{:?}", settings.warnings);
+}
+
+#[test]
 fn defaults_and_named_layers_have_stable_precedence() {
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path().join("home");

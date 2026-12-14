@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use sc_compose_config::{ConfigWarning, LoadContext, Settings};
+use sc_compose_config::{ConfigWarning, Settings};
 use sc_composer::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
 
 use crate::cli::{Cli, Command, ReportsSubcommand};
@@ -101,17 +101,11 @@ fn load_command_settings(
             return request_settings(parsed, cwd);
         }
     }
-    let (root, display) = command_root(command)
-        .and_then(|path| {
-            path.canonicalize()
-                .ok()
-                .map(|root| (root, absolute_path(display_cwd, path)))
-        })
-        .unwrap_or_else(|| (cwd.to_path_buf(), display_cwd.to_path_buf()));
-    (
-        sc_compose_config::load(&LoadContext::from_process_with_display(root, display)),
-        None,
-    )
+    let settings = command_root(command)
+        .and_then(|path| sc_compose_config::load_from(path).ok())
+        .or_else(|| sc_compose_config::load_from(display_cwd).ok())
+        .unwrap_or_else(|| empty_request_settings(cwd));
+    (settings, None)
 }
 
 fn request_settings(mut parsed: PreparedBead, cwd: &Path) -> (Settings, Option<PreparedBead>) {
@@ -132,14 +126,6 @@ fn request_settings(mut parsed: PreparedBead, cwd: &Path) -> (Settings, Option<P
     };
     let settings = settings.unwrap_or_else(|| empty_request_settings(cwd));
     (settings, Some(parsed))
-}
-
-fn absolute_path(cwd: &Path, path: &Path) -> PathBuf {
-    if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        cwd.join(path)
-    }
 }
 
 fn request_workspace_settings(path: &Path) -> std::io::Result<Settings> {

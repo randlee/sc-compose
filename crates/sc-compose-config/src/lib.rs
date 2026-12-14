@@ -43,14 +43,6 @@ impl LoadContext {
         Self::from_process_with_current_dir(workspace_root, std::env::current_dir())
     }
 
-    /// Capture process inputs with a separate lexical workspace path.
-    #[must_use]
-    pub fn from_process_with_display(workspace_root: PathBuf, display: PathBuf) -> Self {
-        let mut context = Self::from_process(workspace_root);
-        context.workspace_display_root = Some(display);
-        context
-    }
-
     fn from_process_with_current_dir(
         workspace_root: PathBuf,
         current_dir: std::io::Result<PathBuf>,

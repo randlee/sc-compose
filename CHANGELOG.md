@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- On Windows, include-escape diagnostics display a round-trip-checked canonical path for entry templates and absolute or verbatim includes; diagnostic codes and exit behavior are unchanged.
 - CLI pass inputs return exit 3 with `ERR_CONFIG_PARSE` for global `--var`/`--var-file` inputs before `--pass` without `--all`, pass groups without `--all`, and global inputs mixed with `--all`. Use pass-scoped inputs with `--all` (#1203, `comp-phase-z.14` option A).
 - Custom expression delimiters now share standard composition semantics: `TEMPLATE_NAME` contains the filename rather than the absolute path, defaults from included templates apply to rendering, and `variable_sources` includes builtins and included defaults exactly as standard rendering does (FR-24.2, `comp-phase-z.15` option A).
 - YAML extraction reports nested depth violations as `ERR_EXTRACT_INPUT_LIMIT` and nested duplicate keys as `ERR_EXTRACT_YAML_DUPLICATE_KEY`, replacing parser-dependent `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` or `ERR_EXTRACT_YAML_MALFORMED` fallbacks (plan Z3.3/Z1.11, FR-24.24).

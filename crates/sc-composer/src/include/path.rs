@@ -16,26 +16,14 @@ pub(super) fn resolve_include_path(
         .parent()
         .unwrap_or(root)
         .join(include_target);
-    match canonicalize_include(
-        &relative_candidate,
-        root,
-        allowed_roots,
-        stack,
-        !Path::new(include_target).is_absolute() && !explicit_verbatim(include_target),
-    ) {
+    match canonicalize_include(&relative_candidate, root, allowed_roots, stack) {
         Ok(path) => return Ok(path),
         Err(error) if error.code() == Some(DiagnosticCode::ErrIncludeNotFound) => {}
         Err(error) => return Err(error),
     }
 
     let root_candidate = root.join(include_target);
-    canonicalize_include(
-        &root_candidate,
-        root,
-        allowed_roots,
-        stack,
-        !Path::new(include_target).is_absolute() && !explicit_verbatim(include_target),
-    )
+    canonicalize_include(&root_candidate, root, allowed_roots, stack)
 }
 
 pub(super) fn canonicalize_include(
@@ -43,7 +31,6 @@ pub(super) fn canonicalize_include(
     root: &Path,
     allowed_roots: &[ConfiningRoot],
     stack: &[PathBuf],
-    simplify_generated: bool,
 ) -> Result<PathBuf, ComposeError> {
     let root = ConfiningRoot::from_path_buf(root.to_path_buf());
     match canonicalize_within_roots(candidate, &root, allowed_roots) {
@@ -65,7 +52,7 @@ pub(super) fn canonicalize_include(
             DiagnosticCode::ErrIncludeEscape,
             format!(
                 "include path escapes confinement root: {}",
-                display_escape_path(&escape.candidate, simplify_generated).display()
+                display_escape_path(&escape.candidate).display()
             ),
             stack.to_vec(),
         )
@@ -73,28 +60,13 @@ pub(super) fn canonicalize_include(
     }
 }
 
-fn explicit_verbatim(value: &str) -> bool {
+pub(super) fn display_escape_path(path: &Path) -> PathBuf {
     #[cfg(windows)]
     {
-        use std::path::{Component, Prefix};
-        matches!(Path::new(value).components().next(), Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::Verbatim(_) | Prefix::VerbatimDisk(_) | Prefix::VerbatimUNC(_, _)))
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = value;
-        false
-    }
-}
-
-pub(super) fn display_escape_path(path: &Path, simplify_generated: bool) -> PathBuf {
-    #[cfg(windows)]
-    {
-        if simplify_generated && let Ok(canonical) = path.canonicalize() {
+        if let Ok(canonical) = path.canonicalize() {
             return canonical_display_with(&canonical, Path::canonicalize);
         }
     }
-    #[cfg(not(windows))]
-    let _ = simplify_generated;
     path.to_path_buf()
 }
 
@@ -138,16 +110,14 @@ mod display_tests {
     use super::*;
 
     #[test]
-    fn generated_disk_path_round_trips_and_explicit_verbatim_is_preserved() {
+    fn canonical_disk_path_round_trips() {
         let temp = tempfile::tempdir().unwrap();
         let file = temp.path().join("outside.md");
         std::fs::write(&file, "outside").unwrap();
         let canonical = file.canonicalize().unwrap();
-        let displayed = display_escape_path(&canonical, true);
+        let displayed = display_escape_path(&canonical);
         assert!(!displayed.to_string_lossy().starts_with(r"\\?\"));
         assert_eq!(displayed.canonicalize().unwrap(), canonical);
-        assert_eq!(display_escape_path(&canonical, false), canonical);
-        assert!(explicit_verbatim(canonical.to_str().unwrap()));
     }
 
     #[test]
