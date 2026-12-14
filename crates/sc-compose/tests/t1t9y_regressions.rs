@@ -2,9 +2,8 @@ mod support;
 
 use serde_json::Value;
 use std::fs;
-use std::io::Write;
 use std::process::{Command, Stdio};
-use support::{sc_compose, temp_root, write_file};
+use support::{bounded_command, sc_compose, temp_root, write_file};
 
 fn assert_second_variable_reader_is_refused(command: &str) {
     let root = temp_root("single-stdin-source");
@@ -30,19 +29,10 @@ fn assert_second_variable_reader_is_refused(command: &str) {
             invocation.args(["--all", "--pass", "1"]);
         }
         invocation.args(["--var-file", "-", "--var-file", "-"]);
-        let mut child = invocation
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(br#"{"name":"from-stdin"}"#)
-            .unwrap();
-        let output = child.wait_with_output().unwrap();
+        let input = root.join("stdin.json");
+        write_file(&input, r#"{"name":"from-stdin"}"#);
+        invocation.stdin(Stdio::from(fs::File::open(input).unwrap()));
+        let output = bounded_command::run_command(&mut invocation);
         let value: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(output.status.code(), Some(2), "{command}: {output:?}");
         assert_eq!(
@@ -73,7 +63,7 @@ fn assert_command_lifecycle(arguments: &[&str], expected_action: &str) {
     {
         let mut command = sc_compose();
         let log = command.log_root_path().join("logs/sc-compose.log.jsonl");
-        let output = command.args(arguments).output().unwrap();
+        let output = command.args(arguments).bounded_output().unwrap();
         let events = match fs::read_to_string(log) {
             Ok(contents) => contents,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
@@ -122,7 +112,10 @@ fn failed_help_emits_one_failed_command_lifecycle() {
 fn one_stdin_pass_file_supplies_both_union_and_pass_defaults() {
     let root = temp_root("single-pass-stdin");
     write_file(&root.join("template.j2"), "{{ name }}");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
+    let input = root.join("stdin.json");
+    write_file(&input, r#"{"name":"from-stdin"}"#);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sc-compose"));
+    command
         .args(["render", "--root"])
         .arg(&root)
         .args([
@@ -135,18 +128,8 @@ fn one_stdin_pass_file_supplies_both_union_and_pass_defaults() {
             "-",
             "--json",
         ])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(br#"{"name":"from-stdin"}"#)
-        .unwrap();
-    let output = child.wait_with_output().unwrap();
+        .stdin(Stdio::from(fs::File::open(input).unwrap()));
+    let output = bounded_command::run_command(&mut command);
     assert!(output.status.success(), "{output:?}");
     let value: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(value["payload"]["body"], "from-stdin");

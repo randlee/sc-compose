@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 import textwrap
 from pathlib import Path
@@ -11,6 +10,7 @@ import pytest
 
 import sc_compose
 
+from _cli import run_with_failure_output
 
 FIXTURE_ROOT = (
     Path(__file__).resolve().parents[3]
@@ -219,11 +219,19 @@ def test_collect_variables_handles_environment_without_racing_process_state() ->
         """
     )
 
-    without_prefix = subprocess.run(
-        [sys.executable, "-c", script, ""], env=environment, capture_output=True, text=True
+    without_prefix = run_with_failure_output(
+        [sys.executable, "-c", script, ""],
+        purpose="non-Unicode environment child without prefix",
+        env=environment,
+        capture_output=True,
+        text=True,
     )
-    with_prefix = subprocess.run(
-        [sys.executable, "-c", script, "SC_"], env=environment, capture_output=True, text=True
+    with_prefix = run_with_failure_output(
+        [sys.executable, "-c", script, "SC_"],
+        purpose="non-Unicode environment child with prefix",
+        env=environment,
+        capture_output=True,
+        text=True,
     )
 
     assert without_prefix.returncode == 0, without_prefix.stderr

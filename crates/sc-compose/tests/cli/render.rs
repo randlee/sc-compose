@@ -44,7 +44,7 @@ fn render_validate_and_verify_reject_pass_groups_without_all() {
         }
         let output = invocation
             .args(["--pass", "1", "--var", "name=pass", "--json"])
-            .output()
+            .bounded_output()
             .unwrap();
 
         assert_eq!(
@@ -86,7 +86,7 @@ fn render_rejects_global_input_before_pass_without_all() {
                 "name=pass",
                 "--json",
             ])
-            .output()
+            .bounded_output()
             .unwrap();
 
         assert_eq!(output.status.code(), Some(3), "{flag}");
@@ -133,7 +133,7 @@ fn render_rejects_global_vars_mixed_with_all_pass_inputs() {
                 ])
                 .args(scenario)
                 .args(["--json"])
-                .output()
+                .bounded_output()
                 .unwrap();
 
             assert_eq!(
@@ -152,7 +152,7 @@ fn render_rejects_global_vars_mixed_with_all_pass_inputs() {
 fn nested_bead_validate_does_not_strip_pass_options() {
     let output = sc_compose()
         .args(["bead", "validate", "--pass", "1", "--json"])
-        .output()
+        .bounded_output()
         .unwrap();
 
     assert_eq!(output.status.code(), Some(3));
@@ -666,7 +666,7 @@ fn render_append_twice_produces_two_lines() {
                 "--append",
                 destination.to_str().unwrap(),
             ])
-            .output()
+            .bounded_output()
             .unwrap();
         assert!(
             output.status.success(),

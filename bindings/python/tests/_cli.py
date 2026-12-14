@@ -77,19 +77,30 @@ def cli_run(
         }
         child_env.update(env)
     command = [str(executable), *args]
+    return run_with_failure_output(
+        command,
+        purpose="prebuilt sc-compose CLI",
+        cwd=REPOSITORY_ROOT,
+        env=child_env,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+
+def run_with_failure_output(
+    command: list[str],
+    *,
+    purpose: str,
+    timeout: float = CLI_RUN_HANG_GUARD_SECONDS,
+    **options: Any,
+) -> subprocess.CompletedProcess[str]:
+    """Bound a child only on failure, preserving its completed result and output."""
     try:
-        return subprocess.run(
-            command,
-            cwd=REPOSITORY_ROOT,
-            env=child_env,
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=CLI_RUN_HANG_GUARD_SECONDS,
-        )
+        return subprocess.run(command, timeout=timeout, **options)
     except subprocess.TimeoutExpired as error:
         pytest.fail(
-            f"prebuilt sc-compose CLI exceeded its {CLI_RUN_HANG_GUARD_SECONDS}s hang guard; "
+            f"{purpose} exceeded its {timeout}s hang guard; "
             f"stdout={error.stdout!r}; stderr={error.stderr!r}"
         )
 

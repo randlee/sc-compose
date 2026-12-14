@@ -8,6 +8,7 @@ import pytest
 from _cli import (
     CLI_BUILD_HANG_GUARD_SECONDS,
     resolve_sc_compose_cli,
+    run_with_failure_output,
 )
 
 
@@ -74,3 +75,36 @@ def test_cli_build_timeout_reports_output_and_does_not_retry(
     assert "cargo stdout" in str(failure.value)
     assert "cargo stderr" in str(failure.value)
     assert len(calls) == 1
+
+
+def test_shared_child_guard_preserves_completed_output_without_retry(monkeypatch):
+    completed = subprocess.CompletedProcess(["child"], 3, "child stdout", "child stderr")
+    calls = []
+
+    def finish(command, **options):
+        calls.append((command, options))
+        return completed
+
+    monkeypatch.setattr(subprocess, "run", finish)
+    assert run_with_failure_output(["child"], purpose="controlled child", timeout=17) is completed
+    assert len(calls) == 1
+    assert calls[0][1]["timeout"] == 17
+
+
+def test_shared_child_guard_reports_timeout_output_without_retry(monkeypatch):
+    calls = []
+
+    def expired(command, **options):
+        calls.append((command, options))
+        raise subprocess.TimeoutExpired(
+            command, options["timeout"], output="captured stdout", stderr="captured stderr"
+        )
+
+    monkeypatch.setattr(subprocess, "run", expired)
+    with pytest.raises(pytest.fail.Exception) as caught:
+        run_with_failure_output(["child"], purpose="controlled child", timeout=17)
+    message = str(caught.value)
+    assert "controlled child" in message
+    assert "captured stdout" in message and "captured stderr" in message
+    assert len(calls) == 1
+    assert calls[0][1]["timeout"] == 17
