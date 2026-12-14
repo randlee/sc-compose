@@ -1,4 +1,3 @@
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -7,71 +6,74 @@ mod layout;
 mod materialization;
 mod metadata;
 
-pub(crate) use layout::{ARCHIVE_ROOT_RELATIVE_PATH, LATEST_ROOT_RELATIVE_PATH};
-pub(crate) use metadata::ReportMetadata;
+pub use layout::{ARCHIVE_ROOT_RELATIVE_PATH, LATEST_ROOT_RELATIVE_PATH};
+pub use metadata::ReportMetadata;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ReportOutputRequest {
-    pub(crate) report_id: String,
-    pub(crate) kind: String,
-    pub(crate) status: String,
-    pub(crate) entrypoint: PathBuf,
-    pub(crate) metadata_path: PathBuf,
-    pub(crate) latest_artifacts: Vec<PathBuf>,
-    pub(crate) archive: bool,
+pub struct ReportOutputRequest {
+    pub report_id: String,
+    pub kind: String,
+    pub status: String,
+    pub entrypoint: PathBuf,
+    pub metadata_path: PathBuf,
+    pub latest_artifacts: Vec<PathBuf>,
+    pub archive: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct MaterializedReport {
-    pub(crate) report_id: String,
-    pub(crate) kind: String,
-    pub(crate) produced_at: String,
-    pub(crate) status: String,
+pub struct MaterializedReport {
+    pub report_id: String,
+    pub kind: String,
+    pub produced_at: String,
+    pub status: String,
     #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) entrypoint: PathBuf,
+    pub entrypoint: PathBuf,
     #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) metadata: PathBuf,
+    pub metadata: PathBuf,
     #[serde(rename = "artifacts")]
     #[serde(serialize_with = "crate::path_utils::serialize_paths")]
-    pub(crate) latest_artifacts: Vec<PathBuf>,
+    pub latest_artifacts: Vec<PathBuf>,
     #[serde(serialize_with = "crate::path_utils::serialize_paths")]
-    pub(crate) archived_artifacts: Vec<PathBuf>,
+    pub archived_artifacts: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct FinalizeReportRequest {
-    pub(crate) report_id: String,
-    pub(crate) kind: String,
-    pub(crate) status: String,
-    pub(crate) entrypoint: PathBuf,
-    pub(crate) artifacts: Vec<PathBuf>,
-    pub(crate) archive: bool,
+pub struct FinalizeReportRequest {
+    pub report_id: String,
+    pub kind: String,
+    pub status: String,
+    pub entrypoint: PathBuf,
+    pub artifacts: Vec<PathBuf>,
+    pub archive: bool,
 }
 
-#[derive(Debug)]
-pub(crate) enum OutputError {
+#[derive(Debug, thiserror::Error)]
+pub enum OutputError {
+    #[error("failed to format report timestamp: {0}")]
     TimeFormat(time::error::Format),
-    InvalidPath {
-        path: PathBuf,
-        message: String,
-    },
+    #[error("invalid report output path {}: {message}", path.display())]
+    InvalidPath { path: PathBuf, message: String },
+    #[error("failed to create report output dir {}: {source}", path.display())]
     CreateDir {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to copy report artifact {} to {}: {source}", from.display(), to.display())]
     CopyFile {
         from: PathBuf,
         to: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to write report metadata {}: {source}", path.display())]
     WriteMetadata {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to serialize report metadata: {0}")]
     SerializeMetadata(serde_json::Error),
 }
 
-pub(crate) fn write_report_metadata_and_archive(
+pub fn write_report_metadata_and_archive(
     root: &Path,
     request: &ReportOutputRequest,
 ) -> Result<MaterializedReport, OutputError> {
@@ -115,49 +117,7 @@ pub(crate) fn write_report_metadata_and_archive(
     })
 }
 
-impl fmt::Display for OutputError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::TimeFormat(source) => write!(f, "failed to format report timestamp: {source}"),
-            Self::InvalidPath { path, message } => {
-                write!(
-                    f,
-                    "invalid report output path {}: {message}",
-                    path.display()
-                )
-            }
-            Self::CreateDir { path, source } => {
-                write!(
-                    f,
-                    "failed to create report output dir {}: {source}",
-                    path.display()
-                )
-            }
-            Self::CopyFile { from, to, source } => {
-                write!(
-                    f,
-                    "failed to copy report artifact {} to {}: {source}",
-                    from.display(),
-                    to.display()
-                )
-            }
-            Self::WriteMetadata { path, source } => {
-                write!(
-                    f,
-                    "failed to write report metadata {}: {source}",
-                    path.display()
-                )
-            }
-            Self::SerializeMetadata(source) => {
-                write!(f, "failed to serialize report metadata: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for OutputError {}
-
-pub(crate) fn finalize_report_outputs(
+pub fn finalize_report_outputs(
     root: &Path,
     request: &FinalizeReportRequest,
 ) -> Result<MaterializedReport, OutputError> {

@@ -1,79 +1,78 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
-use anyhow::anyhow;
+use crate::error::ErrorDetail;
 use sc_composer::DiagnosticCode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::CommandError;
+use crate::ReportsError as CommandError;
 use crate::reporting::init::ReportsSmokeResult;
 use crate::reporting::mermaid::render_mermaid;
 use crate::reporting::output::{ReportOutputRequest, write_report_metadata_and_archive};
 use crate::reporting::path::resolve_relative_path;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct SpecHeader {
-    pub(crate) kind: String,
-    pub(crate) id: String,
-    pub(crate) title: String,
+pub struct SpecHeader {
+    pub kind: String,
+    pub id: String,
+    pub title: String,
     #[serde(default)]
-    pub(crate) renderer_targets: Vec<String>,
+    pub renderer_targets: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
-pub(crate) struct ReportSpecMetadata {
+pub struct ReportSpecMetadata {
     #[serde(default)]
-    pub(crate) owners: Vec<String>,
+    pub owners: Vec<String>,
     #[serde(default)]
-    pub(crate) tags: Vec<String>,
+    pub tags: Vec<String>,
     #[serde(default)]
-    pub(crate) renderer_targets: Vec<String>,
+    pub renderer_targets: Vec<String>,
     #[serde(default)]
-    pub(crate) sets: Vec<String>,
+    pub sets: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct StateMachineState {
-    pub(crate) id: String,
-    pub(crate) label: Option<String>,
+pub struct StateMachineState {
+    pub id: String,
+    pub label: Option<String>,
     #[serde(default)]
-    pub(crate) terminal: bool,
+    pub terminal: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct StateMachineTransition {
-    pub(crate) from: String,
-    pub(crate) to: String,
-    pub(crate) event: Option<String>,
-    pub(crate) guard: Option<String>,
-    pub(crate) actor: Option<String>,
-    pub(crate) effect: Option<String>,
+pub struct StateMachineTransition {
+    pub from: String,
+    pub to: String,
+    pub event: Option<String>,
+    pub guard: Option<String>,
+    pub actor: Option<String>,
+    pub effect: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct StateMachineSpec {
-    pub(crate) spec: SpecHeader,
-    pub(crate) states: Vec<StateMachineState>,
+pub struct StateMachineSpec {
+    pub spec: SpecHeader,
+    pub states: Vec<StateMachineState>,
     #[serde(default)]
-    pub(crate) transitions: Vec<StateMachineTransition>,
+    pub transitions: Vec<StateMachineTransition>,
     #[serde(default)]
-    pub(crate) metadata: ReportSpecMetadata,
+    pub metadata: ReportSpecMetadata,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct SqlQuerySpec {
-    pub(crate) spec: SpecHeader,
-    pub(crate) purpose: String,
-    pub(crate) tables_read: Vec<String>,
-    pub(crate) tables_written: Vec<String>,
-    pub(crate) filters: Vec<String>,
-    pub(crate) ordering: Vec<String>,
-    pub(crate) cardinality: String,
-    pub(crate) transactional_assumptions: Vec<String>,
+pub struct SqlQuerySpec {
+    pub spec: SpecHeader,
+    pub purpose: String,
+    pub tables_read: Vec<String>,
+    pub tables_written: Vec<String>,
+    pub filters: Vec<String>,
+    pub ordering: Vec<String>,
+    pub cardinality: String,
+    pub transactional_assumptions: Vec<String>,
     #[serde(default)]
-    pub(crate) metadata: ReportSpecMetadata,
+    pub metadata: ReportSpecMetadata,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -102,19 +101,22 @@ struct SqlQueryFields {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub(crate) enum ReportSpec {
+pub enum ReportSpec {
     StateMachine(StateMachineSpec),
     SqlQuery(SqlQuerySpec),
 }
 
-#[derive(Debug)]
-pub(crate) enum ReportSpecError {
+#[derive(Debug, thiserror::Error)]
+pub enum ReportSpecError {
+    #[error("failed to parse semantic spec TOML: {0}")]
     ParseToml(toml::de::Error),
+    #[error("unsupported semantic spec kind '{0}'")]
     UnsupportedKind(String),
+    #[error("failed to serialize semantic spec JSON: {0}")]
     SerializeJson(serde_json::Error),
 }
 
-pub(crate) fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, ReportSpecError> {
+pub fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, ReportSpecError> {
     let document = toml::from_str::<toml::Table>(raw_source).map_err(ReportSpecError::ParseToml)?;
     let Some(spec_table) = document.get("spec").and_then(toml::Value::as_table) else {
         return Ok(None);
@@ -148,14 +150,14 @@ pub(crate) fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, 
     }
 }
 
-pub(crate) fn run_render_spec_report(
+pub fn run_render_spec_report(
     root: &Path,
     spec_path: &Path,
     archive: bool,
 ) -> Result<ReportsSmokeResult, CommandError> {
     let workspace_root = std::fs::canonicalize(root).map_err(|error| {
         CommandError::usage_with_code(
-            anyhow!(error).context(format!(
+            ErrorDetail::new(error).context(format!(
                 "failed to canonicalize workspace root {}",
                 root.display()
             )),
@@ -166,7 +168,7 @@ pub(crate) fn run_render_spec_report(
 
     let mermaid = render_mermaid(&spec).map_err(|error| {
         CommandError::usage_with_code(
-            anyhow!(error).context(format!(
+            ErrorDetail::new(error).context(format!(
                 "failed to render Mermaid from {}",
                 absolute_spec_path.display()
             )),
@@ -181,7 +183,7 @@ pub(crate) fn run_render_spec_report(
     if let Some(parent) = absolute_output.parent() {
         std::fs::create_dir_all(parent).map_err(|error| {
             CommandError::usage_with_code(
-                anyhow!(error).context(format!(
+                ErrorDetail::new(error).context(format!(
                     "failed to create semantic spec output dir {}",
                     parent.display()
                 )),
@@ -191,7 +193,8 @@ pub(crate) fn run_render_spec_report(
     }
     std::fs::write(&absolute_output, &mermaid).map_err(|error| {
         CommandError::render_write(
-            anyhow!(error).context(format!("failed to write {}", absolute_output.display())),
+            ErrorDetail::new(error)
+                .context(format!("failed to write {}", absolute_output.display())),
         )
     })?;
 
@@ -212,7 +215,7 @@ pub(crate) fn run_render_spec_report(
     )
     .map_err(|error| {
         CommandError::usage_with_code(
-            anyhow!(error).context("failed to materialize semantic spec outputs"),
+            ErrorDetail::new(error).context("failed to materialize semantic spec outputs"),
             DiagnosticCode::ErrConfigParse,
         )
     })?;
@@ -237,7 +240,7 @@ fn load_report_spec(
     let absolute_spec_path = resolve_relative_path(workspace_root, spec_path)?;
     let raw_source = std::fs::read_to_string(&absolute_spec_path).map_err(|error| {
         CommandError::usage_with_code(
-            anyhow!(error).context(format!(
+            ErrorDetail::new(error).context(format!(
                 "failed to read semantic spec {}",
                 absolute_spec_path.display()
             )),
@@ -246,7 +249,7 @@ fn load_report_spec(
     })?;
     let Some(spec) = parse_report_spec(&raw_source).map_err(|error| {
         CommandError::usage_with_code(
-            anyhow!(error).context(format!(
+            ErrorDetail::new(error).context(format!(
                 "failed to parse semantic spec {}",
                 absolute_spec_path.display()
             )),
@@ -255,7 +258,7 @@ fn load_report_spec(
     })?
     else {
         return Err(CommandError::usage_with_code(
-            anyhow!("semantic spec must define [spec] with supported kind"),
+            ErrorDetail::message("semantic spec must define [spec] with supported kind"),
             DiagnosticCode::ErrConfigParse,
         ));
     };
@@ -264,35 +267,35 @@ fn load_report_spec(
 }
 
 impl ReportSpec {
-    pub(crate) fn report_id(&self) -> &str {
+    pub fn report_id(&self) -> &str {
         match self {
             Self::StateMachine(spec) => &spec.spec.id,
             Self::SqlQuery(spec) => &spec.spec.id,
         }
     }
 
-    pub(crate) fn title(&self) -> &str {
+    pub fn title(&self) -> &str {
         match self {
             Self::StateMachine(spec) => &spec.spec.title,
             Self::SqlQuery(spec) => &spec.spec.title,
         }
     }
 
-    pub(crate) fn kind_name(&self) -> &'static str {
+    pub fn kind_name(&self) -> &'static str {
         match self {
             Self::StateMachine(_) => "state_machine",
             Self::SqlQuery(_) => "sql_query",
         }
     }
 
-    pub(crate) fn renderer_targets(&self) -> Vec<String> {
+    pub fn renderer_targets(&self) -> Vec<String> {
         match self {
             Self::StateMachine(spec) => merge_renderer_targets(&spec.spec, &spec.metadata),
             Self::SqlQuery(spec) => merge_renderer_targets(&spec.spec, &spec.metadata),
         }
     }
 
-    pub(crate) fn report_metadata(&self) -> Result<BTreeMap<String, Value>, ReportSpecError> {
+    pub fn report_metadata(&self) -> Result<BTreeMap<String, Value>, ReportSpecError> {
         let mut metadata = BTreeMap::new();
         metadata.insert("title".to_owned(), Value::String(self.title().to_owned()));
         metadata.insert(
@@ -313,7 +316,7 @@ impl ReportSpec {
         Ok(metadata)
     }
 
-    pub(crate) fn sets(&self) -> Option<Vec<String>> {
+    pub fn sets(&self) -> Option<Vec<String>> {
         let sets = match self {
             Self::StateMachine(spec) => &spec.metadata.sets,
             Self::SqlQuery(spec) => &spec.metadata.sets,
@@ -325,22 +328,6 @@ impl ReportSpec {
         }
     }
 }
-
-impl fmt::Display for ReportSpecError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ParseToml(source) => write!(f, "failed to parse semantic spec TOML: {source}"),
-            Self::UnsupportedKind(kind) => {
-                write!(f, "unsupported semantic spec kind '{kind}'")
-            }
-            Self::SerializeJson(source) => {
-                write!(f, "failed to serialize semantic spec JSON: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for ReportSpecError {}
 
 fn merge_renderer_targets(spec: &SpecHeader, metadata: &ReportSpecMetadata) -> Vec<String> {
     if !metadata.renderer_targets.is_empty() {

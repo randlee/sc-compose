@@ -1,21 +1,20 @@
 use std::fs;
 use std::path::Path;
 
-use anyhow::anyhow;
+use crate::error::ErrorDetail;
 use sc_composer::DiagnosticCode;
 
-use crate::CommandError;
+use crate::ReportsError as CommandError;
 use crate::reporting::catalog::REPORT_CATALOG_RELATIVE_PATH;
 use crate::reporting::output::{ARCHIVE_ROOT_RELATIVE_PATH, LATEST_ROOT_RELATIVE_PATH};
 
 const STARTER_TEMPLATES_RELATIVE_PATH: &str = "reports/templates";
 const STARTER_SMOKE_DIR_RELATIVE_PATH: &str = "reports/smoke";
 const STARTER_SMOKE_OUTPUT_DIR_RELATIVE_PATH: &str = "reports/latest/smoke";
-pub(crate) const STARTER_SMOKE_FIXTURE_RELATIVE_PATH: &str =
-    "reports/smoke/reference-template.html.j2";
-pub(crate) const STARTER_SMOKE_VARS_RELATIVE_PATH: &str = "reports/smoke/sample-vars.json";
-pub(crate) const SMOKE_ENTRYPOINT_RELATIVE_PATH: &str = "reports/latest/smoke/index.html";
-pub(crate) const SMOKE_METADATA_RELATIVE_PATH: &str = "reports/latest/smoke/report.json";
+pub const STARTER_SMOKE_FIXTURE_RELATIVE_PATH: &str = "reports/smoke/reference-template.html.j2";
+pub const STARTER_SMOKE_VARS_RELATIVE_PATH: &str = "reports/smoke/sample-vars.json";
+pub const SMOKE_ENTRYPOINT_RELATIVE_PATH: &str = "reports/latest/smoke/index.html";
+pub const SMOKE_METADATA_RELATIVE_PATH: &str = "reports/latest/smoke/report.json";
 
 const STARTER_REPORTS_TOML: &str = r#"[[report]]
 id = "smoke"
@@ -57,7 +56,7 @@ struct ScaffoldFile {
     contents: &'static str,
 }
 
-pub(crate) fn write_report_scaffold(workspace_root: &Path) -> Result<Vec<String>, CommandError> {
+pub fn write_report_scaffold(workspace_root: &Path) -> Result<Vec<String>, CommandError> {
     let mut created_paths = Vec::new();
     for relative_dir in scaffold_directories() {
         ensure_dir(workspace_root, relative_dir, &mut created_paths)?;
@@ -109,7 +108,7 @@ fn ensure_dir(
     if !path.exists() {
         fs::create_dir_all(&path).map_err(|error| {
             CommandError::usage_with_code(
-                anyhow!(error).context(format!("failed to create {}", path.display())),
+                ErrorDetail::new(error).context(format!("failed to create {}", path.display())),
                 DiagnosticCode::ErrConfigParse,
             )
         })?;
@@ -128,7 +127,7 @@ fn write_if_missing(
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| {
             CommandError::usage_with_code(
-                anyhow!(error).context(format!("failed to create {}", parent.display())),
+                ErrorDetail::new(error).context(format!("failed to create {}", parent.display())),
                 DiagnosticCode::ErrConfigParse,
             )
         })?;
@@ -136,7 +135,7 @@ fn write_if_missing(
     if !path.exists() {
         fs::write(&path, contents).map_err(|error| {
             CommandError::usage_with_code(
-                anyhow!(error).context(format!("failed to write {}", path.display())),
+                ErrorDetail::new(error).context(format!("failed to write {}", path.display())),
                 DiagnosticCode::ErrConfigParse,
             )
         })?;

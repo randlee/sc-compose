@@ -8,23 +8,23 @@ use crate::path_utils::to_forward_slash;
 use crate::reporting::source_entry::SourceEntry;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct ReportPanel {
-    pub(crate) panel_id: String,
-    pub(crate) title: String,
-    pub(crate) body: String,
-    pub(crate) copy_text: String,
-    pub(crate) copy_json: Option<String>,
-    pub(crate) fragment_href: Option<String>,
+pub struct ReportPanel {
+    pub panel_id: String,
+    pub title: String,
+    pub body: String,
+    pub copy_text: String,
+    pub copy_json: Option<String>,
+    pub fragment_href: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct ReportTemplateContext {
-    pub(crate) title: String,
-    pub(crate) panels: Vec<ReportPanel>,
-    pub(crate) report_metadata: Option<BTreeMap<String, Value>>,
+pub struct ReportTemplateContext {
+    pub title: String,
+    pub panels: Vec<ReportPanel>,
+    pub report_metadata: Option<BTreeMap<String, Value>>,
 }
 
-pub(crate) fn context_from_source_entry(
+pub fn context_from_source_entry(
     entry: &SourceEntry,
     report_title: Option<String>,
 ) -> ReportTemplateContext {
@@ -57,7 +57,7 @@ pub(crate) fn context_from_source_entry(
     }
 }
 
-pub(crate) fn entry_title(entry: &SourceEntry) -> String {
+pub fn entry_title(entry: &SourceEntry) -> String {
     entry
         .record
         .metadata
@@ -77,7 +77,7 @@ pub(crate) fn entry_title(entry: &SourceEntry) -> String {
         )
 }
 
-pub(crate) fn stable_path_key(path: &Path) -> String {
+pub fn stable_path_key(path: &Path) -> String {
     to_forward_slash(path)
         .chars()
         .map(|ch| match ch {

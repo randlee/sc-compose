@@ -12,7 +12,6 @@ mod observability;
 mod observer_impl;
 mod path_utils;
 mod render_request;
-mod reporting;
 mod var_file;
 
 use anyhow::{Result, anyhow};

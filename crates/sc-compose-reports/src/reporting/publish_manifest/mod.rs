@@ -1,10 +1,10 @@
 mod archive;
 mod error;
 mod files;
-mod model;
+pub(crate) mod model;
 mod report;
 #[cfg(test)]
 mod tests;
 mod write;
 
-pub(crate) use write::write_publish_manifest;
+pub use write::write_publish_manifest;

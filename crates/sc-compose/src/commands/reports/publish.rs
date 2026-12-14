@@ -1,21 +1,22 @@
 use crate::config_context::CommandContext;
-use anyhow::anyhow;
-use sc_composer::DiagnosticCode;
 
+use super::map_report_error;
 use crate::commands::reports::{ReportsFinalizeArgs, ReportsPublishManifestArgs};
 use crate::exit_codes;
 use crate::path_utils::to_forward_slash;
-use crate::reporting::output::{FinalizeReportRequest, finalize_report_outputs};
-use crate::reporting::publish_manifest::write_publish_manifest;
 use crate::{CommandError, print_json};
+use sc_compose_reports::{
+    ReportsFinalizeOptions, ReportsPublishManifestOptions, reports_finalize,
+    reports_publish_manifest,
+};
 
 pub(crate) fn run_reports_finalize(
     args: &ReportsFinalizeArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
-    let result = finalize_report_outputs(
+    let result = reports_finalize(
         &args.root,
-        &FinalizeReportRequest {
+        ReportsFinalizeOptions {
             report_id: args.report_id.clone(),
             kind: args.kind.clone(),
             status: args.status.clone(),
@@ -24,9 +25,7 @@ pub(crate) fn run_reports_finalize(
             archive: args.archive,
         },
     )
-    .map_err(|error| {
-        CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-    })?;
+    .map_err(map_report_error)?;
 
     if args.json {
         print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
@@ -51,9 +50,8 @@ pub(crate) fn run_reports_publish_manifest(
     args: &ReportsPublishManifestArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
-    let result = write_publish_manifest(&args.root).map_err(|error| {
-        CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-    })?;
+    let result = reports_publish_manifest(&args.root, ReportsPublishManifestOptions)
+        .map_err(map_report_error)?;
     if args.json {
         print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
     } else {

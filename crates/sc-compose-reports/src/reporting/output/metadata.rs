@@ -12,13 +12,13 @@ const ARCHIVE_TIMESTAMP_FORMAT: &[FormatItem<'static>] =
     format_description!("[year]-[month]-[day]T[hour]-[minute]-[second]Z");
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct ReportMetadata {
-    pub(crate) report_id: String,
-    pub(crate) kind: String,
-    pub(crate) produced_at: String,
-    pub(crate) status: String,
-    pub(crate) entrypoint: String,
-    pub(crate) artifacts: Vec<String>,
+pub struct ReportMetadata {
+    pub report_id: String,
+    pub kind: String,
+    pub produced_at: String,
+    pub status: String,
+    pub entrypoint: String,
+    pub artifacts: Vec<String>,
 }
 
 pub(super) fn timestamp_pair() -> Result<(String, String), OutputError> {

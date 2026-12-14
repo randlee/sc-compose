@@ -1,26 +1,17 @@
-use std::fmt;
-
 use crate::reporting::spec::{ReportSpec, SqlQuerySpec, StateMachineSpec};
 
-#[derive(Debug)]
-pub(crate) struct MermaidRenderError {
+#[derive(Debug, thiserror::Error)]
+#[error("{message}")]
+pub struct MermaidRenderError {
     message: String,
 }
 
-pub(crate) fn render_mermaid(spec: &ReportSpec) -> Result<String, MermaidRenderError> {
+pub fn render_mermaid(spec: &ReportSpec) -> Result<String, MermaidRenderError> {
     match spec {
         ReportSpec::StateMachine(spec) => render_state_machine(spec),
         ReportSpec::SqlQuery(spec) => render_sql_query(spec),
     }
 }
-
-impl fmt::Display for MermaidRenderError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl std::error::Error for MermaidRenderError {}
 
 fn render_state_machine(spec: &StateMachineSpec) -> Result<String, MermaidRenderError> {
     if spec.states.is_empty() {

@@ -1,14 +1,11 @@
 use std::path::{Path, PathBuf};
 
-use anyhow::anyhow;
+use crate::error::ErrorDetail;
 use sc_composer::DiagnosticCode;
 
-use crate::CommandError;
+use crate::ReportsError as CommandError;
 
-pub(crate) fn resolve_relative_path(
-    workspace_root: &Path,
-    path: &Path,
-) -> Result<PathBuf, CommandError> {
+pub fn resolve_relative_path(workspace_root: &Path, path: &Path) -> Result<PathBuf, CommandError> {
     let joined = if path.is_absolute() {
         path.to_path_buf()
     } else {
@@ -16,7 +13,7 @@ pub(crate) fn resolve_relative_path(
     };
     std::fs::canonicalize(&joined).map_err(|error| {
         CommandError::usage_with_code(
-            anyhow!(error).context(format!("failed to resolve {}", joined.display())),
+            ErrorDetail::new(error).context(format!("failed to resolve {}", joined.display())),
             DiagnosticCode::ErrConfigParse,
         )
     })

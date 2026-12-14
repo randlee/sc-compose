@@ -15,22 +15,20 @@ categories = ["command-line-utilities", "development-tools"]
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
-glob.workspace = true
 mimalloc = { version = "0.1" }
 serde.workspace = true
 serde_json.workspace = true
-serde_yaml.workspace = true
 sc-composer.workspace = true
 sc-compose-config.workspace = true
 sc-compose-packs.workspace = true
+sc-compose-reports.workspace = true
 sc-composer-beads.workspace = true
 sc-observability.workspace = true
 sc-observability-types.workspace = true
-time.workspace = true
-toml.workspace = true
 ulid.workspace = true
 
 [dev-dependencies]
+serde_yaml.workspace = true
 quick-xml.workspace = true
 
 [lints]

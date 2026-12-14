@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -11,36 +10,35 @@ use crate::reporting::spec::parse_report_spec;
 type ParsedMetadata = (BTreeMap<String, Value>, Option<Vec<String>>, String);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct SourceEntry {
-    pub(crate) record: SourceEntryRecord,
-    pub(crate) raw_source: String,
-    pub(crate) body: String,
+pub struct SourceEntry {
+    pub record: SourceEntryRecord,
+    pub raw_source: String,
+    pub body: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct SourceEntryRecord {
+pub struct SourceEntryRecord {
     #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) source_path: PathBuf,
+    pub source_path: PathBuf,
     #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) output_path: PathBuf,
-    pub(crate) metadata: BTreeMap<String, Value>,
-    pub(crate) sets: Option<Vec<String>>,
+    pub output_path: PathBuf,
+    pub metadata: BTreeMap<String, Value>,
+    pub sets: Option<Vec<String>>,
 }
 
-#[derive(Debug)]
-pub(crate) enum SourceEntryError {
+#[derive(Debug, thiserror::Error)]
+pub enum SourceEntryError {
+    #[error("failed to read source entry {}: {source}", path.display())]
     Read {
         path: PathBuf,
         source: std::io::Error,
     },
-    InvalidMetadata {
-        path: PathBuf,
-        message: String,
-    },
+    #[error("invalid metadata in {}: {message}", path.display())]
+    InvalidMetadata { path: PathBuf, message: String },
 }
 
 impl SourceEntry {
-    pub(crate) fn load(
+    pub fn load(
         absolute_source_path: &Path,
         source_path: &Path,
         output_path: PathBuf,
@@ -65,25 +63,6 @@ impl SourceEntry {
         })
     }
 }
-
-impl fmt::Display for SourceEntryError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Read { path, source } => {
-                write!(
-                    f,
-                    "failed to read source entry {}: {source}",
-                    path.display()
-                )
-            }
-            Self::InvalidMetadata { path, message } => {
-                write!(f, "invalid metadata in {}: {message}", path.display())
-            }
-        }
-    }
-}
-
-impl std::error::Error for SourceEntryError {}
 
 fn parse_metadata(
     source_path: &Path,
@@ -119,9 +98,7 @@ fn parse_metadata(
 
 fn parse_block_comment_metadata(raw_source: &str) -> Option<(&str, String)> {
     let trimmed = raw_source.trim_start_matches(['\n', '\r', ' ', '\t']);
-    let prefix_len = raw_source.len().checked_sub(trimmed.len())?;
-    let after_prefix = &raw_source[prefix_len..];
-    let block = after_prefix.strip_prefix("/*")?;
+    let block = trimmed.strip_prefix("/*")?;
     let end = block.find("*/")?;
     let metadata_text = &block[..end];
     let body = block[end + 2..].trim_start_matches(['\n', '\r']).to_owned();

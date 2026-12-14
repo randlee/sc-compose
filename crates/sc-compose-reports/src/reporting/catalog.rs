@@ -1,13 +1,12 @@
 use std::collections::BTreeSet;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use toml::Value;
 
 use crate::path_utils::is_normalized_relative_path;
 
-pub(crate) const REPORT_CATALOG_RELATIVE_PATH: &str = "reports/catalog/reports.toml";
+pub const REPORT_CATALOG_RELATIVE_PATH: &str = "reports/catalog/reports.toml";
 
 const ALLOWED_REPORT_KINDS: &[&str] = &[
     "lint",
@@ -19,11 +18,24 @@ const ALLOWED_REPORT_KINDS: &[&str] = &[
     "custom",
 ];
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct ReportCatalog {
-    #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) catalog_path: PathBuf,
-    pub(crate) reports: Vec<ReportDefinition>,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReportCatalog {
+    pub catalog_path: PathBuf,
+    pub reports: Vec<ReportDefinition>,
+}
+
+impl Serialize for ReportCatalog {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut result = serializer.serialize_struct("ReportCatalog", 3)?;
+        result.serialize_field(
+            "catalog_path",
+            &crate::path_utils::to_forward_slash(&self.catalog_path),
+        )?;
+        result.serialize_field("report_count", &self.reports.len())?;
+        result.serialize_field("reports", &self.reports)?;
+        result.end()
+    }
 }
 
 impl ReportCatalog {
@@ -33,35 +45,48 @@ impl ReportCatalog {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct ReportDefinition {
-    pub(crate) id: String,
-    pub(crate) kind: String,
-    pub(crate) producer: String,
-    pub(crate) required: bool,
+pub struct ReportDefinition {
+    pub id: String,
+    pub kind: String,
+    pub producer: String,
+    pub required: bool,
     #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) entrypoint: PathBuf,
+    pub entrypoint: PathBuf,
     #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) metadata: PathBuf,
+    pub metadata: PathBuf,
 }
 
-#[derive(Debug)]
-pub(crate) enum CatalogError {
+#[derive(Debug, thiserror::Error)]
+pub enum CatalogError {
+    #[error("failed to read report catalog {}: {source}", path.display())]
     Read {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to parse report catalog {}: {source}", path.display())]
     Parse {
         path: PathBuf,
         source: Box<toml::de::Error>,
     },
+    #[error("{0}")]
     Invalid(String),
 }
 
-pub(crate) fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogError> {
+#[derive(Deserialize)]
+pub(super) struct CatalogDocument {
+    pub report: Option<Value>,
+    pub reporting: Option<Value>,
+}
+
+pub(super) fn parse_catalog(contents: &str) -> Result<CatalogDocument, toml::de::Error> {
+    toml::from_str(contents)
+}
+
+pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogError> {
     load_report_catalog_from_path(repo_root, Path::new(REPORT_CATALOG_RELATIVE_PATH))
 }
 
-pub(crate) fn load_report_catalog_from_path(
+pub fn load_report_catalog_from_path(
     repo_root: &Path,
     catalog_path: &Path,
 ) -> Result<ReportCatalog, CatalogError> {
@@ -70,15 +95,14 @@ pub(crate) fn load_report_catalog_from_path(
         path: catalog_path.clone(),
         source,
     })?;
-    let document = toml::from_str::<toml::Table>(&contents)
-        .map(Value::Table)
-        .map_err(|source| CatalogError::Parse {
-            path: catalog_path.clone(),
-            source: Box::new(source),
-        })?;
+    let document = parse_catalog(&contents).map_err(|source| CatalogError::Parse {
+        path: catalog_path.clone(),
+        source: Box::new(source),
+    })?;
 
     let report_entries = document
-        .get("report")
+        .report
+        .as_ref()
         .and_then(Value::as_array)
         .ok_or_else(|| {
             CatalogError::Invalid(format!(
@@ -141,30 +165,6 @@ impl ReportDefinition {
         })
     }
 }
-
-impl fmt::Display for CatalogError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Read { path, source } => {
-                write!(
-                    f,
-                    "failed to read report catalog {}: {source}",
-                    path.display()
-                )
-            }
-            Self::Parse { path, source } => {
-                write!(
-                    f,
-                    "failed to parse report catalog {}: {source}",
-                    path.display()
-                )
-            }
-            Self::Invalid(message) => f.write_str(message),
-        }
-    }
-}
-
-impl std::error::Error for CatalogError {}
 
 fn string_field(
     table: &toml::map::Map<String, Value>,

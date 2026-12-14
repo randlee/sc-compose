@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use super::OutputError;
 
-pub(crate) const LATEST_ROOT_RELATIVE_PATH: &str = "reports/latest";
-pub(crate) const ARCHIVE_ROOT_RELATIVE_PATH: &str = "reports/archive";
+pub const LATEST_ROOT_RELATIVE_PATH: &str = "reports/latest";
+pub const ARCHIVE_ROOT_RELATIVE_PATH: &str = "reports/archive";
 
 pub(super) fn latest_report_root(
     entrypoint: &Path,

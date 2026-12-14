@@ -725,19 +725,17 @@ version = "1.9.0"
 dependencies = [
  "anyhow",
  "clap",
- "glob",
  "mimalloc",
  "quick-xml",
  "sc-compose-config",
  "sc-compose-packs",
+ "sc-compose-reports",
  "sc-composer",
  "sc-composer-beads",
  "sc-observability",
  "sc-observability-types",
  "serde",
  "serde_json",
- "time",
- "toml 0.9.11+spec-1.1.0",
  "ulid",
  "yaml_serde",
 ]
@@ -770,6 +768,20 @@ dependencies = [
  "sc-compose-config",
  "sc-composer",
  "serde_json",
+ "yaml_serde",
+]
+
+[[package]]
+name = "sc-compose-reports"
+version = "1.9.0"
+dependencies = [
+ "glob",
+ "sc-composer",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "time",
+ "toml 0.9.11+spec-1.1.0",
  "yaml_serde",
 ]
 

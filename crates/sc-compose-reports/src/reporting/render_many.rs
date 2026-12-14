@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use glob::glob;
@@ -16,37 +15,58 @@ use crate::reporting::templates::{
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct SourceSetDefinition {
-    pub(crate) id: String,
-    pub(crate) glob: String,
-    pub(crate) template_selector: String,
-    pub(crate) template_family: Option<String>,
-    pub(crate) output_dir: PathBuf,
+pub struct SourceSetDefinition {
+    pub id: String,
+    pub glob: String,
+    pub template: Option<TemplateChoice>,
+    pub output_dir: PathBuf,
+}
+
+/// A report template selected by path/selector or catalog family.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TemplateChoice {
+    Selector(String),
+    Family(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct RenderManyRequest {
-    pub(crate) root: PathBuf,
-    pub(crate) source_set: SourceSetDefinition,
+pub struct RenderManyRequest {
+    pub root: PathBuf,
+    pub source_set: SourceSetDefinition,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct RenderManyManifestEntry {
+pub struct RenderManyManifestEntry {
     #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) source_path: PathBuf,
+    pub source_path: PathBuf,
     #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) output_path: PathBuf,
-    pub(crate) metadata: BTreeMap<String, Value>,
-    pub(crate) sets: Option<Vec<String>>,
+    pub output_path: PathBuf,
+    pub metadata: BTreeMap<String, Value>,
+    pub sets: Option<Vec<String>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct RenderManyResult {
-    #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) manifest_path: PathBuf,
-    pub(crate) entries: Vec<RenderManyManifestEntry>,
-    #[serde(serialize_with = "crate::path_utils::serialize_paths")]
-    pub(crate) generated_outputs: Vec<PathBuf>,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenderManyResult {
+    pub manifest_path: PathBuf,
+    pub entries: Vec<RenderManyManifestEntry>,
+    pub generated_outputs: Vec<PathBuf>,
+}
+
+impl Serialize for RenderManyResult {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut result = serializer.serialize_struct("RenderManyResult", 4)?;
+        result.serialize_field("manifest_path", &to_forward_slash(&self.manifest_path))?;
+        result.serialize_field("output_count", &self.generated_outputs.len())?;
+        let paths: Vec<_> = self
+            .generated_outputs
+            .iter()
+            .map(|path| to_forward_slash(path))
+            .collect();
+        result.serialize_field("generated_outputs", &paths)?;
+        result.serialize_field("entries", &self.entries)?;
+        result.end()
+    }
 }
 
 #[derive(Debug)]
@@ -55,62 +75,61 @@ struct RenderJob {
     rendered: RenderedArtifact,
 }
 
-#[derive(Debug)]
-pub(crate) enum RenderManyError {
-    InvalidGlob {
-        glob: String,
-        message: String,
-    },
-    GlobWalk {
-        glob: String,
-        message: String,
-    },
-    InvalidTemplatePath {
-        path: PathBuf,
-        message: String,
-    },
+#[derive(Debug, thiserror::Error)]
+pub enum RenderManyError {
+    #[error("invalid source glob '{glob}': {message}")]
+    InvalidGlob { glob: String, message: String },
+    #[error("failed to walk source glob '{glob}': {message}")]
+    GlobWalk { glob: String, message: String },
+    #[error("invalid render-many template path {}: {message}", path.display())]
+    InvalidTemplatePath { path: PathBuf, message: String },
+    #[error("failed to create render-many output dir {}", path.display())]
     CreateOutputDir {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to write render-many output {}", path.display())]
     WriteOutput {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to write render-many manifest {}", path.display())]
     WriteManifest {
         path: PathBuf,
         source: std::io::Error,
     },
-    SerializeManifest {
-        source: serde_json::Error,
-    },
+    #[error("failed to serialize render-many manifest")]
+    SerializeManifest { source: serde_json::Error },
+    #[error("failed to render source entry {}", to_forward_slash(source_path))]
     Render {
         source_path: PathBuf,
         source: Box<RenderError>,
     },
-    SourceEntry(SourceEntryError),
-    Template(Box<TemplateError>),
+    #[error("failed to load render-many source entry")]
+    SourceEntry(#[source] SourceEntryError),
+    #[error("failed to resolve render-many template")]
+    Template(#[source] Box<TemplateError>),
 }
 
 impl RenderManyRequest {
     fn resolve_template(&self) -> Result<ResolvedTemplate, RenderManyError> {
-        if let Some(family) = &self.source_set.template_family {
-            return resolve_template_family(&self.root, family)
-                .map_err(Box::new)
-                .map_err(RenderManyError::Template);
-        }
-        resolve_template_selector(&self.root, &self.source_set.template_selector)
-            .map_err(Box::new)
-            .map_err(RenderManyError::Template)
+        let result = match &self.source_set.template {
+            Some(TemplateChoice::Selector(selector)) => {
+                resolve_template_selector(&self.root, selector)
+            }
+            Some(TemplateChoice::Family(family)) => resolve_template_family(&self.root, family),
+            None => Err(TemplateError::InvalidSelector(
+                "template selector must not be empty".to_owned(),
+            )),
+        };
+        result.map_err(Box::new).map_err(RenderManyError::Template)
     }
 }
 
 // This source-collection and render-many path is generic across text inputs.
 // It is not Mermaid-specific and is intended to support Mermaid, SVG, Markdown,
 // SQL, and other text assets that carry embedded metadata.
-pub(crate) fn render_many(
-    request: &RenderManyRequest,
-) -> Result<RenderManyResult, RenderManyError> {
+pub fn render_many(request: &RenderManyRequest) -> Result<RenderManyResult, RenderManyError> {
     let resolved_template = request.resolve_template()?;
     let output_root = request.root.join(&request.source_set.output_dir);
     std::fs::create_dir_all(&output_root).map_err(|source| RenderManyError::CreateOutputDir {
@@ -325,66 +344,6 @@ fn render_entry(
     })
 }
 
-impl fmt::Display for RenderManyError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidGlob { glob, message } => {
-                write!(f, "invalid source glob '{glob}': {message}")
-            }
-            Self::GlobWalk { glob, message } => {
-                write!(f, "failed to walk source glob '{glob}': {message}")
-            }
-            Self::InvalidTemplatePath { path, message } => {
-                write!(
-                    f,
-                    "invalid render-many template path {}: {message}",
-                    path.display()
-                )
-            }
-            Self::CreateOutputDir { path, .. } => {
-                write!(
-                    f,
-                    "failed to create render-many output dir {}",
-                    path.display()
-                )
-            }
-            Self::WriteOutput { path, .. } => {
-                write!(f, "failed to write render-many output {}", path.display())
-            }
-            Self::WriteManifest { path, .. } => {
-                write!(f, "failed to write render-many manifest {}", path.display())
-            }
-            Self::SerializeManifest { .. } => write!(f, "failed to serialize render-many manifest"),
-            Self::Render { source_path, .. } => {
-                write!(
-                    f,
-                    "failed to render source entry {}",
-                    to_forward_slash(source_path)
-                )
-            }
-            Self::SourceEntry(_) => write!(f, "failed to load render-many source entry"),
-            Self::Template(_) => write!(f, "failed to resolve render-many template"),
-        }
-    }
-}
-
-impl std::error::Error for RenderManyError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::CreateOutputDir { source, .. }
-            | Self::WriteOutput { source, .. }
-            | Self::WriteManifest { source, .. } => Some(source),
-            Self::SerializeManifest { source } => Some(source),
-            Self::Render { source, .. } => Some(source.as_ref()),
-            Self::SourceEntry(source) => Some(source),
-            Self::Template(source) => Some(source.as_ref()),
-            Self::InvalidGlob { .. } | Self::GlobWalk { .. } | Self::InvalidTemplatePath { .. } => {
-                None
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -419,8 +378,9 @@ mod tests {
             source_set: SourceSetDefinition {
                 id: "panels".to_owned(),
                 glob: "docs/*.txt".to_owned(),
-                template_selector: template_selector.to_owned(),
-                template_family: None,
+                template: Some(super::TemplateChoice::Selector(
+                    template_selector.to_owned(),
+                )),
                 output_dir: PathBuf::from("reports/latest/panels"),
             },
         }

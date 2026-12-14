@@ -9,9 +9,7 @@ use super::error::PublishManifestError;
 use super::model::{PUBLISH_MANIFEST_RELATIVE_PATH, PublishManifest, PublishManifestResult};
 use super::report::{build_manifest_report, should_skip_entry};
 
-pub(crate) fn write_publish_manifest(
-    root: &Path,
-) -> Result<PublishManifestResult, PublishManifestError> {
+pub fn write_publish_manifest(root: &Path) -> Result<PublishManifestResult, PublishManifestError> {
     let index = build_report_index(root)
         .map_err(Box::new)
         .map_err(PublishManifestError::Index)?;

@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use sc_composer::{
@@ -25,38 +24,42 @@ const PUBLIC_INTERFACE_FAMILY_NAMES: &[&str] = &["public_api", "cli", "icd"];
 const DIAGRAM_FAMILY_NAMES: &[&str] = &["diagram", "state_machine", "sql_query"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ResolvedTemplate {
-    pub(crate) template_name: String,
-    pub(crate) template_text: String,
-    pub(crate) supporting_templates: Vec<NamedTemplateAsset>,
-    pub(crate) output_extension: String,
-    pub(crate) uses_report_context: bool,
+pub struct ResolvedTemplate {
+    pub template_name: String,
+    pub template_text: String,
+    pub supporting_templates: Vec<NamedTemplateAsset>,
+    pub output_extension: String,
+    pub uses_report_context: bool,
 }
 
-#[derive(Debug)]
-pub(crate) enum TemplateError {
+#[derive(Debug, thiserror::Error)]
+pub enum TemplateError {
+    #[error("failed to read report catalog {}: {source}", path.display())]
     ReadCatalog {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to parse report catalog {}: {source}", path.display())]
     ParseCatalog {
         path: PathBuf,
         source: Box<toml::de::Error>,
     },
+    #[error("{0}")]
     InvalidCatalog(String),
+    #[error("{0}")]
     InvalidSelector(String),
+    #[error("unknown shared template family '{family}'; supported families: {}", supported.join(", "))]
     UnknownSharedFamily {
         family: String,
         supported: Vec<&'static str>,
     },
+    #[error("failed to read report template {}: {source}", path.display())]
     ReadTemplate {
         path: PathBuf,
         source: std::io::Error,
     },
-    InvalidTemplatePath {
-        path: PathBuf,
-        message: String,
-    },
+    #[error("invalid report template path {}: {message}", path.display())]
+    InvalidTemplatePath { path: PathBuf, message: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,7 +68,7 @@ enum TemplateSelector {
     RepoPath(PathBuf),
 }
 
-pub(crate) fn resolve_template_selector(
+pub fn resolve_template_selector(
     root: &Path,
     selector: &str,
 ) -> Result<ResolvedTemplate, TemplateError> {
@@ -75,7 +78,7 @@ pub(crate) fn resolve_template_selector(
     }
 }
 
-pub(crate) fn resolve_template_family(
+pub fn resolve_template_family(
     root: &Path,
     family: &str,
 ) -> Result<ResolvedTemplate, TemplateError> {
@@ -99,7 +102,7 @@ pub(crate) fn resolve_template_family(
     }
 }
 
-pub(crate) fn render_shared_report(
+pub fn render_shared_report(
     template: &ResolvedTemplate,
     context: &ReportTemplateContext,
 ) -> Result<RenderedArtifact, RenderError> {
@@ -135,14 +138,15 @@ fn lookup_family_selector(
     contents: &str,
     family: &str,
 ) -> Result<TemplateSelector, TemplateError> {
-    let document = toml::from_str::<toml::Table>(contents)
-        .map(TomlValue::Table)
-        .map_err(|source| TemplateError::ParseCatalog {
+    let document = crate::reporting::catalog::parse_catalog(contents).map_err(|source| {
+        TemplateError::ParseCatalog {
             path: catalog_path.to_path_buf(),
             source: Box::new(source),
-        })?;
+        }
+    })?;
     let Some(table) = document
-        .get("reporting")
+        .reporting
+        .as_ref()
         .and_then(TomlValue::as_table)
         .and_then(|table| table.get("templates"))
         .and_then(TomlValue::as_table)
@@ -308,46 +312,3 @@ fn render_context_map(context: &ReportTemplateContext) -> BTreeMap<String, Value
     );
     map
 }
-
-impl fmt::Display for TemplateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ReadCatalog { path, source } => {
-                write!(
-                    f,
-                    "failed to read report catalog {}: {source}",
-                    path.display()
-                )
-            }
-            Self::ParseCatalog { path, source } => {
-                write!(
-                    f,
-                    "failed to parse report catalog {}: {source}",
-                    path.display()
-                )
-            }
-            Self::InvalidCatalog(message) | Self::InvalidSelector(message) => f.write_str(message),
-            Self::UnknownSharedFamily { family, supported } => write!(
-                f,
-                "unknown shared template family '{family}'; supported families: {}",
-                supported.join(", ")
-            ),
-            Self::ReadTemplate { path, source } => {
-                write!(
-                    f,
-                    "failed to read report template {}: {source}",
-                    path.display()
-                )
-            }
-            Self::InvalidTemplatePath { path, message } => {
-                write!(
-                    f,
-                    "invalid report template path {}: {message}",
-                    path.display()
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for TemplateError {}

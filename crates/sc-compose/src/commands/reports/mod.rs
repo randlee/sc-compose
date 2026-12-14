@@ -139,3 +139,15 @@ pub(crate) struct ReportRenderManyArgs {
     #[arg(long)]
     pub(crate) json: bool,
 }
+
+fn map_report_error(error: sc_compose_reports::ReportsError) -> crate::CommandError {
+    match error {
+        sc_compose_reports::ReportsError::Usage { code, detail } => {
+            crate::CommandError::usage_with_code(anyhow::Error::new(detail), code)
+        }
+        sc_compose_reports::ReportsError::RenderWrite { detail } => {
+            crate::CommandError::render_write(anyhow::Error::new(detail))
+        }
+        sc_compose_reports::ReportsError::Compose(error) => crate::CommandError::compose(*error),
+    }
+}

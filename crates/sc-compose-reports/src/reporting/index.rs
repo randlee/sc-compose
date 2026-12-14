@@ -1,4 +1,3 @@
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -7,51 +6,75 @@ use crate::reporting::catalog::{CatalogError, ReportCatalog};
 use crate::reporting::output::ReportMetadata;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct ReportIndexEntry {
-    pub(crate) report_id: String,
-    pub(crate) kind: String,
-    pub(crate) required: bool,
-    pub(crate) status: Option<String>,
-    pub(crate) produced_at: Option<String>,
+pub struct ReportIndexEntry {
+    pub report_id: String,
+    pub kind: String,
+    pub required: bool,
+    pub status: Option<String>,
+    pub produced_at: Option<String>,
     #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) entrypoint: PathBuf,
+    pub entrypoint: PathBuf,
     #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub(crate) metadata: PathBuf,
+    pub metadata: PathBuf,
     #[serde(serialize_with = "crate::path_utils::serialize_paths")]
-    pub(crate) artifacts: Vec<PathBuf>,
+    pub artifacts: Vec<PathBuf>,
     #[serde(serialize_with = "crate::path_utils::serialize_paths")]
-    pub(crate) missing_paths: Vec<PathBuf>,
+    pub missing_paths: Vec<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReportIndex {
+    pub entries: Vec<ReportIndexEntry>,
+}
+
+impl Serialize for ReportIndex {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut result = serializer.serialize_struct("ReportIndex", 2)?;
+        result.serialize_field("report_count", &self.entries.len())?;
+        result.serialize_field("entries", &self.entries)?;
+        result.end()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct ReportIndex {
-    pub(crate) entries: Vec<ReportIndexEntry>,
+pub struct ReportVerifyResult {
+    pub required_count: usize,
+    pub verified_count: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct ReportVerifyResult {
-    pub(crate) required_count: usize,
-    pub(crate) verified_count: usize,
-}
-
-#[derive(Debug)]
-pub(crate) enum ReportIndexError {
+#[derive(Debug, thiserror::Error)]
+pub enum ReportIndexError {
+    #[error("{0}")]
     Catalog(Box<CatalogError>),
+    #[error("failed to read report metadata {}: {source}", path.display())]
     ReadMetadata {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("failed to parse report metadata {}: {source}", path.display())]
     ParseMetadata {
         path: PathBuf,
         source: serde_json::Error,
     },
+    #[error(
+        "missing required report evidence for {report_id}: {}",
+        display_paths(missing_paths)
+    )]
     MissingRequiredEvidence {
         report_id: String,
         missing_paths: Vec<PathBuf>,
     },
 }
+fn display_paths(paths: &[PathBuf]) -> String {
+    paths
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
 
-pub(crate) fn build_report_index(root: &Path) -> Result<ReportIndex, ReportIndexError> {
+pub fn build_report_index(root: &Path) -> Result<ReportIndex, ReportIndexError> {
     let catalog = ReportCatalog::load(root)
         .map_err(Box::new)
         .map_err(ReportIndexError::Catalog)?;
@@ -62,24 +85,25 @@ pub(crate) fn build_report_index(root: &Path) -> Result<ReportIndex, ReportIndex
     Ok(ReportIndex { entries })
 }
 
-pub(crate) fn verify_required_reports(root: &Path) -> Result<ReportVerifyResult, ReportIndexError> {
+pub fn verify_required_reports(root: &Path) -> Result<ReportVerifyResult, ReportIndexError> {
     let index = build_report_index(root)?;
-    let required_entries = index.entries.iter().filter(|entry| entry.required);
-    let mut required_count = 0;
-    let mut verified_count = 0;
-    for entry in required_entries {
-        required_count += 1;
+    let required_entries: Vec<_> = index
+        .entries
+        .iter()
+        .filter(|entry| entry.required)
+        .collect();
+    for entry in &required_entries {
         if !entry.missing_paths.is_empty() {
             return Err(ReportIndexError::MissingRequiredEvidence {
                 report_id: entry.report_id.clone(),
                 missing_paths: entry.missing_paths.clone(),
             });
         }
-        verified_count += 1;
     }
+    let required_count = required_entries.len();
     Ok(ReportVerifyResult {
         required_count,
-        verified_count,
+        verified_count: required_count,
     })
 }
 
@@ -132,39 +156,3 @@ fn read_metadata(root: &Path, relative_path: &Path) -> Result<ReportMetadata, Re
     serde_json::from_slice(&bytes)
         .map_err(|source| ReportIndexError::ParseMetadata { path, source })
 }
-
-impl fmt::Display for ReportIndexError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Catalog(source) => write!(f, "{source}"),
-            Self::ReadMetadata { path, source } => {
-                write!(
-                    f,
-                    "failed to read report metadata {}: {source}",
-                    path.display()
-                )
-            }
-            Self::ParseMetadata { path, source } => {
-                write!(
-                    f,
-                    "failed to parse report metadata {}: {source}",
-                    path.display()
-                )
-            }
-            Self::MissingRequiredEvidence {
-                report_id,
-                missing_paths,
-            } => write!(
-                f,
-                "missing required report evidence for {report_id}: {}",
-                missing_paths
-                    .iter()
-                    .map(|path| path.display().to_string())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        }
-    }
-}
-
-impl std::error::Error for ReportIndexError {}
