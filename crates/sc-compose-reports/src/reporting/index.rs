@@ -57,6 +57,13 @@ pub enum ReportIndexError {
         path: PathBuf,
         source: serde_json::Error,
     },
+    #[error("invalid report metadata {}: {message}", path.display())]
+    InvalidMetadata { path: PathBuf, message: String },
+    #[error("failed to inspect report evidence {}", path.display())]
+    InspectPath {
+        path: PathBuf,
+        source: std::io::Error,
+    },
     #[error(
         "missing required report evidence for {report_id}: {}",
         display_paths(missing_paths)
@@ -112,10 +119,10 @@ fn index_entry(
     report: crate::reporting::catalog::ReportDefinition,
 ) -> Result<ReportIndexEntry, ReportIndexError> {
     let mut missing_paths = Vec::new();
-    if !root.join(&report.entrypoint).exists() {
+    if !evidence_exists(root, &report.entrypoint)? {
         missing_paths.push(report.entrypoint.clone());
     }
-    if !root.join(&report.metadata).exists() {
+    if !evidence_exists(root, &report.metadata)? {
         missing_paths.push(report.metadata.clone());
     }
 
@@ -124,11 +131,32 @@ fn index_entry(
     let mut artifacts = Vec::new();
     if missing_paths.is_empty() {
         let metadata = read_metadata(root, &report.metadata)?;
+        if metadata.report_id != report.id {
+            return Err(ReportIndexError::InvalidMetadata {
+                path: root.join(&report.metadata),
+                message: format!(
+                    "report id '{}' does not match catalog id '{}'",
+                    metadata.report_id, report.id
+                ),
+            });
+        }
+        for artifact in &metadata.artifacts {
+            let path = Path::new(artifact);
+            if !crate::path_utils::is_normalized_relative_path(path)
+                || artifact.contains('\\')
+                || artifact.as_bytes().get(1) == Some(&b':')
+            {
+                return Err(ReportIndexError::InvalidMetadata {
+                    path: root.join(&report.metadata),
+                    message: format!("artifact must be a normalized relative path: {artifact}"),
+                });
+            }
+        }
         status = Some(metadata.status);
         produced_at = Some(metadata.produced_at);
         artifacts = metadata.artifacts.into_iter().map(PathBuf::from).collect();
         for artifact in &artifacts {
-            if !root.join(artifact).exists() {
+            if !evidence_exists(root, artifact)? {
                 missing_paths.push(artifact.clone());
             }
         }
@@ -145,6 +173,12 @@ fn index_entry(
         artifacts,
         missing_paths,
     })
+}
+
+fn evidence_exists(root: &Path, relative: &Path) -> Result<bool, ReportIndexError> {
+    let path = root.join(relative);
+    path.try_exists()
+        .map_err(|source| ReportIndexError::InspectPath { path, source })
 }
 
 fn read_metadata(root: &Path, relative_path: &Path) -> Result<ReportMetadata, ReportIndexError> {

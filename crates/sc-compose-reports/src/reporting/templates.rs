@@ -8,9 +8,9 @@ use sc_composer::{
 use serde_json::Value;
 use toml::Value as TomlValue;
 
-use crate::path_utils::is_normalized_relative_path;
+use crate::path_utils::{is_normalized_relative_path, to_forward_slash};
 use crate::reporting::catalog::REPORT_CATALOG_RELATIVE_PATH;
-use crate::reporting::report_context::{ReportTemplateContext, stable_path_key};
+use crate::reporting::report_context::ReportTemplateContext;
 
 const BASE_REPORT_TEMPLATE_NAME: &str = "base/report.html.j2";
 const DIAGRAM_REPORT_TEMPLATE_NAME: &str = "diagram/report.html.j2";
@@ -224,7 +224,7 @@ fn resolve_repo_template(
             })?,
     )?;
     Ok(ResolvedTemplate {
-        template_name: format!("repo-template-{}", stable_path_key(&normalized)),
+        template_name: to_forward_slash(&normalized),
         template_text,
         supporting_templates: supporting_templates(),
         output_extension,

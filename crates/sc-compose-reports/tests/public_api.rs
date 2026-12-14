@@ -205,3 +205,117 @@ fn render_spec_rejects_traversal_before_writing() {
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
     assert!(!root.0.join("reports/outside/index.mmd").exists());
 }
+
+#[test]
+fn repo_html_template_escapes_source_body() {
+    use sc_compose_reports::{
+        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
+    };
+    let root = Scratch::new();
+    fs::create_dir(root.0.join("docs")).unwrap();
+    fs::write(root.0.join("docs/a.txt"), "<script>alert(1)</script>").unwrap();
+    fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
+    report_render_many(
+        &root.0,
+        ReportRenderManyOptions {
+            source_set: SourceSetDefinition {
+                id: "test".into(),
+                glob: "docs/*.txt".into(),
+                template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+                output_dir: "out".into(),
+            },
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read_to_string(root.0.join("out/docs/a.html")).unwrap(),
+        "&lt;script&gt;alert(1)&lt;/script&gt;"
+    );
+}
+
+#[test]
+fn catalog_rejects_report_id_traversal() {
+    let root = Scratch::new();
+    reports_init(&root.0, ReportsInitOptions).unwrap();
+    let path = root.0.join("reports/catalog/reports.toml");
+    let text = fs::read_to_string(&path)
+        .unwrap()
+        .replace("id = \"smoke\"", "id = \"../..\"");
+    fs::write(path, text).unwrap();
+    let error = report_catalog(&root.0).expect_err("catalog ID traversal must be refused");
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+}
+
+fn verify_invalid_metadata(report_id: &str, absolute: bool) {
+    let root = Scratch::new();
+    reports_init(&root.0, ReportsInitOptions).unwrap();
+    let latest = root.0.join("reports/latest/smoke");
+    fs::create_dir_all(&latest).unwrap();
+    fs::write(latest.join("index.html"), "ok").unwrap();
+    let artifact = if absolute {
+        latest.join("index.html").display().to_string()
+    } else {
+        "reports/latest/smoke/index.html".to_owned()
+    };
+    let metadata = serde_json::json!({"report_id":report_id,"kind":"smoke","produced_at":"fixed","status":"pass","entrypoint":"reports/latest/smoke/index.html","artifacts":[artifact]});
+    fs::write(
+        latest.join("report.json"),
+        serde_json::to_vec(&metadata).unwrap(),
+    )
+    .unwrap();
+    let error = reports_verify(&root.0, ReportsVerifyOptions)
+        .expect_err("invalid metadata must be rejected");
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+}
+
+#[test]
+fn verify_rejects_mismatched_metadata_id() {
+    verify_invalid_metadata("other", false);
+}
+
+#[test]
+fn verify_rejects_absolute_artifacts() {
+    verify_invalid_metadata("smoke", true);
+}
+
+#[test]
+fn report_error_displays_the_underlying_cause() {
+    let root = Scratch::new();
+    let error = report_catalog(&root.0).expect_err("missing catalog");
+    assert!(
+        error.to_string().contains("failed to read report catalog"),
+        "{error}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn verify_reports_evidence_lookup_errors() {
+    use std::os::unix::fs::symlink;
+    let root = Scratch::new();
+    reports_init(&root.0, ReportsInitOptions).unwrap();
+    let latest = root.0.join("reports/latest/smoke");
+    fs::create_dir_all(&latest).unwrap();
+    symlink("index.html", latest.join("index.html")).unwrap();
+    let error = reports_index(&root.0, ReportsIndexOptions)
+        .expect_err("symlink loop must be reported as I/O error");
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    assert!(
+        error
+            .to_string()
+            .contains("failed to inspect report evidence"),
+        "{error}"
+    );
+}
+
+#[test]
+fn report_compose_error_displays_the_original_message() {
+    let root = Scratch::new();
+    let original: sc_composer::ComposeError =
+        sc_composer::load_var_file(&root.0.join("missing.json"))
+            .expect_err("missing var file")
+            .into();
+    let expected = original.to_string();
+    let error = sc_compose_reports::ReportsError::Compose(Box::new(original));
+    assert_eq!(error.to_string(), expected);
+}

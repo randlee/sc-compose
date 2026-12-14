@@ -18,13 +18,8 @@ pub enum ReportsError {
 impl fmt::Display for ReportsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Usage { detail, .. } | Self::RenderWrite { detail } => f.write_str(
-                detail
-                    .context
-                    .as_deref()
-                    .unwrap_or("report operation failed"),
-            ),
-            Self::Compose(_) => f.write_str("report composition failed"),
+            Self::Usage { detail, .. } | Self::RenderWrite { detail } => detail.fmt(f),
+            Self::Compose(error) => error.fmt(f),
         }
     }
 }
@@ -41,38 +36,31 @@ impl std::error::Error for ReportsError {
 }
 
 /// Error context and its original cause.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("{context}")]
 pub struct ErrorDetail {
-    context: Option<String>,
+    context: String,
+    #[source]
     source: Box<dyn std::error::Error + Send + Sync>,
 }
+
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+struct MessageError(String);
 
 impl ErrorDetail {
     pub(crate) fn new(source: impl std::error::Error + Send + Sync + 'static) -> Self {
         Self {
-            context: None,
+            context: source.to_string(),
             source: Box::new(source),
         }
     }
     pub(crate) fn message(message: &str) -> Self {
-        Self::new(std::io::Error::other(message.to_owned()))
+        Self::new(MessageError(message.to_owned()))
     }
     pub(crate) fn context(mut self, context: impl Into<String>) -> Self {
-        self.context = Some(context.into());
+        self.context = format!("{}: {}", context.into(), self.source);
         self
-    }
-}
-impl fmt::Display for ErrorDetail {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.context {
-            Some(context) => f.write_str(context),
-            None => f.write_str("report operation failed"),
-        }
-    }
-}
-impl std::error::Error for ErrorDetail {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(self.source.as_ref())
     }
 }
 impl ReportsError {

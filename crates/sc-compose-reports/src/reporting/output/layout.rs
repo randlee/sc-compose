@@ -10,8 +10,8 @@ pub(super) fn latest_report_root(
     entrypoint: &Path,
     report_id: &str,
 ) -> Result<PathBuf, OutputError> {
-    validate_report_id(report_id)?;
-    let report_root = PathBuf::from(LATEST_ROOT_RELATIVE_PATH).join(report_id);
+    let report_id = validate_report_id(report_id)?;
+    let report_root = PathBuf::from(LATEST_ROOT_RELATIVE_PATH).join(report_id.as_str());
     if !is_normalized_relative_path(entrypoint) || !entrypoint.starts_with(&report_root) {
         return Err(OutputError::InvalidPath {
             path: entrypoint.to_path_buf(),
@@ -21,7 +21,17 @@ pub(super) fn latest_report_root(
     Ok(report_root)
 }
 
-pub(in crate::reporting) fn validate_report_id(report_id: &str) -> Result<(), OutputError> {
+pub(in crate::reporting) struct ReportId<'a>(&'a str);
+
+impl<'a> ReportId<'a> {
+    pub(in crate::reporting) fn as_str(&self) -> &'a str {
+        self.0
+    }
+}
+
+pub(in crate::reporting) fn validate_report_id(
+    report_id: &str,
+) -> Result<ReportId<'_>, OutputError> {
     let path = Path::new(report_id);
     if !is_normalized_relative_path(path)
         || path.components().count() != 1
@@ -32,7 +42,7 @@ pub(in crate::reporting) fn validate_report_id(report_id: &str) -> Result<(), Ou
             message: "report id must be one normal path component".to_owned(),
         });
     }
-    Ok(())
+    Ok(ReportId(report_id))
 }
 
 pub(super) fn archive_root(archive_label: &str, report_id: &str) -> PathBuf {

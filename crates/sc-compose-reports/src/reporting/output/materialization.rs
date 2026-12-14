@@ -26,6 +26,17 @@ pub(super) fn archive_artifacts<'a>(
     archive_root: &Path,
     artifacts: impl Iterator<Item = &'a Path>,
 ) -> Result<Vec<PathBuf>, OutputError> {
+    let absolute_archive = root.join(archive_root);
+    if let Some(parent) = absolute_archive.parent() {
+        std::fs::create_dir_all(parent).map_err(|source| OutputError::CreateDir {
+            path: parent.to_path_buf(),
+            source,
+        })?;
+    }
+    std::fs::create_dir(&absolute_archive).map_err(|source| OutputError::CreateDir {
+        path: absolute_archive,
+        source,
+    })?;
     let mut archived_artifacts = Vec::new();
     for artifact in artifacts {
         let relative_artifact = super::layout::relative_artifact(artifact, latest_report_root)?;

@@ -149,3 +149,10 @@ def test_reports_write_failure_keeps_render_error(tmp_path: Path, sc_compose_cli
     assert caught.value.code == json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_RENDER_WRITE"
     assert isinstance(caught.value.__cause__, Exception)
     assert str(caught.value.__cause__)
+
+
+def test_report_catalog_error_string_contains_the_cause(tmp_path: Path) -> None:
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.report_catalog(tmp_path)
+    assert caught.value.code == "ERR_CONFIG_PARSE"
+    assert "failed to read report catalog" in str(caught.value)

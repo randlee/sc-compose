@@ -397,4 +397,36 @@ mod tests {
             assert!(!error.to_string().is_empty());
         }
     }
+    #[test]
+    fn archive_collision_preserves_existing_evidence() {
+        let root = loop {
+            let id = NEXT_ROOT.fetch_add(1, Ordering::Relaxed);
+            let candidate =
+                std::env::temp_dir().join(format!("dawcr-archive-{}-{id}", std::process::id()));
+            match fs::create_dir(&candidate) {
+                Ok(()) => break candidate,
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => panic!("create scratch: {error}"),
+            }
+        };
+        let latest = Path::new("reports/latest/demo");
+        let archive = Path::new("reports/archive/fixed/demo");
+        fs::create_dir_all(root.join(latest)).unwrap();
+        fs::write(root.join(latest).join("index.html"), "new").unwrap();
+        fs::create_dir_all(root.join(archive)).unwrap();
+        fs::write(root.join(archive).join("index.html"), "original").unwrap();
+        let artifact = latest.join("index.html");
+        let result = super::materialization::archive_artifacts(
+            &root,
+            latest,
+            archive,
+            std::iter::once(artifact.as_path()),
+        );
+        assert!(result.is_err(), "existing archive must not be overwritten");
+        assert_eq!(
+            fs::read_to_string(root.join(archive).join("index.html")).unwrap(),
+            "original"
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
 }

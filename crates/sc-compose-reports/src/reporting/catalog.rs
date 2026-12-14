@@ -124,7 +124,11 @@ impl ReportDefinition {
             ))
         })?;
 
-        let id = string_field(table, index, "id")?;
+        let raw_id = string_field(table, index, "id")?;
+        let id = super::output::validate_report_id(&raw_id)
+            .map_err(|error| CatalogError::Invalid(error.to_string()))?
+            .as_str()
+            .to_owned();
         let kind = string_field(table, index, "kind")?;
         if !ALLOWED_REPORT_KINDS.contains(&kind.as_str()) {
             return Err(CatalogError::Invalid(format!(
