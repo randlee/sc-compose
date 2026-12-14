@@ -16,55 +16,29 @@ pub(crate) fn run_named_lint(
     let root = sc_composer::ConfiningRoot::new(&args.root)
         .with_context(|| format!("failed to canonicalize root {}", args.root.display()))
         .map_err(|error| CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse))?;
-    let mut diagnostics = Vec::new();
-    let mut reports = Vec::new();
-    for template in &args.templates {
-        let mut request = sc_composer::ComposeRequest {
-            runtime: None,
-            mode: sc_composer::ComposeMode::File {
-                template_path: template.clone(),
-            },
-            root: root.clone(),
-            vars_input: BTreeMap::new(),
-            vars_env: BTreeMap::new(),
-            vars_defaults: BTreeMap::new(),
-            guidance_block: None,
-            user_prompt: None,
-            policy: sc_composer::ComposePolicy::default(),
-        };
-        context.apply_roots(&mut request);
-        let path = sc_composer::resolve_template_path(&request)
-            .map_err(CommandError::compose)?
-            .resolved_path;
-        let lint_diagnostics = lint_request(&request)?;
-        let meta = sc_composer::RenderCheckMeta::for_request(&request, &path);
-        reports.push(
-            serde_json::to_value(sc_composer::RenderCheckReport::StaticOnly {
-                meta,
-                diagnostics: lint_diagnostics.clone(),
-            })
-            .map_err(|error| CommandError::usage(anyhow!(error)))?,
-        );
-        diagnostics.extend(lint_diagnostics);
-    }
-    let exit_status = if diagnostics
-        .iter()
-        .any(|diagnostic| diagnostic.severity == sc_composer::DiagnosticSeverity::Error)
-    {
-        crate::exit_codes::VALIDATION_OR_RENDER_FAIL
-    } else {
+    let policy = sc_composer::ComposePolicy {
+        allowed_roots: context
+            .settings
+            .allowed_roots
+            .iter()
+            .map(|root| sc_composer::ConfiningRoot::from_path_buf(root.path.clone()))
+            .collect(),
+        ..sc_composer::ComposePolicy::default()
+    };
+    let report = sc_composer::lint_templates(&args.templates, &root, &policy)
+        .map_err(CommandError::compose)?;
+    let exit_status = if report.valid {
         crate::exit_codes::SUCCESS
+    } else {
+        crate::exit_codes::VALIDATION_OR_RENDER_FAIL
     };
     if args.json {
-        let payload = serde_json::json!({
-            "templates": reports,
-            "valid": exit_status == crate::exit_codes::SUCCESS,
-        });
-        print_json(Some(context), payload, diagnostics).map_err(CommandError::usage)?;
-    } else if diagnostics.is_empty() {
+        print_json(Some(context), &report, report.diagnostics.clone())
+            .map_err(CommandError::usage)?;
+    } else if report.diagnostics.is_empty() {
         println!("valid (static_only)");
     } else {
-        for diagnostic in &diagnostics {
+        for diagnostic in &report.diagnostics {
             println!("{}", format_diagnostic(diagnostic));
         }
     }

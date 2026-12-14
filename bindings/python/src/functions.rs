@@ -100,40 +100,10 @@ fn repository_lint_report(
     root: &Path,
     allowed_roots: &[sc_composer::ConfiningRoot],
 ) -> PyResult<PyLintReport> {
-    let report = sc_composer::lint_repository_templates(root, allowed_roots)
-        .map_err(compose_error_to_pyerr)?;
-    let exit_status = match report.outcome {
-        sc_composer::TemplateContractsOutcome::Passed => 0,
-        sc_composer::TemplateContractsOutcome::Failed => 2,
-    };
-    let findings = report
-        .payload
-        .pointer("/data/findings")
-        .cloned()
-        .filter(Value::is_array)
-        .unwrap_or_else(|| Value::Array(Vec::new()));
-    let findings_count = findings.as_array().map_or(0, Vec::len);
-    let diagnostics = report
-        .payload
-        .get("diagnostics")
-        .cloned()
-        .filter(|value| value.as_array().is_some_and(|items| !items.is_empty()))
-        .or_else(|| report.payload.get("error").map(|error| json!([error])))
-        .unwrap_or_else(|| Value::Array(Vec::new()));
-    let payload = json!({
-        "command_id": "template-contracts",
-        "target": "template-contracts",
-        "outcome": if exit_status == 0 { "pass" } else { "failed" },
-        "exit_status": exit_status,
-        "stdout": report.raw_json,
-        "stderr": "",
-        "raw_payload": report.payload,
-        "diagnostics": diagnostics,
-        "findings": findings,
-        "findings_count": findings_count,
-        "raw_artifact": "reports/latest/sc-lint/raw/template-contracts.json",
-        "report": "reports/latest/sc-lint/index.html",
-    });
+    let report =
+        sc_composer::lint_repository_report(root, allowed_roots).map_err(compose_error_to_pyerr)?;
+    let payload = serde_json::to_value(report)
+        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
     Ok(lint_report(&payload, &Value::Array(Vec::new())))
 }
 
@@ -142,45 +112,13 @@ fn named_lint_report(
     root: &sc_composer::ConfiningRoot,
     policy: &sc_composer::ComposePolicy,
 ) -> PyResult<PyLintReport> {
-    let mut reports = Vec::with_capacity(templates.len());
-    let mut diagnostics = Vec::new();
-    for template in templates {
-        let template_path = Path::new(template);
-        let request = sc_composer::ComposeRequest {
-            runtime: None,
-            mode: sc_composer::ComposeMode::File {
-                template_path: template_path.to_path_buf(),
-            },
-            root: root.clone(),
-            vars_input: BTreeMap::new(),
-            vars_env: BTreeMap::new(),
-            vars_defaults: BTreeMap::new(),
-            guidance_block: None,
-            user_prompt: None,
-            policy: policy.clone(),
-        };
-        let resolved_path = sc_composer::resolve_template_path(&request)
-            .map_err(compose_error_to_pyerr)?
-            .resolved_path;
-        let lint_diagnostics =
-            sc_composer::lint_request(&request).map_err(compose_error_to_pyerr)?;
-        reports.push(
-            serde_json::to_value(sc_composer::RenderCheckReport::StaticOnly {
-                meta: sc_composer::RenderCheckMeta::for_request(&request, &resolved_path),
-                diagnostics: lint_diagnostics.clone(),
-            })
-            .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?,
-        );
-        diagnostics.extend(lint_diagnostics);
-    }
-    let valid = !diagnostics
-        .iter()
-        .any(|diagnostic: &sc_composer::Diagnostic| {
-            diagnostic.severity == sc_composer::DiagnosticSeverity::Error
-        });
-    let diagnostics = serde_json::to_value(diagnostics)
+    let paths = templates.iter().map(PathBuf::from).collect::<Vec<_>>();
+    let report =
+        sc_composer::lint_templates(&paths, root, policy).map_err(compose_error_to_pyerr)?;
+    let payload = serde_json::to_value(&report)
         .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
-    let payload = json!({"templates": reports, "valid": valid});
+    let diagnostics = serde_json::to_value(&report.diagnostics)
+        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
     Ok(lint_report(&payload, &diagnostics))
 }
 

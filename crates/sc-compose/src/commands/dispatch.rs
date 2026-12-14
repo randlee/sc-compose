@@ -1,7 +1,6 @@
 use std::time::Instant;
 
 use sc_composer::{CompositionObserver, DiagnosticCode, RecoveryHint, RecoveryHintKind};
-use serde_json::{Value, json};
 
 use crate::CommandError;
 use crate::cli::{Cli, Command, ExamplesSubcommand, TemplatesSubcommand};
@@ -16,7 +15,6 @@ use crate::commands::reports::{
     run_reports_render_spec, run_reports_smoke, run_reports_verify,
 };
 use crate::commands::template_init::{run_frontmatter_init, run_template_init};
-use crate::commands::template_lint::lint_repository_templates;
 use crate::commands::templates::{run_templates_add, run_templates_list, run_templates_render};
 use crate::commands::verify::run_verify;
 use crate::commands::workspace::{run_init, run_observability_health};
@@ -111,170 +109,22 @@ fn run_repository_lint(
         .iter()
         .map(|root| sc_composer::ConfiningRoot::from_path_buf(root.path.clone()))
         .collect::<Vec<_>>();
-    let report = lint_repository_templates(&args.root, &roots);
-    let (raw_payload, raw_json, exit_status) = lint_payload(report);
-    let result = repository_lint_result(&raw_payload, &raw_json, exit_status);
-    write_repository_lint_artifacts(&args.root, &result)?;
-
+    let result =
+        sc_composer::lint_repository_report(&args.root, &roots).map_err(CommandError::compose)?;
     if args.json {
         crate::print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
     } else {
-        print_repository_lint_summary(&result);
-    }
-
-    Ok(exit_status)
-}
-
-fn lint_payload(
-    result: Result<crate::commands::template_lint::TemplateContractsReport, CommandError>,
-) -> (Value, String, i32) {
-    match result {
-        Ok(report) => {
-            let status = match report.outcome {
-                sc_composer::TemplateContractsOutcome::Passed => 0,
-                sc_composer::TemplateContractsOutcome::Failed => 2,
-            };
-            (report.payload, report.raw_json, status)
-        }
-        Err(error) => {
-            let payload = json!({
-                "ok": false,
-                "command": "template-contracts",
-                "error": {
-                    "code": "CLI.CONFIG_ERROR",
-                    "kind": "configuration",
-                    "message": error.to_string(),
-                },
-                "data": {
-                    "status": "config_error",
-                    "findings": [],
-                    "context_backed_render": false,
-                },
-                "diagnostics": [],
-            });
-            let raw_json =
-                serde_json::to_string_pretty(&payload).unwrap_or_else(|_| String::from("{}"));
-            (payload, raw_json, 3)
-        }
-    }
-}
-
-fn repository_lint_result(raw_payload: &Value, raw_json: &str, exit_status: i32) -> Value {
-    let findings = raw_payload
-        .pointer("/data/findings")
-        .cloned()
-        .filter(Value::is_array)
-        .unwrap_or_else(|| Value::Array(Vec::new()));
-    let findings_count = findings.as_array().map_or(0, Vec::len);
-    let diagnostics = raw_payload
-        .get("diagnostics")
-        .cloned()
-        .filter(|value| value.as_array().is_some_and(|items| !items.is_empty()))
-        .or_else(|| raw_payload.get("error").map(|error| json!([error])))
-        .unwrap_or_else(|| Value::Array(Vec::new()));
-    let outcome =
-        if raw_payload.pointer("/error/code").and_then(Value::as_str) == Some("CLI.CONFIG_ERROR") {
-            "config_error"
-        } else if exit_status == 0 {
-            "pass"
-        } else {
-            "failed"
+        let outcome = match result.outcome {
+            sc_composer::RepositoryLintOutcome::Passed => "Pass",
+            sc_composer::RepositoryLintOutcome::Failed => "Failed",
+            sc_composer::RepositoryLintOutcome::ConfigError => "ConfigError",
         };
-    json!({
-        "command_id": "template-contracts",
-        "target": "template-contracts",
-        "outcome": outcome,
-        "exit_status": exit_status,
-        "stdout": raw_json,
-        "stderr": "",
-        "raw_payload": raw_payload,
-        "diagnostics": diagnostics,
-        "findings": findings,
-        "findings_count": findings_count,
-        "raw_artifact": "reports/latest/sc-lint/raw/template-contracts.json",
-        "report": "reports/latest/sc-lint/index.html",
-    })
-}
-
-fn write_repository_lint_artifacts(
-    root: &std::path::Path,
-    result: &Value,
-) -> Result<(), CommandError> {
-    let raw_path = root.join("reports/latest/sc-lint/raw/template-contracts.json");
-    let report_path = root.join("reports/latest/sc-lint/index.html");
-    let raw_json = result["stdout"].as_str().unwrap_or_default();
-    std::fs::create_dir_all(raw_path.parent().expect("raw artifact has a parent"))
-        .and_then(|()| std::fs::write(&raw_path, raw_json))
-        .map_err(|error| report_write_error("raw", &error))?;
-    std::fs::create_dir_all(report_path.parent().expect("report has a parent"))
-        .and_then(|()| {
-            std::fs::write(
-                &report_path,
-                render_repository_lint_report(
-                    result,
-                    "reports/latest/sc-lint/raw/template-contracts.json",
-                ),
-            )
-        })
-        .map_err(|error| report_write_error("HTML", &error))
-}
-
-fn report_write_error(kind: &str, error: &std::io::Error) -> CommandError {
-    CommandError::usage_with_code(
-        anyhow::anyhow!("write template lint {kind} report: {error}"),
-        sc_composer::DiagnosticCode::ErrRenderWrite,
-    )
-}
-
-fn print_repository_lint_summary(result: &Value) {
-    let outcome_display = match result["outcome"].as_str() {
-        Some("pass") => "Pass",
-        Some("config_error") => "ConfigError",
-        _ => "Failed",
-    };
-    println!(
-        "template-contracts: {outcome_display} ({} findings; report {})",
-        result["findings_count"].as_u64().unwrap_or(0),
-        result["report"].as_str().unwrap_or_default(),
-    );
-}
-
-fn render_repository_lint_report(result: &serde_json::Value, raw_artifact: &str) -> String {
-    fn pretty(value: &Value) -> String {
-        serde_json::to_string_pretty(value).unwrap_or_else(|_| String::from("null"))
+        println!(
+            "template-contracts: {outcome} ({} findings; report {})",
+            result.findings_count, result.report
+        );
     }
-
-    fn escape(value: &str) -> String {
-        value
-            .replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-            .replace('"', "&quot;")
-            .replace('\'', "&#39;")
-    }
-
-    let command = result["command_id"]
-        .as_str()
-        .unwrap_or("template-contracts");
-    let outcome = result["outcome"].as_str().unwrap_or("failed");
-    let count = result["findings_count"].as_u64().unwrap_or(0);
-    format!(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>sc-lint {}</title></head><body><h1>sc-lint report</h1><dl><dt>Command</dt><dd>{}</dd><dt>Status</dt><dd class=\"{}\">{}</dd><dt>Findings</dt><dd>{}</dd><dt>Raw payload</dt><dd><a href=\"{}\">{}</a></dd></dl><h2>Diagnostics</h2><pre>{}</pre><h2>Findings</h2><pre>{}</pre><details><summary>Full JSON envelope</summary><pre>{}</pre></details></body></html>",
-        escape(command),
-        escape(command),
-        escape(outcome),
-        escape(outcome),
-        count,
-        escape(
-            raw_artifact
-                .strip_prefix("reports/latest/sc-lint/")
-                .unwrap_or(raw_artifact)
-        ),
-        escape(raw_artifact),
-        escape(&pretty(&result["diagnostics"])),
-        escape(&pretty(&result["findings"])),
-        escape(&pretty(result)),
-    )
+    Ok(result.exit_status)
 }
 
 fn run_reports_command(
