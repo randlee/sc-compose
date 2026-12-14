@@ -484,9 +484,10 @@ except b.BeadComposeError as error:
 else:
     raise AssertionError('cycle was accepted')
 """
-    completed = subprocess.run(
-        [sys.executable, "-c", code], cwd=REPOSITORY_ROOT,
+    completed = _run_cli_with_failure_output(
+        [sys.executable, "-c", code], purpose="cyclic request child", cwd=REPOSITORY_ROOT,
         capture_output=True, text=True, check=False,
+        timeout=PINNED_FIXTURE_HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 0, (
         f"cycle child exited {completed.returncode}; "

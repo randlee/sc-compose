@@ -35,44 +35,53 @@ fn help_list_is_stable_and_scriptable() {
 }
 
 #[cfg(unix)]
-fn run_with_closed_stdout(args: &[&str]) -> std::process::Output {
-    use std::io::Write;
+fn run_with_closed_stdout(args: &[&str], env: &[(&str, &std::ffi::OsStr)]) -> std::process::Output {
+    use std::os::fd::OwnedFd;
     use std::process::{Command, Stdio};
 
     let log_root = TempFixture::new("closed-stdout");
-    let mut child = Command::new("sh")
-        .args([
-            "-c",
-            "IFS= read -r _; exec \"$@\"",
-            "sc-compose-closed-stdout",
-            env!("CARGO_BIN_EXE_sc-compose"),
-        ])
+    let (child_end, peer) = std::os::unix::net::UnixStream::pair().unwrap();
+    child_end.shutdown(std::net::Shutdown::Write).unwrap();
+    drop(peer);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sc-compose"));
+    command
         .args(args)
-        .env("SC_LOG_ROOT", &log_root.path)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    drop(child.stdout.take());
-    child.stdin.take().unwrap().write_all(b"start\n").unwrap();
-    child.wait_with_output().unwrap()
+        .envs(env.iter().copied())
+        .env("SC_LOG_ROOT", &log_root.path);
+    bounded_command::run_command_with_stdout(&mut command, Stdio::from(OwnedFd::from(child_end)))
 }
 
 #[cfg(unix)]
 #[test]
 fn closed_stdout_is_reported_as_render_write_without_panicking() {
-    assert_render_write(&run_with_closed_stdout(&["help", "--list"]));
+    assert_render_write(&run_with_closed_stdout(&["help", "--list"], &[]));
 }
 
 #[cfg(unix)]
 #[test]
 fn closed_stdout_during_json_error_reporting_is_render_write() {
-    assert_render_write(&run_with_closed_stdout(&[
-        "--json",
-        "help",
-        "not-a-real-topic",
-    ]));
+    assert_render_write(&run_with_closed_stdout(
+        &["--json", "help", "not-a-real-topic"],
+        &[],
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn closed_stdout_templates_list_is_render_write() {
+    let templates = TempFixture::new("closed-stdout-templates");
+    write_file(&templates.path.join("example/template.json"), "{}");
+    write_file(&templates.path.join("example/main.md.j2"), "hello");
+    let env = [(
+        sc_compose_config::TEMPLATE_DIR_ENV,
+        templates.path.as_os_str(),
+    )];
+    for args in [
+        ["templates", "list"].as_slice(),
+        ["templates", "list", "--json"].as_slice(),
+    ] {
+        assert_render_write(&run_with_closed_stdout(args, &env));
+    }
 }
 
 #[cfg(unix)]

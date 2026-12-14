@@ -626,7 +626,7 @@ fn reports_init_output_directory_failure_reports_render_write() {
         .args(["reports", "init", "--root"])
         .arg(&root)
         .arg("--json")
-        .output()
+        .bounded_output()
         .unwrap();
     assert_eq!(output.status.code(), Some(2));
     let value = parse_stdout(&output);

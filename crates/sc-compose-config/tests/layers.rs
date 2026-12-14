@@ -53,7 +53,7 @@ fn unreadable_project_config_uses_display_path_in_read_error() {
     let display = project.join("nested/..");
     let mut ctx = context(&project, None);
     ctx.workspace_display_root = Some(display.clone());
-    let expected_path = display.join(".sc/sc-compose.toml");
+    let expected_path = display.join(".sc").join("sc-compose.toml");
     let expected_message = sc_config::ConfigError::Read {
         path: expected_path.clone(),
         source: std::io::Error::new(

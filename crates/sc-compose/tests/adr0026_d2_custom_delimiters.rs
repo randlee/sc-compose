@@ -164,7 +164,7 @@ fn custom_delimiters_use_filename_and_included_defaults() {
             ">>",
             "--json",
         ])
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
