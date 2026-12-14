@@ -177,6 +177,68 @@
         "code": "ERR_CONFIG_READ"
       },
       "regression_test": "bindings/python/tests/test_removal_defects.py::test_non_unicode_path_reaches_native_filesystem_error"
+    },
+    {
+      "id": "Z3.3-YAML-TYPED-CATEGORIES",
+      "decision": "YAML nesting-depth and duplicate-key failures use their typed diagnostic categories at every nesting level instead of parser-path-dependent fallback categories.",
+      "issue": "Plan Z3.3 / Z1.11; comp-ysrt4; comp-bq2q3; FR-24.24",
+      "approval": {
+        "kind": "architect-ruling",
+        "reference": "Approved plan Z3.3/Z1.11 and arch-comp ruling relayed in ATM 01M9TJRSPYF59DKJP1C8PKBRJ0; typed correction confirmed in 01M9TGZ769GCSR7GPHEMAZH3T9",
+        "date": "2026-12-14"
+      },
+      "cases": [
+        {
+          "case": "65 block YAML containers with scalar leaf in template",
+          "before": {
+            "code": "ERR_EXTRACT_TEMPLATE_UNSUPPORTED"
+          },
+          "after": {
+            "code": "ERR_EXTRACT_INPUT_LIMIT"
+          },
+          "regression_test": "crates/sc-composer/tests/extract_structural_parity.rs::sixty_four_and_sixty_five_container_boundaries_use_input_limit"
+        },
+        {
+          "case": "65 block YAML containers with scalar leaf in rendered input",
+          "before": {
+            "code": "ERR_EXTRACT_YAML_MALFORMED"
+          },
+          "after": {
+            "code": "ERR_EXTRACT_INPUT_LIMIT"
+          },
+          "regression_test": "crates/sc-composer/tests/extract_structural_parity.rs::legacy_yaml_indent_false_positive_and_typed_rendered_depth_stay_visible"
+        },
+        {
+          "case": "Duplicate key in rendered nested mapping",
+          "before": {
+            "code": "ERR_EXTRACT_YAML_MALFORMED"
+          },
+          "after": {
+            "code": "ERR_EXTRACT_YAML_DUPLICATE_KEY"
+          },
+          "regression_test": "crates/sc-composer/tests/extract_structural_parity.rs::nested_yaml_duplicate_keys_use_one_code"
+        },
+        {
+          "case": "Duplicate key in template nested mapping",
+          "before": {
+            "code": "ERR_EXTRACT_TEMPLATE_UNSUPPORTED"
+          },
+          "after": {
+            "code": "ERR_EXTRACT_YAML_DUPLICATE_KEY"
+          },
+          "regression_test": "crates/sc-composer/tests/extract_structural_parity.rs::nested_yaml_duplicate_keys_use_one_code"
+        },
+        {
+          "case": "Duplicate key in rendered sequence mapping",
+          "before": {
+            "code": "ERR_EXTRACT_YAML_MALFORMED"
+          },
+          "after": {
+            "code": "ERR_EXTRACT_YAML_DUPLICATE_KEY"
+          },
+          "regression_test": "crates/sc-composer/tests/extract_structural_parity.rs::nested_yaml_duplicate_keys_use_one_code"
+        }
+      ]
     }
   ]
 }

@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- YAML extraction reports nested depth violations as `ERR_EXTRACT_INPUT_LIMIT` and nested duplicate keys as `ERR_EXTRACT_YAML_DUPLICATE_KEY`, replacing parser-dependent `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` or `ERR_EXTRACT_YAML_MALFORMED` fallbacks (plan Z3.3/Z1.11, FR-24.24).
 - Report output write, copy, and directory-creation failures now return `ERR_RENDER_WRITE` (CLI exit 2 and Python `ScRenderError`) instead of `ERR_CONFIG_PARSE` (exit 3 and `ScConfigError`).
 - The Rust Beads direct-pour input now requires a formula operand rather than accepting an absent one.
 - Beads template-path normalization errors retain the underlying filesystem error. The internal `TemplatePathInvalid` variant now includes an optional error source; its diagnostic code and JSON envelope remain unchanged.
