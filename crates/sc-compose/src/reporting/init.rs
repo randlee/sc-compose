@@ -68,6 +68,7 @@ pub(crate) fn run_smoke_report(
     vars: &Path,
     archive: bool,
     observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<ReportsSmokeResult, CommandError> {
     let workspace_root = fs::canonicalize(root).map_err(|error| {
         CommandError::usage_with_code(
@@ -93,7 +94,7 @@ pub(crate) fn run_smoke_report(
             )
         })?;
 
-    let request = ComposeRequest {
+    let mut request = ComposeRequest {
         runtime: None,
         mode: ComposeMode::File {
             template_path: template_path.to_path_buf(),
@@ -115,6 +116,7 @@ pub(crate) fn run_smoke_report(
         policy: ComposePolicy::default(),
     };
 
+    context.apply_roots(&mut request);
     let result = compose_with_observer(&request, observer).map_err(CommandError::compose)?;
     let entrypoint = workspace_root.join(SMOKE_ENTRYPOINT_RELATIVE_PATH);
     fs::write(&entrypoint, &result.rendered_text).map_err(|error| {

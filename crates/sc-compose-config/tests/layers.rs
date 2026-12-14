@@ -1,0 +1,397 @@
+use sc_compose_config::{ConfigWarning, LoadContext, SettingSource, load};
+use std::path::Path;
+
+fn context(root: &Path, home: Option<&Path>) -> LoadContext {
+    LoadContext {
+        workspace_root: root.canonicalize().unwrap(),
+        current_dir: root.canonicalize().unwrap(),
+        home: home.map(Path::to_path_buf),
+        exe_dir: Some(root.join("bin")),
+        environment: Vec::new(),
+    }
+}
+fn write(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+fn root_names(settings: &sc_compose_config::Settings) -> Vec<&str> {
+    settings
+        .allowed_roots
+        .iter()
+        .map(|root| root.name.as_str())
+        .collect()
+}
+
+#[test]
+fn data_dir_default_from_exe_dir() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings = load(&context(dir.path(), Some(dir.path())));
+    assert_eq!(
+        settings.data_dir.unwrap().value,
+        dir.path().join("bin/../share/sc-compose")
+    );
+}
+
+#[test]
+fn fallible_defaults_are_none_without_process_paths() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut ctx = context(dir.path(), None);
+    ctx.exe_dir = None;
+    let settings = load(&ctx);
+    assert!(settings.data_dir.is_none());
+    assert!(settings.templates_dir.is_none());
+    assert!(settings.warnings.is_empty());
+}
+
+#[test]
+fn defaults_and_named_layers_have_stable_precedence() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    let project = dir.path().join("project");
+    for path in [
+        home.join("one"),
+        home.join("two"),
+        project.join("three"),
+        project.join("local"),
+        project.join("nested"),
+    ] {
+        std::fs::create_dir_all(path).unwrap();
+    }
+    write(
+        &home.join(".sc/sc-compose.d/a.toml"),
+        "[allowed_roots]\nshared = 'one'\n",
+    );
+    write(
+        &home.join(".sc/sc-compose.d/z.toml"),
+        "[allowed_roots]\nshared = 'two'\n",
+    );
+    write(
+        &project.join(".sc/sc-compose.toml"),
+        "[allowed_roots]\nshared = 'three'\n",
+    );
+    write(
+        &project.join(".sc/sc-compose.local.toml"),
+        "[allowed_roots]\nshared = 'local'\n",
+    );
+    let mut ctx = context(&project.join("nested"), Some(&home));
+    ctx.environment.push((
+        "SC_COMPOSE__ALLOWED_ROOTS__SHARED".into(),
+        "../three".into(),
+    ));
+    let settings = load(&ctx);
+    let root = settings
+        .allowed_roots
+        .iter()
+        .find(|root| root.name == "shared")
+        .unwrap();
+    assert_eq!(root.path, project.join("three").canonicalize().unwrap());
+    assert_eq!(
+        root.source,
+        SettingSource::Env("SC_COMPOSE__ALLOWED_ROOTS__SHARED".into())
+    );
+    let names = root_names(&settings);
+    let mut sorted = names.clone();
+    sorted.sort_unstable();
+    assert_eq!(names, sorted);
+}
+
+#[test]
+fn false_disables_lower_layer() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("root")).unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "[allowed_roots]\nshared = 'root'\n",
+    );
+    write(
+        &dir.path().join(".sc/sc-compose.local.toml"),
+        "[allowed_roots]\nshared = false\n",
+    );
+    assert!(!root_names(&load(&context(dir.path(), None))).contains(&"shared"));
+}
+
+#[test]
+fn invalid_files_and_keys_warn_without_blocking_other_layers() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    write(&home.join(".sc/sc-compose.toml"), "[broken\n");
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "strict = true\n[allowed_roots]\nbad = 42\nmissing = 'absent'\n",
+    );
+    let settings = load(&context(dir.path(), Some(&home)));
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|w| matches!(w, ConfigWarning::FileUnparsable { .. }))
+    );
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|w| matches!(w, ConfigWarning::UnknownKey { key, .. } if key == "strict"))
+    );
+    assert!(settings.warnings.iter().any(
+        |w| matches!(w, ConfigWarning::InvalidValue { key, .. } if key == "allowed_roots.bad")
+    ));
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|w| matches!(w, ConfigWarning::RootMissing { name, .. } if name == "missing"))
+    );
+    assert!(
+        settings
+            .root_report()
+            .iter()
+            .any(|line| line.contains("missing") && line.contains("skipped"))
+    );
+}
+
+#[test]
+fn explicit_environment_overrides_file_paths() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "templates_dir = 'file-templates'\nlog_root = 'file-log'\n",
+    );
+    let mut ctx = context(dir.path(), Some(dir.path()));
+    ctx.environment
+        .push(("SC_COMPOSE_TEMPLATE_DIR".into(), "env-templates".into()));
+    ctx.environment
+        .push(("SC_LOG_ROOT".into(), "env-log".into()));
+    let settings = load(&ctx);
+    assert_eq!(
+        settings.templates_dir.unwrap().value,
+        dir.path().canonicalize().unwrap().join("env-templates")
+    );
+    assert_eq!(settings.log_root.value, Path::new("env-log").to_path_buf());
+}
+
+#[test]
+fn tilde_root_expands_against_context_home() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    std::fs::create_dir_all(home.join("shared")).unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "[allowed_roots]\nshared = '~/shared'\n",
+    );
+    let settings = load(&context(dir.path(), Some(&home)));
+    assert!(
+        settings
+            .allowed_roots
+            .iter()
+            .any(|root| root.name == "shared"
+                && root.path == home.join("shared").canonicalize().unwrap())
+    );
+}
+
+#[test]
+fn non_directory_root_warns_and_is_skipped() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("file"), "x").unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "[allowed_roots]\nfile = 'file'\n",
+    );
+    let settings = load(&context(dir.path(), None));
+    assert!(settings.warnings.iter().any(
+        |warning| matches!(warning, ConfigWarning::RootNotFolder { name, .. } if name == "file")
+    ));
+    assert!(!root_names(&settings).contains(&"file"));
+}
+
+#[test]
+fn invalid_override_warns_and_uses_default() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "templates_dir = 17\n",
+    );
+    let settings = load(&context(dir.path(), Some(dir.path())));
+    assert_eq!(
+        settings.templates_dir.unwrap().source,
+        SettingSource::BuiltIn
+    );
+    assert!(settings.warnings.iter().any(|warning| matches!(warning, ConfigWarning::InvalidValue { key, .. } if key == "templates_dir")));
+}
+
+#[test]
+fn non_toml_dropins_are_ignored() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.d/ignored.txt"),
+        "not toml [",
+    );
+    let settings = load(&context(dir.path(), Some(dir.path())));
+    assert!(settings.warnings.is_empty());
+}
+
+#[test]
+fn environment_false_disables_named_root() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("allowed")).unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "[allowed_roots]\nshared = 'allowed'\n",
+    );
+    let mut ctx = context(dir.path(), None);
+    ctx.environment
+        .push(("SC_COMPOSE__ALLOWED_ROOTS__SHARED".into(), "false".into()));
+    assert!(!root_names(&load(&ctx)).contains(&"shared"));
+}
+
+#[test]
+fn missing_builtin_directories_are_skipped_silently() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings = load(&context(dir.path(), Some(dir.path())));
+    assert!(settings.allowed_roots.is_empty());
+    assert!(settings.warnings.is_empty());
+}
+
+#[test]
+fn existing_builtin_directories_are_canonical() {
+    let dir = tempfile::tempdir().unwrap();
+    let templates = dir.path().join("templates");
+    let data = dir.path().join("data");
+    std::fs::create_dir_all(&templates).unwrap();
+    std::fs::create_dir_all(data.join("examples")).unwrap();
+    let mut ctx = context(dir.path(), None);
+    ctx.environment.push((
+        "SC_COMPOSE_TEMPLATE_DIR".into(),
+        templates.as_os_str().into(),
+    ));
+    ctx.environment
+        .push(("SC_COMPOSE_DATA_DIR".into(), data.as_os_str().into()));
+    let settings = load(&ctx);
+    assert_eq!(
+        root_names(&settings),
+        ["sc-compose-examples", "sc-compose-templates"]
+    );
+    assert!(
+        settings
+            .allowed_roots
+            .iter()
+            .all(|root| root.path == root.path.canonicalize().unwrap())
+    );
+}
+
+#[test]
+fn log_root_default_uses_current_dir_not_workspace_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let work = dir.path().join("work");
+    let cwd = dir.path().join("cwd");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(&cwd).unwrap();
+    let mut ctx = context(&work, None);
+    ctx.current_dir = cwd.canonicalize().unwrap();
+    assert_eq!(
+        load(&ctx).log_root.value,
+        ctx.current_dir.join(".sc-compose")
+    );
+}
+
+#[test]
+fn legacy_env_relative_paths_resolve_against_current_dir() {
+    let dir = tempfile::tempdir().unwrap();
+    let work = dir.path().join("work");
+    let cwd = dir.path().join("cwd");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(&cwd).unwrap();
+    let mut ctx = context(&work, None);
+    ctx.current_dir = cwd.canonicalize().unwrap();
+    ctx.environment
+        .push(("SC_COMPOSE_TEMPLATE_DIR".into(), "templates".into()));
+    ctx.environment
+        .push(("SC_COMPOSE_DATA_DIR".into(), "data".into()));
+    ctx.environment.push(("SC_LOG_ROOT".into(), "logs".into()));
+    let settings = load(&ctx);
+    assert_eq!(
+        settings.templates_dir.unwrap().value,
+        ctx.current_dir.join("templates")
+    );
+    assert_eq!(
+        settings.data_dir.unwrap().value,
+        ctx.current_dir.join("data")
+    );
+    assert_eq!(settings.log_root.value, Path::new("logs"));
+}
+
+#[test]
+fn unreadable_file_warns_without_blocking_other_layers() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    std::fs::create_dir_all(home.join(".sc/sc-compose.toml")).unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "log_root = 'logs'\n",
+    );
+    let settings = load(&context(dir.path(), Some(&home)));
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|warning| matches!(warning, ConfigWarning::FileUnreadable { .. }))
+    );
+    assert_eq!(
+        settings.log_root.value,
+        dir.path().canonicalize().unwrap().join("logs")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn non_unicode_legacy_log_root_keeps_default() {
+    use std::os::unix::ffi::OsStringExt;
+    let dir = tempfile::tempdir().unwrap();
+    let mut ctx = context(dir.path(), None);
+    ctx.environment.push((
+        "SC_LOG_ROOT".into(),
+        std::ffi::OsString::from_vec(vec![0xff]),
+    ));
+    let settings = load(&ctx);
+    assert_eq!(settings.log_root.value, ctx.current_dir.join(".sc-compose"));
+}
+
+#[test]
+fn render_policy_keys_are_reported_as_unknown() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "strict = true\nunknown_var_mode = 'error'\njson_escape_mode = 'auto'\n",
+    );
+    let settings = load(&context(dir.path(), None));
+    let keys = settings
+        .warnings
+        .iter()
+        .filter_map(|warning| match warning {
+            ConfigWarning::UnknownKey { key, .. } => Some(key.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(keys, ["json_escape_mode", "strict", "unknown_var_mode"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn non_unicode_optional_override_warns_and_uses_default() {
+    use std::os::unix::ffi::OsStringExt;
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "log_root = 'configured'\n",
+    );
+    let mut ctx = context(dir.path(), None);
+    ctx.environment.push((
+        "SC_COMPOSE__LOG_ROOT".into(),
+        std::ffi::OsString::from_vec(vec![0xff]),
+    ));
+    let settings = load(&ctx);
+    assert_eq!(settings.log_root.value, ctx.current_dir.join(".sc-compose"));
+    assert!(settings.warnings.iter().any(
+        |warning| matches!(warning, ConfigWarning::InvalidValue { key, .. } if key == "log_root")
+    ));
+}

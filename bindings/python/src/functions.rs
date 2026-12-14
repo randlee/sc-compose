@@ -8,8 +8,9 @@ use crate::convert::{
 };
 use crate::enums::parse_extract_format;
 use crate::errors::{
-    compose_error_to_pyerr, config_error, config_error_with_recovery_hints, extract_error_to_pyerr,
-    output_check_error_to_pyerr, render_error_to_pyerr, validation_error,
+    compose_error_to_pyerr, compose_error_with_roots, config_error,
+    config_error_with_recovery_hints, extract_error_to_pyerr, output_check_error_to_pyerr,
+    render_error_to_pyerr, validation_error,
 };
 use crate::types::{
     PyComposePolicy, PyComposeRequest, PyComposeResult, PyExpandedTemplate, PyExtractionReport,
@@ -30,7 +31,8 @@ use crate::types::{
     reason = "PyO3 extracted arguments use owned PyRef values."
 )]
 fn compose(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
-    let inner = sc_composer::compose(&request.inner).map_err(compose_error_to_pyerr)?;
+    let inner = sc_composer::compose(&request.inner)
+        .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
     // Same checked-render contract as `sc-compose render`: a JSON output that
     // is not one complete JSON document is an error, never a returned body.
     sc_composer::check_composed_output(&request.inner, &inner, true)
@@ -55,7 +57,7 @@ fn compose_file(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResul
 fn validate(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyValidationReport> {
     sc_composer::validate(&request.inner)
         .map(|inner| PyValidationReport { inner })
-        .map_err(compose_error_to_pyerr)
+        .map_err(|error| compose_error_with_roots(error, &request.root_report))
 }
 
 #[pyfunction]
@@ -66,7 +68,7 @@ fn validate(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyValidationReport
 fn resolve_template_path(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyResolveResult> {
     sc_composer::resolve_template_path(&request.inner)
         .map(|inner| PyResolveResult { inner })
-        .map_err(compose_error_to_pyerr)
+        .map_err(|error| compose_error_with_roots(error, &request.root_report))
 }
 
 #[pyfunction]
@@ -77,7 +79,7 @@ fn resolve_template_path(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyRes
 fn resolve_profile(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyResolveResult> {
     sc_composer::resolve_profile(&request.inner)
         .map(|inner| PyResolveResult { inner })
-        .map_err(compose_error_to_pyerr)
+        .map_err(|error| compose_error_with_roots(error, &request.root_report))
 }
 
 #[pyfunction]
@@ -166,7 +168,7 @@ fn verify(
     let deployed_path = coerce_path_like(deployed_path)?;
     sc_composer::verify(&request.inner, deployed_path)
         .map(|inner| PyVerifyResult { inner })
-        .map_err(compose_error_to_pyerr)
+        .map_err(|error| compose_error_with_roots(error, &request.root_report))
 }
 
 #[pyfunction]
@@ -180,17 +182,19 @@ fn expand_includes(
     root: &Bound<'_, PyAny>,
     policy: Option<PyRef<'_, PyComposePolicy>>,
 ) -> PyResult<PyExpandedTemplate> {
+    let py = template_path.py();
     let template_path = coerce_path_like(template_path)?;
     let root = sc_composer::ConfiningRoot::new(coerce_path_like(root)?)
         .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
-    let policy = policy
+    let mut policy = policy
         .as_ref()
         .map_or_else(sc_composer::ComposePolicy::default, |policy| {
             policy.inner.clone()
         });
+    let root_report = crate::config::apply_config(py, &root, &mut policy)?;
     sc_composer::expand_includes(Path::new(&template_path), &root, &policy)
         .map(|inner| PyExpandedTemplate { inner })
-        .map_err(compose_error_to_pyerr)
+        .map_err(|error| compose_error_with_roots(error, &root_report))
 }
 
 #[pyfunction]

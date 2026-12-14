@@ -343,6 +343,7 @@ impl Workspace {
         fs::write(&template, "formula = \"plan\"\n").unwrap();
         Self {
             request: BeadComposeRequest {
+                allowed_roots: Vec::new(),
                 schema: BEADS_SCHEMA_V1.into(),
                 operation: BeadOperation::Pour,
                 working_directory: root.clone(),

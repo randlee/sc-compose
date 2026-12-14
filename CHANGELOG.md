@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Beads composition requests accept optional `allowed_roots` for confined template reads. Output and Beads operations remain confined to the working directory; existing requests remain compatible.
+- Layered sc-compose configuration supplies read roots and optional path overrides to the CLI and Python bindings.
+
 ### Removed
 
 - `sc-compose lint --target` (sc-lint runner, public since v1.9.0) is removed; run the installed `sc-lint` tool directly (Rand, 2026-12-13).

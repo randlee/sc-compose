@@ -57,9 +57,14 @@ pub(super) fn load(store: &TemplateStore) -> Result<Vec<Example>> {
         .collect()
 }
 
-pub(super) fn print(packs: &[Example], json: bool) -> Result<()> {
+pub(super) fn print(
+    packs: &[Example],
+    json: bool,
+    context: &crate::config_context::CommandContext,
+) -> Result<()> {
     if json {
         crate::print_json(
+            Some(context),
             serde_json::json!({ "packs": packs.iter().map(|pack| {
             serde_json::json!({
                 "name": pack.meta.name,

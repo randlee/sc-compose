@@ -20,12 +20,15 @@ use crate::exit_codes;
 use crate::print_json;
 
 /// Run one Beads request selected by the CLI subcommand.
-pub(crate) fn run_bead(args: &BeadArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_bead(
+    args: &BeadArgs,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
     let (args, operation, root, allow_uncommitted) = revision_arguments(args);
     let json = args.json;
     let root = match root.map(ParsedBeadRoot::get).transpose() {
         Ok(root) => root,
-        Err(error) => return print_bead_error(&error, operation, json),
+        Err(error) => return print_bead_error(&error, operation, json, context),
     };
     let options = BeadExecutionOptions {
         render_by: match args.render_by {
@@ -34,10 +37,24 @@ pub(crate) fn run_bead(args: &BeadArgs) -> Result<i32, CommandError> {
         },
         strict: args.strict,
     };
-    let (mut request, staging) = match request_from_args(args, operation, root, json) {
+    let (mut request, staging) = match request_from_args(args, operation, root, json, context) {
         Ok(prepared) => prepared,
         Err(response) => return response,
     };
+    request.allowed_roots.extend(
+        context
+            .settings
+            .allowed_roots
+            .iter()
+            .map(|root| root.path.clone()),
+    );
+    if request.bd_executable.is_none() {
+        request.bd_executable = context
+            .settings
+            .bd_executable
+            .as_ref()
+            .map(|path| path.value.clone());
+    }
     let revision = revision_options_for_request(&mut request, root.cloned(), allow_uncommitted);
     let mut diagnostics = Vec::new();
     let mut refusal_diagnostic = None;
@@ -65,15 +82,16 @@ pub(crate) fn run_bead(args: &BeadArgs) -> Result<i32, CommandError> {
                     &RefusedBeadComposeReceipt { receipt, error },
                     json,
                     &ephemeral,
+                    context,
                 );
             }
             let diagnostics = diagnostics
                 .into_iter()
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|error| CommandError::usage(error.into()))?;
-            print_receipt(&receipt, json, &diagnostics, &ephemeral)
+            print_receipt(&receipt, json, &diagnostics, &ephemeral, context)
         }
-        Err(error) => print_bead_error(&error, operation, json),
+        Err(error) => print_bead_error(&error, operation, json, context),
     }
 }
 
@@ -124,6 +142,7 @@ fn request_from_args(
     operation: BeadOperation,
     root: Option<&BeadId>,
     json: bool,
+    context: &crate::config_context::CommandContext,
 ) -> Result<(BeadComposeRequest, Option<DirectStaging>), Result<i32, CommandError>> {
     let mut staging = None;
     let mut request = if let Some(request_path) = &args.request {
@@ -134,14 +153,14 @@ fn request_from_args(
                     path: request_path.clone(),
                     source: error,
                 };
-                return Err(print_bead_error(&error, operation, json));
+                return Err(print_bead_error(&error, operation, json, context));
             }
         };
         match parse_request_for_operation(&input, operation) {
             Ok(RequestParseOutcome::Ready(request)) => request,
             Ok(RequestParseOutcome::Refused(mut receipt)) => {
                 receipt.receipt.operation = operation;
-                return Err(print_refused_receipt(&receipt, json, &[]));
+                return Err(print_refused_receipt(&receipt, json, &[], context));
             }
             // An identifier error that survives parsing is outside the attach
             // family (attach identifiers become refused receipts): ADR-0023 calls
@@ -152,17 +171,27 @@ fn request_from_args(
                     operation,
                     json,
                     exit_codes::USAGE_FAIL,
+                    context,
                 ));
             }
-            Err(error) => return Err(print_bead_error(&error, operation, json)),
+            Err(error) => return Err(print_bead_error(&error, operation, json, context)),
         }
     } else {
-        match direct_pour_request(args, operation, root) {
+        match direct_pour_request(
+            args,
+            operation,
+            root,
+            context
+                .settings
+                .bd_executable
+                .as_ref()
+                .map_or(Path::new("bd"), |value| value.value.as_path()),
+        ) {
             Ok((request, dir)) => {
                 staging = Some(dir);
                 request
             }
-            Err(error) => return Err(print_bead_error(&error, operation, json)),
+            Err(error) => return Err(print_bead_error(&error, operation, json, context)),
         }
     };
     request.operation = operation;
@@ -305,8 +334,9 @@ fn direct_variables(
 fn resolve_direct_source(
     root: &Path,
     operand: &str,
+    executable: &Path,
 ) -> Result<(PathBuf, PathBuf), BeadComposeError> {
-    let source = resolve_direct_formula(root, operand).ok_or_else(|| {
+    let source = resolve_direct_formula(root, operand, executable).ok_or_else(|| {
         BeadComposeError::DirectSourceFailed {
             path: PathBuf::from(operand),
             source: Box::new(std::io::Error::new(
@@ -330,11 +360,12 @@ fn direct_rendered_formula(
     original_source: &Path,
     registry_file: &str,
     staged_output: PathBuf,
+    executable: &Path,
 ) -> PathBuf {
     if !matches!(args.render_by, BeadRenderByArg::Bd) {
         return staged_output;
     }
-    active_formulas(root)
+    active_formulas(root, executable)
         .filter(|registry| {
             original_source
                 .parent()
@@ -348,6 +379,7 @@ fn direct_pour_request(
     args: &BeadRequestArgs,
     operation: BeadOperation,
     root: Option<&BeadId>,
+    executable: &Path,
 ) -> Result<(BeadComposeRequest, DirectStaging), BeadComposeError> {
     let bad = |message: String| BeadComposeError::DirectRequestInvalid { message };
     let parent = direct_parent(operation, root)?;
@@ -360,7 +392,7 @@ fn direct_pour_request(
         .formula
         .as_deref()
         .ok_or_else(|| bad("formula is required".into()))?;
-    let (mut source, original_source) = resolve_direct_source(&root, operand)?;
+    let (mut source, original_source) = resolve_direct_source(&root, operand, executable)?;
     let canonical_root =
         fs::canonicalize(&root).map_err(|error| BeadComposeError::DirectStagingFailed {
             path: root.clone(),
@@ -388,8 +420,10 @@ fn direct_pour_request(
         &original_source,
         &registry_file,
         dir.join(&registry_file),
+        executable,
     );
     let request = BeadComposeRequest {
+        allowed_roots: Vec::new(),
         schema: BEADS_SCHEMA_V1.into(),
         operation,
         working_directory: root,
@@ -530,8 +564,8 @@ fn write_source_snapshot(
     Ok(snapshot_root.join(relative))
 }
 
-fn active_formulas(root: &Path) -> Option<PathBuf> {
-    active_formulas_with_runner(root, Path::new("bd"), &StdProcessRunner)
+fn active_formulas(root: &Path, executable: &Path) -> Option<PathBuf> {
+    active_formulas_with_runner(root, executable, &StdProcessRunner)
 }
 
 fn active_formulas_with_runner(
@@ -556,7 +590,7 @@ fn active_formulas_with_runner(
         .map(|path| PathBuf::from(path).join("formulas"))
 }
 
-fn resolve_direct_formula(root: &Path, operand: &str) -> Option<PathBuf> {
+fn resolve_direct_formula(root: &Path, operand: &str, executable: &Path) -> Option<PathBuf> {
     let path = Path::new(operand);
     let explicit = if path.is_absolute() {
         path.to_path_buf()
@@ -569,7 +603,7 @@ fn resolve_direct_formula(root: &Path, operand: &str) -> Option<PathBuf> {
     if operand.contains(['/', '\\']) {
         return None;
     }
-    let active = active_formulas(root);
+    let active = active_formulas(root, executable);
     let mut directories = Vec::new();
     if let Some(active) = active {
         directories.push(active);
@@ -581,7 +615,7 @@ fn resolve_direct_formula(root: &Path, operand: &str) -> Option<PathBuf> {
     if let Some(shared) = std::env::var_os("GT_ROOT") {
         directories.push(PathBuf::from(shared).join(".beads/formulas"));
     }
-    let native = native_formula_source(root, operand);
+    let native = native_formula_source(root, operand, executable);
     for directory in directories {
         for suffix in ["formula.toml.j2", "formula.json.j2"] {
             let path = directory.join(format!("{operand}.{suffix}"));
@@ -605,8 +639,8 @@ fn platform_home_directory() -> Option<PathBuf> {
     std::env::home_dir()
 }
 
-fn native_formula_source(root: &Path, operand: &str) -> Option<PathBuf> {
-    native_formula_source_with_runner(root, operand, Path::new("bd"), &StdProcessRunner)
+fn native_formula_source(root: &Path, operand: &str, executable: &Path) -> Option<PathBuf> {
+    native_formula_source_with_runner(root, operand, executable, &StdProcessRunner)
 }
 
 fn native_formula_source_with_runner(
@@ -638,10 +672,15 @@ fn print_refused_receipt(
     receipt: &RefusedBeadComposeReceipt,
     json: bool,
     ephemeral: &[&str],
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     if json {
-        print_json(with_ephemeral_paths(receipt, ephemeral)?, Vec::new())
-            .map_err(CommandError::usage)?;
+        print_json(
+            Some(context),
+            with_ephemeral_paths(receipt, ephemeral)?,
+            Vec::new(),
+        )
+        .map_err(CommandError::usage)?;
     } else {
         let diagnostic = serde_json::to_value(&receipt.error)
             .map_err(|error| CommandError::usage(error.into()))?;
@@ -682,14 +721,19 @@ fn print_receipt(
     json: bool,
     diagnostics: &[serde_json::Value],
     ephemeral: &[&str],
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let exit_code = match &receipt.outcome {
         BeadOutcome::Succeeded => exit_codes::SUCCESS,
         _ => exit_codes::VALIDATION_OR_RENDER_FAIL,
     };
     if json {
-        print_json(with_ephemeral_paths(receipt, ephemeral)?, Vec::new())
-            .map_err(CommandError::usage)?;
+        print_json(
+            Some(context),
+            with_ephemeral_paths(receipt, ephemeral)?,
+            Vec::new(),
+        )
+        .map_err(CommandError::usage)?;
     } else {
         print_human_receipt(receipt, diagnostics, ephemeral);
     }
@@ -700,9 +744,10 @@ fn print_bead_error(
     error: &BeadComposeError,
     operation: BeadOperation,
     json: bool,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let exit_code = bead_error_exit_code(error);
-    print_bead_error_with_exit(error, operation, json, exit_code)
+    print_bead_error_with_exit(error, operation, json, exit_code, context)
 }
 
 fn bead_error_exit_code(error: &BeadComposeError) -> i32 {
@@ -718,9 +763,11 @@ fn print_bead_error_with_exit(
     operation: BeadOperation,
     json: bool,
     exit_code: i32,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     if json {
         print_json(
+            Some(context),
             serde_json::json!({
                 "schema": BEADS_SCHEMA_V1,
                 "operation": operation,

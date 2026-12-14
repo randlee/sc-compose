@@ -13,7 +13,10 @@ use crate::cli::ExtractArgs;
 use crate::path_utils::to_forward_slash;
 use crate::{CommandError, print_json};
 
-pub(crate) fn run_extract(args: &ExtractArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_extract(
+    args: &ExtractArgs,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
     let template = read_input(&args.template, "template")?;
     let rendered = read_input(&args.rendered, "rendered output")?;
     let include = parse_filter(&args.include, "include")?;
@@ -28,7 +31,7 @@ pub(crate) fn run_extract(args: &ExtractArgs) -> Result<i32, CommandError> {
     let report = sc_composer::extract(&request).map_err(|error| extract_error(&error))?;
 
     if args.json {
-        emit_json(args, &report).map_err(json_output_error)?;
+        emit_json(args, &report, context).map_err(json_output_error)?;
     } else {
         emit_text(args, &report);
     }
@@ -109,6 +112,7 @@ fn extract_error_message(error: &ExtractError) -> String {
 fn emit_json(
     args: &ExtractArgs,
     report: &ExtractionReport<ExtractionPathSegment, ExtractionSource>,
+    context: &crate::config_context::CommandContext,
 ) -> anyhow::Result<()> {
     let warnings = report
         .diagnostics
@@ -116,6 +120,7 @@ fn emit_json(
         .map(extraction_diagnostic_json)
         .collect::<Vec<_>>();
     print_json(
+        Some(context),
         serde_json::json!({
             "template": to_forward_slash(&args.template),
             "rendered": to_forward_slash(&args.rendered),

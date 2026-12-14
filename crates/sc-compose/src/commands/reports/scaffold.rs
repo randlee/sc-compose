@@ -1,3 +1,4 @@
+use crate::config_context::CommandContext;
 use anyhow::anyhow;
 use sc_composer::{CompositionObserver, DiagnosticCode};
 
@@ -10,10 +11,13 @@ use crate::reporting::index::{build_report_index, verify_required_reports};
 use crate::reporting::init::{init_report_scaffold, run_smoke_report};
 use crate::{CommandError, print_diagnostic_messages, print_json};
 
-pub(crate) fn run_reports_init(args: &ReportsInitArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_reports_init(
+    args: &ReportsInitArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
     let result = init_report_scaffold(&args.root)?;
     if args.json {
-        print_json(&result, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), &result, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!(
             "workspace_root: {}",
@@ -29,6 +33,7 @@ pub(crate) fn run_reports_init(args: &ReportsInitArgs) -> Result<i32, CommandErr
 pub(crate) fn run_reports_smoke(
     args: &ReportsSmokeArgs,
     observer: &mut dyn CompositionObserver,
+    context: &CommandContext,
 ) -> Result<i32, CommandError> {
     let result = run_smoke_report(
         &args.root,
@@ -36,9 +41,10 @@ pub(crate) fn run_reports_smoke(
         &args.vars,
         args.archive,
         observer,
+        context,
     )?;
     if args.json {
-        print_json(&result, result.warnings.clone()).map_err(CommandError::usage)?;
+        print_json(Some(context), &result, result.warnings.clone()).map_err(CommandError::usage)?;
     } else {
         println!("report_id: {}", result.report_id);
         println!("kind: {}", result.kind);
@@ -59,7 +65,10 @@ pub(crate) fn run_reports_smoke(
     Ok(exit_codes::SUCCESS)
 }
 
-pub(crate) fn run_reports_index(args: &ReportsIndexArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_reports_index(
+    args: &ReportsIndexArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
     let index = build_report_index(&args.root).map_err(|error| {
         CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
     })?;
@@ -68,7 +77,7 @@ pub(crate) fn run_reports_index(args: &ReportsIndexArgs) -> Result<i32, CommandE
             "report_count": index.entries.len(),
             "entries": index.entries,
         });
-        print_json(payload, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), payload, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!("reports: {}", index.entries.len());
         for entry in &index.entries {
@@ -91,7 +100,10 @@ pub(crate) fn run_reports_index(args: &ReportsIndexArgs) -> Result<i32, CommandE
     Ok(exit_codes::SUCCESS)
 }
 
-pub(crate) fn run_reports_verify(args: &ReportsVerifyArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_reports_verify(
+    args: &ReportsVerifyArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
     let result = verify_required_reports(&args.root).map_err(|error| {
         CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
     })?;
@@ -100,7 +112,7 @@ pub(crate) fn run_reports_verify(args: &ReportsVerifyArgs) -> Result<i32, Comman
             "required_count": result.required_count,
             "verified_count": result.verified_count,
         });
-        print_json(payload, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), payload, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!(
             "verified required reports: {}/{}",

@@ -76,7 +76,7 @@ pub(super) fn emit_render_output(
             add_render_check(&mut payload, render_check)?;
             payload
         };
-        print_json(payload, warnings).map_err(CommandError::usage)?;
+        print_json(None, payload, warnings).map_err(CommandError::usage)?;
     } else if args.dry_run {
         println!("template: {}", resolved_path.display());
         println!("would_write: {}", derived_path.display());

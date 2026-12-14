@@ -12,8 +12,9 @@ pub(crate) fn execute_render(
     request: &ComposeRequest,
     args: &RenderBehaviorArgs,
     observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    execute_render_with_extra_warnings(request, args, observer, Vec::new())
+    execute_render_with_extra_warnings(request, args, observer, Vec::new(), context)
 }
 
 pub(super) fn execute_render_with_extra_warnings(
@@ -21,11 +22,15 @@ pub(super) fn execute_render_with_extra_warnings(
     args: &RenderBehaviorArgs,
     observer: &mut dyn CompositionObserver,
     mut extra_warnings: Vec<Diagnostic>,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let result =
         sc_composer::compose_with_observer(request, observer).map_err(CommandError::compose)?;
     let (checked_output, render_check) = checked_render_output(request, &result, args)?;
     extra_warnings.extend(result.warnings);
+    if args.json {
+        extra_warnings.extend(context.diagnostics.iter().cloned());
+    }
     emit_render_output(
         request,
         args,
@@ -46,6 +51,7 @@ pub(super) fn execute_render_with_expanded(
     resolve_result: ResolveResult,
     expanded: ExpandedTemplate,
     mut extra_warnings: Vec<Diagnostic>,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let result = sc_composer::compose_with_observer_and_expanded(
         request,
@@ -56,6 +62,9 @@ pub(super) fn execute_render_with_expanded(
     .map_err(CommandError::compose)?;
     let (checked_output, render_check) = checked_render_output(request, &result, args)?;
     extra_warnings.extend(result.warnings);
+    if args.json {
+        extra_warnings.extend(context.diagnostics.iter().cloned());
+    }
     emit_render_output(
         request,
         args,
@@ -73,17 +82,22 @@ pub(super) fn execute_custom_delimiter_render(
     request: &ComposeRequest,
     args: &RenderArgs,
     observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let (open, close) = custom_variable_delimiters(args)?;
     let result = sc_composer::compose_with_delimiters(request, &open, &close, observer)
         .map_err(CommandError::compose)?;
     let (checked_output, render_check) = checked_render_output(request, &result, &args.render)?;
+    let mut warnings = result.warnings;
+    if args.render.json {
+        warnings.extend(context.diagnostics.iter().cloned());
+    }
     emit_render_output(
         request,
         &args.render,
         &result.resolve_result.resolved_path,
         &checked_output,
-        result.warnings,
+        warnings,
         render_check,
         result.resolved_files.len() > 1,
     )?;

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/sc-composer", "crates/sc-composer-beads", "crates/sc-compose", "crates/sc-sha", "bindings/python", "bindings/sc-composer-beads-python", "bindings/sc-sha-python", "bindings/sc-sha-go"]
+members = ["crates/sc-compose-config", "crates/sc-composer", "crates/sc-composer-beads", "crates/sc-compose", "crates/sc-sha", "bindings/python", "bindings/sc-composer-beads-python", "bindings/sc-sha-python", "bindings/sc-sha-go"]
 resolver = "2"
 
 [workspace.package]
@@ -24,13 +24,14 @@ serde_json = { version = "1", features = ["raw_value"] }
 serde_yaml = { package = "yaml_serde", version = "=0.10.7" }
 quick-xml = "0.41"
 sc-sha = { path = "crates/sc-sha", version = "=1.9.0" }
+sc-compose-config = { path = "crates/sc-compose-config", version = "=1.9.0" }
 sc-composer = { path = "crates/sc-composer", version = "=1.9.0" }
 sc-composer-beads = { path = "crates/sc-composer-beads", version = "=1.9.0" }
 sha2 = "0.11"
 similar = "3"
 time = { version = "0.3", features = ["formatting", "macros"] }
 thiserror = "2"
-toml = "0.8"
+toml = "0.9.11"
 ulid = "3"
 uniffi = "=0.31.2"
 

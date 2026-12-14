@@ -47,6 +47,7 @@ impl Workspace {
         fs::write(&template, "formula = \"sample\"\n").expect("template");
         Self {
             req: BeadComposeRequest {
+                allowed_roots: Vec::new(),
                 schema: BEADS_SCHEMA_V1.into(),
                 operation: BeadOperation::PreviewAttach,
                 working_directory: root.clone(),

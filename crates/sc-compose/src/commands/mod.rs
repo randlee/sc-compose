@@ -20,9 +20,14 @@ use crate::path_utils::to_forward_slash;
 use crate::template_store::TemplateMeta;
 use crate::{CommandError, print_json};
 
-fn print_pack_list(packs: &[TemplateMeta], json: bool) -> anyhow::Result<()> {
+fn print_pack_list(
+    packs: &[TemplateMeta],
+    json: bool,
+    context: &crate::config_context::CommandContext,
+) -> anyhow::Result<()> {
     if json {
         print_json(
+            Some(context),
             serde_json::json!({
                 "packs": packs
                     .iter()

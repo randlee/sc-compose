@@ -10,11 +10,14 @@ use crate::template_store::TemplateStore;
 
 mod catalog;
 
-pub(crate) fn run_examples_list(args: &ListArgs) -> Result<i32, CommandError> {
-    let store = TemplateStore::examples()
-        .map_err(|error| store_root_error(error, crate::template_store::DATA_DIR_ENV))?;
+pub(crate) fn run_examples_list(
+    args: &ListArgs,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
+    let store = TemplateStore::examples(&context.settings)
+        .map_err(|error| store_root_error(error, sc_compose_config::DATA_DIR_ENV))?;
     let packs = catalog::load(&store).map_err(pack_not_renderable_error)?;
-    catalog::print(&packs, args.json).map_err(CommandError::usage)?;
+    catalog::print(&packs, args.json, context).map_err(CommandError::usage)?;
     Ok(crate::exit_codes::SUCCESS)
 }
 
@@ -22,19 +25,21 @@ pub(crate) fn run_examples_render(
     args: &ExamplesArgs,
     name: &str,
     observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let store = TemplateStore::examples()
-        .map_err(|error| store_root_error(error, crate::template_store::DATA_DIR_ENV))?;
+    let store = TemplateStore::examples(&context.settings)
+        .map_err(|error| store_root_error(error, sc_compose_config::DATA_DIR_ENV))?;
     let pack = store
         .get_example(name)
         .map_err(pack_not_renderable_error)?
         .ok_or_else(|| example_not_found(&store, name))?;
-    let request = build_named_request(
+    let mut request = build_named_request(
         &pack,
         &args.input,
         read_block_pair(&args.input, &args.render)?,
     )?;
-    execute_render(&request, &args.render, observer)
+    context.apply_roots(&mut request);
+    execute_render(&request, &args.render, observer, context)
 }
 
 fn example_not_found(store: &TemplateStore, name: &str) -> CommandError {

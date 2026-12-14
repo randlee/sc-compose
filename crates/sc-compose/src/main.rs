@@ -2,6 +2,7 @@ mod cli;
 mod cli_reference;
 mod command_error;
 mod commands;
+mod config_context;
 mod exit_codes;
 mod help_topics;
 mod json_output;
@@ -70,35 +71,66 @@ fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
 }
 
 fn run_cli(cli: Cli) -> i32 {
-    run_cli_with_logger(cli, observability::build_logger)
+    run_cli_with_logger(cli, |log_root, wants_json| {
+        observability::build_logger_for_root(log_root, wants_json)
+    })
 }
 
 fn run_cli_with_logger<F>(cli: Cli, build_logger: F) -> i32
 where
-    F: FnOnce(bool) -> Result<Logger, CommandError>,
+    F: FnOnce(std::path::PathBuf, bool) -> Result<Logger, CommandError>,
 {
     let wants_json = command_wants_json(&cli.command);
-    let logger = match build_logger(wants_json) {
-        Ok(logger) => logger,
+    let context = match config_context::CommandContext::load(&cli) {
+        Ok(context) => context,
         Err(error) => {
+            let error = CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse);
             report_error(&error, wants_json);
             return error.exit_code;
         }
     };
-    let (code, _observer) =
-        run_cli_with_observer(cli, wants_json, observer_impl::CliObserver::new(logger));
+    if !wants_json {
+        for warning in &context.settings.warnings {
+            eprintln!("{}", config_context::format_config_warning(warning));
+        }
+    }
+    let logger = match build_logger(context.settings.log_root.value.clone(), wants_json) {
+        Ok(logger) => logger,
+        Err(error) => {
+            report_error_with_context(&error, wants_json, &context);
+            return error.exit_code;
+        }
+    };
+    let (code, _observer) = run_cli_with_observer_and_context(
+        cli,
+        wants_json,
+        observer_impl::CliObserver::new(logger),
+        &context,
+    );
     code
 }
 
+#[cfg(test)]
 fn run_cli_with_observer(
     cli: Cli,
     wants_json: bool,
+    observer: observer_impl::CliObserver,
+) -> (i32, observer_impl::CliObserver) {
+    let context = config_context::CommandContext::load(&cli).expect("test configuration");
+    run_cli_with_observer_and_context(cli, wants_json, observer, &context)
+}
+
+fn run_cli_with_observer_and_context(
+    cli: Cli,
+    wants_json: bool,
     mut observer: observer_impl::CliObserver,
+    context: &config_context::CommandContext,
 ) -> (i32, observer_impl::CliObserver) {
     let code = CliRun {
         cli,
         observer: &mut observer,
         wants_json,
+        context,
     }
     .execute();
     observer.shutdown();
@@ -109,14 +141,15 @@ struct CliRun<'a> {
     cli: Cli,
     observer: &'a mut observer_impl::CliObserver,
     wants_json: bool,
+    context: &'a config_context::CommandContext,
 }
 
 impl CliRun<'_> {
     fn execute(self) -> i32 {
-        match commands::dispatch::run(self.cli, self.observer) {
+        match commands::dispatch::run(self.cli, self.observer, self.context) {
             Ok(code) => code,
             Err(error) => {
-                report_error(&error, self.wants_json);
+                report_error_with_context(&error, self.wants_json, self.context);
                 error.exit_code
             }
         }
@@ -130,9 +163,13 @@ pub(crate) fn print_diagnostic_messages(diagnostics: &[Diagnostic]) {
 }
 
 pub(crate) fn print_json(
+    context: Option<&config_context::CommandContext>,
     payload: impl Serialize,
-    diagnostics: Vec<sc_composer::Diagnostic>,
+    mut diagnostics: Vec<sc_composer::Diagnostic>,
 ) -> Result<()> {
+    if let Some(context) = context {
+        diagnostics.extend(context.diagnostics.iter().cloned());
+    }
     println!(
         "{}",
         serde_json::to_string_pretty(&json_output::envelope(payload, diagnostics))?
@@ -141,7 +178,7 @@ pub(crate) fn print_json(
 }
 
 fn print_json_error(error: &CommandError, diagnostics: Vec<Diagnostic>) {
-    if let Err(print_error) = print_json(serde_json::json!({}), diagnostics) {
+    if let Err(print_error) = print_json(None, serde_json::json!({}), diagnostics) {
         eprintln!("{error}");
         eprintln!("{print_error:#}");
     }
@@ -152,5 +189,41 @@ fn report_error(error: &CommandError, wants_json: bool) {
         print_json_error(error, error.diagnostics.clone());
     } else {
         eprintln!("{error}");
+    }
+}
+
+fn report_error_with_context(
+    error: &CommandError,
+    wants_json: bool,
+    context: &config_context::CommandContext,
+) {
+    let mut diagnostics = error.diagnostics.clone();
+    let escaped = diagnostics.iter().any(|diagnostic| {
+        matches!(
+            diagnostic.code,
+            DiagnosticCode::ErrResolveEscape | DiagnosticCode::ErrIncludeEscape
+        )
+    });
+    let roots = context.settings.root_report().join("\n");
+    if escaped && !roots.is_empty() {
+        for diagnostic in &mut diagnostics {
+            if matches!(
+                diagnostic.code,
+                DiagnosticCode::ErrResolveEscape | DiagnosticCode::ErrIncludeEscape
+            ) {
+                diagnostic.message.push_str("\nAllowed roots:\n");
+                diagnostic.message.push_str(&roots);
+            }
+        }
+    }
+    if wants_json {
+        if let Err(print_error) = print_json(Some(context), serde_json::json!({}), diagnostics) {
+            eprintln!("{error}\n{print_error:#}");
+        }
+    } else {
+        eprintln!("{error}");
+        if escaped && !roots.is_empty() {
+            eprintln!("Allowed roots:\n{roots}");
+        }
     }
 }

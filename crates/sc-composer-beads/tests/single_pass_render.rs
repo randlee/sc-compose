@@ -41,6 +41,7 @@ impl Case {
         let output = self.0.join("out.formula.toml");
         fs::write(&template, text).unwrap();
         let request = BeadComposeRequest {
+            allowed_roots: Vec::new(),
             schema: BEADS_SCHEMA_V1.into(),
             operation: BeadOperation::Render,
             working_directory: self.0.clone(),

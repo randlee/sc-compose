@@ -402,6 +402,7 @@ fn render_stage(
             input.path(),
             &request.compose_variables,
             &normalized.working_directory,
+            &normalized.allowed_roots,
             options.render_by == BeadRenderBy::ScCompose,
             options.strict,
         )?;
@@ -460,9 +461,60 @@ impl NormalizedRequest {
 
 pub(crate) struct NormalizedRequest {
     pub(crate) working_directory: PathBuf,
+    pub(crate) allowed_roots: Vec<PathBuf>,
     pub(crate) template: PathBuf,
     pub(crate) rendered_formula: PathBuf,
     pub(crate) advanced: bool,
+}
+
+fn normalize_allowed_roots(
+    roots: &[PathBuf],
+    working_directory: &Path,
+) -> Result<Vec<PathBuf>, BeadComposeError> {
+    roots
+        .iter()
+        .map(|root| {
+            let path = working_directory.join(root);
+            let canonical = fs::canonicalize(&path)
+                .map_err(|_error| BeadComposeError::TemplatePathInvalid { path: path.clone() })?;
+            if !canonical.is_dir() {
+                return Err(BeadComposeError::TemplatePathInvalid { path });
+            }
+            Ok(canonical)
+        })
+        .collect()
+}
+
+fn normalize_template(
+    request: &BeadComposeRequest,
+    working_directory: &Path,
+    allowed_roots: &[PathBuf],
+) -> Result<PathBuf, BeadComposeError> {
+    let template_path = if request.template.is_absolute() {
+        request.template.clone()
+    } else {
+        working_directory.join(&request.template)
+    };
+    let template = fs::canonicalize(template_path).map_err(|_error| {
+        BeadComposeError::TemplatePathInvalid {
+            path: request.template.clone(),
+        }
+    })?;
+    validate_utf8_path(working_directory)?;
+    validate_utf8_path(&template)?;
+    if !template.is_file() {
+        return Err(BeadComposeError::FormulaPathNotFile {
+            path: public_path_buf(&template),
+        });
+    }
+    if !template.starts_with(working_directory)
+        && !allowed_roots.iter().any(|root| template.starts_with(root))
+    {
+        return Err(BeadComposeError::TemplateOutsideWorkingDirectory {
+            path: public_path_buf(&template),
+        });
+    }
+    Ok(template)
 }
 
 fn validate_request(
@@ -475,28 +527,8 @@ fn validate_request(
             path: request.working_directory.clone(),
         }
     })?;
-    let template_path = if request.template.is_absolute() {
-        request.template.clone()
-    } else {
-        working_directory.join(&request.template)
-    };
-    let template = fs::canonicalize(template_path).map_err(|_error| {
-        BeadComposeError::TemplatePathInvalid {
-            path: request.template.clone(),
-        }
-    })?;
-    validate_utf8_path(&working_directory)?;
-    validate_utf8_path(&template)?;
-    if !template.is_file() {
-        return Err(BeadComposeError::FormulaPathNotFile {
-            path: public_path_buf(&template),
-        });
-    }
-    if !template.starts_with(&working_directory) {
-        return Err(BeadComposeError::TemplateOutsideWorkingDirectory {
-            path: public_path_buf(&template),
-        });
-    }
+    let allowed_roots = normalize_allowed_roots(&request.allowed_roots, &working_directory)?;
+    let template = normalize_template(request, &working_directory, &allowed_roots)?;
     let rendered_formula = normalize_output(&if request.rendered_formula.is_absolute() {
         request.rendered_formula.clone()
     } else {
@@ -536,6 +568,7 @@ fn validate_request(
     }
     Ok(NormalizedRequest {
         working_directory,
+        allowed_roots,
         template,
         rendered_formula,
         advanced: false,
@@ -1076,6 +1109,44 @@ pub(crate) mod tests {
         success(&serde_json::json!({ "path": active_beads_dir }).to_string())
     }
 
+    #[test]
+    fn request_allowed_roots_widen_reads_but_not_outputs() {
+        let dir = tempfile::tempdir().unwrap();
+        let work = dir.path().join("work");
+        let peer = dir.path().join("peer");
+        fs::create_dir_all(&work).unwrap();
+        fs::create_dir_all(&peer).unwrap();
+        fs::write(peer.join("shared.j2"), "peer content").unwrap();
+        let mut request = request(&work, BeadOperation::Render);
+        fs::write(&request.template, "@<../peer/shared.j2>").unwrap();
+        request.allowed_roots = vec!["../peer".into()];
+        let runner = FakeRunner::default();
+        let result = execute_bead_request_with_runner(&request, &runner).unwrap();
+        assert_eq!(result.outcome, BeadOutcome::Succeeded);
+        assert!(
+            fs::read_to_string(&request.rendered_formula)
+                .unwrap()
+                .contains("peer content")
+        );
+        request.allowed_roots = vec!["../missing".into()];
+        assert!(matches!(
+            execute_bead_request_with_runner(&request, &runner),
+            Err(BeadComposeError::TemplatePathInvalid { .. })
+        ));
+        fs::write(dir.path().join("not-a-directory"), "file").unwrap();
+        request.allowed_roots = vec!["../not-a-directory".into()];
+        assert!(matches!(
+            execute_bead_request_with_runner(&request, &runner),
+            Err(BeadComposeError::TemplatePathInvalid { .. })
+        ));
+        request.allowed_roots = vec!["../peer".into()];
+        request.rendered_formula = peer.join("outside.formula.toml");
+        assert!(matches!(
+            execute_bead_request_with_runner(&request, &runner),
+            Err(BeadComposeError::OutputOutsideWorkingDirectory { .. })
+        ));
+    }
+
     pub(crate) fn workspace() -> PathBuf {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -1098,6 +1169,7 @@ pub(crate) mod tests {
         )
         .expect("write template");
         BeadComposeRequest {
+            allowed_roots: Vec::new(),
             schema: String::from(BEADS_SCHEMA_V1),
             operation,
             working_directory: root.into(),

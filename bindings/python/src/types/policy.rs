@@ -445,6 +445,7 @@ mod tests {
             },
         };
         let request = PyComposeRequest {
+            root_report: Vec::new(),
             inner: ComposeRequest {
                 runtime: Some(sc_composer::RuntimeKind::Claude),
                 mode: mode.inner.clone(),

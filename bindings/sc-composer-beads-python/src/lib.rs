@@ -558,6 +558,7 @@ impl PyBeadComposeRequest {
             .flatten();
         Ok(Self {
             inner: BeadComposeRequest {
+                allowed_roots: Vec::new(),
                 schema: schema.to_owned(),
                 operation,
                 working_directory: coerce_path(py, working_directory, "working_directory")?,
@@ -662,6 +663,24 @@ impl PyBeadComposeRequest {
     }
 }
 
+fn apply_config(py: Python<'_>, request: &mut BeadComposeRequest) -> PyResult<()> {
+    let Ok(root) = request.working_directory.canonicalize() else {
+        return Ok(());
+    };
+    let settings = sc_compose_config::load(&sc_compose_config::LoadContext::from_process(root));
+    let warnings = py.import("warnings")?;
+    for warning in &settings.warnings {
+        warnings.call_method1("warn", (format!("{}: {warning:?}", warning.code()),))?;
+    }
+    request
+        .allowed_roots
+        .extend(settings.allowed_roots.into_iter().map(|root| root.path));
+    if request.bd_executable.is_none() {
+        request.bd_executable = settings.bd_executable.map(|path| path.value);
+    }
+    Ok(())
+}
+
 fn execute_with_operation(
     py: Python<'_>,
     request: &PyBeadComposeRequest,
@@ -676,6 +695,7 @@ fn execute_with_operation(
     };
     let options = BeadExecutionOptions { render_by, strict };
     let mut request = request.inner.clone();
+    apply_config(py, &mut request)?;
     if let Some(operation) = operation {
         request.operation = operation;
     }
@@ -717,6 +737,7 @@ fn execute_revision(
             strict,
         );
     };
+    apply_config(py, &mut inner)?;
     let options = BeadExecutionOptions { render_by, strict };
     let receipt = py
         .detach(|| execute_graph_revision_with_options(&inner, &revision, &options))
@@ -1087,6 +1108,7 @@ mod tests {
         .expect("canonical Beads fixture must be copied");
 
         let request = BeadComposeRequest {
+            allowed_roots: Vec::new(),
             schema: BEADS_SCHEMA_V1.to_owned(),
             operation: BeadOperation::Render,
             working_directory: root.clone(),

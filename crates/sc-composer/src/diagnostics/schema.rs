@@ -68,6 +68,18 @@ pub enum DiagnosticCode {
     WarnConfigUnknownFrontmatterKey,
     /// `--all` was requested for a template without stacked headers.
     WarnConfigSinglePassAllFallback,
+    /// A configuration file could not be parsed.
+    WarnConfigFileUnparsable,
+    /// A configuration file could not be read.
+    WarnConfigFileUnreadable,
+    /// A configuration key is not supported.
+    WarnConfigUnknownKey,
+    /// A configured root is missing.
+    WarnConfigRootMissing,
+    /// A configured root is not a directory.
+    WarnConfigRootNotFolder,
+    /// A configuration value is invalid.
+    WarnConfigInvalidValue,
     /// A template uses a redundant frontmatter/YAML safety filter chain.
     WarnLintRedundantFilterChain,
     /// A JSON template uses the manually quoted legacy interpolation shape.
@@ -235,6 +247,12 @@ impl DiagnosticCode {
             Self::WarnValConflictingDefaultSections => "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
             Self::WarnConfigUnknownFrontmatterKey => "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             Self::WarnConfigSinglePassAllFallback => "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK",
+            Self::WarnConfigFileUnparsable => "WARN_CONFIG_FILE_UNPARSABLE",
+            Self::WarnConfigFileUnreadable => "WARN_CONFIG_FILE_UNREADABLE",
+            Self::WarnConfigUnknownKey => "WARN_CONFIG_UNKNOWN_KEY",
+            Self::WarnConfigRootMissing => "WARN_CONFIG_ROOT_MISSING",
+            Self::WarnConfigRootNotFolder => "WARN_CONFIG_ROOT_NOT_FOLDER",
+            Self::WarnConfigInvalidValue => "WARN_CONFIG_INVALID_VALUE",
             Self::WarnLintRedundantFilterChain => "WARN_LINT_REDUNDANT_FILTER_CHAIN",
             Self::WarnJsonLegacyEscapeMode => "WARN_JSON_LEGACY_ESCAPE_MODE",
             Self::WarnJsonQuotedPlaceholder => "WARN_JSON_QUOTED_PLACEHOLDER",
@@ -377,6 +395,12 @@ mod tests {
                 WarnConfigSinglePassAllFallback,
                 "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK",
             ),
+            (WarnConfigFileUnparsable, "WARN_CONFIG_FILE_UNPARSABLE"),
+            (WarnConfigFileUnreadable, "WARN_CONFIG_FILE_UNREADABLE"),
+            (WarnConfigUnknownKey, "WARN_CONFIG_UNKNOWN_KEY"),
+            (WarnConfigRootMissing, "WARN_CONFIG_ROOT_MISSING"),
+            (WarnConfigRootNotFolder, "WARN_CONFIG_ROOT_NOT_FOLDER"),
+            (WarnConfigInvalidValue, "WARN_CONFIG_INVALID_VALUE"),
             (
                 WarnLintRedundantFilterChain,
                 "WARN_LINT_REDUNDANT_FILTER_CHAIN",
@@ -513,7 +537,7 @@ mod tests {
             (ErrExtractTomlAmbiguous, "ERR_EXTRACT_TOML_AMBIGUOUS"),
         ];
 
-        assert_eq!(codes.len(), 88);
+        assert_eq!(codes.len(), 94);
         for (code, spelling) in codes {
             assert_eq!(code.as_str(), spelling);
             assert_eq!(

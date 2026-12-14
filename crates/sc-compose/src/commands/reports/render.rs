@@ -1,3 +1,4 @@
+use crate::config_context::CommandContext;
 use anyhow::anyhow;
 use sc_composer::DiagnosticCode;
 
@@ -9,10 +10,13 @@ use crate::reporting::render_many::{RenderManyRequest, SourceSetDefinition, rend
 use crate::reporting::spec::run_render_spec_report;
 use crate::{CommandError, print_json};
 
-pub(crate) fn run_reports_render_spec(args: &ReportsRenderSpecArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_reports_render_spec(
+    args: &ReportsRenderSpecArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
     let result = run_render_spec_report(&args.root, &args.spec_path, args.archive)?;
     if args.json {
-        print_json(&result, result.warnings.clone()).map_err(CommandError::usage)?;
+        print_json(Some(context), &result, result.warnings.clone()).map_err(CommandError::usage)?;
     } else {
         println!("report_id: {}", result.report_id);
         println!("kind: {}", result.kind);
@@ -30,7 +34,10 @@ pub(crate) fn run_reports_render_spec(args: &ReportsRenderSpecArgs) -> Result<i3
     Ok(exit_codes::SUCCESS)
 }
 
-pub(crate) fn run_report_catalog(args: &ReportCatalogArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_report_catalog(
+    args: &ReportCatalogArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
     let catalog = ReportCatalog::load(&args.root).map_err(|error| {
         CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
     })?;
@@ -41,7 +48,7 @@ pub(crate) fn run_report_catalog(args: &ReportCatalogArgs) -> Result<i32, Comman
             "report_count": catalog.reports.len(),
             "reports": catalog.reports,
         });
-        print_json(payload, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), payload, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!("catalog: {}", to_forward_slash(&catalog.catalog_path));
         println!("reports: {}", catalog.reports.len());
@@ -61,7 +68,10 @@ pub(crate) fn run_report_catalog(args: &ReportCatalogArgs) -> Result<i32, Comman
     Ok(exit_codes::SUCCESS)
 }
 
-pub(crate) fn run_report_render_many(args: &ReportRenderManyArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_report_render_many(
+    args: &ReportRenderManyArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
     let template_selector = args.template.clone().unwrap_or_default();
     let request = RenderManyRequest {
         root: args.root.clone(),
@@ -84,7 +94,7 @@ pub(crate) fn run_report_render_many(args: &ReportRenderManyArgs) -> Result<i32,
             "generated_outputs": result.generated_outputs.iter().map(|path| to_forward_slash(path)).collect::<Vec<_>>(),
             "entries": result.entries,
         });
-        print_json(payload, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), payload, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!("manifest: {}", to_forward_slash(&result.manifest_path));
         println!("outputs: {}", result.generated_outputs.len());

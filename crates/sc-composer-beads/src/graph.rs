@@ -873,6 +873,7 @@ mod presentation_tests {
             }
         }
         let normalized = NormalizedRequest {
+            allowed_roots: Vec::new(),
             working_directory: "workspace".into(),
             template: "workspace/plan.j2".into(),
             rendered_formula: "workspace/plan.toml".into(),
@@ -945,6 +946,7 @@ mod presentation_tests {
         let private = Path::new("/work/.sc-compose-input-123.json");
         let public = Path::new("/work/sample.formula.toml.graph.json");
         let normalized = NormalizedRequest {
+            allowed_roots: Vec::new(),
             working_directory: "/work".into(),
             template: "/work/sample.formula.toml.j2".into(),
             rendered_formula: "/work/sample.formula.toml".into(),
@@ -995,6 +997,7 @@ mod presentation_tests {
         let private = Path::new("/work/.sc-compose-input-123.json");
         let public = Path::new("/work/sample.formula.toml.graph.json");
         let normalized = NormalizedRequest {
+            allowed_roots: Vec::new(),
             working_directory: "/work".into(),
             template: "/work/sample.formula.toml.j2".into(),
             rendered_formula: "/work/sample.formula.toml".into(),

@@ -225,6 +225,7 @@ impl TemplateContractsAccumulator {
 /// `validate --lint`. No external tools or duplicate parser are involved.
 pub(crate) fn lint_repository_templates(
     root: &Path,
+    allowed_roots: &[sc_composer::ConfiningRoot],
 ) -> Result<TemplateContractsReport, CommandError> {
     let templates = discover_repository_json_templates(root).map_err(|error| {
         CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigRead)
@@ -233,9 +234,15 @@ pub(crate) fn lint_repository_templates(
         CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigMode)
     })?;
     let mut report = TemplateContractsAccumulator::default();
+    let mut policy = ComposePolicy::default();
+    policy.allowed_roots.extend_from_slice(allowed_roots);
 
     for template in templates {
-        report.record(lint_repository_template(&template, &confining_root)?);
+        report.record(lint_repository_template(
+            &template,
+            &confining_root,
+            &policy,
+        )?);
     }
 
     Ok(report.assemble())
@@ -244,9 +251,10 @@ pub(crate) fn lint_repository_templates(
 fn lint_repository_template(
     template: &Path,
     confining_root: &ConfiningRoot,
+    policy: &ComposePolicy,
 ) -> Result<RepositoryTemplateLint, CommandError> {
-    let expanded = expand_includes(template, confining_root, &ComposePolicy::default())
-        .map_err(CommandError::compose)?;
+    let expanded =
+        expand_includes(template, confining_root, policy).map_err(CommandError::compose)?;
     let mode = template_json_escape_mode(template, &expanded);
     let mode_name = match mode {
         JsonEscapeMode::Auto => "auto",

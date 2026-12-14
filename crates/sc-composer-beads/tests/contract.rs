@@ -1256,6 +1256,7 @@ impl AdvancedFixture {
             BeadOperation::PreviewAttach | BeadOperation::Attach
         );
         let request = sc_composer_beads::BeadComposeRequest {
+            allowed_roots: Vec::new(),
             schema: BEADS_SCHEMA_V1.into(),
             operation,
             working_directory: root.clone(),
@@ -1569,4 +1570,13 @@ fn rendered_destination_equal_to_source_is_refused_before_writes() {
         "formula = \"sample\"\n"
     );
     assert!(runner.calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn legacy_request_serialization_omits_empty_allowed_roots() {
+    let input = include_str!("fixtures/beads/request.json");
+    let request = parse_request(input).expect("legacy request");
+    assert!(request.allowed_roots.is_empty());
+    let encoded = serde_json::to_value(&request).expect("serialize request");
+    assert!(encoded.get("allowed_roots").is_none());
 }

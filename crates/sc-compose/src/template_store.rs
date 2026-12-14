@@ -7,9 +7,6 @@ use anyhow::{Context, Result, anyhow};
 use sc_composer::{InputValue, VariableName, validate_input_value};
 use serde::Deserialize;
 
-pub(crate) const DATA_DIR_ENV: &str = "SC_COMPOSE_DATA_DIR";
-pub(crate) const TEMPLATE_DIR_ENV: &str = "SC_COMPOSE_TEMPLATE_DIR";
-
 const TEMPLATE_ROOT_README: &str = "# sc-compose templates\n\n\
 Add one directory per user template under this root.\n\
 \n\
@@ -113,16 +110,23 @@ struct TemplateManifest {
 }
 
 impl TemplateStore {
-    pub(crate) fn examples() -> Result<Self> {
+    pub(crate) fn examples(settings: &sc_compose_config::Settings) -> Result<Self> {
         Ok(Self {
-            source_dir: data_dir()?.join("examples"),
+            source_dir: crate::config_context::setting_path(
+                settings.data_dir.as_ref(),
+                "executable directory",
+            )?
+            .join("examples"),
             kind: StoreKind::Examples,
         })
     }
 
-    pub(crate) fn templates() -> Result<Self> {
+    pub(crate) fn templates(settings: &sc_compose_config::Settings) -> Result<Self> {
         Ok(Self {
-            source_dir: user_templates_dir()?,
+            source_dir: crate::config_context::setting_path(
+                settings.templates_dir.as_ref(),
+                "platform user-data directory",
+            )?,
             kind: StoreKind::Templates,
         })
     }
@@ -360,28 +364,6 @@ fn load_template_pack(path: &Path) -> std::result::Result<TemplatePack, GetTempl
     })
 }
 
-pub(crate) fn data_dir() -> Result<PathBuf> {
-    if let Some(path) = std::env::var_os(DATA_DIR_ENV) {
-        return absolute_path(PathBuf::from(path));
-    }
-
-    let executable = std::env::current_exe().context("failed to determine executable path")?;
-    let executable_dir = executable
-        .parent()
-        .ok_or_else(|| anyhow!("failed to determine executable directory"))?;
-    Ok(executable_dir.join("..").join("share").join("sc-compose"))
-}
-
-pub(crate) fn user_templates_dir() -> Result<PathBuf> {
-    if let Some(path) = std::env::var_os(TEMPLATE_DIR_ENV) {
-        return absolute_path(PathBuf::from(path));
-    }
-
-    let data_dir = platform_user_data_dir()
-        .ok_or_else(|| anyhow!("failed to determine the platform user-data directory"))?;
-    Ok(data_dir.join("sc-compose").join("templates"))
-}
-
 fn example_name_for_path(path: &Path) -> Option<String> {
     if !is_j2_template(path) {
         return None;
@@ -521,36 +503,4 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
         }
     }
     Ok(())
-}
-
-fn platform_user_data_dir() -> Option<PathBuf> {
-    #[cfg(target_os = "windows")]
-    {
-        environment_path("APPDATA").or_else(|| environment_path("LOCALAPPDATA"))
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        environment_path("HOME").map(|home| home.join("Library").join("Application Support"))
-    }
-
-    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
-    {
-        environment_path("XDG_DATA_HOME")
-            .or_else(|| environment_path("HOME").map(|home| home.join(".local").join("share")))
-    }
-}
-
-fn environment_path(name: &str) -> Option<PathBuf> {
-    std::env::vars_os().find_map(|(key, value)| (key == name).then_some(PathBuf::from(value)))
-}
-
-fn absolute_path(path: PathBuf) -> Result<PathBuf> {
-    if path.is_absolute() {
-        Ok(path)
-    } else {
-        Ok(std::env::current_dir()
-            .context("failed to determine the current directory")?
-            .join(path))
-    }
 }

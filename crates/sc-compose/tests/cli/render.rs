@@ -3237,3 +3237,119 @@ fn render_schema_less_boolean_values_keep_lowercase() {
         assert_eq!(output.stdout, expected.as_bytes());
     }
 }
+
+fn isolated_config_command(home: &Path) -> ScComposeCommand {
+    let mut command = sc_compose();
+    for (key, _) in std::env::vars_os() {
+        if key.to_string_lossy().starts_with("SC_COMPOSE__")
+            || ["SC_COMPOSE_DATA_DIR", "SC_COMPOSE_TEMPLATE_DIR"]
+                .iter()
+                .any(|name| key == *name)
+        {
+            command.env_remove(key);
+        }
+    }
+    command.env("HOME", home).env("USERPROFILE", home);
+    command
+}
+
+#[test]
+fn configured_peer_root_allows_confined_include() {
+    let namespace = temp_root("configured-peer-root");
+    let root = namespace.join("repo");
+    let peer = namespace.join("peer");
+    write_file(&peer.join("shared.md"), "peer content\n");
+    write_file(&root.join("template.md.j2"), "@<../peer/shared.md>\n");
+    write_file(
+        &root.join(".sc/sc-compose.toml"),
+        "[allowed_roots]\npeer = '../peer'\n",
+    );
+    let output = isolated_config_command(&root)
+        .arg("render")
+        .arg("--mode")
+        .arg("file")
+        .arg("--root")
+        .arg(&root)
+        .arg("--file")
+        .arg("template.md.j2")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("peer content"));
+}
+
+#[test]
+fn init_with_nonexistent_root_preserves_error_and_loads_cwd_config() {
+    let namespace = temp_root("config-init-nonexistent");
+    let destination = namespace.join("new-workspace");
+    write_file(
+        &namespace.join(".sc/sc-compose.toml"),
+        "unknown_setting = true\n",
+    );
+    let output = isolated_config_command(&namespace)
+        .current_dir(&namespace)
+        .args(["init", "--root"])
+        .arg(&destination)
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let diagnostics = envelope["diagnostics"].as_array().unwrap();
+    assert!(diagnostics.iter().any(|d| d["code"] == "ERR_CONFIG_PARSE"));
+    assert!(
+        diagnostics
+            .iter()
+            .any(|d| d["code"] == "WARN_CONFIG_UNKNOWN_KEY")
+    );
+    assert!(!destination.exists());
+}
+
+#[test]
+fn init_existing_root_still_succeeds() {
+    let root = temp_root("config-init-existing");
+    let output = isolated_config_command(&root)
+        .args(["init", "--root"])
+        .arg(&root)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(root.join(".prompts").exists());
+}
+
+#[test]
+fn config_warning_appears_in_json_diagnostics() {
+    let root = temp_root("config-warning-json");
+    write_file(&root.join("template.md.j2"), "content\n");
+    write_file(
+        &root.join(".sc/sc-compose.toml"),
+        "unknown_setting = true\n",
+    );
+    let output = isolated_config_command(&root)
+        .args(["render", "--mode", "file", "--root"])
+        .arg(&root)
+        .args(["--file", "template.md.j2", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let diagnostics = envelope["diagnostics"].as_array().unwrap();
+    assert!(
+        diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic["code"] == "WARN_CONFIG_UNKNOWN_KEY"
+                && diagnostic["severity"] == "warning")
+    );
+}

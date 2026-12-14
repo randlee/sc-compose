@@ -146,6 +146,7 @@ impl Workspace {
     }
     fn request(&self, operation: BeadOperation, parent: Option<BeadId>) -> BeadComposeRequest {
         BeadComposeRequest {
+            allowed_roots: Vec::new(),
             schema: BEADS_SCHEMA_V1.into(),
             operation,
             working_directory: self.root.clone(),

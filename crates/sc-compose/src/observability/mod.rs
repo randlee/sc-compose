@@ -14,7 +14,5 @@ pub(crate) fn validated_service_name() -> Result<sc_observability::ServiceName, 
 }
 
 pub(crate) use json::health_json_value;
-pub(crate) use logger::build_logger;
-#[cfg(test)]
 pub(crate) use logger::build_logger_for_root;
 pub(crate) use text::print_observability_health;

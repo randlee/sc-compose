@@ -12,26 +12,30 @@ use crate::render_request::{build_named_request, read_block_pair};
 use crate::template_store::{AddError, GetTemplateError, TemplateStore};
 use crate::{CommandError, print_json};
 
-pub(crate) fn run_templates_list(args: &ListArgs) -> Result<i32, CommandError> {
-    let store = TemplateStore::templates()
-        .map_err(|error| store_root_error(error, crate::template_store::TEMPLATE_DIR_ENV))?;
+pub(crate) fn run_templates_list(
+    args: &ListArgs,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
+    let store = TemplateStore::templates(&context.settings)
+        .map_err(|error| store_root_error(error, sc_compose_config::TEMPLATE_DIR_ENV))?;
     let packs = store
         .list()
         .map_err(|error| CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse))?;
-    print_pack_list(&packs, args.json).map_err(CommandError::usage)?;
+    print_pack_list(&packs, args.json, context).map_err(CommandError::usage)?;
     Ok(crate::exit_codes::SUCCESS)
 }
 
 pub(crate) fn run_templates_render(
     args: &TemplatesArgs,
     observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let name = args
         .name
         .as_deref()
         .ok_or_else(|| CommandError::usage(anyhow!("missing template pack name")))?;
-    let store = TemplateStore::templates()
-        .map_err(|error| store_root_error(error, crate::template_store::TEMPLATE_DIR_ENV))?;
+    let store = TemplateStore::templates(&context.settings)
+        .map_err(|error| store_root_error(error, sc_compose_config::TEMPLATE_DIR_ENV))?;
     let pack = match store.get_template(name) {
         Ok(Some(pack)) => pack,
         Ok(None) => {
@@ -51,17 +55,21 @@ pub(crate) fn run_templates_render(
             return Err(pack_not_renderable_error(error));
         }
     };
-    let request = build_named_request(
+    let mut request = build_named_request(
         &pack,
         &args.input,
         read_block_pair(&args.input, &args.render)?,
     )?;
-    execute_render(&request, &args.render, observer)
+    context.apply_roots(&mut request);
+    execute_render(&request, &args.render, observer, context)
 }
 
-pub(crate) fn run_templates_add(args: &TemplatesAddArgs) -> Result<i32, CommandError> {
-    let store = TemplateStore::templates()
-        .map_err(|error| store_root_error(error, crate::template_store::TEMPLATE_DIR_ENV))?;
+pub(crate) fn run_templates_add(
+    args: &TemplatesAddArgs,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
+    let store = TemplateStore::templates(&context.settings)
+        .map_err(|error| store_root_error(error, sc_compose_config::TEMPLATE_DIR_ENV))?;
     let result = match store.add(&args.src, args.name.as_deref()) {
         Ok(result) => result,
         Err(AddError::AlreadyExists { destination }) => {
@@ -76,6 +84,7 @@ pub(crate) fn run_templates_add(args: &TemplatesAddArgs) -> Result<i32, CommandE
     };
     if args.json {
         print_json(
+            Some(context),
             serde_json::json!({
                 "name": result.name,
                 "source": to_forward_slash(&result.source),

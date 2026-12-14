@@ -7,7 +7,10 @@ use crate::{CommandError, observability, print_diagnostic_messages, print_json};
 use anyhow::{Result, anyhow};
 use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 
-pub(crate) fn run_init(args: &InitArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_init(
+    args: &InitArgs,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
     let canonical_root = std::fs::canonicalize(&args.root).map_err(|error| {
         CommandError::usage_with_code_and_hints(
             anyhow!(error).context(format!(
@@ -45,7 +48,7 @@ pub(crate) fn run_init(args: &InitArgs) -> Result<i32, CommandError> {
                 ),
             })
         };
-        print_json(payload, result.recommendations).map_err(CommandError::usage)?;
+        print_json(Some(context), payload, result.recommendations).map_err(CommandError::usage)?;
     } else if args.dry_run {
         for path in &planned_changes {
             println!("would_affect: {}", path.display());
@@ -65,6 +68,7 @@ pub(crate) fn run_init(args: &InitArgs) -> Result<i32, CommandError> {
 pub(crate) fn run_observability_health(
     args: &ObservabilityHealthArgs,
     observer: &mut CliObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     if std::env::var_os("SC_COMPOSE_TEST_FORCE_QUERY_UNAVAILABLE").is_some() {
         observer.shutdown();
@@ -72,6 +76,7 @@ pub(crate) fn run_observability_health(
     let health = observer.health();
     if args.json {
         print_json(
+            Some(context),
             serde_json::json!({ "logging": observability::health_json_value(&health) }),
             Vec::new(),
         )

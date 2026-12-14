@@ -476,6 +476,7 @@ fn request(
     bd: &Path,
 ) -> BeadComposeRequest {
     BeadComposeRequest {
+        allowed_roots: Vec::new(),
         schema: BEADS_SCHEMA_V1.to_owned(),
         operation: BeadOperation::PreviewPour,
         working_directory: root.into(),

@@ -27,10 +27,12 @@ use compose_request::{
 pub(crate) fn run_render(
     args: &RenderArgs,
     observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     if args.all {
         let pass_inputs = parse_pass_input_groups("render")?;
-        let request = build_multi_pass_render_request(args, &pass_inputs)?;
+        let mut request = build_multi_pass_render_request(args, &pass_inputs)?;
+        context.apply_roots(&mut request);
         let (resolve_result, expanded, root_passes) = preflight_template(&request)?;
         if root_passes.len() <= 1 {
             emit_single_pass_all_warning(observer);
@@ -41,6 +43,7 @@ pub(crate) fn run_render(
                 resolve_result,
                 expanded,
                 vec![single_pass_all_warning()],
+                context,
             );
         } else if pass_inputs.len() != root_passes.len() {
             return Err(CommandError::usage_with_code(
@@ -59,21 +62,25 @@ pub(crate) fn run_render(
             resolve_result,
             expanded,
             Vec::new(),
+            context,
         );
     }
 
     if args.brace_count.is_some() || args.variable_delimiters.is_some() {
-        let request = build_render_request(args)?;
-        return compose_render::execute_custom_delimiter_render(&request, args, observer);
+        let mut request = build_render_request(args)?;
+        context.apply_roots(&mut request);
+        return compose_render::execute_custom_delimiter_render(&request, args, observer, context);
     }
 
-    let request = build_render_request(args)?;
-    compose_render::execute_render(&request, &args.render, observer)
+    let mut request = build_render_request(args)?;
+    context.apply_roots(&mut request);
+    compose_render::execute_render(&request, &args.render, observer, context)
 }
 
 pub(crate) fn run_resolve(
     args: &ResolveArgs,
     observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     if matches!(args.common.mode, Mode::File) {
         return Err(CommandError::usage_with_code(
@@ -81,11 +88,12 @@ pub(crate) fn run_resolve(
             DiagnosticCode::ErrConfigMode,
         ));
     }
-    let request = build_request(
+    let mut request = build_request(
         &args.common,
         (None, None),
         std::collections::BTreeMap::default(),
     )?;
+    context.apply_roots(&mut request);
     let result = sc_composer::resolve_profile_with_observer(&request, observer)
         .map_err(CommandError::compose)?;
     if args.json {
@@ -98,7 +106,7 @@ pub(crate) fn run_resolve(
                 .collect::<Vec<_>>(),
             "found": true,
         });
-        print_json(payload, Vec::new()).map_err(CommandError::usage)?;
+        print_json(Some(context), payload, Vec::new()).map_err(CommandError::usage)?;
     } else {
         println!("{}", result.resolved_path.display());
         for path in result.attempted_paths {
@@ -111,10 +119,12 @@ pub(crate) fn run_resolve(
 pub(crate) fn run_validate(
     args: &ValidateArgs,
     observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let request = if args.all {
         let pass_inputs = parse_pass_input_groups("validate")?;
-        let request = build_validate_request(args, &pass_inputs)?;
+        let mut request = build_validate_request(args, &pass_inputs)?;
+        context.apply_roots(&mut request);
         let (_, _, root_passes) = preflight_template(&request)?;
         if root_passes.len() <= 1 {
             emit_single_pass_all_warning(observer);
@@ -126,7 +136,10 @@ pub(crate) fn run_validate(
             false,
         )
     };
-    let (request, single_pass_fallback) = request;
+    let (mut request, single_pass_fallback) = request;
+    if !args.all {
+        context.apply_roots(&mut request);
+    }
     let mut report =
         sc_composer::validate_with_observer(&request, observer).map_err(CommandError::compose)?;
     if single_pass_fallback {
@@ -154,6 +167,7 @@ pub(crate) fn run_validate(
             args,
             observer,
             diagnostics,
+            context,
         );
     }
     let render_report = sc_composer::RenderCheckReport::StaticOnly {
@@ -167,7 +181,7 @@ pub(crate) fn run_validate(
         let mut payload = serde_json::to_value(render_report)
             .map_err(|error| CommandError::usage(anyhow!(error)))?;
         payload["valid"] = serde_json::Value::Bool(report.ok);
-        print_json(payload, diagnostics).map_err(CommandError::usage)?;
+        print_json(Some(context), payload, diagnostics).map_err(CommandError::usage)?;
     } else if diagnostics.is_empty() {
         println!("valid (static_only)");
     } else {
@@ -188,6 +202,7 @@ fn run_checked_validate(
     args: &ValidateArgs,
     observer: &mut dyn CompositionObserver,
     mut diagnostics: Vec<sc_composer::Diagnostic>,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let meta = sc_composer::RenderCheckMeta::for_request(request, resolved_path);
     let report = match sc_composer::compose_with_observer(request, observer) {
@@ -242,7 +257,7 @@ fn run_checked_validate(
             }
         }
     };
-    present_checked_validation_report(&report, diagnostics, args.json)?;
+    present_checked_validation_report(&report, diagnostics, args.json, context)?;
     Ok(checked_validation_exit_code(&report))
 }
 
@@ -285,10 +300,11 @@ fn present_checked_validation_report(
     report: &sc_composer::RenderCheckReport,
     diagnostics: Vec<sc_composer::Diagnostic>,
     json: bool,
+    context: &crate::config_context::CommandContext,
 ) -> Result<(), CommandError> {
     if json {
         let payload = checked_validation_json_payload(report)?;
-        print_json(payload, diagnostics).map_err(CommandError::usage)?;
+        print_json(Some(context), payload, diagnostics).map_err(CommandError::usage)?;
     } else {
         print!("{}", checked_validation_text_output(report));
     }

@@ -21,6 +21,7 @@ serde.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true
 sc-composer.workspace = true
+sc-compose-config.workspace = true
 sc-composer-beads.workspace = true
 sc-observability.workspace = true
 sc-observability-types.workspace = true

@@ -148,7 +148,7 @@ fn shutdown_marks_query_health_unavailable() {
 fn cli_runner_preserves_logger_startup_failure_code() {
     let cli = Cli::try_parse_from(["sc-compose", "resolve", "--mode", "file"])
         .expect("test CLI arguments");
-    let code = super::run_cli_with_logger(cli, |_wants_json| {
+    let code = super::run_cli_with_logger(cli, |_log_root, _wants_json| {
         Err(CommandError::usage(anyhow!("logger startup failed")))
     });
 

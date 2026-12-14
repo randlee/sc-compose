@@ -17,6 +17,7 @@ use crate::errors::config_error;
 #[derive(Clone, Debug)]
 pub(crate) struct PyComposeRequest {
     pub(crate) inner: ComposeRequest,
+    pub(crate) root_report: Vec<String>,
 }
 
 pub(crate) fn compose_request_repr(request: &ComposeRequest) -> String {
@@ -55,20 +56,25 @@ impl PyComposeRequest {
         runtime: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
         let root_string = coerce_path_like(root)?;
+        let root_path = ConfiningRoot::new(&root_string)
+            .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
+        let mut effective_policy = policy
+            .as_ref()
+            .map_or_else(ComposePolicy::default, |policy| policy.inner.clone());
+        let root_report =
+            crate::config::apply_config(root.py(), &root_path, &mut effective_policy)?;
         Ok(Self {
+            root_report,
             inner: ComposeRequest {
                 runtime: extract_runtime_kind(runtime)?,
                 mode: mode.inner.clone(),
-                root: ConfiningRoot::new(&root_string)
-                    .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?,
+                root: root_path,
                 vars_input: extract_var_map(vars_input)?,
                 vars_env: extract_var_map(vars_env)?,
                 vars_defaults: extract_var_map(vars_defaults)?,
                 guidance_block,
                 user_prompt,
-                policy: policy
-                    .as_ref()
-                    .map_or_else(ComposePolicy::default, |policy| policy.inner.clone()),
+                policy: effective_policy,
             },
         })
     }
