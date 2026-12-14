@@ -121,10 +121,8 @@ FR-24.24 = v1.7.0 (f4fda4b9) functions reachable with `--render-by bd`; FR-24.2 
 
 | Issue | Bead | Work |
 |---|---|---|
-| #1148 raise_exception | Z4.1 | already on develop (6c1d52da); add the `--strict` known-name test, then close |
+| #1148 raise_exception | Z4.1 | on develop (6c1d52da, strict test present); re-apply phase-y pass-2 path fix ebc2f112 with a failing test |
 | #1149 benchmark report pack | Z4.6 | example pack in sc-compose-packs (after Z1.6); reuse closed PR #1150 |
-| #1151 sccache | Z4.7 | sccache action in the existing ci.yml jobs |
-| #1152 full front matter | Z4.2 | library returns all keys; CLI `--json` and wheel expose them |
 | #1164 relation rules | Z4.3 | sc-composer-beads expands `options` / `each` / format-string endpoints from `<formula>.relations.json` |
 
-Older issues are not in phase Z.
+Not needed: #1151 is already on develop (ci.yml:37-42, 67, 111), so close it. #1152 is waived by the owner ruling at 1f4caff7 (no consumer; Python `parse_template_document` serves it; unknown keys are reported since f592eb71), so close it. Older issues are not in phase Z.
