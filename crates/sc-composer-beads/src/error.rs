@@ -54,26 +54,27 @@ impl std::fmt::Display for GraphIdField {
     }
 }
 
-pub(crate) fn graph_id_rule(field: GraphIdField) -> &'static str {
-    match field {
-        GraphIdField::Bead => {
-            "bead ids are non-empty and contain no whitespace or control characters"
-        }
-        GraphIdField::Ref => "ref is [A-Za-z0-9_-]{1,32}",
-        GraphIdField::Step => "step is [A-Za-z0-9_]{1,64}; hyphens are forbidden",
-        GraphIdField::Digest => "digest is sha256: plus exactly 64 lowercase hex digits",
-        GraphIdField::Formula => {
-            "formula contains ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots"
-        }
-        GraphIdField::DependencyType => {
-            "dependency_type starts with an ASCII letter followed by ASCII letters, digits, underscores or hyphens"
-        }
-        GraphIdField::Parent => {
-            "parent bead id must be non-empty and contain no whitespace or control characters"
+impl GraphIdField {
+    /// Return the grammar rule an identifier of this field must satisfy.
+    #[must_use]
+    pub fn rule(self) -> &'static str {
+        match self {
+            Self::Bead => "bead ids are non-empty and contain no whitespace or control characters",
+            Self::Ref => "ref is [A-Za-z0-9_-]{1,32}",
+            Self::Step => "step is [A-Za-z0-9_]{1,64}; hyphens are forbidden",
+            Self::Digest => "digest is sha256: plus exactly 64 lowercase hex digits",
+            Self::Formula => {
+                "formula contains ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots"
+            }
+            Self::DependencyType => {
+                "dependency_type starts with an ASCII letter followed by ASCII letters, digits, underscores or hyphens"
+            }
+            Self::Parent => {
+                "parent bead id must be non-empty and contain no whitespace or control characters"
+            }
         }
     }
 }
-
 pub(crate) fn graph_apply_recovery(command: &[String]) -> &'static str {
     if command.is_empty() {
         "correct the graph plan and retry; no graph write was attempted"
@@ -374,7 +375,7 @@ pub enum BeadComposeError {
     /// `IdInvalid` condition from ADR-0023.
     #[error(
         "invalid graph {field} `{value}`; follow ADR-0023: {rule}",
-        rule = graph_id_rule(*.field)
+        rule = .field.rule()
     )]
     GraphIdInvalid {
         /// Invalid identifier field.
@@ -959,12 +960,4 @@ pub fn missing_edge_commands(edges: &[MissingEdge]) -> Vec<String> {
 }
 fn joined_missing_edge_commands(edges: &[MissingEdge]) -> String {
     missing_edge_commands(edges).join("; ")
-}
-
-impl GraphIdField {
-    /// Return the grammar rule an identifier of this field must satisfy.
-    #[must_use]
-    pub fn rule(self) -> &'static str {
-        graph_id_rule(self)
-    }
 }

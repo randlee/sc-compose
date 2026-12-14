@@ -176,11 +176,6 @@ pub fn execute_graph_revision_with_options_and_runner(
         execution,
         runner,
         &mut |_| {},
-        if execution.render_by == BeadRenderBy::ScCompose {
-            validate_repour_shape_advanced
-        } else {
-            validate_repour_shape
-        },
         Some(options.uncommitted),
         compare_only,
     )?;
@@ -236,17 +231,7 @@ pub(crate) fn execute_with_options_runner_and_diagnostics(
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
     let mut effective = request.clone();
     if options.render_by == BeadRenderBy::ScCompose {
-        let shape = if crate::graph::is_attach(request.operation) {
-            validate_attach_shape_advanced
-        } else if matches!(
-            request.operation,
-            BeadOperation::Repour | BeadOperation::PreviewRepour
-        ) {
-            validate_repour_shape_advanced
-        } else {
-            validate_formula_shape
-        };
-        validate_request_preamble(request, shape, false)?;
+        validate_request_preamble(request, options.render_by, false)?;
         for (key, value) in &request.bead_variables {
             if effective.compose_variables.contains_key(key) {
                 return Err(BeadComposeError::BeadVariableKeyDuplicate { key: key.clone() });
@@ -258,29 +243,13 @@ pub(crate) fn execute_with_options_runner_and_diagnostics(
         effective.bead_variables.clear();
     }
     let request = &effective;
-    if crate::graph::is_attach(request.operation) {
-        execute_graph(
-            request,
-            options,
-            runner,
-            diagnostics,
-            validate_attach_shape,
-            None,
-            false,
+    if crate::graph::is_attach(request.operation)
+        || matches!(
+            request.operation,
+            BeadOperation::Repour | BeadOperation::PreviewRepour
         )
-    } else if matches!(
-        request.operation,
-        BeadOperation::Repour | BeadOperation::PreviewRepour
-    ) {
-        execute_graph(
-            request,
-            options,
-            runner,
-            diagnostics,
-            validate_repour_shape,
-            None,
-            false,
-        )
+    {
+        execute_graph(request, options, runner, diagnostics, None, false)
     } else {
         execute_formula(request, options, runner, diagnostics)
     }
@@ -292,11 +261,10 @@ fn execute_graph(
     options: &BeadExecutionOptions,
     runner: &dyn ProcessRunner,
     diagnostics: &mut dyn FnMut(&BeadComposeError),
-    validate_shape: fn(&BeadComposeRequest) -> Result<(), BeadComposeError>,
     policy: Option<crate::revision::UncommittedPolicy>,
     compare_only: bool,
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
-    let mut normalized = validate_request(request, validate_shape)?;
+    let mut normalized = validate_request(request, options.render_by)?;
     normalized.advanced = options.render_by == BeadRenderBy::ScCompose;
     let (formula_input, stages) =
         match render_stage(request, options, &normalized, crate::snapshot::output_error) {
@@ -321,7 +289,7 @@ fn execute_formula(
     runner: &dyn ProcessRunner,
     diagnostics: &mut dyn FnMut(&BeadComposeError),
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
-    let mut normalized = validate_request(request, validate_formula_shape)?;
+    let mut normalized = validate_request(request, options.render_by)?;
     normalized.advanced = options.render_by == BeadRenderBy::ScCompose;
     let (formula_input, mut stages) =
         match render_stage(request, options, &normalized, |_destination, error| error) {
@@ -519,9 +487,9 @@ fn normalize_template(
 
 fn validate_request(
     request: &BeadComposeRequest,
-    validate_shape: fn(&BeadComposeRequest) -> Result<(), BeadComposeError>,
+    render_by: BeadRenderBy,
 ) -> Result<NormalizedRequest, BeadComposeError> {
-    validate_request_preamble(request, validate_shape, true)?;
+    validate_request_preamble(request, render_by, true)?;
     let working_directory = fs::canonicalize(&request.working_directory).map_err(|_error| {
         BeadComposeError::TemplatePathInvalid {
             path: request.working_directory.clone(),
@@ -577,7 +545,7 @@ fn validate_request(
 
 fn validate_request_preamble(
     request: &BeadComposeRequest,
-    validate_shape: fn(&BeadComposeRequest) -> Result<(), BeadComposeError>,
+    render_by: BeadRenderBy,
     values_passed_to_bd: bool,
 ) -> Result<(), BeadComposeError> {
     if request.schema != BEADS_SCHEMA_V1 {
@@ -602,7 +570,7 @@ fn validate_request_preamble(
     {
         return Err(BeadComposeError::PourAuthorizationRequired);
     }
-    validate_shape(request)?;
+    validate_shape(request, render_by)?;
     for key in request.bead_variables.keys() {
         if !valid_bead_key(key) {
             return Err(BeadComposeError::BeadVariableKeyInvalid { key: key.clone() });
@@ -619,47 +587,32 @@ fn validate_request_preamble(
     Ok(())
 }
 
-fn validate_attach_shape(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    let shape_error = if request.parent.is_none() {
-        Some("attach requires parent")
-    } else if request.ref_.is_none() {
-        Some("attach requires ref")
-    } else if !request.bead_variables.is_empty() {
-        Some("attach forbids bead_variables")
-    } else {
-        None
-    };
-    shape_result(shape_error)
-}
-
-fn validate_attach_shape_advanced(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    if request.parent.is_none() {
-        shape_result(Some("attach requires parent"))
-    } else if request.ref_.is_none() {
-        shape_result(Some("attach requires ref"))
-    } else {
-        Ok(())
-    }
-}
-
-/// A repour names its target as `parent`: the pour root alone, or the attach
-/// parent together with the attachment `ref`.
-fn validate_repour_shape_advanced(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    shape_result(
-        request
-            .parent
-            .is_none()
-            .then_some("repour requires parent (the pour root, or the attach parent with ref)"),
-    )
-}
-
-fn validate_repour_shape(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    validate_repour_shape_advanced(request)?;
-    shape_result((!request.bead_variables.is_empty()).then_some("repour forbids bead_variables"))
-}
-
-fn validate_formula_shape(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    let shape_error = if request.parent.is_some() {
+fn validate_shape(
+    request: &BeadComposeRequest,
+    render_by: BeadRenderBy,
+) -> Result<(), BeadComposeError> {
+    let shape_error = if crate::graph::is_attach(request.operation) {
+        if request.parent.is_none() {
+            Some("attach requires parent")
+        } else if request.ref_.is_none() {
+            Some("attach requires ref")
+        } else if render_by == BeadRenderBy::Bd && !request.bead_variables.is_empty() {
+            Some("attach forbids bead_variables")
+        } else {
+            None
+        }
+    } else if matches!(
+        request.operation,
+        BeadOperation::Repour | BeadOperation::PreviewRepour
+    ) {
+        if request.parent.is_none() {
+            Some("repour requires parent (the pour root, or the attach parent with ref)")
+        } else if render_by == BeadRenderBy::Bd && !request.bead_variables.is_empty() {
+            Some("repour forbids bead_variables")
+        } else {
+            None
+        }
+    } else if request.parent.is_some() {
         Some("non-attach operations forbid parent")
     } else if request.ref_.is_some() {
         Some("non-attach operations forbid ref")
@@ -869,18 +822,18 @@ pub(crate) fn run_stage_with_output(
 fn present_snapshot_paths(stages: &mut [BeadStageReceipt], snapshot: &Path, source: &Path) {
     let snapshot = public_path_display(snapshot);
     let source = public_path_display(source);
+    rewrite_stage_paths(stages, snapshot.as_ref(), source.as_ref());
+}
+
+fn rewrite_stage_paths(stages: &mut [BeadStageReceipt], snapshot: &str, source: &str) {
     for stage in stages {
         for argument in &mut stage.argv {
-            if argument == snapshot.as_str() {
-                argument.clone_from(&source);
+            if argument == snapshot {
+                source.clone_into(argument);
             }
         }
-        stage.stderr_excerpt = stage
-            .stderr_excerpt
-            .replace(snapshot.as_str(), source.as_ref());
-        stage.stdout_excerpt = stage
-            .stdout_excerpt
-            .replace(snapshot.as_str(), source.as_ref());
+        stage.stderr_excerpt = stage.stderr_excerpt.replace(snapshot, source);
+        stage.stdout_excerpt = stage.stdout_excerpt.replace(snapshot, source);
     }
 }
 
@@ -896,19 +849,11 @@ pub(crate) fn receipt(
         .to_string_lossy()
         .into_owned();
     let mut stages = stages;
-    for stage in &mut stages {
-        for argument in &mut stage.argv {
-            if argument == private_rendered_formula.as_str() {
-                argument.clone_from(&public_rendered_formula);
-            }
-        }
-        stage.stderr_excerpt = stage
-            .stderr_excerpt
-            .replace(private_rendered_formula.as_str(), &public_rendered_formula);
-        stage.stdout_excerpt = stage
-            .stdout_excerpt
-            .replace(private_rendered_formula.as_str(), &public_rendered_formula);
-    }
+    rewrite_stage_paths(
+        &mut stages,
+        &private_rendered_formula,
+        &public_rendered_formula,
+    );
     BeadComposeReceipt {
         schema: BEADS_SCHEMA_V1.to_owned(),
         operation: request.operation,

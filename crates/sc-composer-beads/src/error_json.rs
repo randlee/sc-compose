@@ -193,10 +193,11 @@ impl crate::BeadDiagnostic {
             return None;
         };
         let mut envelope = error_envelope(error);
-        envelope.details.as_mut()?.as_object_mut()?.insert(
-            "rule".into(),
-            Value::String(crate::error::graph_id_rule(*field).into()),
-        );
+        envelope
+            .details
+            .as_mut()?
+            .as_object_mut()?
+            .insert("rule".into(), Value::String(field.rule().into()));
         Some(Self {
             code: envelope.code.into(),
             message: envelope.message,

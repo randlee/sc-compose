@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::{
     BeadComposeError, BeadComposeRequest, BeadDiagnostic, BeadId, BeadOperation, BeadOutcome,
     BeadRelation, BeadStage, BeadStageOutcome, BeadStageReceipt, GraphRef, PourAuthorization,
-    RefusedBeadComposeReceipt, RequestParseOutcome, StepId,
+    RefusedBeadComposeReceipt, RequestParseOutcome,
 };
 
 #[derive(Default)]
@@ -97,10 +97,6 @@ fn duplicate_top_level_key(input: &str) -> Result<Option<String>, BeadComposeErr
         .map_err(|error| request_error(&error))
 }
 
-pub(crate) fn parse_request(input: &str) -> Result<BeadComposeRequest, BeadComposeError> {
-    parse_request_as(input, None)
-}
-
 /// Parse with `operation` (the CLI subcommand) overriding the request file's
 /// own `operation` for every operation-dependent check.
 pub(crate) fn parse_request_as(
@@ -127,11 +123,8 @@ pub(crate) fn parse_request_as(
         PourAuthorization::try_from(token)?;
     }
     // Request shape and authorization take precedence over identifier grammar.
-    let shape = request_shape_as(input, operation)?;
-    let attach_family = matches!(
-        shape.operation,
-        BeadOperation::Attach | BeadOperation::PreviewAttach
-    );
+    let shape = request_shape(input, operation)?;
+    let attach_family = crate::graph::is_attach(shape.operation);
     let identifiers = (|| {
         if let Some(parent) = preflight.parent.as_str() {
             BeadId::new(parent)?;
@@ -153,22 +146,7 @@ pub(crate) fn parse_request_as(
         }
         return Err(error);
     }
-    let mut request = deserialize_request(input, operation)?;
-    if let Some(operation) = operation {
-        request.operation = operation;
-    }
-    Ok(request)
-}
-
-fn request_shape_as(
-    input: &str,
-    operation: Option<BeadOperation>,
-) -> Result<BeadComposeRequest, BeadComposeError> {
-    let mut shape = request_shape(input, operation)?;
-    if let Some(operation) = operation {
-        shape.operation = operation;
-    }
-    Ok(shape)
+    deserialize_request(input, operation)
 }
 
 fn request_shape(
@@ -212,11 +190,8 @@ pub(crate) fn parse_request_with_outcome(
             let Some(diagnostic) = BeadDiagnostic::graph_id_invalid(&error) else {
                 return Err(error);
             };
-            let shape = request_shape_as(input, operation)?;
-            if !matches!(
-                shape.operation,
-                BeadOperation::Attach | BeadOperation::PreviewAttach
-            ) {
+            let shape = request_shape(input, operation)?;
+            if !crate::graph::is_attach(shape.operation) {
                 return Err(error);
             }
             let rendered_formula = refused_formula_path(&shape)?;
@@ -324,10 +299,7 @@ fn deserialize_request(
                     .and_then(|name| serde_json::from_value(name.clone()).ok())
             });
             if let (Some(name), Some(effective)) = (legacy_name, effective)
-                && !matches!(
-                    effective,
-                    BeadOperation::Attach | BeadOperation::PreviewAttach
-                )
+                && !crate::graph::is_attach(effective)
             {
                 value
                     .as_object_mut()
@@ -349,15 +321,7 @@ fn validate_endpoint_prefixes(relations: &Value) -> Result<(), BeadComposeError>
         for relation in relations {
             for field in ["from", "to"] {
                 if let Some(value) = relation.get(field).and_then(Value::as_str) {
-                    if let Some(step) = value.strip_prefix("step:") {
-                        StepId::new(step)?;
-                    } else if let Some(bead) = value.strip_prefix("bead:") {
-                        BeadId::new(bead)?;
-                    } else {
-                        return Err(BeadComposeError::RelationEndpointInvalid {
-                            value: value.to_owned(),
-                        });
-                    }
+                    crate::BeadEndpoint::try_from(value.to_owned())?;
                 }
             }
         }

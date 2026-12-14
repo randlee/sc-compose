@@ -118,17 +118,8 @@ fn run_registry_pour(
     } else {
         StageFailure::Pour
     };
-    if let Some(failed) = run_stage(runner, failure, &pour, &mut stages)? {
-        let mut result = receipt(request, normalized.rendered_formula, stages, failed);
-        result.pour_mode = Some(crate::BeadPourMode::Registry);
-        return Ok(result);
-    }
-    let mut result = receipt(
-        request,
-        normalized.rendered_formula,
-        stages,
-        BeadOutcome::Succeeded,
-    );
+    let outcome = run_stage(runner, failure, &pour, &mut stages)?.unwrap_or(BeadOutcome::Succeeded);
+    let mut result = receipt(request, normalized.rendered_formula, stages, outcome);
     result.pour_mode = Some(crate::BeadPourMode::Registry);
     Ok(result)
 }
