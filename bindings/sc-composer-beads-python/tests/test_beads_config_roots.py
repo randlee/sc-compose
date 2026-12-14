@@ -56,3 +56,23 @@ def test_load_allowed_roots_returns_provenance_and_warnings(tmp_path: Path, monk
         "source": f"project:{config}",
     }]
     assert [warning["code"] for warning in effective.warnings] == ["WARN_CONFIG_ROOT_MISSING"]
+
+
+def test_relative_root_preserves_path_and_project_source(tmp_path: Path, monkeypatch) -> None:
+    home = tmp_path / "home"
+    root = tmp_path / "work"
+    peer = tmp_path / "peer"
+    for directory in (home, root, peer):
+        directory.mkdir()
+    config = root / ".sc" / "sc-compose.toml"
+    config.parent.mkdir()
+    config.write_text("[allowed_roots]\npeer = '../peer'\n", encoding="utf-8")
+    for key in list(os.environ):
+        if key.startswith("SC_COMPOSE__") or key in {"SC_COMPOSE_DATA_DIR", "SC_COMPOSE_TEMPLATE_DIR", "SC_LOG_ROOT"}:
+            monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    result = beads.load_allowed_roots(root)
+    peer_root = next(item for item in result.roots if item["name"] == "peer")
+    assert peer_root["path"] == str(root / ".." / "peer")
+    assert peer_root["source"] == f"project:{config}"

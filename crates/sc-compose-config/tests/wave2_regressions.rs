@@ -5,6 +5,7 @@ use sc_compose_config::{ConfigWarning, LoadContext, load};
 fn context(root: &Path, home: Option<&Path>) -> LoadContext {
     LoadContext {
         workspace_root: root.canonicalize().unwrap(),
+        workspace_display_root: None,
         current_dir: Some(root.canonicalize().unwrap()),
         home: home.map(Path::to_path_buf),
         exe_dir: Some(root.join("bin")),

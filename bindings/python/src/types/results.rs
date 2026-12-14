@@ -34,7 +34,7 @@ impl PyEffectiveRoots {
             .map(|root| {
                 BTreeMap::from([
                     ("name".to_owned(), root.name.clone()),
-                    ("path".to_owned(), root.path.display().to_string()),
+                    ("path".to_owned(), root.display_path.display().to_string()),
                     ("source".to_owned(), root.source.to_string()),
                 ])
             })

@@ -21,10 +21,11 @@ pub(crate) struct CommandContext {
 
 impl CommandContext {
     pub(crate) fn load(cli: &Cli) -> Result<Self> {
-        let cwd = std::env::current_dir()?
+        let display_cwd = std::env::current_dir()?;
+        let cwd = display_cwd
             .canonicalize()
             .context("failed to canonicalize current directory")?;
-        let (settings, prepared_bead) = load_command_settings(&cli.command, &cwd);
+        let (settings, prepared_bead) = load_command_settings(&cli.command, &cwd, &display_cwd);
         let diagnostics = settings
             .warnings
             .iter()
@@ -78,7 +79,11 @@ impl CommandContext {
     }
 }
 
-fn load_command_settings(command: &Command, cwd: &Path) -> (Settings, Option<PreparedBead>) {
+fn load_command_settings(
+    command: &Command,
+    cwd: &Path,
+    display_cwd: &Path,
+) -> (Settings, Option<PreparedBead>) {
     if let Command::Bead(args) = command {
         let (request_args, operation, root, _) = crate::commands::bead::revision_arguments(args);
         if let Some(path) = &request_args.request {
@@ -93,23 +98,31 @@ fn load_command_settings(command: &Command, cwd: &Path) -> (Settings, Option<Pre
                     },
                 )
                 .and_then(|text| sc_composer_beads::parse_request_for_operation(&text, operation));
-            return request_settings(parsed, cwd);
+            return request_settings(parsed, cwd, display_cwd);
         }
     }
-    let root = command_root(command)
-        .and_then(|path| path.canonicalize().ok())
-        .unwrap_or_else(|| cwd.to_path_buf());
+    let (root, display) = command_root(command)
+        .and_then(|path| {
+            path.canonicalize()
+                .ok()
+                .map(|root| (root, absolute_path(display_cwd, path)))
+        })
+        .unwrap_or_else(|| (cwd.to_path_buf(), display_cwd.to_path_buf()));
     (
-        sc_compose_config::load(&LoadContext::from_process(root)),
+        sc_compose_config::load(&LoadContext::from_process_with_display(root, display)),
         None,
     )
 }
 
-fn request_settings(mut parsed: PreparedBead, cwd: &Path) -> (Settings, Option<PreparedBead>) {
+fn request_settings(
+    mut parsed: PreparedBead,
+    cwd: &Path,
+    display_cwd: &Path,
+) -> (Settings, Option<PreparedBead>) {
     let root = if let Ok(sc_composer_beads::RequestParseOutcome::Ready(request)) = &parsed {
         let original = request.working_directory.clone();
         match canonical_directory(&original) {
-            Ok(root) => Some(root),
+            Ok(root) => Some((root, absolute_path(display_cwd, &original))),
             Err(source) => {
                 parsed = Err(sc_composer_beads::BeadComposeError::TemplatePathInvalid {
                     path: original,
@@ -123,9 +136,19 @@ fn request_settings(mut parsed: PreparedBead, cwd: &Path) -> (Settings, Option<P
     };
     let settings = root.map_or_else(
         || empty_request_settings(cwd),
-        |root| sc_compose_config::load(&LoadContext::from_process(root)),
+        |(root, display)| {
+            sc_compose_config::load(&LoadContext::from_process_with_display(root, display))
+        },
     );
     (settings, Some(parsed))
+}
+
+fn absolute_path(cwd: &Path, path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        cwd.join(path)
+    }
 }
 
 fn canonical_directory(path: &Path) -> std::io::Result<PathBuf> {

@@ -3591,3 +3591,39 @@ fn output_write_errors_preserve_one_cause_in_text_and_json() {
         assert_eq!(message.matches(&cause).count(), 1, "{message}");
     }
 }
+
+#[test]
+fn json_escape_diagnostic_preserves_configured_root_paths() {
+    let namespace = temp_root("configured-root-display");
+    let root = namespace.join("repo");
+    let peer = namespace.join("peer");
+    write_file(&peer.join("shared.md"), "peer\n");
+    write_file(&namespace.join("outside.md"), "outside\n");
+    write_file(&root.join("template.md.j2"), "@<../outside.md>\n");
+    write_file(
+        &root.join(".sc/sc-compose.toml"),
+        "[allowed_roots]\npeer = '../peer'\n",
+    );
+    let output = isolated_config_command(&root)
+        .args(["render", "--mode", "file", "--root"])
+        .arg(&root)
+        .args(["--file", "template.md.j2", "--json"])
+        .bounded_output()
+        .unwrap();
+    assert!(!output.status.success());
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let diagnostics = envelope["diagnostics"].as_array().unwrap();
+    let message = diagnostics
+        .iter()
+        .filter_map(|item| item["message"].as_str())
+        .find(|message| message.contains("peer:"))
+        .expect("root report");
+    assert!(
+        message.contains(&root.join("../peer").display().to_string()),
+        "{message}"
+    );
+    assert!(
+        message.contains(&root.join(".sc/sc-compose.toml").display().to_string()),
+        "{message}"
+    );
+}

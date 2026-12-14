@@ -21,6 +21,8 @@ pub const LOG_ROOT_ENV: &str = "SC_LOG_ROOT";
 pub struct LoadContext {
     /// Canonical workspace root.
     pub workspace_root: PathBuf,
+    /// Original absolute workspace path for presentation.
+    pub workspace_display_root: Option<PathBuf>,
     /// Process current directory for defaults independent of the workspace root.
     pub current_dir: Option<PathBuf>,
     /// Home directory, if available.
@@ -41,6 +43,14 @@ impl LoadContext {
         Self::from_process_with_current_dir(workspace_root, std::env::current_dir())
     }
 
+    /// Capture process inputs with a separate lexical workspace path.
+    #[must_use]
+    pub fn from_process_with_display(workspace_root: PathBuf, display: PathBuf) -> Self {
+        let mut context = Self::from_process(workspace_root);
+        context.workspace_display_root = Some(display);
+        context
+    }
+
     fn from_process_with_current_dir(
         workspace_root: PathBuf,
         current_dir: std::io::Result<PathBuf>,
@@ -56,6 +66,7 @@ impl LoadContext {
         let current_dir = current_dir.ok();
         Self {
             workspace_root,
+            workspace_display_root: None,
             current_dir,
             home,
             exe_dir,
@@ -78,10 +89,14 @@ fn load_from_with_current_dir(
 ) -> std::io::Result<Settings> {
     let root = start.canonicalize()?;
     let cwd = current_dir?;
-    Ok(load(&LoadContext::from_process_with_current_dir(
-        root,
-        Ok(cwd),
-    )))
+    let display = if start.is_absolute() {
+        start.to_path_buf()
+    } else {
+        cwd.join(start)
+    };
+    let mut context = LoadContext::from_process_with_current_dir(root, Ok(cwd));
+    context.workspace_display_root = Some(display);
+    Ok(load(&context))
 }
 
 /// Origin of an effective setting.
@@ -130,6 +145,8 @@ pub struct AllowedRoot {
     pub name: String,
     /// Canonical directory.
     pub path: PathBuf,
+    /// Lexical path used in user-facing diagnostics.
+    pub display_path: PathBuf,
     /// Declaring layer.
     pub source: SettingSource,
 }

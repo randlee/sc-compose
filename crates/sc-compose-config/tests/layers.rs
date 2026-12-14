@@ -4,6 +4,7 @@ use std::path::Path;
 fn context(root: &Path, home: Option<&Path>) -> LoadContext {
     LoadContext {
         workspace_root: root.canonicalize().unwrap(),
+        workspace_display_root: None,
         current_dir: Some(root.canonicalize().unwrap()),
         home: home.map(Path::to_path_buf),
         exe_dir: Some(root.join("bin")),
@@ -426,4 +427,83 @@ fn root_canonicalization_loop_reports_invalid_value_with_io_cause() {
         ConfigWarning::RootMissing { name, .. } if name == "missing"
     )));
     assert!(!root_names(&settings).contains(&"looping"));
+}
+
+#[cfg(unix)]
+#[test]
+fn root_report_preserves_symlink_parent_components() {
+    use std::os::unix::fs::symlink;
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    let real = temp.path().join("real");
+    std::fs::create_dir_all(real.join("nested")).unwrap();
+    std::fs::create_dir_all(real.join("child")).unwrap();
+    std::fs::create_dir_all(project.join("child")).unwrap();
+    symlink(real.join("nested"), project.join("alias")).unwrap();
+    let project = project.canonicalize().unwrap();
+    write(
+        &project.join(".sc/sc-compose.toml"),
+        "[allowed_roots]\npeer = 'alias/../child'\n",
+    );
+    let settings = load(&context(&project, None));
+    let peer = settings
+        .allowed_roots
+        .iter()
+        .find(|root| root.name == "peer")
+        .unwrap();
+    assert_eq!(peer.path, real.join("child").canonicalize().unwrap());
+    let expected = project.join("alias/../child");
+    assert!(
+        settings
+            .root_report()
+            .iter()
+            .any(|line| line.contains(&expected.display().to_string()))
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn explicit_verbatim_workspace_path_stays_verbatim_in_source() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("workspace");
+    write(
+        &root.join(".sc/sc-compose.toml"),
+        "[allowed_roots]\npeer = '.'\n",
+    );
+    let explicit = root.canonicalize().unwrap();
+    assert!(explicit.to_string_lossy().starts_with(r"\\?\"));
+    let settings = sc_compose_config::load_from(&explicit).unwrap();
+    let peer = settings
+        .allowed_roots
+        .iter()
+        .find(|root| root.name == "peer")
+        .unwrap();
+    assert_eq!(peer.display_path, explicit);
+    assert!(peer.source.to_string().contains(r"\\?\"));
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_workspace_discovers_the_canonical_parent_project() {
+    use std::os::unix::fs::symlink;
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("real");
+    let workspace = project.join("nested");
+    let alias = temp.path().join("alias");
+    std::fs::create_dir_all(&workspace).unwrap();
+    std::fs::create_dir_all(project.join("peer")).unwrap();
+    write(
+        &project.join(".sc/sc-compose.toml"),
+        "[allowed_roots]\npeer = 'peer'\n",
+    );
+    symlink(&workspace, &alias).unwrap();
+    let mut ctx = context(&workspace, None);
+    ctx.workspace_display_root = Some(alias);
+    let settings = load(&ctx);
+    let peer = settings
+        .allowed_roots
+        .iter()
+        .find(|root| root.name == "peer")
+        .expect("canonical parent project configuration must load");
+    assert_eq!(peer.path, project.join("peer").canonicalize().unwrap());
 }

@@ -14,13 +14,75 @@ use crate::{AllowedRoot, ConfigWarning, LoadContext, Resolved, SettingSource, Se
 struct Loader<'a> {
     ctx: &'a LoadContext,
     warnings: Rc<RefCell<Vec<ConfigWarning>>>,
-    roots: BTreeMap<String, Option<Resolved<PathBuf>>>,
+    roots: BTreeMap<String, Option<Root>>,
     templates_dir: Option<Resolved<PathBuf>>,
     data_dir: Option<Resolved<PathBuf>>,
     log_root: Resolved<PathBuf>,
     bd_executable: Option<Resolved<PathBuf>>,
     default_templates: Option<Resolved<PathBuf>>,
     default_data: Option<Resolved<PathBuf>>,
+}
+
+struct Root {
+    path: PathBuf,
+    display: PathBuf,
+    source: SettingSource,
+}
+
+fn display_path(path: &Path) -> PathBuf {
+    path.components()
+        .filter(|component| {
+            !matches!(component, std::path::Component::CurDir)
+                && !matches!(component, std::path::Component::Normal(value) if *value == ".")
+        })
+        .collect()
+}
+
+#[cfg(windows)]
+fn canonical_display_with(
+    path: &Path,
+    canonicalize: impl FnOnce(&Path) -> std::io::Result<PathBuf>,
+) -> PathBuf {
+    use std::ffi::OsString;
+    use std::path::{Component, Prefix};
+
+    let mut components = path.components();
+    let Some(Component::Prefix(prefix)) = components.next() else {
+        return path.to_path_buf();
+    };
+    let mut shortened = match prefix.kind() {
+        Prefix::VerbatimDisk(drive) => PathBuf::from(format!("{}:\\", char::from(drive))),
+        Prefix::VerbatimUNC(server, share) => {
+            let mut prefix = OsString::from(r"\\");
+            prefix.push(server);
+            prefix.push(r"\");
+            prefix.push(share);
+            prefix.push(r"\");
+            PathBuf::from(prefix)
+        }
+        _ => return path.to_path_buf(),
+    };
+    for component in components {
+        if !matches!(component, Component::RootDir) {
+            shortened.push(component.as_os_str());
+        }
+    }
+    if canonicalize(&shortened).ok().as_deref() == Some(path) {
+        shortened
+    } else {
+        path.to_path_buf()
+    }
+}
+
+fn canonical_display(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        canonical_display_with(path, |candidate| candidate.canonicalize())
+    }
+    #[cfg(not(windows))]
+    {
+        path.to_path_buf()
+    }
 }
 
 fn builtin(value: PathBuf) -> Resolved<PathBuf> {
@@ -186,10 +248,28 @@ impl Loader<'_> {
                     != Some(*dir)
             })
         {
+            let display = self
+                .ctx
+                .workspace_display_root
+                .as_ref()
+                .and_then(|workspace| {
+                    workspace
+                        .ancestors()
+                        .find(|candidate| candidate.canonicalize().ok().as_deref() == Some(project))
+                })
+                .map_or_else(|| canonical_display(project), Path::to_path_buf);
             let path = project.join(".sc/sc-compose.toml");
-            self.file(path.clone(), project, &SettingSource::Project(path));
+            self.file(
+                path,
+                &display,
+                &SettingSource::Project(display.join(".sc/sc-compose.toml")),
+            );
             let path = project.join(".sc/sc-compose.local.toml");
-            self.file(path.clone(), project, &SettingSource::Local(path));
+            self.file(
+                path,
+                &display,
+                &SettingSource::Local(display.join(".sc/sc-compose.local.toml")),
+            );
         }
     }
 
@@ -277,8 +357,9 @@ impl Loader<'_> {
             Ok(canonical) if canonical.is_dir() => {
                 self.roots.insert(
                     name.into(),
-                    Some(Resolved {
-                        value: canonical,
+                    Some(Root {
+                        path: canonical,
+                        display: display_path(&path),
                         source: source.clone(),
                     }),
                 );
@@ -332,7 +413,11 @@ impl Loader<'_> {
                 }
                 continue;
             };
-            let base = &self.ctx.workspace_root;
+            let base = self
+                .ctx
+                .workspace_display_root
+                .as_ref()
+                .unwrap_or(&self.ctx.workspace_root);
             if let Some(root) = name.strip_prefix("SC_COMPOSE__ALLOWED_ROOTS__") {
                 let value = if value == "false" {
                     Value::Bool(false)
@@ -390,8 +475,9 @@ impl Loader<'_> {
         {
             defaults.insert(
                 "sc-compose-templates".to_owned(),
-                Resolved {
-                    value: canonical,
+                Root {
+                    path: canonical,
+                    display: display_path(&path.value),
                     source: SettingSource::BuiltIn,
                 },
             );
@@ -402,8 +488,9 @@ impl Loader<'_> {
         {
             defaults.insert(
                 "sc-compose-examples".to_owned(),
-                Resolved {
-                    value: canonical,
+                Root {
+                    path: canonical,
+                    display: display_path(&path),
                     source: SettingSource::BuiltIn,
                 },
             );
@@ -419,7 +506,8 @@ impl Loader<'_> {
             .into_iter()
             .map(|(name, root)| AllowedRoot {
                 name,
-                path: root.value,
+                path: root.path,
+                display_path: root.display,
                 source: root.source,
             })
             .collect();
@@ -441,7 +529,14 @@ impl Settings {
         let mut lines = self
             .allowed_roots
             .iter()
-            .map(|root| format!("{}: {} ({})", root.name, root.path.display(), root.source))
+            .map(|root| {
+                format!(
+                    "{}: {} ({})",
+                    root.name,
+                    root.display_path.display(),
+                    root.source
+                )
+            })
             .collect::<Vec<_>>();
         for warning in &self.warnings {
             if let ConfigWarning::RootMissing { name, path, source }
@@ -465,6 +560,35 @@ impl Settings {
 #[cfg(test)]
 mod dropin_tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn canonical_display_disk_round_trips_and_refuses_a_mismatch() {
+        let temp = tempfile::tempdir().unwrap();
+        let canonical = temp.path().canonicalize().unwrap();
+        let shortened = super::canonical_display(&canonical);
+        assert!(!shortened.to_string_lossy().starts_with(r"\\?\"));
+        assert_eq!(shortened.canonicalize().unwrap(), canonical);
+
+        let fallback =
+            super::canonical_display_with(&canonical, |_| Ok(PathBuf::from(r"C:\different")));
+        assert_eq!(fallback, canonical);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn canonical_display_unc_requires_an_exact_round_trip() {
+        let canonical = Path::new(r"\\?\UNC\server\share\project");
+        let shortened = super::canonical_display_with(canonical, |path| {
+            assert_eq!(path, Path::new(r"\\server\share\project"));
+            Ok(canonical.to_path_buf())
+        });
+        assert_eq!(shortened, Path::new(r"\\server\share\project"));
+        let fallback = super::canonical_display_with(canonical, |_| {
+            Err(std::io::Error::other("controlled mismatch"))
+        });
+        assert_eq!(fallback, canonical);
+    }
 
     #[test]
     fn failed_entry_warns_and_keeps_other_entries() {

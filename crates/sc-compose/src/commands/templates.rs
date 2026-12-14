@@ -92,6 +92,7 @@ mod injected_settings_tests {
         std::fs::create_dir(root.join(".sc")).unwrap();
         let settings = sc_compose_config::load(&sc_compose_config::LoadContext {
             workspace_root: root.clone(),
+            workspace_display_root: None,
             current_dir: Some(root),
             home: None,
             exe_dir: None,
