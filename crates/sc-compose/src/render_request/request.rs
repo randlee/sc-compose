@@ -10,7 +10,7 @@ use crate::render_request::vars::{
     build_pass_configs, collect_pass_union, compose_policy, load_cli_and_file_vars,
     load_prefixed_env_vars,
 };
-use crate::template_store::TemplatePack;
+use sc_compose_packs::TemplatePack;
 
 pub(crate) fn build_request(
     args: &CommonArgs,

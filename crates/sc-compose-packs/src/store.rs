@@ -3,7 +3,9 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, anyhow};
+use crate::{PackError, Result};
+
+macro_rules! pack_error { ($($arg:tt)*) => { PackError::Message(format!($($arg)*)) }; }
 use sc_composer::{InputValue, VariableName, validate_input_value};
 use serde::Deserialize;
 
@@ -15,90 +17,54 @@ Add one directory per user template under this root.\n\
 - `sc-compose templates add <src> [name]` imports a file or directory as one pack.\n";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum StoreKind {
+enum StoreKind {
     Examples,
     Templates,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct TemplateStore {
-    pub(crate) source_dir: PathBuf,
+pub struct TemplateStore {
+    pub source_dir: PathBuf,
     kind: StoreKind,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct TemplateMeta {
-    pub(crate) name: String,
-    pub(crate) path: PathBuf,
-    pub(crate) description: Option<String>,
-    pub(crate) version: Option<String>,
+pub struct TemplateMeta {
+    pub name: String,
+    pub path: PathBuf,
+    pub description: Option<String>,
+    pub version: Option<String>,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct TemplatePack {
-    pub(crate) root: PathBuf,
-    pub(crate) template_path: PathBuf,
-    pub(crate) input_defaults: BTreeMap<VariableName, InputValue>,
+pub struct TemplatePack {
+    pub root: PathBuf,
+    pub template_path: PathBuf,
+    pub input_defaults: BTreeMap<VariableName, InputValue>,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct TemplateAddResult {
-    pub(crate) name: String,
-    pub(crate) source: PathBuf,
-    pub(crate) destination: PathBuf,
-    pub(crate) changed: bool,
+pub struct TemplateAddResult {
+    pub name: String,
+    pub source: PathBuf,
+    pub destination: PathBuf,
+    pub changed: bool,
 }
 
-#[derive(Debug)]
-pub(crate) enum AddError {
+#[derive(Debug, thiserror::Error)]
+pub enum AddError {
+    #[error("template pack already exists at {}", destination.display())]
     AlreadyExists { destination: PathBuf },
-    Other(anyhow::Error),
+    #[error(transparent)]
+    Other(#[from] PackError),
 }
 
-#[derive(Debug)]
-pub(crate) enum GetTemplateError {
-    Parse(anyhow::Error),
-    NotRenderable(anyhow::Error),
-}
-
-impl std::fmt::Display for AddError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AlreadyExists { destination } => {
-                write!(
-                    f,
-                    "template pack already exists at {}",
-                    destination.display()
-                )
-            }
-            Self::Other(error) => write!(f, "{error:#}"),
-        }
-    }
-}
-
-impl std::error::Error for AddError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::AlreadyExists { .. } => None,
-            Self::Other(error) => Some(error.as_ref()),
-        }
-    }
-}
-
-impl std::fmt::Display for GetTemplateError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Parse(error) | Self::NotRenderable(error) => write!(f, "{error:#}"),
-        }
-    }
-}
-
-impl std::error::Error for GetTemplateError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Parse(error) | Self::NotRenderable(error) => Some(error.as_ref()),
-        }
-    }
+#[derive(Debug, thiserror::Error)]
+pub enum GetTemplateError {
+    #[error(transparent)]
+    Parse(PackError),
+    #[error(transparent)]
+    NotRenderable(PackError),
 }
 
 #[derive(Debug, Deserialize)]
@@ -110,47 +76,56 @@ struct TemplateManifest {
 }
 
 impl TemplateStore {
-    pub(crate) fn examples(settings: &sc_compose_config::Settings) -> Result<Self> {
-        Ok(Self {
-            source_dir: crate::config_context::setting_path(
-                settings.data_dir.as_ref(),
-                "executable directory",
-            )?
-            .join("examples"),
+    /// Create an example store at the resolved examples directory.
+    #[must_use]
+    pub fn examples(source_dir: PathBuf) -> Self {
+        Self {
+            source_dir,
             kind: StoreKind::Examples,
-        })
+        }
     }
 
-    pub(crate) fn templates(settings: &sc_compose_config::Settings) -> Result<Self> {
-        Ok(Self {
-            source_dir: crate::config_context::setting_path(
-                settings.templates_dir.as_ref(),
-                "platform user-data directory",
-            )?,
+    /// Create a template store at the resolved templates directory.
+    #[must_use]
+    pub fn templates(source_dir: PathBuf) -> Self {
+        Self {
+            source_dir,
             kind: StoreKind::Templates,
-        })
+        }
     }
 
-    pub(crate) fn ensure_templates_root(&self) -> Result<()> {
+    /// Create the templates root and its README when absent.
+    ///
+    /// # Errors
+    /// Returns a filesystem error if the root or README cannot be created.
+    pub fn ensure_templates_root(&self) -> Result<()> {
         if self.kind != StoreKind::Templates {
             return Ok(());
         }
 
-        fs::create_dir_all(&self.source_dir).with_context(|| {
-            format!(
-                "failed to create user template root {}",
-                self.source_dir.display()
+        fs::create_dir_all(&self.source_dir).map_err(|error| {
+            PackError::context(
+                error,
+                format!(
+                    "failed to create user template root {}",
+                    self.source_dir.display()
+                ),
             )
         })?;
         let readme = self.source_dir.join("README.md");
         if !readme.exists() {
-            fs::write(&readme, TEMPLATE_ROOT_README)
-                .with_context(|| format!("failed to write {}", readme.display()))?;
+            fs::write(&readme, TEMPLATE_ROOT_README).map_err(|error| {
+                PackError::context(error, format!("failed to write {}", readme.display()))
+            })?;
         }
         Ok(())
     }
 
-    pub(crate) fn list(&self) -> Result<Vec<TemplateMeta>> {
+    /// List packs in name order.
+    ///
+    /// # Errors
+    /// Returns an error if discovery or metadata parsing fails.
+    pub fn list(&self) -> Result<Vec<TemplateMeta>> {
         if !self.source_dir.exists() {
             return Ok(Vec::new());
         }
@@ -163,11 +138,16 @@ impl TemplateStore {
         Ok(packs)
     }
 
-    pub(crate) fn get_example(&self, name: &str) -> Result<Option<TemplatePack>> {
-        assert!(
-            self.kind == StoreKind::Examples,
-            "TemplateStore::get_example requires StoreKind::Examples"
-        );
+    /// Find a named example.
+    ///
+    /// # Errors
+    /// Returns an error for the wrong store kind, a collision, or a read failure.
+    pub fn get_example(&self, name: &str) -> Result<Option<TemplatePack>> {
+        if self.kind != StoreKind::Examples {
+            return Err(pack_error!(
+                "TemplateStore::get_example requires an examples store"
+            ));
+        }
         if !self.source_dir.exists() {
             return Ok(None);
         }
@@ -176,9 +156,9 @@ impl TemplateStore {
         match entries.get(name).map(Vec::as_slice) {
             None => Ok(None),
             Some([path]) => {
-                let file_name = path
-                    .file_name()
-                    .ok_or_else(|| anyhow!("missing example filename for {}", path.display()))?;
+                let file_name = path.file_name().ok_or_else(|| {
+                    pack_error!("missing example filename for {}", path.display())
+                })?;
                 Ok(Some(TemplatePack {
                     root: self.source_dir.clone(),
                     template_path: PathBuf::from(file_name),
@@ -189,33 +169,48 @@ impl TemplateStore {
         }
     }
 
-    pub(crate) fn get_template(
+    /// Find a named template and its entry point.
+    ///
+    /// # Errors
+    /// Returns a parse error or a not-renderable error when the pack is invalid.
+    pub fn get_template(
         &self,
         name: &str,
     ) -> std::result::Result<Option<TemplatePack>, GetTemplateError> {
-        assert!(
-            self.kind == StoreKind::Templates,
-            "TemplateStore::get_template requires StoreKind::Templates"
-        );
+        if self.kind != StoreKind::Templates {
+            return Err(GetTemplateError::Parse(pack_error!(
+                "TemplateStore::get_template requires a templates store"
+            )));
+        }
         validate_pack_name(name).map_err(GetTemplateError::Parse)?;
         self.find_template_dir(name)
             .map(|path| load_template_pack(&path))
             .transpose()
     }
 
-    pub(crate) fn add(
+    /// Import a template pack from a file or directory.
+    ///
+    /// # Errors
+    /// Returns an error for an existing destination or a failed import.
+    pub fn add(
         &self,
         source: &Path,
         requested_name: Option<&str>,
     ) -> std::result::Result<TemplateAddResult, AddError> {
-        assert!(
-            self.kind == StoreKind::Templates,
-            "TemplateStore::add requires StoreKind::Templates"
-        );
+        if self.kind != StoreKind::Templates {
+            return Err(AddError::Other(pack_error!(
+                "TemplateStore::add requires a templates store"
+            )));
+        }
         self.ensure_templates_root().map_err(AddError::Other)?;
 
         let source = fs::canonicalize(source)
-            .with_context(|| format!("failed to resolve template source {}", source.display()))
+            .map_err(|error| {
+                PackError::context(
+                    error,
+                    format!("failed to resolve template source {}", source.display()),
+                )
+            })
             .map_err(AddError::Other)?;
         let pack_name = requested_name.map_or_else(
             || default_pack_name(&source),
@@ -231,20 +226,26 @@ impl TemplateStore {
             copy_directory_recursive(&source, &destination).map_err(AddError::Other)?;
         } else {
             fs::create_dir_all(&destination)
-                .with_context(|| {
-                    format!("failed to create template pack {}", destination.display())
+                .map_err(|error| {
+                    PackError::context(
+                        error,
+                        format!("failed to create template pack {}", destination.display()),
+                    )
                 })
                 .map_err(AddError::Other)?;
             let file_name = source
                 .file_name()
-                .ok_or_else(|| anyhow!("missing source filename for {}", source.display()))
+                .ok_or_else(|| pack_error!("missing source filename for {}", source.display()))
                 .map_err(AddError::Other)?;
             fs::copy(&source, destination.join(file_name))
-                .with_context(|| {
-                    format!(
-                        "failed to copy {} into {}",
-                        source.display(),
-                        destination.display()
+                .map_err(|error| {
+                    PackError::context(
+                        error,
+                        format!(
+                            "failed to copy {} into {}",
+                            source.display(),
+                            destination.display()
+                        ),
                     )
                 })
                 .map_err(AddError::Other)?;
@@ -277,11 +278,18 @@ impl TemplateStore {
 
     fn discover_example_entries(&self) -> Result<BTreeMap<String, Vec<PathBuf>>> {
         let mut entries = BTreeMap::<String, Vec<PathBuf>>::new();
-        for entry in fs::read_dir(&self.source_dir)
-            .with_context(|| format!("failed to read {}", self.source_dir.display()))?
-        {
-            let entry = entry
-                .with_context(|| format!("failed to enumerate {}", self.source_dir.display()))?;
+        for entry in fs::read_dir(&self.source_dir).map_err(|error| {
+            PackError::context(
+                error,
+                format!("failed to read {}", self.source_dir.display()),
+            )
+        })? {
+            let entry = entry.map_err(|error| {
+                PackError::context(
+                    error,
+                    format!("failed to enumerate {}", self.source_dir.display()),
+                )
+            })?;
             let path = entry.path();
             if !path.is_file() || !is_j2_template(&path) {
                 continue;
@@ -295,11 +303,18 @@ impl TemplateStore {
 
     fn list_templates(&self) -> Result<Vec<TemplateMeta>> {
         let mut packs = Vec::new();
-        for entry in fs::read_dir(&self.source_dir)
-            .with_context(|| format!("failed to read {}", self.source_dir.display()))?
-        {
-            let entry = entry
-                .with_context(|| format!("failed to enumerate {}", self.source_dir.display()))?;
+        for entry in fs::read_dir(&self.source_dir).map_err(|error| {
+            PackError::context(
+                error,
+                format!("failed to read {}", self.source_dir.display()),
+            )
+        })? {
+            let entry = entry.map_err(|error| {
+                PackError::context(
+                    error,
+                    format!("failed to enumerate {}", self.source_dir.display()),
+                )
+            })?;
             let path = entry.path();
             if !path.is_dir() {
                 continue;
@@ -307,7 +322,7 @@ impl TemplateStore {
             let name = path
                 .file_name()
                 .and_then(OsStr::to_str)
-                .ok_or_else(|| anyhow!("invalid template directory name {}", path.display()))?
+                .ok_or_else(|| pack_error!("invalid template directory name {}", path.display()))?
                 .to_owned();
             let manifest = load_manifest(&path)?;
             packs.push(TemplateMeta {
@@ -342,7 +357,7 @@ fn validate_pack_name(name: &str) -> Result<()> {
         || name.contains(['/', '\\', '\0'])
         || drive_prefix
     {
-        return Err(anyhow!(
+        return Err(pack_error!(
             "invalid template pack name {name:?}; use a single name without path separators or a drive prefix"
         ));
     }
@@ -395,8 +410,8 @@ fn default_pack_name(source: &Path) -> String {
     })
 }
 
-fn example_name_collision_error(name: &str, paths: &[PathBuf]) -> anyhow::Error {
-    anyhow!(
+fn example_name_collision_error(name: &str, paths: &[PathBuf]) -> PackError {
+    pack_error!(
         "example pack name `{name}` is ambiguous between {}",
         paths
             .iter()
@@ -412,10 +427,16 @@ fn load_manifest(path: &Path) -> Result<Option<TemplateManifest>> {
         return Ok(None);
     }
 
-    let contents = fs::read_to_string(&manifest_path)
-        .with_context(|| format!("failed to read {}", manifest_path.display()))?;
+    let contents = fs::read_to_string(&manifest_path).map_err(|error| {
+        PackError::context(error, format!("failed to read {}", manifest_path.display()))
+    })?;
     serde_json::from_str::<TemplateManifest>(&contents)
-        .with_context(|| format!("failed to parse {}", manifest_path.display()))
+        .map_err(|error| {
+            PackError::context(
+                error,
+                format!("failed to parse {}", manifest_path.display()),
+            )
+        })
         .map(Some)
 }
 
@@ -425,15 +446,18 @@ fn validate_manifest_defaults(
 ) -> Result<BTreeMap<VariableName, InputValue>> {
     let mut values = BTreeMap::default();
     for (key, value) in input_defaults {
-        validate_input_value(&value).with_context(|| {
-            format!(
-                "invalid template.json input_defaults value for `{key}` in {}",
-                path.display()
+        validate_input_value(&value).map_err(|error| {
+            PackError::context(
+                error,
+                format!(
+                    "invalid template.json input_defaults value for `{key}` in {}",
+                    path.display()
+                ),
             )
         })?;
         values.insert(
             VariableName::new(key.clone()).map_err(|error| {
-                anyhow!("invalid template.json input_defaults key `{key}`: {error}")
+                pack_error!("invalid template.json input_defaults key `{key}`: {error}")
             })?,
             value,
         );
@@ -444,11 +468,13 @@ fn validate_manifest_defaults(
 fn resolve_template_entrypoint(path: &Path) -> std::result::Result<PathBuf, GetTemplateError> {
     let mut templates = Vec::new();
     for entry in fs::read_dir(path)
-        .with_context(|| format!("failed to read {}", path.display()))
+        .map_err(|error| PackError::context(error, format!("failed to read {}", path.display())))
         .map_err(GetTemplateError::Parse)?
     {
         let entry = entry
-            .with_context(|| format!("failed to enumerate {}", path.display()))
+            .map_err(|error| {
+                PackError::context(error, format!("failed to enumerate {}", path.display()))
+            })
             .map_err(GetTemplateError::Parse)?;
         let entry_path = entry.path();
         if entry_path.is_file() && is_j2_template(&entry_path) {
@@ -456,7 +482,7 @@ fn resolve_template_entrypoint(path: &Path) -> std::result::Result<PathBuf, GetT
                 entry_path
                     .file_name()
                     .map(PathBuf::from)
-                    .ok_or_else(|| anyhow!("missing template filename in {}", path.display()))
+                    .ok_or_else(|| pack_error!("missing template filename in {}", path.display()))
                     .map_err(GetTemplateError::Parse)?,
             );
         }
@@ -464,11 +490,11 @@ fn resolve_template_entrypoint(path: &Path) -> std::result::Result<PathBuf, GetT
 
     match templates.len() {
         1 => Ok(templates.remove(0)),
-        0 => Err(GetTemplateError::NotRenderable(anyhow!(
+        0 => Err(GetTemplateError::NotRenderable(pack_error!(
             "template pack {} is not renderable because it has no root-level `*.j2` file",
             path.display()
         ))),
-        _ => Err(GetTemplateError::NotRenderable(anyhow!(
+        _ => Err(GetTemplateError::NotRenderable(pack_error!(
             "template pack {} is not renderable because it has multiple root-level `*.j2` files",
             path.display()
         ))),
@@ -482,22 +508,28 @@ fn is_j2_template(path: &Path) -> bool {
 }
 
 fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
-    fs::create_dir_all(destination)
-        .with_context(|| format!("failed to create {}", destination.display()))?;
-    for entry in
-        fs::read_dir(source).with_context(|| format!("failed to read {}", source.display()))?
-    {
-        let entry = entry.with_context(|| format!("failed to enumerate {}", source.display()))?;
+    fs::create_dir_all(destination).map_err(|error| {
+        PackError::context(error, format!("failed to create {}", destination.display()))
+    })?;
+    for entry in fs::read_dir(source).map_err(|error| {
+        PackError::context(error, format!("failed to read {}", source.display()))
+    })? {
+        let entry = entry.map_err(|error| {
+            PackError::context(error, format!("failed to enumerate {}", source.display()))
+        })?;
         let source_path = entry.path();
         let destination_path = destination.join(entry.file_name());
         if source_path.is_dir() {
             copy_directory_recursive(&source_path, &destination_path)?;
         } else {
-            fs::copy(&source_path, &destination_path).with_context(|| {
-                format!(
-                    "failed to copy {} into {}",
-                    source_path.display(),
-                    destination_path.display()
+            fs::copy(&source_path, &destination_path).map_err(|error| {
+                PackError::context(
+                    error,
+                    format!(
+                        "failed to copy {} into {}",
+                        source_path.display(),
+                        destination_path.display()
+                    ),
                 )
             })?;
         }

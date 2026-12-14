@@ -729,6 +729,7 @@ dependencies = [
  "mimalloc",
  "quick-xml",
  "sc-compose-config",
+ "sc-compose-packs",
  "sc-composer",
  "sc-composer-beads",
  "sc-observability",
@@ -748,6 +749,17 @@ dependencies = [
  "sc-config",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "sc-compose-packs"
+version = "1.9.0"
+dependencies = [
+ "sc-composer",
+ "serde",
+ "serde_json",
+ "strsim",
+ "thiserror",
 ]
 
 [[package]]

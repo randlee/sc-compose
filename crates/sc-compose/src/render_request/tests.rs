@@ -15,7 +15,7 @@ use sc_composer::{
 use crate::cli::{
     Ai, CommonArgs, InputArgs, Kind, Mode, PassInputArgs, RenderBehaviorArgs, UnknownVarMode,
 };
-use crate::template_store::TemplatePack;
+use sc_compose_packs::TemplatePack;
 
 fn temp_root(label: &str) -> PathBuf {
     let nanos = SystemTime::now()
