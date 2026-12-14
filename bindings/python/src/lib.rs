@@ -3,6 +3,7 @@ mod convert;
 mod enums;
 mod errors;
 mod functions;
+mod packs;
 mod types;
 mod wire;
 
@@ -22,5 +23,6 @@ fn native(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     enums::register(module)?;
     types::register(module)?;
     functions::register(module)?;
+    packs::register(module)?;
     Ok(())
 }

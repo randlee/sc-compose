@@ -1,5 +1,13 @@
 from ._native import (
     BUILTIN_VARIABLE_NAMES,
+    TemplateMeta,
+    TemplatePack,
+    TemplateAddResult,
+    list_examples,
+    get_example,
+    list_templates,
+    add_template,
+
     ComposeMode,
     ComposePolicy,
     ComposeRequest,
@@ -70,6 +78,14 @@ from ._native import (
 
 __all__ = [
     "BUILTIN_VARIABLE_NAMES",
+    "TemplateMeta",
+    "TemplatePack",
+    "TemplateAddResult",
+    "list_examples",
+    "get_example",
+    "list_templates",
+    "add_template",
+
     "ComposeMode",
     "ComposePolicy",
     "ComposeRequest",

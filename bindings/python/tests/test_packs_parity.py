@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+import sc_compose
+
+from test_library_parity import _cli_payload, _cli_run
+
+
+def test_pt018_examples_discovery_and_lookup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    data = tmp_path / "data"
+    examples = data / "examples"
+    examples.mkdir(parents=True)
+    (examples / "hello.j2").write_text("Hello {{ name }}!\n", encoding="utf-8")
+    monkeypatch.setenv("SC_COMPOSE_DATA_DIR", str(data))
+    listed = sc_compose.list_examples(data_dir=data)
+    cli = _cli_payload("examples", "list", "--json")
+    assert [{"name": item.name, "path": item.path} for item in listed] == [
+        {key: pack[key] for key in ("name", "path")} for pack in cli["packs"]
+    ]
+    assert [item.name for item in sc_compose.list_examples()] == ["hello"]
+    pack = sc_compose.get_example("hello", data_dir=data)
+    assert isinstance(pack, sc_compose.TemplatePack)
+    assert pack.root == examples.as_posix()
+    assert pack.template_path == "hello.j2"
+    assert pack.input_defaults == {}
+    rendered = tmp_path / "rendered.txt"
+    output = _cli_run("examples", "hello", "--var", "name=Casey", "--output", str(rendered))
+    assert output.returncode == 0, output.stderr
+    assert sc_compose.render_template((Path(pack.root) / pack.template_path).read_text(), {"name": "Casey"}) .encode("utf-8") == rendered.read_bytes()
+    assert sc_compose.get_example("missing", data_dir=data) is None
+    monkeypatch.chdir(tmp_path)
+    assert sc_compose.get_example("hello", data_dir=Path("data")).root == examples.as_posix()
+    with pytest.raises(AttributeError):
+        listed[0].name = "changed"
+
+
+def test_pt019_templates_list_metadata(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    templates = tmp_path / "templates"
+    pack = templates / "hello"
+    pack.mkdir(parents=True)
+    (pack / "main.j2").write_text("Hello", encoding="utf-8")
+    (pack / "template.json").write_text(json.dumps({"description": "café", "version": "1"}), encoding="utf-8")
+    monkeypatch.setenv("SC_COMPOSE_TEMPLATE_DIR", str(templates))
+    listed = sc_compose.list_templates(templates_dir=templates)
+    assert [{"name": item.name, "path": item.path} for item in listed] == _cli_payload("templates", "list", "--json")["packs"]
+    assert listed[0].description == "café"
+    assert listed[0].version == "1"
+    assert sc_compose.list_templates()[0].path == pack.as_posix()
+    assert sc_compose.list_templates(templates_dir=tmp_path / "missing") == []
+
+
+def test_pt020_add_template_and_duplicate_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    templates = tmp_path / "templates"
+    source = tmp_path / "source.j2"
+    source.write_text("Hello café\n", encoding="utf-8")
+    monkeypatch.setenv("SC_COMPOSE_TEMPLATE_DIR", str(templates))
+    cli = _cli_payload("templates", "add", str(source), "hello", "--json")
+    destination = Path(cli["destination"])
+    original = {item.name: item.read_bytes() for item in destination.iterdir()}
+    for item in destination.iterdir():
+        item.unlink()
+    destination.rmdir()
+    result = sc_compose.add_template(source, name="hello", templates_dir=templates)
+    assert isinstance(result, sc_compose.TemplateAddResult)
+    assert {key: getattr(result, key) for key in ("name", "source", "destination", "changed")} == cli
+    assert {item.name: item.read_bytes() for item in destination.iterdir()} == original
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.add_template(source, name="hello", templates_dir=templates)
+    failed = _cli_run("templates", "add", str(source), "hello", "--json")
+    assert failed.returncode != 0
+    assert caught.value.code == json.loads(failed.stdout)["diagnostics"][0]["code"] == "ERR_CONFIG_TEMPLATE_EXISTS"
+    assert sc_compose.add_template(source, name="default-root").destination == (templates / "default-root").as_posix()
