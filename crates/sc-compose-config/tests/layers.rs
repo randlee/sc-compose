@@ -211,7 +211,11 @@ fn invalid_override_warns_and_uses_default() {
         &dir.path().join(".sc/sc-compose.toml"),
         "templates_dir = 17\n",
     );
-    let settings = load(&context(dir.path(), Some(dir.path())));
+    let mut ctx = context(dir.path(), Some(dir.path()));
+    // Windows derives its built-in templates directory from APPDATA.
+    ctx.environment
+        .push(("APPDATA".into(), dir.path().as_os_str().to_owned()));
+    let settings = load(&ctx);
     assert_eq!(
         settings.templates_dir.unwrap().source,
         SettingSource::BuiltIn
