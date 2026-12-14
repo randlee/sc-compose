@@ -91,6 +91,47 @@ fn formats_use_confidence_from_available_evidence() {
 }
 
 #[test]
+fn equivalent_nonzero_evidence_has_matching_confidence_across_formats() {
+    let cases = [
+        (
+            ExtractFormat::Json,
+            r#"{"name":"Name: {{ name }}!"}"#,
+            r#"{"name":"Name: Ada!"}"#,
+        ),
+        (
+            ExtractFormat::Yaml,
+            "name: \"Name: {{ name }}!\"",
+            "name: \"Name: Ada!\"",
+        ),
+        (
+            ExtractFormat::Toml,
+            "name = \"Name: {{ name }}!\"",
+            "name = \"Name: Ada!\"",
+        ),
+        (ExtractFormat::Raw, "Name: {{ name }}!", "Name: Ada!"),
+        (
+            ExtractFormat::Xml,
+            "<root>Name: {{ name }}!</root>",
+            "<root>Name: Ada!</root>",
+        ),
+    ];
+
+    let mut confidences = Vec::new();
+    for (format, template, rendered) in cases {
+        let report = extract(&ExtractRequest::new(template, rendered, format, &[], &[]))
+            .expect("equivalent evidence should extract");
+        assert_eq!(report.values[&VariableName::new("name").unwrap()], "Ada");
+        confidences.push((format, report.confidence));
+    }
+
+    let expected = confidences[0].1;
+    assert_eq!(expected.to_bits(), 1.0_f64.to_bits());
+    for (format, confidence) in confidences {
+        assert_eq!(confidence.to_bits(), expected.to_bits(), "{format:?}");
+    }
+}
+
+#[test]
 fn json_structural_contract() {
     compare_cases(
         ExtractFormat::Json,
