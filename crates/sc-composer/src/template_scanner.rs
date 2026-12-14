@@ -27,7 +27,7 @@ pub fn next_jinja_variable_expression(
         let remainder = &source[search_start..];
         let variable = remainder.find("{{");
         let comment = remainder.find("{#");
-        let statement = remainder.find("{% ").or_else(|| remainder.find("{%"));
+        let statement = remainder.find("{%");
         if variable.is_none() && comment.is_none() && statement.is_none() {
             return None;
         }
@@ -48,10 +48,9 @@ pub fn next_jinja_variable_expression(
 
         if Some(next) == statement_offset {
             let end = source[next + 2..].find("%}")?;
-            let statement_text = source[next + 2..next + 2 + end].trim();
+            let statement_text = statement_name(&source[next + 2..next + 2 + end]);
             if statement_text == "raw" {
-                let raw_end = source[next + 2 + end + 2..].find("{% endraw %}")?;
-                search_start = next + 2 + end + 2 + raw_end + "{% endraw %}".len();
+                search_start = raw_block_end(source, next + 2 + end + 2)?;
             } else {
                 search_start = next + 2 + end + 2;
             }
@@ -157,4 +156,86 @@ pub(crate) fn split_top_level(input: &str, separator: char) -> Vec<&str> {
 pub(crate) fn split_top_level_once(input: &str, separator: char) -> Option<(&str, &str)> {
     let index = top_level_separators(input, separator).next()?;
     Some((&input[..index], &input[index + separator.len_utf8()..]))
+}
+
+fn statement_name(text: &str) -> &str {
+    text.trim().trim_matches(['-', '+']).trim()
+}
+
+fn raw_block_end(source: &str, mut offset: usize) -> Option<usize> {
+    while let Some(relative) = source[offset..].find("{%") {
+        let start = offset + relative + 2;
+        let end = start + source[start..].find("%}")?;
+        offset = end + 2;
+        if statement_name(&source[start..end]) == "endraw" {
+            return Some(offset);
+        }
+    }
+    None
+}
+
+pub(crate) struct QuotedPlaceholder<'a> {
+    pub(crate) expression: &'a str,
+    pub(crate) is_scalar: bool,
+}
+
+pub(crate) fn quoted_placeholder(
+    source: &str,
+    span: JinjaVariableExpressionSpan,
+) -> Option<QuotedPlaceholder<'_>> {
+    let before = source[..span.open]
+        .chars()
+        .rev()
+        .find(|character| !character.is_whitespace());
+    let after = source[span.close + 2..]
+        .chars()
+        .find(|character| !character.is_whitespace());
+    let expression = source[span.expression_start..span.close].trim();
+    if before != Some('"')
+        || after != Some('"')
+        || matches!(expression.chars().next(), Some('"' | '\''))
+    {
+        return None;
+    }
+    Some(QuotedPlaceholder {
+        expression,
+        is_scalar: is_scalar_expression(expression),
+    })
+}
+
+pub(crate) fn quoted_placeholders(source: &str) -> impl Iterator<Item = QuotedPlaceholder<'_>> {
+    let mut cursor = 0;
+    std::iter::from_fn(move || {
+        let span = next_jinja_variable_expression(source, cursor)?;
+        cursor = span.close + 2;
+        Some(span)
+    })
+    .filter_map(move |span| quoted_placeholder(source, span))
+}
+
+fn is_scalar_expression(expression: &str) -> bool {
+    let expression = expression.trim();
+    if expression.is_empty()
+        || expression.starts_with('"')
+        || expression.starts_with('\'')
+        || expression.contains("{%")
+        || expression.contains("{{")
+    {
+        return false;
+    }
+    let base = expression
+        .split('|')
+        .next()
+        .and_then(|part| part.split_whitespace().next())
+        .unwrap_or_default();
+    base.split('.')
+        .all(|part| !part.is_empty() && is_identifier(part))
+}
+
+fn is_identifier(value: &str) -> bool {
+    let mut chars = value.chars();
+    chars
+        .next()
+        .is_some_and(|first| first == '_' || first.is_ascii_alphabetic())
+        && chars.all(|character| character == '_' || character.is_ascii_alphanumeric())
 }

@@ -1,6 +1,5 @@
 //! Template source linting and repository contract scans.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::{
@@ -87,12 +86,11 @@ fn analyze_template_source(
         }
 
         if (json_context || is_json_template_path(path))
-            && is_literal_quoted_scalar(source, span.open, span.close)
-            && !matches!(expression.trim().chars().next(), Some('"' | '\''))
+            && let Some(quoted) = crate::template_scanner::quoted_placeholder(source, span)
         {
             let (line, column) = line_and_column(source, span.open);
-            let expression = expression.trim();
-            let (severity, code, message) = if is_scalar_expression(expression) {
+            let expression = quoted.expression;
+            let (severity, code, message) = if quoted.is_scalar {
                 match mode {
                     JsonEscapeMode::Legacy => (
                         DiagnosticSeverity::Warning,
@@ -128,44 +126,6 @@ fn analyze_template_source(
     }
 
     diagnostics
-}
-
-fn is_literal_quoted_scalar(source: &str, open_offset: usize, close_offset: usize) -> bool {
-    let before = source[..open_offset]
-        .chars()
-        .rev()
-        .find(|character| !character.is_whitespace());
-    let after = source[close_offset + 2..]
-        .chars()
-        .find(|character| !character.is_whitespace());
-    before == Some('"') && after == Some('"')
-}
-
-fn is_scalar_expression(expression: &str) -> bool {
-    let expression = expression.trim();
-    if expression.is_empty()
-        || expression.starts_with('"')
-        || expression.starts_with('\'')
-        || expression.contains("{%")
-        || expression.contains("{{")
-    {
-        return false;
-    }
-    let base = expression
-        .split('|')
-        .next()
-        .and_then(|part| part.split_whitespace().next())
-        .unwrap_or_default();
-    base.split('.')
-        .all(|part| !part.is_empty() && is_identifier(part))
-}
-
-fn is_identifier(value: &str) -> bool {
-    let mut chars = value.chars();
-    chars
-        .next()
-        .is_some_and(|first| first == '_' || first.is_ascii_alphabetic())
-        && chars.all(|character| character == '_' || character.is_ascii_alphanumeric())
 }
 
 /// Outcome of the repository template contract scan.
@@ -363,28 +323,7 @@ fn template_json_escape_mode(
 
 /// Traverse the repository for JSON templates.
 fn discover_repository_json_templates(root: &Path) -> std::io::Result<Vec<PathBuf>> {
-    let mut templates = Vec::new();
-    visit_template_dir(root, &mut templates)?;
-    templates.sort();
-    Ok(templates)
-}
-
-fn visit_template_dir(directory: &Path, templates: &mut Vec<PathBuf>) -> std::io::Result<()> {
-    for entry in fs::read_dir(directory)? {
-        let entry = entry?;
-        let path = entry.path();
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        if path.is_dir() {
-            if matches!(name.as_ref(), ".git" | "target" | "reports" | ".sc") {
-                continue;
-            }
-            visit_template_dir(&path, templates)?;
-        } else if path.is_file() && is_json_template_path(&path) {
-            templates.push(path);
-        }
-    }
-    Ok(())
+    crate::template_walk::discover(root, is_json_template_path)
 }
 
 fn redundant_chain_offset(expression: &str) -> Option<usize> {

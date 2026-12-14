@@ -214,7 +214,15 @@ mod write_error_tests {
             },
             ..Default::default()
         };
-        let native = sc_composer::write_composed(&composed, Some(&path), false, true).unwrap_err();
+        let native = sc_composer::write_composed(
+            &composed,
+            Some(&path),
+            sc_composer::WriteOptions {
+                dry_run: false,
+                append: true,
+            },
+        )
+        .unwrap_err();
         let error = super::CommandError::write_output(native);
         let envelope =
             crate::json_output::envelope(serde_json::json!({}), error.diagnostics.clone());

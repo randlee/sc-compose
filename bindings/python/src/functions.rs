@@ -378,9 +378,13 @@ fn template_init(
 ) -> PyResult<PyFrontmatterInitResult> {
     let path = coerce_path_like(path)?;
     let passes = extract_template_init_passes(passes)?;
-    sc_composer::template_init(&path, &passes, force, dry_run)
-        .map(|inner| PyFrontmatterInitResult { inner })
-        .map_err(compose_error_to_pyerr)
+    sc_composer::template_init(
+        &path,
+        &passes,
+        sc_composer::TemplateInitOptions { force, dry_run },
+    )
+    .map(|inner| PyFrontmatterInitResult { inner })
+    .map_err(compose_error_to_pyerr)
 }
 
 fn extract_template_init_passes(
@@ -432,8 +436,7 @@ fn write_composed(
     sc_composer::write_composed(
         &result.inner,
         output.as_deref().map(Path::new),
-        dry_run,
-        append,
+        sc_composer::WriteOptions { dry_run, append },
     )
     .map(|inner| PyWriteResult { inner })
     .map_err(|error| write_error_to_pyerr(&error))

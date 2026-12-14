@@ -1,13 +1,22 @@
 //! Literal-to-variable template initialization (ADR-0006).
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
+use crate::template_header::{TemplateHeader, serialize_header};
 use crate::types::default_pass_number;
 use crate::{
     ComposeError, ConfigError, DiagnosticCode, FrontmatterInitResult, RecoveryHint,
     RecoveryHintKind, VariableName, is_json_template_path, parse_template_document,
 };
+
+/// Options for converting literal values into a template.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TemplateInitOptions {
+    /// Replace an existing frontmatter header.
+    pub force: bool,
+    /// Return the proposed template without writing it.
+    pub dry_run: bool,
+}
 
 /// One pass of literal replacements for template initialization.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -37,15 +46,6 @@ impl PlannedReplacement {
     }
 }
 
-#[derive(serde::Serialize)]
-struct MultiPassHeader {
-    pass: u8,
-    required_variables: Vec<String>,
-    defaults: BTreeMap<String, String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    json_escape_mode: Option<&'static str>,
-}
-
 fn normalize_pass_number(pass_number: u8) -> u8 {
     if pass_number == 0 {
         default_pass_number()
@@ -65,9 +65,9 @@ fn normalize_pass_number(pass_number: u8) -> u8 {
 pub fn template_init(
     path: impl AsRef<Path>,
     passes: &[TemplateInitPass],
-    force: bool,
-    dry_run: bool,
+    options: TemplateInitOptions,
 ) -> Result<FrontmatterInitResult, ComposeError> {
+    let TemplateInitOptions { force, dry_run } = options;
     if passes.is_empty() {
         return Err(ConfigError::new(
             DiagnosticCode::ErrConfigParse,
@@ -295,16 +295,13 @@ fn build_stacked_frontmatter(
             .iter()
             .map(|(name, _)| name.clone())
             .collect::<Vec<_>>();
-        return Ok(crate::frontmatter_init::build_frontmatter(
-            &variables,
-            is_json_template,
-        ));
+        return crate::frontmatter_init::build_frontmatter(&variables, is_json_template);
     }
 
     let mut text = String::new();
     for init_pass in passes {
-        let header = MultiPassHeader {
-            pass: normalize_pass_number(init_pass.pass_number),
+        let header = TemplateHeader {
+            pass: Some(normalize_pass_number(init_pass.pass_number)),
             required_variables: init_pass
                 .variables
                 .iter()
@@ -323,16 +320,6 @@ fn build_stacked_frontmatter(
         text.push_str("---\n");
     }
     Ok(text)
-}
-
-fn serialize_header(value: &impl serde::Serialize) -> Result<String, ConfigError> {
-    serde_yaml::to_string(value).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            "failed to serialize template-init header",
-        )
-        .with_source(error)
-    })
 }
 
 #[cfg(test)]
@@ -363,8 +350,10 @@ mod tests {
                     variables: vec![(VariableName::new("task").unwrap(), "test".to_owned())],
                 },
             ],
-            false,
-            true,
+            crate::TemplateInitOptions {
+                force: false,
+                dry_run: true,
+            },
         )
         .unwrap();
 
@@ -386,8 +375,10 @@ mod tests {
                 pass_number: 1,
                 variables: vec![(VariableName::new("task").unwrap(), "test".to_owned())],
             }],
-            false,
-            true,
+            crate::TemplateInitOptions {
+                force: false,
+                dry_run: true,
+            },
         )
         .unwrap();
 
@@ -415,8 +406,10 @@ mod tests {
                     "/tmp/wt".to_owned(),
                 )],
             }],
-            false,
-            true,
+            crate::TemplateInitOptions {
+                force: false,
+                dry_run: true,
+            },
         )
         .unwrap();
 
@@ -458,8 +451,10 @@ mod tests {
                         "/tmp/wt".to_owned(),
                     )],
                 }],
-                false,
-                true,
+                crate::TemplateInitOptions {
+                    force: false,
+                    dry_run: true,
+                },
             )
             .unwrap_or_else(|error| panic!("template-init failed for {file_name}: {error}"));
 
@@ -499,8 +494,10 @@ mod tests {
                     variables: vec![(VariableName::new("team").unwrap(), "wyvern".to_owned())],
                 },
             ],
-            false,
-            true,
+            crate::TemplateInitOptions {
+                force: false,
+                dry_run: true,
+            },
         )
         .unwrap();
 
@@ -534,8 +531,10 @@ mod tests {
                     variables: vec![(VariableName::new("second").unwrap(), "alpha".to_owned())],
                 },
             ],
-            false,
-            true,
+            crate::TemplateInitOptions {
+                force: false,
+                dry_run: true,
+            },
         )
         .unwrap_err();
 
@@ -560,8 +559,10 @@ mod tests {
                     variables: vec![(VariableName::new("suffix").unwrap(), "me".to_owned())],
                 },
             ],
-            false,
-            true,
+            crate::TemplateInitOptions {
+                force: false,
+                dry_run: true,
+            },
         )
         .unwrap();
 
@@ -589,8 +590,10 @@ mod tests {
                 pass_number: 1,
                 variables: vec![(VariableName::new("team").unwrap(), "wyvern".to_owned())],
             }],
-            false,
-            true,
+            crate::TemplateInitOptions {
+                force: false,
+                dry_run: true,
+            },
         )
         .unwrap_err();
 

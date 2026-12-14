@@ -135,7 +135,7 @@ pub use template_ext::{
     is_json_template_path, strip_all_template_suffixes, template_content_extension,
 };
 #[doc(inline)]
-pub use template_init::{TemplateInitPass, template_init};
+pub use template_init::{TemplateInitOptions, TemplateInitPass, template_init};
 #[doc(inline)]
 pub use types::{
     ComposeMode, ComposePolicy, ComposeRequest, ComposeResult, ConfiningRoot,
@@ -159,7 +159,7 @@ pub use variables::collect_variables;
 pub use verify::{verify, verify_with_observer};
 
 #[doc(inline)]
-pub use write_output::{WriteError, WriteResult, write_composed};
+pub use write_output::{WriteError, WriteOptions, WriteResult, write_composed};
 
 #[doc(inline)]
 pub use checked_validate::checked_validate;
@@ -321,3 +321,6 @@ pub use lint_operations::{
     NamedLintReport, RepositoryLintOutcome, RepositoryLintReport, lint_repository_report,
     lint_templates,
 };
+
+mod template_header;
+mod template_walk;

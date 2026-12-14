@@ -11,6 +11,15 @@ use crate::{
     RecoveryHintKind, check_rendered_output,
 };
 
+/// Options for persisting or previewing a completed composition.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WriteOptions {
+    /// Report changes without writing output.
+    pub dry_run: bool,
+    /// Append a JSON object as one JSON Lines record.
+    pub append: bool,
+}
+
 /// Result of writing, appending, or previewing composed output.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WriteResult {
@@ -114,9 +123,9 @@ impl StdError for WriteError {
 pub fn write_composed(
     result: &ComposeResult,
     output: Option<&Path>,
-    dry_run: bool,
-    append: bool,
+    options: WriteOptions,
 ) -> Result<WriteResult, WriteError> {
+    let WriteOptions { dry_run, append } = options;
     if append && output.is_none() {
         return Err(WriteError::new(
             DiagnosticCode::ErrRenderWrite,
@@ -167,19 +176,7 @@ fn write_output(rendered: &str, output: &Path) -> Result<usize, WriteError> {
         .map_err(|error| io_error(format!("failed to write {}", output.display()), error))?;
     file.write_all(rendered.as_bytes())
         .map_err(|error| io_error(format!("failed to write {}", output.display()), error))?;
-    usize::try_from(
-        fs::metadata(output)
-            .map_err(|error| io_error(format!("failed to stat {}", output.display()), error))?
-            .len(),
-    )
-    .map_err(|error| {
-        WriteError::new(
-            DiagnosticCode::ErrRenderWrite,
-            format!("output too large to report {}", output.display()),
-            Vec::new(),
-        )
-        .with_source(error)
-    })
+    Ok(rendered.len())
 }
 
 fn append_json_record(
@@ -410,7 +407,15 @@ mod tests {
         let output = temp_output("rendered.json");
         let result = result("{\"ready\": true}", "template.json.j2");
 
-        let written = write_composed(&result, Some(&output), true, false).unwrap();
+        let written = write_composed(
+            &result,
+            Some(&output),
+            crate::WriteOptions {
+                dry_run: true,
+                append: false,
+            },
+        )
+        .unwrap();
 
         assert_eq!(written.would_change, Some(true));
         assert_eq!(written.bytes_written, None);
@@ -424,7 +429,15 @@ mod tests {
         std::fs::write(&output, "{\"old\":1}\n").unwrap();
         let result = result("{ \"text\": \"a  b\", \"count\": 2 }", "template.json.j2");
 
-        let written = write_composed(&result, Some(&output), false, true).unwrap();
+        let written = write_composed(
+            &result,
+            Some(&output),
+            crate::WriteOptions {
+                dry_run: false,
+                append: true,
+            },
+        )
+        .unwrap();
 
         assert_eq!(
             std::fs::read_to_string(&output).unwrap(),
@@ -441,7 +454,15 @@ mod tests {
         std::fs::write(&output, "{\"old\":1}\n").unwrap();
         let result = result("[1, 2]", "template.json.j2");
 
-        let error = write_composed(&result, Some(&output), false, true).unwrap_err();
+        let error = write_composed(
+            &result,
+            Some(&output),
+            crate::WriteOptions {
+                dry_run: false,
+                append: true,
+            },
+        )
+        .unwrap_err();
 
         assert_eq!(
             error.diagnostic().code,
@@ -461,7 +482,15 @@ mod tests {
         let output = temp_output("malformed.json");
         let result = result("{\"value\":1,}", "template.json.j2");
 
-        let error = write_composed(&result, Some(&output), false, false).unwrap_err();
+        let error = write_composed(
+            &result,
+            Some(&output),
+            crate::WriteOptions {
+                dry_run: false,
+                append: false,
+            },
+        )
+        .unwrap_err();
 
         assert_eq!(
             error.diagnostic().code,
@@ -481,7 +510,15 @@ mod tests {
         std::fs::write(&output, "{\"old\":1}").unwrap();
         let result = result("{\"new\":2}", "template.json.j2");
 
-        let error = write_composed(&result, Some(&output), false, true).unwrap_err();
+        let error = write_composed(
+            &result,
+            Some(&output),
+            crate::WriteOptions {
+                dry_run: false,
+                append: true,
+            },
+        )
+        .unwrap_err();
 
         assert_eq!(
             error.diagnostic().code,
@@ -576,23 +613,44 @@ mod tests {
         let composed = result("body", "template.txt.j2");
 
         assert_eq!(
-            write_composed(&composed, Some(&output), true, false)
-                .unwrap()
-                .would_change,
+            write_composed(
+                &composed,
+                Some(&output),
+                crate::WriteOptions {
+                    dry_run: true,
+                    append: false
+                }
+            )
+            .unwrap()
+            .would_change,
             Some(true)
         );
         std::fs::write(&output, "body").unwrap();
         assert_eq!(
-            write_composed(&composed, Some(&output), true, false)
-                .unwrap()
-                .would_change,
+            write_composed(
+                &composed,
+                Some(&output),
+                crate::WriteOptions {
+                    dry_run: true,
+                    append: false
+                }
+            )
+            .unwrap()
+            .would_change,
             Some(false)
         );
         let changed = result("other", "template.txt.j2");
         assert_eq!(
-            write_composed(&changed, Some(&output), true, false)
-                .unwrap()
-                .would_change,
+            write_composed(
+                &changed,
+                Some(&output),
+                crate::WriteOptions {
+                    dry_run: true,
+                    append: false
+                }
+            )
+            .unwrap()
+            .would_change,
             Some(true)
         );
         std::fs::remove_dir_all(output.parent().unwrap()).unwrap();
@@ -605,7 +663,15 @@ mod tests {
         let composed = result("body", "template.txt.j2");
 
         let expected = std::fs::read(&output).unwrap_err();
-        let error = write_composed(&composed, Some(&output), true, false).unwrap_err();
+        let error = write_composed(
+            &composed,
+            Some(&output),
+            crate::WriteOptions {
+                dry_run: true,
+                append: false,
+            },
+        )
+        .unwrap_err();
 
         assert_eq!(
             error.diagnostic().code,

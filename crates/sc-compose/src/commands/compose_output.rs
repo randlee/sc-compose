@@ -76,8 +76,10 @@ fn prepare_render_output(
     let write_result = sc_composer::write_composed(
         result,
         selected_output,
-        args.dry_run,
-        args.append.is_some() && !args.dry_run,
+        sc_composer::WriteOptions {
+            dry_run: args.dry_run,
+            append: args.append.is_some() && !args.dry_run,
+        },
     )
     .map_err(CommandError::write_output)?;
     let bytes_written = if args.dry_run {

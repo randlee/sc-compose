@@ -42,7 +42,7 @@ pub fn frontmatter_init(
     let discovered = discover_tokens(parsed.body())
         .into_iter()
         .collect::<Vec<_>>();
-    let frontmatter_text = build_frontmatter(&discovered, false);
+    let frontmatter_text = build_frontmatter(&discovered, false)?;
     let template_text = format!("{frontmatter_text}{}", parsed.body());
     if !dry_run {
         std::fs::write(&canonical, &template_text).map_err(|error| {
@@ -64,18 +64,11 @@ pub fn frontmatter_init(
     })
 }
 
-pub(crate) fn build_frontmatter(discovered: &[VariableName], json: bool) -> String {
-    let mut text = String::from("---\nrequired_variables:\n");
-    for variable in discovered {
-        text.push_str("  - ");
-        text.push_str(variable.as_str());
-        text.push('\n');
-    }
-    if json {
-        text.push_str("json_escape_mode: auto\n");
-    }
-    text.push_str("defaults: {}\nmetadata: {}\n---\n");
-    text
+pub(crate) fn build_frontmatter(
+    discovered: &[VariableName],
+    json: bool,
+) -> Result<String, ConfigError> {
+    crate::template_header::single_pass_header(discovered, json)
 }
 
 #[cfg(test)]

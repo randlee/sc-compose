@@ -13,15 +13,39 @@ fn library_template_init_dry_run_and_write_preserve_single_pass_bytes() {
         variables: vec![(VariableName::new("name").unwrap(), "café".to_owned())],
     }];
     let expected = "---\nrequired_variables:\n  - name\ndefaults: {}\nmetadata: {}\n---\nhello {{ name }} world\n";
-    let preview = template_init(&path, &passes, false, true).unwrap();
+    let preview = template_init(
+        &path,
+        &passes,
+        sc_composer::TemplateInitOptions {
+            force: false,
+            dry_run: true,
+        },
+    )
+    .unwrap();
     assert_eq!(preview.template_text, expected);
     assert!(!preview.changed);
     assert!(preview.would_change);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
-    let written = template_init(&path, &passes, false, false).unwrap();
+    let written = template_init(
+        &path,
+        &passes,
+        sc_composer::TemplateInitOptions {
+            force: false,
+            dry_run: false,
+        },
+    )
+    .unwrap();
     assert!(written.changed);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
-    let error = template_init(&path, &passes, false, false).unwrap_err();
+    let error = template_init(
+        &path,
+        &passes,
+        sc_composer::TemplateInitOptions {
+            force: false,
+            dry_run: false,
+        },
+    )
+    .unwrap_err();
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigReadonly));
     assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
 }
@@ -31,7 +55,15 @@ fn library_template_init_validates_passes_before_io_and_keeps_path_recovery() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     let path = root.join("missing.md");
-    let error = template_init(&path, &[], false, true).unwrap_err();
+    let error = template_init(
+        &path,
+        &[],
+        sc_composer::TemplateInitOptions {
+            force: false,
+            dry_run: true,
+        },
+    )
+    .unwrap_err();
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
     let ComposeError::Config(error) = error else {
         panic!("expected config error")
@@ -40,7 +72,15 @@ fn library_template_init_validates_passes_before_io_and_keeps_path_recovery() {
         &error.recovery_hints()[0].kind,
         RecoveryHintKind::ReviewConfiguration { .. }
     ));
-    let error = template_init(&path, &[TemplateInitPass::default()], false, true).unwrap_err();
+    let error = template_init(
+        &path,
+        &[TemplateInitPass::default()],
+        sc_composer::TemplateInitOptions {
+            force: false,
+            dry_run: true,
+        },
+    )
+    .unwrap_err();
     let ComposeError::Config(error) = error else {
         panic!("expected config error")
     };

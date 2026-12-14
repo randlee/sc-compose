@@ -69,8 +69,15 @@ pub(crate) fn run_template_init(
         })
         .collect::<Result<Vec<_>, CommandError>>()?;
 
-    let result = sc_composer::template_init(&args.file, &init_passes, args.force, args.dry_run)
-        .map_err(CommandError::compose)?;
+    let result = sc_composer::template_init(
+        &args.file,
+        &init_passes,
+        sc_composer::TemplateInitOptions {
+            force: args.force,
+            dry_run: args.dry_run,
+        },
+    )
+    .map_err(CommandError::compose)?;
     if args.json && args.dry_run {
         print_json(
             Some(context),

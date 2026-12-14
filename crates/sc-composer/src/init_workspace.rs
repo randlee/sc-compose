@@ -130,41 +130,14 @@ pub fn read_optional_text_file(path: &Path) -> Result<String, ComposeError> {
 }
 
 fn scan_templates(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
-    let mut templates = Vec::new();
-    scan_templates_recursive(root, root, &mut templates)?;
-    Ok(templates)
-}
-
-fn scan_templates_recursive(
-    root: &Path,
-    current: &Path,
-    templates: &mut Vec<PathBuf>,
-) -> Result<(), ComposeError> {
-    for entry in std::fs::read_dir(current).map_err(|error| {
+    crate::template_walk::discover(root, crate::is_j2_template).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!("failed to read directory: {}", current.display()),
+            format!("failed to scan templates in {}", root.display()),
         )
         .with_source(error)
-    })? {
-        let entry = entry.map_err(|error| {
-            ConfigError::new(
-                DiagnosticCode::ErrConfigParse,
-                format!("failed to read directory entry in {}", current.display()),
-            )
-            .with_source(error)
-        })?;
-        let path = entry.path();
-        if path == root.join(".git") || path == root.join("target") {
-            continue;
-        }
-        if path.is_dir() {
-            scan_templates_recursive(root, &path, templates)?;
-        } else if crate::is_j2_template(&path) {
-            templates.push(path);
-        }
-    }
-    Ok(())
+        .into()
+    })
 }
 
 struct InitState {
