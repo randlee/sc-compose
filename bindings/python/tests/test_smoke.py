@@ -1305,3 +1305,24 @@ def test_schema_less_boolean_values_keep_lowercase(tmp_path: Path) -> None:
             template_name="boolean.md.j2", template_text=source, context=variables
         )
         assert sc_compose.render_loaded_template(loaded).rendered == expected
+
+
+@pytest.mark.parametrize("number", [2**63, 2**64 - 1, -7, 1.25, 1.0, -0.0])
+def test_python_json_values_preserve_types(number: int | float) -> None:
+    values = {"number": number, "text": "café 雪", "nested": [True, None, number]}
+    config = sc_compose.PassConfig(1, defaults={"payload": values}, metadata=values)
+    for converted in (config.defaults["payload"], config.metadata):
+        assert converted == values
+        assert type(converted["number"]) is type(number)
+        assert repr(converted["number"]) == repr(number)
+        assert type(converted["nested"][2]) is type(number)
+    assert sc_compose.render_template("{{ number }}", {"number": number}) == str(number).lower()
+
+
+@pytest.mark.parametrize("name", ["line\nnext", "tab\titem", "single'quote", "nul\x00end"])
+def test_profile_repr_uses_python_string_escaping(tmp_path: Path, name: str) -> None:
+    mode = sc_compose.ComposeMode.profile(sc_compose.ProfileKind.AGENT, name)
+    expected = f"ComposeMode.profile(kind='agent', name={name!r})"
+    assert repr(mode) == expected
+    request = sc_compose.ComposeRequest(root=tmp_path, mode=mode)
+    assert f"mode={expected}" in repr(request)

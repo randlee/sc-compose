@@ -4,7 +4,7 @@ use pyo3::prelude::*;
 use sc_composer::{InputValue, MetadataValue, VariableName};
 
 use crate::convert::helpers::{expect_dict, extract_string_key};
-use crate::convert::values::{py_to_json_value, validated_input_value};
+use crate::convert::values::py_to_json_value;
 use crate::errors::{config_error, validation_error};
 
 pub(crate) fn extract_string_map(
@@ -14,7 +14,7 @@ pub(crate) fn extract_string_map(
     let mut vars = BTreeMap::new();
     for (key, value) in dict.iter() {
         let key = extract_string_key(&key, "context keys must be strings")?;
-        let value = validated_input_value(&value)?;
+        let value = py_to_json_value(&value)?;
         vars.insert(key, value);
     }
     Ok(vars)
@@ -33,7 +33,7 @@ pub(crate) fn extract_var_map(
         let variable = VariableName::new(key.clone()).map_err(|error| {
             validation_error(format!("invalid variable name `{key}`: {error}"), None)
         })?;
-        let input = validated_input_value(&value)?;
+        let input = py_to_json_value(&value)?;
         vars.insert(variable, input);
     }
     Ok(vars)

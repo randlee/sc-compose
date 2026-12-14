@@ -1,3 +1,8 @@
+#![allow(
+    clippy::needless_pass_by_value,
+    reason = "PyO3 extracted arguments use owned PyRef values."
+)]
+
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -28,10 +33,6 @@ use crate::types::{
 /// resolution, validation, and variable-source tracking should use
 /// `compose()` instead.
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn compose(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
     let inner = sc_composer::compose(&request.inner)
         .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
@@ -43,19 +44,11 @@ fn compose(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn compose_file(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
     compose(request)
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn validate(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyValidationReport> {
     sc_composer::validate(&request.inner)
         .map(|inner| PyValidationReport { inner })
@@ -63,10 +56,6 @@ fn validate(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyValidationReport
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn resolve_template_path(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyResolveResult> {
     sc_composer::resolve_template_path(&request.inner)
         .map(|inner| PyResolveResult { inner })
@@ -74,10 +63,6 @@ fn resolve_template_path(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyRes
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn resolve_profile(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyResolveResult> {
     sc_composer::resolve_profile(&request.inner)
         .map(|inner| PyResolveResult { inner })
@@ -123,10 +108,6 @@ fn extract_variables(
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn render_loaded_template(
     request: PyRef<'_, PyLoadedTemplateRequest>,
 ) -> PyResult<PyRenderedArtifact> {
@@ -146,10 +127,6 @@ fn parse_template_document(input: &str) -> PyResult<PyParsedTemplate> {
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn render_all(
     parsed: PyRef<'_, PyParsedTemplate>,
     contexts: &Bound<'_, PyAny>,
@@ -159,10 +136,6 @@ fn render_all(
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn verify(
     request: PyRef<'_, PyComposeRequest>,
     deployed_path: &Bound<'_, PyAny>,
@@ -175,10 +148,6 @@ fn verify(
 
 #[pyfunction]
 #[pyo3(signature = (template_path, root, policy=None))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn expand_includes(
     template_path: &Bound<'_, PyAny>,
     root: &Bound<'_, PyAny>,
@@ -401,10 +370,6 @@ fn discover_tokens_with_brace_count(text: &str, brace_count: usize) -> Vec<PyVar
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn discover_all_pass_tokens(
     parsed: PyRef<'_, PyParsedTemplate>,
 ) -> BTreeMap<usize, Vec<PyVariableName>> {

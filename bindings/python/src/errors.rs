@@ -254,7 +254,7 @@ pub(crate) fn extract_error_to_pyerr(error: ExtractError) -> PyErr {
             .iter()
             .map(recovery_hint_description)
             .collect(),
-        diagnostic_kind: diagnostic.map(|diagnostic| extraction_diagnostic_kind(diagnostic.kind)),
+        diagnostic_kind: diagnostic.map(|diagnostic| crate::wire::enum_string(diagnostic.kind)),
         diagnostic_message: diagnostic.map(|diagnostic| diagnostic.message.clone()),
         diagnostic_occurrence: diagnostic
             .and_then(|diagnostic| diagnostic.occurrence.map(|index| index.0)),
@@ -325,16 +325,6 @@ fn extract_error_message(error: &ExtractError) -> String {
         | ExtractError::AmbiguousStructure { diagnostic, .. }
         | ExtractError::FormatError { diagnostic, .. } => diagnostic.message.clone(),
     }
-}
-
-fn extraction_diagnostic_kind(kind: sc_composer::ExtractionDiagnosticKind) -> String {
-    match kind {
-        sc_composer::ExtractionDiagnosticKind::Unsupported => "unsupported",
-        sc_composer::ExtractionDiagnosticKind::Ambiguous => "ambiguous",
-        sc_composer::ExtractionDiagnosticKind::NotObserved => "not_observed",
-        sc_composer::ExtractionDiagnosticKind::Malformed => "malformed",
-    }
-    .to_owned()
 }
 
 fn recovery_hint_description(hint: &sc_composer::RecoveryHint) -> String {

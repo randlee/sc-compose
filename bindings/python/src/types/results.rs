@@ -1,20 +1,20 @@
 use std::collections::BTreeMap;
 
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyType};
+use pyo3::types::PyType;
 use sc_compose_config::{AllowedRoot, ConfigWarning, SettingSource};
 use sc_composer::{
-    ComposeResult, Diagnostic, ExpandedTemplate, ExtractionDiagnostic, ExtractionDiagnosticKind,
-    ExtractionPathSegment, ExtractionReport, ExtractionSource, Frontmatter, FrontmatterInitResult,
-    InitResult, JsonExtractionSource, JsonPathSegment, ParsedTemplate, RawExtractionSource,
-    RawPathSegment, RenderedArtifact, Renderer, ResolveResult, TomlExtractionSource,
-    TomlPathSegment, ValidationReport, VerifyResult, XmlExtractionSource, XmlPathSegment,
-    YamlExtractionSource, YamlPathSegment,
+    ComposeResult, Diagnostic, ExpandedTemplate, ExtractionDiagnostic, ExtractionPathSegment,
+    ExtractionReport, ExtractionSource, Frontmatter, FrontmatterInitResult, InitResult,
+    JsonExtractionSource, JsonPathSegment, ParsedTemplate, RawExtractionSource, RawPathSegment,
+    RenderedArtifact, Renderer, ResolveResult, TomlExtractionSource, TomlPathSegment,
+    ValidationReport, VerifyResult, XmlExtractionSource, XmlPathSegment, YamlExtractionSource,
+    YamlPathSegment,
 };
 
 use crate::convert::{extract_json_context, json_to_py};
 use crate::enums::{diagnostic_severity_str, variable_source_str};
-use crate::errors::{config_error, render_error_to_pyerr};
+use crate::errors::render_error_to_pyerr;
 use crate::types::PyVariableName;
 use crate::types::policy::python_bool_repr;
 
@@ -64,15 +64,6 @@ impl PyEffectiveRoots {
                 ])
             })
             .collect()
-    }
-}
-
-fn extraction_diagnostic_kind_str(kind: ExtractionDiagnosticKind) -> &'static str {
-    match kind {
-        ExtractionDiagnosticKind::Unsupported => "unsupported",
-        ExtractionDiagnosticKind::Ambiguous => "ambiguous",
-        ExtractionDiagnosticKind::NotObserved => "not_observed",
-        ExtractionDiagnosticKind::Malformed => "malformed",
     }
 }
 
@@ -167,8 +158,8 @@ impl PyExtractionDiagnostic {
     }
 
     #[getter]
-    fn kind(&self) -> &'static str {
-        extraction_diagnostic_kind_str(self.inner.kind)
+    fn kind(&self) -> String {
+        crate::wire::enum_string(self.inner.kind)
     }
 
     #[getter]
@@ -185,7 +176,7 @@ impl PyExtractionDiagnostic {
         format!(
             "ExtractionDiagnostic(code={:?}, kind={:?}, message={:?}, occurrence={:?})",
             self.inner.code.as_str(),
-            extraction_diagnostic_kind_str(self.inner.kind),
+            crate::wire::enum_string(self.inner.kind),
             self.inner.message,
             self.inner.occurrence.map(|index| index.0),
         )
@@ -631,28 +622,12 @@ impl PyFrontmatter {
 
     #[getter]
     fn defaults(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let dict = PyDict::new(py);
-        for (key, value) in self.inner.defaults() {
-            dict.set_item(key.as_str(), json_to_py(py, value)?)?;
-        }
-        Ok(dict.into_any().unbind())
+        json_to_py(py, self.inner.defaults())
     }
 
     #[getter]
     fn metadata(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let dict = PyDict::new(py);
-        for (key, value) in self.inner.metadata() {
-            dict.set_item(
-                key,
-                json_to_py(
-                    py,
-                    &value.to_json_value().map_err(|error| {
-                        config_error(error.to_string(), Some("ERR_CONFIG_PARSE"))
-                    })?,
-                )?,
-            )?;
-        }
-        Ok(dict.into_any().unbind())
+        json_to_py(py, self.inner.metadata())
     }
 
     #[getter]

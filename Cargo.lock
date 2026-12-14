@@ -767,6 +767,7 @@ dependencies = [
  "pyo3",
  "sc-compose-config",
  "sc-composer",
+ "serde",
  "serde_json",
  "yaml_serde",
 ]

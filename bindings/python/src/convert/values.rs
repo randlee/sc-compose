@@ -1,46 +1,18 @@
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyDict, PyList};
+use pyo3::types::PyDict;
 use sc_composer::InputValue;
 
 use crate::errors::validation_error;
 
 pub(crate) fn extract_json_context(value: &Bound<'_, PyAny>) -> PyResult<InputValue> {
-    validated_input_value(value)
+    py_to_json_value(value)
 }
 
-pub(crate) fn json_to_py(py: Python<'_>, value: &serde_json::Value) -> PyResult<Py<PyAny>> {
-    match value {
-        serde_json::Value::Null => Ok(py.None()),
-        serde_json::Value::Bool(value) => {
-            Ok(PyBool::new(py, *value).to_owned().into_any().unbind())
-        }
-        serde_json::Value::Number(value) => {
-            if let Some(value) = value.as_i64() {
-                Ok(value.into_pyobject(py)?.unbind().into_any())
-            } else if let Some(value) = value.as_u64() {
-                Ok(value.into_pyobject(py)?.unbind().into_any())
-            } else if let Some(value) = value.as_f64() {
-                Ok(value.into_pyobject(py)?.unbind().into_any())
-            } else {
-                Ok(py.None())
-            }
-        }
-        serde_json::Value::String(value) => Ok(value.into_pyobject(py)?.unbind().into_any()),
-        serde_json::Value::Array(values) => {
-            let list = PyList::empty(py);
-            for value in values {
-                list.append(json_to_py(py, value)?)?;
-            }
-            Ok(list.into_any().unbind())
-        }
-        serde_json::Value::Object(values) => {
-            let dict = PyDict::new(py);
-            for (key, value) in values {
-                dict.set_item(key, json_to_py(py, value)?)?;
-            }
-            Ok(dict.into_any().unbind())
-        }
-    }
+pub(crate) fn json_to_py(py: Python<'_>, value: &impl serde::Serialize) -> PyResult<Py<PyAny>> {
+    let json = serde_json::to_string(value).map_err(|error| {
+        crate::errors::config_error(error.to_string(), Some("ERR_CONFIG_PARSE"))
+    })?;
+    Ok(py.import("json")?.call_method1("loads", (json,))?.unbind())
 }
 
 pub(crate) fn py_to_json_value(value: &Bound<'_, PyAny>) -> PyResult<serde_json::Value> {
@@ -90,12 +62,4 @@ pub(crate) fn py_to_json_value(value: &Bound<'_, PyAny>) -> PyResult<serde_json:
         ),
         None,
     ))
-}
-
-pub(super) fn validated_input_value(value: &Bound<'_, PyAny>) -> PyResult<InputValue> {
-    let json = py_to_json_value(value)?;
-    sc_composer::validate_input_value(&json).map_err(|error| {
-        validation_error(error.message().to_owned(), Some(error.code().as_str()))
-    })?;
-    Ok(json)
 }

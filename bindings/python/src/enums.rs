@@ -259,70 +259,62 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     Ok(())
 }
 
+fn parse_enum<T: serde::de::DeserializeOwned>(
+    value: &str,
+    error: impl FnOnce() -> PyErr,
+) -> PyResult<T> {
+    T::deserialize(serde::de::value::StrDeserializer::<serde::de::value::Error>::new(value))
+        .map_err(|_error| error())
+}
+
 pub(crate) fn parse_runtime_kind(value: &Bound<'_, PyAny>) -> PyResult<RuntimeKind> {
-    match value.extract::<String>()?.as_str() {
-        "claude" => Ok(RuntimeKind::Claude),
-        "hermes" => Ok(RuntimeKind::Hermes),
-        "codex" => Ok(RuntimeKind::Codex),
-        "gemini" => Ok(RuntimeKind::Gemini),
-        "opencode" => Ok(RuntimeKind::Opencode),
-        other => Err(config_error(
-            format!("unknown runtime kind: {other}"),
+    let value = value.extract::<String>()?;
+    parse_enum(&value, || {
+        config_error(
+            format!("unknown runtime kind: {value}"),
             Some("ERR_CONFIG_MODE"),
-        )),
-    }
+        )
+    })
 }
 
 pub(crate) fn parse_profile_kind(value: &Bound<'_, PyAny>) -> PyResult<ProfileKind> {
-    match value.extract::<String>()?.as_str() {
-        "agent" => Ok(ProfileKind::Agent),
-        "command" => Ok(ProfileKind::Command),
-        "skill" => Ok(ProfileKind::Skill),
-        other => Err(config_error(
-            format!("unknown profile kind: {other}"),
+    let value = value.extract::<String>()?;
+    parse_enum(&value, || {
+        config_error(
+            format!("unknown profile kind: {value}"),
             Some("ERR_CONFIG_MODE"),
-        )),
-    }
+        )
+    })
 }
 
 pub(crate) fn parse_unknown_variable_policy(value: &str) -> PyResult<UnknownVariablePolicy> {
-    match value {
-        "error" => Ok(UnknownVariablePolicy::Error),
-        "warn" => Ok(UnknownVariablePolicy::Warn),
-        "ignore" => Ok(UnknownVariablePolicy::Ignore),
-        other => Err(config_error(
-            format!("unknown unknown-variable policy: {other}"),
+    parse_enum(value, || {
+        config_error(
+            format!("unknown unknown-variable policy: {value}"),
             Some("ERR_CONFIG_MODE"),
-        )),
-    }
+        )
+    })
 }
 
 pub(crate) fn parse_json_escape_mode(value: &str) -> PyResult<JsonEscapeMode> {
-    match value {
-        "auto" => Ok(JsonEscapeMode::Auto),
-        "legacy" => Ok(JsonEscapeMode::Legacy),
-        other => Err(config_error(
-            format!("unknown JSON escape mode: {other}"),
+    parse_enum(value, || {
+        config_error(
+            format!("unknown JSON escape mode: {value}"),
             Some("ERR_CONFIG_MODE"),
-        )),
-    }
+        )
+    })
 }
 
 pub(crate) fn parse_extract_format(value: &str) -> PyResult<ExtractFormat> {
-    match value {
-        "xml" => Ok(ExtractFormat::Xml),
-        "json" => Ok(ExtractFormat::Json),
-        "yaml" => Ok(ExtractFormat::Yaml),
-        "toml" => Ok(ExtractFormat::Toml),
-        "raw" => Ok(ExtractFormat::Raw),
-        other => Err(crate::errors::config_error_with_recovery_hints(
+    parse_enum(value, || {
+        crate::errors::config_error_with_recovery_hints(
             format!(
-                "unsupported extraction format `{other}`; use `xml`, `json`, `yaml`, `toml`, or `raw`"
+                "unsupported extraction format `{value}`; use `xml`, `json`, `yaml`, `toml`, or `raw`"
             ),
             Some("ERR_EXTRACT_FORMAT_UNSUPPORTED"),
             vec!["set format to `xml`, `json`, `yaml`, `toml`, or `raw`".to_owned()],
-        )),
-    }
+        )
+    })
 }
 
 pub(crate) const fn runtime_kind_str(value: RuntimeKind) -> &'static str {

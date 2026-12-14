@@ -4,6 +4,7 @@ mod enums;
 mod errors;
 mod functions;
 mod types;
+mod wire;
 
 use pyo3::prelude::*;
 use pyo3::types::PyList;

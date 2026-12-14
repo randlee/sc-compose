@@ -1,0 +1,7 @@
+pub(crate) fn enum_string<T: serde::Serialize>(value: T) -> String {
+    serde_json::to_value(value)
+        .expect("library enum serialization cannot fail")
+        .as_str()
+        .expect("library enum serializes as a string")
+        .to_owned()
+}
