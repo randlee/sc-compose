@@ -15,12 +15,7 @@ pub(crate) fn run_named_lint(
         .with_context(|| format!("failed to canonicalize root {}", args.root.display()))
         .map_err(|error| CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse))?;
     let policy = sc_composer::ComposePolicy {
-        allowed_roots: context
-            .settings
-            .allowed_roots
-            .iter()
-            .map(|root| sc_composer::ConfiningRoot::from_path_buf(root.path.clone()))
-            .collect(),
+        allowed_roots: context.confining_roots(),
         ..sc_composer::ComposePolicy::default()
     };
     let report = sc_composer::lint_templates(&args.templates, &root, &policy)
@@ -55,15 +50,15 @@ pub(crate) fn run_render(
     observer: &mut dyn CompositionObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
+    let passes = args.all.then(|| context.pass_inputs()).transpose()?;
+    let (mut request, policy) = build_request(
+        &args.common,
+        read_block_pair(&args.render)?,
+        BTreeMap::new(),
+        passes,
+    )?;
+    context.apply_roots(&mut request);
     if args.all {
-        let pass_inputs = context.pass_inputs()?;
-        let (mut request, policy) = build_request(
-            &args.common,
-            read_block_pair(&args.render)?,
-            BTreeMap::new(),
-            Some(pass_inputs),
-        )?;
-        context.apply_roots(&mut request);
         return compose_render::execute_multi_pass_render(
             &request,
             &policy,
@@ -72,16 +67,28 @@ pub(crate) fn run_render(
             context,
         );
     }
-
-    let (mut request, _) = build_request(
-        &args.common,
-        read_block_pair(&args.render)?,
-        BTreeMap::new(),
-        None,
-    )?;
-    context.apply_roots(&mut request);
-    if args.brace_count.is_some() || args.variable_delimiters.is_some() {
-        return compose_render::execute_custom_delimiter_render(&request, args, observer, context);
+    let delimiters = args
+        .brace_count
+        .map(|count| {
+            (
+                "{".repeat(usize::from(count)),
+                "}".repeat(usize::from(count)),
+            )
+        })
+        .or_else(|| {
+            args.variable_delimiters
+                .as_ref()
+                .map(|pair| (pair[0].clone(), pair[1].clone()))
+        });
+    if let Some((open, close)) = delimiters {
+        return compose_render::execute_custom_delimiter_render(
+            &request,
+            &args.render,
+            &open,
+            &close,
+            observer,
+            context,
+        );
     }
     compose_render::execute_render(&request, &args.render, observer, context)
 }
@@ -272,6 +279,23 @@ fn report_state(report: &sc_composer::RenderCheckReport) -> &'static str {
 mod tests {
     use super::{checked_validation_exit_code, checked_validation_json_payload, report_state};
     use serde_json::json;
+
+    #[cfg(unix)]
+    #[test]
+    fn checked_validation_text_accepts_native_path_metadata() {
+        use std::os::unix::ffi::OsStringExt as _;
+        let path =
+            std::path::PathBuf::from(std::ffi::OsString::from_vec(b"template-\xff.j2".to_vec()));
+        let report = sc_composer::RenderCheckReport::StaticOnly {
+            meta: sc_composer::RenderCheckMeta::for_template(path),
+            diagnostics: Vec::new(),
+        };
+        super::checked_validation_json_payload(&report).unwrap_err();
+        assert_eq!(
+            super::checked_validation_text_output(&report),
+            "state: static_only\n"
+        );
+    }
 
     #[test]
     fn checked_validation_report_states_preserve_presentation_and_exit_contracts() {

@@ -1,10 +1,8 @@
 use crate::config_context::CommandContext;
-use sc_composer::{CompositionObserver, ConfiningRoot};
+use sc_composer::CompositionObserver;
 
 use super::map_report_error;
-use crate::commands::reports::{
-    ReportsIndexArgs, ReportsInitArgs, ReportsSmokeArgs, ReportsVerifyArgs,
-};
+use crate::commands::reports::{ReportsSmokeArgs, RootArgs};
 use crate::exit_codes;
 use crate::{CommandError, print_diagnostic_messages, print_json};
 use sc_compose_reports::{
@@ -14,7 +12,7 @@ use sc_compose_reports::{
 use sc_composer::to_forward_slash;
 
 pub(crate) fn run_reports_init(
-    args: &ReportsInitArgs,
+    args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
     let result = reports_init(&args.root, ReportsInitOptions).map_err(map_report_error)?;
@@ -41,12 +39,7 @@ pub(crate) fn run_reports_smoke(
         fixture: args.fixture.clone(),
         vars: args.vars.clone(),
         archive: args.archive,
-        allowed_roots: context
-            .settings
-            .allowed_roots
-            .iter()
-            .map(|root| ConfiningRoot::from_path_buf(root.path.clone()))
-            .collect(),
+        allowed_roots: context.confining_roots(),
     };
     let result = reports_smoke(&args.root, options, observer).map_err(map_report_error)?;
     if context.json {
@@ -61,7 +54,7 @@ pub(crate) fn run_reports_smoke(
 }
 
 pub(crate) fn run_reports_index(
-    args: &ReportsIndexArgs,
+    args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
     let index = reports_index(&args.root, ReportsIndexOptions).map_err(map_report_error)?;
@@ -90,7 +83,7 @@ pub(crate) fn run_reports_index(
 }
 
 pub(crate) fn run_reports_verify(
-    args: &ReportsVerifyArgs,
+    args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
     let result = reports_verify(&args.root, ReportsVerifyOptions).map_err(map_report_error)?;

@@ -1,8 +1,7 @@
-use anyhow::anyhow;
 use sc_composer::{ComposeRequest, CompositionObserver, Diagnostic};
 
 use super::compose_output::emit_render_output;
-use crate::cli::{RenderArgs, RenderBehaviorArgs};
+use crate::cli::RenderBehaviorArgs;
 use crate::{CommandError, exit_codes};
 use sc_composer::context_summary;
 
@@ -41,14 +40,15 @@ pub(super) fn execute_multi_pass_render(
 
 pub(super) fn execute_custom_delimiter_render(
     request: &ComposeRequest,
-    args: &RenderArgs,
+    args: &RenderBehaviorArgs,
+    open: &str,
+    close: &str,
     observer: &mut dyn CompositionObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let (open, close) = custom_variable_delimiters(args)?;
-    let result = sc_composer::compose_with_delimiters(request, &open, &close, observer)
+    let result = sc_composer::compose_with_delimiters(request, open, close, observer)
         .map_err(CommandError::compose)?;
-    finish_render(request, &args.render, &result, Vec::new(), context)
+    finish_render(request, args, &result, Vec::new(), context)
 }
 
 fn finish_render(
@@ -93,21 +93,4 @@ fn checked_render_output(
         diagnostics: Vec::new(),
     });
     Ok((checked, report))
-}
-
-fn custom_variable_delimiters(args: &RenderArgs) -> Result<(String, String), CommandError> {
-    if let Some(brace_count) = args.brace_count {
-        let brace_count = usize::from(brace_count);
-        return Ok(("{".repeat(brace_count), "}".repeat(brace_count)));
-    }
-
-    let delimiters = args.variable_delimiters.clone().ok_or_else(|| {
-        CommandError::usage_with_code(
-            anyhow!(
-                "--brace-count or --variable-delimiters is required for custom delimiter rendering"
-            ),
-            sc_composer::DiagnosticCode::ErrConfigParse,
-        )
-    })?;
-    Ok((delimiters[0].clone(), delimiters[1].clone()))
 }

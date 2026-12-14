@@ -56,9 +56,7 @@ pub(super) fn load_pass_inputs(
         .iter()
         .map(|pass| {
             let defaults = load_input_vars(&pass.var_files, &pass.vars, stdin)?;
-            let number = pass
-                .pass_number
-                .max(sc_composer::types::default_pass_number());
+            let number = sc_composer::normalize_pass_number(pass.pass_number);
             Ok((
                 Some(u32::from(number)),
                 PassConfig {

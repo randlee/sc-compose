@@ -1,7 +1,7 @@
 use crate::config_context::CommandContext;
 
 use super::map_report_error;
-use crate::commands::reports::{ReportsFinalizeArgs, ReportsPublishManifestArgs};
+use crate::commands::reports::{ReportsFinalizeArgs, RootArgs};
 use crate::exit_codes;
 use crate::{CommandError, print_json};
 use sc_compose_reports::{
@@ -36,7 +36,7 @@ pub(crate) fn run_reports_finalize(
 }
 
 pub(crate) fn run_reports_publish_manifest(
-    args: &ReportsPublishManifestArgs,
+    args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
     let result = reports_publish_manifest(&args.root, ReportsPublishManifestOptions)

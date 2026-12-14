@@ -38,7 +38,9 @@ pub use contract::{
     parse_request_with_outcome,
 };
 #[doc(inline)]
-pub use direct::{DirectPourInput, DirectPourOutcome, run_direct_pour};
+pub use direct::{
+    DirectPourInput, DirectPourOutcome, PLAN_PATH_FIELD, RENDERED_FORMULA_FIELD, run_direct_pour,
+};
 #[doc(inline)]
 pub use error::{
     BeadComposeError, BeadErrorClass, GraphConflictReason, GraphFormulaUnsupportedReason,

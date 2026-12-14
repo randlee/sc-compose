@@ -291,7 +291,7 @@ pub(crate) fn extract_error_to_pyerr(error: ExtractError) -> PyErr {
     };
     exception_with_details(
         |types| &types.config,
-        &extract_error_message(&error),
+        &error.message(),
         Some(error.code().as_str()),
         details,
     )
@@ -350,17 +350,6 @@ fn fallback_exception(
     {
         Ok(()) => error,
         Err(attribute_error) => attribute_error,
-    }
-}
-
-fn extract_error_message(error: &ExtractError) -> String {
-    if let ExtractError::InvalidRequest { message, .. } = error {
-        message.clone()
-    } else {
-        error.diagnostic().map_or_else(
-            || error.to_string(),
-            |diagnostic| diagnostic.message.clone(),
-        )
     }
 }
 

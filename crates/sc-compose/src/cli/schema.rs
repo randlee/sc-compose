@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use clap::{Args, Subcommand, ValueEnum};
 
 pub(crate) use crate::commands::reports::{
-    ReportCatalogArgs, ReportRenderManyArgs, ReportsArgs, ReportsSubcommand,
+    ReportRenderManyArgs, ReportsArgs, ReportsSubcommand, RootArgs,
 };
 
 #[derive(Debug, clap::Parser)]
@@ -15,6 +15,8 @@ pub(crate) use crate::commands::reports::{
     after_help = "Detailed feature manuals ship with this CLI — run `sc-compose help` (or `sc-compose help <topic>`) to read them, starting from the exit-code contract."
 )]
 pub(crate) struct Cli {
+    #[arg(skip)]
+    pub(crate) command_name: String,
     #[arg(skip = Ok(Vec::new()))]
     pub(crate) pass_inputs: Result<Vec<super::PassInputArgs>, String>,
     #[arg(long, global = true, help = "Emit machine-readable JSON")]
@@ -63,7 +65,7 @@ pub(crate) enum Command {
     #[command(hide = true, name = "report-render-many")]
     ReportRenderMany(ReportRenderManyArgs),
     #[command(hide = true, name = "report-catalog")]
-    ReportCatalog(ReportCatalogArgs),
+    ReportCatalog(RootArgs),
 }
 
 #[derive(Debug, Clone, Args)]
@@ -104,43 +106,12 @@ pub(crate) enum BeadSubcommand {
     Repour(BeadRevisionArgs),
 }
 
-#[derive(Debug, Clone)]
-pub(crate) enum ParsedBeadRoot {
-    Valid(sc_composer_beads::BeadId),
-    Invalid(String),
-}
-
-impl ParsedBeadRoot {
-    pub(crate) fn get(
-        &self,
-    ) -> Result<&sc_composer_beads::BeadId, sc_composer_beads::BeadComposeError> {
-        match self {
-            Self::Valid(id) => Ok(id),
-            Self::Invalid(value) => Err(sc_composer_beads::BeadComposeError::GraphIdInvalid {
-                field: sc_composer_beads::GraphIdField::Bead,
-                value: value.clone(),
-            }),
-        }
-    }
-}
-
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "clap value parsers require a Result; invalid ids retain the typed diagnostic"
-)]
-fn parse_bead_root(value: &str) -> Result<ParsedBeadRoot, std::convert::Infallible> {
-    Ok(match sc_composer_beads::BeadId::new(value) {
-        Ok(id) => ParsedBeadRoot::Valid(id),
-        Err(_) => ParsedBeadRoot::Invalid(value.to_owned()),
-    })
-}
-
 #[derive(Debug, Clone, Args)]
 pub(crate) struct BeadPourArgs {
     #[command(flatten)]
     pub(crate) request: BeadRequestArgs,
-    #[arg(long, value_name = "BEAD_ID", value_parser = parse_bead_root, help = "Existing pour root to compare")]
-    pub(crate) root: Option<ParsedBeadRoot>,
+    #[arg(long, value_name = "BEAD_ID", help = "Existing pour root to compare")]
+    pub(crate) root: Option<String>,
     #[arg(long, help = "Preview graph changes without writing beads")]
     pub(crate) dry_run: bool,
 }
@@ -152,10 +123,9 @@ pub(crate) struct BeadRevisionArgs {
     #[arg(
         long,
         value_name = "BEAD_ID",
-        value_parser = parse_bead_root,
         help = "Existing pour root to compare or revise"
     )]
-    pub(crate) root: Option<ParsedBeadRoot>,
+    pub(crate) root: Option<String>,
     #[arg(long, help = "Preview graph changes without writing beads")]
     pub(crate) dry_run: bool,
     #[arg(
@@ -443,18 +413,6 @@ pub(crate) enum ExtractFormatArg {
     Yaml,
     Toml,
     Raw,
-}
-
-impl ExtractFormatArg {
-    pub(crate) const fn as_str(self) -> &'static str {
-        match self {
-            Self::Xml => "xml",
-            Self::Json => "json",
-            Self::Yaml => "yaml",
-            Self::Toml => "toml",
-            Self::Raw => "raw",
-        }
-    }
 }
 
 impl From<ExtractFormatArg> for sc_composer::ExtractFormat {

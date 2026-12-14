@@ -19,7 +19,9 @@ pub const fn default_pass_number() -> u8 {
     1
 }
 
-pub(crate) const fn normalize_pass_number(pass_number: u8) -> u8 {
+/// Normalize zero to the default pass number.
+#[must_use]
+pub const fn normalize_pass_number(pass_number: u8) -> u8 {
     if pass_number == 0 {
         default_pass_number()
     } else {
@@ -864,5 +866,8 @@ mod tests {
         .unwrap();
 
         assert_eq!(pass_config.pass_number, default_pass_number());
+        assert_eq!(super::normalize_pass_number(0), 1);
+        assert_eq!(super::normalize_pass_number(1), 1);
+        assert_eq!(super::normalize_pass_number(u8::MAX), u8::MAX);
     }
 }

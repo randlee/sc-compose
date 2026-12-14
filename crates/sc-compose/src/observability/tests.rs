@@ -11,7 +11,7 @@ use super::logger::build_logger_config;
 
 #[test]
 fn build_logger_config_disables_console_sink_and_keeps_default_retention() {
-    let config = build_logger_config(PathBuf::from("logs")).expect("logger config");
+    let config = build_logger_config(PathBuf::from("logs"));
 
     assert!(!config.enable_console_sink);
     assert_eq!(config.log_root, PathBuf::from("logs"));
@@ -97,7 +97,7 @@ fn sample_health() -> LoggingHealthReport {
 #[test]
 fn logger_build_failure_reports_usage_error_with_log_root() {
     let root = PathBuf::from("test-log-root");
-    let mut config = build_logger_config(root.clone()).expect("logger config");
+    let mut config = build_logger_config(root.clone());
     config.enable_file_sink = false;
     let error = super::logger::build_logger_with_config(config, true)
         .err()
@@ -108,8 +108,7 @@ fn logger_build_failure_reports_usage_error_with_log_root() {
 #[test]
 fn logger_builder_failure_reports_usage_error_with_log_root() {
     for wants_json in [false, true] {
-        let mut config =
-            build_logger_config(PathBuf::from("builder-test-log-root")).expect("logger config");
+        let mut config = build_logger_config(PathBuf::from("builder-test-log-root"));
         // The published logger rejects zero capacity inside Logger::builder,
         // before sink registration or build can run.
         config.queue_capacity = 0;

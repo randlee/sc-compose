@@ -14,12 +14,11 @@ use sc_composer_beads::{
 };
 
 use crate::CommandError;
-use crate::cli::{BeadArgs, BeadRenderByArg, BeadRequestArgs, BeadSubcommand, ParsedBeadRoot};
+use crate::cli::{BeadArgs, BeadRenderByArg, BeadRequestArgs, BeadSubcommand};
 use crate::exit_codes;
 use crate::print_json;
 
-const RENDERED_FORMULA_FIELD: &str = "rendered_formula";
-const PLAN_PATH_FIELD: &str = "graph.plan_path";
+use sc_composer_beads::{PLAN_PATH_FIELD, RENDERED_FORMULA_FIELD};
 
 /// Run one Beads request selected by the CLI subcommand.
 pub(crate) fn run_bead(
@@ -28,7 +27,17 @@ pub(crate) fn run_bead(
 ) -> Result<i32, CommandError> {
     let (args, operation, root, allow_uncommitted) = revision_arguments(args);
     let json = context.json;
-    let root = match root.map(ParsedBeadRoot::get).transpose() {
+    let root = match root
+        .map(|value| {
+            sc_composer_beads::BeadId::new(value).map_err(|_invalid_id| {
+                BeadComposeError::GraphIdInvalid {
+                    field: sc_composer_beads::GraphIdField::Bead,
+                    value: value.to_owned(),
+                }
+            })
+        })
+        .transpose()
+    {
         Ok(root) => root,
         Err(error) => return print_bead_error(&error, operation, json, context),
     };
@@ -40,7 +49,14 @@ pub(crate) fn run_bead(
         strict: args.strict,
     };
     let Some(request_path) = args.request.as_deref() else {
-        return run_direct_command(args, operation, root, allow_uncommitted, &options, context);
+        return run_direct_command(
+            args,
+            operation,
+            root.as_ref(),
+            allow_uncommitted,
+            &options,
+            context,
+        );
     };
     let request = match request_from_args(request_path, operation, json, context) {
         Ok(prepared) => prepared,
@@ -55,7 +71,7 @@ pub(crate) fn run_bead(
     let result = execute(ExecuteInput {
         request: &request,
         options: &options,
-        root: root.cloned(),
+        root,
         allow_uncommitted,
         host_roots: &host_roots,
         bd: context
@@ -66,21 +82,13 @@ pub(crate) fn run_bead(
         runner: &sc_composer_beads::StdProcessRunner,
     });
     match result {
-        Ok(outcome) => {
-            if let Some(error) = outcome.refusal {
-                return print_refused_receipt(
-                    &RefusedBeadComposeReceipt {
-                        receipt: outcome.receipt,
-                        error,
-                    },
-                    json,
-                    &[],
-                    &[],
-                    context,
-                );
-            }
-            print_receipt(&outcome.receipt, json, &outcome.diagnostics, &[], context)
-        }
+        Ok(outcome) => print_outcome(
+            outcome.receipt,
+            &outcome.diagnostics,
+            outcome.refusal,
+            &[],
+            context,
+        ),
         Err(error) => print_bead_error(&error, operation, json, context),
     }
 }
@@ -126,40 +134,40 @@ fn run_direct_command(
             .collect(),
     };
     match sc_composer_beads::run_direct_pour(input) {
-        Ok(outcome) => {
-            let warnings = cleanup_diagnostics(&outcome.diagnostics);
-            if let Some(error) = outcome.refusal {
-                return print_refused_receipt(
-                    &RefusedBeadComposeReceipt {
-                        receipt: outcome.receipt,
-                        error,
-                    },
-                    json,
-                    &outcome.ephemeral_paths,
-                    &warnings,
-                    context,
-                );
-            }
-            print_receipt(
-                &outcome.receipt,
-                json,
-                &outcome.diagnostics,
-                &outcome.ephemeral_paths,
-                context,
-            )
-        }
+        Ok(outcome) => print_outcome(
+            outcome.receipt,
+            &outcome.diagnostics,
+            outcome.refusal,
+            &outcome.ephemeral_paths,
+            context,
+        ),
         Err(error) => print_bead_error(&error, operation, json, context),
+    }
+}
+
+fn print_outcome(
+    receipt: BeadComposeReceipt,
+    diagnostics: &[sc_composer_beads::BeadDiagnostic],
+    refusal: Option<sc_composer_beads::BeadDiagnostic>,
+    ephemeral: &[&str],
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
+    if let Some(error) = refusal {
+        print_refused_receipt(
+            &RefusedBeadComposeReceipt { receipt, error },
+            context.json,
+            ephemeral,
+            &cleanup_diagnostics(diagnostics),
+            context,
+        )
+    } else {
+        print_receipt(&receipt, context.json, diagnostics, ephemeral, context)
     }
 }
 
 pub(crate) fn revision_arguments(
     args: &BeadArgs,
-) -> (
-    &BeadRequestArgs,
-    BeadOperation,
-    Option<&ParsedBeadRoot>,
-    bool,
-) {
+) -> (&BeadRequestArgs, BeadOperation, Option<&str>, bool) {
     match &args.command {
         BeadSubcommand::Render(args) => (args, BeadOperation::Render, None, false),
         BeadSubcommand::Validate(args) => (args, BeadOperation::Validate, None, false),
@@ -168,7 +176,7 @@ pub(crate) fn revision_arguments(
         BeadSubcommand::PreviewPour(args) => (
             &args.request,
             BeadOperation::PreviewPour,
-            args.root.as_ref(),
+            args.root.as_deref(),
             false,
         ),
         BeadSubcommand::Pour(args) => (
@@ -178,7 +186,7 @@ pub(crate) fn revision_arguments(
             } else {
                 BeadOperation::Pour
             },
-            args.root.as_ref(),
+            args.root.as_deref(),
             false,
         ),
         BeadSubcommand::Repour(args) => (
@@ -188,7 +196,7 @@ pub(crate) fn revision_arguments(
             } else {
                 BeadOperation::Repour
             },
-            args.root.as_ref(),
+            args.root.as_deref(),
             args.allow_uncommitted,
         ),
     }

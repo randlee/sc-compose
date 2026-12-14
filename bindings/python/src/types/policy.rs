@@ -332,11 +332,7 @@ impl PyPassConfig {
     ) -> PyResult<Self> {
         Ok(Self {
             inner: PassConfig {
-                pass_number: if pass_number == 0 {
-                    PassConfig::default().pass_number
-                } else {
-                    pass_number
-                },
+                pass_number: sc_composer::normalize_pass_number(pass_number),
                 required_variables: extract_variable_names(
                     required_variables,
                     "required_variables",

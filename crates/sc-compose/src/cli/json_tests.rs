@@ -342,7 +342,7 @@ mod tests {
         let crate::cli::BeadSubcommand::Repour(args) = args.command else {
             panic!("repour")
         };
-        assert_eq!(args.root.unwrap().get().unwrap().as_str(), "proj-1");
+        assert_eq!(args.root.as_deref().unwrap(), "proj-1");
         assert!(args.dry_run && args.allow_uncommitted);
         Cli::try_parse_from([
             "sc-compose",

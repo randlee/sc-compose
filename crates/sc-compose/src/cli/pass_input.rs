@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 
-use clap::Parser;
 use clap::error::ErrorKind;
+use clap::{CommandFactory, FromArgMatches};
 
 use super::Cli;
 
@@ -118,15 +118,19 @@ fn begin_pass(
     Ok(())
 }
 
-pub(crate) fn parse_cli_from<I>(args: I) -> Result<Cli, clap::Error>
+pub(crate) fn parse_cli_from<I, S>(args: I) -> Result<Cli, clap::Error>
 where
-    I: IntoIterator<Item = OsString>,
+    I: IntoIterator<Item = S>,
+    S: Into<OsString>,
 {
-    let args = args.into_iter().collect::<Vec<_>>();
+    let args = args.into_iter().map(Into::into).collect::<Vec<_>>();
     if let Some(message) = validate_pass_input_usage(&args) {
         return Err(clap::Error::raw(ErrorKind::ValueValidation, message));
     }
-    let mut cli = Cli::try_parse_from(super::filtered_args_for_clap(args.clone()))?;
+    let matches =
+        Cli::command().try_get_matches_from(super::filtered_args_for_clap(args.clone()))?;
+    let mut cli = Cli::from_arg_matches(&matches)?;
+    cli.command_name = command_name(&matches);
     cli.pass_inputs = match &cli.command {
         super::Command::Render(input) if input.all => parse_pass_inputs(args, "render"),
         super::Command::Validate(input) if input.all => parse_pass_inputs(args, "validate"),
@@ -135,6 +139,19 @@ where
         _ => Ok(Vec::new()),
     };
     Ok(cli)
+}
+
+fn command_name(matches: &clap::ArgMatches) -> String {
+    let (name, args) = matches.subcommand().expect("CLI requires a subcommand");
+    if name == "reports" {
+        format!(
+            "{name}-{}",
+            args.subcommand_name()
+                .expect("reports requires a subcommand")
+        )
+    } else {
+        name.to_owned()
+    }
 }
 
 fn validate_pass_input_usage(args: &[OsString]) -> Option<String> {
@@ -279,4 +296,72 @@ where
     }
 
     filtered
+}
+
+#[cfg(test)]
+mod command_name_tests {
+    #[test]
+    fn parsed_command_names_preserve_observability_names() {
+        let cases: &[(&[&str], &str)] = &[
+            (&["reference"], "reference"),
+            (&["lint"], "lint"),
+            (&["help"], "help"),
+            (&["render"], "render"),
+            (&["resolve"], "resolve"),
+            (&["validate"], "validate"),
+            (&["verify", "deployed"], "verify"),
+            (&["extract", "template", "output"], "extract"),
+            (&["template-init", "input"], "template-init"),
+            (&["frontmatter-init", "--file", "input"], "frontmatter-init"),
+            (&["init"], "init"),
+            (&["observability-health"], "observability-health"),
+            (&["examples"], "examples"),
+            (&["templates", "list"], "templates"),
+            (&["bead", "render", "--request", "request.json"], "bead"),
+            (&["report-catalog"], "report-catalog"),
+            (
+                &[
+                    "report-render-many",
+                    "--id",
+                    "id",
+                    "--glob",
+                    "*",
+                    "--output-dir",
+                    "out",
+                ],
+                "report-render-many",
+            ),
+            (&["reports", "init"], "reports-init"),
+            (&["reports", "index"], "reports-index"),
+            (&["reports", "verify"], "reports-verify"),
+            (&["reports", "publish-manifest"], "reports-publish-manifest"),
+            (
+                &["reports", "render-spec", "--spec", "spec.json"],
+                "reports-render-spec",
+            ),
+            (
+                &["reports", "smoke", "--fixture", "fixture", "--vars", "vars"],
+                "reports-smoke",
+            ),
+            (
+                &[
+                    "reports",
+                    "finalize",
+                    "--report-id",
+                    "id",
+                    "--kind",
+                    "kind",
+                    "--entrypoint",
+                    "entry",
+                ],
+                "reports-finalize",
+            ),
+        ];
+        for (args, expected) in cases {
+            let cli =
+                super::parse_cli_from(std::iter::once("sc-compose").chain(args.iter().copied()))
+                    .unwrap_or_else(|error| panic!("{args:?}: {error}"));
+            assert_eq!(&cli.command_name, expected, "{args:?}");
+        }
+    }
 }

@@ -4,37 +4,24 @@ use crate::cli::{FrontmatterInitArgs, TemplateInitArgs};
 use crate::{CommandError, print_json};
 use sc_composer::to_forward_slash;
 
-macro_rules! dry_run_payload {
-    ($action:literal, $result:expr) => {
-        serde_json::json!({
-            "action": $action,
-            "would_affect": [to_forward_slash(&$result.target_path)],
-            "changed": $result.changed,
-            "would_change": $result.would_change,
-            "skipped": !$result.would_change,
-            "vars": $result.discovered_variables,
-        })
-    };
-}
-
 pub(crate) fn run_frontmatter_init(
     args: &FrontmatterInitArgs,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let result = sc_composer::frontmatter_init(&args.file, args.force, args.dry_run)
         .map_err(CommandError::compose)?;
-    if context.json && args.dry_run {
-        print_json(
-            Some(context),
-            dry_run_payload!("frontmatter-init", result),
-            Vec::new(),
-        )?;
-    } else if context.json {
-        print_json_frontmatter_init(&result, context)?;
-    } else if args.dry_run {
-        crate::checked_println!("{}", result.frontmatter_text);
-    }
-    Ok(crate::exit_codes::SUCCESS)
+    present_init(
+        ("frontmatter-init", "frontmatter_added"),
+        (
+            &result.target_path,
+            result.changed,
+            result.would_change,
+            &result.discovered_variables,
+        ),
+        &result.frontmatter_text,
+        args.dry_run,
+        context,
+    )
 }
 
 pub(crate) fn run_template_init(
@@ -60,39 +47,48 @@ pub(crate) fn run_template_init(
         },
     )
     .map_err(CommandError::compose)?;
-    if context.json && args.dry_run {
-        print_json(
-            Some(context),
-            dry_run_payload!("template-init", result),
-            Vec::new(),
-        )?;
-    } else if context.json {
-        print_json(
-            Some(context),
-            serde_json::json!({
-                "template_path": to_forward_slash(&result.target_path),
-                "template_added": result.changed,
-                "would_change": result.would_change,
-                "vars": result.discovered_variables,
-            }),
-            Vec::new(),
-        )?;
-    } else if args.dry_run {
-        crate::checked_println!("{}", result.template_text);
-    }
-
-    Ok(crate::exit_codes::SUCCESS)
+    present_init(
+        ("template-init", "template_added"),
+        (
+            &result.target_path,
+            result.changed,
+            result.would_change,
+            &result.discovered_variables,
+        ),
+        &result.template_text,
+        args.dry_run,
+        context,
+    )
 }
 
-fn print_json_frontmatter_init(
-    result: &sc_composer::FrontmatterInitResult,
+fn present_init(
+    (action, added_key): (&str, &str),
+    (target, changed, would_change, vars): (
+        &std::path::Path,
+        bool,
+        bool,
+        &[sc_composer::VariableName],
+    ),
+    text: &str,
+    dry_run: bool,
     context: &crate::config_context::CommandContext,
-) -> Result<(), CommandError> {
-    let payload = serde_json::json!({
-        "template_path": to_forward_slash(&result.target_path),
-        "frontmatter_added": result.changed,
-        "would_change": result.would_change,
-        "vars": result.discovered_variables,
-    });
-    print_json(Some(context), payload, Vec::new())
+) -> Result<i32, CommandError> {
+    if context.json {
+        let payload = if dry_run {
+            serde_json::json!({
+                "action": action, "would_affect": [to_forward_slash(target)],
+                "changed": changed, "would_change": would_change,
+                "skipped": !would_change, "vars": vars,
+            })
+        } else {
+            serde_json::json!({
+                "template_path": to_forward_slash(target), (added_key): changed,
+                "would_change": would_change, "vars": vars,
+            })
+        };
+        print_json(Some(context), payload, Vec::new())?;
+    } else if dry_run {
+        crate::checked_println!("{text}");
+    }
+    Ok(crate::exit_codes::SUCCESS)
 }

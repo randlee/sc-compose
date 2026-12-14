@@ -1,7 +1,7 @@
 use serde_json::{Map, Value, json};
 use std::sync::LazyLock;
 
-use crate::observability::validated_service_name;
+use crate::observability::service_name;
 use sc_composer::to_forward_slash;
 use sc_composer::{
     CompositionObserver, IncludeOutcomeEvent, RenderOutcomeEvent, ResolveAttemptEvent,
@@ -462,19 +462,6 @@ fn schema_version() -> SchemaVersion {
     }
 }
 
-/// Return the static service name used for CLI observations.
-///
-/// # Panics
-///
-/// Panics only if the crate-owned `SERVICE_NAME` constant stops satisfying
-/// `sc-observability` service-name validation.
-fn service_name() -> ServiceName {
-    match validated_service_name() {
-        Ok(value) => value,
-        Err(error) => panic!("invalid observability service name: {error}"),
-    }
-}
-
 /// Normalize a static event target into the validated observability newtype.
 fn target_category(value: &str) -> Result<TargetCategory, ValueValidationError> {
     TargetCategory::new(value)
@@ -594,7 +581,7 @@ mod tests {
             .expect("valid fallback action constant");
         sc_observability::OutcomeLabel::new(super::FALLBACK_OUTCOME)
             .expect("valid fallback outcome constant");
-        crate::observability::validated_service_name().expect("valid service name constant");
+        crate::observability::service_name();
     }
 
     #[test]

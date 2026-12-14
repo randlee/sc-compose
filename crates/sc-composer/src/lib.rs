@@ -146,7 +146,7 @@ pub use types::{
     InvalidProfileNameError, InvalidVariableNameError, MetadataValue, MultiPassPolicy, PassConfig,
     ProfileKind, ProfileName, ResolveResult, ResolverPolicy, RuntimeKind, UnknownVariablePolicy,
     ValidationReport, VariableName, VariableSource, VerifyResult, input_value_from_yaml,
-    validate_input_value,
+    normalize_pass_number, validate_input_value,
 };
 #[doc(inline)]
 pub use validate::{

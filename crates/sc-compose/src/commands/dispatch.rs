@@ -25,9 +25,9 @@ pub(crate) fn run(
     observer: &mut CliObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let name = command_name(&cli.command);
+    let name = cli.command_name.clone();
     let json = cli.json;
-    observe_command(observer, name, json, |observer| {
+    observe_command(observer, &name, json, |observer| {
         dispatch(cli, observer, context)
     })
 }
@@ -80,47 +80,11 @@ fn dispatch(
     }
 }
 
-fn command_name(command: &Command) -> &'static str {
-    match command {
-        Command::Reference => "reference",
-        Command::Lint(_) => "lint",
-        Command::Help(_) => "help",
-        Command::Render(_) => "render",
-        Command::Resolve(_) => "resolve",
-        Command::Validate(_) => "validate",
-        Command::Verify(_) => "verify",
-        Command::Extract(_) => "extract",
-        Command::TemplateInit(_) => "template-init",
-        Command::FrontmatterInit(_) => "frontmatter-init",
-        Command::Init(_) => "init",
-        Command::ObservabilityHealth => "observability-health",
-        Command::Examples(_) => "examples",
-        Command::Templates(_) => "templates",
-        Command::Bead(_) => "bead",
-        Command::ReportRenderMany(_) => "report-render-many",
-        Command::ReportCatalog(_) => "report-catalog",
-        Command::Reports(args) => match &args.command {
-            ReportsSubcommand::Init(_) => "reports-init",
-            ReportsSubcommand::Smoke(_) => "reports-smoke",
-            ReportsSubcommand::Finalize(_) => "reports-finalize",
-            ReportsSubcommand::RenderSpec(_) => "reports-render-spec",
-            ReportsSubcommand::Index(_) => "reports-index",
-            ReportsSubcommand::Verify(_) => "reports-verify",
-            ReportsSubcommand::PublishManifest(_) => "reports-publish-manifest",
-        },
-    }
-}
-
 fn run_repository_lint(
     args: &crate::cli::LintArgs,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let roots = context
-        .settings
-        .allowed_roots
-        .iter()
-        .map(|root| sc_composer::ConfiningRoot::from_path_buf(root.path.clone()))
-        .collect::<Vec<_>>();
+    let roots = context.confining_roots();
     let result =
         sc_composer::lint_repository_report(&args.root, &roots).map_err(CommandError::compose)?;
     if context.json {
@@ -137,11 +101,7 @@ fn run_repository_lint(
             result.report
         );
     }
-    Ok(match result.outcome {
-        sc_composer::RepositoryLintOutcome::Passed => crate::exit_codes::SUCCESS,
-        sc_composer::RepositoryLintOutcome::Failed => crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
-        sc_composer::RepositoryLintOutcome::ConfigError => crate::exit_codes::USAGE_FAIL,
-    })
+    Ok(result.exit_status)
 }
 
 pub(crate) fn observe_command(

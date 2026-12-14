@@ -45,7 +45,7 @@ pub(crate) struct ReportsArgs {
 #[derive(Debug, Clone, Subcommand)]
 pub(crate) enum ReportsSubcommand {
     #[command(about = "Initialize the shared reports scaffold")]
-    Init(ReportsInitArgs),
+    Init(RootArgs),
     #[command(about = "Run the shared smoke-report fixture harness")]
     Smoke(ReportsSmokeArgs),
     #[command(about = "Write shared report metadata and archive outputs for one producer result")]
@@ -53,15 +53,15 @@ pub(crate) enum ReportsSubcommand {
     #[command(about = "Render one semantic diagram spec to Mermaid output")]
     RenderSpec(ReportsRenderSpecArgs),
     #[command(about = "Summarize latest report entrypoints and sidecars")]
-    Index(ReportsIndexArgs),
+    Index(RootArgs),
     #[command(about = "Verify required report evidence from the catalog")]
-    Verify(ReportsVerifyArgs),
+    Verify(RootArgs),
     #[command(about = "Write one machine-readable publish manifest for current report outputs")]
-    PublishManifest(ReportsPublishManifestArgs),
+    PublishManifest(RootArgs),
 }
 
 #[derive(Debug, Clone, Args)]
-pub(crate) struct ReportsInitArgs {
+pub(crate) struct RootArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
 }
@@ -104,30 +104,6 @@ pub(crate) struct ReportsRenderSpecArgs {
     pub(crate) spec_path: PathBuf,
     #[arg(long)]
     pub(crate) archive: bool,
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ReportsIndexArgs {
-    #[arg(long, default_value = ".")]
-    pub(crate) root: PathBuf,
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ReportsVerifyArgs {
-    #[arg(long, default_value = ".")]
-    pub(crate) root: PathBuf,
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ReportsPublishManifestArgs {
-    #[arg(long, default_value = ".")]
-    pub(crate) root: PathBuf,
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ReportCatalogArgs {
-    #[arg(long, default_value = ".")]
-    pub(crate) root: PathBuf,
 }
 
 #[derive(Debug, Clone, Args)]

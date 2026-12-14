@@ -87,6 +87,17 @@ pub enum ExtractError {
 }
 
 impl ExtractError {
+    /// Adapter-facing message, preserving the native diagnostic wording.
+    #[must_use]
+    pub fn message(&self) -> String {
+        if let Self::InvalidRequest { message, .. } = self {
+            message.clone()
+        } else {
+            self.diagnostic()
+                .map_or_else(|| self.to_string(), |diagnostic| diagnostic.message.clone())
+        }
+    }
+
     pub(crate) fn invalid_request(message: impl Into<String>) -> Self {
         Self::InvalidRequest {
             code: DiagnosticCode::ErrExtractInvalidRequest,
@@ -577,6 +588,26 @@ pub(super) const XML: XmlErrors = XmlErrors {
 mod tests {
     use super::{ExtractError, RecoveryHintKind};
     use std::error::Error as _;
+
+    #[test]
+    fn adapter_message_keeps_native_wording_without_code_prefix() {
+        let hint = RecoveryHintKind::InspectInput {
+            description: "input".into(),
+        };
+        let errors = [
+            ExtractError::invalid_request("invalid"),
+            ExtractError::unsupported("unsupported", hint.clone()),
+            ExtractError::malformed("malformed", hint.clone()),
+            ExtractError::ambiguous("ambiguous", None, hint),
+        ];
+        for (error, expected) in
+            errors
+                .iter()
+                .zip(["invalid", "unsupported", "malformed", "ambiguous"])
+        {
+            assert_eq!(error.message(), expected);
+        }
+    }
 
     #[test]
     fn extract_error_hints_are_supplied_by_caller() {

@@ -144,8 +144,9 @@ fn with_cleanup_error(
 }
 
 /// Receipt fields a direct pour reports inside its private staging directory.
-const RENDERED_FORMULA_FIELD: &str = "rendered_formula";
-const PLAN_PATH_FIELD: &str = "graph.plan_path";
+pub const RENDERED_FORMULA_FIELD: &str = "rendered_formula";
+/// Receipt field holding the graph plan path.
+pub const PLAN_PATH_FIELD: &str = "graph.plan_path";
 
 /// Private staging directory of a direct pour, removed when the command ends.
 struct DirectStaging {

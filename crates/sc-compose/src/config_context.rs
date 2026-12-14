@@ -30,18 +30,7 @@ impl CommandContext {
             .warnings
             .iter()
             .map(|warning| {
-                let code = match warning {
-                    ConfigWarning::FileUnparsable { .. } => {
-                        DiagnosticCode::WarnConfigFileUnparsable
-                    }
-                    ConfigWarning::FileUnreadable { .. } => {
-                        DiagnosticCode::WarnConfigFileUnreadable
-                    }
-                    ConfigWarning::UnknownKey { .. } => DiagnosticCode::WarnConfigUnknownKey,
-                    ConfigWarning::RootMissing { .. } => DiagnosticCode::WarnConfigRootMissing,
-                    ConfigWarning::RootNotFolder { .. } => DiagnosticCode::WarnConfigRootNotFolder,
-                    ConfigWarning::InvalidValue { .. } => DiagnosticCode::WarnConfigInvalidValue,
-                };
+                let code = config_warning_code(warning);
                 Diagnostic::new(DiagnosticSeverity::Warning, code, warning.to_string())
             })
             .collect();
@@ -69,14 +58,25 @@ impl CommandContext {
         })
     }
 
-    pub(crate) fn apply_roots(&self, request: &mut sc_composer::ComposeRequest) {
-        request.policy.allowed_roots.extend(
-            self.settings
-                .allowed_roots
-                .iter()
-                .map(|root| sc_composer::ConfiningRoot::from_path_buf(root.path.clone())),
-        );
+    pub(crate) fn confining_roots(&self) -> Vec<sc_composer::ConfiningRoot> {
+        self.settings
+            .allowed_roots
+            .iter()
+            .map(|root| sc_composer::ConfiningRoot::from_path_buf(root.path.clone()))
+            .collect()
     }
+
+    pub(crate) fn apply_roots(&self, request: &mut sc_composer::ComposeRequest) {
+        request.policy.allowed_roots.extend(self.confining_roots());
+    }
+}
+
+fn config_warning_code(warning: &ConfigWarning) -> DiagnosticCode {
+    DiagnosticCode::ALL
+        .iter()
+        .copied()
+        .find(|code| code.as_str() == warning.code())
+        .expect("configuration warning code is registered")
 }
 
 fn load_command_settings(
@@ -87,7 +87,7 @@ fn load_command_settings(
     if let Command::Bead(args) = command {
         let (request_args, operation, root, _) = crate::commands::bead::revision_arguments(args);
         if let Some(path) = &request_args.request {
-            if root.is_some_and(|value| value.get().is_err()) {
+            if root.is_some_and(|value| sc_composer_beads::BeadId::new(value).is_err()) {
                 return (empty_request_settings(cwd), None);
             }
             let parsed = std::fs::read_to_string(path)
@@ -167,13 +167,13 @@ fn command_root(command: &Command) -> Option<&Path> {
         Command::Validate(args) => Some(&args.common.root),
         Command::Verify(args) => Some(&args.common.root),
         Command::Reports(args) => Some(match &args.command {
-            ReportsSubcommand::Init(args) => &args.root,
             ReportsSubcommand::Smoke(args) => &args.root,
             ReportsSubcommand::Finalize(args) => &args.root,
             ReportsSubcommand::RenderSpec(args) => &args.root,
-            ReportsSubcommand::Index(args) => &args.root,
-            ReportsSubcommand::Verify(args) => &args.root,
-            ReportsSubcommand::PublishManifest(args) => &args.root,
+            ReportsSubcommand::Init(args)
+            | ReportsSubcommand::Index(args)
+            | ReportsSubcommand::Verify(args)
+            | ReportsSubcommand::PublishManifest(args) => &args.root,
         }),
         Command::ReportRenderMany(args) => Some(&args.root),
         Command::ReportCatalog(args) => Some(&args.root),
@@ -192,6 +192,65 @@ pub(crate) fn setting_path(
 
 #[cfg(test)]
 mod bead_workspace_tests {
+    #[test]
+    fn config_warning_codes_match_the_core_registry() {
+        use sc_compose_config::{ConfigWarning, SettingSource};
+        use sc_composer::DiagnosticCode;
+        let path = std::path::PathBuf::from("config.toml");
+        let warnings = [
+            (
+                ConfigWarning::FileUnparsable {
+                    path: path.clone(),
+                    line: 1,
+                    column: 1,
+                    message: "parse".into(),
+                },
+                DiagnosticCode::WarnConfigFileUnparsable,
+            ),
+            (
+                ConfigWarning::FileUnreadable {
+                    path: path.clone(),
+                    message: "read".into(),
+                },
+                DiagnosticCode::WarnConfigFileUnreadable,
+            ),
+            (
+                ConfigWarning::UnknownKey {
+                    key: "unknown".into(),
+                    source: SettingSource::BuiltIn,
+                },
+                DiagnosticCode::WarnConfigUnknownKey,
+            ),
+            (
+                ConfigWarning::RootMissing {
+                    name: "templates".into(),
+                    path: path.clone(),
+                    source: SettingSource::BuiltIn,
+                },
+                DiagnosticCode::WarnConfigRootMissing,
+            ),
+            (
+                ConfigWarning::RootNotFolder {
+                    name: "templates".into(),
+                    path,
+                    source: SettingSource::BuiltIn,
+                },
+                DiagnosticCode::WarnConfigRootNotFolder,
+            ),
+            (
+                ConfigWarning::InvalidValue {
+                    key: "mode".into(),
+                    source: SettingSource::BuiltIn,
+                    message: "invalid".into(),
+                },
+                DiagnosticCode::WarnConfigInvalidValue,
+            ),
+        ];
+        for (warning, expected) in warnings {
+            assert_eq!(super::config_warning_code(&warning), expected);
+        }
+    }
+
     #[test]
     fn regular_file_workspace_retains_not_directory_error_kind() {
         let file = tempfile::NamedTempFile::new().unwrap();

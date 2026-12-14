@@ -70,6 +70,72 @@ pub enum ExtractionSource {
     Raw(RawExtractionSource),
 }
 
+impl ExtractionSource {
+    /// Stable source kind used by presentation adapters.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Xml(XmlExtractionSource::Attribute { .. }) => "attribute",
+            Self::Xml(XmlExtractionSource::TextNode) => "text_node",
+            Self::Xml(XmlExtractionSource::ElementContent) => "element_content",
+            Self::Json(JsonExtractionSource::StringValue)
+            | Self::Toml(TomlExtractionSource::StringValue) => "string_value",
+            Self::Yaml(YamlExtractionSource::StringScalar) => "string_scalar",
+            Self::Raw(RawExtractionSource::TextSpan) => "text_span",
+        }
+    }
+    /// Attribute name, when this source names an XML attribute.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::Xml(XmlExtractionSource::Attribute { name }) => Some(name),
+            _ => None,
+        }
+    }
+}
+
+impl ExtractionPathSegment {
+    /// Stable segment kind used by presentation adapters.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Xml(XmlPathSegment::Element { .. }) => "element",
+            Self::Xml(XmlPathSegment::Attribute { .. }) => "attribute",
+            Self::Json(JsonPathSegment::ObjectKey { .. }) => "object_key",
+            Self::Json(JsonPathSegment::ArrayIndex { .. })
+            | Self::Toml(TomlPathSegment::ArrayIndex { .. }) => "array_index",
+            Self::Yaml(YamlPathSegment::MappingKey { .. }) => "mapping_key",
+            Self::Yaml(YamlPathSegment::SequenceIndex { .. }) => "sequence_index",
+            Self::Toml(TomlPathSegment::TableKey { .. }) => "table_key",
+            Self::Raw(_) => "text_span",
+        }
+    }
+    /// Element, attribute or mapping-key name, when present.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::Xml(
+                XmlPathSegment::Element { name, .. } | XmlPathSegment::Attribute { name },
+            ) => Some(name),
+            Self::Json(JsonPathSegment::ObjectKey { key })
+            | Self::Yaml(YamlPathSegment::MappingKey { key })
+            | Self::Toml(TomlPathSegment::TableKey { key }) => Some(key),
+            _ => None,
+        }
+    }
+    /// XML element ordinal or sequence/array index, when present.
+    #[must_use]
+    pub const fn ordinal(&self) -> Option<usize> {
+        match self {
+            Self::Xml(XmlPathSegment::Element { ordinal, .. }) => Some(*ordinal),
+            Self::Json(JsonPathSegment::ArrayIndex { index })
+            | Self::Toml(TomlPathSegment::ArrayIndex { index })
+            | Self::Yaml(YamlPathSegment::SequenceIndex { index }) => Some(*index),
+            _ => None,
+        }
+    }
+}
+
 /// Output format supported by the initial extraction contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

@@ -2,20 +2,18 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::anyhow;
-use sc_observability::{
-    ConsoleSink, LoggerConfig, RetainedLogPolicy, ServiceName, SinkRegistration,
-};
+use sc_observability::{ConsoleSink, LoggerConfig, SinkRegistration};
 
 use sc_observability::v2::Logger;
 
 use crate::CommandError;
-use crate::observability::validated_service_name;
+use crate::observability::service_name;
 
 pub(crate) fn build_logger_for_root(
     log_root: PathBuf,
     wants_json: bool,
 ) -> Result<Logger, CommandError> {
-    build_logger_with_config(build_logger_config(log_root)?, wants_json)
+    build_logger_with_config(build_logger_config(log_root), wants_json)
 }
 
 pub(super) fn build_logger_with_config(
@@ -36,17 +34,8 @@ pub(super) fn build_logger_with_config(
         .map_err(|error| CommandError::usage(anyhow!(error).context(context)))
 }
 
-fn build_service_name() -> Result<ServiceName, CommandError> {
-    validated_service_name().map_err(|error| {
-        CommandError::usage(anyhow!("invalid observability service name: {error}"))
-    })
-}
-
-pub(super) fn build_logger_config(log_root: PathBuf) -> Result<LoggerConfig, CommandError> {
-    let mut config = LoggerConfig::default_for(build_service_name()?, log_root);
+pub(super) fn build_logger_config(log_root: PathBuf) -> LoggerConfig {
+    let mut config = LoggerConfig::default_for(service_name(), log_root);
     config.enable_console_sink = false;
-    // Keep logger-managed retained-log maintenance enabled using
-    // sc-observability 1.5.0 defaults rather than adding a repo-local policy.
-    config.retained_log_policy = RetainedLogPolicy::default();
-    Ok(config)
+    config
 }

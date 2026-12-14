@@ -7,10 +7,8 @@ use sc_compose_config::{AllowedRoot, ConfigWarning};
 use sc_composer::{
     ComposeResult, Diagnostic, ExpandedTemplate, ExtractionDiagnostic, ExtractionPathSegment,
     ExtractionReport, ExtractionSource, Frontmatter, FrontmatterInitResult, InitResult,
-    JsonExtractionSource, JsonPathSegment, ParsedTemplate, RawExtractionSource, RawPathSegment,
-    RenderedArtifact, Renderer, ResolveResult, TomlExtractionSource, TomlPathSegment,
-    ValidationReport, VerifyResult, XmlExtractionSource, XmlPathSegment, YamlExtractionSource,
-    YamlPathSegment,
+    ParsedTemplate, RawPathSegment, RenderedArtifact, Renderer, ResolveResult, ValidationReport,
+    VerifyResult,
 };
 
 use crate::convert::{json_to_py, py_to_json_value};
@@ -43,32 +41,6 @@ impl PyEffectiveRoots {
     #[getter]
     fn warnings(&self) -> Vec<BTreeMap<String, String>> {
         self.warnings.iter().map(ConfigWarning::fields).collect()
-    }
-}
-
-fn extraction_source_kind_str(source: &ExtractionSource) -> &'static str {
-    match source {
-        ExtractionSource::Xml(XmlExtractionSource::Attribute { .. }) => "attribute",
-        ExtractionSource::Xml(XmlExtractionSource::TextNode) => "text_node",
-        ExtractionSource::Xml(XmlExtractionSource::ElementContent) => "element_content",
-        ExtractionSource::Json(JsonExtractionSource::StringValue)
-        | ExtractionSource::Toml(TomlExtractionSource::StringValue) => "string_value",
-        ExtractionSource::Yaml(YamlExtractionSource::StringScalar) => "string_scalar",
-        ExtractionSource::Raw(RawExtractionSource::TextSpan) => "text_span",
-    }
-}
-
-fn xml_path_segment_kind_str(segment: &ExtractionPathSegment) -> &'static str {
-    match segment {
-        ExtractionPathSegment::Xml(XmlPathSegment::Element { .. }) => "element",
-        ExtractionPathSegment::Xml(XmlPathSegment::Attribute { .. }) => "attribute",
-        ExtractionPathSegment::Json(JsonPathSegment::ObjectKey { .. }) => "object_key",
-        ExtractionPathSegment::Json(JsonPathSegment::ArrayIndex { .. })
-        | ExtractionPathSegment::Toml(TomlPathSegment::ArrayIndex { .. }) => "array_index",
-        ExtractionPathSegment::Yaml(YamlPathSegment::MappingKey { .. }) => "mapping_key",
-        ExtractionPathSegment::Yaml(YamlPathSegment::SequenceIndex { .. }) => "sequence_index",
-        ExtractionPathSegment::Toml(TomlPathSegment::TableKey { .. }) => "table_key",
-        ExtractionPathSegment::Raw(RawPathSegment { .. }) => "text_span",
     }
 }
 
@@ -168,21 +140,12 @@ pub(crate) struct PyExtractionSource {
 impl PyExtractionSource {
     #[getter]
     fn kind(&self) -> &'static str {
-        extraction_source_kind_str(&self.inner)
+        self.inner.kind()
     }
 
     #[getter]
     fn name(&self) -> Option<String> {
-        match &self.inner {
-            ExtractionSource::Xml(XmlExtractionSource::Attribute { name }) => Some(name.clone()),
-            ExtractionSource::Xml(
-                XmlExtractionSource::TextNode | XmlExtractionSource::ElementContent,
-            )
-            | ExtractionSource::Json(JsonExtractionSource::StringValue)
-            | ExtractionSource::Yaml(YamlExtractionSource::StringScalar)
-            | ExtractionSource::Toml(TomlExtractionSource::StringValue)
-            | ExtractionSource::Raw(RawExtractionSource::TextSpan) => None,
-        }
+        self.inner.name().map(str::to_owned)
     }
 
     fn __repr__(&self) -> String {
@@ -204,40 +167,24 @@ pub(crate) struct PyExtractionPathSegment {
 impl PyExtractionPathSegment {
     #[getter]
     fn kind(&self) -> &'static str {
-        xml_path_segment_kind_str(&self.inner)
+        self.inner.kind()
     }
 
     #[getter]
     fn name(&self) -> String {
-        match &self.inner {
-            ExtractionPathSegment::Xml(
-                XmlPathSegment::Element { name, .. } | XmlPathSegment::Attribute { name },
-            ) => name.clone(),
-            ExtractionPathSegment::Json(JsonPathSegment::ObjectKey { key })
-            | ExtractionPathSegment::Yaml(YamlPathSegment::MappingKey { key })
-            | ExtractionPathSegment::Toml(TomlPathSegment::TableKey { key }) => key.clone(),
-            ExtractionPathSegment::Json(JsonPathSegment::ArrayIndex { index })
-            | ExtractionPathSegment::Yaml(YamlPathSegment::SequenceIndex { index })
-            | ExtractionPathSegment::Toml(TomlPathSegment::ArrayIndex { index }) => {
-                index.to_string()
-            }
-            ExtractionPathSegment::Raw(RawPathSegment { .. }) => "text_span".to_owned(),
-        }
+        self.inner.name().map_or_else(
+            || {
+                self.inner
+                    .ordinal()
+                    .map_or_else(|| "text_span".to_owned(), |index| index.to_string())
+            },
+            str::to_owned,
+        )
     }
 
     #[getter]
     fn ordinal(&self) -> Option<usize> {
-        match &self.inner {
-            ExtractionPathSegment::Xml(XmlPathSegment::Element { ordinal, .. }) => Some(*ordinal),
-            ExtractionPathSegment::Xml(XmlPathSegment::Attribute { .. })
-            | ExtractionPathSegment::Json(JsonPathSegment::ObjectKey { .. })
-            | ExtractionPathSegment::Yaml(YamlPathSegment::MappingKey { .. })
-            | ExtractionPathSegment::Toml(TomlPathSegment::TableKey { .. })
-            | ExtractionPathSegment::Raw(RawPathSegment { .. }) => None,
-            ExtractionPathSegment::Json(JsonPathSegment::ArrayIndex { index })
-            | ExtractionPathSegment::Yaml(YamlPathSegment::SequenceIndex { index })
-            | ExtractionPathSegment::Toml(TomlPathSegment::ArrayIndex { index }) => Some(*index),
-        }
+        self.inner.ordinal()
     }
 
     #[getter]
@@ -336,7 +283,7 @@ impl PyExtractionOccurrence {
             "ExtractionOccurrence(variable={:?}, path_len={}, source={}, rendered_text={:?})",
             self.inner.variable.as_str(),
             self.inner.path.len(),
-            extraction_source_kind_str(&self.inner.source),
+            self.inner.source.kind(),
             self.inner.rendered_text,
         )
     }

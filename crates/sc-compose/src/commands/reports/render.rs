@@ -1,7 +1,7 @@
 use crate::config_context::CommandContext;
 
 use super::map_report_error;
-use crate::commands::reports::{ReportCatalogArgs, ReportRenderManyArgs, ReportsRenderSpecArgs};
+use crate::commands::reports::{ReportRenderManyArgs, ReportsRenderSpecArgs, RootArgs};
 use crate::exit_codes;
 use crate::{CommandError, print_json};
 use sc_compose_reports::{
@@ -31,7 +31,7 @@ pub(crate) fn run_reports_render_spec(
 }
 
 pub(crate) fn run_report_catalog(
-    args: &ReportCatalogArgs,
+    args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
     let catalog = report_catalog(&args.root).map_err(map_report_error)?;
