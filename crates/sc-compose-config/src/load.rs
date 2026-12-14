@@ -77,7 +77,7 @@ fn canonical_display_with(
 fn canonical_display(path: &Path) -> PathBuf {
     #[cfg(windows)]
     {
-        canonical_display_with(path, |candidate| candidate.canonicalize())
+        canonical_display_with(path, Path::canonicalize)
     }
     #[cfg(not(windows))]
     {
