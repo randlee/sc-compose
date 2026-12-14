@@ -56,6 +56,7 @@ def test_import_surface_exposes_c2_api() -> None:
         "Frontmatter",
         "FrontmatterInitResult",
         "InitResult",
+        "WriteResult",
         "LoadedTemplateRequest",
         "NamedTemplateAsset",
         "PassConfig",
@@ -81,6 +82,7 @@ def test_import_surface_exposes_c2_api() -> None:
         "XmlPathSegment",
         "compose",
         "compose_file",
+        "collect_variables",
         "discover_all_pass_tokens",
         "discover_tokens",
         "discover_tokens_with_brace_count",
@@ -88,6 +90,7 @@ def test_import_surface_exposes_c2_api() -> None:
         "extract_variables",
         "frontmatter_init",
         "init_workspace",
+        "load_var_file",
         "input_value_from_yaml",
         "parse_template_document",
         "render_all",
@@ -99,6 +102,8 @@ def test_import_surface_exposes_c2_api() -> None:
         "validate",
         "validate_input_value",
         "verify",
+        "template_init",
+        "write_composed",
     ]
 
     for name in required:

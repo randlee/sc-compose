@@ -793,6 +793,38 @@ pub(crate) struct PyFrontmatterInitResult {
     pub(crate) inner: FrontmatterInitResult,
 }
 
+#[pyclass(name = "WriteResult")]
+#[derive(Clone, Debug)]
+pub(crate) struct PyWriteResult {
+    pub(crate) inner: sc_composer::WriteResult,
+}
+
+#[pymethods]
+impl PyWriteResult {
+    #[getter]
+    fn output_path(&self) -> Option<String> {
+        self.inner
+            .output_path
+            .as_ref()
+            .map(|path| path.display().to_string())
+    }
+
+    #[getter]
+    fn bytes_written(&self) -> Option<usize> {
+        self.inner.bytes_written
+    }
+
+    #[getter]
+    fn would_change(&self) -> Option<bool> {
+        self.inner.would_change
+    }
+
+    #[getter]
+    fn appended(&self) -> bool {
+        self.inner.appended
+    }
+}
+
 #[pymethods]
 impl PyFrontmatterInitResult {
     #[getter]

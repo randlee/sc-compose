@@ -3,6 +3,7 @@ use std::fmt;
 use anyhow::{Error, anyhow};
 use sc_composer::{
     ComposeError, Diagnostic, DiagnosticCode, DiagnosticSeverity, RecoveryHint, RecoveryHintKind,
+    WriteError,
 };
 
 #[derive(Debug)]
@@ -77,21 +78,14 @@ impl CommandError {
         }
     }
 
-    pub(crate) fn render_append(
-        error: Error,
-        diagnostic_code: DiagnosticCode,
-        recovery_hints: Vec<RecoveryHint>,
-    ) -> Self {
+    pub(crate) fn write_output(error: WriteError) -> Self {
+        let diagnostic = error.diagnostic().clone();
         Self {
             exit_code: crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
-            diagnostic_code: Some(diagnostic_code),
-            diagnostics: vec![append_diagnostic(
-                diagnostic_code,
-                format!("{error:#}"),
-                &recovery_hints,
-            )],
-            recovery_hints,
-            error,
+            diagnostic_code: Some(diagnostic.code),
+            diagnostics: vec![diagnostic],
+            recovery_hints: error.recovery_hints().to_vec(),
+            error: anyhow!(error),
         }
     }
 
@@ -140,23 +134,6 @@ impl fmt::Display for CommandError {
 }
 
 impl std::error::Error for CommandError {}
-
-/// Build the error diagnostic, naming the path of an inspect-path hint so the
-/// `--json` envelope, which carries diagnostics only, keeps the recovery target.
-fn append_diagnostic(
-    code: DiagnosticCode,
-    message: String,
-    recovery_hints: &[RecoveryHint],
-) -> Diagnostic {
-    let diagnostic = Diagnostic::new(DiagnosticSeverity::Error, code, message);
-    match recovery_hints.iter().find_map(|hint| match &hint.kind {
-        RecoveryHintKind::InspectPath { path } => Some(path.clone()),
-        _ => None,
-    }) {
-        Some(path) => diagnostic.with_path(path),
-        None => diagnostic,
-    }
-}
 
 fn format_recovery_hint(hint: &RecoveryHint) -> String {
     match &hint.kind {

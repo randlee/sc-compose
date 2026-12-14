@@ -1,10 +1,10 @@
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::anyhow;
 use sc_composer::{
     ComposeRequest, CompositionObserver, Diagnostic, DiagnosticCode, DiagnosticSeverity,
-    RecoveryHint, RecoveryHintKind, ValidationOutcomeEvent,
+    ValidationOutcomeEvent,
 };
 
 use crate::cli::RenderBehaviorArgs;
@@ -14,84 +14,140 @@ use crate::{CommandError, print_diagnostic_messages, print_json};
 pub(super) fn emit_render_output(
     request: &ComposeRequest,
     args: &RenderBehaviorArgs,
-    resolved_path: &Path,
+    result: &sc_composer::ComposeResult,
     checked_output: &sc_composer::CheckedOutput,
     warnings: Vec<Diagnostic>,
     render_check: Option<sc_composer::RenderCheckReport>,
     includes: bool,
 ) -> Result<(), CommandError> {
+    let resolved_path = &result.resolve_result.resolved_path;
     let rendered_text = checked_output.body();
     let add_stdout_newline = !(includes
         && request.guidance_block.as_deref().is_none_or(str::is_empty)
         && request.user_prompt.as_deref().is_none_or(str::is_empty)
         && rendered_text.ends_with("\r\n"));
     let output_path: Option<&Path> = args.output.as_deref().or(args.append.as_deref());
-    let derived_path = derived_output_path(request, output_path);
-    let would_change = if args.dry_run {
-        render_would_change(&derived_path, rendered_text)?
-    } else {
-        false
-    };
-    let bytes_written = if args.dry_run {
-        None
-    } else if let Some(output) = args.append.as_ref() {
-        Some(append_json_record(output, resolved_path, rendered_text)?)
-    } else if let Some(output) = output_path {
-        Some(write_checked_output(checked_output, output)?)
-    } else {
-        // Plain stdout uses println!, so the logical render target includes
-        // its trailing newline even though the JSON body does not.
-        Some(rendered_text.len() + usize::from(add_stdout_newline))
-    };
-
+    let output = prepare_render_output(
+        request,
+        args,
+        result,
+        output_path,
+        rendered_text,
+        add_stdout_newline,
+    )?;
     if args.json {
-        let payload = if args.dry_run {
-            let mut payload = serde_json::json!({
-                "would_write": to_forward_slash(&derived_path),
-                "would_change": would_change,
-                "template": to_forward_slash(resolved_path),
-                "rendered_preview": rendered_text,
-            });
-            add_render_check(&mut payload, render_check)?;
-            payload
-        } else if output_path.is_none() {
-            let mut payload = serde_json::json!({
-                "output_path": "stdout",
-                "bytes_written": bytes_written.unwrap_or_default(),
-                "template": to_forward_slash(resolved_path),
-                "body": rendered_text,
-            });
-            add_render_check(&mut payload, render_check)?;
-            payload
-        } else {
-            let mut payload = serde_json::json!({
-                "output_path": output_path
-                    .map_or_else(|| "stdout".to_owned(), to_forward_slash),
-                "bytes_written": bytes_written.unwrap_or_default(),
-                "template": to_forward_slash(resolved_path),
-            });
-            if args.append.is_some() {
-                payload["appended"] = serde_json::Value::Bool(true);
-            }
-            add_render_check(&mut payload, render_check)?;
-            payload
-        };
-        print_json(None, payload, warnings).map_err(CommandError::usage)?;
+        emit_render_json(
+            args,
+            output_path,
+            resolved_path,
+            rendered_text,
+            render_check,
+            &output,
+            warnings,
+        )?;
     } else if args.dry_run {
-        println!("template: {}", resolved_path.display());
-        println!("would_write: {}", derived_path.display());
-        println!("would_change: {would_change}");
-        if !warnings.is_empty() {
-            println!();
-            print_diagnostic_messages(&warnings);
-        }
-        println!();
-        println!("{rendered_text}");
+        emit_render_dry_run(resolved_path, rendered_text, &output, &warnings);
     } else if output_path.is_none() {
         emit_stdout(checked_output, add_stdout_newline)?;
     }
 
     Ok(())
+}
+
+struct RenderOutputInfo {
+    derived_path: PathBuf,
+    would_change: bool,
+    bytes_written: Option<usize>,
+}
+
+fn prepare_render_output(
+    request: &ComposeRequest,
+    args: &RenderBehaviorArgs,
+    result: &sc_composer::ComposeResult,
+    output_path: Option<&Path>,
+    rendered_text: &str,
+    add_stdout_newline: bool,
+) -> Result<RenderOutputInfo, CommandError> {
+    let derived_path = derived_output_path(request, output_path);
+    let selected_output = args
+        .dry_run
+        .then_some(derived_path.as_path())
+        .or(output_path);
+    let write_result = sc_composer::write_composed(
+        result,
+        selected_output,
+        args.dry_run,
+        args.append.is_some() && !args.dry_run,
+    )
+    .map_err(CommandError::write_output)?;
+    let bytes_written = if args.dry_run {
+        None
+    } else if output_path.is_none() {
+        // Plain stdout uses println!, so the logical render target includes
+        // its trailing newline even though the JSON body does not.
+        Some(rendered_text.len() + usize::from(add_stdout_newline))
+    } else {
+        write_result.bytes_written
+    };
+    Ok(RenderOutputInfo {
+        derived_path,
+        would_change: write_result.would_change.unwrap_or(false),
+        bytes_written,
+    })
+}
+
+fn emit_render_json(
+    args: &RenderBehaviorArgs,
+    output_path: Option<&Path>,
+    resolved_path: &Path,
+    rendered_text: &str,
+    render_check: Option<sc_composer::RenderCheckReport>,
+    output: &RenderOutputInfo,
+    warnings: Vec<Diagnostic>,
+) -> Result<(), CommandError> {
+    let mut payload = if args.dry_run {
+        serde_json::json!({
+            "would_write": to_forward_slash(&output.derived_path),
+            "would_change": output.would_change,
+            "template": to_forward_slash(resolved_path),
+            "rendered_preview": rendered_text,
+        })
+    } else if output_path.is_none() {
+        serde_json::json!({
+            "output_path": "stdout",
+            "bytes_written": output.bytes_written.unwrap_or_default(),
+            "template": to_forward_slash(resolved_path),
+            "body": rendered_text,
+        })
+    } else {
+        serde_json::json!({
+            "output_path": output_path.map_or_else(|| "stdout".to_owned(), to_forward_slash),
+            "bytes_written": output.bytes_written.unwrap_or_default(),
+            "template": to_forward_slash(resolved_path),
+        })
+    };
+    if !args.dry_run && output_path.is_some() && args.append.is_some() {
+        payload["appended"] = serde_json::Value::Bool(true);
+    }
+    add_render_check(&mut payload, render_check)?;
+    print_json(None, payload, warnings).map_err(CommandError::usage)
+}
+
+fn emit_render_dry_run(
+    resolved_path: &Path,
+    rendered_text: &str,
+    output: &RenderOutputInfo,
+    warnings: &[Diagnostic],
+) {
+    println!("template: {}", resolved_path.display());
+    println!("would_write: {}", output.derived_path.display());
+    println!("would_change: {}", output.would_change);
+    if !warnings.is_empty() {
+        println!();
+        print_diagnostic_messages(warnings);
+    }
+    println!();
+    println!("{rendered_text}");
 }
 
 fn emit_stdout(
@@ -109,174 +165,6 @@ fn emit_stdout(
             }
         })
         .map_err(|error| CommandError::render_write(anyhow!(error)))
-}
-
-fn write_checked_output(
-    checked_output: &sc_composer::CheckedOutput,
-    output: &Path,
-) -> Result<usize, CommandError> {
-    let mut file = std::fs::File::create(output).map_err(|error| {
-        CommandError::render_write(
-            anyhow!(error).context(format!("failed to write {}", output.display())),
-        )
-    })?;
-    checked_output.emit(&mut file).map_err(|error| {
-        CommandError::render_write(
-            anyhow!(error).context(format!("failed to write {}", output.display())),
-        )
-    })?;
-    usize::try_from(
-        std::fs::metadata(output)
-            .map_err(|error| {
-                CommandError::render_write(
-                    anyhow!(error).context(format!("failed to stat {}", output.display())),
-                )
-            })?
-            .len(),
-    )
-    .map_err(|error| {
-        CommandError::render_write(
-            anyhow!(error).context(format!("output too large to report {}", output.display())),
-        )
-    })
-}
-
-fn append_json_record(
-    path: &Path,
-    template_path: &Path,
-    rendered: &str,
-) -> Result<usize, CommandError> {
-    let line = render_json_record(template_path, rendered)?;
-    let mut file = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
-        .map_err(|error| {
-            CommandError::render_write(
-                anyhow!(error).context(format!("failed to open {}", path.display())),
-            )
-        })?;
-    file.lock().map_err(|error| {
-        CommandError::render_write(anyhow!(error).context("failed to lock append target"))
-    })?;
-    let original_len = file
-        .metadata()
-        .map_err(|error| {
-            CommandError::render_write(anyhow!(error).context(format!(
-                "failed to inspect append target {}",
-                path.display()
-            )))
-        })?
-        .len();
-    if original_len > 0 {
-        file.seek(SeekFrom::End(-1))
-            .map_err(|error| CommandError::render_write(anyhow!(error)))?;
-        let mut tail = [0];
-        file.read_exact(&mut tail)
-            .map_err(|error| CommandError::render_write(anyhow!(error)))?;
-        if tail[0] != b'\n' {
-            return Err(CommandError::render_append(
-                anyhow!("append target must end with a newline"),
-                DiagnosticCode::ErrRenderAppendNoFinalNewline,
-                vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
-                    path: path.to_path_buf(),
-                })],
-            ));
-        }
-    }
-    file.seek(SeekFrom::End(0))
-        .map_err(|error| CommandError::render_write(anyhow!(error)))?;
-    if let Err(error) = file.write_all(line.as_bytes()).and_then(|()| file.flush()) {
-        let rollback = file.set_len(original_len);
-        return Err(append_failure(path, error, rollback));
-    }
-    Ok(line.len())
-}
-
-fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, CommandError> {
-    let checked = sc_composer::check_rendered_output(
-        sc_composer::OutputFormat::Json,
-        template_path,
-        rendered,
-    )
-    .map_err(CommandError::render_check)?;
-    // The body already passed JSON syntax validation. Inspect only its root
-    // token, avoiding a numeric conversion that would reject valid exponents.
-    if !checked.body().trim_start().starts_with('{') {
-        return Err(CommandError::render_append(
-            anyhow!("--append requires the rendered output to be a JSON object"),
-            DiagnosticCode::ErrRenderAppendNotObject,
-            vec![RecoveryHint::new(RecoveryHintKind::InspectInput {
-                description: "the rendered output; --append requires a JSON object".to_owned(),
-            })],
-        ));
-    }
-    let object: std::collections::BTreeMap<String, Box<serde_json::value::RawValue>> =
-        serde_json::from_str(checked.body()).map_err(|error| {
-            CommandError::render_append(
-                anyhow!(error).context(format!(
-                    "failed to parse checked JSON from template {}",
-                    template_path.display()
-                )),
-                DiagnosticCode::ErrRenderJsonMalformed,
-                Vec::new(),
-            )
-        })?;
-    let mut line = serde_json::to_string(&object)
-        .map_err(|error| CommandError::render_write(anyhow!(error)))?;
-    compact_json_whitespace(&mut line);
-    line.push('\n');
-    Ok(line)
-}
-
-/// Map a failed append write, and the result of rolling the file back, to the
-/// command error. A failed rollback may leave a partial last line, so it names
-/// the append target and carries an inspect-path recovery hint.
-fn append_failure(
-    path: &Path,
-    error: std::io::Error,
-    rollback: std::io::Result<()>,
-) -> CommandError {
-    match rollback {
-        Ok(()) => CommandError::render_write(
-            anyhow!(error).context("failed to append JSON record; restored append target"),
-        ),
-        Err(rollback_error) => CommandError::render_append(
-            anyhow!(error).context(format!(
-                "failed to append JSON record; rollback also failed ({rollback_error}); a partial last line may remain; inspect and restore the append target {}",
-                sc_composer_beads::error::escape_human_text(&path.display().to_string())
-            )),
-            DiagnosticCode::ErrRenderWrite,
-            vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: path.to_path_buf(),
-            })],
-        ),
-    }
-}
-
-/// Compact already validated JSON without parsing numeric or string lexemes again.
-fn compact_json_whitespace(json: &mut String) {
-    let mut in_string = false;
-    let mut escaped = false;
-    json.retain(|character| {
-        if in_string {
-            if escaped {
-                escaped = false;
-            } else if character == '\\' {
-                escaped = true;
-            } else if character == '"' {
-                in_string = false;
-            }
-            true
-        } else if character == '"' {
-            in_string = true;
-            true
-        } else {
-            !matches!(character, ' ' | '\t' | '\r' | '\n')
-        }
-    });
 }
 
 fn add_render_check(
@@ -338,112 +226,4 @@ fn derived_output_path(request: &ComposeRequest, explicit: Option<&Path>) -> Pat
             String::new()
         };
     sc_composer::derived_output_path(request, explicit, &id)
-}
-
-fn render_would_change(output_path: &Path, rendered_text: &str) -> Result<bool, CommandError> {
-    match std::fs::read(output_path) {
-        Ok(existing) => Ok(existing != rendered_text.as_bytes()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(true),
-        Err(error) => Err(CommandError::render_write(
-            anyhow!(error).context(format!("failed to read {}", output_path.display())),
-        )),
-    }
-}
-
-#[cfg(test)]
-mod append_failure_tests {
-    use super::{append_failure, render_would_change};
-    use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
-    use std::io::{Error, ErrorKind};
-    use std::path::Path;
-
-    #[test]
-    fn failed_rollback_names_the_target_and_hints_inspect_path() {
-        let path = Path::new("out/records.jsonl");
-        let error = append_failure(
-            path,
-            Error::new(ErrorKind::StorageFull, "disk full"),
-            Err(Error::other("truncate failed")),
-        );
-        assert_eq!(error.diagnostic_code, Some(DiagnosticCode::ErrRenderWrite));
-        assert_eq!(
-            error.recovery_hints,
-            vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: path.to_path_buf()
-            })]
-        );
-        let message = format!("{:#}", error.error);
-        assert!(message.contains("out/records.jsonl"), "{message}");
-        assert!(error.diagnostics[0].message.contains("out/records.jsonl"));
-    }
-
-    #[test]
-    fn failed_rollback_json_envelope_and_human_text_name_the_escaped_target() {
-        let path = Path::new("out/rec\u{1b}[2Jords.jsonl");
-        let error = append_failure(
-            path,
-            Error::new(ErrorKind::StorageFull, "disk full"),
-            Err(Error::other("truncate failed")),
-        );
-        let envelope =
-            crate::json_output::envelope(serde_json::json!({}), error.diagnostics.clone());
-        assert_eq!(envelope["diagnostics"][0]["code"], "ERR_RENDER_WRITE");
-        assert_eq!(
-            envelope["diagnostics"][0]["path"],
-            serde_json::json!("out/rec\u{1b}[2Jords.jsonl")
-        );
-        let human = error.to_string();
-        assert!(
-            !human.chars().any(|c| c.is_control() && c != '\n'),
-            "{human:?}"
-        );
-
-        assert!(human.contains("out/rec\\u{001B}[2Jords.jsonl"));
-        assert_eq!(envelope["diagnostics"][0]["code"], "ERR_RENDER_WRITE");
-    }
-
-    #[test]
-    fn restored_target_needs_no_recovery_hint() {
-        let error = append_failure(
-            Path::new("out/records.jsonl"),
-            Error::new(ErrorKind::StorageFull, "disk full"),
-            Ok(()),
-        );
-        assert!(error.recovery_hints.is_empty());
-    }
-
-    #[test]
-    fn render_would_change_reports_missing_same_and_different_files() {
-        let dir = std::env::temp_dir().join(format!(
-            "sc-compose-would-change-{}",
-            ulid::Ulid::generate()
-        ));
-        std::fs::create_dir_all(&dir).expect("create temp dir");
-        let file = dir.join("out.md");
-        assert!(render_would_change(&file, "body").expect("missing file is a change"));
-        std::fs::write(&file, "body").expect("write file");
-        assert!(!render_would_change(&file, "body").expect("same content"));
-        assert!(render_would_change(&file, "other").expect("different content"));
-        std::fs::remove_dir_all(&dir).expect("cleanup");
-    }
-
-    #[test]
-    fn render_would_change_surfaces_read_errors_instead_of_assuming_a_change() {
-        let dir = std::env::temp_dir().join(format!(
-            "sc-compose-would-change-{}",
-            ulid::Ulid::generate()
-        ));
-        std::fs::create_dir_all(&dir).expect("create temp dir");
-        // Reading a directory fails with an error that is not NotFound.
-        let error = render_would_change(&dir, "body").expect_err("unreadable target must fail");
-        assert_ne!(
-            error
-                .error
-                .downcast_ref::<std::io::Error>()
-                .expect("I/O source")
-                .kind(),
-            std::io::ErrorKind::NotFound
-        );
-        std::fs::remove_dir_all(&dir).expect("cleanup");
-    }
 }

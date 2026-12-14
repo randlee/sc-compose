@@ -13,7 +13,7 @@ pub(crate) use results::{
     PyComposeResult, PyDiagnostic, PyEffectiveRoots, PyExpandedTemplate, PyExtractionDiagnostic,
     PyExtractionOccurrence, PyExtractionPathSegment, PyExtractionReport, PyExtractionSource,
     PyFrontmatter, PyFrontmatterInitResult, PyInitResult, PyParsedTemplate, PyRenderedArtifact,
-    PyRenderer, PyResolveResult, PyValidationReport, PyVerifyResult,
+    PyRenderer, PyResolveResult, PyValidationReport, PyVerifyResult, PyWriteResult,
 };
 
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -43,6 +43,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyParsedTemplate>()?;
     module.add_class::<PyExpandedTemplate>()?;
     module.add_class::<PyFrontmatterInitResult>()?;
+    module.add_class::<PyWriteResult>()?;
     module.add_class::<PyInitResult>()?;
     module.add_class::<PyRenderer>()?;
     Ok(())

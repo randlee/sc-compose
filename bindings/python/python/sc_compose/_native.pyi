@@ -1,5 +1,5 @@
 from os import PathLike
-from typing import Any, Literal
+from typing import Any, Literal, Mapping, Sequence
 
 
 class ScComposeError(Exception):
@@ -438,6 +438,17 @@ class FrontmatterInitResult:
     def would_change(self) -> bool: ...
 
 
+class WriteResult:
+    @property
+    def output_path(self) -> str | None: ...
+    @property
+    def bytes_written(self) -> int | None: ...
+    @property
+    def would_change(self) -> bool | None: ...
+    @property
+    def appended(self) -> bool: ...
+
+
 class InitResult:
     @property
     def prompts_dir(self) -> str: ...
@@ -505,6 +516,27 @@ def frontmatter_init(
     force: bool = False,
     dry_run: bool = False,
 ) -> FrontmatterInitResult: ...
+def collect_variables(
+    *,
+    var: Sequence[str] = (),
+    env_prefix: str | None = None,
+    env: Mapping[str, str] | None = None,
+) -> dict[str, Any]: ...
+def load_var_file(path: str | PathLike[str]) -> dict[str, Any]: ...
+def template_init(
+    path: str | PathLike[str],
+    passes: Sequence[tuple[int, Mapping[str, str]]],
+    *,
+    force: bool = False,
+    dry_run: bool = False,
+) -> FrontmatterInitResult: ...
+def write_composed(
+    result: ComposeResult,
+    *,
+    output: str | PathLike[str] | None = None,
+    dry_run: bool = False,
+    append: bool = False,
+) -> WriteResult: ...
 def init_workspace(root: str | PathLike[str], dry_run: bool = False) -> InitResult: ...
 def load_allowed_roots(start: str | PathLike[str]) -> EffectiveRoots: ...
 def validate_input_value(value: Any) -> None: ...

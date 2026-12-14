@@ -27,14 +27,14 @@ pub(super) fn execute_render_with_extra_warnings(
     let result =
         sc_composer::compose_with_observer(request, observer).map_err(CommandError::compose)?;
     let (checked_output, render_check) = checked_render_output(request, &result, args)?;
-    extra_warnings.extend(result.warnings);
+    extra_warnings.extend(result.warnings.iter().cloned());
     if args.json {
         extra_warnings.extend(context.diagnostics.iter().cloned());
     }
     emit_render_output(
         request,
         args,
-        &result.resolve_result.resolved_path,
+        &result,
         &checked_output,
         extra_warnings,
         render_check,
@@ -61,14 +61,14 @@ pub(super) fn execute_render_with_expanded(
     )
     .map_err(CommandError::compose)?;
     let (checked_output, render_check) = checked_render_output(request, &result, args)?;
-    extra_warnings.extend(result.warnings);
+    extra_warnings.extend(result.warnings.iter().cloned());
     if args.json {
         extra_warnings.extend(context.diagnostics.iter().cloned());
     }
     emit_render_output(
         request,
         args,
-        &result.resolve_result.resolved_path,
+        &result,
         &checked_output,
         extra_warnings,
         render_check,
@@ -88,14 +88,14 @@ pub(super) fn execute_custom_delimiter_render(
     let result = sc_composer::compose_with_delimiters(request, &open, &close, observer)
         .map_err(CommandError::compose)?;
     let (checked_output, render_check) = checked_render_output(request, &result, &args.render)?;
-    let mut warnings = result.warnings;
+    let mut warnings = result.warnings.clone();
     if args.render.json {
         warnings.extend(context.diagnostics.iter().cloned());
     }
     emit_render_output(
         request,
         &args.render,
-        &result.resolve_result.resolved_path,
+        &result,
         &checked_output,
         warnings,
         render_check,

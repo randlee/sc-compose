@@ -40,6 +40,8 @@ from ._native import (
     VariableName,
     VariableSource,
     VerifyResult,
+    WriteResult,
+    collect_variables,
     compose,
     compose_file,
     discover_all_pass_tokens,
@@ -50,6 +52,7 @@ from ._native import (
     frontmatter_init,
     init_workspace,
     load_allowed_roots,
+    load_var_file,
     input_value_from_yaml,
     parse_template_document,
     render_all,
@@ -61,6 +64,8 @@ from ._native import (
     validate,
     validate_input_value,
     verify,
+    template_init,
+    write_composed,
 )
 
 __all__ = [
@@ -105,9 +110,11 @@ __all__ = [
     "VariableName",
     "VariableSource",
     "VerifyResult",
+    "WriteResult",
     "XmlPathSegment",
     "compose",
     "compose_file",
+    "collect_variables",
     "discover_all_pass_tokens",
     "discover_tokens",
     "discover_tokens_with_brace_count",
@@ -116,6 +123,7 @@ __all__ = [
     "frontmatter_init",
     "init_workspace",
     "load_allowed_roots",
+    "load_var_file",
     "input_value_from_yaml",
     "parse_template_document",
     "render_all",
@@ -127,6 +135,8 @@ __all__ = [
     "validate",
     "validate_input_value",
     "verify",
+    "template_init",
+    "write_composed",
 ]
 
 # Backward-compatible name retained for callers of the XML-only API.

@@ -55,6 +55,8 @@ pub mod var_file;
 pub mod variables;
 /// Drift-verification entrypoints.
 pub mod verify;
+/// File output for completed compositions.
+pub mod write_output;
 
 #[doc(inline)]
 pub use composer::{
@@ -154,6 +156,9 @@ pub use var_file::{load_var_file, parse_var_file_contents};
 pub use variables::collect_variables;
 #[doc(inline)]
 pub use verify::{verify, verify_with_observer};
+
+#[doc(inline)]
+pub use write_output::{WriteError, WriteResult, write_composed};
 
 #[doc(inline)]
 pub use checked_validate::checked_validate;

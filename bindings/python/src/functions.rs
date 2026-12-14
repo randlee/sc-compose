@@ -2,21 +2,22 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
 
 use crate::convert::{
     coerce_path_like, extract_json_context, extract_pass_contexts, json_to_py, py_to_json_value,
 };
 use crate::enums::parse_extract_format;
 use crate::errors::{
-    compose_error_to_pyerr, compose_error_with_roots, config_error,
+    compose_error_to_pyerr, compose_error_with_roots, config_error, config_error_to_pyerr,
     config_error_with_recovery_hints, extract_error_to_pyerr, output_check_error_to_pyerr,
-    render_error_to_pyerr, validation_error,
+    render_error_to_pyerr, validation_error, write_error_to_pyerr,
 };
 use crate::types::{
     PyComposePolicy, PyComposeRequest, PyComposeResult, PyEffectiveRoots, PyExpandedTemplate,
     PyExtractionReport, PyFrontmatterInitResult, PyInitResult, PyLoadedTemplateRequest,
     PyParsedTemplate, PyRenderedArtifact, PyResolveResult, PyValidationReport, PyVariableName,
-    PyVerifyResult,
+    PyVerifyResult, PyWriteResult,
 };
 
 /// Render a parsed multi-pass template from fully resolved per-pass contexts.
@@ -215,6 +216,131 @@ fn load_allowed_roots(start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
     })
 }
 
+/// Collect inline and environment variables using the CLI's precedence rules.
+#[pyfunction]
+#[pyo3(signature = (*, var=Vec::new(), env_prefix=None, env=None))]
+fn collect_variables(
+    var: Vec<String>,
+    env_prefix: Option<&str>,
+    env: Option<BTreeMap<String, String>>,
+) -> PyResult<Py<PyAny>> {
+    let entries = var
+        .into_iter()
+        .map(|entry| {
+            let (key, value) = entry.split_once('=').ok_or_else(|| {
+                config_error(
+                    format!("invalid `--var` value `{entry}`: expected key=value"),
+                    Some("ERR_CONFIG_PARSE"),
+                )
+            })?;
+            Ok((key.to_owned(), value.to_owned()))
+        })
+        .collect::<PyResult<Vec<_>>>()?;
+    let environment = match env {
+        Some(environment) => environment.into_iter().collect::<Vec<_>>(),
+        None => std::env::vars().collect::<Vec<_>>(),
+    };
+    let variables =
+        sc_composer::collect_variables(std::iter::empty(), &entries, env_prefix, environment)
+            .map_err(config_error_to_pyerr)?;
+    Python::attach(|py| {
+        let values = PyDict::new(py);
+        for (name, value) in variables {
+            values.set_item(name.as_str(), json_to_py(py, &value)?)?;
+        }
+        Ok(values.into_any().unbind())
+    })
+}
+
+/// Load and validate a variable file through the composer library.
+#[pyfunction]
+fn load_var_file(path: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let path = coerce_path_like(path)?;
+    let variables = sc_composer::load_var_file(Path::new(&path)).map_err(config_error_to_pyerr)?;
+    Python::attach(|py| {
+        let values = PyDict::new(py);
+        for (name, value) in variables {
+            values.set_item(name.as_str(), json_to_py(py, &value)?)?;
+        }
+        Ok(values.into_any().unbind())
+    })
+}
+
+/// Initialize template literals from grouped pass-specific variables.
+#[pyfunction]
+#[pyo3(signature = (path, passes, *, force=false, dry_run=false))]
+fn template_init(
+    path: &Bound<'_, PyAny>,
+    passes: &Bound<'_, PyAny>,
+    force: bool,
+    dry_run: bool,
+) -> PyResult<PyFrontmatterInitResult> {
+    let path = coerce_path_like(path)?;
+    let passes = extract_template_init_passes(passes)?;
+    sc_composer::template_init(&path, &passes, force, dry_run)
+        .map(|inner| PyFrontmatterInitResult { inner })
+        .map_err(compose_error_to_pyerr)
+}
+
+fn extract_template_init_passes(
+    value: &Bound<'_, PyAny>,
+) -> PyResult<Vec<sc_composer::TemplateInitPass>> {
+    let groups = value
+        .extract::<Vec<(u8, BTreeMap<String, String>)>>()
+        .map_err(|error| {
+            config_error(
+                format!("invalid template-init pass groups: {error}"),
+                Some("ERR_CONFIG_PARSE"),
+            )
+        })?;
+    groups
+        .into_iter()
+        .map(|(pass_number, variables)| {
+            let variables = variables
+                .into_iter()
+                .map(|(name, value)| {
+                    let variable =
+                        sc_composer::VariableName::new(name.clone()).map_err(|error| {
+                            config_error(
+                                format!("invalid template-init variable `{name}`: {error}"),
+                                Some("ERR_CONFIG_PARSE"),
+                            )
+                        })?;
+                    Ok((variable, value))
+                })
+                .collect::<PyResult<Vec<_>>>()?;
+            Ok(sc_composer::TemplateInitPass {
+                pass_number,
+                variables,
+            })
+        })
+        .collect()
+}
+
+/// Write, append, or preview the output of a completed composition.
+#[pyfunction]
+#[pyo3(signature = (result, *, output=None, dry_run=false, append=false))]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "PyO3 extracts the owned result wrapper from the Python call."
+)]
+fn write_composed(
+    result: PyRef<'_, PyComposeResult>,
+    output: Option<&Bound<'_, PyAny>>,
+    dry_run: bool,
+    append: bool,
+) -> PyResult<PyWriteResult> {
+    let output = output.map(coerce_path_like).transpose()?;
+    sc_composer::write_composed(
+        &result.inner,
+        output.as_deref().map(Path::new),
+        dry_run,
+        append,
+    )
+    .map(|inner| PyWriteResult { inner })
+    .map_err(write_error_to_pyerr)
+}
+
 #[pyfunction]
 #[pyo3(signature = (path, force=false, dry_run=false))]
 fn frontmatter_init(
@@ -313,6 +439,10 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(verify, module)?)?;
     module.add_function(wrap_pyfunction!(expand_includes, module)?)?;
     module.add_function(wrap_pyfunction!(load_allowed_roots, module)?)?;
+    module.add_function(wrap_pyfunction!(collect_variables, module)?)?;
+    module.add_function(wrap_pyfunction!(load_var_file, module)?)?;
+    module.add_function(wrap_pyfunction!(template_init, module)?)?;
+    module.add_function(wrap_pyfunction!(write_composed, module)?)?;
     module.add_function(wrap_pyfunction!(frontmatter_init, module)?)?;
     module.add_function(wrap_pyfunction!(init_workspace, module)?)?;
     module.add_function(wrap_pyfunction!(validate_input_value, module)?)?;

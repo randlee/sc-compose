@@ -1,0 +1,302 @@
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+from typing import Any
+
+import sc_compose
+
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _cli_payload(*args: str, env: dict[str, str] | None = None) -> dict[str, Any]:
+    child_env = os.environ.copy()
+    if env is not None:
+        child_env = {key: value for key, value in child_env.items() if not key.startswith("PT_")}
+        child_env.update(env)
+    output = subprocess.run(
+        [
+            "cargo",
+            "run",
+            "--quiet",
+            "--manifest-path",
+            str(REPO_ROOT / "Cargo.toml"),
+            "-p",
+            "sc-compose",
+            "--",
+            *args,
+        ],
+        cwd=REPO_ROOT,
+        env=child_env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return json.loads(output.stdout)["payload"]
+
+
+def test_collect_variables_uses_library_precedence_with_controlled_environment(
+    tmp_path: Path,
+) -> None:
+    variables = sc_compose.collect_variables(
+        var=["name=inline"],
+        env_prefix="SC_",
+        env={
+            "SC_NAME": "environment",
+            "SC_GREETING": "Hello",
+            "SC_OTHER": "value",
+            "IGNORED": "value",
+        },
+    )
+
+    assert variables == {"greeting": "Hello", "name": "inline", "other": "value"}
+
+    root = tmp_path.resolve()
+    template = root / "parity.md.j2"
+    template.write_text("{{ greeting }} {{ name }}", encoding="utf-8")
+    try:
+        request = sc_compose.ComposeRequest(
+            root=root,
+            mode=sc_compose.ComposeMode.file(template.name),
+            vars_input=variables,
+        )
+        wheel_result = sc_compose.compose(request)
+        cli = _cli_payload(
+            "render",
+            "--mode",
+            "file",
+            "--root",
+            str(root),
+            "--file",
+            template.name,
+            "--env-prefix",
+            "PT_",
+            "--var",
+            "name=inline",
+            "--json",
+            env={"PT_NAME": "environment", "PT_GREETING": "Hello"},
+        )
+        assert wheel_result.rendered_text == cli["body"]
+    finally:
+        template.unlink(missing_ok=True)
+
+
+def test_load_var_file_preserves_json_value_types(tmp_path: Path) -> None:
+    path = tmp_path / "vars.json"
+    path.write_text('{"enabled": true, "count": 3, "label": "three"}', encoding="utf-8")
+
+    assert sc_compose.load_var_file(path) == {
+        "enabled": True,
+        "count": 3,
+        "label": "three",
+    }
+
+    template = tmp_path / "values.json.j2"
+    template.write_text(
+        '{"enabled": {{ enabled }}, "count": {{ count }}, "label": {{ label }}}',
+        encoding="utf-8",
+    )
+    variables = sc_compose.load_var_file(path)
+    request = sc_compose.ComposeRequest(
+        root=tmp_path,
+        mode=sc_compose.ComposeMode.file(template.name),
+        vars_input=variables,
+    )
+    wheel_result = sc_compose.compose(request)
+    cli = _cli_payload(
+        "render",
+        "--mode",
+        "file",
+        "--root",
+        str(tmp_path),
+        "--file",
+        template.name,
+        "--var-file",
+        str(path),
+        "--json",
+    )
+    assert wheel_result.rendered_text == cli["body"]
+
+
+def test_compose_request_guidance_and_prompt_match_cli(tmp_path: Path) -> None:
+    template = tmp_path / "guidance.md.j2"
+    template.write_text("hello {{ name }}", encoding="utf-8")
+    request = sc_compose.ComposeRequest(
+        root=tmp_path,
+        mode=sc_compose.ComposeMode.file(template.name),
+        vars_input={"name": "Ada"},
+        guidance_block="guidance",
+        user_prompt="prompt",
+    )
+
+    wheel_result = sc_compose.compose(request)
+    cli = _cli_payload(
+        "render",
+        "--mode",
+        "file",
+        "--root",
+        str(tmp_path),
+        "--file",
+        template.name,
+        "--var",
+        "name=Ada",
+        "--guidance",
+        "guidance",
+        "--prompt",
+        "prompt",
+        "--json",
+    )
+
+    assert wheel_result.rendered_text == cli["body"]
+
+
+def test_template_init_wraps_frontmatter_init_result_without_writing_during_dry_run(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "template.md.j2"
+    original = "# Greeting\nHello Ada\n"
+    path.write_text(original, encoding="utf-8")
+
+    result = sc_compose.template_init(
+        path,
+        [(1, {"name": "Ada"})],
+        dry_run=True,
+    )
+
+    assert isinstance(result, sc_compose.FrontmatterInitResult)
+    assert result.target_path == str(path.resolve())
+    assert "name" in {str(variable) for variable in result.discovered_variables}
+    assert result.changed is False
+    assert result.would_change is True
+    assert path.read_text(encoding="utf-8") == original
+
+
+def test_template_init_matches_cli_result_and_written_template(tmp_path: Path) -> None:
+    original = "# Greeting\nHello Ada\n"
+    cli_path = tmp_path / "cli.md.j2"
+    wheel_path = tmp_path / "wheel.md.j2"
+    cli_path.write_text(original, encoding="utf-8")
+    wheel_path.write_text(original, encoding="utf-8")
+
+    cli = _cli_payload(
+        "template-init",
+        str(cli_path),
+        "--json",
+        "--pass",
+        "1",
+        "--var",
+        "name=Ada",
+    )
+    wheel = sc_compose.template_init(wheel_path, [(1, {"name": "Ada"})])
+
+    assert cli["template_added"] is wheel.changed
+    assert cli["would_change"] is wheel.would_change
+    assert cli["vars"] == [str(value) for value in wheel.discovered_variables]
+    assert cli_path.read_text(encoding="utf-8") == wheel_path.read_text(encoding="utf-8")
+
+
+def test_write_composed_wraps_file_dry_run_and_append_operations(tmp_path: Path) -> None:
+    template = tmp_path / "result.json.j2"
+    template.write_text('{"name": {{ name }}}', encoding="utf-8")
+    request = sc_compose.ComposeRequest(
+        root=tmp_path,
+        mode=sc_compose.ComposeMode.file(template.name),
+        vars_input={"name": "Ada"},
+    )
+    result = sc_compose.compose(request)
+
+    output = tmp_path / "out.json"
+    written = sc_compose.write_composed(result, output=output)
+    assert isinstance(written, sc_compose.WriteResult)
+    assert output.read_text(encoding="utf-8") == result.rendered_text
+    assert written.bytes_written == len(result.rendered_text.encode("utf-8"))
+    assert written.appended is False
+
+    preview = sc_compose.write_composed(result, output=output, dry_run=True)
+    assert preview.would_change is False
+    assert preview.bytes_written is None
+
+    records = tmp_path / "records.jsonl"
+    records.write_text("", encoding="utf-8")
+    appended = sc_compose.write_composed(result, output=records, append=True)
+    assert appended.appended is True
+    assert json.loads(records.read_text(encoding="utf-8")) == {"name": "Ada"}
+
+
+def test_write_composed_file_dry_run_and_append_match_cli(tmp_path: Path) -> None:
+    template = tmp_path / "result.json.j2"
+    template.write_text('{"name": {{ name }}}', encoding="utf-8")
+    request = sc_compose.ComposeRequest(
+        root=tmp_path,
+        mode=sc_compose.ComposeMode.file(template.name),
+        vars_input={"name": "Ada"},
+    )
+    result = sc_compose.compose(request)
+
+    cli_file = tmp_path / "cli.json"
+    wheel_file = tmp_path / "wheel.json"
+    cli_file_result = _cli_payload(
+        "render",
+        "--mode",
+        "file",
+        "--root",
+        str(tmp_path),
+        "--file",
+        template.name,
+        "--var",
+        "name=Ada",
+        "--output",
+        str(cli_file),
+        "--json",
+    )
+    wheel_file_result = sc_compose.write_composed(result, output=wheel_file)
+    assert cli_file_result["bytes_written"] == wheel_file_result.bytes_written
+    assert cli_file.read_bytes() == wheel_file.read_bytes() == result.rendered_text.encode()
+
+    cli_file.write_text("old", encoding="utf-8")
+    wheel_file.write_text("old", encoding="utf-8")
+    cli_dry_run = _cli_payload(
+        "render",
+        "--mode",
+        "file",
+        "--root",
+        str(tmp_path),
+        "--file",
+        template.name,
+        "--var",
+        "name=Ada",
+        "--output",
+        str(cli_file),
+        "--dry-run",
+        "--json",
+    )
+    wheel_dry_run = sc_compose.write_composed(result, output=wheel_file, dry_run=True)
+    assert cli_dry_run["would_change"] is wheel_dry_run.would_change
+    assert cli_file.read_text(encoding="utf-8") == wheel_file.read_text(encoding="utf-8") == "old"
+
+    cli_records = tmp_path / "cli.jsonl"
+    wheel_records = tmp_path / "wheel.jsonl"
+    initial = '{"existing":true}\n'
+    cli_records.write_text(initial, encoding="utf-8")
+    wheel_records.write_text(initial, encoding="utf-8")
+    cli_append = _cli_payload(
+        "render",
+        "--mode",
+        "file",
+        "--root",
+        str(tmp_path),
+        "--file",
+        template.name,
+        "--var",
+        "name=Ada",
+        "--append",
+        str(cli_records),
+        "--json",
+    )
+    wheel_append = sc_compose.write_composed(result, output=wheel_records, append=True)
+    assert cli_append["bytes_written"] == wheel_append.bytes_written
+    assert cli_append["appended"] is wheel_append.appended
+    assert cli_records.read_bytes() == wheel_records.read_bytes()

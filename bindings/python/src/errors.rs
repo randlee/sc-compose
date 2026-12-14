@@ -6,7 +6,7 @@ use pyo3::sync::PyOnceLock;
 use pyo3::types::PyType;
 use sc_composer::{
     ComposeError, ConfigError, DiagnosticCode, ExtractError, IncludeError, OutputCheckError,
-    RecoveryHintKind, RenderError, ResolveError, ValidationError,
+    RecoveryHintKind, RenderError, ResolveError, ValidationError, WriteError,
 };
 
 #[derive(Default)]
@@ -168,6 +168,27 @@ pub(crate) fn output_check_error_to_pyerr(error: OutputCheckError) -> PyErr {
     exception_with_attrs::<ScRenderError>(
         &message,
         diagnostic.map(|diagnostic| diagnostic.code.as_str()),
+    )
+}
+
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "This helper accepts the owned error produced by map_err."
+)]
+pub(crate) fn write_error_to_pyerr(error: WriteError) -> PyErr {
+    let diagnostic = error.diagnostic();
+    let details = ExceptionDetails {
+        recovery_hints: error
+            .recovery_hints()
+            .iter()
+            .map(recovery_hint_description)
+            .collect(),
+        ..ExceptionDetails::default()
+    };
+    exception_with_details::<ScRenderError>(
+        &diagnostic.message,
+        Some(diagnostic.code.as_str()),
+        details,
     )
 }
 
