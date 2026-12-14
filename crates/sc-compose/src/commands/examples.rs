@@ -83,6 +83,7 @@ mod injected_settings_tests {
             passes: Ok(Vec::new()),
             settings,
             diagnostics: Vec::new(),
+            prepared_bead: std::cell::RefCell::new(None),
         };
         let error = super::examples_store(&context).unwrap_err();
         assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);

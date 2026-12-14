@@ -156,6 +156,7 @@ fn is_phase_r_process_error(error: &BeadComposeError) -> bool {
     matches!(
         error,
         BeadComposeError::BdUnavailable { .. }
+            | BeadComposeError::ProcessCaptureFailed { .. }
             | BeadComposeError::ProcessArgumentInvalid { .. }
             | BeadComposeError::ProcessOutputLimitExceeded { .. }
             | BeadComposeError::OutputOutsideWorkingDirectory { .. }
@@ -411,6 +412,7 @@ fn partial_error(
         BeadComposeError::GraphApplyFailed { .. }
             | BeadComposeError::GraphApplyUnconfirmed { .. }
             | BeadComposeError::ProcessOutputLimitExceeded { .. }
+            | BeadComposeError::ProcessCaptureFailed { .. }
     );
     if !outcome_uncertain && count == 0 {
         return error;
@@ -546,35 +548,42 @@ impl Runtime<'_> {
         for argument in &mut presented_spec.args {
             *argument = present(argument);
         }
-        if let Err(error) = &attempted {
+        let output = attempted.map_err(|error| {
+            let stderr = present(&error.to_string());
+            let failure = if let Some(limit_bytes) = crate::runner::output_limit_bytes(&error) {
+                BeadComposeError::ProcessOutputLimitExceeded {
+                    stage: self.stage,
+                    limit_bytes,
+                }
+            } else if crate::runner::is_post_spawn_error(&error) {
+                BeadComposeError::ProcessCaptureFailed {
+                    executable: self.bd.clone(),
+                    source: Box::new(error),
+                }
+            } else if error.kind() == std::io::ErrorKind::InvalidInput {
+                BeadComposeError::ProcessArgumentInvalid {
+                    executable: self.bd.clone(),
+                    message: stderr.clone(),
+                }
+            } else {
+                BeadComposeError::BdUnavailable {
+                    executable: self.bd.clone(),
+                }
+            };
             self.stages.push(process_receipt(
                 self.stage,
                 &presented_spec,
                 &ProcessOutput {
                     exit_status: None,
                     stdout: String::new(),
-                    stderr: present(&error.to_string()),
+                    stderr,
                     elapsed: Duration::ZERO,
                 },
-                BeadStageOutcome::Succeeded,
+                BeadStageOutcome::Failed {
+                    code: failure.code().into(),
+                },
             ));
-        }
-        let output = attempted.map_err(|error| {
-            if let Some(limit_bytes) = crate::runner::output_limit_bytes(&error) {
-                BeadComposeError::ProcessOutputLimitExceeded {
-                    stage: self.stage,
-                    limit_bytes,
-                }
-            } else if error.kind() == std::io::ErrorKind::InvalidInput {
-                BeadComposeError::ProcessArgumentInvalid {
-                    executable: self.bd.clone(),
-                    message: present(&error.to_string()),
-                }
-            } else {
-                BeadComposeError::BdUnavailable {
-                    executable: self.bd.clone(),
-                }
-            }
+            failure
         })?;
         // Normalize complete streams before receipt excerpts truncate them,
         // retaining the original stdout for semantic response parsing.
@@ -799,6 +808,122 @@ mod presentation_tests {
     use std::io;
 
     #[test]
+    fn capture_failure_after_spawn_is_not_bd_unavailable() {
+        struct FailedCapture;
+        impl ProcessRunner for FailedCapture {
+            fn run(&self, _: &CommandSpec) -> io::Result<ProcessOutput> {
+                Err(crate::runner::controlled_capture_failure())
+            }
+        }
+        let normalized = NormalizedRequest {
+            allowed_roots: Vec::new(),
+            working_directory: "workspace".into(),
+            template: "workspace/plan.j2".into(),
+            rendered_formula: "workspace/plan.toml".into(),
+            advanced: true,
+        };
+        let mut runtime = Runtime {
+            runner: &FailedCapture,
+            normalized: &normalized,
+            bd: "bd".into(),
+            stage: BeadStage::Repour,
+            stages: Vec::new(),
+            policy: None,
+            compare_only: false,
+            applied_changes: Vec::new(),
+        };
+        let graph_error = runtime
+            .invoke_presenting(vec!["status".into()], None)
+            .unwrap_err();
+        assert_eq!(
+            runtime.stages[0].outcome,
+            BeadStageOutcome::Failed {
+                code: "BEADS_BD_CAPTURE_FAILED".into()
+            }
+        );
+        assert!(
+            std::error::Error::source(&graph_error)
+                .unwrap()
+                .to_string()
+                .contains("controlled capture failure")
+        );
+        let spec = CommandSpec {
+            executable: "bd".into(),
+            args: vec!["cook".into()],
+            working_directory: "workspace".into(),
+        };
+        let error = crate::execute::run_stage_with_output(
+            &FailedCapture,
+            crate::execute::StageFailure::Cook,
+            &spec,
+            &mut Vec::new(),
+        )
+        .unwrap_err();
+        assert_eq!(
+            (graph_error.code(), error.code()),
+            ("BEADS_BD_CAPTURE_FAILED", "BEADS_BD_CAPTURE_FAILED")
+        );
+        assert!(
+            std::error::Error::source(&error)
+                .unwrap()
+                .to_string()
+                .contains("controlled capture failure")
+        );
+    }
+
+    #[test]
+    fn first_repour_write_capture_failure_has_uncertain_outcome() {
+        struct NeverRun;
+        impl ProcessRunner for NeverRun {
+            fn run(&self, _: &CommandSpec) -> io::Result<ProcessOutput> {
+                unreachable!()
+            }
+        }
+        let normalized = NormalizedRequest {
+            allowed_roots: Vec::new(),
+            working_directory: "workspace".into(),
+            template: "workspace/plan.j2".into(),
+            rendered_formula: "workspace/plan.toml".into(),
+            advanced: true,
+        };
+        let runtime = Runtime {
+            runner: &NeverRun,
+            normalized: &normalized,
+            bd: "bd".into(),
+            stage: BeadStage::Repour,
+            stages: Vec::new(),
+            policy: None,
+            compare_only: false,
+            applied_changes: Vec::new(),
+        };
+        let failure = BeadComposeError::ProcessCaptureFailed {
+            executable: "bd".into(),
+            source: Box::new(crate::runner::controlled_capture_failure()),
+        };
+        let pending = [crate::GraphChange::AddNode {
+            step: crate::StepId::new("first").unwrap(),
+        }];
+        let error = partial_error(
+            failure,
+            &[],
+            &pending,
+            &["bd".into(), "update".into()],
+            0,
+            1,
+            &runtime,
+        );
+        let BeadComposeError::GraphApplyPartial { details } = error else {
+            panic!("expected uncertain partial write")
+        };
+        assert!(details.outcome_uncertain);
+        assert_eq!(details.pending, pending);
+        assert!(details.to_string().contains("0 confirmed changes applied"));
+        assert!(details.to_string().contains("write outcome uncertain"));
+        assert_eq!(details.cause_code, "BEADS_BD_CAPTURE_FAILED");
+        assert!(details.cause.contains("controlled capture failure"));
+    }
+
+    #[test]
     fn dirty_probe_preserves_spawn_argument_and_output_limit_error_types() {
         struct Failure(u8);
         impl ProcessRunner for Failure {
@@ -844,6 +969,10 @@ mod presentation_tests {
             };
             let error = check_dirty(&mut runtime).unwrap_err();
             assert_eq!(error.code(), code);
+            assert_eq!(
+                runtime.stages[0].outcome,
+                BeadStageOutcome::Failed { code: code.into() }
+            );
         }
     }
 

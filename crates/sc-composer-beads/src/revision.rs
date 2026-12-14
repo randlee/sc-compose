@@ -234,8 +234,13 @@ impl std::fmt::Display for GraphApplyPartial {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "{} changes applied before failure ({}), {} pending ({}); {} failed ({}): {}",
+            "{} {}changes applied before failure ({}), {} pending ({}); {} failed ({}): {}",
             self.applied.len(),
+            if self.outcome_uncertain {
+                "confirmed "
+            } else {
+                ""
+            },
             change_summary(&self.applied),
             self.pending.len(),
             change_summary(&self.pending),

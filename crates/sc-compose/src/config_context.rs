@@ -8,11 +8,15 @@ use sc_composer::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
 
 use crate::cli::{Cli, Command, ReportsSubcommand};
 
+type PreparedBead =
+    Result<sc_composer_beads::RequestParseOutcome, sc_composer_beads::BeadComposeError>;
+
 pub(crate) struct CommandContext {
     pub json: bool,
     pub(crate) passes: std::result::Result<Vec<crate::cli::PassInputArgs>, String>,
     pub settings: Settings,
     pub diagnostics: Vec<Diagnostic>,
+    pub(crate) prepared_bead: std::cell::RefCell<Option<PreparedBead>>,
 }
 
 impl CommandContext {
@@ -20,10 +24,7 @@ impl CommandContext {
         let cwd = std::env::current_dir()?
             .canonicalize()
             .context("failed to canonicalize current directory")?;
-        let root = command_root(&cli.command)
-            .and_then(|path| path.canonicalize().ok())
-            .unwrap_or(cwd);
-        let settings = sc_compose_config::load(&LoadContext::from_process(root));
+        let (settings, prepared_bead) = load_command_settings(&cli.command, &cwd);
         let diagnostics = settings
             .warnings
             .iter()
@@ -48,6 +49,7 @@ impl CommandContext {
             passes: cli.pass_inputs.clone(),
             settings,
             diagnostics,
+            prepared_bead: std::cell::RefCell::new(prepared_bead),
         })
     }
 
@@ -73,6 +75,88 @@ impl CommandContext {
                 .iter()
                 .map(|root| sc_composer::ConfiningRoot::from_path_buf(root.path.clone())),
         );
+    }
+}
+
+fn load_command_settings(command: &Command, cwd: &Path) -> (Settings, Option<PreparedBead>) {
+    if let Command::Bead(args) = command {
+        let (request_args, operation, root, _) = crate::commands::bead::revision_arguments(args);
+        if let Some(path) = &request_args.request {
+            if root.is_some_and(|value| value.get().is_err()) {
+                return (empty_request_settings(cwd), None);
+            }
+            let parsed = std::fs::read_to_string(path)
+                .map_err(
+                    |source| sc_composer_beads::BeadComposeError::RequestReadFailed {
+                        path: path.clone(),
+                        source,
+                    },
+                )
+                .and_then(|text| sc_composer_beads::parse_request_for_operation(&text, operation));
+            return request_settings(parsed, cwd);
+        }
+    }
+    let root = command_root(command)
+        .and_then(|path| path.canonicalize().ok())
+        .unwrap_or_else(|| cwd.to_path_buf());
+    (
+        sc_compose_config::load(&LoadContext::from_process(root)),
+        None,
+    )
+}
+
+fn request_settings(mut parsed: PreparedBead, cwd: &Path) -> (Settings, Option<PreparedBead>) {
+    let root = if let Ok(sc_composer_beads::RequestParseOutcome::Ready(request)) = &parsed {
+        let original = request.working_directory.clone();
+        match canonical_directory(&original) {
+            Ok(root) => Some(root),
+            Err(source) => {
+                parsed = Err(sc_composer_beads::BeadComposeError::TemplatePathInvalid {
+                    path: original,
+                    source: Some(Box::new(source)),
+                });
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let settings = root.map_or_else(
+        || empty_request_settings(cwd),
+        |root| sc_compose_config::load(&LoadContext::from_process(root)),
+    );
+    (settings, Some(parsed))
+}
+
+fn canonical_directory(path: &Path) -> std::io::Result<PathBuf> {
+    let root = path.canonicalize()?;
+    if std::fs::metadata(&root)?.is_dir() {
+        Ok(root)
+    } else {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::NotADirectory,
+            "working directory is not a directory",
+        ))
+    }
+}
+
+fn empty_request_settings(cwd: &Path) -> Settings {
+    let override_path = std::env::var_os("SC_LOG_ROOT").filter(|value| !value.is_empty());
+    let source = if override_path.is_some() {
+        sc_compose_config::SettingSource::Env("SC_LOG_ROOT".into())
+    } else {
+        sc_compose_config::SettingSource::BuiltIn
+    };
+    Settings {
+        allowed_roots: Vec::new(),
+        templates_dir: None,
+        data_dir: None,
+        log_root: sc_compose_config::Resolved {
+            value: override_path.map_or_else(|| cwd.join(".sc-compose"), PathBuf::from),
+            source,
+        },
+        bd_executable: None,
+        warnings: Vec::new(),
     }
 }
 
@@ -109,4 +193,14 @@ pub(crate) fn setting_path(
     value
         .map(|path| path.value.clone())
         .with_context(|| format!("failed to determine {name}"))
+}
+
+#[cfg(test)]
+mod bead_workspace_tests {
+    #[test]
+    fn regular_file_workspace_retains_not_directory_error_kind() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let error = super::canonical_directory(file.path()).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::NotADirectory);
+    }
 }

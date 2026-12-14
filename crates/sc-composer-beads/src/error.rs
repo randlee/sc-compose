@@ -310,6 +310,15 @@ pub enum BeadComposeError {
         /// Configured executable that could not be started.
         executable: PathBuf,
     },
+    /// The process started but output capture or waiting failed.
+    #[error("failed to capture Beads process `{executable}`: {source}")]
+    ProcessCaptureFailed {
+        /// Executable that started.
+        executable: PathBuf,
+        /// Underlying capture or wait failure.
+        #[source]
+        source: Box<std::io::Error>,
+    },
     /// A process argument could not be represented by the operating system.
     #[error("invalid argument for Beads executable `{executable}`: {message}")]
     ProcessArgumentInvalid {
@@ -595,6 +604,9 @@ impl BeadComposeError {
     /// Stable code for [`BeadComposeError::BdUnavailable`].
     pub const BD_UNAVAILABLE_CODE: &'static str = "BEADS_BD_UNAVAILABLE";
 
+    /// Stable code for [`BeadComposeError::ProcessCaptureFailed`].
+    pub const BD_CAPTURE_FAILED_CODE: &'static str = "BEADS_BD_CAPTURE_FAILED";
+
     /// Stable code for [`BeadComposeError::ProcessArgumentInvalid`].
     pub const PROCESS_ARGUMENT_INVALID_CODE: &'static str = "BEADS_PROCESS_ARGUMENT_INVALID";
 
@@ -702,6 +714,7 @@ impl BeadComposeError {
             Self::GraphIdInvalid { .. }
             | Self::CookFailed { .. }
             | Self::BdUnavailable { .. }
+            | Self::ProcessCaptureFailed { .. }
             | Self::ProcessArgumentInvalid { .. } => Some(BeadStage::Validate),
             Self::ActiveRegistryResolutionFailed { .. }
             | Self::FormulaOutsideActiveRegistry { .. }
@@ -778,6 +791,7 @@ impl BeadComposeError {
             | Self::DirectSourceFailed { .. }
             | Self::DirectSnapshotFailed { .. }
             | Self::BdUnavailable { .. }
+            | Self::ProcessCaptureFailed { .. }
             | Self::ProcessArgumentInvalid { .. }
             | Self::ProcessOutputLimitExceeded { .. }
             | Self::RenderFailed { .. }
@@ -835,6 +849,7 @@ impl BeadComposeError {
             Self::PourAuthorizationRequired => Self::POUR_AUTH_REQUIRED_CODE,
             Self::PourAuthorizationInvalid => Self::POUR_AUTH_INVALID_CODE,
             Self::BdUnavailable { .. } => Self::BD_UNAVAILABLE_CODE,
+            Self::ProcessCaptureFailed { .. } => Self::BD_CAPTURE_FAILED_CODE,
             Self::ProcessArgumentInvalid { .. } => Self::PROCESS_ARGUMENT_INVALID_CODE,
             Self::ProcessOutputLimitExceeded { .. } => Self::PROCESS_OUTPUT_LIMIT_CODE,
             Self::RenderFailed { .. } => Self::RENDER_FAILED_CODE,

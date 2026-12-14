@@ -223,6 +223,7 @@ matches on `BeadComposeError` need a wildcard arm because the enum is
 | `BEADS_POUR_AUTH_REQUIRED` | request | persistent bead creation was requested without `pour_authorization` | request validation |
 | `BEADS_POUR_AUTH_INVALID` | request | `pour_authorization` is not the accepted token | request validation |
 | `BEADS_BD_UNAVAILABLE` | execution | the `bd` executable cannot be started | process runner |
+| `BEADS_BD_CAPTURE_FAILED` | execution | capture or waiting fails after `bd` starts | process runner |
 | `BEADS_PROCESS_ARGUMENT_INVALID` | execution | an argument cannot be passed to `bd` | process runner |
 | `BEADS_PROCESS_OUTPUT_LIMIT` | execution | `bd` output exceeds the capture limit | process runner |
 | `BEADS_RENDER_FAILED` | execution | the formula cannot be rendered, including a `{{{ variable }}}` with no caller value and no frontmatter default | formula renderer |

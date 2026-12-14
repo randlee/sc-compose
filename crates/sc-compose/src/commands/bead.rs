@@ -162,7 +162,7 @@ fn run_direct_command(
     }
 }
 
-fn revision_arguments(
+pub(crate) fn revision_arguments(
     args: &BeadArgs,
 ) -> (
     &BeadRequestArgs,
@@ -210,6 +210,9 @@ fn request_from_args(
     json: bool,
     context: &crate::config_context::CommandContext,
 ) -> Result<BeadComposeRequest, Result<i32, CommandError>> {
+    if let Some(prepared) = context.prepared_bead.borrow_mut().take() {
+        return finish_parsed_request(prepared, operation, json, context);
+    }
     let input = match fs::read_to_string(request_path) {
         Ok(input) => input,
         Err(error) => {
@@ -220,7 +223,21 @@ fn request_from_args(
             return Err(print_bead_error(&error, operation, json, context));
         }
     };
-    match parse_request_for_operation(&input, operation) {
+    finish_parsed_request(
+        parse_request_for_operation(&input, operation),
+        operation,
+        json,
+        context,
+    )
+}
+
+fn finish_parsed_request(
+    parsed: Result<RequestParseOutcome, BeadComposeError>,
+    operation: BeadOperation,
+    json: bool,
+    context: &crate::config_context::CommandContext,
+) -> Result<BeadComposeRequest, Result<i32, CommandError>> {
+    match parsed {
         Ok(RequestParseOutcome::Ready(request)) => Ok(request),
         Ok(RequestParseOutcome::Refused(receipt)) => {
             Err(print_refused_receipt(&receipt, json, &[], context))

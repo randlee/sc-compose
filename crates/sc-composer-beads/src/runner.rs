@@ -103,7 +103,21 @@ impl ProcessRunner for StdProcessRunner {
 
 fn run_bounded(spec: &CommandSpec, stdout_limit: usize) -> io::Result<ProcessOutput> {
     let started = Instant::now();
-    let mut child = spawn_contained(spec)?;
+    let child = spawn_contained(spec)?;
+    capture_child(child, started, stdout_limit).map_err(|error| {
+        if is_process_output_limit_error(&error) {
+            error
+        } else {
+            post_spawn_error(error)
+        }
+    })
+}
+
+fn capture_child(
+    mut child: Box<dyn ManagedChild>,
+    started: Instant,
+    stdout_limit: usize,
+) -> io::Result<ProcessOutput> {
     let stdout = child
         .take_stdout()
         .ok_or_else(|| io::Error::other("child stdout was not captured"))?;
@@ -164,6 +178,18 @@ fn run_bounded(spec: &CommandSpec, stdout_limit: usize) -> io::Result<ProcessOut
         stderr: String::from_utf8_lossy(&stderr.bytes).into_owned(),
         elapsed: started.elapsed(),
     })
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+struct PostSpawnError(#[source] io::Error);
+
+pub(crate) fn post_spawn_error(error: io::Error) -> io::Error {
+    io::Error::new(error.kind(), PostSpawnError(error))
+}
+
+pub(crate) fn is_post_spawn_error(error: &io::Error) -> bool {
+    matches!(error.get_ref(), Some(source) if source.is::<PostSpawnError>())
 }
 
 trait ManagedChild {
@@ -432,6 +458,11 @@ pub(crate) fn output_limit_bytes(error: &io::Error) -> Option<usize> {
 
 pub(crate) fn is_process_output_limit_error(error: &io::Error) -> bool {
     output_limit_bytes(error).is_some()
+}
+
+#[cfg(test)]
+pub(crate) fn controlled_capture_failure() -> io::Error {
+    post_spawn_error(io::Error::other("controlled capture failure"))
 }
 
 #[cfg(test)]

@@ -216,6 +216,13 @@ fn every_advertised_error_has_its_stable_code() {
             "BEADS_BD_UNAVAILABLE",
         ),
         (
+            BeadComposeError::ProcessCaptureFailed {
+                executable: path.clone(),
+                source: Box::new(std::io::Error::other("capture failed")),
+            },
+            "BEADS_BD_CAPTURE_FAILED",
+        ),
+        (
             BeadComposeError::ProcessArgumentInvalid {
                 executable: path.clone(),
                 message: "invalid argument".to_owned(),

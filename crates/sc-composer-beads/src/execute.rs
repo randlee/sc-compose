@@ -866,6 +866,11 @@ pub(crate) fn run_stage_with_output(
                 stage,
                 limit_bytes: PROCESS_OUTPUT_LIMIT_BYTES,
             }
+        } else if crate::runner::is_post_spawn_error(&error) {
+            BeadComposeError::ProcessCaptureFailed {
+                executable: spec.executable.clone(),
+                source: Box::new(error),
+            }
         } else if error.kind() == std::io::ErrorKind::InvalidInput {
             BeadComposeError::ProcessArgumentInvalid {
                 executable: spec.executable.clone(),

@@ -703,8 +703,9 @@ def test_pour_formula_matches_direct_cli_contract(
     assert comparable(wheel_receipt) == comparable(cli_receipt)
 
 
+@pytest.mark.parametrize("different_cwd", [False, True])
 def test_python_and_cli_render_use_the_same_configured_peer_root(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sc_compose_cli: Path
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sc_compose_cli: Path, different_cwd: bool
 ) -> None:
     home = tmp_path / "home"
     root = tmp_path / "work"
@@ -725,6 +726,8 @@ def test_python_and_cli_render_use_the_same_configured_peer_root(
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
 
+    cli_cwd = tmp_path if different_cwd else root
+    monkeypatch.chdir(cli_cwd)
     effective = beads.load_allowed_roots(root)
     assert effective.roots == [{
         "name": "peer",
@@ -758,7 +761,7 @@ def test_python_and_cli_render_use_the_same_configured_peer_root(
     completed = _run_cli_with_failure_output(
         [str(sc_compose_cli), "bead", "render", "--request", str(request_path), "--json"],
         purpose="prebuilt CLI",
-        cwd=root,
+        cwd=cli_cwd,
         check=True,
         capture_output=True,
         text=True,

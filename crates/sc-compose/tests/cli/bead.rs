@@ -2039,3 +2039,134 @@ fn direct_where_failure_retains_human_stderr_without_changing_json() {
         })
     );
 }
+
+#[test]
+fn request_workspace_configuration_overrides_process_directory() {
+    let fixture = TempFixture::new("bead-request-workspace-config");
+    let workspace = fixture.path.join("workspace");
+    let cwd = fixture.path.join("cwd");
+    let peer = fixture.path.join("peer");
+    let home = fixture.path.join("home");
+    for dir in [&workspace, &cwd, &peer, &home] {
+        fs::create_dir(dir).unwrap();
+    }
+    let (bd, trace) = write_fake_bd(&workspace, 0, 0);
+    write_file(
+        &workspace.join(".sc/sc-compose.toml"),
+        &format!(
+            "bd_executable = \"{}\"\n[allowed_roots]\npeer = \"{}\"\nmissing = \"absent\"\n",
+            json_safe_path(&bd),
+            json_safe_path(&peer),
+        ),
+    );
+    write_file(
+        &cwd.join(".sc/sc-compose.toml"),
+        "cwd_only_unknown = true\n",
+    );
+    write_file(&peer.join("shared.j2"), "formula = \"configured\"\n");
+    write_file(&workspace.join("input.j2"), "@<../peer/shared.j2>\n");
+    let request = fixture.path.join("request.json");
+    write_file(&request, &json!({
+        "schema": BEADS_SCHEMA, "operation": "validate", "working_directory": workspace,
+        "template": "input.j2", "rendered_formula": "output.formula.toml", "compose_variables": {},
+        "formula_name": "configured", "bead_variables": {}, "bd_executable": null, "pour_authorization": null
+    }).to_string());
+    let output = sc_compose()
+        .args(["bead", "validate", "--request"])
+        .arg(&request)
+        .arg("--json")
+        .current_dir(&cwd)
+        .env("HOME", &home)
+        .env("USERPROFILE", &home)
+        .env("APPDATA", home.join("appdata"))
+        .env("XDG_CONFIG_HOME", home.join("xdg"))
+        .env_remove("SC_COMPOSE__BD_EXECUTABLE")
+        .bounded_output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        fs::read_to_string(workspace.join("output.formula.toml"))
+            .unwrap()
+            .contains("configured")
+    );
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let diagnostics = envelope["diagnostics"].as_array().unwrap();
+    assert!(
+        diagnostics
+            .iter()
+            .any(|item| item["code"] == "WARN_CONFIG_ROOT_MISSING")
+    );
+    assert!(
+        !diagnostics
+            .iter()
+            .any(|item| item.to_string().contains("cwd_only_unknown"))
+    );
+    assert_eq!(trace_stages(&trace), ["cook"]);
+}
+
+#[test]
+fn request_invalid_working_directory_keeps_typed_error_and_ignores_cwd_config() {
+    let fixture = TempFixture::new("bead-invalid-request-workspace");
+    let cwd = fixture.path.join("cwd");
+    fs::create_dir(&cwd).unwrap();
+    write_file(
+        &cwd.join(".sc/sc-compose.toml"),
+        "cwd_only_unknown = true\n",
+    );
+    let request = fixture.path.join("request.json");
+    let missing = fixture.path.join("missing-workspace");
+    write_file(&request, &json!({
+        "schema": BEADS_SCHEMA, "operation": "render", "working_directory": missing,
+        "template": "input.j2", "rendered_formula": "output.formula.toml", "compose_variables": {},
+        "formula_name": null, "bead_variables": {}, "bd_executable": null, "pour_authorization": null
+    }).to_string());
+    let output = sc_compose()
+        .args(["bead", "render", "--request"])
+        .arg(&request)
+        .arg("--json")
+        .current_dir(&cwd)
+        .env("HOME", fixture.path.join("home"))
+        .env("USERPROFILE", fixture.path.join("home"))
+        .env("APPDATA", fixture.path.join("appdata"))
+        .bounded_output()
+        .unwrap();
+    assert!(!output.status.success());
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        envelope["payload"]["error"]["code"],
+        "BEADS_TEMPLATE_PATH_INVALID"
+    );
+    assert!(envelope.to_string().contains("missing-workspace"));
+    assert!(!envelope.to_string().contains("cwd_only_unknown"));
+}
+
+#[test]
+fn request_regular_file_working_directory_is_rejected_with_io_cause() {
+    let fixture = TempFixture::new("bead-file-workspace");
+    let workspace = fixture.path.join("not-a-directory");
+    write_file(&workspace, "file");
+    let request = fixture.path.join("request.json");
+    write_file(&request, &json!({
+        "schema": BEADS_SCHEMA, "operation": "render", "working_directory": workspace,
+        "template": "input.j2", "rendered_formula": "output.formula.toml", "compose_variables": {},
+        "formula_name": null, "bead_variables": {}, "bd_executable": null, "pour_authorization": null
+    }).to_string());
+    let output = sc_compose()
+        .args(["bead", "render", "--request"])
+        .arg(&request)
+        .arg("--json")
+        .bounded_output()
+        .unwrap();
+    assert!(!output.status.success());
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        envelope["payload"]["error"]["code"],
+        "BEADS_TEMPLATE_PATH_INVALID"
+    );
+    assert!(envelope.to_string().contains("not-a-directory"));
+}
