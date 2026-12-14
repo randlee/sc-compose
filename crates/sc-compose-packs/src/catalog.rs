@@ -81,7 +81,7 @@ fn template_extensions(source: &str) -> BTreeSet<String> {
 
 /// Exact extension matches win, then small edit distance; names break ties.
 #[must_use]
-pub fn nearest_example<'a>(name: &str, packs: &'a [Example]) -> Option<&'a str> {
+pub(crate) fn nearest_example<'a>(name: &str, packs: &'a [Example]) -> Option<&'a str> {
     let lower = name.to_ascii_lowercase();
     let query = lower
         .trim_start_matches('.')

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use sc_compose_packs::{AddError, GetTemplateError, TemplateStore, load_examples, nearest_example};
+use sc_compose_packs::{AddError, GetTemplateError, TemplateStore, load_examples, suggest};
 
 #[test]
 fn explicit_example_root_supports_discovery_and_suggestions() {
@@ -9,7 +9,10 @@ fn explicit_example_root_supports_discovery_and_suggestions() {
     let examples = load_examples(&store).expect("discover bundled examples");
     assert!(!examples.is_empty());
     let name = &examples[0].meta.name;
-    assert_eq!(nearest_example(name, &examples), Some(name.as_str()));
+    assert_eq!(
+        suggest(&store, name).unwrap().as_deref(),
+        Some(name.as_str())
+    );
     assert!(store.get_example(name).expect("lookup example").is_some());
 }
 
@@ -37,6 +40,13 @@ fn collision_invalidates_every_example_lookup() {
         std::fs::write(root.path().join(name), "hello").unwrap();
     }
     let store = TemplateStore::examples(root.path().into());
+    let message = store.list().unwrap_err().to_string();
+    let first = root.path().join("duplicate.html.j2").display().to_string();
+    let second = root.path().join("duplicate.j2").display().to_string();
+    assert!(
+        message.find(&first).unwrap() < message.find(&second).unwrap(),
+        "{message}"
+    );
     assert_eq!(
         store.list().unwrap_err().kind(),
         sc_compose_packs::PackErrorKind::Collision

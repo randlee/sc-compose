@@ -101,9 +101,8 @@ fn uppercase_template_suffix_is_used_for_suggestions() {
     let root = sandbox.path().to_path_buf();
     fs::write(root.join("hello.j2"), "query.SQL.J2").unwrap();
     let store = TemplateStore::examples(root.clone());
-    let examples = sc_compose_packs::load_examples(&store).unwrap();
     assert_eq!(
-        sc_compose_packs::nearest_example("sql", &examples),
+        sc_compose_packs::suggest(&store, "sql").unwrap().as_deref(),
         Some("hello")
     );
 }

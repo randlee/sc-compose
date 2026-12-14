@@ -155,21 +155,17 @@ impl TemplateStore {
             return Ok(None);
         }
 
-        let entries = self.discover_example_entries()?;
-        match entries.get(name).map(Vec::as_slice) {
-            None => Ok(None),
-            Some([path]) => {
-                let file_name = path.file_name().ok_or_else(|| {
-                    pack_error!("missing example filename for {}", path.display())
-                })?;
-                Ok(Some(TemplatePack {
-                    root: self.source_dir.clone(),
-                    template_path: PathBuf::from(file_name),
-                    input_defaults: BTreeMap::default(),
-                }))
-            }
-            Some(paths) => Err(example_name_collision_error(name, paths)),
-        }
+        let Some(path) = self.discover_example_entries()?.remove(name) else {
+            return Ok(None);
+        };
+        let file_name = path
+            .file_name()
+            .ok_or_else(|| pack_error!("missing example filename for {}", path.display()))?;
+        Ok(Some(TemplatePack {
+            root: self.source_dir.clone(),
+            template_path: PathBuf::from(file_name),
+            input_defaults: BTreeMap::default(),
+        }))
     }
 
     /// Find a named template and its entry point.
@@ -273,42 +269,39 @@ impl TemplateStore {
     }
 
     fn list_examples(&self) -> Result<Vec<TemplateMeta>> {
-        let entries = self.discover_example_entries()?;
-        let mut packs = Vec::new();
-        for (name, paths) in entries {
-            match paths.as_slice() {
-                [path] => packs.push(TemplateMeta {
-                    name,
-                    path: path.clone(),
-                    description: None,
-                    version: None,
-                }),
-                _ => return Err(example_name_collision_error(&name, &paths)),
-            }
-        }
-        Ok(packs)
+        Ok(self
+            .discover_example_entries()?
+            .into_iter()
+            .map(|(name, path)| TemplateMeta {
+                name,
+                path,
+                description: None,
+                version: None,
+            })
+            .collect())
     }
 
-    fn discover_example_entries(&self) -> Result<BTreeMap<String, Vec<PathBuf>>> {
+    fn discover_example_entries(&self) -> Result<BTreeMap<String, PathBuf>> {
         let mut entries = BTreeMap::<String, Vec<PathBuf>>::new();
         for entry in read_directory(&self.source_dir)? {
             let entry = entry?;
             let path = entry.path();
-            if !optional_metadata(&path)?.is_some_and(|metadata| metadata.is_file())
-                || !is_j2_template(&path)
+            if optional_metadata(&path)?.is_some_and(|metadata| metadata.is_file())
+                && is_j2_template(&path)
+                && let Some(name) = example_name_for_path(&path)
             {
-                continue;
-            }
-            if let Some(name) = example_name_for_path(&path) {
                 entries.entry(name).or_default().push(path);
             }
         }
-        for (name, paths) in &entries {
-            if paths.len() > 1 {
-                return Err(example_name_collision_error(name, paths));
-            }
-        }
-        Ok(entries)
+        entries
+            .into_iter()
+            .map(|(name, paths)| {
+                let [path] = paths.as_slice() else {
+                    return Err(example_name_collision_error(&name, paths));
+                };
+                Ok((name, path.clone()))
+            })
+            .collect()
     }
 
     fn list_templates(&self) -> Result<Vec<TemplateMeta>> {
@@ -423,7 +416,8 @@ fn default_pack_name(source: &Path) -> String {
     })
 }
 
-fn example_name_collision_error(name: &str, paths: &[PathBuf]) -> PackError {
+fn example_name_collision_error(name: &str, mut paths: Vec<PathBuf>) -> PackError {
+    paths.sort();
     PackError::Classified {
         kind: PackErrorKind::Collision,
         message: format!(

@@ -3,7 +3,7 @@
 mod catalog;
 mod store;
 
-pub use catalog::{Example, load_examples, nearest_example, suggest};
+pub use catalog::{Example, load_examples, suggest};
 pub use store::{
     AddError, GetTemplateError, TemplateAddResult, TemplateMeta, TemplatePack, TemplateStore,
 };
