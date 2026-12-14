@@ -151,28 +151,9 @@ fn next_tag(source: &str, cursor: usize) -> Option<(usize, TagDelimiter)> {
 }
 
 fn block_tag(source: &str, content_start: usize) -> Option<(usize, &str)> {
-    let bytes = source.as_bytes();
-    let mut quote = None;
-    let mut escaped = false;
-
-    for index in content_start..bytes.len().saturating_sub(1) {
-        let byte = bytes[index];
-        if let Some(active_quote) = quote {
-            if escaped {
-                escaped = false;
-            } else if byte == b'\\' {
-                escaped = true;
-            } else if byte == active_quote {
-                quote = None;
-            }
-        } else if byte == b'\'' || byte == b'"' {
-            quote = Some(byte);
-        } else if byte == b'%' && bytes[index + 1] == b'}' {
-            return Some((index + 2, &source[content_start..index]));
-        }
-    }
-
-    None
+    let close = content_start
+        + crate::template_scanner::find_closing_delimiter(&source[content_start..], "%}", false)?;
+    Some((close + 2, &source[content_start..close]))
 }
 
 fn first_keyword(content: &str) -> Option<&str> {
@@ -188,6 +169,26 @@ fn first_keyword(content: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::{RecoveryHintKind, SourceSpan, TemplateDirectiveKind, inspect_template_directives};
+
+    #[test]
+    fn quoted_closing_tags_preserve_complete_utf8_directive_spans() {
+        for source in [
+            r#"{% include "part%}name.j2" %}"#,
+            r"{% include 'préface%}name.j2' %}",
+            r#"{% include "part\"%}name.j2" %}"#,
+        ] {
+            let directives = inspect_template_directives(source.as_bytes()).unwrap();
+            assert_eq!(directives.len(), 1);
+            assert_eq!(directives[0].directive, TemplateDirectiveKind::Include);
+            assert_eq!(
+                directives[0].source_span,
+                SourceSpan {
+                    byte_start: 0,
+                    byte_end: source.len()
+                }
+            );
+        }
+    }
 
     #[test]
     fn classifies_all_three_directive_kinds_with_exact_spans() {

@@ -2,9 +2,8 @@
 
 use crate::diagnostics::DiagnosticCode;
 
-use std::fmt;
-
 mod config;
+mod core;
 mod diagnostics;
 mod display;
 mod include;
@@ -20,21 +19,24 @@ pub use render::RenderError;
 pub use resolve::ResolveError;
 pub use validation::ValidationError;
 
-use std::error::Error as StdError;
-
 /// Top-level failure returned from compose, validate, and helper entry points.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ComposeError {
     /// Profile or file resolution failed.
-    Resolve(ResolveError),
+    #[error(transparent)]
+    Resolve(#[from] ResolveError),
     /// Include expansion failed.
-    Include(IncludeError),
+    #[error(transparent)]
+    Include(#[from] IncludeError),
     /// Validation failed.
+    #[error(transparent)]
     Validation(Box<ValidationError>),
     /// Rendering failed.
-    Render(RenderError),
+    #[error(transparent)]
+    Render(#[from] RenderError),
     /// Configuration or parsing failed.
-    Config(ConfigError),
+    #[error(transparent)]
+    Config(#[from] ConfigError),
 }
 
 impl ComposeError {
@@ -51,57 +53,9 @@ impl ComposeError {
     }
 }
 
-impl fmt::Display for ComposeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Resolve(error) => fmt::Display::fmt(error, f),
-            Self::Include(error) => fmt::Display::fmt(error, f),
-            Self::Validation(error) => fmt::Display::fmt(error, f),
-            Self::Render(error) => fmt::Display::fmt(error, f),
-            Self::Config(error) => fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-impl StdError for ComposeError {
-    fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        match self {
-            Self::Resolve(error) => error.source(),
-            Self::Include(error) => error.source(),
-            Self::Validation(error) => error.source(),
-            Self::Render(error) => error.source(),
-            Self::Config(error) => error.source(),
-        }
-    }
-}
-
-impl From<ResolveError> for ComposeError {
-    fn from(value: ResolveError) -> Self {
-        Self::Resolve(value)
-    }
-}
-
-impl From<IncludeError> for ComposeError {
-    fn from(value: IncludeError) -> Self {
-        Self::Include(value)
-    }
-}
-
 impl From<ValidationError> for ComposeError {
     fn from(value: ValidationError) -> Self {
         Self::Validation(Box::new(value))
-    }
-}
-
-impl From<RenderError> for ComposeError {
-    fn from(value: RenderError) -> Self {
-        Self::Render(value)
-    }
-}
-
-impl From<ConfigError> for ComposeError {
-    fn from(value: ConfigError) -> Self {
-        Self::Config(value)
     }
 }
 
@@ -118,6 +72,37 @@ mod tests {
     use crate::diagnostics::{DiagnosticCode, DiagnosticSeverity};
     use crate::renderer::Renderer;
     use crate::types::VariableName;
+
+    #[test]
+    fn transparent_families_preserve_the_underlying_source_type() {
+        let source = || std::io::Error::from(std::io::ErrorKind::NotFound);
+        let errors = [
+            ComposeError::from(
+                ConfigError::new(DiagnosticCode::ErrConfigRead, "config").with_source(source()),
+            ),
+            ComposeError::from(
+                IncludeError::new(DiagnosticCode::ErrIncludeNotFound, "include", Vec::new())
+                    .with_source(source()),
+            ),
+            ComposeError::from(
+                ResolveError::new(DiagnosticCode::ErrResolveNotFound, "resolve", Vec::new())
+                    .with_source(source()),
+            ),
+        ];
+        for error in errors {
+            let cause = error.source().unwrap();
+            assert_eq!(
+                cause.downcast_ref::<std::io::Error>().unwrap().kind(),
+                std::io::ErrorKind::NotFound
+            );
+            assert!(cause.source().is_none());
+        }
+        let validation = ComposeError::from(ValidationError::new(
+            DiagnosticCode::ErrValEmpty,
+            "validation",
+        ));
+        assert!(validation.source().is_none());
+    }
 
     #[test]
     fn empty_custom_delimiter_error_has_a_typed_render_variant() {

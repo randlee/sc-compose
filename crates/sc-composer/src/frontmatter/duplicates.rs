@@ -1,7 +1,8 @@
 //! Decode YAML mappings while retaining duplicate key identity.
+use std::cell::Cell;
 use std::fmt;
 
-use serde::de::{EnumAccess, Error, MapAccess, SeqAccess, VariantAccess, Visitor};
+use serde::de::{DeserializeSeed, EnumAccess, Error, MapAccess, SeqAccess, VariantAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_yaml::{Mapping, Value};
 
@@ -9,11 +10,53 @@ pub(crate) struct CheckedValue(pub(crate) Value);
 
 impl<'de> Deserialize<'de> for CheckedValue {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_any(CheckedValue(Value::Null))
+        ValueSeed {
+            duplicate: None,
+            keys_only: false,
+        }
+        .deserialize(deserializer)
     }
 }
 
-impl<'de> Visitor<'de> for CheckedValue {
+#[derive(Clone, Copy)]
+struct ValueSeed<'a> {
+    duplicate: Option<&'a Cell<bool>>,
+    keys_only: bool,
+}
+
+pub(super) fn check_yaml(input: &str) -> Result<(), (serde_yaml::Error, bool)> {
+    let duplicate = Cell::new(false);
+    ValueSeed {
+        duplicate: Some(&duplicate),
+        keys_only: false,
+    }
+    .deserialize(serde_yaml::Deserializer::from_str(input))
+    .map(|_| ())
+    .map_err(|error| (error, duplicate.get()))
+}
+
+pub(super) fn header_keys(input: &str) -> Option<Mapping> {
+    let CheckedValue(Value::Mapping(keys)) = (ValueSeed {
+        duplicate: None,
+        keys_only: true,
+    })
+    .deserialize(serde_yaml::Deserializer::from_str(input))
+    .ok()?
+    else {
+        return None;
+    };
+    Some(keys)
+}
+
+impl<'de> DeserializeSeed<'de> for ValueSeed<'_> {
+    type Value = CheckedValue;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for ValueSeed<'_> {
     type Value = CheckedValue;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -44,31 +87,41 @@ impl<'de> Visitor<'de> for CheckedValue {
         Ok(CheckedValue(Value::Null))
     }
     fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
-        CheckedValue::deserialize(deserializer)
+        self.deserialize(deserializer)
     }
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
         let mut values = Vec::new();
-        while let Some(CheckedValue(value)) = seq.next_element()? {
+        while let Some(CheckedValue(value)) = seq.next_element_seed(self)? {
             values.push(value);
         }
         Ok(CheckedValue(Value::Sequence(values)))
     }
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
         let mut values = Mapping::new();
-        while let Some(CheckedValue(key)) = map.next_key()? {
+        if self.keys_only {
+            while let Some(key) = map.next_key()? {
+                map.next_value::<serde::de::IgnoredAny>()?;
+                values.insert(key, Value::Null);
+            }
+            return Ok(CheckedValue(Value::Mapping(values)));
+        }
+        while let Some(CheckedValue(key)) = map.next_key_seed(self)? {
             if values.contains_key(&key) {
+                if let Some(duplicate) = self.duplicate {
+                    duplicate.set(true);
+                }
                 return Err(A::Error::custom(format!(
                     "duplicate entry with key {key:?}"
                 )));
             }
-            let CheckedValue(value) = map.next_value()?;
+            let CheckedValue(value) = map.next_value_seed(self)?;
             values.insert(key, value);
         }
         Ok(CheckedValue(Value::Mapping(values)))
     }
     fn visit_enum<A: EnumAccess<'de>>(self, data: A) -> Result<Self::Value, A::Error> {
         let (tag, variant) = data.variant::<String>()?;
-        let CheckedValue(value) = variant.newtype_variant()?;
+        let CheckedValue(value) = variant.newtype_variant_seed(self)?;
         Ok(CheckedValue(Value::Tagged(Box::new(
             serde_yaml::value::TaggedValue {
                 tag: serde_yaml::value::Tag::new(tag),

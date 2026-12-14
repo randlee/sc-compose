@@ -22,12 +22,10 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
 
     let mut passes = Vec::with_capacity(frontmatter_texts.len());
     for (frontmatter_text, block_line) in frontmatter_texts {
-        if let Err(error) =
-            serde_yaml::from_str::<super::duplicates::CheckedValue>(frontmatter_text)
-        {
+        if let Err((error, duplicate)) = super::duplicates::check_yaml(frontmatter_text) {
             // Value decoding detects duplicate keys even in unknown fields. Other
             // parse errors retain the established typed frontmatter diagnostic.
-            if error.to_string().contains("duplicate entry") {
+            if duplicate {
                 return Err(ConfigError::new(
                     DiagnosticCode::ErrConfigParse,
                     format!("failed to parse YAML frontmatter block starting at line {block_line}: {error}"),
@@ -137,10 +135,10 @@ fn is_recognized_frontmatter(content: &str) -> bool {
 
     // Read just the root keys here: a duplicate nested key must not make a
     // genuine stacked configuration block look like rendered YAML body.
-    let Ok(HeaderKeys(keys)) = serde_yaml::from_str::<HeaderKeys>(content) else {
+    let Some(keys) = super::duplicates::header_keys(content) else {
         return false;
     };
-    keys.iter().all(|key| {
+    keys.keys().all(|key| {
         let serde_yaml::Value::String(key) = key else {
             return false;
         };
@@ -164,10 +162,10 @@ fn is_recognized_key(key: &str) -> bool {
 fn unknown_key_diagnostics(content: &str) -> Vec<Diagnostic> {
     // Normalization has already validated the header. Empty/null headers have
     // no mapping keys and retain their existing no-diagnostic behavior.
-    let Ok(HeaderKeys(keys)) = serde_yaml::from_str::<HeaderKeys>(content) else {
+    let Ok(keys) = serde_yaml::from_str::<serde_yaml::Mapping>(content) else {
         return Vec::new();
     };
-    keys.iter()
+    keys.keys()
         .filter_map(|key| {
             let serde_yaml::Value::String(key) = key else {
                 return None;
@@ -179,34 +177,6 @@ fn unknown_key_diagnostics(content: &str) -> Vec<Diagnostic> {
         ))
         })
         .collect()
-}
-
-struct HeaderKeys(Vec<serde_yaml::Value>);
-
-impl<'de> serde::Deserialize<'de> for HeaderKeys {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct KeysVisitor;
-        impl<'de> serde::de::Visitor<'de> for KeysVisitor {
-            type Value = HeaderKeys;
-
-            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                formatter.write_str("a frontmatter mapping")
-            }
-
-            fn visit_map<M: serde::de::MapAccess<'de>>(
-                self,
-                mut map: M,
-            ) -> Result<Self::Value, M::Error> {
-                let mut keys = Vec::new();
-                while let Some(key) = map.next_key::<serde_yaml::Value>()? {
-                    map.next_value::<serde::de::IgnoredAny>()?;
-                    keys.push(key);
-                }
-                Ok(HeaderKeys(keys))
-            }
-        }
-        deserializer.deserialize_map(KeysVisitor)
-    }
 }
 
 fn opening_delimiter_len(input: &str, cursor: usize) -> Option<usize> {

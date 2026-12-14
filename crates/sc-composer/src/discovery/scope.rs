@@ -1,3 +1,4 @@
+use crate::template_scanner::{split_top_level, split_top_level_once};
 use std::collections::BTreeSet;
 
 use crate::types::VariableName;
@@ -173,64 +174,4 @@ fn parse_bindings(bindings: &str) -> Option<Vec<String>> {
         return None;
     }
     Some(names)
-}
-
-fn split_top_level(input: &str, separator: char) -> Vec<&str> {
-    let mut parts = Vec::new();
-    let mut start = 0;
-    let mut quote = None;
-    let mut escaped = false;
-    let mut depth = 0usize;
-    for (index, character) in input.char_indices() {
-        if let Some(delimiter) = quote {
-            if escaped {
-                escaped = false;
-            } else if character == '\\' {
-                escaped = true;
-            } else if character == delimiter {
-                quote = None;
-            }
-            continue;
-        }
-        match character {
-            '\'' | '\"' => quote = Some(character),
-            '(' | '[' | '{' => depth += 1,
-            ')' | ']' | '}' => depth = depth.saturating_sub(1),
-            _ if character == separator && depth == 0 => {
-                parts.push(&input[start..index]);
-                start = index + character.len_utf8();
-            }
-            _ => {}
-        }
-    }
-    parts.push(&input[start..]);
-    parts
-}
-
-fn split_top_level_once(input: &str, separator: char) -> Option<(&str, &str)> {
-    let mut quote = None;
-    let mut escaped = false;
-    let mut depth = 0usize;
-    for (index, character) in input.char_indices() {
-        if let Some(delimiter) = quote {
-            if escaped {
-                escaped = false;
-            } else if character == '\\' {
-                escaped = true;
-            } else if character == delimiter {
-                quote = None;
-            }
-            continue;
-        }
-        match character {
-            '\'' | '\"' => quote = Some(character),
-            '(' | '[' | '{' => depth += 1,
-            ')' | ']' | '}' => depth = depth.saturating_sub(1),
-            _ if character == separator && depth == 0 => {
-                return Some((&input[..index], &input[index + character.len_utf8()..]));
-            }
-            _ => {}
-        }
-    }
-    None
 }

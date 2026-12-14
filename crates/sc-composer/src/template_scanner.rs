@@ -68,3 +68,93 @@ pub fn next_jinja_variable_expression(
     }
     None
 }
+
+#[derive(Default)]
+struct QuoteState {
+    quote: Option<char>,
+    escaped: bool,
+}
+
+impl QuoteState {
+    fn consume(&mut self, character: char) -> bool {
+        if let Some(quote) = self.quote {
+            if self.escaped {
+                self.escaped = false;
+            } else if character == '\\' {
+                self.escaped = true;
+            } else if character == quote {
+                self.quote = None;
+            }
+            true
+        } else if matches!(character, '\'' | '"') {
+            self.quote = Some(character);
+            true
+        } else {
+            false
+        }
+    }
+}
+
+pub(crate) fn find_closing_delimiter(text: &str, delimiter: &str, exact: bool) -> Option<usize> {
+    let mut quote = QuoteState::default();
+    let mut skip_until = 0;
+    for (index, character) in text.char_indices() {
+        if index < skip_until || quote.consume(character) {
+            continue;
+        }
+        if text[index..].starts_with(delimiter) {
+            if exact && text.as_bytes().get(index + delimiter.len()) == delimiter.as_bytes().first()
+            {
+                skip_until = index + delimiter.len();
+            } else {
+                return Some(index);
+            }
+        }
+    }
+    None
+}
+
+pub(crate) fn quoted_string_end(text: &str) -> Option<usize> {
+    let mut quote = QuoteState::default();
+    for (index, character) in text.char_indices() {
+        quote.consume(character);
+        if quote.quote.is_none() {
+            return Some(index + character.len_utf8());
+        }
+    }
+    None
+}
+
+fn top_level_separators(input: &str, separator: char) -> impl Iterator<Item = usize> + '_ {
+    let mut quote = QuoteState::default();
+    let mut depth = 0usize;
+    input.char_indices().filter_map(move |(index, character)| {
+        if quote.consume(character) {
+            return None;
+        }
+        match character {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            _ if character == separator && depth == 0 => return Some(index),
+            _ => {}
+        }
+        None
+    })
+}
+
+pub(crate) fn split_top_level(input: &str, separator: char) -> Vec<&str> {
+    let mut start = 0;
+    top_level_separators(input, separator)
+        .chain([input.len()])
+        .map(|end| {
+            let part = &input[start..end];
+            start = end + separator.len_utf8();
+            part
+        })
+        .collect()
+}
+
+pub(crate) fn split_top_level_once(input: &str, separator: char) -> Option<(&str, &str)> {
+    let index = top_level_separators(input, separator).next()?;
+    Some((&input[..index], &input[index + separator.len_utf8()..]))
+}

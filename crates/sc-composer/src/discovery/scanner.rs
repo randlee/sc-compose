@@ -1,3 +1,5 @@
+use crate::template_scanner::{find_closing_delimiter, quoted_string_end};
+
 #[derive(Clone, Copy)]
 pub(super) enum Delimiter {
     Expression,
@@ -84,50 +86,6 @@ pub(super) fn walk_template<F>(
     }
 }
 
-/// Find a tag's closing delimiter while respecting quoted string literals.
-///
-/// A delimiter-looking sequence inside a Jinja string is ordinary string
-/// content.  This intentionally only performs lexical quote handling; the
-/// renderer remains responsible for reporting malformed expressions.
-fn find_closing_delimiter(text: &str, delimiter: &str, exact: bool) -> Option<usize> {
-    let bytes = text.as_bytes();
-    let delimiter = delimiter.as_bytes();
-    let mut quote = None;
-    let mut escaped = false;
-    let mut cursor = 0;
-
-    while cursor < bytes.len() {
-        let byte = bytes[cursor];
-        if let Some(quote_byte) = quote {
-            if escaped {
-                escaped = false;
-            } else if byte == b'\\' {
-                escaped = true;
-            } else if byte == quote_byte {
-                quote = None;
-            }
-            cursor += 1;
-            continue;
-        }
-
-        if matches!(byte, b'\'' | b'\"') {
-            quote = Some(byte);
-            cursor += 1;
-            continue;
-        }
-        if bytes[cursor..].starts_with(delimiter) {
-            if exact && bytes.get(cursor + delimiter.len()) == delimiter.first() {
-                cursor += delimiter.len();
-                continue;
-            }
-            return Some(cursor);
-        }
-        cursor += 1;
-    }
-
-    None
-}
-
 fn next_delimiter(
     text: &str,
     expression_delimiters: &ExpressionDelimiters,
@@ -175,26 +133,14 @@ fn find_exact_delimiter(text: &str, delimiter: &str) -> Option<usize> {
 
 fn starts_quoted_dictionary_key(text: &str) -> bool {
     let text = text.trim_start();
-    let Some(quote) = text
+    let Some(_) = text
         .chars()
         .next()
         .filter(|character| matches!(character, '\'' | '\"'))
     else {
         return false;
     };
-    let mut escaped = false;
-    for (index, character) in text[quote.len_utf8()..].char_indices() {
-        if escaped {
-            escaped = false;
-        } else if character == '\\' {
-            escaped = true;
-        } else if character == quote {
-            return text[quote.len_utf8() + index + character.len_utf8()..]
-                .trim_start()
-                .starts_with(':');
-        }
-    }
-    false
+    quoted_string_end(text).is_some_and(|end| text[end..].trim_start().starts_with(':'))
 }
 
 /// Return the offset just past the `{% endraw %}` tag (with optional

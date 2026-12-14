@@ -1,22 +1,17 @@
 use std::backtrace::Backtrace;
-use std::error::Error as StdError;
-use std::fmt;
 
-use super::display::{BoxedError, format_diagnostic_message, write_error_display};
+use super::core::ErrorCore;
+use super::display::format_diagnostic_message;
 use super::recovery::{RecoveryHint, RecoveryHintKind};
 use crate::Diagnostic;
 use crate::diagnostics::DiagnosticCode;
 use crate::types::VariableName;
 
 /// Canonical validation error family.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error(transparent)]
 pub struct ValidationError {
-    code: DiagnosticCode,
-    message: String,
-    diagnostics: Vec<Diagnostic>,
-    recovery_hints: Vec<RecoveryHint>,
-    source: Option<BoxedError>,
-    backtrace: Backtrace,
+    core: ErrorCore<Vec<Diagnostic>, Vec<RecoveryHint>>,
 }
 
 impl ValidationError {
@@ -24,12 +19,7 @@ impl ValidationError {
     #[must_use]
     pub(crate) fn new(code: DiagnosticCode, message: impl Into<String>) -> Self {
         Self {
-            code,
-            message: message.into(),
-            diagnostics: Vec::new(),
-            recovery_hints: Vec::new(),
-            source: None,
-            backtrace: Backtrace::capture(),
+            core: ErrorCore::new(code, message, Vec::new()),
         }
     }
 
@@ -45,15 +35,11 @@ impl ValidationError {
             .collect::<Vec<_>>()
             .join("\n");
         let mut error = Self {
-            code,
-            message,
-            diagnostics,
-            recovery_hints: Vec::new(),
-            source: None,
-            backtrace: Backtrace::capture(),
+            core: ErrorCore::new(code, message, diagnostics),
         };
         if let Some(path) = error
-            .diagnostics
+            .core
+            .details
             .iter()
             .find_map(|diagnostic| diagnostic.path.clone())
         {
@@ -84,50 +70,36 @@ impl ValidationError {
     /// Attach a structured recovery hint.
     #[must_use]
     pub(crate) fn with_recovery_hint(mut self, recovery_hint: RecoveryHint) -> Self {
-        self.recovery_hints.push(recovery_hint);
+        self.core.recovery_hints.push(recovery_hint);
         self
     }
 
     /// Return the stable diagnostic code when one is available.
     #[must_use]
     pub const fn code(&self) -> DiagnosticCode {
-        self.code
+        self.core.code
     }
 
     /// Return structured recovery hints.
     #[must_use]
     pub fn recovery_hints(&self) -> &[RecoveryHint] {
-        &self.recovery_hints
+        &self.core.recovery_hints
     }
 
     /// Return the diagnostics preserved for this validation failure.
     #[must_use]
     pub fn diagnostics(&self) -> &[Diagnostic] {
-        &self.diagnostics
+        &self.core.details
     }
 
     /// Return the human-readable message.
     #[must_use]
     pub fn message(&self) -> &str {
-        &self.message
+        &self.core.message
     }
 
     /// Return the captured backtrace.
     pub const fn backtrace(&self) -> &Backtrace {
-        &self.backtrace
-    }
-}
-
-impl fmt::Display for ValidationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write_error_display(f, &self.message, self.source(), &self.backtrace)
-    }
-}
-
-impl StdError for ValidationError {
-    fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        self.source
-            .as_deref()
-            .map(|error| error as &(dyn StdError + 'static))
+        &self.core.backtrace
     }
 }
