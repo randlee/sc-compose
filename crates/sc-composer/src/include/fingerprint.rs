@@ -41,11 +41,7 @@ impl ExpansionState {
         Ok(CompositionFingerprint {
             source_sha,
             manifest,
-            resolved_files: self
-                .resolved_files
-                .iter()
-                .map(Clone::clone)
-                .collect::<Vec<_>>(),
+            resolved_files: self.resolved_files.clone(),
         })
     }
 }

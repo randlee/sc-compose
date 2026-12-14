@@ -76,11 +76,7 @@ fn json_mode_diagnostics(
 ) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
     let mut warnings = Vec::new();
     let mut errors = Vec::new();
-    let root_frontmatter = expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| (path == resolved_path).then(|| passes.first()))
-        .flatten();
+    let root_frontmatter = expanded.root_passes(&[resolved_path]).first();
     let declared_mode =
         root_frontmatter.and_then(crate::frontmatter::Frontmatter::json_escape_mode);
     let mode_is_declared = request.policy.json_escape_mode.is_some() || declared_mode.is_some();

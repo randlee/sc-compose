@@ -8,6 +8,19 @@ use serde_yaml::{Mapping, Value};
 
 pub(crate) struct CheckedValue(pub(crate) Value);
 
+impl CheckedValue {
+    pub(crate) fn deserialize_checked<'de, D: Deserializer<'de>>(
+        deserializer: D,
+        duplicate: &Cell<bool>,
+    ) -> Result<Self, D::Error> {
+        ValueSeed {
+            duplicate: Some(duplicate),
+            keys_only: false,
+        }
+        .deserialize(deserializer)
+    }
+}
+
 impl<'de> Deserialize<'de> for CheckedValue {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         ValueSeed {

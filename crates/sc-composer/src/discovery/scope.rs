@@ -67,13 +67,7 @@ pub(super) fn parse_bare_for_loop_over(expression: &str, variable: &str) -> bool
         return false;
     };
     let iterable = iterable.trim();
-    iterable == variable && is_bare_identifier(iterable)
-}
-
-fn is_bare_identifier(value: &str) -> bool {
-    let mut characters = value.chars();
-    matches!(characters.next(), Some(first) if first.is_ascii_alphabetic() || first == '_')
-        && characters.all(|character| character.is_ascii_alphanumeric() || character == '_')
+    iterable == variable && crate::template_scanner::is_identifier(iterable)
 }
 
 pub(super) fn parse_set_scope(

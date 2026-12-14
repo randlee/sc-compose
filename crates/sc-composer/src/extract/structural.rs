@@ -14,14 +14,14 @@ pub(super) enum Format {
 }
 
 impl Format {
-    fn label(self) -> &'static str {
+    pub(super) fn label(self) -> &'static str {
         match self {
             Self::Json => "JSON",
             Self::Toml => "TOML",
             Self::Yaml => "YAML",
         }
     }
-    fn errors(self) -> &'static error::FormatErrors {
+    pub(super) fn errors(self) -> &'static error::FormatErrors {
         match self {
             Self::Json => &error::JSON,
             Self::Toml => &error::TOML,
@@ -293,12 +293,6 @@ impl Matched {
         })
         .map_err(|error| errors.map_raw_text(error, &format_path(path)))?;
         self.compared_values += 1;
-        if let Some(ambiguity) = matched.ambiguity {
-            return Err(errors.ambiguity.error(raw_text::format_diagnostic_message(
-                &ambiguity.message,
-                ambiguity.span,
-            )));
-        }
         for capture in matched.captures {
             if self.captures.len() >= self.maximum {
                 return Err(errors.input_limit.error(format!(

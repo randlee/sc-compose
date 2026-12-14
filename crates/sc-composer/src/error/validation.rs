@@ -61,12 +61,6 @@ impl ValidationError {
         }))
     }
 
-    /// Create a validation error for an invalid input-value shape.
-    #[must_use]
-    pub(crate) fn invalid_input_value(code: DiagnosticCode, message: impl Into<String>) -> Self {
-        Self::new(code, message)
-    }
-
     /// Attach a structured recovery hint.
     #[must_use]
     pub(crate) fn with_recovery_hint(mut self, recovery_hint: RecoveryHint) -> Self {

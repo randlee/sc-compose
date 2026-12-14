@@ -31,20 +31,10 @@ pub(crate) struct RawTextCapture {
     pub(crate) rendered_text: String,
 }
 
-/// A candidate ambiguity that can be localized to a byte span.
-pub(crate) struct RawTextAmbiguity {
-    /// Candidate-relative ambiguity span, when known.
-    pub(crate) span: Option<Range<usize>>,
-    /// Human-readable ambiguity explanation.
-    pub(crate) message: String,
-}
-
 /// Result of shared raw-text matching.
 pub(crate) struct RawTextMatch {
     /// Captured variables in template order.
     pub(crate) captures: Vec<RawTextCapture>,
-    /// Non-fatal ambiguity, if an adapter elects to preserve one.
-    pub(crate) ambiguity: Option<RawTextAmbiguity>,
     /// Number of non-empty static segments matched.
     pub(crate) static_matches: usize,
 }
@@ -221,7 +211,6 @@ pub(crate) fn match_raw_text(
     }
     Ok(RawTextMatch {
         captures,
-        ambiguity: None,
         static_matches,
     })
 }
@@ -243,7 +232,6 @@ fn match_static_text(input: &RawTextMatchInput<'_>) -> Result<RawTextMatch, RawT
     }
     Ok(RawTextMatch {
         captures: Vec::new(),
-        ambiguity: None,
         static_matches: usize::from(!expected.is_empty()),
     })
 }

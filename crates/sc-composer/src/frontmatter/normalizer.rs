@@ -4,9 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
 use crate::error::{ComposeError, ConfigError, RecoveryHint, RecoveryHintKind, ValidationError};
-use crate::types::{
-    InputValue, MetadataValue, VariableName, default_pass_number, input_value_from_yaml,
-};
+use crate::types::{InputValue, MetadataValue, VariableName, input_value_from_yaml};
 
 use super::model::{Frontmatter, RawFrontmatter};
 
@@ -73,10 +71,7 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
         .collect();
 
     Ok(Frontmatter {
-        pass_number: match pass {
-            Some(0) | None => default_pass_number(),
-            Some(pass_number) => pass_number,
-        },
+        pass_number: crate::types::normalize_pass_number(pass.unwrap_or_default()),
         has_explicit_pass_number: pass.is_some(),
         has_variable_schema,
         declared_variables,
@@ -127,7 +122,7 @@ fn parse_default_entry(
         }))
     })?;
     let input_value = input_value_from_yaml(value)
-        .map_err(|error| ValidationError::invalid_input_value(error.code(), error.to_string()))?;
+        .map_err(|error| ValidationError::new(error.code(), error.to_string()))?;
     Ok((variable, input_value))
 }
 
@@ -137,7 +132,7 @@ pub(super) fn validate_explicit_pass_numbers(passes: &[Frontmatter]) -> Result<(
         if frontmatter.has_explicit_pass_number()
             && !seen_explicit_pass_numbers.insert(frontmatter.pass_number())
         {
-            return Err(ValidationError::invalid_input_value(
+            return Err(ValidationError::new(
                 DiagnosticCode::ErrConfigParse,
                 format!(
                     "duplicate explicit pass number in stacked frontmatter: {}",

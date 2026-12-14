@@ -1,3 +1,4 @@
+use crate::template_scanner::is_identifier_char;
 use std::collections::BTreeSet;
 
 use crate::types::VariableName;
@@ -229,8 +230,4 @@ fn mask_test_names(expression: &str) -> String {
         cursor = test_end.max(cursor + 2);
     }
     masked.into_iter().collect()
-}
-
-fn is_identifier_char(character: char) -> bool {
-    character.is_ascii_alphanumeric() || character == '_'
 }

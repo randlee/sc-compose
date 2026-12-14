@@ -1,0 +1,80 @@
+//! Shared structural extraction sequencing; format adapters retain their parsers and guards.
+
+use super::{ExtractError, ExtractRequest, ExtractionReport, input_limits, structural};
+
+const MAXIMUM_INPUT_BYTES: usize = 1_048_576;
+const MAXIMUM_OCCURRENCES: usize = 10_000;
+
+pub(super) type ValidateValues<T> = fn(&T, &T) -> Result<(), ExtractError>;
+
+pub(super) struct FormatSpec<T> {
+    pub(super) format: structural::Format,
+    pub(super) empty_confidence: f64,
+    pub(super) validate_values: Option<ValidateValues<T>>,
+}
+
+pub(super) fn extract<T, P, S: Clone>(
+    request: &ExtractRequest<'_>,
+    spec: &FormatSpec<T>,
+    parse: fn(&str, bool) -> Result<T, ExtractError>,
+    node: for<'a> fn(&'a T) -> structural::Node<'a>,
+    map_path: fn(structural::Segment) -> P,
+    source: S,
+) -> Result<ExtractionReport<P, S>, ExtractError> {
+    let label = spec.format.label();
+    let errors = spec.format.errors();
+    input_limits::validate_input_size(
+        request.template,
+        "template",
+        label,
+        MAXIMUM_INPUT_BYTES,
+        &errors.input_limit,
+    )?;
+    input_limits::validate_input_size(
+        request.rendered,
+        &format!("rendered {label}"),
+        label,
+        MAXIMUM_INPUT_BYTES,
+        &errors.input_limit,
+    )?;
+    let parsed =
+        crate::frontmatter::parse_template_document(request.template).map_err(|error| {
+            errors
+                .template
+                .error(format!("{label} template frontmatter is invalid: {error}"))
+        })?;
+    let template = parse(parsed.body(), true)?;
+    let rendered = parse(request.rendered, false)?;
+    if let Some(validate) = spec.validate_values {
+        validate(&template, &rendered)?;
+    }
+    let matched = structural::match_document(
+        &node(&template),
+        &node(&rendered),
+        spec.format,
+        MAXIMUM_OCCURRENCES,
+    )?;
+    let confidence = if matched.compared_values == 0 {
+        spec.empty_confidence
+    } else {
+        1.0
+    };
+    let (values, occurrences) = super::collect_captures(
+        request,
+        matched.captures.into_iter().map(|capture| {
+            (
+                capture.variable,
+                capture.path.into_iter().map(map_path).collect(),
+                source.clone(),
+                capture.rendered_text,
+            )
+        }),
+    );
+    ExtractionReport::new_with_ambiguity_code(
+        values,
+        occurrences,
+        confidence,
+        Vec::new(),
+        errors.ambiguity.code,
+    )
+}

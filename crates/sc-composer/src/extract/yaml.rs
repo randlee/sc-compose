@@ -10,7 +10,6 @@ use serde::de::{self, DeserializeSeed, Deserializer, Error as _, MapAccess, SeqA
 
 use crate::diagnostics::DiagnosticCode;
 use crate::error::RecoveryHintKind;
-use crate::frontmatter::parse_template_document;
 
 use super::error::{DecodeFailure, YAML as ERRORS};
 
@@ -18,9 +17,7 @@ use super::error::{DecodeFailure, YAML as ERRORS};
 mod limits;
 use super::{ExtractError, ExtractRequest, ExtractionDiagnosticKind, ExtractionReport, structural};
 
-pub(super) const MAX_YAML_INPUT_BYTES: usize = 1_048_576;
 pub(super) const MAX_YAML_NESTING_DEPTH: usize = 64;
-const MAX_YAML_OCCURRENCES: usize = 10_000;
 
 /// YAML mapping-key or sequence-index path evidence.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -229,68 +226,34 @@ impl<'de> Visitor<'de> for NodeVisitor<'_> {
 pub(crate) fn extract_yaml(
     request: &ExtractRequest<'_>,
 ) -> Result<YamlExtractionReport, ExtractError> {
-    validate_input_size(request.template, "template")?;
-    validate_input_size(request.rendered, "rendered YAML")?;
-    let parsed_template = parse_template_document(request.template).map_err(|error| {
-        ERRORS
-            .template
-            .error(format!("YAML template frontmatter is invalid: {error}"))
-    })?;
-    let template_source = parsed_template.body();
-    limits::validate_parse_depth(template_source)?;
-    structural::Format::Yaml.reject_statements(template_source)?;
-    if contains_yaml_features(template_source) {
-        return Err(alias_error(
-            "YAML anchors, aliases, or tags are unsupported in known templates",
-        ));
-    }
-    let template = parse_document(template_source, true)?;
-    limits::validate_parse_depth(request.rendered)?;
-    let rendered = parse_document(request.rendered, false)?;
-    let matched = structural::match_document(
-        &structural::Node::yaml(&template),
-        &structural::Node::yaml(&rendered),
-        structural::Format::Yaml,
-        MAX_YAML_OCCURRENCES,
-    )?;
-
-    let (values, occurrences) = super::collect_captures(
+    super::pipeline::extract(
         request,
-        matched.captures.into_iter().map(|capture| {
-            (
-                capture.variable,
-                capture
-                    .path
-                    .into_iter()
-                    .map(|segment| match segment {
-                        structural::Segment::Key(key) => YamlPathSegment::MappingKey { key },
-                        structural::Segment::Index(index) => {
-                            YamlPathSegment::SequenceIndex { index }
-                        }
-                    })
-                    .collect(),
-                YamlExtractionSource::StringScalar,
-                capture.rendered_text,
-            )
-        }),
-    );
-    YamlExtractionReport::new_with_ambiguity_code(
-        values,
-        occurrences,
-        1.0,
-        Vec::new(),
-        DiagnosticCode::ErrExtractYamlAmbiguous,
+        &super::pipeline::FormatSpec {
+            format: structural::Format::Yaml,
+            empty_confidence: 1.0,
+            validate_values: None,
+        },
+        parse_input,
+        |value| structural::Node::yaml(value),
+        |segment| match segment {
+            structural::Segment::Key(key) => YamlPathSegment::MappingKey { key },
+            structural::Segment::Index(index) => YamlPathSegment::SequenceIndex { index },
+        },
+        YamlExtractionSource::StringScalar,
     )
 }
 
-fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
-    super::input_limits::validate_input_size(
-        source,
-        label,
-        "YAML",
-        MAX_YAML_INPUT_BYTES,
-        |message| ERRORS.input_limit.error(message),
-    )
+fn parse_input(source: &str, template: bool) -> Result<YamlNode, ExtractError> {
+    limits::validate_parse_depth(source)?;
+    if template {
+        structural::Format::Yaml.reject_statements(source)?;
+        if contains_yaml_features(source) {
+            return Err(alias_error(
+                "YAML anchors, aliases, or tags are unsupported in known templates",
+            ));
+        }
+    }
+    parse_document(source, template)
 }
 
 fn map_parse_error(

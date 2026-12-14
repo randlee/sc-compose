@@ -279,9 +279,13 @@ fn format_path(path: &[XmlPathSegment]) -> String {
 }
 
 fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
-    super::input_limits::validate_input_size(source, label, "XML", MAX_XML_INPUT_BYTES, |message| {
-        ERRORS.input_limit.error(message)
-    })
+    super::input_limits::validate_input_size(
+        source,
+        label,
+        "XML",
+        MAX_XML_INPUT_BYTES,
+        &ERRORS.input_limit,
+    )
 }
 
 fn malformed(message: String) -> ExtractError {

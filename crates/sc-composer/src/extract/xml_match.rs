@@ -261,12 +261,6 @@ fn match_full_content(
     })
     .map_err(|error| map_raw_text_error(error, path))?;
     evidence.structural_matches += 1;
-    if let Some(ambiguity) = matched.ambiguity {
-        return Err(ExtractError::ambiguous(
-            raw_text::format_diagnostic_message(&ambiguity.message, ambiguity.span),
-            None,
-        ));
-    }
     for capture in matched.captures {
         if captures.len() >= MAX_XML_OCCURRENCES {
             return Err(ERRORS.input_limit.error(format!(
@@ -313,12 +307,6 @@ fn match_value(
     })
     .map_err(|error| map_raw_text_error(error, path))?;
     evidence.static_matches += matched.static_matches;
-    if let Some(ambiguity) = matched.ambiguity {
-        return Err(ExtractError::ambiguous(
-            raw_text::format_diagnostic_message(&ambiguity.message, ambiguity.span),
-            None,
-        ));
-    }
     for capture in matched.captures {
         if captures.len() >= MAX_XML_OCCURRENCES {
             return Err(ERRORS.input_limit.error(format!(

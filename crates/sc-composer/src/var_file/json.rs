@@ -3,7 +3,7 @@ use serde::Deserialize;
 use crate::frontmatter::duplicates::CheckedValue;
 
 use super::VarFileDecodeError;
-use super::decode::{DecodedVarEntry, DecodedVarKey, DecodedVarObject, DecodedVarValue};
+use super::decode::DecodedVarObject;
 
 pub(super) fn find_out_of_range_json_integer(contents: &str) -> Option<String> {
     let bytes = contents.as_bytes();
@@ -70,15 +70,10 @@ pub(super) fn decode_json_object(
     let serde_json::Value::Object(object) = value else {
         return Err(VarFileDecodeError::NotAnObject);
     };
-    Ok(DecodedVarObject {
-        entries: object
-            .into_iter()
-            .map(|(key, value)| DecodedVarEntry {
-                key: DecodedVarKey::String(key),
-                value: DecodedVarValue::Json(value),
-            })
-            .collect(),
-    })
+    Ok(object
+        .into_iter()
+        .map(|(key, value)| (Ok(key), Ok(value)))
+        .collect())
 }
 
 pub(super) fn parse_json_value_rejecting_duplicate_keys(

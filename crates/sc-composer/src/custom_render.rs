@@ -78,10 +78,8 @@ fn render_with_custom_delimiters(
     close: &str,
 ) -> Result<String, ComposeError> {
     let root_passes = expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| (path == &resolve_result.resolved_path).then(|| passes.clone()))
-        .unwrap_or_default();
+        .root_passes(&[&resolve_result.resolved_path])
+        .to_vec();
     let parsed = ParsedTemplate::from_parts_validated(root_passes.clone(), expanded.text.clone())?;
     let template_name = resolve_result
         .resolved_path

@@ -232,10 +232,14 @@ fn is_scalar_expression(expression: &str) -> bool {
         .all(|part| !part.is_empty() && is_identifier(part))
 }
 
-fn is_identifier(value: &str) -> bool {
+pub(crate) fn is_identifier(value: &str) -> bool {
     let mut chars = value.chars();
     chars
         .next()
         .is_some_and(|first| first == '_' || first.is_ascii_alphabetic())
-        && chars.all(|character| character == '_' || character.is_ascii_alphanumeric())
+        && chars.all(is_identifier_char)
+}
+
+pub(crate) fn is_identifier_char(character: char) -> bool {
+    character.is_ascii_alphanumeric() || character == '_'
 }

@@ -7,10 +7,10 @@ pub(super) fn validate_input_size(
     label: &str,
     format: &str,
     maximum_bytes: usize,
-    input_limit_error: impl FnOnce(String) -> ExtractError,
+    input_limit_error: &super::error::ErrorSpec,
 ) -> Result<(), ExtractError> {
     if source.len() > maximum_bytes {
-        return Err(input_limit_error(format!(
+        return Err(input_limit_error.error(format!(
             "{format} {label} input is {} bytes; maximum is {maximum_bytes} bytes",
             source.len()
         )));

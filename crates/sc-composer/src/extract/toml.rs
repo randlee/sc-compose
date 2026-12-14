@@ -1,14 +1,9 @@
 //! Deterministic structural matching for known-template TOML.
 
-use crate::diagnostics::DiagnosticCode;
-use crate::frontmatter::parse_template_document;
-
 use super::error::TOML as ERRORS;
 use super::{ExtractError, ExtractRequest, ExtractionReport, structural};
 
-const MAX_TOML_INPUT_BYTES: usize = 1_048_576;
 const MAX_TOML_NESTING_DEPTH: usize = 64;
-const MAX_TOML_OCCURRENCES: usize = 10_000;
 
 /// TOML table-key or array-index path evidence.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -38,63 +33,32 @@ pub type TomlExtractionReport = ExtractionReport<TomlPathSegment, TomlExtraction
 pub(crate) fn extract_toml(
     request: &ExtractRequest<'_>,
 ) -> Result<TomlExtractionReport, ExtractError> {
-    validate_input_size(request.template, "template")?;
-    validate_input_size(request.rendered, "rendered TOML")?;
-    let parsed_template = parse_template_document(request.template).map_err(|error| {
-        ERRORS
-            .template
-            .error(format!("TOML template frontmatter is invalid: {error}"))
-    })?;
-    let template_source = parsed_template.body();
-    validate_parse_depth(template_source)?;
-    structural::Format::Toml.reject_statements(template_source)?;
-    let template = parse_document(template_source, true)?;
-    validate_parse_depth(request.rendered)?;
-    let rendered = parse_document(request.rendered, false)?;
-    validate_value_limits(&template, 0)?;
-    validate_value_limits(&rendered, 0)?;
-    let matched = structural::match_document(
-        &structural::Node::toml(&template),
-        &structural::Node::toml(&rendered),
-        structural::Format::Toml,
-        MAX_TOML_OCCURRENCES,
-    )?;
-
-    let (values, occurrences) = super::collect_captures(
+    super::pipeline::extract(
         request,
-        matched.captures.into_iter().map(|capture| {
-            (
-                capture.variable,
-                capture
-                    .path
-                    .into_iter()
-                    .map(|segment| match segment {
-                        structural::Segment::Key(key) => TomlPathSegment::TableKey { key },
-                        structural::Segment::Index(index) => TomlPathSegment::ArrayIndex { index },
-                    })
-                    .collect(),
-                TomlExtractionSource::StringValue,
-                capture.rendered_text,
-            )
-        }),
-    );
-    TomlExtractionReport::new_with_ambiguity_code(
-        values,
-        occurrences,
-        1.0,
-        Vec::new(),
-        DiagnosticCode::ErrExtractTomlAmbiguous,
+        &super::pipeline::FormatSpec {
+            format: structural::Format::Toml,
+            empty_confidence: 1.0,
+            validate_values: Some(|template, rendered| {
+                validate_value_limits(template, 0)?;
+                validate_value_limits(rendered, 0)
+            }),
+        },
+        parse_input,
+        |value| structural::Node::toml(value),
+        |segment| match segment {
+            structural::Segment::Key(key) => TomlPathSegment::TableKey { key },
+            structural::Segment::Index(index) => TomlPathSegment::ArrayIndex { index },
+        },
+        TomlExtractionSource::StringValue,
     )
 }
 
-fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
-    super::input_limits::validate_input_size(
-        source,
-        label,
-        "TOML",
-        MAX_TOML_INPUT_BYTES,
-        |message| ERRORS.input_limit.error(message),
-    )
+fn parse_input(source: &str, template: bool) -> Result<toml::Value, ExtractError> {
+    validate_parse_depth(source)?;
+    if template {
+        structural::Format::Toml.reject_statements(source)?;
+    }
+    parse_document(source, template)
 }
 
 fn validate_value_limits(value: &toml::Value, depth: usize) -> Result<(), ExtractError> {

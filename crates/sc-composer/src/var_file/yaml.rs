@@ -1,5 +1,5 @@
 use super::VarFileDecodeError;
-use super::decode::{DecodedVarEntry, DecodedVarKey, DecodedVarObject, DecodedVarValue};
+use super::decode::DecodedVarObject;
 
 pub(super) fn find_yaml_merge_key(contents: &str) -> Option<(usize, usize)> {
     let mut block_scalar_indent = None;
@@ -115,13 +115,18 @@ pub(super) fn decode_yaml_object(
     let serde_yaml::Value::Mapping(object) = value else {
         return Err(VarFileDecodeError::NotAnObject);
     };
-    Ok(DecodedVarObject {
-        entries: object
-            .into_iter()
-            .map(|(key, value)| DecodedVarEntry {
-                key: DecodedVarKey::Yaml(key),
-                value: DecodedVarValue::Yaml(value),
-            })
-            .collect(),
-    })
+    Ok(object
+        .into_iter()
+        .map(|(key, value)| {
+            (
+                key.as_str().map(str::to_owned).ok_or_else(|| {
+                    crate::ConfigError::new(
+                        crate::DiagnosticCode::ErrConfigVarfile,
+                        "var-file keys must be strings",
+                    )
+                }),
+                crate::input_value_from_yaml(value),
+            )
+        })
+        .collect())
 }

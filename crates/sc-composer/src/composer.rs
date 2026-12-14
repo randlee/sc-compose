@@ -197,11 +197,7 @@ fn parsed_root_template(
     expanded: &crate::ExpandedTemplate,
     resolved_path: &std::path::Path,
 ) -> ParsedTemplate {
-    let root_passes = expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| (path == resolved_path).then(|| passes.clone()))
-        .unwrap_or_default();
+    let root_passes = expanded.root_passes(&[resolved_path]).to_vec();
     ParsedTemplate::from_parts(root_passes, expanded.text.clone())
 }
 

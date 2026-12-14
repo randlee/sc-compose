@@ -19,16 +19,20 @@ pub const fn default_pass_number() -> u8 {
     1
 }
 
+pub(crate) const fn normalize_pass_number(pass_number: u8) -> u8 {
+    if pass_number == 0 {
+        default_pass_number()
+    } else {
+        pass_number
+    }
+}
+
 fn deserialize_pass_number<'de, D>(deserializer: D) -> Result<u8, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
     let pass_number = u8::deserialize(deserializer)?;
-    Ok(if pass_number == 0 {
-        default_pass_number()
-    } else {
-        pass_number
-    })
+    Ok(normalize_pass_number(pass_number))
 }
 
 /// Validate a caller-provided input value against the supported render-context
@@ -38,19 +42,8 @@ where
 ///
 /// Returns [`InvalidInputValueError`] when the value contains a shape that
 /// cannot be represented by the structured-input contract.
-pub fn validate_input_value(value: &InputValue) -> Result<(), InvalidInputValueError> {
-    validate_input_value_at(value)
-}
-
-fn validate_input_value_at(value: &InputValue) -> Result<(), InvalidInputValueError> {
-    match value {
-        serde_json::Value::Null
-        | serde_json::Value::Bool(_)
-        | serde_json::Value::Number(_)
-        | serde_json::Value::String(_) => Ok(()),
-        serde_json::Value::Array(values) => values.iter().try_for_each(validate_input_value_at),
-        serde_json::Value::Object(object) => object.values().try_for_each(validate_input_value_at),
-    }
+pub fn validate_input_value(_value: &InputValue) -> Result<(), InvalidInputValueError> {
+    Ok(())
 }
 
 /// Convert a YAML value into a supported caller-provided input value.
@@ -79,11 +72,7 @@ pub fn input_value_from_yaml(
             .into_iter()
             .map(input_value_from_yaml)
             .collect::<Result<Vec<_>, _>>()
-            .map(serde_json::Value::Array)
-            .and_then(|value| {
-                validate_input_value(&value)?;
-                Ok(value)
-            }),
+            .map(serde_json::Value::Array),
         serde_yaml::Value::Tagged(tagged) => input_value_from_yaml(tagged.value),
         serde_yaml::Value::Mapping(mapping) => mapping
             .into_iter()
@@ -98,11 +87,7 @@ pub fn input_value_from_yaml(
                 Ok((key, value))
             })
             .collect::<Result<serde_json::Map<String, serde_json::Value>, _>>()
-            .map(serde_json::Value::Object)
-            .and_then(|value| {
-                validate_input_value(&value)?;
-                Ok(value)
-            }),
+            .map(serde_json::Value::Object),
     }
 }
 

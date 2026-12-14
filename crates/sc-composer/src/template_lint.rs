@@ -19,17 +19,9 @@ pub fn lint_request(request: &ComposeRequest) -> Result<Vec<Diagnostic>, Compose
     let expanded = crate::expand_includes(&resolved.resolved_path, &request.root, &request.policy)?;
 
     let mode = expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| {
-            (path == &resolved.resolved_path)
-                .then(|| {
-                    passes
-                        .first()
-                        .and_then(crate::Frontmatter::json_escape_mode)
-                })
-                .flatten()
-        })
+        .root_passes(&[&resolved.resolved_path])
+        .first()
+        .and_then(crate::Frontmatter::json_escape_mode)
         .map_or(JsonEscapeMode::Auto, |frontmatter_mode| {
             resolve_json_escape_mode(request.policy.json_escape_mode, Some(frontmatter_mode))
         });
@@ -305,17 +297,9 @@ fn template_json_escape_mode(
         .canonicalize()
         .unwrap_or_else(|_| template.to_path_buf());
     expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| {
-            (path == template || path == &canonical_template)
-                .then(|| {
-                    passes
-                        .first()
-                        .and_then(crate::Frontmatter::json_escape_mode)
-                })
-                .flatten()
-        })
+        .root_passes(&[template, &canonical_template])
+        .first()
+        .and_then(crate::Frontmatter::json_escape_mode)
         .map_or(JsonEscapeMode::Auto, |declared| {
             resolve_json_escape_mode(None, Some(declared))
         })
@@ -362,16 +346,12 @@ fn is_identifier_boundary(source: &str, offset: usize, identifier: &str) -> bool
     let before_is_identifier = source[..offset]
         .chars()
         .next_back()
-        .is_some_and(is_identifier_character);
+        .is_some_and(crate::template_scanner::is_identifier_char);
     let after_is_identifier = source[offset + identifier.len()..]
         .chars()
         .next()
-        .is_some_and(is_identifier_character);
+        .is_some_and(crate::template_scanner::is_identifier_char);
     !before_is_identifier && !after_is_identifier
-}
-
-fn is_identifier_character(character: char) -> bool {
-    character.is_ascii_alphanumeric() || character == '_'
 }
 
 fn skip_whitespace(source: &str, mut offset: usize) -> usize {

@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use crate::template_header::{TemplateHeader, serialize_header};
-use crate::types::default_pass_number;
+use crate::types::{default_pass_number, normalize_pass_number};
 use crate::{
     ComposeError, ConfigError, DiagnosticCode, FrontmatterInitResult, RecoveryHint,
     RecoveryHintKind, VariableName, is_json_template_path, parse_template_document,
@@ -43,14 +43,6 @@ impl PlannedReplacement {
             self.variable_name.as_str(),
             "}".repeat(self.brace_count)
         )
-    }
-}
-
-fn normalize_pass_number(pass_number: u8) -> u8 {
-    if pass_number == 0 {
-        default_pass_number()
-    } else {
-        pass_number
     }
 }
 
