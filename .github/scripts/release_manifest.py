@@ -191,7 +191,12 @@ def validate_publish_order(args: object) -> int:
     for crate in publishable:
         crate_toml = workspace_toml.parent / crate["cargo_toml"]
         for dependency in sorted(workspace_dependency_names(crate_toml, workspace_toml)):
-            if dependency in order and order[crate["package"]] <= order[dependency]:
+            if dependency not in order:
+                violations.append(
+                    f"{crate['package']} depends on workspace crate {dependency}, "
+                    "which is not listed as a published crate"
+                )
+            elif order[crate["package"]] <= order[dependency]:
                 violations.append(
                     f"{crate['package']} (publish_order={order[crate['package']]}) depends on "
                     f"{dependency} (publish_order={order[dependency]})"
