@@ -66,8 +66,12 @@ pub(crate) fn run_render(
             Some(pass_inputs),
         )?;
         context.apply_roots(&mut request);
-        request.policy.multi_pass = Some(sc_composer::MultiPassPolicy::All);
-        return execute_render(&request, &args.render, observer, context);
+        return compose_render::execute_multi_pass_render(
+            &request,
+            &args.render,
+            observer,
+            context,
+        );
     }
 
     let mut request = build_request(
@@ -135,9 +139,12 @@ pub(crate) fn run_validate(
     };
     let mut request = build_request(&args.common, (None, None), BTreeMap::new(), pass_inputs)?;
     context.apply_roots(&mut request);
-    request.policy.multi_pass = args.all.then_some(sc_composer::MultiPassPolicy::All);
-    let report =
-        sc_composer::validate_with_observer(&request, observer).map_err(CommandError::compose)?;
+    let report = if args.all {
+        sc_composer::validate_multi_pass(&request, &sc_composer::MultiPassPolicy::All, observer)
+    } else {
+        sc_composer::validate_with_observer(&request, observer)
+    }
+    .map_err(CommandError::compose)?;
     let lint_diagnostics = if args.lint {
         sc_composer::lint_request(&request).map_err(CommandError::compose)?
     } else {

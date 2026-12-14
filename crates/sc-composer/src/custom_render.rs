@@ -22,17 +22,11 @@ pub fn compose_with_delimiters(
     observer: &mut dyn CompositionObserver,
 ) -> Result<ComposeResult, ComposeError> {
     let (report, source) =
-        crate::validate::validate_with_source(request, observer, Some((open, close)))?;
+        crate::validate::validate_with_source(request, observer, Some((open, close)), None)?;
     let crate::include::ExpandedSource {
         template: expanded,
         origins,
     } = source;
-    crate::multi_pass::check(
-        request,
-        &expanded,
-        &report.resolve_result.resolved_path,
-        true,
-    )?;
     if !report.ok {
         return Err(ValidationError::from_diagnostics(report.errors).into());
     }

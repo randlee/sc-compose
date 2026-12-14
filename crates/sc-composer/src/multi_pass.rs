@@ -5,12 +5,13 @@ use crate::{
 };
 
 pub(crate) fn check(
+    policy: Option<&crate::MultiPassPolicy>,
     request: &ComposeRequest,
     expanded: &ExpandedTemplate,
     path: &std::path::Path,
     render: bool,
 ) -> Result<Option<Diagnostic>, ComposeError> {
-    if request.policy.multi_pass.is_none() {
+    if policy.is_none() {
         return Ok(None);
     }
     let count = expanded.root_passes(&[path]).len();

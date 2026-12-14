@@ -269,7 +269,6 @@ impl PyComposePolicy {
                 allowed_roots: extract_allowed_roots(allowed_roots)?,
                 resolver_policy: ResolverPolicy::default(),
                 passes: extract_pass_configs(passes)?,
-                multi_pass: None,
                 json_escape_mode: json_escape_mode.map(parse_json_escape_mode).transpose()?,
             },
         })

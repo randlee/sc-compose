@@ -57,14 +57,27 @@ pub fn validate_with_observer_and_delimiters_with_expansion(
     observer: &mut dyn CompositionObserver,
     variable_delimiters: Option<(&str, &str)>,
 ) -> Result<(ValidationReport, ExpandedTemplate), ComposeError> {
-    validate_with_source(request, observer, variable_delimiters)
+    validate_with_source(request, observer, variable_delimiters, None)
         .map(|(report, source)| (report, source.template))
+}
+
+/// Validate with an explicit all-pass policy, without enforcing render input counts.
+///
+/// # Errors
+/// Returns [`ComposeError`] when resolution or include expansion fails.
+pub fn validate_multi_pass(
+    request: &ComposeRequest,
+    policy: &crate::MultiPassPolicy,
+    observer: &mut dyn CompositionObserver,
+) -> Result<ValidationReport, ComposeError> {
+    validate_with_source(request, observer, None, Some(policy)).map(|(report, _)| report)
 }
 
 pub(crate) fn validate_with_source(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
     variable_delimiters: Option<(&str, &str)>,
+    policy: Option<&crate::MultiPassPolicy>,
 ) -> Result<(ValidationReport, crate::include::ExpandedSource), ComposeError> {
     let (resolve_result, source) = crate::preflight::resolve_and_expand(request, observer, None)?;
 
@@ -76,6 +89,7 @@ pub(crate) fn validate_with_source(
         variable_delimiters,
     );
     if let Some(warning) = crate::multi_pass::check(
+        policy,
         request,
         expanded,
         &report.resolve_result.resolved_path,

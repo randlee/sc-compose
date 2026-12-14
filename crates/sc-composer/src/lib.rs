@@ -63,8 +63,8 @@ pub mod write_output;
 
 #[doc(inline)]
 pub use composer::{
-    assemble_output, compose, compose_with_observer, compose_with_observer_and_expanded,
-    protect_higher_braces, render_all,
+    assemble_output, compose, compose_multi_pass, compose_with_observer,
+    compose_with_observer_and_expanded, protect_higher_braces, render_all,
 };
 #[doc(inline)]
 pub use custom_render::compose_with_delimiters;
@@ -149,7 +149,7 @@ pub use types::{
 };
 #[doc(inline)]
 pub use validate::{
-    validate, validate_expanded_with_context, validate_with_observer,
+    validate, validate_expanded_with_context, validate_multi_pass, validate_with_observer,
     validate_with_observer_and_delimiters, validate_with_observer_and_delimiters_with_expansion,
 };
 pub use validation::BUILTIN_VARIABLE_NAMES;

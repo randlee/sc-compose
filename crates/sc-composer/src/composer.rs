@@ -37,9 +37,30 @@ pub fn compose_with_observer(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
 ) -> Result<ComposeResult, ComposeError> {
-    let (resolve_result, expanded) = crate::preflight::resolve_and_expand(request, observer, None)?;
+    compose_request(request, observer, None)
+}
 
-    compose_expanded(request, observer, resolve_result, expanded)
+/// Compose with an explicit all-pass input contract and observer callbacks.
+///
+/// The existing request and policy structs retain their compatibility shape.
+/// # Errors
+/// Returns [`ComposeError`] for operational failures, invalid input counts,
+/// fatal validation, or rendering failures.
+pub fn compose_multi_pass(
+    request: &ComposeRequest,
+    policy: &crate::MultiPassPolicy,
+    observer: &mut dyn CompositionObserver,
+) -> Result<ComposeResult, ComposeError> {
+    compose_request(request, observer, Some(policy))
+}
+
+fn compose_request(
+    request: &ComposeRequest,
+    observer: &mut dyn CompositionObserver,
+    policy: Option<&crate::MultiPassPolicy>,
+) -> Result<ComposeResult, ComposeError> {
+    let (resolve_result, expanded) = crate::preflight::resolve_and_expand(request, observer, None)?;
+    compose_expanded(request, observer, resolve_result, expanded, policy)
 }
 
 /// Compose using a template expansion that was already resolved and read.
@@ -62,7 +83,7 @@ pub fn compose_with_observer_and_expanded(
     let (resolve_result, expanded) =
         crate::preflight::resolve_and_expand(request, observer, Some((resolve_result, expanded)))?;
 
-    compose_expanded(request, observer, resolve_result, expanded)
+    compose_expanded(request, observer, resolve_result, expanded, None)
 }
 
 fn compose_expanded(
@@ -70,13 +91,19 @@ fn compose_expanded(
     observer: &mut dyn CompositionObserver,
     resolve_result: crate::ResolveResult,
     source: crate::include::ExpandedSource,
+    policy: Option<&crate::MultiPassPolicy>,
 ) -> Result<ComposeResult, ComposeError> {
     let crate::include::ExpandedSource {
         template: expanded,
         origins,
     } = source;
-    let fallback =
-        crate::multi_pass::check(request, &expanded, &resolve_result.resolved_path, true)?;
+    let fallback = crate::multi_pass::check(
+        policy,
+        request,
+        &expanded,
+        &resolve_result.resolved_path,
+        true,
+    )?;
     let (mut validation_report, mut validation_state) =
         crate::validation::validate_expanded(request, &expanded, resolve_result);
     if let Some(warning) = fallback {

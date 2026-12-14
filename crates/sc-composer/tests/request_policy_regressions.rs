@@ -2,7 +2,7 @@
 use sc_composer::{
     ComposeMode, ComposePolicy, ComposeRequest, CompositionObserver, ConfiningRoot, DiagnosticCode,
     IncludeOutcomeEvent, JsonEscapeMode, compose, compose_with_observer, frontmatter_init,
-    lint_request, validate,
+    lint_request,
 };
 use std::{
     collections::BTreeMap,
@@ -25,11 +25,6 @@ fn request(root: &Path, name: &str, text: &str) -> ComposeRequest {
         user_prompt: None,
         policy: ComposePolicy::default(),
     }
-}
-fn all(request: &mut ComposeRequest) {
-    let mut policy = serde_json::to_value(&request.policy).unwrap();
-    policy["multi_pass"] = "all".into();
-    request.policy = serde_json::from_value(policy).unwrap();
 }
 #[test]
 fn lint_honors_caller_mode_without_frontmatter() {
@@ -58,35 +53,51 @@ fn force_unchanged_frontmatter_reports_no_change() {
 #[test]
 fn all_single_pass_warning_is_library_policy() {
     let root = tempfile::tempdir().unwrap();
-    let mut request = request(root.path(), "main.j2", "hello");
-    all(&mut request);
+    let request = request(root.path(), "main.j2", "hello");
     assert!(
-        compose(&request)
-            .unwrap()
-            .warnings
-            .iter()
-            .any(|d| d.code == DiagnosticCode::WarnConfigSinglePassAllFallback)
+        sc_composer::compose_multi_pass(
+            &request,
+            &sc_composer::MultiPassPolicy::All,
+            &mut sc_composer::NoopObserver
+        )
+        .unwrap()
+        .warnings
+        .iter()
+        .any(|d| d.code == DiagnosticCode::WarnConfigSinglePassAllFallback)
     );
     assert!(
-        validate(&request)
-            .unwrap()
-            .warnings
-            .iter()
-            .any(|d| d.code == DiagnosticCode::WarnConfigSinglePassAllFallback)
+        sc_composer::validate_multi_pass(
+            &request,
+            &sc_composer::MultiPassPolicy::All,
+            &mut sc_composer::NoopObserver
+        )
+        .unwrap()
+        .warnings
+        .iter()
+        .any(|d| d.code == DiagnosticCode::WarnConfigSinglePassAllFallback)
     );
 }
 #[test]
 fn all_render_checks_group_count_but_validation_does_not() {
     let root = tempfile::tempdir().unwrap();
-    let mut request = request(
+    let request = request(
         root.path(),
         "main.j2",
         "---\npass: 2\n---\n---\npass: 1\n---\nhello\n",
     );
     compose(&request).expect("without all the existing inferred pass contexts are valid");
-    all(&mut request);
-    validate(&request).unwrap();
-    let error = compose(&request).expect_err("two headers require two input groups");
+    sc_composer::validate_multi_pass(
+        &request,
+        &sc_composer::MultiPassPolicy::All,
+        &mut sc_composer::NoopObserver,
+    )
+    .unwrap();
+    let error = sc_composer::compose_multi_pass(
+        &request,
+        &sc_composer::MultiPassPolicy::All,
+        &mut sc_composer::NoopObserver,
+    )
+    .expect_err("two headers require two input groups");
     assert!(
         error
             .diagnostics()
@@ -175,8 +186,17 @@ fn custom_render_error_keeps_removed_include_origin() {
 }
 
 #[test]
-fn default_policy_wire_shape_does_not_gain_an_all_contract() {
-    let policy = ComposePolicy::default();
+fn legacy_policy_struct_literal_and_wire_shape_are_unchanged() {
+    let policy = ComposePolicy {
+        strict_undeclared_variables: false,
+        unknown_variable_policy: sc_composer::UnknownVariablePolicy::Ignore,
+        unbound_variable_policy: None,
+        max_include_depth: sc_composer::IncludeDepth::new(32),
+        allowed_roots: Vec::new(),
+        resolver_policy: sc_composer::ResolverPolicy::default(),
+        passes: Vec::new(),
+        json_escape_mode: None,
+    };
     assert!(
         !serde_json::to_value(&policy)
             .unwrap()
@@ -207,8 +227,12 @@ fn all_with_matching_groups_renders_stacked_headers() {
             ..Default::default()
         },
     ];
-    all(&mut request);
-    let result = compose(&request).unwrap();
+    let result = sc_composer::compose_multi_pass(
+        &request,
+        &sc_composer::MultiPassPolicy::All,
+        &mut sc_composer::NoopObserver,
+    )
+    .unwrap();
     assert_eq!(result.rendered_text, "hello");
     assert!(
         !result
