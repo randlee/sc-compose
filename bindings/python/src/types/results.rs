@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyType};
+use sc_compose_config::{AllowedRoot, ConfigWarning, SettingSource};
 use sc_composer::{
     ComposeResult, Diagnostic, ExpandedTemplate, ExtractionDiagnostic, ExtractionDiagnosticKind,
     ExtractionPathSegment, ExtractionReport, ExtractionSource, Frontmatter, FrontmatterInitResult,
@@ -16,6 +17,55 @@ use crate::enums::{diagnostic_severity_str, variable_source_str};
 use crate::errors::{config_error, render_error_to_pyerr};
 use crate::types::PyVariableName;
 use crate::types::policy::python_bool_repr;
+
+/// Effective configuration roots and non-fatal configuration warnings.
+#[pyclass(name = "EffectiveRoots")]
+#[derive(Clone, Debug)]
+pub(crate) struct PyEffectiveRoots {
+    pub(crate) roots: Vec<AllowedRoot>,
+    pub(crate) warnings: Vec<ConfigWarning>,
+}
+
+fn setting_source_name(source: &SettingSource) -> String {
+    match source {
+        SettingSource::BuiltIn => "built_in".to_owned(),
+        SettingSource::DropIn(path) => format!("drop_in:{}", path.display()),
+        SettingSource::User(path) => format!("user:{}", path.display()),
+        SettingSource::Project(path) => format!("project:{}", path.display()),
+        SettingSource::Local(path) => format!("local:{}", path.display()),
+        SettingSource::Env(name) => format!("env:{name}"),
+    }
+}
+
+#[pymethods]
+impl PyEffectiveRoots {
+    #[getter]
+    fn roots(&self) -> Vec<BTreeMap<String, String>> {
+        self.roots
+            .iter()
+            .map(|root| {
+                BTreeMap::from([
+                    ("name".to_owned(), root.name.clone()),
+                    ("path".to_owned(), root.path.display().to_string()),
+                    ("source".to_owned(), setting_source_name(&root.source)),
+                ])
+            })
+            .collect()
+    }
+
+    #[getter]
+    fn warnings(&self) -> Vec<BTreeMap<String, String>> {
+        self.warnings
+            .iter()
+            .map(|warning| {
+                BTreeMap::from([
+                    ("code".to_owned(), warning.code().to_owned()),
+                    ("message".to_owned(), format!("{warning:?}")),
+                ])
+            })
+            .collect()
+    }
+}
 
 fn extraction_diagnostic_kind_str(kind: ExtractionDiagnosticKind) -> &'static str {
     match kind {

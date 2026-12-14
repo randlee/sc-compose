@@ -481,6 +481,75 @@ def test_python_and_cli_preview_receipts_have_the_same_stages(tmp_path: Path, sc
     assert cli_receipt["outcome"] == python_receipt.outcome.kind
 
 
+def test_python_and_cli_render_use_the_same_configured_peer_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sc_compose_cli: Path
+) -> None:
+    home = tmp_path / "home"
+    root = tmp_path / "work"
+    peer = tmp_path / "peer"
+    for directory in (home, root, peer):
+        directory.mkdir()
+    config = root / ".sc" / "sc-compose.toml"
+    config.parent.mkdir()
+    config.write_text(f'[allowed_roots]\npeer = "{peer.as_posix()}"\n', encoding="utf-8")
+    template = root / "input.formula.toml.j2"
+    template.write_text("@<../peer/shared.j2>\n", encoding="utf-8")
+    (peer / "shared.j2").write_text('title = "peer content"\n', encoding="utf-8")
+    for key in list(os.environ):
+        if key.startswith("SC_COMPOSE__") or key in {
+            "SC_COMPOSE_DATA_DIR", "SC_COMPOSE_TEMPLATE_DIR", "SC_LOG_ROOT"
+        }:
+            monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+
+    effective = beads.load_allowed_roots(root)
+    assert effective.roots == [{
+        "name": "peer",
+        "path": str(peer.resolve()),
+        "source": f"project:{config}",
+    }]
+    request = beads.BeadComposeRequest(
+        root,
+        template,
+        root / "output.formula.toml",
+        {},
+        operation="render",
+    )
+    python_receipt = beads.render(request)
+    request_path = root / "request.json"
+    request_path.write_text(
+        json.dumps(
+            {
+                "schema": request.schema,
+                "operation": request.operation,
+                "working_directory": request.working_directory,
+                "template": request.template,
+                "rendered_formula": request.rendered_formula,
+                "compose_variables": request.compose_variables,
+                "formula_name": request.formula_name,
+                "bead_variables": request.bead_variables,
+            }
+        ),
+        encoding="utf-8",
+    )
+    completed = subprocess.run(
+        [str(sc_compose_cli), "bead", "render", "--request", str(request_path), "--json"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    cli_receipt = json.loads(completed.stdout)["payload"]
+    assert cli_receipt["operation"] == python_receipt.operation
+    assert cli_receipt["rendered_formula"] == python_receipt.rendered_formula
+    assert cli_receipt["outcome"] == python_receipt.outcome.kind
+    assert [stage["stage"] for stage in cli_receipt["stages"]] == [
+        stage.stage for stage in python_receipt.stages
+    ]
+
+
 def test_pour_refuses_before_starting_the_runner(tmp_path: Path) -> None:
     executable, trace = _write_fake_bd(tmp_path)
 

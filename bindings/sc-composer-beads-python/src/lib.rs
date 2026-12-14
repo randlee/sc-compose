@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyDict, PyFloat, PyList, PyTuple, PyType};
+use sc_compose_config::{AllowedRoot, ConfigWarning, SettingSource};
 #[cfg(test)]
 use sc_composer_beads::execute_bead_request;
 use sc_composer_beads::{
@@ -21,6 +22,54 @@ use serde_json::Value;
 const REQUEST_STAGE: &str = "request";
 const RECEIPT_STAGE: &str = "receipt";
 const OUTPUT_STAGE: &str = "output";
+
+#[pyclass(name = "EffectiveRoots")]
+#[derive(Clone, Debug)]
+struct PyEffectiveRoots {
+    roots: Vec<AllowedRoot>,
+    warnings: Vec<ConfigWarning>,
+}
+
+fn setting_source_name(source: &SettingSource) -> String {
+    match source {
+        SettingSource::BuiltIn => "built_in".to_owned(),
+        SettingSource::DropIn(path) => format!("drop_in:{}", path.display()),
+        SettingSource::User(path) => format!("user:{}", path.display()),
+        SettingSource::Project(path) => format!("project:{}", path.display()),
+        SettingSource::Local(path) => format!("local:{}", path.display()),
+        SettingSource::Env(name) => format!("env:{name}"),
+    }
+}
+
+#[pymethods]
+impl PyEffectiveRoots {
+    #[getter]
+    fn roots(&self) -> Vec<BTreeMap<String, String>> {
+        self.roots
+            .iter()
+            .map(|root| {
+                BTreeMap::from([
+                    ("name".to_owned(), root.name.clone()),
+                    ("path".to_owned(), root.path.display().to_string()),
+                    ("source".to_owned(), setting_source_name(&root.source)),
+                ])
+            })
+            .collect()
+    }
+
+    #[getter]
+    fn warnings(&self) -> Vec<BTreeMap<String, String>> {
+        self.warnings
+            .iter()
+            .map(|warning| {
+                BTreeMap::from([
+                    ("code".to_owned(), warning.code().to_owned()),
+                    ("message".to_owned(), format!("{warning:?}")),
+                ])
+            })
+            .collect()
+    }
+}
 
 static BEAD_ERROR_TYPE: PyOnceLock<Py<PyType>> = PyOnceLock::new();
 
@@ -681,6 +730,22 @@ fn apply_config(py: Python<'_>, request: &mut BeadComposeRequest) -> PyResult<()
     Ok(())
 }
 
+#[pyfunction]
+fn load_allowed_roots(py: Python<'_>, start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
+    let start = coerce_path(py, start, "start")?;
+    let start = start.canonicalize().map_err(|error| {
+        request_error(
+            py,
+            format!("failed to resolve configuration workspace root: {error}"),
+        )
+    })?;
+    let settings = sc_compose_config::load(&sc_compose_config::LoadContext::from_process(start));
+    Ok(PyEffectiveRoots {
+        roots: settings.allowed_roots,
+        warnings: settings.warnings,
+    })
+}
+
 fn execute_with_operation(
     py: Python<'_>,
     request: &PyBeadComposeRequest,
@@ -958,7 +1023,9 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyBeadStageReceipt>()?;
     module.add_class::<PyBeadComposeReceipt>()?;
     module.add_class::<PyBeadComposeRequest>()?;
+    module.add_class::<PyEffectiveRoots>()?;
     module.add_function(wrap_pyfunction!(execute, module)?)?;
+    module.add_function(wrap_pyfunction!(load_allowed_roots, module)?)?;
     module.add_function(wrap_pyfunction!(render, module)?)?;
     module.add_function(wrap_pyfunction!(validate, module)?)?;
     module.add_function(wrap_pyfunction!(preview_pour, module)?)?;

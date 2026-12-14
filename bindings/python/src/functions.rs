@@ -13,9 +13,10 @@ use crate::errors::{
     render_error_to_pyerr, validation_error,
 };
 use crate::types::{
-    PyComposePolicy, PyComposeRequest, PyComposeResult, PyExpandedTemplate, PyExtractionReport,
-    PyFrontmatterInitResult, PyInitResult, PyLoadedTemplateRequest, PyParsedTemplate,
-    PyRenderedArtifact, PyResolveResult, PyValidationReport, PyVariableName, PyVerifyResult,
+    PyComposePolicy, PyComposeRequest, PyComposeResult, PyEffectiveRoots, PyExpandedTemplate,
+    PyExtractionReport, PyFrontmatterInitResult, PyInitResult, PyLoadedTemplateRequest,
+    PyParsedTemplate, PyRenderedArtifact, PyResolveResult, PyValidationReport, PyVariableName,
+    PyVerifyResult,
 };
 
 /// Render a parsed multi-pass template from fully resolved per-pass contexts.
@@ -197,6 +198,23 @@ fn expand_includes(
         .map_err(|error| compose_error_with_roots(error, &root_report))
 }
 
+/// Load configured allowed roots and their non-fatal warnings for a workspace.
+#[pyfunction]
+fn load_allowed_roots(start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
+    let start = Path::new(&coerce_path_like(start)?).to_path_buf();
+    let start = start.canonicalize().map_err(|error| {
+        config_error(
+            format!("failed to resolve configuration workspace root: {error}"),
+            Some("ERR_CONFIG_PARSE"),
+        )
+    })?;
+    let settings = sc_compose_config::load(&sc_compose_config::LoadContext::from_process(start));
+    Ok(PyEffectiveRoots {
+        roots: settings.allowed_roots,
+        warnings: settings.warnings,
+    })
+}
+
 #[pyfunction]
 #[pyo3(signature = (path, force=false, dry_run=false))]
 fn frontmatter_init(
@@ -294,6 +312,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(render_all, module)?)?;
     module.add_function(wrap_pyfunction!(verify, module)?)?;
     module.add_function(wrap_pyfunction!(expand_includes, module)?)?;
+    module.add_function(wrap_pyfunction!(load_allowed_roots, module)?)?;
     module.add_function(wrap_pyfunction!(frontmatter_init, module)?)?;
     module.add_function(wrap_pyfunction!(init_workspace, module)?)?;
     module.add_function(wrap_pyfunction!(validate_input_value, module)?)?;

@@ -26,6 +26,11 @@ class BeadComposeError(Exception):
     recovery: str | None
 
 
+class EffectiveRoots:
+    roots: list[dict[str, str]]
+    warnings: list[dict[str, str]]
+
+
 class BeadOperation:
     RENDER: str
     VALIDATE: str
@@ -123,6 +128,7 @@ class BeadComposeRequest:
 
 
 def execute(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
+def load_allowed_roots(start: str | PathLike[str]) -> EffectiveRoots: ...
 def render(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
 def validate(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
 def preview_pour(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False, root: str | None = None) -> BeadComposeReceipt: ...

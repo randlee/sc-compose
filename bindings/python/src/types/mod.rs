@@ -10,7 +10,7 @@ pub(crate) use policy::{
 };
 pub(crate) use request::{PyComposeRequest, PyLoadedTemplateRequest, PyNamedTemplateAsset};
 pub(crate) use results::{
-    PyComposeResult, PyDiagnostic, PyExpandedTemplate, PyExtractionDiagnostic,
+    PyComposeResult, PyDiagnostic, PyEffectiveRoots, PyExpandedTemplate, PyExtractionDiagnostic,
     PyExtractionOccurrence, PyExtractionPathSegment, PyExtractionReport, PyExtractionSource,
     PyFrontmatter, PyFrontmatterInitResult, PyInitResult, PyParsedTemplate, PyRenderedArtifact,
     PyRenderer, PyResolveResult, PyValidationReport, PyVerifyResult,
@@ -26,6 +26,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyPassConfig>()?;
     module.add_class::<PyComposeRequest>()?;
     module.add_class::<PyDiagnostic>()?;
+    module.add_class::<PyEffectiveRoots>()?;
     module.add_class::<PyExtractionReport>()?;
     module.add_class::<PyExtractionOccurrence>()?;
     module.add_class::<PyExtractionSource>()?;
