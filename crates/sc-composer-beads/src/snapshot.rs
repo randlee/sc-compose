@@ -27,16 +27,15 @@ impl InputSnapshot {
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or_default();
-        let suffix = if name.ends_with(".formula.toml") {
-            "formula.toml"
-        } else if name.ends_with(".formula.json") {
-            "formula.json"
-        } else {
-            destination
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .unwrap_or("json")
-        };
+        let suffix = crate::formula::output_suffix(Path::new(name)).map_or_else(
+            || {
+                destination
+                    .extension()
+                    .and_then(|extension| extension.to_str())
+                    .unwrap_or("json")
+            },
+            |format| format.output.trim_start_matches('.'),
+        );
         let timestamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(render_error)?

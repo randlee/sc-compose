@@ -228,7 +228,7 @@ fn execute_with_runner_and_diagnostics(
     )
 }
 
-fn execute_with_options_runner_and_diagnostics(
+pub(crate) fn execute_with_options_runner_and_diagnostics(
     request: &BeadComposeRequest,
     options: &BeadExecutionOptions,
     runner: &dyn ProcessRunner,
@@ -747,8 +747,7 @@ fn valid_bead_key(key: &str) -> bool {
 }
 
 fn is_formula_path(path: &Path) -> bool {
-    let value = path.to_string_lossy();
-    value.ends_with(".formula.toml") || value.ends_with(".formula.json")
+    crate::formula::output_suffix(path).is_some()
 }
 
 fn cook_args(rendered_formula: &Path, request: &BeadComposeRequest) -> Vec<String> {

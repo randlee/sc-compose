@@ -337,19 +337,12 @@ fn render_error(error: &std::io::Error) -> BeadComposeError {
 }
 
 fn escape_mode(template: &Path, advanced: bool) -> sc_composer::TemplateEscapeMode {
-    if template.to_string_lossy().ends_with(".formula.json.j2")
-        || (advanced && template.to_string_lossy().ends_with(".formula.json"))
-    {
-        // Formula templates retain their literal JSON quotes.  This mirrors
-        // the documented sc-compose legacy JSON shape while the deliberately
-        // distinct triple braces preserve Beads runtime placeholders.
-        sc_composer::TemplateEscapeMode::Json(sc_composer::JsonEscapeMode::Legacy)
-    } else if template.to_string_lossy().ends_with(".formula.toml.j2")
-        || (advanced && template.to_string_lossy().ends_with(".formula.toml"))
-    {
-        sc_composer::TemplateEscapeMode::Toml
-    } else {
-        sc_composer::TemplateEscapeMode::Json(sc_composer::JsonEscapeMode::Auto)
+    match crate::formula::source_suffix(template, advanced).map(|suffix| suffix.format) {
+        Some(crate::formula::FormulaFormat::Json) => {
+            sc_composer::TemplateEscapeMode::Json(sc_composer::JsonEscapeMode::Legacy)
+        }
+        Some(crate::formula::FormulaFormat::Toml) => sc_composer::TemplateEscapeMode::Toml,
+        None => sc_composer::TemplateEscapeMode::Json(sc_composer::JsonEscapeMode::Auto),
     }
 }
 

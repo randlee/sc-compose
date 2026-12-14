@@ -6,36 +6,27 @@
 
 use std::path::{Path, PathBuf};
 
+/// The spelling the engine's public path display gives a canonical Windows
+/// path: `\\?\C:\x` becomes `C:\x` and `\\?\UNC\server\share\x` becomes
+/// `\\server\share\x`; every other spelling is unchanged.
+pub(crate) fn without_verbatim_prefix(text: &str) -> std::borrow::Cow<'_, str> {
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return std::borrow::Cow::Owned(format!(r"\\{rest}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(rest)
+            if rest.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+                && rest.as_bytes().get(1) == Some(&b':') =>
+        {
+            std::borrow::Cow::Borrowed(rest)
+        }
+        _ => std::borrow::Cow::Borrowed(text),
+    }
+}
+
 #[cfg(windows)]
 pub(crate) fn public_path_display(path: &Path) -> String {
-    use std::{
-        ffi::OsString,
-        path::{Component, Prefix},
-    };
-
-    let mut displayed = PathBuf::new();
-    let mut skip_root = false;
-    for component in path.components() {
-        match component {
-            Component::Prefix(prefix) => match prefix.kind() {
-                Prefix::VerbatimDisk(drive) => displayed.push(format!("{}:", drive as char)),
-                Prefix::VerbatimUNC(server, share) => {
-                    let separator = std::path::MAIN_SEPARATOR_STR;
-                    let mut base = OsString::from(separator);
-                    base.push(separator);
-                    base.push(server);
-                    base.push(separator);
-                    base.push(share);
-                    displayed = PathBuf::from(base);
-                    skip_root = true;
-                }
-                _ => displayed.push(prefix.as_os_str()),
-            },
-            Component::RootDir if skip_root => skip_root = false,
-            component => displayed.push(component.as_os_str()),
-        }
-    }
-    displayed.to_string_lossy().into_owned()
+    without_verbatim_prefix(&path.to_string_lossy()).into_owned()
 }
 
 /// Owned form of [`public_path_display`] for storing in user-visible errors.

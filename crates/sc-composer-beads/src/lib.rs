@@ -6,12 +6,14 @@
 
 /// Versioned Beads request and receipt contract types.
 pub mod contract;
+mod direct;
 /// Stable Beads composition error types and codes.
 pub mod error;
 mod error_json;
 /// Render-to-`bd` operation staging.
 pub mod execute;
 mod expressions;
+mod formula;
 mod graph;
 mod paths;
 mod pour;
@@ -35,6 +37,8 @@ pub use contract::{
     Sha256Digest, StepId, parse_relations, parse_request, parse_request_for_operation,
     parse_request_with_outcome,
 };
+#[doc(inline)]
+pub use direct::{DirectPourInput, DirectPourOutcome, run_direct_pour};
 #[doc(inline)]
 pub use error::{
     BeadComposeError, BeadErrorClass, GraphConflictReason, GraphFormulaUnsupportedReason,

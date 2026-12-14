@@ -458,7 +458,7 @@ pub enum BeadComposeError {
         requested: GraphDependencyType,
     },
     /// `EdgeMissing` condition from ADR-0023.
-    #[error("graph edges missing; repair then retry: {}", missing_edge_commands(.edges))]
+    #[error("graph edges missing; repair then retry: {}", joined_missing_edge_commands(.edges))]
     GraphEdgeMissing {
         /// Non-empty missing edges in plan order; repair each before retrying.
         edges: Vec<MissingEdge>,
@@ -942,7 +942,9 @@ fn unconfirmed_apply_reconcile(ids: &[BeadId]) -> String {
     format!("reconcile with bd show {ids} before pouring again")
 }
 
-fn missing_edge_commands(edges: &[MissingEdge]) -> String {
+/// Return shell-safe repair commands in the same order as the missing edges.
+#[must_use]
+pub fn missing_edge_commands(edges: &[MissingEdge]) -> Vec<String> {
     edges
         .iter()
         .map(|edge| {
@@ -953,8 +955,10 @@ fn missing_edge_commands(edges: &[MissingEdge]) -> String {
                 shell_quote(&edge.kind.to_string())
             )
         })
-        .collect::<Vec<_>>()
-        .join("; ")
+        .collect()
+}
+fn joined_missing_edge_commands(edges: &[MissingEdge]) -> String {
+    missing_edge_commands(edges).join("; ")
 }
 
 impl GraphIdField {

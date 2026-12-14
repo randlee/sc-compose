@@ -156,6 +156,16 @@ fn revision_error_context(error: &BeadComposeError) -> Option<(Value, &'static s
     }
 }
 
+pub(crate) fn diagnostic(error: &BeadComposeError) -> crate::BeadDiagnostic {
+    let envelope = error_envelope(error);
+    crate::BeadDiagnostic {
+        code: envelope.code.into(),
+        message: envelope.message,
+        details: envelope.details,
+        recovery: envelope.recovery,
+    }
+}
+
 impl crate::BeadDiagnostic {
     /// Retain a refused receipt's structured diagnostic when available.
     #[must_use]

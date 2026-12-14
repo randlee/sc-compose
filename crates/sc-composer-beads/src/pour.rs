@@ -151,7 +151,7 @@ fn pour_args(
     args
 }
 
-fn parse_active_beads_dir(stdout: &str) -> Option<PathBuf> {
+pub(crate) fn parse_active_beads_dir(stdout: &str) -> Option<PathBuf> {
     let value: Value = serde_json::from_str(stdout).ok()?;
     value.get("path").and_then(Value::as_str).map(PathBuf::from)
 }
@@ -161,12 +161,11 @@ fn validate_active_registry_path(
     rendered_formula: &Path,
     active_beads_dir: &Path,
 ) -> Result<(), BeadComposeError> {
-    let toml = active_beads_dir
-        .join("formulas")
-        .join(format!("{formula_name}.formula.toml"));
-    let json = active_beads_dir
-        .join("formulas")
-        .join(format!("{formula_name}.formula.json"));
+    let [toml, json] = crate::formula::FORMULA_SUFFIXES.map(|suffix| {
+        active_beads_dir
+            .join("formulas")
+            .join(format!("{formula_name}{}", suffix.output))
+    });
     // A deferred destination is not written yet; count it as present.
     if (rendered_formula == toml || toml.is_file()) && (rendered_formula == json || json.is_file())
     {
