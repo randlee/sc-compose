@@ -98,7 +98,7 @@ fn pinned_bd_cooks_and_previews_rendered_toml_and_json_formulas() {
     redirected_registry_is_resolved_by_bd_where(&root, &bd);
     same_name_extension_shadowing_blocks_preview(&root, &bd);
 
-    remove_temporary_workspace(&root);
+    remove_temporary_workspace(&root).expect("remove temporary Beads workspace");
 }
 
 #[test]
@@ -145,7 +145,7 @@ fn pinned_bd_missing_required_release_name_returns_a_failure_receipt() {
         "pinned bd must reject a formula whose required release_name was not supplied: {receipt:#?}"
     );
     assert_eq!(receipt.stages.len(), 4, "{receipt:#?}");
-    remove_temporary_workspace(&root);
+    remove_temporary_workspace(&root).expect("remove temporary Beads workspace");
 }
 
 fn execute_bead_request(
@@ -206,13 +206,8 @@ fn isolated_command(executable: &Path, root: &Path) -> Command {
     command
 }
 
-fn remove_temporary_workspace(root: &Path) {
-    if let Err(error) = cleanup_once(root, |path| fs::remove_dir_all(path)) {
-        eprintln!(
-            "temporary workspace cleanup failed for {}: {error}",
-            root.display()
-        );
-    }
+fn remove_temporary_workspace(root: &Path) -> io::Result<()> {
+    cleanup_once(root, |path| fs::remove_dir_all(path))
 }
 
 fn cleanup_once(root: &Path, remove: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<()> {
@@ -259,7 +254,7 @@ fn fake_executable_runs_while_its_written_script_is_held_open_for_writing() {
     let output = run_command(isolated_command(&fake, &root).arg("cook"));
     assert!(output.status.success(), "{output:?}");
     assert_eq!(output.stdout, b"ran:cook");
-    remove_temporary_workspace(&root);
+    remove_temporary_workspace(&root).expect("remove temporary workspace");
 }
 
 // Control for the test above: the replaced write-then-exec pattern fails with
@@ -283,7 +278,7 @@ fn exec_of_a_script_held_open_for_writing_fails_with_etxtbsy() {
         .expect_err("exec must fail while a write descriptor is open");
     assert_eq!(error.raw_os_error(), Some(ETXTBSY), "{error}");
     drop(writer);
-    remove_temporary_workspace(&root);
+    remove_temporary_workspace(&root).expect("remove temporary workspace");
 }
 
 #[cfg(unix)]
@@ -596,7 +591,7 @@ fn private_command_configuration_and_spawn_errors_are_preserved() {
         init_args(Some("49152"), "private_db")
             .ends_with(&["--database".to_owned(), "private_db".to_owned()])
     );
-    remove_temporary_workspace(&root);
+    remove_temporary_workspace(&root).unwrap();
 }
 
 #[test]
@@ -680,5 +675,5 @@ fn isolated_bd_wrapper_sets_a_private_home_and_beads_dir() {
         std::env::var_os("HOME"),
         Some(root.join(".home").into_os_string())
     );
-    remove_temporary_workspace(&root);
+    remove_temporary_workspace(&root).unwrap();
 }
