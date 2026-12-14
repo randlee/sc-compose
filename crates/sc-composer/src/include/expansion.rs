@@ -348,25 +348,11 @@ fn dynamic_include_error(stack: &[PathBuf]) -> ComposeError {
 
 fn classify_read_error(path: &Path, error: &std::io::Error) -> (DiagnosticCode, String) {
     use crate::diagnostics::{
-        FilesystemErrorClass as Class, FilesystemOperation, classify_filesystem_error,
-        filesystem_error_code,
+        FilesystemOperation, classify_filesystem_error, filesystem_error_code,
+        filesystem_error_message,
     };
     let class = classify_filesystem_error(path, error);
-    let message = match class {
-        Class::InvalidData => format!("template file is not valid UTF-8: {}", path.display()),
-        Class::PermissionDenied => {
-            format!("permission denied reading include file: {}", path.display())
-        }
-        Class::IsADirectory => format!(
-            "include target is a directory, not a file: {}",
-            path.display()
-        ),
-        Class::FilesystemLoop => format!(
-            "include target is a filesystem symlink loop: {}",
-            path.display()
-        ),
-        Class::NotFound => format!("include file not found: {}", path.display()),
-    };
+    let message = filesystem_error_message(path, class, FilesystemOperation::IncludeRead);
     (
         filesystem_error_code(class, FilesystemOperation::IncludeRead),
         message,

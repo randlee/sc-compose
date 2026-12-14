@@ -73,35 +73,7 @@ pub fn resolve_profile_with_observer(
     observer: &mut dyn CompositionObserver,
 ) -> Result<ResolveResult, ComposeError> {
     match &request.mode {
-        ComposeMode::Profile { kind, name } => {
-            observer.on_resolve_attempt(&ResolveAttemptEvent {
-                template: format!("{kind:?}:{name}"),
-            });
-            let result = resolve_profile_impl(
-                request.root.as_path(),
-                *kind,
-                name,
-                request.runtime,
-                &request.policy.resolver_policy,
-                &request.policy.allowed_roots,
-            );
-            match &result {
-                Ok(resolve_result) => observer.on_resolve_outcome(&ResolveOutcomeEvent {
-                    resolved_path: Some(resolve_result.resolved_path.clone()),
-                    attempted_paths: resolve_result.attempted_paths.clone(),
-                    code: None,
-                }),
-                Err(ComposeError::Resolve(error)) => {
-                    observer.on_resolve_outcome(&ResolveOutcomeEvent {
-                        resolved_path: None,
-                        attempted_paths: error.attempted_paths().to_vec(),
-                        code: Some(error.code()),
-                    });
-                }
-                Err(_) => {}
-            }
-            result
-        }
+        ComposeMode::Profile { .. } => resolve_template_with_observer(request, observer, None),
         ComposeMode::File { .. } => Err(ConfigError::new(
             DiagnosticCode::ErrConfigMode,
             "resolve_profile requires profile mode",
@@ -133,22 +105,13 @@ pub(crate) fn canonicalize_with_roots(
         Ok(Canonicalization::Existing(canonical)) => Ok(canonical),
         Ok(Canonicalization::Missing { candidate, source }) => {
             use crate::diagnostics::{
-                FilesystemErrorClass as Class, FilesystemOperation, classify_filesystem_error,
-                filesystem_error_code,
+                FilesystemOperation, classify_filesystem_error, filesystem_error_code,
+                filesystem_error_message,
             };
             let class = classify_filesystem_error(&candidate, &source);
             let code = filesystem_error_code(class, FilesystemOperation::ResolvePath);
-            let message = match class {
-                Class::PermissionDenied => format!(
-                    "permission denied reading template path: {}",
-                    candidate.display()
-                ),
-                Class::FilesystemLoop => format!(
-                    "template path is a filesystem symlink loop: {}",
-                    candidate.display()
-                ),
-                _ => format!("template path not found: {}", candidate.display()),
-            };
+            let message =
+                filesystem_error_message(&candidate, class, FilesystemOperation::ResolvePath);
             Err(ResolveError::new(code, message, vec![candidate])
                 .with_source(source)
                 .into())
@@ -163,6 +126,36 @@ pub(crate) fn canonicalize_with_roots(
         )
         .into()),
     }
+}
+
+pub(crate) fn resolve_template_with_observer(
+    request: &ComposeRequest,
+    observer: &mut dyn CompositionObserver,
+    supplied: Option<ResolveResult>,
+) -> Result<ResolveResult, ComposeError> {
+    observer.on_resolve_attempt(&ResolveAttemptEvent {
+        template: match &request.mode {
+            ComposeMode::Profile { kind, name } => format!("{kind:?}:{name}"),
+            ComposeMode::File { template_path } => {
+                crate::path_utils::to_forward_slash(template_path)
+            }
+        },
+    });
+    let result = supplied.map_or_else(|| resolve_template_path(request), Ok);
+    match &result {
+        Ok(resolved) => observer.on_resolve_outcome(&ResolveOutcomeEvent {
+            resolved_path: Some(resolved.resolved_path.clone()),
+            attempted_paths: resolved.attempted_paths.clone(),
+            code: None,
+        }),
+        Err(ComposeError::Resolve(error)) => observer.on_resolve_outcome(&ResolveOutcomeEvent {
+            resolved_path: None,
+            attempted_paths: error.attempted_paths().to_vec(),
+            code: Some(error.code()),
+        }),
+        Err(_) => {}
+    }
+    result
 }
 
 fn resolve_profile_impl(

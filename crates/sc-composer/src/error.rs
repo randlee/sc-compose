@@ -6,6 +6,7 @@ mod config;
 mod core;
 mod diagnostics;
 mod display;
+pub(crate) use display::append_source_chain;
 mod include;
 mod recovery;
 mod render;

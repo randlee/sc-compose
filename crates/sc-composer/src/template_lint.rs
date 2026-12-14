@@ -35,6 +35,14 @@ pub(crate) fn lint_request_report(
         .and_then(crate::Frontmatter::json_escape_mode);
     let mode = resolve_json_escape_mode(request.policy.json_escape_mode, declared);
     let json_context = is_json_template_path(&resolved.resolved_path);
+    Ok(analyze_expanded(&expanded, mode, json_context))
+}
+
+fn analyze_expanded(
+    expanded: &crate::ExpandedTemplate,
+    mode: JsonEscapeMode,
+    json_context: bool,
+) -> RequestLintReport {
     let mut diagnostics = Vec::new();
     let mut findings = Vec::new();
     for (path, source) in &expanded.source_texts {
@@ -48,10 +56,10 @@ pub(crate) fn lint_request_report(
             diagnostics.push(diagnostic);
         }
     }
-    Ok(RequestLintReport {
+    RequestLintReport {
         diagnostics,
         findings,
-    })
+    }
 }
 
 fn lint_finding(path: &Path, mode: JsonEscapeMode, diagnostic: &Diagnostic) -> Value {
@@ -89,7 +97,7 @@ fn analyze_template_source(
 
         if let Some(chain_offset) = redundant_chain_offset(expression) {
             let source_offset = span.expression_start + chain_offset;
-            let (line, column) = line_and_column(source, source_offset);
+            let (line, column) = crate::template_scanner::line_column(source, source_offset);
             diagnostics.push(
                 Diagnostic::new(
                     DiagnosticSeverity::Warning,
@@ -105,7 +113,7 @@ fn analyze_template_source(
         if (json_context || is_json_template_path(path))
             && let Some(quoted) = crate::template_scanner::quoted_placeholder(source, span)
         {
-            let (line, column) = line_and_column(source, span.open);
+            let (line, column) = crate::template_scanner::line_column(source, span.open);
             let expression = quoted.expression;
             let (severity, code, message) = if quoted.is_scalar {
                 match mode {
@@ -258,24 +266,18 @@ fn lint_repository_template(
 ) -> Result<RepositoryTemplateLint, ComposeError> {
     let expanded = expand_includes(template, confining_root, policy)?;
     let mode = template_json_escape_mode(template, &expanded);
-    let mut findings = Vec::new();
-    let mut diagnostics = Vec::new();
-    let mut error_count = 0;
-
-    for (path, source) in &expanded.source_texts {
-        let chain = expanded
-            .include_chains
-            .get(path)
-            .cloned()
-            .unwrap_or_default();
-        for diagnostic in analyze_template_source(path, source, mode, true, &chain) {
-            if diagnostic.severity == DiagnosticSeverity::Error {
-                error_count += 1;
-            }
-            findings.push(lint_finding(path, mode, &diagnostic));
-            diagnostics.push(json!(diagnostic));
-        }
-    }
+    let report = analyze_expanded(&expanded, mode, true);
+    let error_count = report
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error)
+        .count();
+    let mut findings = report.findings;
+    let mut diagnostics = report
+        .diagnostics
+        .into_iter()
+        .map(|diagnostic| json!(diagnostic))
+        .collect::<Vec<_>>();
 
     if matches!(mode, JsonEscapeMode::Legacy) && findings.is_empty() {
         let diagnostic = Diagnostic::new(
@@ -375,16 +377,6 @@ fn skip_whitespace(source: &str, mut offset: usize) -> usize {
         offset += source[offset..].chars().next().map_or(0, char::len_utf8);
     }
     offset
-}
-
-fn line_and_column(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.bytes().filter(|byte| *byte == b'\n').count() + 1;
-    let column = before
-        .rsplit('\n')
-        .next()
-        .map_or(1, |line| line.chars().count() + 1);
-    (line, column)
 }
 
 #[cfg(test)]

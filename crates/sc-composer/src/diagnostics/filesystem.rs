@@ -36,6 +36,30 @@ pub(crate) const fn filesystem_error_code(
     }
 }
 
+pub(crate) fn filesystem_error_message(
+    path: &Path,
+    class: FilesystemErrorClass,
+    operation: FilesystemOperation,
+) -> String {
+    use FilesystemErrorClass as Class;
+    use FilesystemOperation as Op;
+    let label = match (class, operation) {
+        (Class::InvalidData, Op::IncludeRead) => "template file is not valid UTF-8",
+        (Class::PermissionDenied, Op::IncludeRead) => "permission denied reading include file",
+        (Class::PermissionDenied, Op::IncludePath) => "permission denied resolving include",
+        (Class::PermissionDenied, Op::ResolvePath) => "permission denied reading template path",
+        (Class::FilesystemLoop, Op::IncludeRead) => "include target is a filesystem symlink loop",
+        (Class::FilesystemLoop, Op::IncludePath) => "include path is a filesystem symlink loop",
+        (Class::FilesystemLoop, Op::ResolvePath) => "template path is a filesystem symlink loop",
+        (Class::IsADirectory, Op::IncludeRead | Op::IncludePath) => {
+            "include target is a directory, not a file"
+        }
+        (_, Op::ResolvePath) => "template path not found",
+        _ => "include file not found",
+    };
+    format!("{label}: {}", path.display())
+}
+
 pub(crate) fn classify_filesystem_error(
     path: &Path,
     error: &std::io::Error,
@@ -98,7 +122,8 @@ mod tests {
 
     #[test]
     fn classifies_stable_io_error_categories() {
-        let missing = std::env::temp_dir().join("sc-compose-diagnostics-missing");
+        let directory = tempfile::tempdir().unwrap();
+        let missing = directory.path().join("missing");
         assert_eq!(
             classify_filesystem_error(
                 &missing,

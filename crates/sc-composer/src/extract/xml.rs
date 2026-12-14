@@ -31,8 +31,9 @@ mod xml_reject;
 #[path = "xml_serialize.rs"]
 mod xml_serialize;
 
-const MAX_XML_INPUT_BYTES: usize = 1_048_576;
-const MAX_XML_OCCURRENCES: usize = 10_000;
+use super::pipeline::{
+    MAXIMUM_INPUT_BYTES as MAX_XML_INPUT_BYTES, MAXIMUM_OCCURRENCES as MAX_XML_OCCURRENCES,
+};
 
 /// XML element/attribute path evidence.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

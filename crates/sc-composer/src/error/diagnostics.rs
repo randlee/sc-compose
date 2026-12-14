@@ -1,5 +1,4 @@
 //! Canonical diagnostic projection shared by adapters and checked validation.
-use std::error::Error as _;
 
 use crate::{ComposeError, Diagnostic, DiagnosticCode, DiagnosticSeverity};
 
@@ -59,11 +58,6 @@ fn render_diagnostic(render: &crate::RenderError) -> Diagnostic {
 
 fn config_diagnostic_message(error: &crate::ConfigError) -> String {
     let mut message = error.message().to_owned();
-    let mut source = error.source();
-    while let Some(cause) = source {
-        message.push_str(": ");
-        message.push_str(&cause.to_string());
-        source = cause.source();
-    }
+    super::display::append_source_chain(&mut message, error);
     message
 }

@@ -1,7 +1,5 @@
 //! Shared lint operations and repository sweep artifacts.
 
-use std::collections::BTreeMap;
-use std::error::Error as _;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -40,19 +38,7 @@ pub fn lint_templates(
     let mut diagnostics = Vec::new();
     let mut findings = Vec::new();
     for template_path in templates {
-        let request = ComposeRequest {
-            runtime: None,
-            mode: crate::ComposeMode::File {
-                template_path: template_path.clone(),
-            },
-            root: root.clone(),
-            vars_input: BTreeMap::new(),
-            vars_env: BTreeMap::new(),
-            vars_defaults: BTreeMap::new(),
-            guidance_block: None,
-            user_prompt: None,
-            policy: policy.clone(),
-        };
+        let request = ComposeRequest::file(template_path.clone(), root.clone(), policy.clone());
         let path = resolve_template_path(&request)?.resolved_path;
         let lint = crate::template_lint::lint_request_report(&request)?;
         reports.push(RenderCheckReport::StaticOnly {
@@ -175,12 +161,7 @@ fn configuration_payload(error: &ComposeError) -> Value {
         .code()
         .map_or_else(String::new, |code| format!("{}: ", code.as_str()));
     message.push_str(&error.to_string());
-    let mut source = error.source();
-    while let Some(cause) = source {
-        message.push_str(": ");
-        message.push_str(&cause.to_string());
-        source = cause.source();
-    }
+    crate::error::append_source_chain(&mut message, error);
     json!({
         "ok": false, "command": "template-contracts",
         "error": {"code": "CLI.CONFIG_ERROR", "kind": "configuration", "message": message},
@@ -209,7 +190,7 @@ fn write_repository_lint_artifacts(
         .and_then(|()| {
             std::fs::write(
                 &report_path,
-                render_repository_lint_report(&payload, result.raw_artifact),
+                render_repository_lint_report(result, &payload),
             )
         })
         .map_err(|error| report_write_error("HTML", &report_path, error))
@@ -229,8 +210,8 @@ fn report_write_error(kind: &str, path: &Path, error: std::io::Error) -> Compose
     .into()
 }
 
-fn render_repository_lint_report(result: &serde_json::Value, raw_artifact: &str) -> String {
-    fn pretty(value: &Value) -> String {
+fn render_repository_lint_report(result: &RepositoryLintReport, payload: &Value) -> String {
+    fn pretty(value: &impl Serialize) -> String {
         serde_json::to_string_pretty(value).unwrap_or_else(|_| String::from("null"))
     }
 
@@ -243,11 +224,14 @@ fn render_repository_lint_report(result: &serde_json::Value, raw_artifact: &str)
             .replace('\'', "&#39;")
     }
 
-    let command = result["command_id"]
-        .as_str()
-        .unwrap_or("template-contracts");
-    let outcome = result["outcome"].as_str().unwrap_or("failed");
-    let count = result["findings_count"].as_u64().unwrap_or(0);
+    let command = result.command_id;
+    let outcome = match result.outcome {
+        RepositoryLintOutcome::Passed => "pass",
+        RepositoryLintOutcome::Failed => "failed",
+        RepositoryLintOutcome::ConfigError => "config_error",
+    };
+    let count = result.findings_count;
+    let raw_artifact = result.raw_artifact;
     format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>sc-lint {}</title></head><body><h1>sc-lint report</h1><dl><dt>Command</dt><dd>{}</dd><dt>Status</dt><dd class=\"{}\">{}</dd><dt>Findings</dt><dd>{}</dd><dt>Raw payload</dt><dd><a href=\"{}\">{}</a></dd></dl><h2>Diagnostics</h2><pre>{}</pre><h2>Findings</h2><pre>{}</pre><details><summary>Full JSON envelope</summary><pre>{}</pre></details></body></html>",
         escape(command),
@@ -261,8 +245,8 @@ fn render_repository_lint_report(result: &serde_json::Value, raw_artifact: &str)
                 .unwrap_or(raw_artifact)
         ),
         escape(raw_artifact),
-        escape(&pretty(&result["diagnostics"])),
-        escape(&pretty(&result["findings"])),
-        escape(&pretty(result)),
+        escape(&pretty(&result.diagnostics)),
+        escape(&pretty(&result.findings)),
+        escape(&pretty(payload)),
     )
 }

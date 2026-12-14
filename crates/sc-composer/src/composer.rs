@@ -194,6 +194,10 @@ fn render_expanded(
 ) -> Result<(String, Option<u8>), ComposeError> {
     let (preserve_crlf, variable_delimiters) = options;
     let parsed = parsed_root_template(expanded, resolved_path);
+    let json_escape_mode = crate::resolve_json_escape_mode(
+        request.policy.json_escape_mode,
+        parsed.frontmatter().and_then(Frontmatter::json_escape_mode),
+    );
     let template_name = resolved_template_name(resolved_path);
     let locate = |error: crate::RenderError| {
         if origins.is_retained() {
@@ -215,10 +219,7 @@ fn render_expanded(
             &template_name,
             observer,
             &locate,
-            crate::resolve_json_escape_mode(
-                request.policy.json_escape_mode,
-                parsed.frontmatter().and_then(Frontmatter::json_escape_mode),
-            ),
+            json_escape_mode,
             (
                 Some(OutputFormat::from_template_path(resolved_path)),
                 preserve_crlf,
@@ -226,10 +227,6 @@ fn render_expanded(
         )?;
         (passes.body, passes.failing_pass)
     } else {
-        let json_escape_mode = crate::resolve_json_escape_mode(
-            request.policy.json_escape_mode,
-            parsed.frontmatter().and_then(Frontmatter::json_escape_mode),
-        );
         let renderer = if let Some((open, close)) = variable_delimiters {
             Renderer::with_delimiters_and_json_escape_mode(open, close, json_escape_mode).map_err(
                 |error| {
@@ -374,35 +371,17 @@ fn build_pass_contexts(
     template_path: &Path,
 ) -> Vec<(u8, BTreeMap<VariableName, InputValue>)> {
     crate::validation::inject_builtin_vars(state, template_path);
-    let frontmatter_defaults = passes
+    let configured = pass_configs
         .iter()
-        .map(|pass| (pass.pass_number(), pass.defaults().clone()))
-        .collect::<BTreeMap<_, _>>();
-
-    let configured = pass_configs.iter().map(|pass| {
-        (
-            pass.pass_number,
-            frontmatter_defaults
-                .get(&pass.pass_number)
-                .cloned()
-                .unwrap_or_default(),
-            Some(&pass.defaults),
-        )
-    });
+        .map(|pass| (pass.pass_number, Some(&pass.defaults)));
     let unconfigured = passes
         .iter()
         .filter(|_| pass_configs.is_empty())
-        .map(|pass| (pass.pass_number(), pass.defaults().clone(), None));
+        .map(|pass| (pass.pass_number(), None));
     configured
         .chain(unconfigured)
-        .map(|(number, mut context, overrides)| {
-            // Preserve the full flattened validation context in every pass.
-            context.extend(
-                state
-                    .context
-                    .iter()
-                    .map(|(name, value)| (name.clone(), value.clone())),
-            );
+        .map(|(number, overrides)| {
+            let mut context = state.context.clone();
             if let Some(overrides) = overrides {
                 context.extend(
                     overrides

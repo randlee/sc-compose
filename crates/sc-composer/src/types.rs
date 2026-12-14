@@ -447,6 +447,24 @@ pub struct ComposeRequest {
     pub policy: ComposePolicy,
 }
 
+impl ComposeRequest {
+    /// Create a file request with empty caller inputs and output additions.
+    #[must_use]
+    pub fn file(template_path: PathBuf, root: ConfiningRoot, policy: ComposePolicy) -> Self {
+        Self {
+            runtime: None,
+            mode: ComposeMode::File { template_path },
+            root,
+            vars_input: BTreeMap::new(),
+            vars_env: BTreeMap::new(),
+            vars_defaults: BTreeMap::new(),
+            guidance_block: None,
+            user_prompt: None,
+            policy,
+        }
+    }
+}
+
 /// Source trace for a resolved variable value.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

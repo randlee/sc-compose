@@ -50,26 +50,13 @@ pub(super) fn canonicalize_include(
         Ok(Canonicalization::Existing(canonical)) => Ok(canonical),
         Ok(Canonicalization::Missing { candidate, source }) => {
             use crate::diagnostics::{
-                FilesystemErrorClass as Class, FilesystemOperation, classify_filesystem_error,
-                filesystem_error_code,
+                FilesystemOperation, classify_filesystem_error, filesystem_error_code,
+                filesystem_error_message,
             };
             let class = classify_filesystem_error(&candidate, &source);
             let code = filesystem_error_code(class, FilesystemOperation::IncludePath);
-            let message = match class {
-                Class::IsADirectory => format!(
-                    "include target is a directory, not a file: {}",
-                    candidate.display()
-                ),
-                Class::FilesystemLoop => format!(
-                    "include path is a filesystem symlink loop: {}",
-                    candidate.display()
-                ),
-                Class::PermissionDenied => format!(
-                    "permission denied resolving include: {}",
-                    candidate.display()
-                ),
-                _ => format!("include file not found: {}", candidate.display()),
-            };
+            let message =
+                filesystem_error_message(&candidate, class, FilesystemOperation::IncludePath);
             Err(IncludeError::new(code, message, stack.to_vec())
                 .with_source(source)
                 .into())

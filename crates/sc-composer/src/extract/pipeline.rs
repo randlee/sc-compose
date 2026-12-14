@@ -2,8 +2,8 @@
 
 use super::{ExtractError, ExtractRequest, ExtractionReport, input_limits, structural};
 
-const MAXIMUM_INPUT_BYTES: usize = 1_048_576;
-const MAXIMUM_OCCURRENCES: usize = 10_000;
+pub(super) const MAXIMUM_INPUT_BYTES: usize = 1_048_576;
+pub(super) const MAXIMUM_OCCURRENCES: usize = 10_000;
 
 pub(super) type ValidateValues<T> = fn(&T, &T) -> Result<(), ExtractError>;
 

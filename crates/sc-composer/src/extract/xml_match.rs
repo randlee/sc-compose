@@ -131,11 +131,7 @@ fn match_children(
         if let XmlNode::Text(value) = &template_children[0] {
             let segments = parse_value_segments(value.trim(), path)?;
             if let [raw_text::RawTextSegment::Variable(variable)] = segments.as_slice() {
-                if captures.len() >= MAX_XML_OCCURRENCES {
-                    return Err(ERRORS.input_limit.error(format!(
-                        "XML extraction exceeded the maximum of {MAX_XML_OCCURRENCES} occurrences"
-                    )));
-                }
+                check_capture_limit(captures)?;
                 captures.push(Capture {
                     variable: variable.clone(),
                     path: path.to_owned(),
@@ -262,11 +258,7 @@ fn match_full_content(
     .map_err(|error| map_raw_text_error(error, path))?;
     evidence.structural_matches += 1;
     for capture in matched.captures {
-        if captures.len() >= MAX_XML_OCCURRENCES {
-            return Err(ERRORS.input_limit.error(format!(
-                "XML extraction exceeded the maximum of {MAX_XML_OCCURRENCES} occurrences"
-            )));
-        }
+        check_capture_limit(captures)?;
         captures.push(Capture {
             variable: capture.variable,
             path: path.to_owned(),
@@ -308,11 +300,7 @@ fn match_value(
     .map_err(|error| map_raw_text_error(error, path))?;
     evidence.static_matches += matched.static_matches;
     for capture in matched.captures {
-        if captures.len() >= MAX_XML_OCCURRENCES {
-            return Err(ERRORS.input_limit.error(format!(
-                "XML extraction exceeded the maximum of {MAX_XML_OCCURRENCES} occurrences"
-            )));
-        }
+        check_capture_limit(captures)?;
         debug_assert_eq!(&rendered[capture.span.clone()], capture.rendered_text);
         captures.push(Capture {
             variable: capture.variable,
@@ -320,6 +308,15 @@ fn match_value(
             source: source.clone(),
             rendered_text: capture.rendered_text,
         });
+    }
+    Ok(())
+}
+
+fn check_capture_limit(captures: &[Capture]) -> Result<(), ExtractError> {
+    if captures.len() >= MAX_XML_OCCURRENCES {
+        return Err(ERRORS.input_limit.error(format!(
+            "XML extraction exceeded the maximum of {MAX_XML_OCCURRENCES} occurrences"
+        )));
     }
     Ok(())
 }

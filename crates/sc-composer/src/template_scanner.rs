@@ -243,3 +243,27 @@ pub(crate) fn is_identifier(value: &str) -> bool {
 pub(crate) fn is_identifier_char(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_'
 }
+
+pub(crate) fn line_column(source: &str, offset: usize) -> (usize, usize) {
+    let before = &source[..offset];
+    let line = before.bytes().filter(|byte| *byte == b'\n').count() + 1;
+    let column = before
+        .rsplit('\n')
+        .next()
+        .map_or(1, |line| line.chars().count() + 1);
+    (line, column)
+}
+
+#[cfg(test)]
+mod location_tests {
+    #[test]
+    fn columns_count_unicode_scalars_and_reset_after_crlf() {
+        let source = "é🙂\r\nλ{{ value }}";
+        assert_eq!(super::line_column(source, "é🙂".len()), (1, 3));
+        assert_eq!(
+            super::line_column(source, source.find("{{").unwrap()),
+            (2, 2)
+        );
+        assert_eq!(super::line_column(source, 0), (1, 1));
+    }
+}

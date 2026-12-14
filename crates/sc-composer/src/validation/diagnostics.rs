@@ -220,13 +220,9 @@ fn push_unbound_variable_diagnostics(
         return;
     };
 
-    let referenced = per_pass_referenced_variables(state).map_or_else(
-        || state.referenced_variables.clone(),
-        |by_pass| by_pass.values().flatten().cloned().collect(),
-    );
-    for variable in referenced {
-        if is_builtin_variable(&variable)
-            || super::required_paths::is_bound_path(&state.context, &variable)
+    for variable in &state.referenced_variables {
+        if is_builtin_variable(variable)
+            || super::required_paths::is_bound_path(&state.context, variable)
         {
             continue;
         }

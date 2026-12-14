@@ -1,9 +1,8 @@
 //! Workspace bootstrap helper.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::types::{ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot};
+use crate::types::{ComposePolicy, ComposeRequest, ConfiningRoot};
 use crate::{ComposeError, ConfigError, Diagnostic, DiagnosticCode, InitResult};
 
 /// Bootstrap the repository workspace for composed outputs.
@@ -76,22 +75,14 @@ fn validate_templates(templates: &[PathBuf], canonical_root: &Path) -> (Vec<Diag
     let mut recommendations = Vec::new();
     let mut validation_passed = true;
     for template in templates {
-        let request = ComposeRequest {
-            runtime: None,
-            mode: ComposeMode::File {
-                template_path: template
-                    .strip_prefix(canonical_root)
-                    .unwrap_or(template)
-                    .to_path_buf(),
-            },
-            root: ConfiningRoot::from_path_buf(canonical_root.to_path_buf()),
-            vars_input: BTreeMap::default(),
-            vars_env: BTreeMap::default(),
-            vars_defaults: BTreeMap::default(),
-            guidance_block: None,
-            user_prompt: None,
-            policy: ComposePolicy::default(),
-        };
+        let request = ComposeRequest::file(
+            template
+                .strip_prefix(canonical_root)
+                .unwrap_or(template)
+                .to_path_buf(),
+            ConfiningRoot::from_path_buf(canonical_root.to_path_buf()),
+            ComposePolicy::default(),
+        );
         match crate::validate(&request) {
             Ok(report) => {
                 validation_passed &= report.ok;
