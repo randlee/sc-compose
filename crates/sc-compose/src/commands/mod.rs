@@ -54,7 +54,7 @@ fn print_pack_list(
 }
 
 fn pack_not_found_error(kind: &str, name: &str, list_command: &str) -> CommandError {
-    CommandError::usage_with_code_and_hints(
+    CommandError::coded_with_hints(
         anyhow!("{kind} pack `{name}` was not found"),
         DiagnosticCode::ErrConfigPackNotFound,
         vec![RecoveryHint::new(RecoveryHintKind::RunCommand {
@@ -64,7 +64,7 @@ fn pack_not_found_error(kind: &str, name: &str, list_command: &str) -> CommandEr
 }
 
 fn store_root_error(error: anyhow::Error, env_var: &'static str) -> CommandError {
-    CommandError::usage_with_code_and_hints(
+    CommandError::coded_with_hints(
         error,
         DiagnosticCode::ErrConfigParse,
         vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
@@ -76,5 +76,5 @@ fn store_root_error(error: anyhow::Error, env_var: &'static str) -> CommandError
 fn pack_error(error: sc_compose_packs::PackError) -> CommandError {
     let code = error.code();
     let hints = error.recovery_hints();
-    CommandError::usage_with_code_and_hints(error.into(), code, hints)
+    CommandError::coded_with_hints(error.into(), code, hints)
 }

@@ -45,7 +45,7 @@ impl CommandContext {
 
     pub(crate) fn pass_inputs(&self) -> Result<&[crate::cli::PassInputArgs], crate::CommandError> {
         self.passes.as_deref().map_err(|error| {
-            crate::CommandError::usage_with_code_and_hints(
+            crate::CommandError::coded_with_hints(
                 anyhow::anyhow!(error.clone()),
                 DiagnosticCode::ErrConfigParse,
                 vec![sc_composer::RecoveryHint::new(

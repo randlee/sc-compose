@@ -53,7 +53,7 @@ fn example_not_found(store: &TemplateStore, name: &str) -> CommandError {
     let Some(suggestion) = suggestion else {
         return pack_not_found_error("example", name, "sc-compose examples list");
     };
-    CommandError::usage_with_code_and_hints(
+    CommandError::coded_with_hints(
         anyhow!("example pack `{name}` was not found; did you mean `{suggestion}`?"),
         DiagnosticCode::ErrConfigPackNotFound,
         vec![RecoveryHint::new(RecoveryHintKind::RunCommand {

@@ -26,7 +26,7 @@ pub(crate) fn run_help(
         }
 
         let valid_topics = help_topics::topic_names().join(", ");
-        return Err(CommandError::usage_with_code_and_hints(
+        return Err(CommandError::coded_with_hints(
             anyhow!("unknown manual topic `{topic}`; valid topics: {valid_topics}"),
             DiagnosticCode::ErrConfigHelpTopicNotFound,
             vec![sc_composer::RecoveryHint::new(

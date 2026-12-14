@@ -124,7 +124,7 @@ pub(crate) struct ReportRenderManyArgs {
 
 fn map_report_error(error: sc_compose_reports::ReportsError) -> crate::CommandError {
     match error {
-        sc_compose_reports::ReportsError::Usage { detail } => crate::CommandError::usage_with_code(
+        sc_compose_reports::ReportsError::Usage { detail } => crate::CommandError::coded(
             anyhow::Error::new(detail),
             sc_composer::DiagnosticCode::ErrConfigParse,
         ),

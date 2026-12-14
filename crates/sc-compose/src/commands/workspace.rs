@@ -10,7 +10,7 @@ pub(crate) fn run_init(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let canonical_root = std::fs::canonicalize(&args.root).map_err(|error| {
-        CommandError::usage_with_code_and_hints(
+        CommandError::coded_with_hints(
             anyhow!(error).context(format!(
                 "failed to canonicalize workspace root {}",
                 args.root.display()

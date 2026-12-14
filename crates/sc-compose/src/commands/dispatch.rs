@@ -173,7 +173,7 @@ fn run_templates_command(
 }
 
 fn append_requires_render() -> CommandError {
-    CommandError::usage_with_code_and_hints(
+    CommandError::coded_with_hints(
         anyhow::anyhow!("--append is only supported by sc-compose render"),
         DiagnosticCode::ErrConfigMode,
         vec![RecoveryHint::new(RecoveryHintKind::RunCommand {
