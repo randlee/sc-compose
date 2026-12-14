@@ -13,7 +13,6 @@ const STARTER_SMOKE_OUTPUT_DIR_RELATIVE_PATH: &str = "reports/latest/smoke";
 pub const STARTER_SMOKE_FIXTURE_RELATIVE_PATH: &str = "reports/smoke/reference-template.html.j2";
 pub const STARTER_SMOKE_VARS_RELATIVE_PATH: &str = "reports/smoke/sample-vars.json";
 pub const SMOKE_ENTRYPOINT_RELATIVE_PATH: &str = "reports/latest/smoke/index.html";
-pub const SMOKE_METADATA_RELATIVE_PATH: &str = "reports/latest/smoke/report.json";
 
 const STARTER_REPORTS_TOML: &str = r#"[[report]]
 id = "smoke"
@@ -50,52 +49,28 @@ const STARTER_SMOKE_VARS: &str = r#"{
 }
 "#;
 
-struct ScaffoldFile {
-    relative_path: &'static str,
-    contents: &'static str,
-}
+const SCAFFOLD_DIRECTORIES: [&str; 5] = [
+    LATEST_ROOT_RELATIVE_PATH,
+    ARCHIVE_ROOT_RELATIVE_PATH,
+    STARTER_TEMPLATES_RELATIVE_PATH,
+    STARTER_SMOKE_DIR_RELATIVE_PATH,
+    STARTER_SMOKE_OUTPUT_DIR_RELATIVE_PATH,
+];
+const SCAFFOLD_FILES: [(&str, &str); 3] = [
+    (REPORT_CATALOG_RELATIVE_PATH, STARTER_REPORTS_TOML),
+    (STARTER_SMOKE_FIXTURE_RELATIVE_PATH, STARTER_SMOKE_TEMPLATE),
+    (STARTER_SMOKE_VARS_RELATIVE_PATH, STARTER_SMOKE_VARS),
+];
 
 pub fn write_report_scaffold(workspace_root: &Path) -> Result<Vec<String>, CommandError> {
     let mut created_paths = Vec::new();
-    for relative_dir in scaffold_directories() {
+    for relative_dir in SCAFFOLD_DIRECTORIES {
         ensure_dir(workspace_root, relative_dir, &mut created_paths)?;
     }
-    for file in scaffold_files() {
-        write_if_missing(
-            workspace_root,
-            file.relative_path,
-            file.contents,
-            &mut created_paths,
-        )?;
+    for (path, contents) in SCAFFOLD_FILES {
+        write_if_missing(workspace_root, path, contents, &mut created_paths)?;
     }
     Ok(created_paths)
-}
-
-fn scaffold_directories() -> [&'static str; 5] {
-    [
-        LATEST_ROOT_RELATIVE_PATH,
-        ARCHIVE_ROOT_RELATIVE_PATH,
-        STARTER_TEMPLATES_RELATIVE_PATH,
-        STARTER_SMOKE_DIR_RELATIVE_PATH,
-        STARTER_SMOKE_OUTPUT_DIR_RELATIVE_PATH,
-    ]
-}
-
-fn scaffold_files() -> [ScaffoldFile; 3] {
-    [
-        ScaffoldFile {
-            relative_path: REPORT_CATALOG_RELATIVE_PATH,
-            contents: STARTER_REPORTS_TOML,
-        },
-        ScaffoldFile {
-            relative_path: STARTER_SMOKE_FIXTURE_RELATIVE_PATH,
-            contents: STARTER_SMOKE_TEMPLATE,
-        },
-        ScaffoldFile {
-            relative_path: STARTER_SMOKE_VARS_RELATIVE_PATH,
-            contents: STARTER_SMOKE_VARS,
-        },
-    ]
 }
 
 fn ensure_dir(

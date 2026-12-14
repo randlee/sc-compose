@@ -24,12 +24,8 @@ pub struct ReportTemplateContext {
     pub report_metadata: Option<BTreeMap<String, Value>>,
 }
 
-pub fn context_from_source_entry(
-    entry: &SourceEntry,
-    report_title: Option<String>,
-) -> ReportTemplateContext {
-    let title = report_title.unwrap_or_else(|| entry_title(entry));
-    let panel_title = entry_title(entry);
+pub fn context_from_source_entry(entry: &SourceEntry) -> ReportTemplateContext {
+    let title = entry_title(entry);
     let mut report_metadata = BTreeMap::new();
     report_metadata.insert(
         "source_path".to_owned(),
@@ -44,10 +40,10 @@ pub fn context_from_source_entry(
     }
 
     ReportTemplateContext {
-        title,
+        title: title.clone(),
         panels: vec![ReportPanel {
             panel_id: stable_path_key(&entry.record.source_path),
-            title: panel_title,
+            title,
             body: entry.body.clone(),
             copy_text: entry.body.clone(),
             copy_json: panel_copy_json(entry),
@@ -78,13 +74,7 @@ pub fn entry_title(entry: &SourceEntry) -> String {
 }
 
 pub fn stable_path_key(path: &Path) -> String {
-    to_forward_slash(path)
-        .chars()
-        .map(|ch| match ch {
-            'a'..='z' | 'A'..='Z' | '0'..='9' => ch,
-            _ => '-',
-        })
-        .collect()
+    crate::path_utils::slug(&to_forward_slash(path), '-')
 }
 
 fn panel_copy_json(entry: &SourceEntry) -> Option<String> {
@@ -136,7 +126,7 @@ mod tests {
             body: "body".to_owned(),
         };
 
-        let context = context_from_source_entry(&entry, None);
+        let context = context_from_source_entry(&entry);
         assert_eq!(
             context.panels[0].panel_id,
             "reports-inputs-lint-whitespace-md"

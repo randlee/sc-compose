@@ -73,6 +73,9 @@ impl ReportsError {
             Self::Compose(error) => error.code(),
         }
     }
+    pub(crate) fn config(detail: ErrorDetail) -> Self {
+        Self::usage_with_code(detail, DiagnosticCode::ErrConfigParse)
+    }
     pub(crate) fn usage_with_code(detail: ErrorDetail, code: DiagnosticCode) -> Self {
         Self::Usage { code, detail }
     }

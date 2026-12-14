@@ -5,18 +5,16 @@ use std::path::{Path, PathBuf};
 use crate::error::ErrorDetail;
 use sc_composer::{
     ComposeMode, ComposePolicy, ComposeRequest, CompositionObserver, ConfiningRoot, Diagnostic,
-    DiagnosticCode, compose_with_observer,
+    compose_with_observer,
 };
 use serde::Serialize;
 
-use crate::ReportsError as CommandError;
+use crate::ReportsError;
 use crate::reporting::output::{
-    MaterializedReport, ReportOutputRequest, write_report_metadata_and_archive,
+    FinalizeReportRequest, MaterializedReport, finalize_report_outputs,
 };
 use crate::reporting::path::{canonicalize_root, resolve_relative_path};
-use crate::reporting::scaffold::{
-    SMOKE_ENTRYPOINT_RELATIVE_PATH, SMOKE_METADATA_RELATIVE_PATH, write_report_scaffold,
-};
+use crate::reporting::scaffold::{SMOKE_ENTRYPOINT_RELATIVE_PATH, write_report_scaffold};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReportsInitResult {
@@ -43,7 +41,7 @@ pub struct ReportsSmokeResult {
     pub warnings: Vec<Diagnostic>,
 }
 
-pub fn init_report_scaffold(root: &Path) -> Result<ReportsInitResult, CommandError> {
+pub fn init_report_scaffold(root: &Path) -> Result<ReportsInitResult, ReportsError> {
     let workspace_root = canonicalize_root(root)?;
 
     let created_paths = write_report_scaffold(&workspace_root)?;
@@ -60,21 +58,18 @@ pub fn run_smoke_report(
     archive: bool,
     observer: &mut dyn CompositionObserver,
     allowed_roots: &[ConfiningRoot],
-) -> Result<ReportsSmokeResult, CommandError> {
+) -> Result<ReportsSmokeResult, ReportsError> {
     let workspace_root = canonicalize_root(root)?;
     let fixture_path = resolve_relative_path(&workspace_root, fixture)?;
     let vars_path = resolve_relative_path(&workspace_root, vars)?;
     let template_path = fixture_path
         .strip_prefix(&workspace_root)
         .map_err(|error| {
-            CommandError::usage_with_code(
-                ErrorDetail::new(error).context(format!(
-                    "smoke fixture {} must remain under workspace root {}",
-                    fixture_path.display(),
-                    workspace_root.display()
-                )),
-                DiagnosticCode::ErrConfigParse,
-            )
+            ReportsError::config(ErrorDetail::new(error).context(format!(
+                "smoke fixture {} must remain under workspace root {}",
+                fixture_path.display(),
+                workspace_root.display()
+            )))
         })?;
 
     let mut request = ComposeRequest {
@@ -83,16 +78,13 @@ pub fn run_smoke_report(
             template_path: template_path.to_path_buf(),
         },
         root: ConfiningRoot::new(&workspace_root).map_err(|error| {
-            CommandError::usage_with_code(
-                ErrorDetail::new(error).context(format!(
-                    "failed to canonicalize workspace root {}",
-                    workspace_root.display()
-                )),
-                DiagnosticCode::ErrConfigParse,
-            )
+            ReportsError::config(ErrorDetail::new(error).context(format!(
+                "failed to canonicalize workspace root {}",
+                workspace_root.display()
+            )))
         })?,
         vars_input: sc_composer::load_var_file(&vars_path)
-            .map_err(|error| CommandError::compose(error.into()))?,
+            .map_err(|error| ReportsError::compose(error.into()))?,
         vars_env: BTreeMap::new(),
         vars_defaults: BTreeMap::new(),
         guidance_block: None,
@@ -104,10 +96,10 @@ pub fn run_smoke_report(
         .policy
         .allowed_roots
         .extend_from_slice(allowed_roots);
-    let result = compose_with_observer(&request, observer).map_err(CommandError::compose)?;
+    let result = compose_with_observer(&request, observer).map_err(ReportsError::compose)?;
     let entrypoint = workspace_root.join(SMOKE_ENTRYPOINT_RELATIVE_PATH);
     fs::write(&entrypoint, &result.rendered_text).map_err(|error| {
-        CommandError::render_write(
+        ReportsError::render_write(
             ErrorDetail::new(error).context(format!("failed to write {}", entrypoint.display())),
         )
     })?;
@@ -132,16 +124,15 @@ fn write_smoke_outputs(
     workspace_root: &Path,
     archive: bool,
     latest_artifacts: Vec<PathBuf>,
-) -> Result<MaterializedReport, CommandError> {
-    write_report_metadata_and_archive(
+) -> Result<MaterializedReport, ReportsError> {
+    finalize_report_outputs(
         workspace_root,
-        &ReportOutputRequest {
+        &FinalizeReportRequest {
             report_id: "smoke".to_owned(),
             kind: "smoke".to_owned(),
             status: "pass".to_owned(),
             entrypoint: PathBuf::from(SMOKE_ENTRYPOINT_RELATIVE_PATH),
-            metadata_path: PathBuf::from(SMOKE_METADATA_RELATIVE_PATH),
-            latest_artifacts,
+            artifacts: latest_artifacts,
             archive,
         },
     )

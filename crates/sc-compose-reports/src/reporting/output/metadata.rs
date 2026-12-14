@@ -30,17 +30,19 @@ pub(super) fn timestamp_pair() -> Result<(String, String), OutputError> {
     Ok((produced_at, archive_label))
 }
 
-pub(super) fn build(request: &ReportOutputRequest, produced_at: String) -> ReportMetadata {
+pub(super) fn build(
+    request: &ReportOutputRequest,
+    produced_at: String,
+    artifacts: &[std::path::PathBuf],
+) -> ReportMetadata {
     ReportMetadata {
         report_id: request.report_id.clone(),
         kind: request.kind.clone(),
         produced_at,
         status: request.status.clone(),
         entrypoint: to_forward_slash(&request.entrypoint),
-        artifacts: request
-            .latest_artifacts
+        artifacts: artifacts
             .iter()
-            .chain(std::iter::once(&request.metadata_path))
             .map(|path| to_forward_slash(path))
             .collect(),
     }

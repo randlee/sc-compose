@@ -7,10 +7,10 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::path_utils::{is_normalized_relative_path, to_forward_slash};
-use crate::reporting::report_context::{context_from_source_entry, entry_title};
+use crate::reporting::report_context::context_from_source_entry;
 use crate::reporting::source_entry::{SourceEntry, SourceEntryError};
 use crate::reporting::templates::{
-    ResolvedTemplate, TemplateError, render_shared_report, resolve_template_family,
+    ResolvedTemplate, TemplateError, render_context_map, resolve_template_family,
     resolve_template_selector,
 };
 
@@ -67,12 +67,6 @@ impl Serialize for RenderManyResult {
         result.serialize_field("entries", &self.entries)?;
         result.end()
     }
-}
-
-#[derive(Debug)]
-struct RenderJob {
-    source_entry: SourceEntry,
-    rendered: RenderedArtifact,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -160,10 +154,15 @@ pub fn render_many(request: &RenderManyRequest) -> Result<RenderManyResult, Rend
     let mut generated_outputs = Vec::with_capacity(discovered.len() + 1);
 
     for source_entry in discovered {
-        let job = render_job(source_entry, &resolved_template)?;
-        write_rendered_entry(&request.root, &job)?;
-        generated_outputs.push(job.source_entry.record.output_path.clone());
-        entries.push(manifest_entry_from_source(&job.source_entry));
+        let rendered = render_entry(&source_entry, &resolved_template).map_err(|source| {
+            RenderManyError::Render {
+                source_path: source_entry.record.source_path.clone(),
+                source: Box::new(source),
+            }
+        })?;
+        write_rendered_entry(&request.root, &source_entry, &rendered)?;
+        generated_outputs.push(source_entry.record.output_path.clone());
+        entries.push(manifest_entry_from_source(&source_entry));
     }
 
     let manifest_path = write_manifest(&request.root, &request.source_set.output_dir, &entries)?;
@@ -231,30 +230,19 @@ fn discover_sources(
     Ok(entries)
 }
 
-fn render_job(
-    source_entry: SourceEntry,
-    template: &ResolvedTemplate,
-) -> Result<RenderJob, RenderManyError> {
-    let rendered =
-        render_entry(&source_entry, template).map_err(|source| RenderManyError::Render {
-            source_path: source_entry.record.source_path.clone(),
-            source: Box::new(source),
-        })?;
-    Ok(RenderJob {
-        source_entry,
-        rendered,
-    })
-}
-
-fn write_rendered_entry(root: &Path, job: &RenderJob) -> Result<(), RenderManyError> {
-    let absolute_output = root.join(&job.source_entry.record.output_path);
+fn write_rendered_entry(
+    root: &Path,
+    entry: &SourceEntry,
+    rendered: &RenderedArtifact,
+) -> Result<(), RenderManyError> {
+    let absolute_output = root.join(&entry.record.output_path);
     if let Some(parent) = absolute_output.parent() {
         std::fs::create_dir_all(parent).map_err(|source| RenderManyError::CreateOutputDir {
             path: parent.to_path_buf(),
             source,
         })?;
     }
-    std::fs::write(&absolute_output, &job.rendered.rendered).map_err(|source| {
+    std::fs::write(&absolute_output, &rendered.rendered).map_err(|source| {
         RenderManyError::WriteOutput {
             path: absolute_output,
             source,
@@ -327,23 +315,20 @@ fn render_entry(
     entry: &SourceEntry,
     template: &ResolvedTemplate,
 ) -> Result<RenderedArtifact, RenderError> {
-    if template.uses_report_context {
-        return render_shared_report(
-            template,
-            &context_from_source_entry(entry, Some(entry_title(entry))),
+    let context = if template.uses_report_context {
+        render_context_map(&context_from_source_entry(entry))
+    } else {
+        let Value::Object(record) = serde_json::json!(entry.record) else {
+            unreachable!("source entry record serializes as an object");
+        };
+        let mut context: BTreeMap<String, Value> = record.into_iter().collect();
+        context.insert(
+            "raw_source".to_owned(),
+            Value::String(entry.raw_source.clone()),
         );
-    }
-
-    let Value::Object(record) = serde_json::json!(entry.record) else {
-        unreachable!("source entry record serializes as an object");
+        context.insert("body".to_owned(), Value::String(entry.body.clone()));
+        context
     };
-    let mut context: BTreeMap<String, Value> = record.into_iter().collect();
-    context.insert(
-        "raw_source".to_owned(),
-        Value::String(entry.raw_source.clone()),
-    );
-    context.insert("body".to_owned(), Value::String(entry.body.clone()));
-
     render_loaded_template(LoadedTemplateRequest {
         template_name: template.template_name.clone(),
         template_text: template.template_text.clone(),

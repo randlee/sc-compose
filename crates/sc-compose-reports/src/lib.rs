@@ -15,7 +15,7 @@ pub use reporting::publish_manifest::model::{
 pub use reporting::render_many::{
     RenderManyManifestEntry, RenderManyResult, SourceSetDefinition, TemplateChoice,
 };
-use sc_composer::{CompositionObserver, ConfiningRoot, DiagnosticCode};
+use sc_composer::{CompositionObserver, ConfiningRoot};
 use std::path::{Path, PathBuf};
 
 /// Options for report scaffold initialization.
@@ -173,5 +173,5 @@ pub fn reports_publish_manifest(
     })
 }
 fn config_error(error: impl std::error::Error + Send + Sync + 'static) -> ReportsError {
-    ReportsError::usage_with_code(ErrorDetail::new(error), DiagnosticCode::ErrConfigParse)
+    ReportsError::config(ErrorDetail::new(error))
 }

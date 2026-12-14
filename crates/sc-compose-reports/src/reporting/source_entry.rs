@@ -88,20 +88,14 @@ fn parse_metadata(
         return Ok((metadata, spec.sets(), body));
     }
     if let Some((metadata_text, body)) = parse_block_comment_metadata(raw_source)
-        && matches!(
-            serde_yaml::from_str::<serde_yaml::Value>(metadata_text),
-            Ok(serde_yaml::Value::Mapping(_))
-        )
+        && let Ok(serde_yaml::Value::Mapping(mapping)) = serde_yaml::from_str(metadata_text)
     {
-        return finalize_metadata(source_path, metadata_text, body);
+        return finalize_metadata(source_path, mapping, body);
     }
     if let Some((metadata_text, body)) = parse_comment_prefix_metadata(raw_source)
-        && matches!(
-            serde_yaml::from_str::<serde_yaml::Value>(&metadata_text),
-            Ok(serde_yaml::Value::Mapping(_))
-        )
+        && let Ok(serde_yaml::Value::Mapping(mapping)) = serde_yaml::from_str(&metadata_text)
     {
-        return finalize_metadata(source_path, metadata_text, body);
+        return finalize_metadata(source_path, mapping, body);
     }
     Ok((BTreeMap::new(), None, raw_source.to_owned()))
 }
@@ -150,27 +144,9 @@ fn strip_comment_prefix(line: &str) -> Option<&str> {
 
 fn finalize_metadata(
     source_path: &Path,
-    metadata_text: impl AsRef<str>,
+    mapping: serde_yaml::Mapping,
     body: String,
 ) -> Result<ParsedMetadata, SourceEntryError> {
-    let metadata_text = metadata_text.as_ref().trim();
-    if metadata_text.is_empty() {
-        return Ok((BTreeMap::new(), None, body));
-    }
-
-    let value = serde_yaml::from_str::<serde_yaml::Value>(metadata_text).map_err(|error| {
-        SourceEntryError::InvalidMetadata {
-            path: source_path.to_path_buf(),
-            message: error.to_string(),
-        }
-    })?;
-    let serde_yaml::Value::Mapping(mapping) = value else {
-        return Err(SourceEntryError::InvalidMetadata {
-            path: source_path.to_path_buf(),
-            message: "metadata block must be a YAML object".to_owned(),
-        });
-    };
-
     let mut metadata = BTreeMap::new();
     let mut sets = None;
     for (key, value) in mapping {
@@ -216,6 +192,23 @@ fn finalize_metadata(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn metadata_mapping_keeps_sets_and_body_while_non_mappings_stay_raw() {
+        let valid = "/*\ntitle: Example\nsets: [publish, review]\n*/\nSELECT 1;\n";
+        let (metadata, sets, body) = parse_metadata(Path::new("query.sql"), valid).unwrap();
+        assert_eq!(metadata["title"], serde_json::json!("Example"));
+        assert_eq!(sets, Some(vec!["publish".to_owned(), "review".to_owned()]));
+        assert_eq!(body, "SELECT 1;\n");
+        for raw in ["/* plain text */\nbody", "/* broken: [ */\nbody"] {
+            let (metadata, sets, body) = parse_metadata(Path::new("query.sql"), raw).unwrap();
+            assert!(metadata.is_empty());
+            assert!(sets.is_none());
+            assert_eq!(body, raw);
+        }
+        let error = parse_metadata(Path::new("query.sql"), "/* {1: value} */\nbody").unwrap_err();
+        assert!(error.to_string().contains("metadata keys must be strings"));
+    }
 
     #[test]
     fn markdown_heading_without_mapping_is_preserved_as_body() {

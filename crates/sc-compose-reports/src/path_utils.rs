@@ -26,6 +26,19 @@ where
     serializer.collect_seq(paths.iter().map(|path| to_forward_slash(path)))
 }
 
+pub(crate) fn slug(input: &str, replacement: char) -> String {
+    input
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() {
+                ch
+            } else {
+                replacement
+            }
+        })
+        .collect()
+}
+
 pub(crate) fn is_normalized_relative_path(path: &Path) -> bool {
     normalize_relative_path(path).is_ok()
 }

@@ -1,32 +1,23 @@
 use std::path::{Path, PathBuf};
 
 use crate::error::ErrorDetail;
-use sc_composer::DiagnosticCode;
 
-use crate::ReportsError as CommandError;
+use crate::ReportsError;
 
-pub fn canonicalize_root(root: &Path) -> Result<PathBuf, CommandError> {
+pub fn canonicalize_root(root: &Path) -> Result<PathBuf, ReportsError> {
     std::fs::canonicalize(root).map_err(|error| {
-        CommandError::usage_with_code(
-            ErrorDetail::new(error).context(format!(
-                "failed to canonicalize workspace root {}",
-                root.display()
-            )),
-            DiagnosticCode::ErrConfigParse,
-        )
+        ReportsError::config(ErrorDetail::new(error).context(format!(
+            "failed to canonicalize workspace root {}",
+            root.display()
+        )))
     })
 }
 
-pub fn resolve_relative_path(workspace_root: &Path, path: &Path) -> Result<PathBuf, CommandError> {
-    let joined = if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        workspace_root.join(path)
-    };
+pub fn resolve_relative_path(workspace_root: &Path, path: &Path) -> Result<PathBuf, ReportsError> {
+    let joined = workspace_root.join(path);
     std::fs::canonicalize(&joined).map_err(|error| {
-        CommandError::usage_with_code(
+        ReportsError::config(
             ErrorDetail::new(error).context(format!("failed to resolve {}", joined.display())),
-            DiagnosticCode::ErrConfigParse,
         )
     })
 }

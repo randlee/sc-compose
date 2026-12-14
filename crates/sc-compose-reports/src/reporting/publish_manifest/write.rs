@@ -3,11 +3,13 @@ use std::path::{Path, PathBuf};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::reporting::index::build_report_index;
+use crate::reporting::index::{ReportIndexEntry, build_report_index};
 
-use super::error::PublishManifestError;
+use super::archive::latest_archive_root;
+use super::error::{PublishManifestError, missing_required_evidence_error};
+use super::files::build_manifest_files;
+use super::model::PublishManifestReport;
 use super::model::{PUBLISH_MANIFEST_RELATIVE_PATH, PublishManifest, PublishManifestResult};
-use super::report::{build_manifest_report, should_skip_entry};
 
 pub fn write_publish_manifest(root: &Path) -> Result<PublishManifestResult, PublishManifestError> {
     let index = build_report_index(root)
@@ -47,5 +49,29 @@ pub fn write_publish_manifest(root: &Path) -> Result<PublishManifestResult, Publ
         manifest_path,
         report_count: manifest.reports.len(),
         manifest,
+    })
+}
+
+pub(super) fn should_skip_entry(entry: &ReportIndexEntry) -> bool {
+    !entry.required && !entry.missing_paths.is_empty()
+}
+
+pub(super) fn build_manifest_report(
+    root: &Path,
+    entry: ReportIndexEntry,
+) -> Result<PublishManifestReport, PublishManifestError> {
+    if !entry.missing_paths.is_empty() {
+        return Err(missing_required_evidence_error(&entry));
+    }
+
+    let files = build_manifest_files(&entry)?;
+    let archive_root = latest_archive_root(root, &entry.report_id)?;
+
+    Ok(PublishManifestReport {
+        archive_root,
+        report_id: entry.report_id,
+        kind: entry.kind,
+        entrypoint: entry.entrypoint,
+        files,
     })
 }

@@ -81,9 +81,8 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
         });
     }
 
-    validate_sql_ids(spec)?;
-
-    let query_id = sanitize_node_id(&spec.spec.id);
+    let mut seen = BTreeMap::new();
+    let query_id = check_node_id(&mut seen, &spec.spec.id, "query")?;
     let mut lines = vec!["flowchart TD".to_owned()];
     lines.push(format!(
         "  {query_id}[\"{}\"]",
@@ -92,7 +91,7 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
 
     for (role, tables) in [("read", &spec.tables_read), ("write", &spec.tables_written)] {
         for table in tables {
-            let node = sanitize_node_id(&format!("{role}-{table}"));
+            let node = check_node_id(&mut seen, &format!("{role}-{table}"), role)?;
             lines.push(format!("  {node}[\"{role}: {}\"]", escape_label(table)));
             lines.push(format!("  {query_id} --> {node}"));
         }
@@ -103,7 +102,11 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
         ("tx", &spec.transactional_assumptions),
     ] {
         if !items.is_empty() {
-            let node = sanitize_node_id(&format!("{role}-{}", spec.spec.id));
+            let node = check_node_id(
+                &mut seen,
+                &format!("{role}-{}", spec.spec.id),
+                if role == "tx" { "transaction" } else { role },
+            )?;
             lines.push(format!(
                 "  {node}[\"{role}: {}\"]",
                 escape_label(&items.join("; "))
@@ -111,7 +114,11 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
             lines.push(format!("  {query_id} -.-> {node}"));
         }
     }
-    let cardinality = sanitize_node_id(&format!("cardinality-{}", spec.spec.id));
+    let cardinality = check_node_id(
+        &mut seen,
+        &format!("cardinality-{}", spec.spec.id),
+        "cardinality",
+    )?;
     lines.push(format!(
         "  {cardinality}[\"cardinality: {}\"]",
         escape_label(&spec.cardinality)
@@ -120,36 +127,11 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
     Ok(lines.join("\n"))
 }
 
-fn validate_sql_ids(spec: &SqlQuerySpec) -> Result<(), MermaidRenderError> {
-    let mut seen = BTreeMap::new();
-    check_node_id(&mut seen, &spec.spec.id, "query")?;
-    for table in &spec.tables_read {
-        check_node_id(&mut seen, &format!("read-{table}"), "read")?;
-    }
-    for table in &spec.tables_written {
-        check_node_id(&mut seen, &format!("write-{table}"), "write")?;
-    }
-    if !spec.filters.is_empty() {
-        check_node_id(&mut seen, &format!("filters-{}", spec.spec.id), "filters")?;
-    }
-    if !spec.ordering.is_empty() {
-        check_node_id(&mut seen, &format!("ordering-{}", spec.spec.id), "ordering")?;
-    }
-    if !spec.transactional_assumptions.is_empty() {
-        check_node_id(&mut seen, &format!("tx-{}", spec.spec.id), "transaction")?;
-    }
-    check_node_id(
-        &mut seen,
-        &format!("cardinality-{}", spec.spec.id),
-        "cardinality",
-    )
-}
-
 fn check_node_id(
     seen: &mut BTreeMap<String, (String, &'static str)>,
     input: &str,
     role: &'static str,
-) -> Result<(), MermaidRenderError> {
+) -> Result<String, MermaidRenderError> {
     let node = sanitize_node_id(input);
     if let Some((previous, previous_role)) = seen.get(&node)
         && (previous != input || *previous_role != role)
@@ -158,8 +140,8 @@ fn check_node_id(
             message: format!("node IDs {previous:?} and {input:?} collide as {node:?}"),
         });
     }
-    seen.insert(node, (input.to_owned(), role));
-    Ok(())
+    seen.insert(node.clone(), (input.to_owned(), role));
+    Ok(node)
 }
 
 fn escape_label(label: &str) -> String {
@@ -174,13 +156,7 @@ fn escape_label(label: &str) -> String {
 }
 
 fn sanitize_node_id(input: &str) -> String {
-    input
-        .chars()
-        .map(|ch| match ch {
-            'a'..='z' | 'A'..='Z' | '0'..='9' => ch,
-            _ => '_',
-        })
-        .collect()
+    crate::path_utils::slug(input, '_')
 }
 
 #[cfg(test)]

@@ -1,10 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use sc_composer::{
-    LoadedTemplateRequest, NamedTemplateAsset, RenderError, RenderedArtifact,
-    render_loaded_template,
-};
+use sc_composer::NamedTemplateAsset;
 use serde_json::Value;
 use toml::Value as TomlValue;
 
@@ -100,18 +97,6 @@ pub fn resolve_template_family(
         TemplateSelector::Shared { family } => resolve_shared_family(&family),
         TemplateSelector::RepoPath(path) => resolve_repo_template(root, &path, true),
     }
-}
-
-pub fn render_shared_report(
-    template: &ResolvedTemplate,
-    context: &ReportTemplateContext,
-) -> Result<RenderedArtifact, RenderError> {
-    render_loaded_template(LoadedTemplateRequest {
-        template_name: template.template_name.clone(),
-        template_text: template.template_text.clone(),
-        context: render_context_map(context),
-        supporting_templates: template.supporting_templates.clone(),
-    })
 }
 
 fn parse_template_selector(selector: &str) -> Result<TemplateSelector, TemplateError> {
@@ -267,7 +252,7 @@ fn supporting_templates() -> Vec<NamedTemplateAsset> {
     ]
 }
 
-fn render_context_map(context: &ReportTemplateContext) -> BTreeMap<String, Value> {
+pub(super) fn render_context_map(context: &ReportTemplateContext) -> BTreeMap<String, Value> {
     let Value::Object(mut map) = serde_json::json!(context) else {
         unreachable!("report template context serializes as an object");
     };

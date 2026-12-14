@@ -91,7 +91,7 @@ pub(crate) fn classify_output_error(
     if is_write {
         crate::ReportsError::render_write(detail)
     } else {
-        crate::ReportsError::usage_with_code(detail, sc_composer::DiagnosticCode::ErrConfigParse)
+        crate::ReportsError::config(detail)
     }
 }
 
@@ -101,14 +101,16 @@ pub fn write_report_metadata_and_archive(
 ) -> Result<MaterializedReport, OutputError> {
     let (produced_at, archive_label) = metadata::timestamp_pair()?;
     let latest_report_root = layout::latest_report_root(&request.entrypoint, &request.report_id)?;
-    for artifact in request
+    let latest_artifacts: Vec<_> = request
         .latest_artifacts
         .iter()
-        .chain(std::iter::once(&request.metadata_path))
-    {
+        .cloned()
+        .chain(std::iter::once(request.metadata_path.clone()))
+        .collect();
+    for artifact in &latest_artifacts {
         layout::relative_artifact(artifact, &latest_report_root)?;
     }
-    let metadata = metadata::build(request, produced_at.clone());
+    let metadata = metadata::build(request, produced_at.clone(), &latest_artifacts);
     materialization::write_metadata(
         root,
         &request.metadata_path,
@@ -119,11 +121,7 @@ pub fn write_report_metadata_and_archive(
             root,
             &latest_report_root,
             &layout::archive_root(&archive_label, &request.report_id),
-            request
-                .latest_artifacts
-                .iter()
-                .chain(std::iter::once(&request.metadata_path))
-                .map(PathBuf::as_path),
+            latest_artifacts.iter().map(PathBuf::as_path),
         )?
     } else {
         Vec::new()
@@ -136,12 +134,7 @@ pub fn write_report_metadata_and_archive(
         status: request.status.clone(),
         entrypoint: request.entrypoint.clone(),
         metadata: request.metadata_path.clone(),
-        latest_artifacts: request
-            .latest_artifacts
-            .iter()
-            .cloned()
-            .chain(std::iter::once(request.metadata_path.clone()))
-            .collect(),
+        latest_artifacts,
         archived_artifacts,
     })
 }

@@ -2,15 +2,14 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::error::ErrorDetail;
-use sc_composer::DiagnosticCode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::ReportsError as CommandError;
+use crate::ReportsError;
 use crate::reporting::init::ReportsSmokeResult;
 use crate::reporting::mermaid::render_mermaid;
 use crate::reporting::output::{
-    ReportOutputRequest, validate_report_id, write_report_metadata_and_archive,
+    FinalizeReportRequest, finalize_report_outputs, validate_report_id,
 };
 use crate::reporting::path::{canonicalize_root, resolve_relative_path};
 
@@ -156,17 +155,14 @@ pub fn run_render_spec_report(
     root: &Path,
     spec_path: &Path,
     archive: bool,
-) -> Result<ReportsSmokeResult, CommandError> {
+) -> Result<ReportsSmokeResult, ReportsError> {
     let workspace_root = canonicalize_root(root)?;
     let (absolute_spec_path, spec) = load_report_spec(&workspace_root, spec_path)?;
     let mermaid = render_mermaid(&spec).map_err(|error| {
-        CommandError::usage_with_code(
-            ErrorDetail::new(error).context(format!(
-                "failed to render Mermaid from {}",
-                absolute_spec_path.display()
-            )),
-            DiagnosticCode::ErrConfigParse,
-        )
+        ReportsError::config(ErrorDetail::new(error).context(format!(
+            "failed to render Mermaid from {}",
+            absolute_spec_path.display()
+        )))
     })?;
     let entrypoint = PathBuf::from("reports")
         .join("latest")
@@ -175,31 +171,27 @@ pub fn run_render_spec_report(
     let absolute_output = workspace_root.join(&entrypoint);
     if let Some(parent) = absolute_output.parent() {
         std::fs::create_dir_all(parent).map_err(|error| {
-            CommandError::render_write(ErrorDetail::new(error).context(format!(
+            ReportsError::render_write(ErrorDetail::new(error).context(format!(
                 "failed to create semantic spec output dir {}",
                 parent.display()
             )))
         })?;
     }
     std::fs::write(&absolute_output, &mermaid).map_err(|error| {
-        CommandError::render_write(
+        ReportsError::render_write(
             ErrorDetail::new(error)
                 .context(format!("failed to write {}", absolute_output.display())),
         )
     })?;
 
-    let materialized = write_report_metadata_and_archive(
+    let materialized = finalize_report_outputs(
         &workspace_root,
-        &ReportOutputRequest {
+        &FinalizeReportRequest {
             report_id: spec.report_id().to_owned(),
             kind: spec.kind_name().to_owned(),
             status: "pass".to_owned(),
             entrypoint: entrypoint.clone(),
-            metadata_path: PathBuf::from("reports")
-                .join("latest")
-                .join(spec.report_id())
-                .join("report.json"),
-            latest_artifacts: vec![entrypoint],
+            artifacts: vec![entrypoint],
             archive,
         },
     )
@@ -226,36 +218,28 @@ pub fn run_render_spec_report(
 fn load_report_spec(
     workspace_root: &Path,
     spec_path: &Path,
-) -> Result<(PathBuf, ReportSpec), CommandError> {
+) -> Result<(PathBuf, ReportSpec), ReportsError> {
     let absolute_spec_path = resolve_relative_path(workspace_root, spec_path)?;
     let raw_source = std::fs::read_to_string(&absolute_spec_path).map_err(|error| {
-        CommandError::usage_with_code(
-            ErrorDetail::new(error).context(format!(
-                "failed to read semantic spec {}",
-                absolute_spec_path.display()
-            )),
-            DiagnosticCode::ErrConfigParse,
-        )
+        ReportsError::config(ErrorDetail::new(error).context(format!(
+            "failed to read semantic spec {}",
+            absolute_spec_path.display()
+        )))
     })?;
     let Some(spec) = parse_report_spec(&raw_source).map_err(|error| {
-        CommandError::usage_with_code(
-            ErrorDetail::new(error).context(format!(
-                "failed to parse semantic spec {}",
-                absolute_spec_path.display()
-            )),
-            DiagnosticCode::ErrConfigParse,
-        )
+        ReportsError::config(ErrorDetail::new(error).context(format!(
+            "failed to parse semantic spec {}",
+            absolute_spec_path.display()
+        )))
     })?
     else {
-        return Err(CommandError::usage_with_code(
-            ErrorDetail::message("semantic spec must define [spec] with supported kind"),
-            DiagnosticCode::ErrConfigParse,
-        ));
+        return Err(ReportsError::config(ErrorDetail::message(
+            "semantic spec must define [spec] with supported kind",
+        )));
     };
 
-    validate_report_id(spec.report_id()).map_err(|error| {
-        CommandError::usage_with_code(ErrorDetail::new(error), DiagnosticCode::ErrConfigParse)
-    })?;
+    validate_report_id(spec.report_id())
+        .map_err(|error| ReportsError::config(ErrorDetail::new(error)))?;
     Ok((absolute_spec_path, spec))
 }
 
