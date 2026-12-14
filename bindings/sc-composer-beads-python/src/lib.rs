@@ -626,6 +626,15 @@ fn load_execution_config(
     py: Python<'_>,
     working_directory: &Path,
 ) -> PyResult<(Vec<PathBuf>, Option<PathBuf>)> {
+    std::fs::canonicalize(working_directory).map_err(|source| {
+        rust_error_to_pyerr(
+            py,
+            &RustBeadComposeError::TemplatePathInvalid {
+                path: working_directory.to_path_buf(),
+                source: Some(Box::new(source)),
+            },
+        )
+    })?;
     let settings = sc_compose_config::load_from(working_directory).map_err(|error| {
         request_error(
             py,

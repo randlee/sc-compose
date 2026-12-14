@@ -1305,3 +1305,14 @@ def test_pour_formula_propagates_registry_discovery_failure(
     with pytest.raises(beads.BeadComposeError) as raised:
         beads.pour_formula("missing", dry_run=True)
     assert raised.value.code == "BEADS_WHERE_FAILED"
+
+
+def test_missing_working_directory_uses_template_path_error(tmp_path: Path) -> None:
+    missing = tmp_path / "missing-workspace"
+    request = beads.BeadComposeRequest(
+        missing, "sample.formula.toml.j2", "sample.formula.toml", {},
+    )
+    with pytest.raises(beads.BeadComposeError) as caught:
+        beads.render(request)
+    assert caught.value.code == "BEADS_TEMPLATE_PATH_INVALID"
+    assert str(missing) in caught.value.message

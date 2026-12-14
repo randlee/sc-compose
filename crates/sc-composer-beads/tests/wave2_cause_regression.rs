@@ -52,3 +52,22 @@ fn failed_path_canonicalization_preserves_io_source() {
         );
     }
 }
+
+#[test]
+fn missing_working_directory_preserves_the_io_cause() {
+    let root = tempfile::tempdir().unwrap();
+    let missing = root.path().join("missing-workspace");
+    let json = serde_json::json!({
+        "schema": "sc-compose/beads/v1", "operation": "render",
+        "working_directory": missing, "template": "sample.formula.toml.j2",
+        "rendered_formula": "sample.formula.toml", "compose_variables": {}, "bead_variables": {}
+    });
+    let request = parse_request(&json.to_string()).unwrap();
+    let error = execute_bead_request(&request).unwrap_err();
+    assert_eq!(error.code(), BeadComposeError::TEMPLATE_PATH_INVALID_CODE);
+    let source = error.source().expect("missing workspace retains I/O cause");
+    assert_eq!(
+        source.downcast_ref::<Box<std::io::Error>>().unwrap().kind(),
+        std::io::ErrorKind::NotFound
+    );
+}
