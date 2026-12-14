@@ -11,6 +11,157 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 #[test]
+fn render_validate_and_verify_reject_pass_groups_without_all() {
+    let root = temp_root("pass-inputs-require-all");
+    write_file(&root.join("template.md.j2"), "hello\n");
+    write_file(&root.join("deployed.md"), "hello\n");
+
+    for command in ["render", "validate", "verify"] {
+        let mut invocation = sc_compose();
+        invocation.arg(command);
+        match command {
+            "render" | "validate" => {
+                invocation.args([
+                    "--mode",
+                    "file",
+                    "--root",
+                    root.to_str().unwrap(),
+                    "--file",
+                    "template.md.j2",
+                ]);
+            }
+            "verify" => {
+                invocation.args([
+                    "--mode",
+                    "file",
+                    "--root",
+                    root.to_str().unwrap(),
+                    "--against",
+                    "template.md.j2",
+                    "deployed.md",
+                ]);
+            }
+            _ => unreachable!(),
+        }
+        let output = invocation
+            .args(["--pass", "1", "--var", "name=pass", "--json"])
+            .output()
+            .unwrap();
+
+        assert_eq!(
+            output.status.code(),
+            Some(3),
+            "{command}: {}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        let envelope: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    }
+}
+
+#[test]
+fn render_rejects_global_input_before_pass_without_all() {
+    let root = temp_root("global-var-before-pass-without-all");
+    write_file(&root.join("template.md.j2"), "{{ name }}\n");
+    let var_file = root.join("global.json");
+    write_file(&var_file, r#"{"name":"global"}"#);
+
+    for (flag, value) in [
+        ("--var", "name=global"),
+        ("--var-file", var_file.to_str().unwrap()),
+    ] {
+        let output = sc_compose()
+            .args([
+                "render",
+                "--mode",
+                "file",
+                "--root",
+                root.to_str().unwrap(),
+                "--file",
+                "template.md.j2",
+                flag,
+                value,
+                "--pass",
+                "1",
+                "--var",
+                "name=pass",
+                "--json",
+            ])
+            .output()
+            .unwrap();
+
+        assert_eq!(output.status.code(), Some(3), "{flag}");
+        let envelope: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    }
+}
+
+#[test]
+fn render_rejects_global_vars_mixed_with_all_pass_inputs() {
+    let root = temp_root("global-var-mixed-with-pass");
+    write_file(&root.join("template.md.j2"), "hello\n");
+    let var_file = root.join("global.json");
+    write_file(&var_file, r#"{"name":"global"}"#);
+
+    for (flag, value) in [
+        ("--var", "name=global"),
+        ("--var-file", var_file.to_str().unwrap()),
+    ] {
+        let scenarios = [
+            vec!["--all", flag, value, "--pass", "1", "--var", "name=pass"],
+            vec![
+                "--all",
+                "--pass",
+                "1",
+                "--var",
+                "name=pass",
+                "--dry-run",
+                flag,
+                value,
+            ],
+        ];
+
+        for scenario in scenarios {
+            let output = sc_compose()
+                .args([
+                    "render",
+                    "--mode",
+                    "file",
+                    "--root",
+                    root.to_str().unwrap(),
+                    "--file",
+                    "template.md.j2",
+                ])
+                .args(scenario)
+                .args(["--json"])
+                .output()
+                .unwrap();
+
+            assert_eq!(
+                output.status.code(),
+                Some(3),
+                "{flag}: {}",
+                String::from_utf8_lossy(&output.stdout)
+            );
+            let envelope: Value = serde_json::from_slice(&output.stdout).unwrap();
+            assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+        }
+    }
+}
+
+#[test]
+fn nested_bead_validate_does_not_strip_pass_options() {
+    let output = sc_compose()
+        .args(["bead", "validate", "--pass", "1", "--json"])
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(3));
+    let envelope: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+}
+
+#[test]
 fn render_append_writes_compact_json_line() {
     let root = temp_root("append-json-record");
     write_file(

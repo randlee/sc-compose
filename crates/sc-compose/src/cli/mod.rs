@@ -131,6 +131,61 @@ mod tests {
             os_args(&["sc-compose", "render", "--file", "template.j2", "--json",])
         );
     }
+
+    #[test]
+    fn filtered_args_for_clap_does_not_treat_nested_bead_validate_as_top_level() {
+        let args = os_args(&[
+            "sc-compose",
+            "bead",
+            "validate",
+            "--pass",
+            "1",
+            "--var",
+            "name=Ada",
+        ]);
+
+        assert_eq!(filtered_args_for_clap(args.clone()), args);
+    }
+
+    #[test]
+    fn template_init_keeps_its_required_pass_inputs_without_all() {
+        let args = os_args(&[
+            "sc-compose",
+            "template-init",
+            "prompt.md",
+            "--pass",
+            "1",
+            "--var",
+            "name=Ada",
+        ]);
+
+        assert_eq!(
+            filtered_args_for_clap(args.clone()),
+            os_args(&["sc-compose", "template-init", "prompt.md"])
+        );
+        assert!(matches!(
+            parse_cli_from(args.clone())
+                .expect("template-init accepts its required pass args")
+                .command,
+            Command::TemplateInit(_)
+        ));
+        assert_eq!(
+            parse_pass_inputs(args, "template-init").unwrap(),
+            vec![PassInputArgs {
+                pass_number: 1,
+                vars: vec![("name".to_owned(), "Ada".to_owned())],
+                var_files: Vec::new(),
+            }]
+        );
+    }
+
+    #[test]
+    fn pass_input_validation_preserves_command_help() {
+        let error = parse_cli_from(os_args(&["sc-compose", "render", "--help", "--pass", "1"]))
+            .expect_err("clap should display help before pass-input validation");
+
+        assert_eq!(error.kind(), clap::error::ErrorKind::DisplayHelp);
+    }
 }
 
 #[cfg(test)]

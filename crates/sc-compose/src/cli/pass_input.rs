@@ -1,6 +1,7 @@
 use std::ffi::OsString;
 
 use clap::Parser;
+use clap::error::ErrorKind;
 
 use super::Cli;
 
@@ -125,7 +126,84 @@ where
     I: IntoIterator<Item = OsString>,
 {
     let args = args.into_iter().collect::<Vec<_>>();
+    if let Some(message) = validate_pass_input_usage(&args) {
+        return Err(clap::Error::raw(ErrorKind::ValueValidation, message));
+    }
     Cli::try_parse_from(super::filtered_args_for_clap(args))
+}
+
+fn validate_pass_input_usage(args: &[OsString]) -> Option<String> {
+    // Preserve clap's standard eager help and version handling even when the
+    // remaining arguments would otherwise violate the pass-input contract.
+    if args
+        .iter()
+        .skip(1)
+        .take_while(|arg| arg.to_string_lossy() != "--")
+        .any(|arg| {
+            matches!(
+                arg.to_string_lossy().as_ref(),
+                "-h" | "--help" | "-V" | "--version"
+            )
+        })
+    {
+        return None;
+    }
+
+    let command_index = args.iter().enumerate().skip(1).find_map(|(index, arg)| {
+        let arg = arg.to_string_lossy();
+        (!arg.starts_with('-')).then_some(index)
+    })?;
+    let command = args[command_index].to_string_lossy();
+    if !matches!(command.as_ref(), "render" | "validate" | "verify") {
+        return None;
+    }
+
+    let mut has_all = false;
+    let mut has_pass_group = false;
+    let mut has_global_vars = false;
+    let mut in_pass_group = false;
+    let mut index = command_index + 1;
+
+    while index < args.len() {
+        let arg = args[index].to_string_lossy();
+        match arg.as_ref() {
+            "--" => break,
+            "--pass" => {
+                has_pass_group = true;
+                in_pass_group = true;
+                index += 2;
+                continue;
+            }
+            "--var" | "--var-file" => {
+                has_global_vars |= !in_pass_group;
+                index += 2;
+                continue;
+            }
+            "--all" => has_all = true,
+            _ if arg.starts_with("--pass=") => {
+                has_pass_group = true;
+                in_pass_group = true;
+                index += 1;
+                continue;
+            }
+            _ if arg.starts_with("--var=") || arg.starts_with("--var-file=") => {
+                has_global_vars |= !in_pass_group;
+                index += 1;
+                continue;
+            }
+            _ => {}
+        }
+        in_pass_group = false;
+        index += 1;
+    }
+
+    if has_all && has_global_vars {
+        return Some("global --var and --var-file inputs cannot be combined with --all".to_owned());
+    }
+    if has_pass_group && !has_all {
+        return Some("pass groups require --all for this command".to_owned());
+    }
+    None
 }
 
 pub(crate) fn raw_args_want_json<I>(args: I) -> bool
@@ -155,13 +233,20 @@ where
     while let Some(arg) = args.next() {
         let arg_text = arg.to_string_lossy();
         if command_name.is_none() {
-            if matches!(
-                arg_text.as_ref(),
-                "render" | "validate" | "verify" | "template-init"
-            ) {
-                command_name = Some(arg_text.into_owned());
-                in_pass_group = false;
+            if arg_text.starts_with('-') {
+                filtered.push(arg);
+                continue;
             }
+            command_name = Some(arg_text.into_owned());
+            in_pass_group = false;
+            filtered.push(arg);
+            continue;
+        }
+
+        if !matches!(
+            command_name.as_deref(),
+            Some("render" | "validate" | "verify" | "template-init")
+        ) {
             filtered.push(arg);
             continue;
         }

@@ -18,31 +18,20 @@ fn pass_two_preserves_variable_line_breaks() {
                 "---\npass: 1\ndefaults: {{name: value}}\n---\n---\npass: 2\ndefaults: {{name: value}}\n---\n{body}"
             ),
         );
-        for selection in ["--all", "--pass"] {
-            let mut cmd = sc_compose();
-            cmd.args(["render", selection]);
-            if selection == "--pass" {
-                cmd.arg(if name == "pass-one" { "1" } else { "2" });
-            } else {
-                cmd.args(["--pass", "1", "--pass", "2"]);
-            }
-            let output = cmd
-                .args(["--mode", "file", "--root"])
-                .arg(&root)
-                .args(["--file", "template.j2"])
-                .output()
-                .unwrap();
-            assert!(
-                output.status.success(),
-                "{name} {selection}: {}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-            assert_eq!(
-                String::from_utf8_lossy(&output.stdout),
-                expected,
-                "{name} {selection}"
-            );
-        }
+        let output = sc_compose()
+            .args([
+                "render", "--all", "--pass", "1", "--pass", "2", "--mode", "file", "--root",
+            ])
+            .arg(&root)
+            .args(["--file", "template.j2"])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(String::from_utf8_lossy(&output.stdout), expected, "{name}");
     }
 }
 
