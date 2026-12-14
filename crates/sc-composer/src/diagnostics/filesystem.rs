@@ -16,7 +16,19 @@ pub(crate) enum FilesystemOperation {
     ResolvePath,
 }
 
-pub(crate) const fn filesystem_error_code(
+pub(crate) fn filesystem_failure(
+    path: &Path,
+    error: &std::io::Error,
+    operation: FilesystemOperation,
+) -> (crate::DiagnosticCode, String) {
+    let class = classify_filesystem_error(path, error);
+    (
+        filesystem_error_code(class, operation),
+        filesystem_error_message(path, class, operation),
+    )
+}
+
+const fn filesystem_error_code(
     class: FilesystemErrorClass,
     operation: FilesystemOperation,
 ) -> crate::DiagnosticCode {
@@ -36,7 +48,7 @@ pub(crate) const fn filesystem_error_code(
     }
 }
 
-pub(crate) fn filesystem_error_message(
+fn filesystem_error_message(
     path: &Path,
     class: FilesystemErrorClass,
     operation: FilesystemOperation,
@@ -57,13 +69,13 @@ pub(crate) fn filesystem_error_message(
         (_, Op::ResolvePath) => "template path not found",
         _ => "include file not found",
     };
-    format!("{label}: {}", path.display())
+    format!(
+        "{label}: {}",
+        crate::path_utils::display_path(path).display()
+    )
 }
 
-pub(crate) fn classify_filesystem_error(
-    path: &Path,
-    error: &std::io::Error,
-) -> FilesystemErrorClass {
+fn classify_filesystem_error(path: &Path, error: &std::io::Error) -> FilesystemErrorClass {
     if path.is_dir() {
         return FilesystemErrorClass::IsADirectory;
     }

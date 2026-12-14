@@ -264,7 +264,7 @@ fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, Wr
                 DiagnosticCode::ErrRenderJsonMalformed,
                 format!(
                     "failed to parse checked JSON from template {}",
-                    template_path.display()
+                    crate::path_utils::display_path(template_path).display()
                 ),
                 Vec::new(),
             )

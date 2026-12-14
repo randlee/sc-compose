@@ -81,7 +81,7 @@ fn analyze_expanded(
 
 fn lint_finding(path: &Path, mode: JsonEscapeMode, diagnostic: &Diagnostic) -> Value {
     json!({
-        "template": path.to_string_lossy().replace('\\', "/"),
+        "template": crate::to_forward_slash(path),
         "mode": mode,
         "location": {"line": diagnostic.line, "column": diagnostic.column},
         "diagnostic": diagnostic,
@@ -411,6 +411,19 @@ mod tests {
         );
         assert_eq!(diagnostics[0].line, Some(2));
         assert_eq!(diagnostics[0].column, Some(19));
+    }
+
+    #[test]
+    fn finding_template_uses_normalized_display_path() {
+        let path = Path::new(r"\\?\C:\templates\input.json.j2");
+        let diagnostic = crate::Diagnostic::new(
+            crate::DiagnosticSeverity::Warning,
+            DiagnosticCode::WarnJsonQuotedPlaceholder,
+            "quoted placeholder",
+        );
+        let finding = super::lint_finding(path, crate::JsonEscapeMode::Auto, &diagnostic);
+        assert_eq!(finding["template"], json!(crate::to_forward_slash(path)));
+        assert_eq!(finding["template"], "C:/templates/input.json.j2");
     }
 
     #[test]

@@ -114,14 +114,11 @@ pub(crate) fn canonicalize_with_roots(
     match canonicalize_within_roots(path, &root, &containment_roots) {
         Ok(Canonicalization::Existing(canonical)) => Ok(canonical),
         Ok(Canonicalization::Missing { candidate, source }) => {
-            use crate::diagnostics::{
-                FilesystemOperation, classify_filesystem_error, filesystem_error_code,
-                filesystem_error_message,
-            };
-            let class = classify_filesystem_error(&candidate, &source);
-            let code = filesystem_error_code(class, FilesystemOperation::ResolvePath);
-            let message =
-                filesystem_error_message(&candidate, class, FilesystemOperation::ResolvePath);
+            let (code, message) = crate::diagnostics::filesystem_failure(
+                &candidate,
+                &source,
+                crate::diagnostics::FilesystemOperation::ResolvePath,
+            );
             Err(ResolveError::new(code, message, vec![candidate])
                 .with_source(source)
                 .into())
@@ -130,7 +127,7 @@ pub(crate) fn canonicalize_with_roots(
             DiagnosticCode::ErrResolveEscape,
             format!(
                 "template path escapes configured roots: {}",
-                candidate.display()
+                crate::path_utils::display_path(&candidate).display()
             ),
             vec![candidate],
         )
@@ -840,5 +837,21 @@ mod confine_tests {
             root.confine("missing.j2").unwrap_err().code(),
             Some(DiagnosticCode::ErrResolveNotFound)
         );
+    }
+    #[cfg(windows)]
+    #[test]
+    fn escape_message_uses_display_path_but_retains_canonical_attempt() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let directory = sandbox.path().join("root");
+        std::fs::create_dir(&directory).unwrap();
+        let outside = sandbox.path().join("outside.j2");
+        std::fs::write(&outside, "outside").unwrap();
+        let root = ConfiningRoot::new(&directory).unwrap();
+        let ComposeError::Resolve(error) = root.confine(&outside).unwrap_err() else {
+            panic!("expected resolver escape");
+        };
+        assert_eq!(error.code(), DiagnosticCode::ErrResolveEscape);
+        assert!(!error.message().contains(r"\\?\"));
+        assert_eq!(error.attempted_paths(), &[outside.canonicalize().unwrap()]);
     }
 }

@@ -13,6 +13,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Lint findings template paths no longer show the Windows verbatim prefix.
+
 - Pass-2+ render diagnostics now carry the template path.
 - Bare references to `raise_exception` render no internal function name.
 - `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.

@@ -345,19 +345,6 @@ fn dynamic_include_error(stack: &[PathBuf]) -> ComposeError {
     .into()
 }
 
-fn classify_read_error(path: &Path, error: &std::io::Error) -> (DiagnosticCode, String) {
-    use crate::diagnostics::{
-        FilesystemOperation, classify_filesystem_error, filesystem_error_code,
-        filesystem_error_message,
-    };
-    let class = classify_filesystem_error(path, error);
-    let message = filesystem_error_message(path, class, FilesystemOperation::IncludeRead);
-    (
-        filesystem_error_code(class, FilesystemOperation::IncludeRead),
-        message,
-    )
-}
-
 fn read_and_hash_source(
     path: &Path,
     root: &Path,
@@ -378,7 +365,11 @@ fn read_and_hash_source(
     }
 
     let raw_bytes = std::fs::read(path).map_err(|error| {
-        let (code, message) = classify_read_error(path, &error);
+        let (code, message) = crate::diagnostics::filesystem_failure(
+            path,
+            &error,
+            crate::diagnostics::FilesystemOperation::IncludeRead,
+        );
         IncludeError::new(code, message, stack.to_vec()).with_source(error)
     })?;
     let source = canonical_source(path, root, allowed_roots)?;

@@ -1,8 +1,6 @@
-use std::backtrace::Backtrace;
-use std::error::Error as StdError;
 use std::path::PathBuf;
 
-use super::core::ErrorCore;
+use super::core::{ErrorCore, error_accessors};
 use crate::diagnostics::DiagnosticCode;
 
 /// Canonical include-processing error family.
@@ -25,33 +23,11 @@ impl IncludeError {
         }
     }
 
-    /// Attach an underlying source error.
-    #[must_use]
-    pub(crate) fn with_source(mut self, source: impl StdError + Send + Sync + 'static) -> Self {
-        self.core.source = Some(Box::new(source));
-        self
-    }
-
-    /// Return the stable diagnostic code when one is available.
-    #[must_use]
-    pub const fn code(&self) -> DiagnosticCode {
-        self.core.code
-    }
-
     /// Return the include chain captured for the failure.
     #[must_use]
     pub fn include_chain(&self) -> &[PathBuf] {
         &self.core.details
     }
-
-    /// Return the human-readable message.
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.core.message
-    }
-
-    /// Return the captured backtrace.
-    pub const fn backtrace(&self) -> &Backtrace {
-        &self.core.backtrace
-    }
 }
+
+error_accessors!(IncludeError);

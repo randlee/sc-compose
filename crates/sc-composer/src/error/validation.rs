@@ -1,6 +1,4 @@
-use std::backtrace::Backtrace;
-
-use super::core::ErrorCore;
+use super::core::{ErrorCore, error_accessors};
 use super::display::format_diagnostic_message;
 use super::recovery::{RecoveryHint, RecoveryHintKind};
 use crate::Diagnostic;
@@ -69,39 +67,11 @@ impl ValidationError {
         self
     }
 
-    /// Attach a structured recovery hint.
-    #[must_use]
-    pub(crate) fn with_recovery_hint(mut self, recovery_hint: RecoveryHint) -> Self {
-        self.core.recovery_hints.push(recovery_hint);
-        self
-    }
-
-    /// Return the stable diagnostic code when one is available.
-    #[must_use]
-    pub const fn code(&self) -> DiagnosticCode {
-        self.core.code
-    }
-
-    /// Return structured recovery hints.
-    #[must_use]
-    pub fn recovery_hints(&self) -> &[RecoveryHint] {
-        &self.core.recovery_hints
-    }
-
     /// Return the diagnostics preserved for this validation failure.
     #[must_use]
     pub fn diagnostics(&self) -> &[Diagnostic] {
         &self.core.details
     }
-
-    /// Return the human-readable message.
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.core.message
-    }
-
-    /// Return the captured backtrace.
-    pub const fn backtrace(&self) -> &Backtrace {
-        &self.core.backtrace
-    }
 }
+
+error_accessors!(ValidationError, validation);
