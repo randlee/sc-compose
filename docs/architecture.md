@@ -1454,7 +1454,7 @@ family. Library function names below are targets the library beads define.
 | PT-027 | bead render / validate / preview-pour / pour / preview-attach / attach | `sc-composer-beads` | `sc_composer_beads` | existing `render`, `validate`, `preview_pour`, `pour`, `preview_attach`, `attach` | `sc_composer_beads::execute_bead_request_with_options` |
 | PT-028 | bead repour | `sc-composer-beads` | `sc_composer_beads` | existing `repour`, `preview_repour` | `sc_composer_beads::execute_bead_request_with_options` |
 | PT-029 | bead pour `<formula>` direct form | `sc-composer-beads` | `sc_composer_beads` | to add `pour_formula(formula: str \| PathLike, *, variables: Mapping[str, str] \| None = None, root: str \| PathLike \| None = None, dry_run: bool = False) -> BeadComposeReceipt` | `sc_composer_beads::pour_formula` |
-| PT-030 | config file allowed roots (all commands) | `sc-compose-config` | `sc_compose`, `sc_composer_beads` | to add `load_allowed_roots(start: str \| PathLike) -> EffectiveRoots` in both modules | `sc_compose_config::load_allowed_roots` |
+| PT-030 | config file allowed roots (all commands) | `sc-compose-config` | `sc_compose`, `sc_composer_beads` | to add `load_allowed_roots(start: str \| PathLike) -> EffectiveRoots` in both modules | `sc_compose_config::load` (Python projects `Settings.allowed_roots` and warnings) |
 | none | help / reference | `sc-compose` (CLI-only) | none | CLI-only | none |
 | none | observability-health | `sc-compose` (CLI-only) | none | CLI-only | none |
 
