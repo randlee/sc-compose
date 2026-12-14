@@ -74,26 +74,6 @@ pub(crate) enum RawTextMatchError {
     },
 }
 
-/// Scope of a raw-text failure for adapter propagation.
-pub(crate) enum RawTextErrorScope {
-    /// The template request itself is invalid.
-    Request,
-    /// One candidate occurrence is invalid while others may continue.
-    Occurrence,
-}
-
-impl RawTextMatchError {
-    /// Return the programmatic request/occurrence scope marker.
-    pub(crate) const fn scope(&self) -> RawTextErrorScope {
-        match self {
-            Self::InvalidTemplate { .. } => RawTextErrorScope::Request,
-            Self::StaticMismatch { .. } | Self::AmbiguousDelimiter { .. } => {
-                RawTextErrorScope::Occurrence
-            }
-        }
-    }
-}
-
 /// Format a raw-text diagnostic with its candidate-relative byte span.
 pub(crate) fn format_diagnostic_message(message: &str, span: Option<Range<usize>>) -> String {
     span.map_or_else(

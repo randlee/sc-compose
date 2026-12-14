@@ -5,7 +5,7 @@ use quick_xml::events::Event;
 use quick_xml::{Reader, XmlVersion};
 use std::collections::BTreeMap;
 
-use super::{ExtractError, input_limit_error};
+use super::{ERRORS, ExtractError};
 
 const MAX_XML_NESTING_DEPTH: usize = 64;
 
@@ -68,16 +68,10 @@ pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ExtractError> {
                     },
                 )?;
             }
-            Event::End(end) => {
+            Event::End(_) => {
                 let (name, attributes, children) = stack
                     .pop()
                     .ok_or_else(|| super::malformed("unexpected XML closing tag".to_owned()))?;
-                let end_name = decode_name(end.name().as_ref())?;
-                if name != end_name {
-                    return Err(super::malformed(format!(
-                        "XML closing tag does not match opening tag: {name} != {end_name}"
-                    )));
-                }
                 attach_element(
                     &mut stack,
                     &mut root,
@@ -196,9 +190,6 @@ fn decode_attributes(
             super::malformed_with_source(format!("invalid XML attribute: {error}"), error)
         })?;
         let name = decode_name(attribute.key.as_ref())?;
-        if attributes.contains_key(&name) {
-            return Err(super::malformed(format!("duplicate XML attribute: {name}")));
-        }
         let value = attribute
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
             .map_err(|error| {
@@ -255,7 +246,7 @@ fn attach_text(
 
 fn validate_parse_depth(depth: usize) -> Result<(), ExtractError> {
     if depth > MAX_XML_NESTING_DEPTH {
-        return Err(input_limit_error(format!(
+        return Err(ERRORS.input_limit.error(format!(
             "XML nesting depth exceeds the maximum of {MAX_XML_NESTING_DEPTH}"
         )));
     }

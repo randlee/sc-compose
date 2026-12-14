@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use crate::diagnostics::DiagnosticCode;
 use crate::error::RecoveryHintKind;
 use crate::frontmatter::parse_template_document;
-use crate::types::VariableName;
 
+use super::error::XML as ERRORS;
 use super::xml_prefix::{RemovedPrefix, normalize_rendered};
 use super::{
     ExtractError, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind,
@@ -120,31 +120,23 @@ pub(crate) fn extract_xml(
         &mut evidence,
     )?;
 
-    let selected = captures
-        .into_iter()
-        .filter(|capture| selected_variable(&capture.variable, request))
-        .collect::<Vec<_>>();
-
-    let mut values = BTreeMap::new();
-    let mut occurrences = Vec::new();
+    let (values, occurrences) = super::collect_captures(
+        request,
+        captures.into_iter().map(|capture| {
+            (
+                capture.variable,
+                capture.path,
+                capture.source,
+                capture.rendered_text,
+            )
+        }),
+    );
     let mut diagnostics = normalized
         .removed
         .as_ref()
         .map(dirty_prefix_diagnostic)
         .into_iter()
         .collect::<Vec<_>>();
-
-    for capture in selected {
-        values
-            .entry(capture.variable.clone())
-            .or_insert_with(|| capture.rendered_text.clone());
-        occurrences.push(XmlExtractionOccurrence {
-            variable: capture.variable,
-            path: capture.path,
-            source: capture.source,
-            rendered_text: Some(capture.rendered_text),
-        });
-    }
 
     let confidence = report_confidence(&evidence, &mut diagnostics);
 
@@ -189,11 +181,6 @@ fn dirty_prefix_diagnostic(prefix: &RemovedPrefix) -> ExtractionDiagnostic {
     )
 }
 
-fn selected_variable(variable: &VariableName, request: &ExtractRequest<'_>) -> bool {
-    (request.include.is_empty() || request.include.contains(variable))
-        && !request.exclude.contains(variable)
-}
-
 fn missing_occurrence_report(
     template: &XmlDocument,
     rendered: &XmlDocument,
@@ -211,7 +198,7 @@ fn missing_occurrence_report(
     )?;
     let missing_variables = template_occurrences
         .iter()
-        .filter(|occurrence| selected_variable(&occurrence.variable, request))
+        .filter(|occurrence| request.selects(&occurrence.variable))
         .filter(|occurrence| !path_exists(rendered, rendered.root, &occurrence.path))
         .map(|occurrence| occurrence.variable.clone())
         .collect::<BTreeSet<_>>();
@@ -256,45 +243,19 @@ fn parse_value_segments<'a>(
 
 fn map_raw_text_error(error: raw_text::RawTextMatchError, path: &[XmlPathSegment]) -> ExtractError {
     match error {
-        raw_text::RawTextMatchError::InvalidTemplate { span, message } => {
-            raw_text_template_error(raw_text::format_diagnostic_message(&message, span))
-        }
+        raw_text::RawTextMatchError::InvalidTemplate { span, message } => ERRORS
+            .template
+            .error(raw_text::format_diagnostic_message(&message, span)),
         raw_text::RawTextMatchError::StaticMismatch { span, message } => {
             let message = raw_text::format_diagnostic_message(&message, span);
-            raw_text_static_mismatch(&message, path)
+            ERRORS
+                .shape
+                .error(format!("{message} at {}", format_path(path)))
         }
         raw_text::RawTextMatchError::AmbiguousDelimiter { span, message } => {
-            if message.contains("adjacent variable") {
-                ExtractError::ambiguous_delimiter(
-                    "adjacent XML variable expressions have no structural delimiter",
-                )
-            } else {
-                ExtractError::ambiguous(raw_text::format_diagnostic_message(&message, span), None)
-            }
+            ExtractError::ambiguous(raw_text::format_diagnostic_message(&message, span), None)
         }
     }
-}
-
-fn raw_text_template_error(message: String) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractTemplateUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "use supported scalar XML placeholders".to_owned(),
-        },
-    )
-}
-
-fn raw_text_static_mismatch(message: &str, path: &[XmlPathSegment]) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractXmlStaticMismatch,
-        ExtractionDiagnosticKind::Unsupported,
-        format!("{message} at {}", format_path(path)),
-        RecoveryHintKind::InspectInput {
-            description: "align rendered XML static content with the known template".to_owned(),
-        },
-    )
 }
 
 fn format_path(path: &[XmlPathSegment]) -> String {
@@ -318,24 +279,9 @@ fn format_path(path: &[XmlPathSegment]) -> String {
 }
 
 fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
-    if source.len() > MAX_XML_INPUT_BYTES {
-        return Err(input_limit_error(format!(
-            "XML {label} input is {} bytes; maximum is {MAX_XML_INPUT_BYTES} bytes",
-            source.len()
-        )));
-    }
-    Ok(())
-}
-
-fn input_limit_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractInputLimit,
-        ExtractionDiagnosticKind::Malformed,
-        message,
-        RecoveryHintKind::InspectInput {
-            description: "reduce XML input size, nesting depth, or occurrence count".to_owned(),
-        },
-    )
+    super::input_limits::validate_input_size(source, label, "XML", MAX_XML_INPUT_BYTES, |message| {
+        ERRORS.input_limit.error(message)
+    })
 }
 
 fn malformed(message: String) -> ExtractError {

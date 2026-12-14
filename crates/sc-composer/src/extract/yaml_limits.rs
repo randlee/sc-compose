@@ -1,18 +1,8 @@
-//! Private YAML extraction input-limit validation.
+//! Legacy YAML lexical depth behavior retained for wave-1 compatibility.
+//! The block-indent heuristic has observable false positives and differs from
+//! flow/seed limits; unifying those outcomes belongs to Z3.3.
 
-use super::{
-    ExtractError, MAX_YAML_INPUT_BYTES, MAX_YAML_NESTING_DEPTH, YamlNode, input_limit_error,
-};
-
-pub(super) fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
-    super::super::input_limits::validate_input_size(
-        source,
-        label,
-        "YAML",
-        MAX_YAML_INPUT_BYTES,
-        input_limit_error,
-    )
-}
+use super::{ERRORS, ExtractError, MAX_YAML_NESTING_DEPTH};
 
 pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
     let mut block_indents = Vec::new();
@@ -37,7 +27,7 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
             }
         }
         if block_indents.len().saturating_sub(1) > MAX_YAML_NESTING_DEPTH {
-            return Err(input_limit_error(format!(
+            return Err(ERRORS.input_limit.error(format!(
                 "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
             )));
         }
@@ -58,7 +48,7 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
                 b'[' | b'{' => {
                     flow_depth += 1;
                     if flow_depth > MAX_YAML_NESTING_DEPTH {
-                        return Err(input_limit_error(format!(
+                        return Err(ERRORS.input_limit.error(format!(
                             "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
                         )));
                     }
@@ -67,28 +57,6 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
                 _ => {}
             }
         }
-    }
-    Ok(())
-}
-
-pub(super) fn validate_value_limits(value: &YamlNode, depth: usize) -> Result<(), ExtractError> {
-    if depth > MAX_YAML_NESTING_DEPTH {
-        return Err(input_limit_error(format!(
-            "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
-        )));
-    }
-    match value {
-        YamlNode::Mapping(values) => {
-            for (_, value) in values {
-                validate_value_limits(value, depth + 1)?;
-            }
-        }
-        YamlNode::Sequence(values) => {
-            for value in values {
-                validate_value_limits(value, depth + 1)?;
-            }
-        }
-        YamlNode::String(_) | YamlNode::Other(_) => {}
     }
     Ok(())
 }
