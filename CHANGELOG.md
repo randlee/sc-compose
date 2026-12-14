@@ -13,6 +13,11 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Reverse extraction uses one evidence-ratio confidence rule across formats; typed YAML values report structural shape mismatches, raw static-text mismatches use `ERR_EXTRACT_RAW_STATIC_MISMATCH`, and adjacent placeholders use `ERR_EXTRACT_AMBIGUOUS` across formats (plan Z3.1, `comp-cd2wn`). CLI extraction errors preserve their native error and parser cause.
+- Extraction `--json` errors include an optional cause chain and recovery hints (approved Q9 exception).
+- Beads process-output capture failures report `BEADS_BD_CAPTURE_FAILED` and retain an uncertain write outcome when process completion cannot be captured.
+- Template initialization resolves relative paths against the current directory before selecting its root, avoiding a duplicated parent path.
+- `RenderCheckMeta::for_request` returns `Result` and reports unreadable JSON template metadata as `ERR_CONFIG_READ` with the native cause.
 - On Windows, include-escape diagnostics display a round-trip-checked canonical path for entry templates and absolute or verbatim includes; diagnostic codes and exit behavior are unchanged.
 - CLI pass inputs return exit 3 with `ERR_CONFIG_PARSE` for global `--var`/`--var-file` inputs before `--pass` without `--all`, pass groups without `--all`, and global inputs mixed with `--all`. Use pass-scoped inputs with `--all` (#1203, `comp-phase-z.14` option A).
 - Custom expression delimiters now share standard composition semantics: `TEMPLATE_NAME` contains the filename rather than the absolute path, defaults from included templates apply to rendering, and `variable_sources` includes builtins and included defaults exactly as standard rendering does (FR-24.2, `comp-phase-z.15` option A).
