@@ -11,8 +11,13 @@ All notable changes to this project will be documented in this file.
 - Beads composition requests accept optional `allowed_roots` for confined template reads. Output and Beads operations remain confined to the working directory; existing requests remain compatible.
 - Layered sc-compose configuration supplies read roots and optional path overrides to the CLI and Python bindings.
 
+### Fixed
+
+- `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
+
 ### Changed
 
+- The unreleased `sc-compose-packs` crate removes the catch-all `PackError::Message` variant.
 - Reverse extraction uses one evidence-ratio confidence rule across formats; typed YAML values report structural shape mismatches, raw static-text mismatches use `ERR_EXTRACT_RAW_STATIC_MISMATCH`, and adjacent placeholders use `ERR_EXTRACT_AMBIGUOUS` across formats (plan Z3.1, `comp-cd2wn`). CLI extraction errors preserve their native error and parser cause.
 - Extraction `--json` errors include an optional cause chain and recovery hints (approved Q9 exception).
 - Beads process-output capture failures report `BEADS_BD_CAPTURE_FAILED` and retain an uncertain write outcome when process completion cannot be captured.

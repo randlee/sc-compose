@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{PackError, PackErrorKind, Result};
 
-macro_rules! pack_error { ($($arg:tt)*) => { PackError::Message(format!($($arg)*)) }; }
+macro_rules! pack_error { ($($arg:tt)*) => { PackError::Classified { kind: PackErrorKind::InvalidName, message: format!($($arg)*) } }; }
 use sc_composer::{InputValue, VariableName, is_j2_template};
 use serde::Deserialize;
 
@@ -158,12 +158,9 @@ impl TemplateStore {
         let Some(path) = self.discover_example_entries()?.remove(name) else {
             return Ok(None);
         };
-        let file_name = path
-            .file_name()
-            .ok_or_else(|| pack_error!("missing example filename for {}", path.display()))?;
         Ok(Some(TemplatePack {
             root: self.source_dir.clone(),
-            template_path: PathBuf::from(file_name),
+            template_path: PathBuf::from(path.file_name().unwrap_or_default()),
             input_defaults: BTreeMap::default(),
         }))
     }
@@ -288,7 +285,6 @@ impl TemplateStore {
             let entry = entry?;
             let path = entry.path();
             if optional_metadata(&path)?.is_some_and(|metadata| metadata.is_file())
-                && is_j2_template(&path)
                 && let Some(name) = example_name_for_path(&path)
             {
                 entries.entry(name).or_default().push(path);
@@ -460,8 +456,9 @@ fn validate_manifest_defaults(
     let mut values = BTreeMap::default();
     for (key, value) in input_defaults {
         values.insert(
-            VariableName::new(key.clone()).map_err(|error| {
-                pack_error!("invalid template.json input_defaults key `{key}`: {error}")
+            VariableName::new(key.clone()).map_err(|error| PackError::Classified {
+                kind: PackErrorKind::Manifest,
+                message: format!("invalid template.json input_defaults key `{key}`: {error}"),
             })?,
             value,
         );
@@ -479,13 +476,7 @@ fn resolve_template_entrypoint(path: &Path) -> std::result::Result<PathBuf, GetT
             .is_some_and(|metadata| metadata.is_file())
             && is_j2_template(&entry_path)
         {
-            templates.push(
-                entry_path
-                    .file_name()
-                    .map(PathBuf::from)
-                    .ok_or_else(|| pack_error!("missing template filename in {}", path.display()))
-                    .map_err(GetTemplateError::Parse)?,
-            );
+            templates.push(PathBuf::from(entry.file_name()));
         }
     }
 
@@ -511,10 +502,11 @@ fn copy_import(source: &Path, destination: &Path) -> Result<()> {
     let result = if source.is_dir() {
         copy_directory_recursive(source, destination)
     } else {
-        source
-            .file_name()
-            .ok_or_else(|| pack_error!("missing source filename for {}", source.display()))
-            .and_then(|name| copy_file(source, &destination.join(name), destination))
+        copy_file(
+            source,
+            &destination.join(source.file_name().unwrap_or_default()),
+            destination,
+        )
     };
     finish_import(result, destination, || fs::remove_dir_all(destination))
 }
@@ -573,6 +565,12 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
 }
 
 fn copy_file(source: &Path, destination: &Path, context: &Path) -> Result<()> {
+    let metadata = fs::metadata(source).map_err(|error| {
+        PackError::context(error, format!("failed to inspect {}", source.display()))
+    })?;
+    if !metadata.is_file() {
+        return Err(pack_error!("not a regular file: {}", source.display()));
+    }
     fs::copy(source, destination).map(|_| ()).map_err(|error| {
         PackError::context(
             error,
@@ -598,7 +596,8 @@ mod import_name_tests {
 
 #[cfg(test)]
 mod failure_regressions {
-    use super::{PackError, copy_import, finish_import};
+    use super::{PackError, copy_import, finish_import, validate_manifest_defaults};
+    use std::collections::BTreeMap;
     use std::{error::Error, io};
 
     #[test]
@@ -631,5 +630,16 @@ mod failure_regressions {
             error.code(),
             sc_composer::DiagnosticCode::ErrConfigTemplateExists
         );
+    }
+
+    #[test]
+    fn invalid_template_default_name_is_a_manifest_error() {
+        let error = validate_manifest_defaults(BTreeMap::from([(
+            "bad key".to_owned(),
+            serde_json::Value::Null,
+        )]))
+        .unwrap_err();
+        assert_eq!(error.kind(), crate::PackErrorKind::Manifest);
+        assert_eq!(error.code(), sc_composer::DiagnosticCode::ErrConfigParse);
     }
 }

@@ -30,9 +30,6 @@ pub enum PackErrorKind {
 /// A pack discovery, parsing, or filesystem failure.
 #[derive(Debug, thiserror::Error)]
 pub enum PackError {
-    /// An invalid pack or source.
-    #[error("{0}")]
-    Message(String),
     /// A classified pack failure.
     #[error("{message}")]
     Classified {
@@ -84,7 +81,6 @@ impl PackError {
     #[must_use]
     pub fn kind(&self) -> PackErrorKind {
         match self {
-            Self::Message(_) => PackErrorKind::InvalidName,
             Self::Classified { kind, .. } => *kind,
             Self::AlreadyExists { .. } => PackErrorKind::AlreadyExists,
             Self::TemplateCount { .. } => PackErrorKind::NotRenderable,
@@ -110,33 +106,26 @@ impl PackError {
     /// Return actionable recovery hints for this failure.
     #[must_use]
     pub fn recovery_hints(&self) -> Vec<RecoveryHint> {
-        match self.kind() {
-            PackErrorKind::Collision => {
-                vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                    key: "rename one colliding example".to_owned(),
-                })]
+        let review = |key: &str| {
+            vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+                key: key.to_owned(),
+            })]
+        };
+        match self {
+            Self::TemplateCount { count: 0, .. } => review("add a root .j2 file"),
+            Self::TemplateCount { .. } => review("keep exactly one root .j2 file"),
+            Self::AlreadyExists { destination } => vec![
+                RecoveryHint::new(RecoveryHintKind::InspectPath {
+                    path: destination.clone(),
+                }),
+                RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+                    key: "delete the existing template or use a different name".to_owned(),
+                }),
+            ],
+            _ if self.kind() == PackErrorKind::NotRenderable => {
+                review("ensure exactly one root .j2 file")
             }
-            PackErrorKind::NotRenderable => {
-                let key = match self {
-                    Self::TemplateCount { count: 0, .. } => "add a root .j2 file",
-                    Self::TemplateCount { .. } => "keep exactly one root .j2 file",
-                    _ => "ensure exactly one root .j2 file",
-                };
-                vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                    key: key.to_owned(),
-                })]
-            }
-            PackErrorKind::AlreadyExists => match self {
-                Self::AlreadyExists { destination } => vec![
-                    RecoveryHint::new(RecoveryHintKind::InspectPath {
-                        path: destination.clone(),
-                    }),
-                    RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                        key: "delete the existing template or use a different name".to_owned(),
-                    }),
-                ],
-                _ => Vec::new(),
-            },
+            _ if self.kind() == PackErrorKind::Collision => review("rename one colliding example"),
             _ => Vec::new(),
         }
     }
@@ -145,6 +134,36 @@ impl PackError {
         Self::Context {
             context,
             source: Box::new(source),
+        }
+    }
+}
+
+#[cfg(test)]
+mod recovery_hint_tests {
+    use super::{PackError, PackErrorKind, RecoveryHintKind};
+    use std::path::PathBuf;
+
+    #[test]
+    fn classified_and_rollback_not_renderable_errors_keep_generic_hint() {
+        let not_renderable = || PackError::Classified {
+            kind: PackErrorKind::NotRenderable,
+            message: "custom not-renderable error".to_owned(),
+        };
+        let errors = [
+            not_renderable(),
+            PackError::Rollback {
+                path: PathBuf::from("partial"),
+                source: Box::new(not_renderable()),
+                cleanup: std::io::Error::other("cleanup failed"),
+            },
+        ];
+
+        for error in &errors {
+            assert!(matches!(
+                &error.recovery_hints()[0].kind,
+                RecoveryHintKind::ReviewConfiguration { key }
+                    if key == "ensure exactly one root .j2 file"
+            ));
         }
     }
 }

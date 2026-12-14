@@ -6,6 +6,7 @@ use std::fs;
 #[cfg(target_os = "linux")]
 use std::os::unix::ffi::OsStringExt;
 use std::os::unix::fs::symlink;
+use std::os::unix::net::UnixListener;
 
 #[cfg(unix)]
 #[test]
@@ -39,6 +40,41 @@ fn directory_symlinks_are_refused_and_partial_import_removed() {
     store
         .add(&source, Some("imported"))
         .expect_err("directory symlink must be refused");
+    assert!(!store.source_dir.join("imported").exists());
+}
+
+#[test]
+fn directory_import_refuses_socket_entries_and_removes_partial_pack() {
+    let sandbox = tempfile::tempdir().unwrap();
+    let source = sandbox.path().join("source");
+    fs::create_dir(&source).unwrap();
+    let _socket = UnixListener::bind(source.join("socket")).unwrap();
+    let store = TemplateStore::templates(sandbox.path().join("store"));
+
+    let error = store
+        .add(&source, Some("imported"))
+        .unwrap_err()
+        .into_pack_error();
+
+    assert_eq!(error.kind(), sc_compose_packs::PackErrorKind::InvalidName);
+    assert_eq!(error.code(), sc_composer::DiagnosticCode::ErrConfigParse);
+    assert!(!store.source_dir.join("imported").exists());
+}
+
+#[test]
+fn socket_source_is_refused_and_partial_pack_removed() {
+    let sandbox = tempfile::tempdir().unwrap();
+    let source = sandbox.path().join("socket");
+    let _socket = UnixListener::bind(&source).unwrap();
+    let store = TemplateStore::templates(sandbox.path().join("store"));
+
+    let error = store
+        .add(&source, Some("imported"))
+        .unwrap_err()
+        .into_pack_error();
+
+    assert_eq!(error.kind(), sc_compose_packs::PackErrorKind::InvalidName);
+    assert_eq!(error.code(), sc_composer::DiagnosticCode::ErrConfigParse);
     assert!(!store.source_dir.join("imported").exists());
 }
 
