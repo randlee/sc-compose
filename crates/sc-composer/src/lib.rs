@@ -157,7 +157,7 @@ pub use validation::BUILTIN_VARIABLE_NAMES;
 #[doc(inline)]
 pub use var_file::{load_var_file, parse_var_file_contents};
 #[doc(inline)]
-pub use variables::collect_variables;
+pub use variables::{collect_variables, environment_entries, parse_variable_entry};
 #[doc(inline)]
 pub use verify::{verify, verify_with_observer};
 

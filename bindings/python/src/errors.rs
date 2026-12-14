@@ -208,11 +208,14 @@ pub(crate) fn write_error_to_pyerr(error: &WriteError) -> PyErr {
             .collect(),
         ..ExceptionDetails::default()
     };
-    exception_with_details::<ScRenderError>(
-        &diagnostic.message,
-        Some(diagnostic.code.as_str()),
-        details,
-    )
+    let source = std::error::Error::source(error);
+    let message = source.map_or_else(
+        || diagnostic.message.clone(),
+        |source| format!("{}: {source}", diagnostic.message),
+    );
+    let py_error =
+        exception_with_details::<ScRenderError>(&message, Some(diagnostic.code.as_str()), details);
+    attach_error_source(py_error, source)
 }
 
 #[allow(

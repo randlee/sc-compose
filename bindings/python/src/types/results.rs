@@ -490,6 +490,7 @@ impl PyComposeResult {
 #[derive(Clone, Debug)]
 pub(crate) struct PyValidationReport {
     pub(crate) inner: ValidationReport,
+    pub(crate) check_state: Option<String>,
 }
 
 #[pymethods]
@@ -514,6 +515,11 @@ impl PyValidationReport {
         PyResolveResult {
             inner: self.inner.resolve_result.clone(),
         }
+    }
+
+    #[getter]
+    fn check_state(&self) -> Option<String> {
+        self.check_state.clone()
     }
 }
 

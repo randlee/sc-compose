@@ -46,8 +46,14 @@ pub(crate) fn compose_mode_repr(py: Python<'_>, mode: &ComposeMode) -> PyResult<
 }
 
 pub(crate) fn compose_policy_repr(py: Python<'_>, policy: &ComposePolicy) -> PyResult<String> {
+    let allowed_roots = policy
+        .allowed_roots
+        .iter()
+        .map(|root| python_string_repr(py, &root.as_path().display().to_string()))
+        .collect::<PyResult<Vec<_>>>()?
+        .join(", ");
     Ok(format!(
-        "ComposePolicy(strict_undeclared_variables={}, unknown_variable_policy={}, unbound_variable_policy={}, max_include_depth={}, allowed_roots={:?}, resolver_policy={}, passes={}, json_escape_mode={})",
+        "ComposePolicy(strict_undeclared_variables={}, unknown_variable_policy={}, unbound_variable_policy={}, max_include_depth={}, allowed_roots=[{}], resolver_policy={}, passes={}, json_escape_mode={})",
         python_bool_repr(policy.strict_undeclared_variables),
         python_string_repr(
             py,
@@ -61,11 +67,7 @@ pub(crate) fn compose_policy_repr(py: Python<'_>, policy: &ComposePolicy) -> PyR
                 .as_deref()
         )?,
         policy.max_include_depth.get(),
-        policy
-            .allowed_roots
-            .iter()
-            .map(|root| root.as_path().display().to_string())
-            .collect::<Vec<_>>(),
+        allowed_roots,
         PyResolverPolicy {
             inner: policy.resolver_policy.clone(),
         }

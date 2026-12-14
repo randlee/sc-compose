@@ -191,14 +191,63 @@ fn compose_file(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResul
 }
 
 #[pyfunction]
+#[pyo3(signature = (request, *, check_render=false))]
 #[allow(
     clippy::needless_pass_by_value,
     reason = "PyO3 extracted arguments use owned PyRef values."
 )]
-fn validate(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyValidationReport> {
-    sc_composer::validate(&request.inner)
-        .map(|inner| PyValidationReport { inner })
-        .map_err(|error| compose_error_with_roots(error, &request.root_report))
+fn validate(
+    request: PyRef<'_, PyComposeRequest>,
+    check_render: bool,
+) -> PyResult<PyValidationReport> {
+    let mut observer = sc_composer::NoopObserver;
+    let mut inner = sc_composer::validate_with_observer(&request.inner, &mut observer)
+        .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    if !check_render {
+        return Ok(PyValidationReport {
+            inner,
+            check_state: None,
+        });
+    }
+    let diagnostics = inner
+        .warnings
+        .iter()
+        .chain(&inner.errors)
+        .cloned()
+        .collect();
+    let check_state = sc_composer::checked_validate(
+        &request.inner,
+        &inner.resolve_result.resolved_path,
+        &mut observer,
+        diagnostics,
+    )
+    .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    inner.ok = check_state.permits_emission();
+    inner.warnings = check_state
+        .diagnostics()
+        .iter()
+        .filter(|diagnostic| diagnostic.severity == sc_composer::DiagnosticSeverity::Warning)
+        .cloned()
+        .collect();
+    inner.errors = check_state
+        .diagnostics()
+        .iter()
+        .filter(|diagnostic| diagnostic.severity == sc_composer::DiagnosticSeverity::Error)
+        .cloned()
+        .collect();
+    Ok(PyValidationReport {
+        inner,
+        check_state: Some(
+            match check_state {
+                sc_composer::RenderCheckReport::StaticOnly { .. } => "static_only",
+                sc_composer::RenderCheckReport::ContractInvalid { .. } => "contract_invalid",
+                sc_composer::RenderCheckReport::ContextRequired { .. } => "context_required",
+                sc_composer::RenderCheckReport::RenderInvalid { .. } => "render_invalid",
+                sc_composer::RenderCheckReport::RenderChecked { .. } => "render_checked",
+            }
+            .to_owned(),
+        ),
+    })
 }
 
 #[pyfunction]
@@ -366,63 +415,32 @@ fn collect_variables(
     let entries = var
         .into_iter()
         .map(|entry| {
-            let (key, value) = entry.split_once('=').ok_or_else(|| {
+            sc_composer::parse_variable_entry(&entry).map_err(|error| {
                 config_error(
-                    format!("invalid `--var` value `{entry}`: expected key=value"),
-                    Some("ERR_CONFIG_PARSE"),
+                    format!("invalid `--var` value `{entry}`: {}", error.message()),
+                    Some(error.code().as_str()),
                 )
-            })?;
-            Ok((key.to_owned(), value.to_owned()))
+            })
         })
         .collect::<PyResult<Vec<_>>>()?;
-    let environment =
-        environment_for_prefix(env_prefix, env, || environment_entries(std::env::vars_os()))?;
+    let environment = if env_prefix.is_some() {
+        let entries = env.map_or_else(
+            || std::env::vars_os().collect::<Vec<_>>(),
+            |values| {
+                values
+                    .into_iter()
+                    .map(|(key, value)| (OsString::from(key), OsString::from(value)))
+                    .collect()
+            },
+        );
+        sc_composer::environment_entries(entries).map_err(config_error_to_pyerr)?
+    } else {
+        Vec::new()
+    };
     let variables =
         sc_composer::collect_variables(std::iter::empty(), &entries, env_prefix, environment)
             .map_err(config_error_to_pyerr)?;
     json_to_py(py, &variables)
-}
-
-fn environment_entries(
-    entries: impl IntoIterator<Item = (OsString, OsString)>,
-) -> PyResult<Vec<(String, String)>> {
-    entries
-        .into_iter()
-        .map(|(name, value)| {
-            let name = name.into_string().map_err(|invalid| {
-                config_error(
-                    format!(
-                        "environment variable name is not valid Unicode: `{}`",
-                        invalid.to_string_lossy()
-                    ),
-                    Some("ERR_CONFIG_PARSE"),
-                )
-            })?;
-            let value = value.into_string().map_err(|invalid| {
-                config_error(
-                    format!(
-                        "environment variable `{name}` is not valid Unicode: `{}`",
-                        invalid.to_string_lossy()
-                    ),
-                    Some("ERR_CONFIG_PARSE"),
-                )
-            })?;
-            Ok((name, value))
-        })
-        .collect()
-}
-
-fn environment_for_prefix(
-    env_prefix: Option<&str>,
-    supplied: Option<BTreeMap<String, String>>,
-    load_process_environment: impl FnOnce() -> PyResult<Vec<(String, String)>>,
-) -> PyResult<Vec<(String, String)>> {
-    match env_prefix {
-        None => Ok(Vec::new()),
-        Some(_) => supplied.map_or_else(load_process_environment, |values| {
-            Ok(values.into_iter().collect())
-        }),
-    }
 }
 
 /// Load and validate a variable file through the composer library.
@@ -610,42 +628,6 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn collect_variables_does_not_load_environment_without_a_prefix() {
-        let mut loaded = false;
-        let environment = environment_for_prefix(None, None, || {
-            loaded = true;
-            Ok(Vec::new())
-        })
-        .unwrap();
-
-        assert!(environment.is_empty());
-        assert!(!loaded);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn environment_entries_reject_non_unicode_values_with_typed_config_error() {
-        use std::os::unix::ffi::OsStringExt;
-
-        Python::initialize();
-        Python::attach(|py| {
-            let entries = [(OsString::from("SC_VALUE"), OsString::from_vec(vec![0xff]))];
-            let error = environment_entries(entries).unwrap_err();
-            let value = error.value(py);
-
-            assert_eq!(value.get_type().name().unwrap(), "ScConfigError");
-            assert_eq!(
-                value
-                    .getattr("code")
-                    .unwrap()
-                    .extract::<Option<String>>()
-                    .unwrap(),
-                Some("ERR_CONFIG_PARSE".to_owned())
-            );
-        });
-    }
 
     #[test]
     fn discover_tokens_wrapper_returns_python_variable_names() {

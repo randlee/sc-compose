@@ -196,9 +196,9 @@ fn load_env_uses_prefix_and_preserves_builtin_casing() {
         ..input_args()
     };
     let environment = [
-        ("SC_TEMPLATE_NAME".to_owned(), "example".to_owned()),
-        ("SC_CUSTOM".to_owned(), "value".to_owned()),
-        ("=D:".to_owned(), "drive".to_owned()),
+        ("SC_TEMPLATE_NAME".into(), "example".into()),
+        ("SC_CUSTOM".into(), "value".into()),
+        ("=D:".into(), "drive".into()),
     ];
     let vars = load_prefixed_env_vars_from(&args, environment).unwrap();
     assert_eq!(
@@ -210,6 +210,41 @@ fn load_env_uses_prefix_and_preserves_builtin_casing() {
         Some(&InputValue::String("value".to_owned()))
     );
     assert_eq!(vars.len(), 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn load_env_rejects_non_unicode_values_from_a_controlled_snapshot() {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt;
+
+    let args = InputArgs {
+        env_prefix: Some("SC_".to_owned()),
+        ..input_args()
+    };
+    let environment = [(OsString::from("SC_VALUE"), OsString::from_vec(vec![0xff]))];
+
+    let error = load_prefixed_env_vars_from(&args, environment).unwrap_err();
+
+    assert!(error.to_string().contains("SC_VALUE"));
+    assert!(error.to_string().contains("not valid Unicode"));
+}
+
+#[test]
+fn load_env_without_prefix_ignores_non_unicode_snapshot_entries() {
+    use std::ffi::OsString;
+    #[cfg(unix)]
+    use std::os::unix::ffi::OsStringExt;
+
+    let args = input_args();
+    #[cfg(unix)]
+    let environment = [(OsString::from("SC_VALUE"), OsString::from_vec(vec![0xff]))];
+    #[cfg(not(unix))]
+    let environment = [(OsString::from("SC_VALUE"), OsString::from("value"))];
+
+    let vars = load_prefixed_env_vars_from(&args, environment).unwrap();
+
+    assert!(vars.is_empty());
 }
 
 #[test]

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 
 use sc_composer::{InputValue, PassConfig, UnknownVariablePolicy, VariableName};
 
@@ -31,13 +32,19 @@ pub(super) fn load_cli_and_file_vars(
 pub(super) fn load_prefixed_env_vars(
     args: &InputArgs,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    load_prefixed_env_vars_from(args, std::env::vars())
+    load_prefixed_env_vars_from(args, std::env::vars_os())
 }
 
 pub(super) fn load_prefixed_env_vars_from(
     args: &InputArgs,
-    environment: impl IntoIterator<Item = (String, String)>,
+    environment: impl IntoIterator<Item = (OsString, OsString)>,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
+    let environment = if args.env_prefix.is_some() {
+        sc_composer::environment_entries(environment)
+            .map_err(|error| CommandError::compose(error.into()))?
+    } else {
+        Vec::new()
+    };
     sc_composer::collect_variables(
         std::iter::empty(),
         &[],

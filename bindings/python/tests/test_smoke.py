@@ -242,6 +242,18 @@ def test_collect_variables_handles_environment_without_racing_process_state() ->
     )
 
 
+def test_collect_variables_uses_shared_key_value_parser() -> None:
+    assert sc_compose.collect_variables(var=["first=value=tail"]) == {
+        "first": "value=tail"
+    }
+
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.collect_variables(var=["missing-separator"])
+
+    assert caught.value.code == "ERR_CONFIG_PARSE"
+    assert "invalid `--var` value `missing-separator`" in str(caught.value)
+
+
 def test_readme_python_example_prints_render_template_result(capsys: pytest.CaptureFixture[str]) -> None:
     readme = Path(__file__).resolve().parents[1] / "README.md"
     example = readme.read_text(encoding="utf-8").split("## Example", maxsplit=1)[1]
@@ -787,6 +799,14 @@ def test_repr_surface_is_informative(tmp_path: Path) -> None:
     assert "policy=ComposePolicy(" in request_repr
 
 
+def test_compose_policy_repr_uses_python_path_escaping(tmp_path: Path) -> None:
+    allowed_root = tmp_path / "zero-width-\u200b"
+    allowed_root.mkdir()
+    policy = sc_compose.ComposePolicy(allowed_roots=[allowed_root])
+
+    assert f"allowed_roots=[{str(allowed_root)!r}]" in repr(policy)
+
+
 def test_py_compose_file_enforces_unbound_variable_policy(tmp_path: Path) -> None:
     write(
         tmp_path / "probe.xml.j2",
@@ -879,6 +899,7 @@ def test_non_reporting_surface_smoke(tmp_path: Path) -> None:
     report = sc_compose.validate(request)
     assert isinstance(report, sc_compose.ValidationReport)
     assert report.ok is True
+    assert report.check_state is None
 
     resolved = sc_compose.resolve_template_path(request)
     assert isinstance(resolved, sc_compose.ResolveResult)

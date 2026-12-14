@@ -288,6 +288,67 @@ def test_write_composed_wraps_file_dry_run_and_append_operations(tmp_path: Path)
     assert json.loads(records.read_text(encoding="utf-8")) == {"name": "Ada"}
 
 
+def test_write_composed_preserves_io_error_message_and_cause(tmp_path: Path) -> None:
+    template = tmp_path / "result.md.j2"
+    template.write_text("hello", encoding="utf-8")
+    result = sc_compose.compose(
+        sc_compose.ComposeRequest(
+            root=tmp_path,
+            mode=sc_compose.ComposeMode.file(template.name),
+        )
+    )
+    output_directory = tmp_path / "output-directory"
+    output_directory.mkdir()
+
+    with pytest.raises(sc_compose.ScRenderError) as caught:
+        sc_compose.write_composed(result, output=output_directory)
+
+    assert caught.value.code == "ERR_RENDER_WRITE"
+    assert "failed to write" in str(caught.value)
+    assert isinstance(caught.value.__cause__, Exception)
+    assert str(caught.value.__cause__)
+    assert str(caught.value.__cause__) in str(caught.value)
+
+
+def test_python_validate_check_render_matches_cli_report(
+    tmp_path: Path, sc_compose_cli: Path
+) -> None:
+    template = tmp_path / "validate.md.j2"
+    template.write_text(
+        "---\nrequired_variables:\n  - name\n---\n{{ name }}\n",
+        encoding="utf-8",
+    )
+    request = sc_compose.ComposeRequest(
+        root=tmp_path,
+        mode=sc_compose.ComposeMode.file(template.name),
+        policy=sc_compose.ComposePolicy(strict_undeclared_variables=True),
+    )
+
+    wheel_report = sc_compose.validate(request, check_render=True)
+    cli_output = _cli_run(
+        sc_compose_cli,
+        "validate",
+        "--mode",
+        "file",
+        "--root",
+        str(tmp_path),
+        "--file",
+        template.name,
+        "--strict",
+        "--check-render",
+        "--json",
+    )
+    assert cli_output.returncode == 2
+    cli_report = json.loads(cli_output.stdout)["payload"]
+
+    assert wheel_report.ok is cli_report["valid"] is False
+    assert wheel_report.check_state == cli_report["state"] == "context_required"
+    wheel_codes = [diagnostic.code for diagnostic in [*wheel_report.warnings, *wheel_report.errors]]
+    cli_codes = [diagnostic["code"] for diagnostic in cli_report["diagnostics"]]
+    assert wheel_codes == cli_codes
+    assert wheel_codes
+
+
 def test_write_composed_file_dry_run_and_append_match_cli(
     tmp_path: Path, sc_compose_cli: Path
 ) -> None:

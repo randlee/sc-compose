@@ -135,3 +135,14 @@ def test_suggest_example_reports_same_read_error_as_listing(tmp_path: Path) -> N
     with pytest.raises(sc_compose.ScConfigError) as suggested:
         sc_compose.suggest_example("helo", data_dir=data)
     assert listed.value.code == suggested.value.code == "ERR_CONFIG_READ"
+
+
+def test_get_template_recovery_hint_uses_library_display(tmp_path: Path) -> None:
+    templates = tmp_path / "templates"
+    (templates / "broken").mkdir(parents=True)
+
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.get_template("broken", templates_dir=templates)
+
+    assert caught.value.code == "ERR_CONFIG_PACK_NOT_RENDERABLE"
+    assert caught.value.recovery_hints == ["review configuration: add a root .j2 file"]

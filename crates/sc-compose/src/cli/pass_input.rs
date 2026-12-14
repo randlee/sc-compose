@@ -13,10 +13,7 @@ pub(crate) struct PassInputArgs {
 }
 
 pub(crate) fn parse_var(input: &str) -> Result<(String, String), String> {
-    let (key, value) = input
-        .split_once('=')
-        .ok_or_else(|| "expected key=value".to_owned())?;
-    Ok((key.to_owned(), value.to_owned()))
+    sc_composer::parse_variable_entry(input).map_err(|error| error.message().to_owned())
 }
 
 pub(crate) fn parse_pass_inputs<I>(

@@ -2,7 +2,7 @@
 
 use pyo3::prelude::*;
 use sc_compose_packs::{Example, GetTemplateError, PackError, TemplateStore, load_examples};
-use sc_composer::{RecoveryHintKind, to_forward_slash};
+use sc_composer::to_forward_slash;
 
 use crate::convert::{coerce_path_like, json_to_py};
 use crate::errors::{config_error, config_error_with_recovery_hints};
@@ -127,13 +127,7 @@ fn classified_pack_error(error: &PackError) -> PyErr {
     let hints = error
         .recovery_hints()
         .into_iter()
-        .map(|hint| match hint.kind {
-            RecoveryHintKind::InspectPath { path } => {
-                format!("inspect {}", to_forward_slash(&path))
-            }
-            RecoveryHintKind::ReviewConfiguration { key } => key,
-            other => format!("{other:?}"),
-        })
+        .map(|hint| hint.to_string())
         .collect();
     config_error_with_recovery_hints(message, Some(error.code().as_str()), hints)
 }
