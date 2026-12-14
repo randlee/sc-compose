@@ -234,6 +234,37 @@ fn repo_html_template_escapes_source_body() {
 }
 
 #[test]
+fn repo_template_can_extend_builtin_with_same_relative_path() {
+    use sc_compose_reports::{
+        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
+    };
+    let root = Scratch::new();
+    fs::create_dir(root.0.join("docs")).unwrap();
+    fs::create_dir(root.0.join("base")).unwrap();
+    fs::write(root.0.join("docs/a.txt"), "test").unwrap();
+    fs::write(
+        root.0.join("base/report.html.j2"),
+        "{% extends \"base/report.html.j2\" %}{% block report_header %}custom header{% endblock %}",
+    )
+    .unwrap();
+    report_render_many(
+        &root.0,
+        ReportRenderManyOptions {
+            source_set: SourceSetDefinition {
+                id: "test".into(),
+                glob: "docs/*.txt".into(),
+                template: Some(TemplateChoice::Selector("base/report.html.j2".into())),
+                output_dir: "out".into(),
+            },
+        },
+    )
+    .unwrap();
+    let rendered = fs::read_to_string(root.0.join("out/docs/a.html")).unwrap();
+    assert!(rendered.contains("data-template-family=\"base\""));
+    assert!(rendered.contains("custom header"));
+}
+
+#[test]
 fn catalog_rejects_report_id_traversal() {
     let root = Scratch::new();
     reports_init(&root.0, ReportsInitOptions).unwrap();

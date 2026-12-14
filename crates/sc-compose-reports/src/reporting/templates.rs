@@ -224,7 +224,7 @@ fn resolve_repo_template(
             })?,
     )?;
     Ok(ResolvedTemplate {
-        template_name: to_forward_slash(&normalized),
+        template_name: format!("repo-template/{}", to_forward_slash(&normalized)),
         template_text,
         supporting_templates: supporting_templates(),
         output_extension,
