@@ -17,7 +17,7 @@ use clap::error::ErrorKind;
 use mimalloc::MiMalloc;
 use sc_composer::{Diagnostic, DiagnosticCode};
 use serde::Serialize;
-use std::io::Write;
+use std::io::Write as _;
 
 use crate::cli::{Cli, parse_cli_from, raw_args_want_json};
 pub(crate) use crate::command_error::CommandError;
@@ -207,6 +207,32 @@ fn write_json_to(
         .map_err(|error| CommandError::render_write(error.into()))
 }
 
+fn print_json_error(
+    context: Option<&config_context::CommandContext>,
+    error: &CommandError,
+    mut diagnostics: Vec<Diagnostic>,
+) -> Result<(), CommandError> {
+    if let Some(context) = context {
+        diagnostics.extend(context.diagnostics.iter().cloned());
+    }
+    let mut causes = Vec::<String>::new();
+    for cause in error.error.chain().skip(1) {
+        let message = cause.to_string();
+        if causes.last() != Some(&message) {
+            causes.push(message);
+        }
+    }
+    let hints = error
+        .recovery_hints
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
+    let output = json_output::serialize_error(serde_json::json!({}), diagnostics, &causes, &hints)
+        .map_err(|error| CommandError::render_write(error.into()))?;
+    writeln!(std::io::stdout().lock(), "{output}")
+        .map_err(|error| CommandError::render_write(error.into()))
+}
+
 fn report_error(
     error: &CommandError,
     wants_json: bool,
@@ -233,7 +259,7 @@ fn report_error(
         }
     }
     if wants_json {
-        if let Err(print_error) = print_json(context, serde_json::json!({}), diagnostics) {
+        if let Err(print_error) = print_json_error(context, error, diagnostics) {
             eprintln!("{error}\n{print_error:#}");
             return Err(print_error);
         }

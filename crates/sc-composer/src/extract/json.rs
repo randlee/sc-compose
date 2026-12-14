@@ -46,7 +46,6 @@ pub(crate) fn extract_json(
         request,
         &super::pipeline::FormatSpec {
             format: structural::Format::Json,
-            empty_confidence: 0.0,
             validate_values: None,
         },
         parse_input,

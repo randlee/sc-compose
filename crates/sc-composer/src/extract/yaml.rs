@@ -226,7 +226,6 @@ pub(crate) fn extract_yaml(
         request,
         &super::pipeline::FormatSpec {
             format: structural::Format::Yaml,
-            empty_confidence: 1.0,
             validate_values: None,
         },
         parse_input,

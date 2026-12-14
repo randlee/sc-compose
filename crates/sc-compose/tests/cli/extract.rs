@@ -171,6 +171,46 @@ fn extract_text_maps_failures_to_usage_exit_and_actionable_stderr() {
 }
 
 #[test]
+fn json_error_envelope_carries_cause_and_hints() {
+    let fixture = tempfile::tempdir().unwrap();
+    let template = fixture.path().join("template.json.j2");
+    let rendered = fixture.path().join("missing.json");
+    write_file(&template, r#"{"name":"{{ name }}"}"#);
+
+    let output = sc_compose()
+        .arg("extract")
+        .arg(&template)
+        .arg(&rendered)
+        .arg("--json")
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    assert!(
+        output.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let error = &envelope["diagnostics"][0];
+    assert_eq!(error["code"], "ERR_CONFIG_READ");
+    assert!(
+        error["message"]
+            .as_str()
+            .is_some_and(|message| message.contains("failed to read rendered output file"))
+    );
+    let causes = error["cause"].as_array().expect("cause chain array");
+    assert_eq!(causes.len(), 1);
+    assert!(!causes[0].as_str().unwrap().is_empty());
+    let hints = error["hints"].as_array().expect("recovery hints array");
+    assert_eq!(hints.len(), 1);
+    assert_eq!(hints[0], format!("inspect path: {}", rendered.display()));
+    assert_eq!(error["severity"], "error");
+    assert!(error.get("path").is_some());
+    assert!(error.get("include_chain").is_some());
+}
+
+#[test]
 fn extract_text_reports_missing_input_paths() {
     let root = temp_root("extract-missing");
     let output = sc_compose()
