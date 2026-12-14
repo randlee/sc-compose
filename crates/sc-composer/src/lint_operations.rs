@@ -192,7 +192,7 @@ fn write_repository_lint_artifacts(
     let report_path = root.join(result.report);
     std::fs::create_dir_all(raw_path.parent().expect("raw artifact has a parent"))
         .and_then(|()| std::fs::write(&raw_path, &result.stdout))
-        .map_err(|error| report_write_error("raw", error))?;
+        .map_err(|error| report_write_error("raw", &raw_path, error))?;
     let payload = serde_json::to_value(result).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
@@ -207,15 +207,20 @@ fn write_repository_lint_artifacts(
                 render_repository_lint_report(&payload, result.raw_artifact),
             )
         })
-        .map_err(|error| report_write_error("HTML", error))
+        .map_err(|error| report_write_error("HTML", &report_path, error))
 }
 
-fn report_write_error(kind: &str, error: std::io::Error) -> ComposeError {
+fn report_write_error(kind: &str, path: &Path, error: std::io::Error) -> ComposeError {
     ConfigError::new(
         DiagnosticCode::ErrRenderWrite,
-        format!("write template lint {kind} report"),
+        format!("write template lint {kind} report: {}", path.display()),
     )
     .with_source(error)
+    .with_recovery_hint(crate::RecoveryHint::new(
+        crate::RecoveryHintKind::InspectPath {
+            path: path.to_path_buf(),
+        },
+    ))
     .into()
 }
 

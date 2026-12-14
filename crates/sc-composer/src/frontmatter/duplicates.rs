@@ -124,7 +124,9 @@ impl<'de> Visitor<'de> for ValueSeed<'_> {
                     duplicate.set(true);
                 }
                 return Err(A::Error::custom(format!(
-                    "duplicate entry with key {key:?}"
+                    "duplicate entry with key {}",
+                    key.as_str()
+                        .map_or_else(|| format!("{key:?}"), str::to_owned)
                 )));
             }
             let CheckedValue(value) = map.next_value_seed(self)?;

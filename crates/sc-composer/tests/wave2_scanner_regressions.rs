@@ -118,7 +118,7 @@ fn write_reports_actual_bytes_for_a_device_target() {
 }
 
 #[test]
-fn init_and_lint_share_generated_directory_exclusions_at_every_depth() {
+fn init_keeps_repository_scope_while_lint_excludes_generated_directories() {
     let dir = tempfile::tempdir().unwrap();
     for name in [
         "root.json.j2",
@@ -134,13 +134,25 @@ fn init_and_lint_share_generated_directory_exclusions_at_every_depth() {
     }
     let initialized = init_workspace(dir.path(), true).unwrap();
     let linted = lint_repository_templates(dir.path(), &[]).unwrap();
-    assert_eq!(initialized.scanned_templates.len(), 2);
+    let root = dir.path().canonicalize().unwrap();
+    assert_eq!(
+        initialized.scanned_templates,
+        [
+            ".sc/ignored.json.j2",
+            "nested/.git/ignored.json.j2",
+            "nested/target/ignored.json.j2",
+            "nested/visible.json.j2",
+            "reports/ignored.json.j2",
+            "root.json.j2",
+        ]
+        .map(|path| root.join(path))
+    );
     assert_eq!(linted.payload["data"]["templates_scanned"], 2);
 }
 
 #[cfg(unix)]
 #[test]
-fn initializer_reports_broken_template_symlinks_without_following_directory_links() {
+fn initializer_reports_broken_template_symlinks_and_deduplicates_directory_cycles() {
     let root = tempfile::tempdir().unwrap();
     let broken = root.path().join("broken.json.j2");
     std::os::unix::fs::symlink("missing.json", &broken).unwrap();

@@ -202,7 +202,11 @@ pub fn lint_repository_templates(
     allowed_roots: &[crate::ConfiningRoot],
 ) -> Result<TemplateContractsReport, ComposeError> {
     let templates = discover_repository_json_templates(root).map_err(|error| {
-        ConfigError::new(DiagnosticCode::ErrConfigRead, error.to_string()).with_source(error)
+        ConfigError::new(
+            DiagnosticCode::ErrConfigRead,
+            format!("failed to scan templates in {}", error.path.display()),
+        )
+        .with_source(error.source)
     })?;
     let confining_root = ConfiningRoot::new(root).map_err(|error| {
         ConfigError::new(DiagnosticCode::ErrConfigMode, error.to_string()).with_source(error)
@@ -306,8 +310,14 @@ fn template_json_escape_mode(
 }
 
 /// Traverse the repository for JSON templates.
-fn discover_repository_json_templates(root: &Path) -> std::io::Result<Vec<PathBuf>> {
-    crate::template_walk::discover(root, |path| path.is_file() && is_json_template_path(path))
+fn discover_repository_json_templates(
+    root: &Path,
+) -> Result<Vec<PathBuf>, crate::template_walk::ScanError> {
+    crate::template_walk::discover(
+        root,
+        |path| path.is_file() && is_json_template_path(path),
+        crate::template_walk::Scope::Lint,
+    )
 }
 
 fn redundant_chain_offset(expression: &str) -> Option<usize> {

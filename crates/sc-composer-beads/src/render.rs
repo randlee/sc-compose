@@ -73,7 +73,12 @@ pub(crate) fn render_formula_with_options(
         Some((OPEN_DELIMITER, CLOSE_DELIMITER)),
     )
     .map_err(|error| BeadComposeError::RenderFailed {
-        message: error.to_string(),
+        message: error
+            .diagnostics()
+            .into_iter()
+            .map(|diagnostic| diagnostic.message)
+            .collect::<Vec<_>>()
+            .join("; "),
     })?;
     if advanced {
         expanded.text = crate::expressions::fold_bead_expressions(&expanded.text);

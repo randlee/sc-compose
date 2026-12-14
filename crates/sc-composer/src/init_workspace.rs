@@ -99,11 +99,7 @@ fn validate_templates(templates: &[PathBuf], canonical_root: &Path) -> (Vec<Diag
             }
             Err(error) => {
                 validation_passed = false;
-                recommendations.push(Diagnostic::new(
-                    crate::DiagnosticSeverity::Error,
-                    error.code().unwrap_or(DiagnosticCode::ErrConfigParse),
-                    error.to_string(),
-                ));
+                recommendations.extend(error.diagnostics());
             }
         }
     }
@@ -130,12 +126,17 @@ pub fn read_optional_text_file(path: &Path) -> Result<String, ComposeError> {
 }
 
 fn scan_templates(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
-    crate::template_walk::discover(root, crate::is_j2_template).map_err(|error| {
+    crate::template_walk::discover(
+        root,
+        crate::is_j2_template,
+        crate::template_walk::Scope::Init,
+    )
+    .map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!("failed to scan templates in {}", root.display()),
+            format!("failed to scan templates in {}", error.path.display()),
         )
-        .with_source(error)
+        .with_source(error.source)
         .into()
     })
 }
