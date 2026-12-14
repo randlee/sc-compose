@@ -522,6 +522,13 @@ BUILTIN_VARIABLE_NAMES: list[str]
 # checked-render contract: a JSON template (by extension) whose output is not
 # one complete JSON document raises ScRenderError ERR_RENDER_JSON_MALFORMED.
 def compose(request: ComposeRequest) -> ComposeResult: ...
+def compose_multi_pass(
+    request: ComposeRequest,
+    *,
+    passes: Sequence[Mapping[str, Any]] = (),
+) -> ComposeResult: ...
+
+
 def compose_file(request: ComposeRequest) -> ComposeResult: ...
 def validate(request: ComposeRequest) -> ValidationReport: ...
 def verify(

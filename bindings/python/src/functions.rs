@@ -142,6 +142,46 @@ fn compose(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
     Ok(PyComposeResult { inner })
 }
 
+/// Apply the library all-pass contract to ordered input mappings.
+#[pyfunction]
+#[pyo3(signature = (request, *, passes=Vec::new()), text_signature = "(request, *, passes=())")]
+fn compose_multi_pass(
+    request: &Bound<'_, PyComposeRequest>,
+    passes: Vec<Bound<'_, PyAny>>,
+) -> PyResult<PyComposeResult> {
+    let request = request.borrow();
+    let groups = passes
+        .into_iter()
+        .map(|pass| multi_pass_input(&pass))
+        .collect::<PyResult<Vec<_>>>()?;
+    let policy = sc_composer::MultiPassPolicy::Inputs(groups);
+    let inner =
+        sc_composer::compose_multi_pass(&request.inner, &policy, &mut sc_composer::NoopObserver)
+            .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    sc_composer::check_composed_output(&request.inner, &inner, true)
+        .map_err(output_check_error_to_pyerr)?;
+    Ok(PyComposeResult { inner })
+}
+
+fn multi_pass_input(
+    value: &Bound<'_, PyAny>,
+) -> PyResult<BTreeMap<sc_composer::VariableName, Value>> {
+    let Value::Object(values) = py_to_json_value(value)? else {
+        return Err(validation_error(
+            "passes entries must be mappings".to_owned(),
+            None,
+        ));
+    };
+    values
+        .into_iter()
+        .map(|(name, value)| {
+            sc_composer::VariableName::new(name)
+                .map(|name| (name, value))
+                .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))
+        })
+        .collect()
+}
+
 #[pyfunction]
 #[allow(
     clippy::needless_pass_by_value,
@@ -543,6 +583,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyLintReport>()?;
     module.add_function(wrap_pyfunction!(lint_templates, module)?)?;
     module.add_function(wrap_pyfunction!(compose, module)?)?;
+    module.add_function(wrap_pyfunction!(compose_multi_pass, module)?)?;
     module.add_function(wrap_pyfunction!(compose_file, module)?)?;
     module.add_function(wrap_pyfunction!(validate, module)?)?;
     module.add_function(wrap_pyfunction!(resolve_template_path, module)?)?;

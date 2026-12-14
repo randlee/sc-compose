@@ -60,7 +60,13 @@ fn compose_request(
     policy: Option<&crate::MultiPassPolicy>,
 ) -> Result<ComposeResult, ComposeError> {
     let (resolve_result, expanded) = crate::preflight::resolve_and_expand(request, observer, None)?;
-    compose_expanded(request, observer, resolve_result, expanded, policy)
+    let prepared = crate::multi_pass::prepare(
+        request,
+        policy,
+        &expanded.template,
+        &resolve_result.resolved_path,
+    );
+    compose_expanded(&prepared, observer, resolve_result, expanded, policy)
 }
 
 /// Compose using a template expansion that was already resolved and read.

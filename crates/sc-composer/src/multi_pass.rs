@@ -34,3 +34,33 @@ pub(crate) fn check(
     }
     Ok(None)
 }
+
+/// Bind ordered input groups after expansion, preserving all request defaults.
+pub(crate) fn prepare<'a>(
+    request: &'a ComposeRequest,
+    policy: Option<&crate::MultiPassPolicy>,
+    expanded: &ExpandedTemplate,
+    path: &std::path::Path,
+) -> std::borrow::Cow<'a, ComposeRequest> {
+    let Some(crate::MultiPassPolicy::Inputs(groups)) = policy else {
+        return std::borrow::Cow::Borrowed(request);
+    };
+    let mut prepared = request.clone();
+    let headers = expanded.root_passes(&[path]);
+    prepared.policy.passes = groups
+        .iter()
+        .enumerate()
+        .map(|(index, defaults)| crate::PassConfig {
+            pass_number: headers.get(index).map_or_else(
+                crate::types::default_pass_number,
+                crate::Frontmatter::pass_number,
+            ),
+            defaults: defaults.clone(),
+            ..crate::PassConfig::default()
+        })
+        .collect();
+    for group in groups {
+        prepared.vars_input.extend(group.clone());
+    }
+    std::borrow::Cow::Owned(prepared)
+}

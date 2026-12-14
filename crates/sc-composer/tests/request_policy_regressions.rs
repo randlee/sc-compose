@@ -241,3 +241,23 @@ fn all_with_matching_groups_renders_stacked_headers() {
             .any(|d| d.code == DiagnosticCode::WarnConfigSinglePassAllFallback)
     );
 }
+
+#[test]
+fn ordered_policy_inputs_are_bound_by_the_library() {
+    let root = tempfile::tempdir().unwrap();
+    let request = request(
+        root.path(),
+        "main.j2",
+        "---\npass: 2\n---\n---\npass: 1\n---\n{{{ value }}}/{{ value }}",
+    );
+    let value = sc_composer::VariableName::new("value").unwrap();
+    let policy = sc_composer::MultiPassPolicy::Inputs(vec![
+        BTreeMap::from([(value.clone(), serde_json::json!("first"))]),
+        BTreeMap::from([(value, serde_json::json!("second"))]),
+    ]);
+    let result =
+        sc_composer::compose_multi_pass(&request, &policy, &mut sc_composer::NoopObserver).unwrap();
+    assert_eq!(result.rendered_text, "first/second");
+    assert!(request.policy.passes.is_empty());
+    assert!(request.vars_input.is_empty());
+}
