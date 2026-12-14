@@ -15,6 +15,9 @@ pub use reporting::publish_manifest::model::{
 pub use reporting::render_many::{
     RenderManyManifestEntry, RenderManyResult, SourceSetDefinition, TemplateChoice,
 };
+use reporting::{
+    output::OutputError, publish_manifest::PublishManifestError, render_many::RenderManyError,
+};
 use sc_composer::{CompositionObserver, ConfiningRoot};
 use std::path::{Path, PathBuf};
 
@@ -96,30 +99,16 @@ pub fn reports_verify(
 /// Finalize report artifacts.
 /// # Errors
 /// Returns an error when publication fails.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Keep the public owned-options API."
+)]
 pub fn reports_finalize(
     root: &Path,
     options: ReportsFinalizeOptions,
 ) -> Result<MaterializedReport, ReportsError> {
-    let ReportsFinalizeOptions {
-        report_id,
-        kind,
-        status,
-        entrypoint,
-        artifacts,
-        archive,
-    } = options;
-    reporting::output::finalize_report_outputs(
-        root,
-        &ReportsFinalizeOptions {
-            report_id,
-            kind,
-            status,
-            entrypoint,
-            artifacts,
-            archive,
-        },
-    )
-    .map_err(|error| reporting::output::classify_output_error(error, None))
+    reporting::output::finalize_report_outputs(root, &options)
+        .map_err(|error| classify(error, OutputError::is_write, None))
 }
 /// Render a semantic report spec.
 /// # Errors
@@ -142,19 +131,7 @@ pub fn report_render_many(
         root: root.to_owned(),
         source_set: options.source_set,
     })
-    .map_err(|error| {
-        let is_write = matches!(
-            error,
-            reporting::render_many::RenderManyError::CreateOutputDir { .. }
-                | reporting::render_many::RenderManyError::WriteOutput { .. }
-                | reporting::render_many::RenderManyError::WriteManifest { .. }
-        );
-        if is_write {
-            ReportsError::render_write(ErrorDetail::new(error))
-        } else {
-            config_error(error)
-        }
-    })
+    .map_err(|error| classify(error, RenderManyError::is_write, None))
 }
 /// Publish a report manifest.
 /// # Errors
@@ -163,15 +140,27 @@ pub fn reports_publish_manifest(
     root: &Path,
     _: ReportsPublishManifestOptions,
 ) -> Result<PublishManifestResult, ReportsError> {
-    reporting::publish_manifest::write_publish_manifest(root).map_err(|error| {
-        let is_write = error.is_write();
-        if is_write {
-            ReportsError::render_write(ErrorDetail::new(error))
-        } else {
-            config_error(error)
-        }
-    })
+    reporting::publish_manifest::write_publish_manifest(root)
+        .map_err(|error| classify(error, PublishManifestError::is_write, None))
 }
+
+pub(crate) fn classify<E: std::error::Error + Send + Sync + 'static>(
+    error: E,
+    is_write: fn(&E) -> bool,
+    context: Option<&str>,
+) -> ReportsError {
+    let write = is_write(&error);
+    let mut detail = ErrorDetail::new(error);
+    if let Some(context) = context {
+        detail = detail.context(context);
+    }
+    if write {
+        ReportsError::render_write(detail)
+    } else {
+        ReportsError::config(detail)
+    }
+}
+
 fn config_error(error: impl std::error::Error + Send + Sync + 'static) -> ReportsError {
     ReportsError::config(ErrorDetail::new(error))
 }

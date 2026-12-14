@@ -196,8 +196,9 @@ pub fn run_render_spec_report(
         },
     )
     .map_err(|error| {
-        crate::reporting::output::classify_output_error(
+        crate::classify(
             error,
+            crate::reporting::output::OutputError::is_write,
             Some("failed to materialize semantic spec outputs"),
         )
     })?;

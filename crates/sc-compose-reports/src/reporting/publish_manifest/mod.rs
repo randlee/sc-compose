@@ -6,4 +6,5 @@ pub(crate) mod model;
 mod tests;
 mod write;
 
+pub(crate) use error::PublishManifestError;
 pub use write::write_publish_manifest;

@@ -137,8 +137,9 @@ fn write_smoke_outputs(
         },
     )
     .map_err(|error| {
-        crate::reporting::output::classify_output_error(
+        crate::classify(
             error,
+            crate::reporting::output::OutputError::is_write,
             Some("failed to materialize smoke report outputs"),
         )
     })

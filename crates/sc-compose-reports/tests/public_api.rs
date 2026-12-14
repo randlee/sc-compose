@@ -433,3 +433,25 @@ fn publish_manifest_output_directory_failure_is_render_write() {
     let error = reports_publish_manifest(&root.0, ReportsPublishManifestOptions).unwrap_err();
     assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
 }
+
+#[test]
+fn render_many_invalid_glob_is_config_error() {
+    use sc_compose_reports::{
+        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
+    };
+    let root = Scratch::new();
+    fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
+    let error = report_render_many(
+        &root.0,
+        ReportRenderManyOptions {
+            source_set: SourceSetDefinition {
+                id: "test".into(),
+                glob: "[".into(),
+                template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+                output_dir: "out".into(),
+            },
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+}

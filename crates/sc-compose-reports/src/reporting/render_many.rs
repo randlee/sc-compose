@@ -107,6 +107,15 @@ pub enum RenderManyError {
     Template(#[source] Box<TemplateError>),
 }
 
+impl RenderManyError {
+    pub(crate) fn is_write(&self) -> bool {
+        matches!(
+            self,
+            Self::CreateOutputDir { .. } | Self::WriteOutput { .. } | Self::WriteManifest { .. }
+        )
+    }
+}
+
 impl RenderManyRequest {
     fn resolve_template(&self) -> Result<ResolvedTemplate, RenderManyError> {
         let result = match &self.source_set.template {
