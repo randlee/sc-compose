@@ -10,7 +10,7 @@ use crate::enums::parse_extract_format;
 use crate::errors::{
     checked_compose_error_to_pyerr, compose_error_to_pyerr, compose_error_with_roots, config_error,
     config_error_to_pyerr, config_error_with_recovery_hints, extract_error_to_pyerr,
-    output_check_error_to_pyerr, render_error_to_pyerr, write_error_to_pyerr,
+    output_check_error_to_pyerr, parse_error, render_error_to_pyerr, write_error_to_pyerr,
 };
 use crate::types::{
     PyComposePolicy, PyComposeRequest, PyComposeResult, PyEffectiveRoots, PyExpandedTemplate,
@@ -39,8 +39,7 @@ impl PyLintReport {
 
     #[getter]
     fn diagnostics(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let diagnostics = serde_json::to_value(&self.inner.diagnostics)
-            .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
+        let diagnostics = serde_json::to_value(&self.inner.diagnostics).map_err(parse_error)?;
         json_to_py(py, &diagnostics)
     }
 }
@@ -55,18 +54,18 @@ fn lint_templates(
     root: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyLintReport> {
     let templates = extract_lint_templates(templates)?;
-    let confining_root = sc_composer::ConfiningRoot::new(
+    let root = sc_composer::ConfiningRoot::new(
         root.map(coerce_path_like)
             .transpose()?
             .unwrap_or_else(|| PathBuf::from(".")),
     )
-    .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
+    .map_err(parse_error)?;
     let mut policy = sc_composer::ComposePolicy::default();
-    crate::config::apply_config(py, &confining_root, &mut policy)?;
+    crate::config::apply_config(py, &root, &mut policy)?;
     if templates.is_empty() {
-        repository_lint_report(confining_root.as_path(), &policy.allowed_roots)
+        repository_lint_report(root.as_path(), &policy.allowed_roots)
     } else {
-        named_lint_report(&templates, &confining_root, &policy)
+        named_lint_report(&templates, &root, &policy)
     }
 }
 
@@ -88,8 +87,7 @@ fn repository_lint_report(
 ) -> PyResult<PyLintReport> {
     let report =
         sc_composer::lint_repository_report(root, allowed_roots).map_err(compose_error_to_pyerr)?;
-    let payload = serde_json::to_value(report)
-        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
+    let payload = serde_json::to_value(report).map_err(parse_error)?;
     Ok(PyLintReport {
         inner: sc_composer::DiagnosticEnvelope::new(payload, Vec::new()),
     })
@@ -102,8 +100,7 @@ fn named_lint_report(
 ) -> PyResult<PyLintReport> {
     let report =
         sc_composer::lint_templates(templates, root, policy).map_err(compose_error_to_pyerr)?;
-    let payload = serde_json::to_value(&report)
-        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
+    let payload = serde_json::to_value(&report).map_err(parse_error)?;
     Ok(PyLintReport {
         inner: sc_composer::DiagnosticEnvelope::new(payload, report.diagnostics),
     })
@@ -159,15 +156,6 @@ fn compose_multi_pass(
     sc_composer::check_composed_output(&request.inner, &inner, true)
         .map_err(checked_compose_error_to_pyerr)?;
     Ok(PyComposeResult { inner })
-}
-
-#[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
-fn compose_file(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
-    compose(request)
 }
 
 #[pyfunction]
@@ -260,20 +248,17 @@ fn extract_variables(
     exclude: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyExtractionReport> {
     let format = parse_extract_format(format)?;
-    let include = crate::convert::extract_variable_names(include, "include").map_err(|error| {
-        config_error_with_recovery_hints(
-            format!("invalid extraction include filter: {error}"),
-            Some("ERR_EXTRACT_INVALID_REQUEST"),
-            vec!["use valid variable names in the include filter".to_owned()],
-        )
-    })?;
-    let exclude = crate::convert::extract_variable_names(exclude, "exclude").map_err(|error| {
-        config_error_with_recovery_hints(
-            format!("invalid extraction exclude filter: {error}"),
-            Some("ERR_EXTRACT_INVALID_REQUEST"),
-            vec!["use valid variable names in the exclude filter".to_owned()],
-        )
-    })?;
+    let filter = |value, name: &str| {
+        crate::convert::extract_variable_names(value, name).map_err(|error| {
+            config_error_with_recovery_hints(
+                format!("invalid extraction {name} filter: {error}"),
+                Some(sc_composer::DiagnosticCode::ErrExtractInvalidRequest.as_str()),
+                vec![format!("use valid variable names in the {name} filter")],
+            )
+        })
+    };
+    let include = filter(include, "include")?;
+    let exclude = filter(exclude, "exclude")?;
     let request = sc_composer::ExtractRequest::new(template, rendered, format, &include, &exclude);
     sc_composer::extract(&request)
         .map(|inner| PyExtractionReport { inner })
@@ -344,8 +329,7 @@ fn expand_includes(
 ) -> PyResult<PyExpandedTemplate> {
     let py = template_path.py();
     let template_path = coerce_path_like(template_path)?;
-    let root = sc_composer::ConfiningRoot::new(coerce_path_like(root)?)
-        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
+    let root = sc_composer::ConfiningRoot::new(coerce_path_like(root)?).map_err(parse_error)?;
     let mut policy = policy
         .as_ref()
         .map_or_else(sc_composer::ComposePolicy::default, |policy| {
@@ -364,7 +348,7 @@ fn load_allowed_roots(start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
     let settings = sc_compose_config::load_from(&start).map_err(|error| {
         config_error(
             format!("failed to resolve configuration workspace root: {error}"),
-            Some("ERR_CONFIG_PARSE"),
+            Some(sc_composer::DiagnosticCode::ErrConfigParse.as_str()),
         )
     })?;
     Ok(PyEffectiveRoots {
@@ -445,7 +429,7 @@ fn extract_template_init_passes(
         .map_err(|error| {
             config_error(
                 format!("invalid template-init pass groups: {error}"),
-                Some("ERR_CONFIG_PARSE"),
+                Some(sc_composer::DiagnosticCode::ErrConfigParse.as_str()),
             )
         })?;
     groups
@@ -560,8 +544,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyLintReport>()?;
     module.add_function(wrap_pyfunction!(lint_templates, module)?)?;
     module.add_function(wrap_pyfunction!(compose, module)?)?;
+    module.add("compose_file", module.getattr("compose")?)?;
     module.add_function(wrap_pyfunction!(compose_multi_pass, module)?)?;
-    module.add_function(wrap_pyfunction!(compose_file, module)?)?;
     module.add_function(wrap_pyfunction!(validate, module)?)?;
     module.add_function(wrap_pyfunction!(resolve_template_path, module)?)?;
     module.add_function(wrap_pyfunction!(resolve_profile, module)?)?;

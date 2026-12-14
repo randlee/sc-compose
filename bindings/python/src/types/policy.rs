@@ -9,7 +9,7 @@ use crate::convert::{
     extract_profile_name, extract_var_map, extract_variable_names, json_to_py,
 };
 use crate::enums::{parse_json_escape_mode, parse_profile_kind, parse_unknown_variable_policy};
-use crate::errors::{compose_error_to_pyerr, config_error, validation_error};
+use crate::errors::{compose_error_to_pyerr, config_error, parse_error, validation_error};
 
 pub(crate) fn python_string_repr(py: Python<'_>, value: &str) -> PyResult<String> {
     PyString::new(py, value).repr()?.extract()
@@ -137,7 +137,7 @@ impl PyConfiningRoot {
         let path = coerce_path_like(path)?;
         ConfiningRoot::new(&path)
             .map(|inner| Self { inner })
-            .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))
+            .map_err(parse_error)
     }
 
     fn confine(&self, candidate: &Bound<'_, PyAny>) -> PyResult<String> {

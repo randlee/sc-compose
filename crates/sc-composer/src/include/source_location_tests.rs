@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 //! Line origins of expanded template text (ADR-0026 D10).
 
 use std::collections::BTreeMap;

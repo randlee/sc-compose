@@ -1,12 +1,10 @@
 use pyo3::prelude::*;
 use pyo3::types::{PyInt, PyList, PyTuple};
 
-use crate::errors::validation_error;
+use crate::errors::{parse_error, validation_error};
 
 pub(crate) fn json_to_py(py: Python<'_>, value: &impl serde::Serialize) -> PyResult<Py<PyAny>> {
-    let json = serde_json::to_string(value).map_err(|error| {
-        crate::errors::config_error(error.to_string(), Some("ERR_CONFIG_PARSE"))
-    })?;
+    let json = serde_json::to_string(value).map_err(parse_error)?;
     Ok(py.import("json")?.call_method1("loads", (json,))?.unbind())
 }
 

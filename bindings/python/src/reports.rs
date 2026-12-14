@@ -7,11 +7,10 @@ use pyo3::prelude::*;
 use sc_compose_reports as reports;
 
 use crate::convert::{coerce_path_like, json_to_py};
-use crate::errors::{config_error, reports_error_to_pyerr};
+use crate::errors::{config_error, parse_error, reports_error_to_pyerr};
 
 fn serialized(value: &impl serde::Serialize) -> PyResult<serde_json::Value> {
-    serde_json::to_value(value)
-        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))
+    serde_json::to_value(value).map_err(parse_error)
 }
 
 macro_rules! report_result {
@@ -135,8 +134,7 @@ fn reports_smoke(
     archive: bool,
 ) -> PyResult<PyReportsSmokeResult> {
     let root_path = path(root)?;
-    let confined = sc_composer::ConfiningRoot::new(&root_path)
-        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
+    let confined = sc_composer::ConfiningRoot::new(&root_path).map_err(parse_error)?;
     let mut policy = sc_composer::ComposePolicy::default();
     crate::config::apply_config(root.py(), &confined, &mut policy)?;
     let value = reports::reports_smoke(
@@ -186,7 +184,7 @@ fn report_render_many(
     if template.is_some() && family.is_some() {
         return Err(config_error(
             "template and family are mutually exclusive".to_owned(),
-            Some("ERR_CONFIG_PARSE"),
+            Some(sc_composer::DiagnosticCode::ErrConfigParse.as_str()),
         ));
     }
     let template = template

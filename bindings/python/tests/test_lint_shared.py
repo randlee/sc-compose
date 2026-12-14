@@ -44,6 +44,13 @@ def test_sweep_configuration_error_returns_the_cli_report(tmp_path: Path, sc_com
     assert (root / wheel.payload["report"]).is_file()
 
 
+def test_missing_lint_root_uses_config_parse_error(tmp_path: Path) -> None:
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.lint_templates(root=tmp_path / "missing-root")
+
+    assert caught.value.code == sc_compose.DiagnosticCode.ERR_CONFIG_PARSE
+
+
 def test_artifact_write_failure_keeps_the_cli_error_code(tmp_path: Path, sc_compose_cli: Path) -> None:
     root = tmp_path.resolve()
     (root / "clean.json.j2").write_text('{"value": {{ value | tojson }}}\n', encoding="utf-8")

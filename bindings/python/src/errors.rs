@@ -253,6 +253,13 @@ pub(crate) fn config_error(message: String, code: Option<&str>) -> PyErr {
     exception_with_attrs(|types| &types.config, &message, code)
 }
 
+pub(crate) fn parse_error(error: impl std::fmt::Display) -> PyErr {
+    config_error(
+        error.to_string(),
+        Some(DiagnosticCode::ErrConfigParse.as_str()),
+    )
+}
+
 #[allow(
     clippy::needless_pass_by_value,
     reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."

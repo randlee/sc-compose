@@ -117,7 +117,10 @@ fn store(
 }
 
 fn pack_error(message: String) -> PyErr {
-    config_error(message, Some("ERR_CONFIG_PARSE"))
+    config_error(
+        message,
+        Some(sc_composer::DiagnosticCode::ErrConfigParse.as_str()),
+    )
 }
 
 fn classified_pack_error(error: &PackError) -> PyErr {

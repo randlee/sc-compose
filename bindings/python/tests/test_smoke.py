@@ -1254,6 +1254,14 @@ def test_d4_py_verify_reports_clean_and_builtin_override(tmp_path: Path) -> None
     assert "clean=True" in repr(result)
 
 
+def test_d4_py_verify_rejects_non_pathlike_deployed_path(tmp_path: Path) -> None:
+    write(tmp_path / "verify.md.j2", "hello {{ name }}\n")
+    request = make_file_request(tmp_path, "verify.md.j2", vars_input={"name": "world"})
+
+    with pytest.raises(TypeError):
+        sc_compose.verify(request, 3)
+
+
 def test_d4_py_verify_reports_drift_and_diff(tmp_path: Path) -> None:
     write(tmp_path / "verify.md.j2", "hello {{ name }}\n")
     write(tmp_path / "deployed.md", "hello drifted")

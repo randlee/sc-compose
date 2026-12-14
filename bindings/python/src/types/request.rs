@@ -11,7 +11,7 @@ use crate::convert::{
     coerce_path_like, extract_runtime_kind, extract_string_map, extract_supporting_templates,
     extract_var_map,
 };
-use crate::errors::config_error;
+use crate::errors::parse_error;
 
 #[pyclass(name = "ComposeRequest")]
 #[derive(Clone, Debug)]
@@ -56,8 +56,7 @@ impl PyComposeRequest {
         runtime: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
         let root_string = coerce_path_like(root)?;
-        let root_path = ConfiningRoot::new(&root_string)
-            .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
+        let root_path = ConfiningRoot::new(&root_string).map_err(parse_error)?;
         let mut effective_policy = policy
             .as_ref()
             .map_or_else(ComposePolicy::default, |policy| policy.inner.clone());
