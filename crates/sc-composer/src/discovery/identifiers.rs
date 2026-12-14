@@ -89,9 +89,14 @@ pub(super) fn collect_identifiers(
 fn is_builtin_function_call(candidate: &str, expression: &str) -> bool {
     candidate == "raise_exception"
         && expression.match_indices(candidate).all(|(start, _)| {
-            expression[start + candidate.len()..]
-                .trim_start()
-                .starts_with('(')
+            (start > 0
+                && expression[..start]
+                    .chars()
+                    .next_back()
+                    .is_some_and(is_identifier_char))
+                || expression[start + candidate.len()..]
+                    .trim_start()
+                    .starts_with('(')
         })
 }
 

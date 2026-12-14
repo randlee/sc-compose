@@ -88,6 +88,34 @@ fn bare_raise_exception_is_undefined_and_strictly_undeclared() {
 }
 
 #[test]
+fn strict_raise_exception_call_ignores_identifier_suffix_occurrence() {
+    let root = temp_root("raise-call-identifier-suffix");
+    write_file(
+        &root.join("call.j2"),
+        "---\ndefaults:\n  my_raise_exception: false\n---\n{{ raise_exception('bad') if my_raise_exception else 'ok' }}\n",
+    );
+
+    let output = sc_compose()
+        .args(["render", "--root"])
+        .arg(&root)
+        .args(["--file", "call.j2", "--strict", "--json"])
+        .output()
+        .unwrap();
+
+    assert!(output.status.success(), "{output:?}");
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["payload"]["body"], "ok", "{json}");
+    assert!(
+        !json["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|diagnostic| diagnostic["code"] == "ERR_VAL_UNDECLARED_TOKEN"),
+        "{json}"
+    );
+}
+
+#[test]
 fn later_pass_path_is_present_without_all_and_for_checked_validate() {
     let root = temp_root("pass-raise-all-entrypoints")
         .canonicalize()
