@@ -131,7 +131,7 @@ where
     };
     if !wants_json {
         for warning in &context.settings.warnings {
-            eprintln!("{}", config_context::format_config_warning(warning));
+            eprintln!("{}", warning.coded_message());
         }
     }
     let logger = match build_logger(context.settings.log_root.value.clone(), wants_json) {

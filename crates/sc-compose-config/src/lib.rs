@@ -1,10 +1,10 @@
 //! Layered configuration for sc-compose deliverables.
 
-mod files;
 mod load;
 
 pub use load::load;
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -24,7 +24,7 @@ pub struct LoadContext {
     /// Original absolute workspace path for presentation.
     pub workspace_display_root: Option<PathBuf>,
     /// Process current directory for defaults independent of the workspace root.
-    pub current_dir: Option<PathBuf>,
+    pub current_dir: PathBuf,
     /// Home directory, if available.
     pub home: Option<PathBuf>,
     /// Executable directory, if available.
@@ -34,36 +34,28 @@ pub struct LoadContext {
 }
 
 impl LoadContext {
-    fn current_dir_or_workspace(&self) -> &Path {
-        self.current_dir.as_deref().unwrap_or(&self.workspace_root)
-    }
     /// Capture process inputs for an already-canonical workspace root.
-    #[must_use]
-    pub fn from_process(workspace_root: PathBuf) -> Self {
-        Self::from_process_with_current_dir(workspace_root, std::env::current_dir())
-    }
-
-    fn from_process_with_current_dir(
-        workspace_root: PathBuf,
-        current_dir: std::io::Result<PathBuf>,
-    ) -> Self {
+    ///
+    /// # Errors
+    /// Returns an I/O error when the current directory cannot be read.
+    pub fn from_process(workspace_root: PathBuf) -> std::io::Result<Self> {
+        let current_dir = std::env::current_dir()?;
         let environment = std::env::vars_os().collect::<Vec<_>>();
-        let home = environment
-            .iter()
-            .find(|(key, _)| key == if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-            .map(|(_, value)| PathBuf::from(value));
+        let home = env_path(
+            &environment,
+            if cfg!(windows) { "USERPROFILE" } else { "HOME" },
+        );
         let exe_dir = std::env::current_exe()
             .ok()
             .and_then(|path| path.parent().map(std::path::Path::to_path_buf));
-        let current_dir = current_dir.ok();
-        Self {
+        Ok(Self {
             workspace_root,
             workspace_display_root: None,
             current_dir,
             home,
             exe_dir,
             environment,
-        }
+        })
     }
 }
 
@@ -72,23 +64,21 @@ impl LoadContext {
 /// # Errors
 /// Returns an I/O error if the workspace or current directory cannot be resolved.
 pub fn load_from(start: &Path) -> std::io::Result<Settings> {
-    load_from_with_current_dir(start, std::env::current_dir())
-}
-
-fn load_from_with_current_dir(
-    start: &Path,
-    current_dir: std::io::Result<PathBuf>,
-) -> std::io::Result<Settings> {
     let root = start.canonicalize()?;
-    let cwd = current_dir?;
-    let display = if start.is_absolute() {
+    let mut context = LoadContext::from_process(root)?;
+    context.workspace_display_root = Some(if start.is_absolute() {
         start.to_path_buf()
     } else {
-        cwd.join(start)
-    };
-    let mut context = LoadContext::from_process_with_current_dir(root, Ok(cwd));
-    context.workspace_display_root = Some(display);
+        context.current_dir.join(start)
+    });
     Ok(load(&context))
+}
+
+fn env_path(environment: &[(OsString, OsString)], name: &str) -> Option<PathBuf> {
+    environment
+        .iter()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| PathBuf::from(value))
 }
 
 /// Origin of an effective setting.
@@ -143,6 +133,18 @@ pub struct AllowedRoot {
     pub source: SettingSource,
 }
 
+impl AllowedRoot {
+    /// Project the public root fields used by language adapters.
+    #[must_use]
+    pub fn fields(&self) -> BTreeMap<String, String> {
+        BTreeMap::from([
+            ("name".to_owned(), self.name.clone()),
+            ("path".to_owned(), self.display_path.display().to_string()),
+            ("source".to_owned(), self.source.to_string()),
+        ])
+    }
+}
+
 /// A nonfatal configuration problem.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ConfigWarning {
@@ -178,6 +180,21 @@ pub enum ConfigWarning {
 }
 
 impl ConfigWarning {
+    /// Format the stable code and warning text for human output.
+    #[must_use]
+    pub fn coded_message(&self) -> String {
+        format!("{}: {self}", self.code())
+    }
+
+    /// Project the public warning fields used by language adapters.
+    #[must_use]
+    pub fn fields(&self) -> BTreeMap<String, String> {
+        BTreeMap::from([
+            ("code".to_owned(), self.code().to_owned()),
+            ("message".to_owned(), self.to_string()),
+        ])
+    }
+
     /// Stable diagnostic code.
     #[must_use]
     pub const fn code(&self) -> &'static str {
@@ -241,45 +258,57 @@ pub struct Settings {
     pub warnings: Vec<ConfigWarning>,
 }
 
-fn examples_dir(data_dir: Option<&Resolved<PathBuf>>) -> Option<PathBuf> {
-    data_dir.map(|path| path.value.join("examples"))
-}
-
 impl Settings {
     /// Return the bundled examples directory, if the data directory is known.
     #[must_use]
     pub fn examples_dir(&self) -> Option<PathBuf> {
-        examples_dir(self.data_dir.as_ref())
+        self.data_dir
+            .as_ref()
+            .map(|path| path.value.join("examples"))
     }
 }
 
 #[cfg(test)]
-mod process_tests {
+mod projection_tests {
     use super::*;
 
     #[test]
-    fn unavailable_current_directory_is_reported() {
-        let root = PathBuf::from("workspace");
-        let mut context = LoadContext::from_process_with_current_dir(
-            root.clone(),
-            Err(std::io::Error::other("controlled failure")),
+    fn warning_fields_and_coded_message_keep_exact_contract() {
+        let warning = ConfigWarning::UnknownKey {
+            key: "unsupported".to_owned(),
+            source: SettingSource::Env("SC_COMPOSE__UNSUPPORTED".to_owned()),
+        };
+        assert_eq!(
+            warning.coded_message(),
+            "WARN_CONFIG_UNKNOWN_KEY: unknown key unsupported (env:SC_COMPOSE__UNSUPPORTED)"
         );
-        context.home = None;
-        context.exe_dir = None;
-        context.environment.clear();
-        let settings = load(&context);
-        assert_eq!(settings.log_root.value, root.join(".sc-compose"));
-        assert!(settings.warnings.iter().any(|warning| matches!(warning, ConfigWarning::FileUnreadable { message, .. } if message.contains("current directory"))));
+        assert_eq!(
+            warning.fields(),
+            BTreeMap::from([
+                ("code".to_owned(), "WARN_CONFIG_UNKNOWN_KEY".to_owned()),
+                (
+                    "message".to_owned(),
+                    "unknown key unsupported (env:SC_COMPOSE__UNSUPPORTED)".to_owned()
+                ),
+            ])
+        );
     }
 
     #[test]
-    fn load_from_propagates_unavailable_current_directory() {
-        let root = tempfile::tempdir().unwrap();
-        let result = load_from_with_current_dir(
-            root.path(),
-            Err(std::io::Error::other("controlled failure")),
+    fn root_fields_use_display_path_and_source() {
+        let root = AllowedRoot {
+            name: "shared".to_owned(),
+            path: PathBuf::from("canonical"),
+            display_path: PathBuf::from("display"),
+            source: SettingSource::BuiltIn,
+        };
+        assert_eq!(
+            root.fields(),
+            BTreeMap::from([
+                ("name".to_owned(), "shared".to_owned()),
+                ("path".to_owned(), "display".to_owned()),
+                ("source".to_owned(), "built_in".to_owned()),
+            ])
         );
-        let error = result.expect_err("current directory failure must be returned");
-        assert_eq!(error.to_string(), "controlled failure");
     }
 }

@@ -33,29 +33,12 @@ struct PyEffectiveRoots {
 impl PyEffectiveRoots {
     #[getter]
     fn roots(&self) -> Vec<BTreeMap<String, String>> {
-        self.roots
-            .iter()
-            .map(|root| {
-                BTreeMap::from([
-                    ("name".to_owned(), root.name.clone()),
-                    ("path".to_owned(), root.display_path.display().to_string()),
-                    ("source".to_owned(), root.source.to_string()),
-                ])
-            })
-            .collect()
+        self.roots.iter().map(AllowedRoot::fields).collect()
     }
 
     #[getter]
     fn warnings(&self) -> Vec<BTreeMap<String, String>> {
-        self.warnings
-            .iter()
-            .map(|warning| {
-                BTreeMap::from([
-                    ("code".to_owned(), warning.code().to_owned()),
-                    ("message".to_owned(), warning.to_string()),
-                ])
-            })
-            .collect()
+        self.warnings.iter().map(ConfigWarning::fields).collect()
     }
 }
 
@@ -625,6 +608,15 @@ impl PyBeadComposeRequest {
     }
 }
 
+fn load_settings(py: Python<'_>, start: &Path) -> PyResult<sc_compose_config::Settings> {
+    sc_compose_config::load_from(start).map_err(|error| {
+        request_error(
+            py,
+            format!("failed to resolve configuration workspace root: {error}"),
+        )
+    })
+}
+
 fn load_execution_config(
     py: Python<'_>,
     working_directory: &Path,
@@ -638,15 +630,10 @@ fn load_execution_config(
             },
         )
     })?;
-    let settings = sc_compose_config::load_from(working_directory).map_err(|error| {
-        request_error(
-            py,
-            format!("failed to resolve configuration workspace root: {error}"),
-        )
-    })?;
+    let settings = load_settings(py, working_directory)?;
     let warnings = py.import("warnings")?;
     for warning in &settings.warnings {
-        warnings.call_method1("warn", (format!("{}: {warning}", warning.code()),))?;
+        warnings.call_method1("warn", (warning.coded_message(),))?;
     }
     Ok((
         settings
@@ -661,12 +648,7 @@ fn load_execution_config(
 #[pyfunction]
 fn load_allowed_roots(py: Python<'_>, start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
     let start = coerce_path(py, start, "start")?;
-    let settings = sc_compose_config::load_from(&start).map_err(|error| {
-        request_error(
-            py,
-            format!("failed to resolve configuration workspace root: {error}"),
-        )
-    })?;
+    let settings = load_settings(py, &start)?;
     Ok(PyEffectiveRoots {
         roots: settings.allowed_roots,
         warnings: settings.warnings,

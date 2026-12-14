@@ -14,7 +14,7 @@ pub(crate) fn apply_config(
         .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
     let warnings = py.import("warnings")?;
     for warning in &settings.warnings {
-        warnings.call_method1("warn", (format!("{}: {warning}", warning.code()),))?;
+        warnings.call_method1("warn", (warning.coded_message(),))?;
     }
     let report = settings.root_report();
     policy.allowed_roots.extend(

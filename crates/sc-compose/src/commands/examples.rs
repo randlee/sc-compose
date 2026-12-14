@@ -72,7 +72,7 @@ mod injected_settings_tests {
         let settings = sc_compose_config::load(&sc_compose_config::LoadContext {
             workspace_root: root.clone(),
             workspace_display_root: None,
-            current_dir: Some(root),
+            current_dir: root,
             home: None,
             exe_dir: None,
             environment: Vec::new(),

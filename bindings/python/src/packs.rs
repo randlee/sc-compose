@@ -85,7 +85,8 @@ fn store(
     examples: bool,
 ) -> PyResult<TemplateStore> {
     let cwd = std::env::current_dir().map_err(|error| pack_error(error.to_string()))?;
-    let mut context = sc_compose_config::LoadContext::from_process(cwd);
+    let mut context = sc_compose_config::LoadContext::from_process(cwd)
+        .map_err(|error| pack_error(error.to_string()))?;
     if let Some(path) = explicit {
         let key = if examples {
             sc_compose_config::DATA_DIR_ENV
@@ -100,7 +101,7 @@ fn store(
     let settings = sc_compose_config::load(&context);
     for warning in &settings.warnings {
         py.import("warnings")?
-            .call_method1("warn", (format!("{}: {warning}", warning.code()),))?;
+            .call_method1("warn", (warning.coded_message(),))?;
     }
     let root = if examples {
         settings.examples_dir()

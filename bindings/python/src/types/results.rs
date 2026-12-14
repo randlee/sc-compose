@@ -29,29 +29,12 @@ pub(crate) struct PyEffectiveRoots {
 impl PyEffectiveRoots {
     #[getter]
     fn roots(&self) -> Vec<BTreeMap<String, String>> {
-        self.roots
-            .iter()
-            .map(|root| {
-                BTreeMap::from([
-                    ("name".to_owned(), root.name.clone()),
-                    ("path".to_owned(), root.display_path.display().to_string()),
-                    ("source".to_owned(), root.source.to_string()),
-                ])
-            })
-            .collect()
+        self.roots.iter().map(AllowedRoot::fields).collect()
     }
 
     #[getter]
     fn warnings(&self) -> Vec<BTreeMap<String, String>> {
-        self.warnings
-            .iter()
-            .map(|warning| {
-                BTreeMap::from([
-                    ("code".to_owned(), warning.code().to_owned()),
-                    ("message".to_owned(), warning.to_string()),
-                ])
-            })
-            .collect()
+        self.warnings.iter().map(ConfigWarning::fields).collect()
     }
 }
 

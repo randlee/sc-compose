@@ -181,10 +181,6 @@ fn command_root(command: &Command) -> Option<&Path> {
     }
 }
 
-pub(crate) fn format_config_warning(warning: &ConfigWarning) -> String {
-    format!("{}: {warning}", warning.code())
-}
-
 pub(crate) fn setting_path(
     value: Option<&sc_compose_config::Resolved<PathBuf>>,
     name: &str,

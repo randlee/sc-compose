@@ -1,26 +1,18 @@
 //! Layer collection and effective configuration resolution.
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 
-use sc_config::Layers;
+use sc_config::{ConfigError, FileSource, Layers};
 use serde_json::Value;
 
-use crate::files::LenientFile;
 use crate::{AllowedRoot, ConfigWarning, LoadContext, Resolved, SettingSource, Settings};
 
 struct Loader<'a> {
     ctx: &'a LoadContext,
-    warnings: Rc<RefCell<Vec<ConfigWarning>>>,
+    warnings: Vec<ConfigWarning>,
     roots: BTreeMap<String, Option<Root>>,
-    templates_dir: Option<Resolved<PathBuf>>,
-    data_dir: Option<Resolved<PathBuf>>,
-    log_root: Resolved<PathBuf>,
-    bd_executable: Option<Resolved<PathBuf>>,
-    default_templates: Option<Resolved<PathBuf>>,
-    default_data: Option<Resolved<PathBuf>>,
+    paths: BTreeMap<String, Resolved<PathBuf>>,
 }
 
 struct Root {
@@ -89,22 +81,23 @@ fn builtin(value: PathBuf) -> Resolved<PathBuf> {
     }
 }
 
-fn env_path(ctx: &LoadContext, name: &str) -> Option<PathBuf> {
-    ctx.environment
-        .iter()
-        .find(|(key, _)| key == name)
-        .map(|(_, value)| PathBuf::from(value))
-}
+const PATH_KEYS: [(&str, Option<&str>); 4] = [
+    ("templates_dir", Some(crate::TEMPLATE_DIR_ENV)),
+    ("data_dir", Some(crate::DATA_DIR_ENV)),
+    ("log_root", Some(crate::LOG_ROOT_ENV)),
+    ("bd_executable", None),
+];
 
 fn platform_data(ctx: &LoadContext) -> Option<PathBuf> {
     if cfg!(windows) {
-        env_path(ctx, "APPDATA").or_else(|| env_path(ctx, "LOCALAPPDATA"))
+        crate::env_path(&ctx.environment, "APPDATA")
+            .or_else(|| crate::env_path(&ctx.environment, "LOCALAPPDATA"))
     } else if cfg!(target_os = "macos") {
         ctx.home
             .as_ref()
             .map(|home| home.join("Library/Application Support"))
     } else {
-        env_path(ctx, "XDG_DATA_HOME")
+        crate::env_path(&ctx.environment, "XDG_DATA_HOME")
             .or_else(|| ctx.home.as_ref().map(|home| home.join(".local/share")))
     }
 }
@@ -149,30 +142,11 @@ fn dropin_paths(
 /// Load every available configuration layer. Problems become warnings.
 #[must_use]
 pub fn load(ctx: &LoadContext) -> Settings {
-    let default_templates =
-        platform_data(ctx).map(|path| builtin(path.join("sc-compose/templates")));
-    let default_data = ctx
-        .exe_dir
-        .as_ref()
-        .map(|path| builtin(path.join("../share/sc-compose")));
-    let warnings = if ctx.current_dir.is_none() {
-        vec![ConfigWarning::FileUnreadable {
-            path: ctx.workspace_root.clone(),
-            message: "cannot determine current directory; using workspace root".to_owned(),
-        }]
-    } else {
-        Vec::new()
-    };
     let mut loader = Loader {
         ctx,
-        warnings: Rc::new(RefCell::new(warnings)),
+        warnings: Vec::new(),
         roots: BTreeMap::new(),
-        templates_dir: default_templates.clone(),
-        data_dir: default_data.clone(),
-        log_root: builtin(ctx.current_dir_or_workspace().join(".sc-compose")),
-        bd_executable: None,
-        default_templates,
-        default_data,
+        paths: BTreeMap::new(),
     };
     loader.files();
     loader.environment();
@@ -181,12 +155,10 @@ pub fn load(ctx: &LoadContext) -> Settings {
 
 impl Loader<'_> {
     fn file(&mut self, path: &Path, display_path: &Path, base: &Path, source: &SettingSource) {
-        let layer = LenientFile {
-            path: path.to_path_buf(),
-            display_path: display_path.to_path_buf(),
-            warnings: Rc::clone(&self.warnings),
-        };
-        match Layers::new().push(layer).resolve() {
+        match Layers::new()
+            .push(FileSource::new(path).optional())
+            .resolve()
+        {
             Ok(resolved) => {
                 if let Some(entries) = resolved.value.as_object() {
                     for (key, value) in entries {
@@ -194,13 +166,35 @@ impl Loader<'_> {
                     }
                 }
             }
-            Err(error) => self
-                .warnings
-                .borrow_mut()
-                .push(ConfigWarning::FileUnreadable {
-                    path: display_path.to_path_buf(),
-                    message: error.to_string(),
-                }),
+            Err(error) => {
+                let warning = match error {
+                    ConfigError::Parse {
+                        line,
+                        column,
+                        message,
+                        ..
+                    } => ConfigWarning::FileUnparsable {
+                        path: display_path.to_path_buf(),
+                        line,
+                        column,
+                        message,
+                    },
+                    other => {
+                        let error = match other {
+                            ConfigError::Read { source, .. } => ConfigError::Read {
+                                path: display_path.to_path_buf(),
+                                source,
+                            },
+                            other => other,
+                        };
+                        ConfigWarning::FileUnreadable {
+                            path: display_path.to_path_buf(),
+                            message: error.to_string(),
+                        }
+                    }
+                };
+                self.warnings.push(warning);
+            }
         }
     }
 
@@ -212,20 +206,17 @@ impl Loader<'_> {
                     let paths = dropin_paths(
                         &dir,
                         entries.map(|entry| entry.map(|entry| entry.path())),
-                        &mut self.warnings.borrow_mut(),
+                        &mut self.warnings,
                     );
                     for path in paths {
                         self.file(&path, &path, home, &SettingSource::DropIn(path.clone()));
                     }
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                Err(error) => self
-                    .warnings
-                    .borrow_mut()
-                    .push(ConfigWarning::FileUnreadable {
-                        path: dir,
-                        message: error.to_string(),
-                    }),
+                Err(error) => self.warnings.push(ConfigWarning::FileUnreadable {
+                    path: dir,
+                    message: error.to_string(),
+                }),
             }
             for name in ["sc-compose.toml", "sc-compose.local.toml"] {
                 let path = home.join(".sc").join(name);
@@ -284,11 +275,8 @@ impl Loader<'_> {
             }
             return;
         }
-        if !matches!(
-            key,
-            "templates_dir" | "data_dir" | "log_root" | "bd_executable"
-        ) {
-            self.warnings.borrow_mut().push(ConfigWarning::UnknownKey {
+        if !PATH_KEYS.iter().any(|(name, _)| *name == key) {
+            self.warnings.push(ConfigWarning::UnknownKey {
                 key: key.into(),
                 source: source.clone(),
             });
@@ -311,29 +299,19 @@ impl Loader<'_> {
     }
 
     fn set_path(&mut self, key: &str, value: Option<Resolved<PathBuf>>) {
-        match key {
-            "templates_dir" => {
-                self.templates_dir = value.or_else(|| self.default_templates.clone());
-            }
-            "data_dir" => self.data_dir = value.or_else(|| self.default_data.clone()),
-            "log_root" => {
-                self.log_root = value.unwrap_or_else(|| {
-                    builtin(self.ctx.current_dir_or_workspace().join(".sc-compose"))
-                });
-            }
-            "bd_executable" => self.bd_executable = value,
-            _ => unreachable!(),
+        if let Some(value) = value {
+            self.paths.insert(key.to_owned(), value);
+        } else {
+            self.paths.remove(key);
         }
     }
 
-    fn invalid(&self, key: &str, source: &SettingSource, message: &str) {
-        self.warnings
-            .borrow_mut()
-            .push(ConfigWarning::InvalidValue {
-                key: key.into(),
-                source: source.clone(),
-                message: message.into(),
-            });
+    fn invalid(&mut self, key: &str, source: &SettingSource, message: &str) {
+        self.warnings.push(ConfigWarning::InvalidValue {
+            key: key.into(),
+            source: source.clone(),
+            message: message.into(),
+        });
     }
 
     fn root(&mut self, name: &str, value: &Value, base: &Path, source: &SettingSource) {
@@ -366,17 +344,15 @@ impl Loader<'_> {
             }
             Ok(_) => {
                 self.roots.insert(name.into(), None);
-                self.warnings
-                    .borrow_mut()
-                    .push(ConfigWarning::RootNotFolder {
-                        name: name.into(),
-                        path,
-                        source: source.clone(),
-                    });
+                self.warnings.push(ConfigWarning::RootNotFolder {
+                    name: name.into(),
+                    path,
+                    source: source.clone(),
+                });
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 self.roots.insert(name.into(), None);
-                self.warnings.borrow_mut().push(ConfigWarning::RootMissing {
+                self.warnings.push(ConfigWarning::RootMissing {
                     name: name.into(),
                     path,
                     source: source.clone(),
@@ -395,40 +371,24 @@ impl Loader<'_> {
         for (key, value) in entries {
             let Some(name) = key.to_str() else { continue };
             let source = SettingSource::Env(name.into());
-            let Some(value) = value.to_str() else {
-                if let Some(root) = name.strip_prefix("SC_COMPOSE__ALLOWED_ROOTS__") {
-                    self.root(
-                        &root.to_ascii_lowercase(),
-                        &Value::Null,
-                        &self.ctx.workspace_root,
-                        &source,
-                    );
-                } else if let Some(key) = name.strip_prefix("SC_COMPOSE__") {
-                    self.apply(
-                        &key.to_ascii_lowercase(),
-                        &Value::Null,
-                        &self.ctx.workspace_root,
-                        &source,
-                    );
-                }
-                continue;
-            };
             let base = self
                 .ctx
                 .workspace_display_root
                 .as_ref()
                 .unwrap_or(&self.ctx.workspace_root);
             if let Some(root) = name.strip_prefix("SC_COMPOSE__ALLOWED_ROOTS__") {
-                let value = if value == "false" {
-                    Value::Bool(false)
-                } else {
-                    Value::String(value.into())
+                let value = match value.to_str() {
+                    Some("false") => Value::Bool(false),
+                    Some(value) => Value::String(value.into()),
+                    None => Value::Null,
                 };
                 self.root(&root.to_ascii_lowercase(), &value, base, &source);
             } else if let Some(key) = name.strip_prefix("SC_COMPOSE__") {
                 self.apply(
                     &key.to_ascii_lowercase(),
-                    &Value::String(value.into()),
+                    &value
+                        .to_str()
+                        .map_or(Value::Null, |value| Value::String(value.into())),
                     base,
                     &source,
                 );
@@ -438,12 +398,9 @@ impl Loader<'_> {
     }
 
     fn legacy_environment(&mut self) {
-        for (env, key) in [
-            (crate::TEMPLATE_DIR_ENV, "templates_dir"),
-            (crate::DATA_DIR_ENV, "data_dir"),
-            (crate::LOG_ROOT_ENV, "log_root"),
-        ] {
-            if let Some(path) = env_path(self.ctx, env) {
+        for (key, env) in PATH_KEYS {
+            let Some(env) = env else { continue };
+            if let Some(path) = crate::env_path(&self.ctx.environment, env) {
                 if path.as_os_str().is_empty() || path.as_os_str().to_str().is_none() {
                     self.invalid(
                         key,
@@ -456,7 +413,7 @@ impl Loader<'_> {
                 let value = if key == "log_root" || path.is_absolute() {
                     path
                 } else {
-                    self.ctx.current_dir_or_workspace().join(path)
+                    self.ctx.current_dir.as_path().join(path)
                 };
                 let resolved = Resolved {
                     value,
@@ -468,32 +425,52 @@ impl Loader<'_> {
     }
 
     fn finish(mut self) -> Settings {
+        let templates_dir = self.paths.remove("templates_dir").or_else(|| {
+            platform_data(self.ctx).map(|path| builtin(path.join("sc-compose/templates")))
+        });
+        let data_dir = self.paths.remove("data_dir").or_else(|| {
+            self.ctx
+                .exe_dir
+                .as_ref()
+                .map(|path| builtin(path.join("../share/sc-compose")))
+        });
+        let log_root = self
+            .paths
+            .remove("log_root")
+            .unwrap_or_else(|| builtin(self.ctx.current_dir.join(".sc-compose")));
+        let bd_executable = self.paths.remove("bd_executable");
+        let mut settings = Settings {
+            allowed_roots: Vec::new(),
+            templates_dir,
+            data_dir,
+            log_root,
+            bd_executable,
+            warnings: self.warnings,
+        };
         let mut defaults = BTreeMap::new();
-        if let Some(path) = &self.templates_dir
-            && let Ok(canonical) = path.value.canonicalize()
-            && canonical.is_dir()
-        {
-            defaults.insert(
-                "sc-compose-templates".to_owned(),
-                Root {
-                    path: canonical,
-                    display: display_path(&path.value),
-                    source: SettingSource::BuiltIn,
-                },
-            );
-        }
-        if let Some(path) = crate::examples_dir(self.data_dir.as_ref())
-            && let Ok(canonical) = path.canonicalize()
-            && canonical.is_dir()
-        {
-            defaults.insert(
-                "sc-compose-examples".to_owned(),
-                Root {
-                    path: canonical,
-                    display: display_path(&path),
-                    source: SettingSource::BuiltIn,
-                },
-            );
+        for (name, path) in [
+            (
+                "sc-compose-templates",
+                settings
+                    .templates_dir
+                    .as_ref()
+                    .map(|path| path.value.clone()),
+            ),
+            ("sc-compose-examples", settings.examples_dir()),
+        ] {
+            if let Some(path) = path
+                && let Ok(canonical) = path.canonicalize()
+                && canonical.is_dir()
+            {
+                defaults.insert(
+                    name.to_owned(),
+                    Root {
+                        path: canonical,
+                        display: display_path(&path),
+                        source: SettingSource::BuiltIn,
+                    },
+                );
+            }
         }
         for (name, path) in self.roots {
             if let Some(path) = path {
@@ -502,7 +479,7 @@ impl Loader<'_> {
                 defaults.remove(&name);
             }
         }
-        let allowed_roots = defaults
+        settings.allowed_roots = defaults
             .into_iter()
             .map(|(name, root)| AllowedRoot {
                 name,
@@ -511,14 +488,7 @@ impl Loader<'_> {
                 source: root.source,
             })
             .collect();
-        Settings {
-            allowed_roots,
-            templates_dir: self.templates_dir.take(),
-            data_dir: self.data_dir.take(),
-            log_root: self.log_root,
-            bd_executable: self.bd_executable,
-            warnings: self.warnings.take(),
-        }
+        settings
     }
 }
 
