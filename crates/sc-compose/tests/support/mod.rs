@@ -44,6 +44,7 @@ impl TempFixture {
 pub struct ScComposeCommand {
     command: Command,
     log_root: TempFixture,
+    _env_root: TempFixture,
 }
 
 #[path = "../../../test-support/bounded_command.rs"]
@@ -115,17 +116,39 @@ impl ScComposeCommand {
     }
 
     pub fn status(&mut self) -> std::io::Result<std::process::ExitStatus> {
-        self.command.status()
+        bounded_command::try_run_command(&mut self.command).map(|output| output.status)
     }
 }
 
 pub fn sc_compose() -> ScComposeCommand {
     let log_root = TempFixture::new("sc-compose-logs");
+    let env_root = TempFixture::new("sc-compose-env");
+    let home = env_root.path.join("home");
+    let xdg_config_home = env_root.path.join("xdg-config");
+    fs::create_dir_all(&home).expect("create isolated HOME");
+    fs::create_dir_all(&xdg_config_home).expect("create isolated XDG_CONFIG_HOME");
     let mut command = Command::new(env!("CARGO_BIN_EXE_sc-compose"));
     command
         .stdin(Stdio::null())
-        .env("SC_LOG_ROOT", &log_root.path);
-    ScComposeCommand { command, log_root }
+        .env("SC_LOG_ROOT", &log_root.path)
+        .env("HOME", &home)
+        .env("USERPROFILE", &home)
+        .env("XDG_CONFIG_HOME", &xdg_config_home)
+        .env_remove("SC_COMPOSE_DATA_DIR")
+        .env_remove("SC_COMPOSE_TEMPLATE_DIR");
+    for (key, _) in std::env::vars_os() {
+        if key
+            .to_str()
+            .is_some_and(|name| name.starts_with("SC_COMPOSE__"))
+        {
+            command.env_remove(key);
+        }
+    }
+    ScComposeCommand {
+        command,
+        log_root,
+        _env_root: env_root,
+    }
 }
 
 pub fn parse_stdout(output: &std::process::Output) -> Value {

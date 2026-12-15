@@ -72,6 +72,10 @@ fn project_direct(
 }
 
 #[cfg(test)]
+#[path = "../../../crates/test-support/bounded_command.rs"]
+mod bounded_command;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use sc_composer_beads::{BeadComposeError, BeadDiagnostic, DirectPourOutcome};
@@ -83,16 +87,16 @@ mod tests {
             let outputs: Vec<_> = ["success", "error"]
                 .into_iter()
                 .map(|mode| {
-                    std::process::Command::new(std::env::current_exe().unwrap())
-                        .args([
-                            "--exact",
-                            "direct::tests::warnings_as_errors_preserve_direct_outcomes",
-                            "--nocapture",
-                        ])
-                        .env(CHILD, mode)
-                        .env("PYTHONWARNINGS", "error")
-                        .output()
-                        .unwrap()
+                    bounded_command::run_command(
+                        std::process::Command::new(std::env::current_exe().unwrap())
+                            .args([
+                                "--exact",
+                                "direct::tests::warnings_as_errors_preserve_direct_outcomes",
+                                "--nocapture",
+                            ])
+                            .env(CHILD, mode)
+                            .env("PYTHONWARNINGS", "error"),
+                    )
                 })
                 .collect();
             assert!(
