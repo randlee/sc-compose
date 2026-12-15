@@ -508,31 +508,20 @@ fn scaffold_files_equal_their_source_assets() {
 }
 
 #[test]
-fn family_lookup_ignores_unrelated_malformed_report_shape() {
-    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
-    let root = Scratch::new();
-    fs::create_dir_all(root.0.join("reports/catalog")).unwrap();
-    fs::write(
-        root.0.join("reports/catalog/reports.toml"),
+fn family_lookup_rejects_malformed_report_shape() {
+    for configuration in [
         "report = [{ id = 5 }]\n[reporting.templates.lint]\nsource = 'shared:lint'",
-    )
-    .unwrap();
-    fs::write(root.0.join("input.txt"), "report body").unwrap();
-    let result = report_render_many(
-        &root.0,
-        &SourceSetDefinition {
-            glob: "*.txt".into(),
-            template: Some(TemplateChoice::Family("lint".into())),
-            output_dir: "out".into(),
-        },
-    )
-    .unwrap();
-    assert_eq!(result.entries.len(), 1);
-    assert!(root.0.join(result.manifest_path).is_file());
-    assert_eq!(
-        report_catalog(&root.0).unwrap_err().code(),
-        Some(DiagnosticCode::ErrConfigParse)
-    );
+        "report = 'wrong shape'\n[reporting.templates.lint]\nsource = 'shared:lint'",
+    ] {
+        malformed_family_error(configuration);
+        let root = Scratch::new();
+        fs::create_dir_all(root.0.join("reports/catalog")).unwrap();
+        fs::write(root.0.join("reports/catalog/reports.toml"), configuration).unwrap();
+        assert_eq!(
+            report_catalog(&root.0).unwrap_err().code(),
+            Some(DiagnosticCode::ErrConfigParse)
+        );
+    }
 }
 
 #[test]
@@ -558,4 +547,37 @@ fn catalog_commands_ignore_unrelated_malformed_template_override() {
     let verified = reports_verify(&root.0).unwrap();
     assert_eq!(verified.required_count, 1);
     assert_eq!(verified.verified_count, 1);
+}
+
+#[test]
+fn index_and_verify_reject_artifacts_in_another_report_root() {
+    let root = Scratch::new();
+    reports_init(&root.0).unwrap();
+    fs::write(root.0.join("reports/latest/smoke/index.html"), "smoke").unwrap();
+    fs::create_dir_all(root.0.join("reports/latest/other")).unwrap();
+    fs::write(
+        root.0.join("reports/latest/other/foreign.html"),
+        "other report",
+    )
+    .unwrap();
+    let metadata = serde_json::json!({
+        "report_id":"smoke", "kind":"smoke", "produced_at":"fixed", "status":"pass",
+        "entrypoint":"reports/latest/smoke/index.html", "artifacts":["reports/latest/other/foreign.html"],
+    });
+    fs::write(
+        root.0.join("reports/latest/smoke/report.json"),
+        metadata.to_string(),
+    )
+    .unwrap();
+    for error in [
+        reports_index(&root.0).unwrap_err(),
+        reports_verify(&root.0).unwrap_err(),
+        sc_compose_reports::reports_publish_manifest(&root.0).unwrap_err(),
+    ] {
+        assert!(matches!(
+            &error,
+            sc_compose_reports::ReportsError::Usage { .. }
+        ));
+        assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    }
 }

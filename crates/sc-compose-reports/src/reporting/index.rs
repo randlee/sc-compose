@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::reporting::catalog::{CatalogError, load_report_catalog};
-use crate::reporting::output::ReportMetadata;
+use crate::reporting::output::{ReportMetadata, latest_report_root, validate_artifact};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReportIndexEntry {
@@ -148,17 +148,14 @@ fn index_entry(
                 ),
             });
         }
+        let report_root = latest_report_root(&report.id);
         for artifact in &metadata.artifacts {
-            let path = Path::new(artifact);
-            if !crate::path_utils::is_normalized_relative_path(path)
-                || artifact.contains('\\')
-                || artifact.as_bytes().get(1) == Some(&b':')
-            {
-                return Err(ReportIndexError::InvalidMetadata {
+            validate_artifact(Path::new(artifact), &report_root).map_err(|error| {
+                ReportIndexError::InvalidMetadata {
                     path: root.join(&report.metadata),
-                    message: format!("artifact must be a normalized relative path: {artifact}"),
-                });
-            }
+                    message: error.to_string(),
+                }
+            })?;
         }
         status = Some(metadata.status);
         produced_at = Some(metadata.produced_at);

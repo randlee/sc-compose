@@ -67,7 +67,7 @@ pub enum CatalogError {
 
 #[derive(Deserialize)]
 pub(super) struct CatalogDocument<T: Default> {
-    pub report: Option<toml::Value>,
+    pub report: Option<Vec<ReportDefinition>>,
     #[serde(default)]
     pub reporting: T,
 }
@@ -103,18 +103,11 @@ pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogErr
         }
     })?;
 
-    let reports: Vec<ReportDefinition> = document
-        .report
-        .ok_or_else(|| {
-            CatalogError::Invalid(format!(
-                "{REPORT_CATALOG_RELATIVE_PATH} must define one or more [[report]] entries"
-            ))
-        })?
-        .try_into()
-        .map_err(|source| CatalogError::Parse {
-            path: catalog_path.clone(),
-            source: Box::new(source),
-        })?;
+    let reports: Vec<ReportDefinition> = document.report.ok_or_else(|| {
+        CatalogError::Invalid(format!(
+            "{REPORT_CATALOG_RELATIVE_PATH} must define one or more [[report]] entries"
+        ))
+    })?;
     let mut seen_ids = BTreeSet::new();
     for report in &reports {
         super::output::validate_report_id(&report.id)

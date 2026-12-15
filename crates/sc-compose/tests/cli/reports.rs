@@ -1150,3 +1150,76 @@ path = "reports/templates/lint/report.html.j2"
     assert!(rendered.contains("Copy text"));
     assert!(rendered.contains("Copy json"));
 }
+
+#[test]
+fn reports_reject_sibling_artifacts_with_config_parse_exit() {
+    let root = tempfile::tempdir().unwrap();
+    write_report_catalog(
+        root.path(),
+        r#"[[report]]
+id = "smoke"
+kind = "smoke"
+producer = "fixture"
+required = true
+entrypoint = "reports/latest/smoke/index.html"
+metadata = "reports/latest/smoke/report.json"
+"#,
+    );
+    fs::create_dir_all(root.path().join("reports/latest/smoke")).unwrap();
+    fs::create_dir_all(root.path().join("reports/latest/other")).unwrap();
+    fs::write(root.path().join("reports/latest/smoke/index.html"), "smoke").unwrap();
+    fs::write(
+        root.path().join("reports/latest/other/foreign.html"),
+        "other",
+    )
+    .unwrap();
+    fs::write(root.path().join("reports/latest/smoke/report.json"), serde_json::json!({
+        "report_id":"smoke", "kind":"smoke", "produced_at":"fixed", "status":"pass",
+        "entrypoint":"reports/latest/smoke/index.html", "artifacts":["reports/latest/other/foreign.html"],
+    }).to_string()).unwrap();
+    for command in ["index", "verify", "publish-manifest"] {
+        let output = sc_compose()
+            .args(["reports", command, "--json", "--root"])
+            .arg(root.path())
+            .bounded_output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(3), "{output:?}");
+        let value = parse_stdout(&output);
+        assert_eq!(
+            value["diagnostics"][0]["code"], "ERR_CONFIG_PARSE",
+            "{value}"
+        );
+    }
+}
+
+#[test]
+fn family_lookup_rejects_malformed_report_data_with_config_parse_exit() {
+    let root = tempfile::tempdir().unwrap();
+    write_report_catalog(
+        root.path(),
+        "report = [{ id = 5 }]\n[reporting.templates.lint]\nsource = 'shared:lint'",
+    );
+    fs::write(root.path().join("input.txt"), "body").unwrap();
+    let output = sc_compose()
+        .args(["report-render-many", "--json", "--root"])
+        .arg(root.path())
+        .args([
+            "--id",
+            "sample",
+            "--glob",
+            "*.txt",
+            "--template-family",
+            "lint",
+            "--output-dir",
+            "out",
+        ])
+        .bounded_output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    let value = parse_stdout(&output);
+    assert_eq!(
+        value["diagnostics"][0]["code"], "ERR_CONFIG_PARSE",
+        "{value}"
+    );
+    assert!(!root.path().join("out/manifest.json").exists());
+}

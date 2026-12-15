@@ -31,6 +31,9 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Report index and verification reject sibling-report artifacts outside `reports/latest/<id>` with `ERR_CONFIG_PARSE` (exit 3), using the same artifact rule as publish-manifest.
+- Report family lookup rejects malformed `[[report]]` data with `ERR_CONFIG_PARSE` instead of ignoring it.
+
 - The minimum supported Rust version is now 1.98.1 (previously 1.94.1).
 - CLI output write failures that previously could panic now return `ERR_RENDER_WRITE` with exit status 2.
 - `extract --json` exits 2 when stdout cannot be written; v1.9.0 exited 3.

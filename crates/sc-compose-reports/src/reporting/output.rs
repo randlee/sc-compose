@@ -7,7 +7,7 @@ mod materialization;
 mod metadata;
 
 pub use layout::{ARCHIVE_ROOT_RELATIVE_PATH, LATEST_ROOT_RELATIVE_PATH};
-pub(super) use layout::{latest_report_root, validate_report_id};
+pub(super) use layout::{latest_report_root, validate_artifact, validate_report_id};
 pub use metadata::ReportMetadata;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -89,7 +89,7 @@ pub fn finalize_report_outputs(
     let relative_artifacts = latest_artifacts
         .iter()
         .map(|artifact| {
-            layout::relative_artifact(artifact, &latest_report_root)
+            layout::validate_artifact(artifact, &latest_report_root)
                 .map(|relative| (artifact.clone(), relative))
         })
         .collect::<Result<Vec<_>, _>>()?;
