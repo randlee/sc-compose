@@ -5,7 +5,7 @@ use anyhow::anyhow;
 use sc_composer::{ComposeRequest, Diagnostic};
 
 use crate::cli::RenderBehaviorArgs;
-use crate::commands::emit;
+use crate::commands::emit_with;
 use crate::{CommandError, print_diagnostic_messages};
 use sc_composer::to_forward_slash;
 
@@ -14,10 +14,10 @@ pub(super) fn emit_render_output(
     args: &RenderBehaviorArgs,
     result: &sc_composer::ComposeResult,
     checked_output: &sc_composer::CheckedOutput,
-    warnings: &[Diagnostic],
     render_check: Option<sc_composer::RenderCheckReport>,
     context: &crate::config_context::CommandContext,
 ) -> Result<(), CommandError> {
+    let warnings = &result.warnings;
     let resolved_path = &result.resolve_result.resolved_path;
     let rendered_text = checked_output.body();
     let add_stdout_newline = !(result.resolved_files.len() > 1
@@ -33,14 +33,9 @@ pub(super) fn emit_render_output(
         rendered_text,
         add_stdout_newline,
     )?;
-    let payload = if context.json {
-        render_json_payload(args, resolved_path, rendered_text, render_check, &output)?
-    } else {
-        serde_json::Value::Null
-    };
-    emit(
+    emit_with(
         context,
-        &payload,
+        || render_json_payload(args, resolved_path, rendered_text, render_check, &output),
         warnings,
         crate::exit_codes::SUCCESS,
         || {

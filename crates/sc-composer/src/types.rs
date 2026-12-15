@@ -563,6 +563,8 @@ pub struct InitResult {
     pub prompts_dir: PathBuf,
     /// Whether `.gitignore` was updated.
     pub gitignore_updated: bool,
+    /// Relative paths created or updated during initialization.
+    pub created: Vec<String>,
     /// Templates scanned during initialization.
     pub scanned_templates: Vec<PathBuf>,
     /// Recommendations emitted during scanning.

@@ -193,7 +193,7 @@ mod tests {
         };
         assert_eq!(init.file, std::path::PathBuf::from("prompt.md"));
         assert_eq!(
-            cli.pass_inputs.unwrap(),
+            cli.pass_inputs,
             vec![PassInputArgs {
                 pass_number: 1,
                 vars: vec![("name".to_owned(), "Ada".to_owned())],

@@ -7,7 +7,7 @@ use crate::CommandError;
 use crate::cli::{CommonArgs, InputArgs, PassInputArgs};
 use crate::render_request::mode::{build_mode, build_root, runtime_kind};
 use crate::render_request::vars::{
-    compose_policy, load_cli_and_file_vars, load_pass_inputs, load_prefixed_env_vars,
+    compose_policy, load_input_vars, load_pass_inputs, load_prefixed_env_vars,
 };
 use sc_compose_packs::TemplatePack;
 
@@ -25,7 +25,7 @@ pub(crate) fn build_request(
             load_pass_inputs(passes, &mut blocks.stdin)?,
         ),
         None => (
-            load_cli_and_file_vars(&args.input, &mut blocks.stdin)?,
+            load_input_vars(&args.input.var_file, &args.input.vars, &mut blocks.stdin)?,
             sc_composer::MultiPassPolicy::default(),
         ),
     };
@@ -61,7 +61,7 @@ pub(crate) fn build_named_request(
             template_path: pack.template_path.clone(),
         },
         root,
-        vars_input: load_cli_and_file_vars(input, &mut blocks.stdin)?,
+        vars_input: load_input_vars(&input.var_file, &input.vars, &mut blocks.stdin)?,
         vars_env: load_prefixed_env_vars(input)?,
         vars_defaults: pack.input_defaults.clone(),
         guidance_block: blocks.guidance,

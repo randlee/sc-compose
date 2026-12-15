@@ -35,7 +35,7 @@ where
         _ => false,
     };
     if grouped {
-        cli.pass_inputs = Ok(pass_groups(inputs)?);
+        cli.pass_inputs = pass_groups(inputs)?;
     } else {
         if matches!(
             cli.command,
@@ -212,7 +212,7 @@ mod command_name_tests {
         .unwrap();
         assert!(cli.json);
         assert_eq!(
-            cli.pass_inputs.unwrap(),
+            cli.pass_inputs,
             vec![
                 super::PassInputArgs {
                     pass_number: 2,
@@ -330,7 +330,7 @@ mod non_unicode_pass_tests {
         args.push(OsString::from_vec(b"\xff.json".to_vec()));
         let cli = super::parse_cli_from(args).unwrap();
         assert_eq!(
-            cli.pass_inputs.unwrap(),
+            cli.pass_inputs,
             vec![super::PassInputArgs {
                 pass_number: 1,
                 vars: vec![("name".into(), "�".into())],

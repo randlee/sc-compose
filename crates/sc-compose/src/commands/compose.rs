@@ -1,6 +1,6 @@
 use crate::CommandError;
 use crate::cli::{LintArgs, Mode, RenderArgs, ResolveArgs, ValidateArgs};
-use crate::commands::emit;
+use crate::commands::{emit, emit_with};
 use crate::render_request::{RequestBlocks, build_request, build_root, read_block_pair};
 use anyhow::anyhow;
 use sc_composer::to_forward_slash;
@@ -45,19 +45,10 @@ pub(crate) fn run_render(
     observer: &mut dyn CompositionObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let passes = args.all.then(|| context.pass_inputs()).transpose()?;
+    let passes = args.all.then_some(context.passes.as_slice());
     let (mut request, policy) =
         build_request(&args.common, read_block_pair(&args.render)?, passes)?;
     context.apply_roots(&mut request);
-    if args.all {
-        return compose_render::execute_multi_pass_render(
-            &request,
-            &policy,
-            &args.render,
-            observer,
-            context,
-        );
-    }
     let delimiters = args
         .brace_count
         .map(|count| {
@@ -71,17 +62,15 @@ pub(crate) fn run_render(
                 .as_ref()
                 .map(|pair| (pair[0].clone(), pair[1].clone()))
         });
-    if let Some((open, close)) = delimiters {
-        return compose_render::execute_custom_delimiter_render(
-            &request,
-            &args.render,
-            &open,
-            &close,
-            observer,
-            context,
-        );
+    let result = if args.all {
+        sc_composer::compose_multi_pass(&request, &policy, observer)
+    } else if let Some((open, close)) = delimiters {
+        sc_composer::compose_with_delimiters(&request, &open, &close, observer)
+    } else {
+        sc_composer::compose_with_observer(&request, observer)
     }
-    compose_render::execute_render(&request, &args.render, observer, context)
+    .map_err(CommandError::compose)?;
+    compose_render::finish_render(&request, &args.render, &result, context)
 }
 
 pub(crate) fn run_resolve(
@@ -118,7 +107,7 @@ pub(crate) fn run_validate(
     observer: &mut dyn CompositionObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let pass_inputs = args.all.then(|| context.pass_inputs()).transpose()?;
+    let pass_inputs = args.all.then_some(context.passes.as_slice());
     let (mut request, policy) = build_request(&args.common, RequestBlocks::default(), pass_inputs)?;
     context.apply_roots(&mut request);
     let report = if args.all {
@@ -144,14 +133,9 @@ pub(crate) fn run_validate(
         let checked =
             sc_composer::checked_validate_report(&request, &report, observer, lint_diagnostics)
                 .map_err(CommandError::compose)?;
-        let payload = if context.json {
-            report_payload(&checked, checked.permits_emission())?
-        } else {
-            serde_json::Value::Null
-        };
-        return emit(
+        return emit_with(
             context,
-            &payload,
+            || report_payload(&checked, checked.permits_emission()),
             checked.diagnostics(),
             validation_exit(checked.permits_emission()),
             || {
@@ -184,14 +168,9 @@ fn present_static_validation(
         )?,
         diagnostics: diagnostics.to_vec(),
     };
-    let payload = if context.json {
-        report_payload(&render_report, report.ok)?
-    } else {
-        serde_json::Value::Null
-    };
-    emit(
+    emit_with(
         context,
-        &payload,
+        || report_payload(&render_report, report.ok),
         diagnostics,
         validation_exit(report.ok && !lint_failed),
         || {

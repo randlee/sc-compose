@@ -22,13 +22,6 @@ pub(super) fn compose_policy(input: &InputArgs) -> sc_composer::ComposePolicy {
     }
 }
 
-pub(super) fn load_cli_and_file_vars(
-    args: &InputArgs,
-    stdin: &mut StdinSource,
-) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
-    load_input_vars(&args.var_file, &args.vars, stdin)
-}
-
 pub(super) fn load_prefixed_env_vars(
     args: &InputArgs,
 ) -> Result<BTreeMap<VariableName, InputValue>, CommandError> {
@@ -80,7 +73,7 @@ fn load_var_source(
     }
 }
 
-fn load_input_vars(
+pub(super) fn load_input_vars(
     paths: &[String],
     entries: &[(String, String)],
     stdin: &mut StdinSource,

@@ -23,7 +23,6 @@ pub(crate) fn run_init(
             })],
         )
     })?;
-    let prompts_dir_missing = !canonical_root.join(".prompts").exists();
     let planned_changes =
         sc_composer::planned_init_changes(&canonical_root).map_err(CommandError::compose)?;
     let result =
@@ -37,7 +36,7 @@ pub(crate) fn run_init(
     } else {
         serde_json::json!({
             "workspace_root": to_forward_slash(&canonical_root),
-            "created_files": actual_init_created_files(prompts_dir_missing, result.gitignore_updated),
+            "created_files": result.created,
         })
     };
     let exit = if result.validation_passed {
@@ -66,15 +65,4 @@ pub(crate) fn run_observability_health(
     emit(context, &payload, &[], crate::exit_codes::SUCCESS, || {
         observability::print_observability_health(&health)
     })
-}
-
-fn actual_init_created_files(prompts_dir_missing: bool, gitignore_updated: bool) -> Vec<String> {
-    let mut created = Vec::new();
-    if prompts_dir_missing {
-        created.push(".prompts/".to_owned());
-    }
-    if gitignore_updated {
-        created.push(".gitignore".to_owned());
-    }
-    created
 }

@@ -41,17 +41,10 @@ pub(crate) fn run_templates_render(
         .as_deref()
         .ok_or_else(|| CommandError::usage(anyhow!("missing template pack name")))?;
     let store = templates_store(context)?;
-    let pack = match store.get_template(name) {
-        Ok(Some(pack)) => pack,
-        Ok(None) => {
-            return Err(pack_not_found_error(
-                "template",
-                name,
-                "sc-compose templates list",
-            ));
-        }
-        Err(error) => return Err(pack_error(error)),
-    };
+    let pack = store
+        .get_template(name)
+        .map_err(pack_error)?
+        .ok_or_else(|| pack_not_found_error("template", name, "sc-compose templates list"))?;
     let mut request = build_named_request(&pack, &args.input, read_block_pair(&args.render)?)?;
     context.apply_roots(&mut request);
     execute_render(&request, &args.render, observer, context)
@@ -96,7 +89,7 @@ mod injected_settings_tests {
         assert!(settings.warnings.is_empty());
         let context = crate::config_context::CommandContext {
             json: false,
-            passes: Ok(Vec::new()),
+            passes: Vec::new(),
             settings,
             diagnostics: Vec::new(),
             prepared_bead: std::cell::RefCell::new(None),

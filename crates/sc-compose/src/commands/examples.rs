@@ -26,7 +26,7 @@ pub(crate) fn run_examples_list(
 ) -> Result<i32, CommandError> {
     let store = examples_store(context)?;
     let packs = load_examples(&store).map_err(pack_error)?;
-    catalog::print(&packs, context.json, context)?;
+    catalog::print(&packs, context)?;
     Ok(crate::exit_codes::SUCCESS)
 }
 
@@ -81,7 +81,7 @@ mod injected_settings_tests {
         assert!(settings.warnings.is_empty());
         let context = crate::config_context::CommandContext {
             json: false,
-            passes: Ok(Vec::new()),
+            passes: Vec::new(),
             settings,
             diagnostics: Vec::new(),
             prepared_bead: std::cell::RefCell::new(None),

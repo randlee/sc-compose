@@ -13,7 +13,7 @@ type PreparedBead =
 
 pub(crate) struct CommandContext {
     pub json: bool,
-    pub(crate) passes: std::result::Result<Vec<crate::cli::PassInputArgs>, String>,
+    pub(crate) passes: Vec<crate::cli::PassInputArgs>,
     pub settings: Settings,
     pub diagnostics: Vec<Diagnostic>,
     pub(crate) prepared_bead: std::cell::RefCell<Option<PreparedBead>>,
@@ -40,21 +40,6 @@ impl CommandContext {
             settings,
             diagnostics,
             prepared_bead: std::cell::RefCell::new(prepared_bead),
-        })
-    }
-
-    pub(crate) fn pass_inputs(&self) -> Result<&[crate::cli::PassInputArgs], crate::CommandError> {
-        self.passes.as_deref().map_err(|error| {
-            crate::CommandError::coded_with_hints(
-                anyhow::anyhow!(error.clone()),
-                DiagnosticCode::ErrConfigParse,
-                vec![sc_composer::RecoveryHint::new(
-                    sc_composer::RecoveryHintKind::ReviewConfiguration {
-                        key: "declare each --pass N group before its --var/--var-file arguments"
-                            .to_owned(),
-                    },
-                )],
-            )
         })
     }
 

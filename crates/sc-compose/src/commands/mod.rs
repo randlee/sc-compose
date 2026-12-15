@@ -36,6 +36,21 @@ pub(crate) fn emit<P: Serialize>(
     Ok(exit)
 }
 
+pub(crate) fn emit_with(
+    context: &crate::config_context::CommandContext,
+    payload: impl FnOnce() -> Result<serde_json::Value, CommandError>,
+    warnings: &[sc_composer::Diagnostic],
+    exit: i32,
+    text: impl FnOnce() -> Result<(), CommandError>,
+) -> Result<i32, CommandError> {
+    if context.json {
+        print_json(Some(context), payload()?, warnings.to_vec())?;
+    } else {
+        text()?;
+    }
+    Ok(exit)
+}
+
 fn print_pack_list(
     packs: &[TemplateMeta],
     context: &crate::config_context::CommandContext,

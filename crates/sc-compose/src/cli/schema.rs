@@ -18,8 +18,8 @@ pub(crate) use crate::commands::reports::{
 pub(crate) struct Cli {
     #[arg(skip)]
     pub(crate) command_name: String,
-    #[arg(skip = Ok(Vec::new()))]
-    pub(crate) pass_inputs: Result<Vec<super::PassInputArgs>, String>,
+    #[arg(skip)]
+    pub(crate) pass_inputs: Vec<super::PassInputArgs>,
     #[arg(long, global = true, help = "Emit machine-readable JSON")]
     pub(crate) json: bool,
     #[command(subcommand)]

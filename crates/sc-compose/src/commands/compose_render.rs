@@ -16,45 +16,18 @@ pub(crate) fn execute_render(
     finish_render(request, args, &result, context)
 }
 
-pub(super) fn execute_multi_pass_render(
-    request: &ComposeRequest,
-    policy: &sc_composer::MultiPassPolicy,
-    args: &RenderBehaviorArgs,
-    observer: &mut dyn CompositionObserver,
-    context: &crate::config_context::CommandContext,
-) -> Result<i32, CommandError> {
-    let result = sc_composer::compose_multi_pass(request, policy, observer)
-        .map_err(CommandError::compose)?;
-    finish_render(request, args, &result, context)
-}
-
-pub(super) fn execute_custom_delimiter_render(
-    request: &ComposeRequest,
-    args: &RenderBehaviorArgs,
-    open: &str,
-    close: &str,
-    observer: &mut dyn CompositionObserver,
-    context: &crate::config_context::CommandContext,
-) -> Result<i32, CommandError> {
-    let result = sc_composer::compose_with_delimiters(request, open, close, observer)
-        .map_err(CommandError::compose)?;
-    finish_render(request, args, &result, context)
-}
-
-fn finish_render(
+pub(super) fn finish_render(
     request: &ComposeRequest,
     args: &RenderBehaviorArgs,
     result: &sc_composer::ComposeResult,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let (checked_output, render_check) = checked_render_output(request, result, args)?;
-    let warnings = result.warnings.clone();
     emit_render_output(
         request,
         args,
         result,
         &checked_output,
-        &warnings,
         render_check,
         context,
     )?;

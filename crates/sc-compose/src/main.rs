@@ -75,9 +75,6 @@ macro_rules! checked_println {
 
 #[macro_export]
 macro_rules! checked_print {
-    () => {{
-        $crate::write_stdout(format_args!(""), false)?;
-    }};
     ($($arg:tt)*) => {{
         $crate::write_stdout(format_args!($($arg)*), false)?;
     }};
@@ -85,15 +82,18 @@ macro_rules! checked_print {
 
 fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
     let rendered = error.render().to_string();
-    if matches!(
+    let is_display = matches!(
         error.kind(),
         ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
-    ) {
+    );
+    if is_display || !wants_json {
         if let Err(write_error) = print_rendered(&rendered, error.use_stderr()) {
             eprintln!("{write_error}");
             return write_error.exit_code;
         }
-        return error.exit_code();
+        if is_display {
+            return error.exit_code();
+        }
     }
 
     let command_error = CommandError::coded(
@@ -101,19 +101,14 @@ fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
         DiagnosticCode::ErrConfigParse,
     );
     if wants_json {
-        return report_error(&command_error, true, None);
-    } else if let Err(write_error) = print_rendered(&rendered, error.use_stderr()) {
-        eprintln!("{write_error}");
-        return write_error.exit_code;
+        report_error(&command_error, true, None)
+    } else {
+        command_error.exit_code
     }
-
-    command_error.exit_code
 }
 
 fn run_cli(cli: Cli) -> i32 {
-    run_cli_with_logger(cli, |log_root, wants_json| {
-        observability::build_logger_for_root(log_root, wants_json)
-    })
+    run_cli_with_logger(cli, observability::build_logger_for_root)
 }
 
 fn run_cli_with_logger<F>(cli: Cli, build_logger: F) -> i32
@@ -184,10 +179,17 @@ pub(crate) fn print_json(
     payload: impl Serialize,
     mut diagnostics: Vec<sc_composer::Diagnostic>,
 ) -> Result<(), CommandError> {
+    with_context(context, &mut diagnostics);
+    write_json_to(&mut std::io::stdout().lock(), payload, diagnostics)
+}
+
+fn with_context(
+    context: Option<&config_context::CommandContext>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
     if let Some(context) = context {
         diagnostics.extend(context.diagnostics.iter().cloned());
     }
-    write_json_to(&mut std::io::stdout().lock(), payload, diagnostics)
 }
 
 fn write_json_to(
@@ -207,9 +209,7 @@ fn print_json_error(
     error: &CommandError,
     mut diagnostics: Vec<Diagnostic>,
 ) -> Result<(), CommandError> {
-    if let Some(context) = context {
-        diagnostics.extend(context.diagnostics.iter().cloned());
-    }
+    with_context(context, &mut diagnostics);
     let mut causes = Vec::<String>::new();
     for cause in error.error.chain().skip(1) {
         let message = cause.to_string();
@@ -227,10 +227,11 @@ fn print_json_error(
         &causes,
         &hints,
     );
-    let output = json_output::serialize(serde_json::json!({}), diagnostics)
-        .map_err(|error| CommandError::render_write(error.into()))?;
-    writeln!(std::io::stdout().lock(), "{output}")
-        .map_err(|error| CommandError::render_write(error.into()))
+    write_json_to(
+        &mut std::io::stdout().lock(),
+        serde_json::json!({}),
+        diagnostics,
+    )
 }
 
 fn report_error(

@@ -29,7 +29,7 @@ pub(crate) fn run_template_init(
     args: &TemplateInitArgs,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let pass_inputs = context.pass_inputs()?;
+    let pass_inputs = &context.passes;
     let init_passes = pass_inputs
         .iter()
         .map(|pass| sc_composer::TemplateInitPass::try_new(pass.pass_number, pass.vars.clone())

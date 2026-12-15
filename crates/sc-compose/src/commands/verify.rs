@@ -4,17 +4,16 @@ use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 use crate::CommandError;
 use crate::cli::{CommonArgs, VerifyArgs};
 use crate::commands::emit;
-use crate::observer_impl::CliObserver;
 use crate::render_request::{RequestBlocks, build_request};
 use sc_composer::to_forward_slash;
 
 pub(crate) fn run_verify(
     args: &VerifyArgs,
-    observer: &mut CliObserver,
+    observer: &mut dyn sc_composer::CompositionObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let common = effective_common_args(args)?;
-    let passes = args.all.then(|| context.pass_inputs()).transpose()?;
+    let passes = args.all.then_some(context.passes.as_slice());
     let (mut request, policy) = build_request(&common, RequestBlocks::default(), passes)?;
     if args.all {
         request = policy

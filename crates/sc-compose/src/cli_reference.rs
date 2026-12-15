@@ -44,11 +44,11 @@ struct ArgumentModel {
 
 pub(crate) fn model() -> Value {
     let command = Cli::command();
-    json!(command_model(&command, command.get_name()))
-}
-
-fn command_model(command: &Command, path: &str) -> CommandModel {
-    command_model_with_globals(command, path, &[])
+    json!(command_model_with_globals(
+        &command,
+        command.get_name(),
+        &[]
+    ))
 }
 
 fn command_model_with_globals(
@@ -185,7 +185,7 @@ fn option_model(
 
 #[cfg(test)]
 mod tests {
-    use super::command_model;
+    use super::command_model_with_globals;
     use clap::{Arg, ArgAction, Command};
 
     #[test]
@@ -198,7 +198,8 @@ mod tests {
                     .default_value("json"),
             ),
         );
-        let model = serde_json::to_value(command_model(&command, "demo")).unwrap();
+        let model =
+            serde_json::to_value(command_model_with_globals(&command, "demo", &[])).unwrap();
         let child = &model["subcommands"][0];
         assert_eq!(child["name"], "future");
         assert_eq!(
@@ -216,7 +217,8 @@ mod tests {
                 .long("enabled")
                 .action(ArgAction::SetTrue),
         );
-        let model = serde_json::to_value(command_model(&command, "demo")).unwrap();
+        let model =
+            serde_json::to_value(command_model_with_globals(&command, "demo", &[])).unwrap();
         let option = &model["options"][0];
 
         assert!(option["value_name"].is_null());

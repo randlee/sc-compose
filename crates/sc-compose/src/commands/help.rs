@@ -3,9 +3,9 @@ use sc_composer::DiagnosticCode;
 
 use crate::CommandError;
 use crate::cli::HelpArgs;
+use crate::commands::emit;
 use crate::exit_codes;
 use crate::help_topics;
-use crate::print_json;
 
 pub(crate) fn run_help(
     args: &HelpArgs,
@@ -13,16 +13,16 @@ pub(crate) fn run_help(
 ) -> Result<i32, CommandError> {
     if let Some(topic) = args.topic.as_deref().filter(|_| !args.list) {
         if let Some(manual) = help_topics::find(topic) {
-            if context.json {
-                print_json(
-                    Some(context),
-                    serde_json::json!({ "topic": topic, "manual": manual }),
-                    Vec::new(),
-                )?;
-            } else {
-                crate::checked_print!("{manual}");
-            }
-            return Ok(exit_codes::SUCCESS);
+            return emit(
+                context,
+                &serde_json::json!({ "topic": topic, "manual": manual }),
+                &[],
+                exit_codes::SUCCESS,
+                || {
+                    crate::checked_print!("{manual}");
+                    Ok(())
+                },
+            );
         }
 
         let valid_topics = help_topics::topic_names().join(", ");
@@ -38,23 +38,23 @@ pub(crate) fn run_help(
     }
 
     let topics = help_topics::topic_names();
-    if context.json {
-        print_json(
-            Some(context),
-            serde_json::json!({ "topics": topics }),
-            Vec::new(),
-        )?;
-    } else {
-        if !args.list {
-            crate::checked_println!("Available manual topics:");
-        }
-        for topic in topics {
-            if args.list {
-                crate::checked_println!("{topic}");
-            } else {
-                crate::checked_println!("  {topic}");
+    emit(
+        context,
+        &serde_json::json!({ "topics": topics }),
+        &[],
+        exit_codes::SUCCESS,
+        || {
+            if !args.list {
+                crate::checked_println!("Available manual topics:");
             }
-        }
-    }
-    Ok(exit_codes::SUCCESS)
+            for topic in topics {
+                if args.list {
+                    crate::checked_println!("{topic}");
+                } else {
+                    crate::checked_println!("  {topic}");
+                }
+            }
+            Ok(())
+        },
+    )
 }

@@ -1,7 +1,7 @@
 use super::blocks::{RequestBlocks, StdinSource, read_optional_block_with};
 use super::mode::{build_mode, build_root};
 use super::request::{build_named_request, build_request};
-use super::vars::{load_cli_and_file_vars, load_pass_inputs, load_prefixed_env_vars_from};
+use super::vars::{load_input_vars, load_pass_inputs, load_prefixed_env_vars_from};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -155,7 +155,7 @@ fn load_vars_merges_inline_and_var_file_inputs() {
         ..input_args()
     };
 
-    let vars = load_cli_and_file_vars(&args, &mut StdinSource::default()).unwrap();
+    let vars = load_input_vars(&args.var_file, &args.vars, &mut StdinSource::default()).unwrap();
 
     assert_eq!(
         vars.get(&VariableName::new("name".to_owned()).unwrap()),

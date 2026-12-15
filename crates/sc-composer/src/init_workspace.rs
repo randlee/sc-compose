@@ -65,7 +65,16 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
 
     let (recommendations, validation_passed) = validate_templates(&templates, &canonical_root);
 
+    let mut created = Vec::new();
+    if !dry_run && prompts_dir_missing {
+        created.push(".prompts/".to_owned());
+    }
+    if !dry_run && gitignore_updated {
+        created.push(".gitignore".to_owned());
+    }
+
     Ok(InitResult {
+        created,
         prompts_dir,
         gitignore_updated,
         scanned_templates: templates,
@@ -188,6 +197,7 @@ mod tests {
 
         let result = init_workspace(&root, true).unwrap();
 
+        assert!(result.created.is_empty());
         assert_eq!(result.scanned_templates.len(), 1);
         assert!(!root.join(".prompts").exists());
         assert!(!root.join(".gitignore").exists());
@@ -200,6 +210,7 @@ mod tests {
 
         let result = init_workspace(&root, false).unwrap();
 
+        assert_eq!(result.created, [".prompts/", ".gitignore"]);
         assert!(result.prompts_dir.exists());
         assert!(result.gitignore_updated);
         assert!(
@@ -207,6 +218,19 @@ mod tests {
                 .unwrap()
                 .contains(".prompts/")
         );
+    }
+
+    #[test]
+    fn created_reports_only_changed_workspace_paths() {
+        let root = temp_root("init_workspace_partial");
+        fs::create_dir(root.join(".prompts")).unwrap();
+        assert_eq!(
+            init_workspace(&root, false).unwrap().created,
+            [".gitignore"]
+        );
+        let root = temp_root("init_workspace_existing_ignore");
+        write_file(&root.join(".gitignore"), ".prompts/\n");
+        assert_eq!(init_workspace(&root, false).unwrap().created, [".prompts/"]);
     }
 
     #[test]

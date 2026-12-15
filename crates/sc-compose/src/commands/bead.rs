@@ -73,10 +73,10 @@ pub(crate) fn run_bead(
         runner: &sc_composer_beads::StdProcessRunner,
     });
     match result {
-        Ok(outcome) => print_outcome(
+        Ok(outcome) => print_receipt_output(
             &outcome.receipt,
-            &outcome.diagnostics,
             outcome.refusal.as_ref(),
+            &outcome.diagnostics,
             &[],
             context,
         ),
@@ -116,25 +116,15 @@ fn run_direct_command(
         allowed_roots: context.allowed_root_paths(),
     };
     match sc_composer_beads::run_direct_pour(input) {
-        Ok(outcome) => print_outcome(
+        Ok(outcome) => print_receipt_output(
             &outcome.receipt,
-            &outcome.diagnostics,
             outcome.refusal.as_ref(),
+            &outcome.diagnostics,
             &outcome.ephemeral_paths,
             context,
         ),
         Err(error) => print_bead_error(&error, operation, json, context),
     }
-}
-
-fn print_outcome(
-    receipt: &BeadComposeReceipt,
-    diagnostics: &[sc_composer_beads::BeadDiagnostic],
-    refusal: Option<&sc_composer_beads::BeadDiagnostic>,
-    ephemeral: &[&str],
-    context: &crate::config_context::CommandContext,
-) -> Result<i32, CommandError> {
-    print_receipt_output(receipt, refusal, diagnostics, ephemeral, context)
 }
 
 pub(crate) fn revision_arguments(
@@ -227,33 +217,36 @@ fn print_receipt_output(
     } else {
         exit_codes::VALIDATION_OR_RENDER_FAIL
     };
-    let payload = if context.json {
-        to_json(sc_composer_beads::ReceiptOutput {
-            receipt,
-            error,
-            ephemeral_paths: ephemeral,
-        })?
-    } else {
-        serde_json::Value::Null
-    };
-    super::emit(context, &payload, &warnings, exit, || {
-        let values = if let Some(error) = error {
-            for warning in &warnings {
-                eprintln!(
-                    "{}: {}",
-                    warning.code.as_str(),
-                    escape_human_text(&warning.message)
-                );
-            }
-            vec![to_json(error)?]
-        } else {
-            diagnostics
-                .iter()
-                .map(to_json)
-                .collect::<Result<Vec<_>, _>>()?
-        };
-        print_human_receipt(receipt, &values, ephemeral)
-    })
+    super::emit_with(
+        context,
+        || {
+            to_json(sc_composer_beads::ReceiptOutput {
+                receipt,
+                error,
+                ephemeral_paths: ephemeral,
+            })
+        },
+        &warnings,
+        exit,
+        || {
+            let values = if let Some(error) = error {
+                for warning in &warnings {
+                    eprintln!(
+                        "{}: {}",
+                        warning.code.as_str(),
+                        escape_human_text(&warning.message)
+                    );
+                }
+                vec![to_json(error)?]
+            } else {
+                diagnostics
+                    .iter()
+                    .map(to_json)
+                    .collect::<Result<Vec<_>, _>>()?
+            };
+            print_human_receipt(receipt, &values, ephemeral)
+        },
+    )
 }
 
 fn print_bead_error(
@@ -378,7 +371,7 @@ fn print_human_receipt(
             human_error_fields(diagnostic).trim_start_matches('\n')
         );
     }
-    for command in missing_edge_recovery_commands(receipt) {
+    for command in sc_composer_beads::error::missing_edge_commands(&receipt.missing_edges) {
         crate::checked_println!("{command}");
     }
     if let Some(graph) = &receipt.graph {
@@ -434,15 +427,9 @@ fn print_human_graph(
     Ok(())
 }
 
-fn missing_edge_recovery_commands(
-    receipt: &BeadComposeReceipt,
-) -> impl Iterator<Item = String> + '_ {
-    sc_composer_beads::error::missing_edge_commands(&receipt.missing_edges).into_iter()
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{human_bead_error, missing_edge_recovery_commands};
+    use super::human_bead_error;
     use sc_composer_beads::{
         BeadComposeError, BeadComposeReceipt, BeadId, GraphConflictReason, GraphDependencyType,
         GraphIdField, MissingEdge,
@@ -493,7 +480,7 @@ mod tests {
         ] {
             receipt.stages[0].stderr_excerpt = stderr.into();
             assert_eq!(
-                missing_edge_recovery_commands(&receipt).collect::<Vec<_>>(),
+                sc_composer_beads::error::missing_edge_commands(&receipt.missing_edges),
                 expected
             );
         }
@@ -511,7 +498,8 @@ mod tests {
             "stages": []
         }))
         .expect("receipt with unusual IDs");
-        let commands: Vec<_> = missing_edge_recovery_commands(&receipt).collect();
+        let commands: Vec<_> =
+            sc_composer_beads::error::missing_edge_commands(&receipt.missing_edges);
         assert_eq!(commands.len(), 1);
         let command = &commands[0];
         assert!(!command.chars().any(char::is_control), "{command:?}");

@@ -39,7 +39,7 @@ impl CommandError {
         recovery_hints: Vec<RecoveryHint>,
     ) -> Self {
         Self {
-            exit_code: crate::exit_codes::CLASS_EXIT[diagnostic_code.class() as usize],
+            exit_code: class_exit(diagnostic_code.class()),
             diagnostic_code: Some(diagnostic_code),
             diagnostics: vec![Diagnostic::new(
                 DiagnosticSeverity::Error,
@@ -56,7 +56,7 @@ impl CommandError {
         let checked = std::error::Error::source(&error)
             .is_some_and(<dyn std::error::Error>::is::<sc_composer::OutputCheckError>);
         Self {
-            exit_code: crate::exit_codes::CLASS_EXIT[error.class() as usize],
+            exit_code: class_exit(error.class()),
             diagnostic_code: error.code(),
             diagnostics: error.diagnostics(),
             recovery_hints: if checked {
@@ -84,7 +84,7 @@ impl CommandError {
         let error = anyhow!(error);
         diagnostic.message = format!("{error:#}");
         Self {
-            exit_code: crate::exit_codes::CLASS_EXIT[diagnostic.code.class() as usize],
+            exit_code: class_exit(diagnostic.code.class()),
             diagnostic_code: Some(diagnostic.code),
             diagnostics: vec![diagnostic],
             recovery_hints,
@@ -204,6 +204,7 @@ mod write_error_tests {
 
 #[cfg(test)]
 mod exit_class_tests {
+    use super::class_exit;
     use sc_composer::{DiagnosticCode, ErrorClass, ErrorClass::*};
 
     const V190: &[(&str, ErrorClass, i32, Option<&str>)] =
@@ -214,11 +215,19 @@ mod exit_class_tests {
         assert_eq!(V190.len(), DiagnosticCode::ALL.len());
         for (code, (wire, _, exit, _)) in DiagnosticCode::ALL.iter().zip(V190) {
             assert_eq!(code.as_str(), *wire);
-            assert_eq!(
-                crate::exit_codes::CLASS_EXIT[code.class() as usize],
-                *exit,
-                "{wire}"
-            );
+            assert_eq!(class_exit(code.class()), *exit, "{wire}");
         }
+    }
+}
+
+/// Exit status for each diagnostic class.
+const fn class_exit(class: sc_composer::ErrorClass) -> i32 {
+    use sc_composer::ErrorClass;
+    match class {
+        ErrorClass::Resolve | ErrorClass::Config => crate::exit_codes::USAGE_FAIL,
+        ErrorClass::Include | ErrorClass::Validation | ErrorClass::Render | ErrorClass::Extract => {
+            crate::exit_codes::VALIDATION_OR_RENDER_FAIL
+        }
+        ErrorClass::Notice => crate::exit_codes::SUCCESS,
     }
 }
