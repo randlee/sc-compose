@@ -552,9 +552,13 @@ impl PyRenderer {
 
     #[classmethod]
     fn with_delimiters(_cls: &Bound<'_, PyType>, open: &str, close: &str) -> PyResult<Self> {
-        Renderer::with_delimiters(open, close)
-            .map(|inner| Self { inner })
-            .map_err(compose_error_to_pyerr)
+        Renderer::with_delimiters(
+            open,
+            close,
+            sc_composer::TemplateEscapeMode::Json(sc_composer::JsonEscapeMode::Auto),
+        )
+        .map(|inner| Self { inner })
+        .map_err(compose_error_to_pyerr)
     }
 
     fn render(&self, template: &str, context: &Bound<'_, PyAny>) -> PyResult<String> {

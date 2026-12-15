@@ -31,6 +31,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Rust `Renderer::with_delimiters` accepts the explicit `TemplateEscapeMode`.
 - Report catalogs accept the bundled `public_api`, `cli`, and `icd` template families as report kinds.
 - Removed the unused Rust `RecoveryHintKind::ProvideVariable` variant.
 - Removed the unused Rust `ResolverPolicy::ambiguous_without_runtime_is_error` field.

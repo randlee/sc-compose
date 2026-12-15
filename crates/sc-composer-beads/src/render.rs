@@ -111,7 +111,7 @@ pub(crate) fn render_formula_with_options(
     if !report.ok {
         return Err(validation_failure(&report.errors));
     }
-    let rendered = sc_composer::Renderer::with_delimiters_and_escape_mode(
+    let rendered = sc_composer::Renderer::with_delimiters(
         OPEN_DELIMITER,
         CLOSE_DELIMITER,
         escape_mode(template, advanced),

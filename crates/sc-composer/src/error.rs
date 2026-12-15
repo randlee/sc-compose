@@ -138,7 +138,14 @@ mod tests {
 
     #[test]
     fn empty_custom_delimiter_error_has_a_typed_render_variant() {
-        let error = ComposeError::from(Renderer::with_delimiters("", "").unwrap_err());
+        let error = ComposeError::from(
+            Renderer::with_delimiters(
+                "",
+                "",
+                crate::TemplateEscapeMode::Json(crate::JsonEscapeMode::Auto),
+            )
+            .unwrap_err(),
+        );
         assert!(matches!(error, ComposeError::Render(_)));
         assert_eq!(error.code(), None);
     }

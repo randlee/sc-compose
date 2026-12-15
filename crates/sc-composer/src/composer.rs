@@ -13,7 +13,7 @@ use crate::observer::{
     ValidationOutcomeEvent,
 };
 use crate::render_check::{OutputFormat, check_rendered_output};
-use crate::renderer::Renderer;
+use crate::renderer::{Renderer, TemplateEscapeMode};
 use crate::types::{ComposeRequest, ComposeResult, InputValue, PassConfig, VariableName};
 
 /// Compose a request end to end: resolve, expand includes, validate, render,
@@ -229,12 +229,11 @@ fn render_expanded(
         (passes.body, passes.failing_pass)
     } else {
         let renderer = if let Some((open, close)) = variable_delimiters {
-            Renderer::with_delimiters_and_json_escape_mode(open, close, json_escape_mode).map_err(
-                |error| {
+            Renderer::with_delimiters(open, close, TemplateEscapeMode::Json(json_escape_mode))
+                .map_err(|error| {
                     ConfigError::new(DiagnosticCode::ErrConfigParse, error.to_string())
                         .with_source(error)
-                },
-            )?
+                })?
         } else {
             Renderer::with_json_escape_mode(json_escape_mode)
         }
@@ -443,7 +442,7 @@ fn render_all_with_observer(
         let open = "{".repeat(brace_count);
         let close = "}".repeat(brace_count);
         let renderer =
-            Renderer::with_delimiters_and_json_escape_mode(&open, &close, json_escape_mode)?
+            Renderer::with_delimiters(&open, &close, TemplateEscapeMode::Json(json_escape_mode))?
                 .preserve_trailing_newline(preserve_crlf);
         let protected_body = protect_higher_braces(&body, brace_count);
         let render_context = pass_render_context(frontmatter, variables);

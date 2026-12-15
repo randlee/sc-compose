@@ -397,34 +397,6 @@ impl Renderer {
             .expect("default renderer options must stay valid")
     }
 
-    /// Create a renderer with non-default variable delimiters.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`RenderError`] if `open` or `close` are not valid delimiter
-    /// tokens accepted by the underlying template engine.
-    pub fn with_delimiters(open: &str, close: &str) -> Result<Self, RenderError> {
-        Self::with_delimiters_and_json_escape_mode(open, close, JsonEscapeMode::Auto)
-    }
-
-    /// Create a renderer with non-default variable delimiters and JSON mode.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`RenderError`] when `open` or `close` are not valid delimiter
-    /// tokens accepted by the underlying template engine.
-    pub fn with_delimiters_and_json_escape_mode(
-        open: &str,
-        close: &str,
-        json_escape_mode: JsonEscapeMode,
-    ) -> Result<Self, RenderError> {
-        Self::with_delimiters_and_escape_mode(
-            open,
-            close,
-            TemplateEscapeMode::Json(json_escape_mode),
-        )
-    }
-
     /// Create a renderer with non-default variable delimiters and an explicit
     /// caller-selected escaping policy.
     ///
@@ -432,7 +404,7 @@ impl Renderer {
     ///
     /// Returns [`RenderError`] when `open` or `close` are not valid delimiter
     /// tokens accepted by the underlying template engine.
-    pub fn with_delimiters_and_escape_mode(
+    pub fn with_delimiters(
         open: &str,
         close: &str,
         escape_mode: TemplateEscapeMode,
@@ -1480,7 +1452,12 @@ mod tests {
 
     #[test]
     fn with_delimiters_rejects_invalid_syntax_with_typed_error() {
-        let error = Renderer::with_delimiters("", "}}").unwrap_err();
+        let error = Renderer::with_delimiters(
+            "",
+            "}}",
+            super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto),
+        )
+        .unwrap_err();
 
         assert_eq!(error.code(), None);
     }
