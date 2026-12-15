@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 
 use pyo3::prelude::*;
 use pyo3::types::PyType;
@@ -15,13 +14,7 @@ use crate::convert::{json_to_py, py_to_json_value};
 use crate::errors::render_error_to_pyerr;
 use crate::types::PyVariableName;
 use crate::types::policy::python_bool_repr;
-
-fn display_paths(paths: &[PathBuf]) -> Vec<String> {
-    paths
-        .iter()
-        .map(|path| path.display().to_string())
-        .collect()
-}
+use crate::wire::{display_paths, py_getters};
 
 /// Effective configuration roots and non-fatal configuration warnings.
 #[pyclass(name = "EffectiveRoots")]
@@ -50,44 +43,20 @@ pub(crate) struct PyDiagnostic {
     pub(crate) inner: Diagnostic,
 }
 
-#[pymethods]
-impl PyDiagnostic {
-    #[getter]
-    fn severity(&self) -> String {
-        crate::wire::enum_string(self.inner.severity)
+py_getters! {
+    PyDiagnostic {
+        severity => enum,
+        message: String => clone,
+        path => opt_path,
+        line: Option<usize> => copy,
+        column: Option<usize> => copy,
+        include_chain => paths,
     }
-
-    #[getter]
-    fn code(&self) -> String {
-        self.inner.code.as_str().to_owned()
-    }
-
-    #[getter]
-    fn message(&self) -> String {
-        self.inner.message.clone()
-    }
-
-    #[getter]
-    fn path(&self) -> Option<String> {
-        self.inner
-            .path
-            .as_ref()
-            .map(|path| path.display().to_string())
-    }
-
-    #[getter]
-    fn line(&self) -> Option<usize> {
-        self.inner.line
-    }
-
-    #[getter]
-    fn column(&self) -> Option<usize> {
-        self.inner.column
-    }
-
-    #[getter]
-    fn include_chain(&self) -> Vec<String> {
-        display_paths(&self.inner.include_chain)
+    extra {
+        #[getter]
+        fn code(&self) -> String {
+            self.inner.code.as_str().to_owned()
+        }
     }
 }
 
@@ -97,36 +66,31 @@ pub(crate) struct PyExtractionDiagnostic {
     pub(crate) inner: ExtractionDiagnostic,
 }
 
-#[pymethods]
-impl PyExtractionDiagnostic {
-    #[getter]
-    fn code(&self) -> String {
-        self.inner.code.as_str().to_owned()
+py_getters! {
+    PyExtractionDiagnostic {
+        kind => enum,
+        message: String => clone,
     }
+    extra {
+        #[getter]
+        fn code(&self) -> String {
+            self.inner.code.as_str().to_owned()
+        }
 
-    #[getter]
-    fn kind(&self) -> String {
-        crate::wire::enum_string(self.inner.kind)
-    }
+        #[getter]
+        fn occurrence(&self) -> Option<usize> {
+            self.inner.occurrence.map(|index| index.0)
+        }
 
-    #[getter]
-    fn message(&self) -> String {
-        self.inner.message.clone()
-    }
-
-    #[getter]
-    fn occurrence(&self) -> Option<usize> {
-        self.inner.occurrence.map(|index| index.0)
-    }
-
-    fn __repr__(&self) -> String {
-        format!(
-            "ExtractionDiagnostic(code={:?}, kind={:?}, message={:?}, occurrence={:?})",
-            self.inner.code.as_str(),
-            crate::wire::enum_string(self.inner.kind),
-            self.inner.message,
-            self.inner.occurrence.map(|index| index.0),
-        )
+        fn __repr__(&self) -> String {
+            format!(
+                "ExtractionDiagnostic(code={:?}, kind={:?}, message={:?}, occurrence={:?})",
+                self.inner.code.as_str(),
+                crate::wire::enum_string(self.inner.kind),
+                self.inner.message,
+                self.inner.occurrence.map(|index| index.0),
+            )
+        }
     }
 }
 
@@ -254,38 +218,27 @@ pub(crate) struct PyExtractionOccurrence {
     pub(crate) inner: sc_composer::ExtractionOccurrence<ExtractionPathSegment, ExtractionSource>,
 }
 
-#[pymethods]
-impl PyExtractionOccurrence {
-    #[getter]
-    fn variable(&self) -> String {
-        self.inner.variable.to_string()
+py_getters! {
+    PyExtractionOccurrence {
+        path => wrap(PyExtractionPathSegment),
+        source => wrap_one(PyExtractionSource),
+        rendered_text: Option<String> => clone,
     }
-
-    #[getter]
-    fn path(&self) -> Vec<PyExtractionPathSegment> {
-        crate::wire::wrap(&self.inner.path, |inner| PyExtractionPathSegment { inner })
-    }
-
-    #[getter]
-    fn source(&self) -> PyExtractionSource {
-        PyExtractionSource {
-            inner: self.inner.source.clone(),
+    extra {
+        #[getter]
+        fn variable(&self) -> String {
+            self.inner.variable.to_string()
         }
-    }
 
-    #[getter]
-    fn rendered_text(&self) -> Option<String> {
-        self.inner.rendered_text.clone()
-    }
-
-    fn __repr__(&self) -> String {
-        format!(
-            "ExtractionOccurrence(variable={:?}, path_len={}, source={}, rendered_text={:?})",
-            self.inner.variable.as_str(),
-            self.inner.path.len(),
-            self.inner.source.kind(),
-            self.inner.rendered_text,
-        )
+        fn __repr__(&self) -> String {
+            format!(
+                "ExtractionOccurrence(variable={:?}, path_len={}, source={}, rendered_text={:?})",
+                self.inner.variable.as_str(),
+                self.inner.path.len(),
+                self.inner.source.kind(),
+                self.inner.rendered_text,
+            )
+        }
     }
 }
 
@@ -295,44 +248,31 @@ pub(crate) struct PyExtractionReport {
     pub(crate) inner: ExtractionReport<ExtractionPathSegment, ExtractionSource>,
 }
 
-#[pymethods]
-impl PyExtractionReport {
-    #[getter]
-    fn values(&self) -> BTreeMap<String, String> {
-        self.inner
-            .values
-            .iter()
-            .map(|(variable, value)| (variable.to_string(), value.clone()))
-            .collect()
+py_getters! {
+    PyExtractionReport {
+        occurrences => wrap(PyExtractionOccurrence),
+        confidence: f64 => copy,
+        diagnostics => wrap(PyExtractionDiagnostic),
     }
+    extra {
+        #[getter]
+        fn values(&self) -> BTreeMap<String, String> {
+            self.inner
+                .values
+                .iter()
+                .map(|(variable, value)| (variable.to_string(), value.clone()))
+                .collect()
+        }
 
-    #[getter]
-    fn occurrences(&self) -> Vec<PyExtractionOccurrence> {
-        crate::wire::wrap(&self.inner.occurrences, |inner| PyExtractionOccurrence {
-            inner,
-        })
-    }
-
-    #[getter]
-    fn confidence(&self) -> f64 {
-        self.inner.confidence
-    }
-
-    #[getter]
-    fn diagnostics(&self) -> Vec<PyExtractionDiagnostic> {
-        crate::wire::wrap(&self.inner.diagnostics, |inner| PyExtractionDiagnostic {
-            inner,
-        })
-    }
-
-    fn __repr__(&self) -> String {
-        format!(
-            "ExtractionReport(values={}, occurrences={}, confidence={}, diagnostics={})",
-            self.inner.values.len(),
-            self.inner.occurrences.len(),
-            self.inner.confidence,
-            self.inner.diagnostics.len(),
-        )
+        fn __repr__(&self) -> String {
+            format!(
+                "ExtractionReport(values={}, occurrences={}, confidence={}, diagnostics={})",
+                self.inner.values.len(),
+                self.inner.occurrences.len(),
+                self.inner.confidence,
+                self.inner.diagnostics.len(),
+            )
+        }
     }
 }
 
@@ -342,21 +282,11 @@ pub(crate) struct PyResolveResult {
     pub(crate) inner: ResolveResult,
 }
 
-#[pymethods]
-impl PyResolveResult {
-    #[getter]
-    fn resolved_path(&self) -> String {
-        self.inner.resolved_path.display().to_string()
-    }
-
-    #[getter]
-    fn attempted_paths(&self) -> Vec<String> {
-        display_paths(&self.inner.attempted_paths)
-    }
-
-    #[getter]
-    fn ambiguity_candidates(&self) -> Vec<String> {
-        display_paths(&self.inner.ambiguity_candidates)
+py_getters! {
+    PyResolveResult {
+        resolved_path => path,
+        attempted_paths => paths,
+        ambiguity_candidates => paths,
     }
 }
 
@@ -366,45 +296,30 @@ pub(crate) struct PyComposeResult {
     pub(crate) inner: ComposeResult,
 }
 
-#[pymethods]
-impl PyComposeResult {
-    #[getter]
-    fn rendered_text(&self) -> String {
-        self.inner.rendered_text.clone()
+py_getters! {
+    PyComposeResult {
+        rendered_text: String => clone,
+        resolved_files => paths,
+        resolve_result => wrap_one(PyResolveResult),
+        warnings => wrap(PyDiagnostic),
     }
-
-    #[getter]
-    fn resolved_files(&self) -> Vec<String> {
-        display_paths(&self.inner.resolved_files)
-    }
-
-    #[getter]
-    fn resolve_result(&self) -> PyResolveResult {
-        PyResolveResult {
-            inner: self.inner.resolve_result.clone(),
+    extra {
+        #[getter]
+        fn variable_sources(&self) -> BTreeMap<String, String> {
+            self.inner
+                .variable_sources
+                .iter()
+                .map(|(key, value)| (key.to_string(), crate::wire::enum_string(value)))
+                .collect()
         }
-    }
 
-    #[getter]
-    fn warnings(&self) -> Vec<PyDiagnostic> {
-        crate::wire::wrap(&self.inner.warnings, |inner| PyDiagnostic { inner })
-    }
-
-    #[getter]
-    fn variable_sources(&self) -> BTreeMap<String, String> {
-        self.inner
-            .variable_sources
-            .iter()
-            .map(|(key, value)| (key.to_string(), crate::wire::enum_string(value)))
-            .collect()
-    }
-
-    #[getter]
-    fn composition_sha256(&self) -> Option<String> {
-        self.inner
-            .composition_fingerprint
-            .as_ref()
-            .map(|fingerprint| fingerprint.source_sha.to_hex())
+        #[getter]
+        fn composition_sha256(&self) -> Option<String> {
+            self.inner
+                .composition_fingerprint
+                .as_ref()
+                .map(|fingerprint| fingerprint.source_sha.to_hex())
+        }
     }
 }
 
@@ -415,33 +330,18 @@ pub(crate) struct PyValidationReport {
     pub(crate) check_state: Option<String>,
 }
 
-#[pymethods]
-impl PyValidationReport {
-    #[getter]
-    fn ok(&self) -> bool {
-        self.inner.ok
+py_getters! {
+    PyValidationReport {
+        ok: bool => copy,
+        warnings => wrap(PyDiagnostic),
+        errors => wrap(PyDiagnostic),
+        resolve_result => wrap_one(PyResolveResult),
     }
-
-    #[getter]
-    fn warnings(&self) -> Vec<PyDiagnostic> {
-        crate::wire::wrap(&self.inner.warnings, |inner| PyDiagnostic { inner })
-    }
-
-    #[getter]
-    fn errors(&self) -> Vec<PyDiagnostic> {
-        crate::wire::wrap(&self.inner.errors, |inner| PyDiagnostic { inner })
-    }
-
-    #[getter]
-    fn resolve_result(&self) -> PyResolveResult {
-        PyResolveResult {
-            inner: self.inner.resolve_result.clone(),
+    extra {
+        #[getter]
+        fn check_state(&self) -> Option<String> {
+            self.check_state.clone()
         }
-    }
-
-    #[getter]
-    fn check_state(&self) -> Option<String> {
-        self.check_state.clone()
     }
 }
 
@@ -451,16 +351,10 @@ pub(crate) struct PyRenderedArtifact {
     pub(crate) inner: RenderedArtifact,
 }
 
-#[pymethods]
-impl PyRenderedArtifact {
-    #[getter]
-    fn rendered(&self) -> String {
-        self.inner.rendered.clone()
-    }
-
-    #[getter]
-    fn template_name(&self) -> String {
-        self.inner.template_name.clone()
+py_getters! {
+    PyRenderedArtifact {
+        rendered: String => clone,
+        template_name: String => clone,
     }
 }
 
@@ -533,70 +427,65 @@ pub(crate) struct PyExpandedTemplate {
     pub(crate) inner: ExpandedTemplate,
 }
 
-#[pymethods]
-impl PyExpandedTemplate {
-    #[getter]
-    fn text(&self) -> String {
-        self.inner.text.clone()
+py_getters! {
+    PyExpandedTemplate {
+        text: String => clone,
+        resolved_files => paths,
     }
+    extra {
+        /// Return the legacy single-frontmatter view for each expanded file.
+        ///
+        /// This preserves the pre-multi-pass Python shape by returning only the
+        /// outermost frontmatter block for each file. Use `frontmatter_passes`
+        /// when callers need the full stacked-header data.
+        #[getter]
+        fn frontmatters(&self) -> Vec<(String, Option<PyFrontmatter>)> {
+            self.inner
+                .frontmatters
+                .iter()
+                .map(|(path, frontmatter)| {
+                    (
+                        path.display().to_string(),
+                        frontmatter
+                            .first()
+                            .cloned()
+                            .map(|inner| PyFrontmatter { inner }),
+                    )
+                })
+                .collect()
+        }
 
-    #[getter]
-    fn resolved_files(&self) -> Vec<String> {
-        display_paths(&self.inner.resolved_files)
-    }
+        /// Return every parsed frontmatter block for each expanded file.
+        #[getter]
+        fn frontmatter_passes(&self) -> Vec<(String, Vec<PyFrontmatter>)> {
+            self.inner
+                .frontmatters
+                .iter()
+                .map(|(path, frontmatters)| {
+                    (
+                        path.display().to_string(),
+                        crate::wire::wrap(frontmatters, |inner| PyFrontmatter { inner }),
+                    )
+                })
+                .collect()
+        }
 
-    /// Return the legacy single-frontmatter view for each expanded file.
-    ///
-    /// This preserves the pre-multi-pass Python shape by returning only the
-    /// outermost frontmatter block for each file. Use `frontmatter_passes`
-    /// when callers need the full stacked-header data.
-    #[getter]
-    fn frontmatters(&self) -> Vec<(String, Option<PyFrontmatter>)> {
-        self.inner
-            .frontmatters
-            .iter()
-            .map(|(path, frontmatter)| {
-                (
-                    path.display().to_string(),
-                    frontmatter
-                        .first()
-                        .cloned()
-                        .map(|inner| PyFrontmatter { inner }),
-                )
-            })
-            .collect()
-    }
+        #[getter]
+        fn include_chains(&self) -> BTreeMap<String, Vec<String>> {
+            self.inner
+                .include_chains
+                .iter()
+                .map(|(path, chain)| (path.display().to_string(), display_paths(chain)))
+                .collect()
+        }
 
-    /// Return every parsed frontmatter block for each expanded file.
-    #[getter]
-    fn frontmatter_passes(&self) -> Vec<(String, Vec<PyFrontmatter>)> {
-        self.inner
-            .frontmatters
-            .iter()
-            .map(|(path, frontmatters)| {
-                (
-                    path.display().to_string(),
-                    crate::wire::wrap(frontmatters, |inner| PyFrontmatter { inner }),
-                )
-            })
-            .collect()
-    }
-
-    #[getter]
-    fn include_chains(&self) -> BTreeMap<String, Vec<String>> {
-        self.inner
-            .include_chains
-            .iter()
-            .map(|(path, chain)| (path.display().to_string(), display_paths(chain)))
-            .collect()
-    }
-
-    #[getter]
-    fn composition_sha256(&self) -> Option<String> {
-        self.inner
-            .composition_fingerprint
-            .as_ref()
-            .map(|fingerprint| fingerprint.source_sha.to_hex())
+        #[getter]
+        fn composition_sha256(&self) -> Option<String> {
+            self.inner
+                .composition_fingerprint
+                .as_ref()
+                .map(|fingerprint| fingerprint.source_sha.to_hex())
+        }
     }
 }
 
@@ -612,59 +501,22 @@ pub(crate) struct PyWriteResult {
     pub(crate) inner: sc_composer::WriteResult,
 }
 
-#[pymethods]
-impl PyWriteResult {
-    #[getter]
-    fn output_path(&self) -> Option<String> {
-        self.inner
-            .output_path
-            .as_ref()
-            .map(|path| path.display().to_string())
-    }
-
-    #[getter]
-    fn bytes_written(&self) -> Option<usize> {
-        self.inner.bytes_written
-    }
-
-    #[getter]
-    fn would_change(&self) -> Option<bool> {
-        self.inner.would_change
-    }
-
-    #[getter]
-    fn appended(&self) -> bool {
-        self.inner.appended
+py_getters! {
+    PyWriteResult {
+        output_path => opt_path,
+        bytes_written: Option<usize> => copy,
+        would_change: Option<bool> => copy,
+        appended: bool => copy,
     }
 }
 
-#[pymethods]
-impl PyFrontmatterInitResult {
-    #[getter]
-    fn target_path(&self) -> String {
-        self.inner.target_path.display().to_string()
-    }
-
-    #[getter]
-    fn frontmatter_text(&self) -> String {
-        self.inner.frontmatter_text.clone()
-    }
-
-    #[getter]
-    fn discovered_variables(&self) -> Vec<PyVariableName> {
-        crate::wire::wrap(&self.inner.discovered_variables, |inner| PyVariableName {
-            inner,
-        })
-    }
-
-    #[getter]
-    fn changed(&self) -> bool {
-        self.inner.changed
-    }
-
-    #[getter]
-    fn would_change(&self) -> bool {
-        self.inner.would_change
+py_getters! {
+    PyFrontmatterInitResult {
+        target_path => path,
+        frontmatter_text: String => clone,
+        discovered_variables => wrap(PyVariableName),
+        changed: bool => copy,
+        would_change: bool => copy,
     }
 }
 
@@ -674,31 +526,13 @@ pub(crate) struct PyInitResult {
     pub(crate) inner: InitResult,
 }
 
-#[pymethods]
-impl PyInitResult {
-    #[getter]
-    fn prompts_dir(&self) -> String {
-        self.inner.prompts_dir.display().to_string()
-    }
-
-    #[getter]
-    fn gitignore_updated(&self) -> bool {
-        self.inner.gitignore_updated
-    }
-
-    #[getter]
-    fn scanned_templates(&self) -> Vec<String> {
-        display_paths(&self.inner.scanned_templates)
-    }
-
-    #[getter]
-    fn recommendations(&self) -> Vec<PyDiagnostic> {
-        crate::wire::wrap(&self.inner.recommendations, |inner| PyDiagnostic { inner })
-    }
-
-    #[getter]
-    fn validation_passed(&self) -> bool {
-        self.inner.validation_passed
+py_getters! {
+    PyInitResult {
+        prompts_dir => path,
+        gitignore_updated: bool => copy,
+        scanned_templates => paths,
+        recommendations => wrap(PyDiagnostic),
+        validation_passed: bool => copy,
     }
 }
 
@@ -708,51 +542,26 @@ pub(crate) struct PyVerifyResult {
     pub(crate) inner: VerifyResult,
 }
 
-#[pymethods]
-impl PyVerifyResult {
-    #[getter]
-    fn clean(&self) -> bool {
-        self.inner.clean
+py_getters! {
+    PyVerifyResult {
+        clean: bool => copy,
+        resolved_template_path => path,
+        deployed_path => path,
+        rendered_text: String => clone,
+        deployed_text: String => clone,
+        diff: Option<String> => clone,
+        warnings => wrap(PyDiagnostic),
     }
-
-    #[getter]
-    fn resolved_template_path(&self) -> String {
-        self.inner.resolved_template_path.display().to_string()
-    }
-
-    #[getter]
-    fn deployed_path(&self) -> String {
-        self.inner.deployed_path.display().to_string()
-    }
-
-    #[getter]
-    fn rendered_text(&self) -> String {
-        self.inner.rendered_text.clone()
-    }
-
-    #[getter]
-    fn deployed_text(&self) -> String {
-        self.inner.deployed_text.clone()
-    }
-
-    #[getter]
-    fn diff(&self) -> Option<String> {
-        self.inner.diff.clone()
-    }
-
-    #[getter]
-    fn warnings(&self) -> Vec<PyDiagnostic> {
-        crate::wire::wrap(&self.inner.warnings, |inner| PyDiagnostic { inner })
-    }
-
-    fn __repr__(&self) -> String {
-        format!(
-            "VerifyResult(clean={}, resolved_template_path={:?}, deployed_path={:?}, diff={})",
-            python_bool_repr(self.inner.clean),
-            self.inner.resolved_template_path.display().to_string(),
-            self.inner.deployed_path.display().to_string(),
-            python_bool_repr(self.inner.diff.is_some()),
-        )
+    extra {
+        fn __repr__(&self) -> String {
+            format!(
+                "VerifyResult(clean={}, resolved_template_path={:?}, deployed_path={:?}, diff={})",
+                python_bool_repr(self.inner.clean),
+                self.inner.resolved_template_path.display().to_string(),
+                self.inner.deployed_path.display().to_string(),
+                python_bool_repr(self.inner.diff.is_some()),
+            )
+        }
     }
 }
 

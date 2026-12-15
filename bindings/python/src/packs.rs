@@ -6,6 +6,7 @@ use sc_composer::to_forward_slash;
 
 use crate::convert::{coerce_path_like, json_to_py};
 use crate::errors::{config_error, config_error_with_recovery_hints};
+use crate::wire::py_getters;
 
 #[pyclass(name = "TemplateMeta", frozen, get_all)]
 struct PyTemplateMeta {
@@ -55,19 +56,16 @@ struct PyTemplatePack {
     inner: sc_compose_packs::TemplatePack,
 }
 
-#[pymethods]
-impl PyTemplatePack {
-    #[getter]
-    fn root(&self) -> String {
-        to_forward_slash(&self.inner.root)
+py_getters! {
+    PyTemplatePack {
+        root => fwd_path,
+        template_path => fwd_path,
     }
-    #[getter]
-    fn template_path(&self) -> String {
-        to_forward_slash(&self.inner.template_path)
-    }
-    #[getter]
-    fn input_defaults(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        json_to_py(py, &self.inner.input_defaults)
+    extra {
+        #[getter]
+        fn input_defaults(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+            json_to_py(py, &self.inner.input_defaults)
+        }
     }
 }
 

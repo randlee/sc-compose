@@ -9,3 +9,58 @@ pub(crate) fn enum_string<T: serde::Serialize>(value: T) -> String {
 pub(crate) fn wrap<T: Clone, U>(values: &[T], convert: impl FnMut(T) -> U) -> Vec<U> {
     values.iter().cloned().map(convert).collect()
 }
+
+pub(crate) fn display_paths(paths: &[std::path::PathBuf]) -> Vec<String> {
+    paths
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect()
+}
+
+/// Generates the `#[pymethods]` block of a wrapper whose getters read `self.inner.<name>`.
+///
+/// Rows: `name: T => clone|copy`, `name => path|fwd_path|paths|enum|opt_enum|opt_path`,
+/// `name => wrap(PyX)` (`Vec<PyX>`) and `name => wrap_one(PyX)`. Hand-written items
+/// (constructors, `__repr__`, non-trivial getters) go in the optional `extra { .. }`
+/// section because `PyO3` allows one `#[pymethods]` block per class without the
+/// `multiple-pymethods` feature.
+macro_rules! py_getters {
+    ($class:ident { $($rows:tt)* } $(extra { $($extra:tt)* })?) => {
+        py_getters!(@acc $class [$($($extra)*)?] [] $($rows)*);
+    };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*]) => {
+        #[pymethods]
+        impl $c { $($o)* $($e)* }
+    };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident: $t:ty => clone, $($r:tt)*) => {
+        py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> $t { self.inner.$n.clone() }] $($r)*);
+    };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident: $t:ty => copy, $($r:tt)*) => {
+        py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> $t { self.inner.$n }] $($r)*);
+    };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident => path, $($r:tt)*) => {
+        py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> String { self.inner.$n.display().to_string() }] $($r)*);
+    };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident => fwd_path, $($r:tt)*) => {
+        py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> String { sc_composer::to_forward_slash(&self.inner.$n) }] $($r)*);
+    };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident => opt_path, $($r:tt)*) => {
+        py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> Option<String> { self.inner.$n.as_ref().map(|path| path.display().to_string()) }] $($r)*);
+    };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident => paths, $($r:tt)*) => {
+        py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> Vec<String> { $crate::wire::display_paths(&self.inner.$n) }] $($r)*);
+    };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident => enum, $($r:tt)*) => {
+        py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> String { $crate::wire::enum_string(&self.inner.$n) }] $($r)*);
+    };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident => opt_enum, $($r:tt)*) => {
+        py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> Option<String> { self.inner.$n.as_ref().map($crate::wire::enum_string) }] $($r)*);
+    };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident => wrap($p:ident), $($r:tt)*) => {
+        py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> Vec<$p> { $crate::wire::wrap(&self.inner.$n, |inner| $p { inner }) }] $($r)*);
+    };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident => wrap_one($p:ident), $($r:tt)*) => {
+        py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> $p { $p { inner: self.inner.$n.clone() } }] $($r)*);
+    };
+}
+pub(crate) use py_getters;

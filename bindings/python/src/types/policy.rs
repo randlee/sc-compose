@@ -10,6 +10,7 @@ use crate::convert::{
 };
 use crate::enums::{parse_json_escape_mode, parse_profile_kind, parse_unknown_variable_policy};
 use crate::errors::{compose_error_to_pyerr, config_error, parse_error, validation_error};
+use crate::wire::py_getters;
 
 pub(crate) fn python_string_repr(py: Python<'_>, value: &str) -> PyResult<String> {
     PyString::new(py, value).repr()?.extract()
@@ -232,85 +233,60 @@ pub(crate) struct PyComposePolicy {
     pub(crate) inner: ComposePolicy,
 }
 
-#[pymethods]
-impl PyComposePolicy {
-    #[new]
-    #[pyo3(signature = (strict_undeclared_variables=false, unknown_variable_policy="ignore", unbound_variable_policy=None, max_include_depth=32, allowed_roots=None, passes=None, json_escape_mode=None))]
-    fn new(
-        strict_undeclared_variables: bool,
-        unknown_variable_policy: &str,
-        unbound_variable_policy: Option<&str>,
-        max_include_depth: u16,
-        allowed_roots: Option<&Bound<'_, PyAny>>,
-        passes: Option<&Bound<'_, PyAny>>,
-        json_escape_mode: Option<&str>,
-    ) -> PyResult<Self> {
-        Ok(Self {
-            inner: ComposePolicy {
-                strict_undeclared_variables,
-                unknown_variable_policy: parse_unknown_variable_policy(unknown_variable_policy)?,
-                unbound_variable_policy: unbound_variable_policy
-                    .map(parse_unknown_variable_policy)
-                    .transpose()?,
-                max_include_depth: sc_composer::IncludeDepth::new(max_include_depth),
-                allowed_roots: extract_allowed_roots(allowed_roots)?,
-                resolver_policy: ResolverPolicy::default(),
-                passes: extract_pass_configs(passes)?,
-                json_escape_mode: json_escape_mode.map(parse_json_escape_mode).transpose()?,
-            },
-        })
+py_getters! {
+    PyComposePolicy {
+        strict_undeclared_variables: bool => copy,
+        unknown_variable_policy => enum,
+        unbound_variable_policy => opt_enum,
+        resolver_policy => wrap_one(PyResolverPolicy),
+        passes => wrap(PyPassConfig),
+        json_escape_mode => opt_enum,
     }
-
-    #[getter]
-    fn strict_undeclared_variables(&self) -> bool {
-        self.inner.strict_undeclared_variables
-    }
-
-    #[getter]
-    fn unknown_variable_policy(&self) -> String {
-        crate::wire::enum_string(self.inner.unknown_variable_policy)
-    }
-
-    #[getter]
-    fn unbound_variable_policy(&self) -> Option<String> {
-        self.inner
-            .unbound_variable_policy
-            .map(crate::wire::enum_string)
-    }
-
-    #[getter]
-    fn max_include_depth(&self) -> u16 {
-        self.inner.max_include_depth.get()
-    }
-
-    #[getter]
-    fn allowed_roots(&self) -> Vec<String> {
-        self.inner
-            .allowed_roots
-            .iter()
-            .map(|root| root.as_path().display().to_string())
-            .collect()
-    }
-
-    #[getter]
-    fn resolver_policy(&self) -> PyResolverPolicy {
-        PyResolverPolicy {
-            inner: self.inner.resolver_policy.clone(),
+    extra {
+        #[new]
+        #[pyo3(signature = (strict_undeclared_variables=false, unknown_variable_policy="ignore", unbound_variable_policy=None, max_include_depth=32, allowed_roots=None, passes=None, json_escape_mode=None))]
+        fn new(
+            strict_undeclared_variables: bool,
+            unknown_variable_policy: &str,
+            unbound_variable_policy: Option<&str>,
+            max_include_depth: u16,
+            allowed_roots: Option<&Bound<'_, PyAny>>,
+            passes: Option<&Bound<'_, PyAny>>,
+            json_escape_mode: Option<&str>,
+        ) -> PyResult<Self> {
+            Ok(Self {
+                inner: ComposePolicy {
+                    strict_undeclared_variables,
+                    unknown_variable_policy: parse_unknown_variable_policy(unknown_variable_policy)?,
+                    unbound_variable_policy: unbound_variable_policy
+                        .map(parse_unknown_variable_policy)
+                        .transpose()?,
+                    max_include_depth: sc_composer::IncludeDepth::new(max_include_depth),
+                    allowed_roots: extract_allowed_roots(allowed_roots)?,
+                    resolver_policy: ResolverPolicy::default(),
+                    passes: extract_pass_configs(passes)?,
+                    json_escape_mode: json_escape_mode.map(parse_json_escape_mode).transpose()?,
+                },
+            })
         }
-    }
 
-    #[getter]
-    fn passes(&self) -> Vec<PyPassConfig> {
-        crate::wire::wrap(&self.inner.passes, |inner| PyPassConfig { inner })
-    }
+        #[getter]
+        fn max_include_depth(&self) -> u16 {
+            self.inner.max_include_depth.get()
+        }
 
-    #[getter]
-    fn json_escape_mode(&self) -> Option<String> {
-        self.inner.json_escape_mode.map(crate::wire::enum_string)
-    }
+        #[getter]
+        fn allowed_roots(&self) -> Vec<String> {
+            self.inner
+                .allowed_roots
+                .iter()
+                .map(|root| root.as_path().display().to_string())
+                .collect()
+        }
 
-    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
-        compose_policy_repr(py, &self.inner)
+        fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+            compose_policy_repr(py, &self.inner)
+        }
     }
 }
 
@@ -320,62 +296,55 @@ pub(crate) struct PyPassConfig {
     pub(crate) inner: PassConfig,
 }
 
-#[pymethods]
-impl PyPassConfig {
-    #[new]
-    #[pyo3(signature = (pass_number, required_variables=None, defaults=None, metadata=None))]
-    fn new(
-        pass_number: u8,
-        required_variables: Option<&Bound<'_, PyAny>>,
-        defaults: Option<&Bound<'_, PyAny>>,
-        metadata: Option<&Bound<'_, PyAny>>,
-    ) -> PyResult<Self> {
-        Ok(Self {
-            inner: PassConfig {
-                pass_number: sc_composer::normalize_pass_number(pass_number),
-                required_variables: extract_variable_names(
-                    required_variables,
-                    "required_variables",
-                )?,
-                defaults: extract_var_map(defaults)?,
-                metadata: extract_metadata_map(metadata)?,
-            },
-        })
+py_getters! {
+    PyPassConfig {
+        pass_number: u8 => copy,
+        required_variables => wrap(PyVariableName),
     }
+    extra {
+        #[new]
+        #[pyo3(signature = (pass_number, required_variables=None, defaults=None, metadata=None))]
+        fn new(
+            pass_number: u8,
+            required_variables: Option<&Bound<'_, PyAny>>,
+            defaults: Option<&Bound<'_, PyAny>>,
+            metadata: Option<&Bound<'_, PyAny>>,
+        ) -> PyResult<Self> {
+            Ok(Self {
+                inner: PassConfig {
+                    pass_number: sc_composer::normalize_pass_number(pass_number),
+                    required_variables: extract_variable_names(
+                        required_variables,
+                        "required_variables",
+                    )?,
+                    defaults: extract_var_map(defaults)?,
+                    metadata: extract_metadata_map(metadata)?,
+                },
+            })
+        }
 
-    #[getter]
-    fn pass_number(&self) -> u8 {
-        self.inner.pass_number
-    }
+        #[getter]
+        fn defaults(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+            json_to_py(py, &self.inner.defaults)
+        }
 
-    #[getter]
-    fn required_variables(&self) -> Vec<PyVariableName> {
-        crate::wire::wrap(&self.inner.required_variables, |inner| PyVariableName {
-            inner,
-        })
-    }
+        #[getter]
+        fn metadata(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+            json_to_py(py, &self.inner.metadata)
+        }
 
-    #[getter]
-    fn defaults(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        json_to_py(py, &self.inner.defaults)
-    }
-
-    #[getter]
-    fn metadata(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        json_to_py(py, &self.inner.metadata)
-    }
-
-    fn __repr__(&self) -> String {
-        format!(
-            "PassConfig(pass_number={}, required_variables={:?}, defaults={}, metadata={})",
-            self.inner.pass_number,
-            self.required_variables()
-                .into_iter()
-                .map(|variable| variable.inner.to_string())
-                .collect::<Vec<_>>(),
-            self.inner.defaults.len(),
-            self.inner.metadata.len()
-        )
+        fn __repr__(&self) -> String {
+            format!(
+                "PassConfig(pass_number={}, required_variables={:?}, defaults={}, metadata={})",
+                self.inner.pass_number,
+                self.required_variables()
+                    .into_iter()
+                    .map(|variable| variable.inner.to_string())
+                    .collect::<Vec<_>>(),
+                self.inner.defaults.len(),
+                self.inner.metadata.len()
+            )
+        }
     }
 }
 
