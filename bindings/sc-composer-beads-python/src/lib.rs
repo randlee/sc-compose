@@ -841,44 +841,6 @@ mod tests {
     }
 
     #[test]
-    fn cleanup_failed_error_emits_its_cleanup_warning() {
-        Python::initialize();
-        Python::attach(|py| {
-            let error = RustBeadComposeError::CleanupFailed {
-                error: Box::new(RustBeadComposeError::BdUnavailable {
-                    executable: "missing-bd".into(),
-                }),
-                path: PathBuf::from("staging"),
-                cleanup: std::io::Error::other("controlled cleanup failure"),
-            };
-            let warnings = py.import("warnings").unwrap();
-            let kwargs = PyDict::new(py);
-            kwargs.set_item("record", true).unwrap();
-            let caught = warnings
-                .call_method("catch_warnings", (), Some(&kwargs))
-                .unwrap();
-            let records = caught.call_method1("__enter__", ()).unwrap();
-            warnings.call_method1("simplefilter", ("always",)).unwrap();
-            warn_diagnostics(py, &[error.cleanup_warning().unwrap()]).unwrap();
-            let emitted = records.cast::<pyo3::types::PyList>().unwrap();
-            assert_eq!(emitted.len(), 1);
-            let message: String = emitted
-                .get_item(0)
-                .unwrap()
-                .getattr("message")
-                .unwrap()
-                .str()
-                .unwrap()
-                .extract::<String>()
-                .unwrap();
-            assert!(message.starts_with("WARN_BEADS_STAGING_CLEANUP: "));
-            caught
-                .call_method1("__exit__", (py.None(), py.None(), py.None()))
-                .unwrap();
-        });
-    }
-
-    #[test]
     fn adapter_matches_the_in_process_rust_render_receipt() {
         let root = temp_root("adapter-test");
         let templates = root.join("templates");

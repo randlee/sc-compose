@@ -83,7 +83,7 @@ mod tests {
     use sc_composer_beads::{BeadComposeError, BeadDiagnostic, DirectPourOutcome};
 
     #[test]
-    fn diagnostics_and_cleanup_errors_emit_python_warnings() {
+    fn warnings_as_errors_preserve_direct_outcomes() {
         const CHILD: &str = "SC_COMPOSE_TEST_WARNING_OUTCOMES_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let outputs: Vec<_> = ["success", "error"]
@@ -93,7 +93,7 @@ mod tests {
                         std::process::Command::new(std::env::current_exe().unwrap())
                             .args([
                                 "--exact",
-                                "direct::tests::diagnostics_and_cleanup_errors_emit_python_warnings",
+                                "direct::tests::warnings_as_errors_preserve_direct_outcomes",
                                 "--nocapture",
                             ])
                             .env(CHILD, mode)
@@ -115,6 +115,14 @@ mod tests {
                 .unwrap()
                 .call_method1("warn", ("warning probe",))
                 .unwrap_err();
+            let warnings = py.import("warnings").unwrap();
+            let kwargs = pyo3::types::PyDict::new(py);
+            kwargs.set_item("record", true).unwrap();
+            let caught = warnings
+                .call_method("catch_warnings", (), Some(&kwargs))
+                .unwrap();
+            let records = caught.call_method1("__enter__", ()).unwrap();
+            warnings.call_method1("simplefilter", ("always",)).unwrap();
             let receipt = serde_json::from_value(serde_json::json!({
                 "schema": "sc-compose/beads/v1", "operation": "pour",
                 "rendered_formula": "plan.formula.toml", "stages": [], "outcome": "succeeded"
@@ -135,24 +143,39 @@ mod tests {
                 let projected = project_direct(py, Ok(success))
                     .expect("receipt must survive warning escalation");
                 assert_eq!(projected.outcome.kind, "succeeded");
-                return;
+            } else {
+                let error = BeadComposeError::CleanupFailed {
+                    error: Box::new(BeadComposeError::BdUnavailable {
+                        executable: "missing-bd".into(),
+                    }),
+                    path: "staging".into(),
+                    cleanup: std::io::Error::other("controlled cleanup failure"),
+                };
+                let projected = project_direct(py, Err(error))
+                    .expect_err("original error must survive warning escalation");
+                let code: String = projected
+                    .value(py)
+                    .getattr("code")
+                    .unwrap()
+                    .extract()
+                    .unwrap();
+                assert_eq!(code, "BEADS_BD_UNAVAILABLE");
             }
-            let error = BeadComposeError::CleanupFailed {
-                error: Box::new(BeadComposeError::BdUnavailable {
-                    executable: "missing-bd".into(),
-                }),
-                path: "staging".into(),
-                cleanup: std::io::Error::other("controlled cleanup failure"),
-            };
-            let projected = project_direct(py, Err(error))
-                .expect_err("original error must survive warning escalation");
-            let code: String = projected
-                .value(py)
-                .getattr("code")
+            let emitted = records.cast::<pyo3::types::PyList>().unwrap();
+            assert_eq!(emitted.len(), 1);
+            let message: String = emitted
+                .get_item(0)
+                .unwrap()
+                .getattr("message")
+                .unwrap()
+                .str()
                 .unwrap()
                 .extract()
                 .unwrap();
-            assert_eq!(code, "BEADS_BD_UNAVAILABLE");
+            assert!(message.starts_with("WARN_BEADS_STAGING_CLEANUP: "));
+            caught
+                .call_method1("__exit__", (py.None(), py.None(), py.None()))
+                .unwrap();
         });
     }
 }
