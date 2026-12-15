@@ -41,6 +41,7 @@ pub mod renderer;
 pub mod resolver;
 /// Template filename extension helpers.
 pub mod template_ext;
+mod wire_enum;
 pub use template_ext::is_j2_template;
 mod template_edit;
 mod template_init;

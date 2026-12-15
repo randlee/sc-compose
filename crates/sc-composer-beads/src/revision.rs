@@ -88,7 +88,7 @@ pub fn revision_options_for_request(
     Some(GraphRevisionOptions::new(target, policy))
 }
 
-wire_enum! {
+sc_composer::wire_enum! {
     /// A plan-owned bead field, with its stable wire name and bd update flag.
     #[non_exhaustive]
     pub enum GraphField {
@@ -262,7 +262,7 @@ pub(crate) fn change_summary(changes: &[GraphChange]) -> String {
         .join(", ")
 }
 
-wire_enum! {
+sc_composer::wire_enum! {
     /// Closed wire vocabulary for `GraphConflictReason` (ADR-0023).
     #[non_exhaustive]
     pub enum GraphConflictReason {

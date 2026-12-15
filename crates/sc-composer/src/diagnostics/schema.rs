@@ -1,32 +1,14 @@
-use std::fmt;
-
 use serde::{Deserialize, Serialize};
 
-/// Severity assigned to a diagnostic record.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum DiagnosticSeverity {
-    /// Fatal condition.
-    Error,
-    /// Non-fatal condition requiring user attention.
-    Warning,
-    /// Informational diagnostic.
-    Info,
-}
-
-impl DiagnosticSeverity {
-    /// All supported values in declaration order.
-    pub const ALL: &[Self] = &[Self::Error, Self::Warning, Self::Info];
-}
-
-impl fmt::Display for DiagnosticSeverity {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let severity = match self {
-            Self::Error => "error",
-            Self::Warning => "warning",
-            Self::Info => "info",
-        };
-        f.write_str(severity)
+crate::wire_enum! {
+    /// Severity assigned to a diagnostic record.
+    pub enum DiagnosticSeverity {
+        /// Fatal condition.
+        Error = "error",
+        /// Non-fatal condition requiring user attention.
+        Warning = "warning",
+        /// Informational diagnostic.
+        Info = "info",
     }
 }
 

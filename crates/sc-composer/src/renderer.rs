@@ -8,7 +8,7 @@ use minijinja::value::ValueKind;
 use minijinja::{
     AutoEscape, Environment, Error, Output, State, Value as JinjaValue, escape_formatter,
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::{DiagnosticCode, RenderError, template_content_extension};
@@ -18,20 +18,16 @@ const XML_REPLACEMENT_NCR: &str = "&#xfffd;";
 /// Stable migration guidance emitted for legacy JSON interpolation.
 pub const JSON_LEGACY_WARNING: &str = "Template uses legacy JSON escape mode. Migrate to bare placeholders (auto mode) to avoid double-quoting issues. See docs/migration/json-escape-mode.md";
 
-/// JSON interpolation policy selected for a template render.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum JsonEscapeMode {
-    /// Escape a string's contents without adding quotes already present in the
-    /// manually quoted legacy source shape.
-    Legacy,
-    /// Render complete JSON values, including string delimiters.
-    Auto,
-}
-
-impl JsonEscapeMode {
-    /// All supported values in declaration order.
-    pub const ALL: &[Self] = &[Self::Legacy, Self::Auto];
+crate::wire_enum! {
+    /// JSON interpolation policy selected for a template render.
+    #[derive(Hash)]
+    pub enum JsonEscapeMode {
+        /// Escape a string's contents without adding quotes already present in the
+        /// manually quoted legacy source shape.
+        Legacy = "legacy",
+        /// Render complete JSON values, including string delimiters.
+        Auto = "auto",
+    }
 }
 
 /// Output escaping policy selected by the caller for a template render.
