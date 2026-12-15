@@ -685,9 +685,10 @@ fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
             } else {
                 public_path_display(parent)
             };
-            crate::error::messages::OUTPUT_PARENT_MISSING
-                .replace("{0}", &parent_display)
-                .replace("{1}", &public_path_display(path))
+            sc_composer::fill(
+                crate::error::messages::OUTPUT_PARENT_MISSING,
+                &[&parent_display, &public_path_display(path)],
+            )
         } else {
             crate::error::messages::OUTPUT_PARENT_UNRESOLVABLE.to_owned()
         };
@@ -699,8 +700,10 @@ fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
     if !parent.is_dir() {
         return Err(BeadComposeError::OutputPathInvalid {
             path: public_path.clone(),
-            rule: crate::error::messages::OUTPUT_PARENT_NOT_DIRECTORY
-                .replace("{0}", &public_path_display(&parent)),
+            rule: sc_composer::fill(
+                crate::error::messages::OUTPUT_PARENT_NOT_DIRECTORY,
+                &[&public_path_display(&parent)],
+            ),
         });
     }
     let name = path
@@ -1072,6 +1075,26 @@ pub(crate) mod tests {
 
     pub(crate) fn workspace() -> TempRoot {
         temp_root("sc-composer-beads-execute")
+    }
+
+    #[test]
+    fn missing_output_parent_preserves_placeholder_text_in_parent_name() {
+        let root = workspace();
+        let parent = root.join("parent-{1}");
+        let output = parent.join("rendered.formula.toml");
+
+        let error = super::normalize_output(&output).expect_err("missing parent must be rejected");
+        let BeadComposeError::OutputPathInvalid { rule, .. } = error else {
+            panic!("expected output path error, got {error}");
+        };
+        assert_eq!(
+            rule,
+            format!(
+                "parent directory `{}` for `{}` must exist",
+                public_path_display(&parent),
+                public_path_display(&output)
+            )
+        );
     }
 
     pub(crate) fn request(root: &Path, operation: BeadOperation) -> BeadComposeRequest {

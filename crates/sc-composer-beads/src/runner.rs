@@ -432,7 +432,8 @@ pub(crate) fn controlled_capture_failure() -> io::Error {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Cursor;
+    use std::io::{Cursor, Read, Write};
+    use std::process::{Command, Stdio};
     use std::sync::mpsc;
     use std::{io, thread};
 
@@ -440,6 +441,73 @@ mod tests {
         CaptureEvent, CaptureTracker, CapturedStream, PROCESS_OUTPUT_LIMIT_BYTES, StreamKind,
         capture_stream, spawn_capture,
     };
+
+    const FAKE_BD_STDIN_MARKER: &str = "FAKE_BD_STDIN=";
+
+    #[test]
+    #[ignore = "invoked as a child executable by production_runner_gives_bd_null_stdin"]
+    fn fake_bd_reads_stdin_and_reports_size() {
+        let mut input = Vec::new();
+        io::stdin()
+            .read_to_end(&mut input)
+            .expect("read fake bd stdin");
+        println!("{FAKE_BD_STDIN_MARKER}{input:?}");
+    }
+
+    #[test]
+    #[ignore = "invoked with an open stdin pipe by production_runner_gives_bd_null_stdin"]
+    fn child_runs_production_runner_with_null_stdin() {
+        use crate::{CommandSpec, ProcessRunner, StdProcessRunner};
+
+        let executable = std::env::current_exe().expect("test executable");
+        let spec = CommandSpec {
+            executable: executable.clone(),
+            args: vec![
+                String::from("--ignored"),
+                String::from("--exact"),
+                String::from("runner::tests::fake_bd_reads_stdin_and_reports_size"),
+                String::from("--nocapture"),
+            ],
+            working_directory: std::env::current_dir().expect("working directory"),
+        };
+        let output = StdProcessRunner.run(&spec).expect("run fake bd");
+        assert_eq!(output.exit_status, Some(0), "{output:?}");
+        assert!(
+            output.stdout.contains(&format!("{FAKE_BD_STDIN_MARKER}[]")),
+            "fake bd did not report empty stdin: {output:?}"
+        );
+        println!("PRODUCTION_RUNNER_NULL_STDIN_COMPLETED");
+    }
+
+    #[test]
+    fn production_runner_gives_bd_null_stdin() {
+        let mut command = Command::new(std::env::current_exe().expect("test executable"));
+        command
+            .args([
+                "--ignored",
+                "--exact",
+                "runner::tests::child_runs_production_runner_with_null_stdin",
+                "--nocapture",
+            ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = command.spawn().expect("spawn isolated runner test");
+        let mut held_stdin = child.stdin.take().expect("child stdin pipe");
+        held_stdin
+            .write_all(b"INHERITED")
+            .expect("write controlled parent stdin payload");
+        drop(held_stdin);
+        let output = child
+            .wait_with_output()
+            .expect("collect isolated runner test output");
+        assert!(
+            output.status.success()
+                && String::from_utf8_lossy(&output.stdout)
+                    .contains("PRODUCTION_RUNNER_NULL_STDIN_COMPLETED"),
+            "production runner failed to isolate bd stdin: {output:?}"
+        );
+    }
 
     #[test]
     fn capture_stream_retains_only_the_hard_limit_and_reports_overflow() {
