@@ -95,7 +95,9 @@ fn remove_staging_dir(path: &Path) -> std::io::Result<()> {
 
 pub(crate) fn cleanup_warning(path: &Path, error: &std::io::Error) -> crate::BeadDiagnostic {
     crate::BeadDiagnostic {
-        code: "WARN_BEADS_STAGING_CLEANUP".to_owned(),
+        code: sc_composer::DiagnosticCode::WarnBeadsStagingCleanup
+            .as_str()
+            .to_owned(),
         message: format!(
             "could not remove staging directory {}: {error}",
             path.display()

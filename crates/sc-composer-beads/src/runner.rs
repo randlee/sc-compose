@@ -134,11 +134,11 @@ fn capture_child(
     let stdout = child
         .stdout()
         .take()
-        .ok_or_else(|| io::Error::other("child stdout was not captured"))?;
+        .ok_or_else(|| io::Error::other(crate::error::messages::CHILD_STDOUT_UNCAPTURED))?;
     let stderr = child
         .stderr()
         .take()
-        .ok_or_else(|| io::Error::other("child stderr was not captured"))?;
+        .ok_or_else(|| io::Error::other(crate::error::messages::CHILD_STDERR_UNCAPTURED))?;
     let (capture_sender, capture_receiver) = mpsc::channel();
     let stdout_reader = spawn_capture(
         stdout,
@@ -178,7 +178,7 @@ fn capture_child(
     join_capture_readers(stdout_reader, stderr_reader)?;
     if capture_disconnected {
         return Err(io::Error::other(
-            "child output capture closed before both streams completed",
+            crate::error::messages::CAPTURE_CLOSED_EARLY,
         ));
     }
 

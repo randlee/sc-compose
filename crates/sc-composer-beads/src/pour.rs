@@ -229,7 +229,7 @@ fn refuse_registry_relations(
             BeadStage::Pour
         },
         crate::BeadStageOutcome::Failed { code: code.clone() },
-        "relations are unavailable for registry pour".into(),
+        crate::error::messages::REGISTRY_POUR_RELATIONS.into(),
     ));
     ReceiptDraft::new(request, normalized.rendered_formula, stages)
         .pour_mode(crate::BeadPourMode::Registry)

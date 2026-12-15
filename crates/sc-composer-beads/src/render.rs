@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use crate::error::BeadComposeError;
+use crate::error::{BeadComposeError, messages};
 use crate::paths::public_path_buf;
 
 const OPEN_DELIMITER: &str = "{{{";
@@ -191,12 +191,12 @@ pub(crate) fn validate_output_destination(path: &Path) -> Result<(), BeadCompose
         Ok(metadata) if metadata.is_file() => Ok(()),
         Ok(_) => Err(BeadComposeError::OutputPathInvalid {
             path: public_path_buf(path),
-            rule: "destination must be a regular file or a nonexistent path".into(),
+            rule: messages::DESTINATION_NOT_FILE.into(),
         }),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(BeadComposeError::OutputPathInvalid {
             path: public_path_buf(path),
-            rule: format!("cannot inspect output destination: {error}"),
+            rule: sc_composer::msg!(messages::INSPECT_DESTINATION, error),
         }),
     }
 }

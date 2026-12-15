@@ -149,7 +149,7 @@ fn print_outcome(
             &RefusedBeadComposeReceipt { receipt, error },
             context.json,
             ephemeral,
-            &cleanup_diagnostics(diagnostics),
+            &sc_composer_beads::cleanup_diagnostics(diagnostics),
             context,
         )
     } else {
@@ -279,7 +279,7 @@ fn print_receipt(
                 ephemeral_paths: ephemeral,
             })
             .map_err(|error| CommandError::usage(error.into()))?,
-            cleanup_diagnostics(diagnostics),
+            sc_composer_beads::cleanup_diagnostics(diagnostics),
         )?;
     } else {
         let values = diagnostics
@@ -290,24 +290,6 @@ fn print_receipt(
         print_human_receipt(receipt, &values, ephemeral)?;
     }
     Ok(exit_code)
-}
-
-fn cleanup_diagnostic(warning: &sc_composer_beads::BeadDiagnostic) -> sc_composer::Diagnostic {
-    sc_composer::Diagnostic::new(
-        sc_composer::DiagnosticSeverity::Warning,
-        sc_composer::DiagnosticCode::WarnBeadsStagingCleanup,
-        warning.message.clone(),
-    )
-}
-
-fn cleanup_diagnostics(
-    warnings: &[sc_composer_beads::BeadDiagnostic],
-) -> Vec<sc_composer::Diagnostic> {
-    warnings
-        .iter()
-        .filter(|warning| warning.code == "WARN_BEADS_STAGING_CLEANUP")
-        .map(cleanup_diagnostic)
-        .collect()
 }
 
 fn print_bead_error(
@@ -343,12 +325,7 @@ fn print_bead_error_with_exit(
                 "operation": operation,
                 "error": error,
             }),
-            error
-                .cleanup_warning()
-                .as_ref()
-                .map(cleanup_diagnostic)
-                .into_iter()
-                .collect(),
+            sc_composer_beads::cleanup_diagnostics(error.cleanup_warning().as_slice()),
         )?;
     } else {
         if let Some(warning) = error.cleanup_warning() {
@@ -615,12 +592,8 @@ mod tests {
             path: "staging".into(),
             cleanup: std::io::Error::other("controlled failure"),
         };
-        let warnings: Vec<_> = error
-            .cleanup_warning()
-            .as_ref()
-            .map(super::cleanup_diagnostic)
-            .into_iter()
-            .collect();
+        let warnings: Vec<_> =
+            sc_composer_beads::cleanup_diagnostics(error.cleanup_warning().as_slice());
         let serialized =
             crate::json_output::serialize(serde_json::json!({"error": &error}), warnings).unwrap();
         let envelope: serde_json::Value = serde_json::from_str(&serialized).unwrap();
@@ -648,7 +621,7 @@ mod tests {
                 recovery: None,
             },
         ];
-        let diagnostics = super::cleanup_diagnostics(&warnings);
+        let diagnostics = sc_composer_beads::cleanup_diagnostics(&warnings);
         let serialized =
             crate::json_output::serialize(serde_json::json!({"outcome": "succeeded"}), diagnostics)
                 .unwrap();

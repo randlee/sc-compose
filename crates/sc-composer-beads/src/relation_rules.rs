@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::error::RelationRuleInvalidReason as Reason;
+use crate::error::{RelationRuleInvalidReason as Reason, messages};
 use crate::execute::NormalizedRequest;
 use crate::paths::public_path_buf;
 use crate::{BeadComposeError, BeadComposeRequest, BeadEndpoint, BeadRelation};
@@ -111,18 +111,19 @@ fn expand(
                 return Err(invalid(
                     path,
                     Reason::VariableNotScalar,
-                    "variable `option` must be a string",
+                    messages::OPTION_NOT_STRING,
                 ));
             }
-            None => sidecar.default_option.as_deref().ok_or_else(|| {
-                invalid(path, Reason::OptionRequired, "missing variable `option`")
-            })?,
+            None => sidecar
+                .default_option
+                .as_deref()
+                .ok_or_else(|| invalid(path, Reason::OptionRequired, messages::OPTION_MISSING))?,
         };
         Some(sidecar.options.get(option).ok_or_else(|| {
             invalid(
                 path,
                 Reason::UnknownOption,
-                format!("unknown option `{option}`"),
+                sc_composer::msg!(messages::UNKNOWN_OPTION, option),
             )
         })?)
     };
@@ -146,14 +147,14 @@ fn append_rules(
                 invalid(
                     path,
                     Reason::VariableMissing,
-                    format!("missing variable `{name}`"),
+                    sc_composer::msg!(messages::VARIABLE_MISSING, name),
                 )
             })?;
             let bad_list = || {
                 invalid(
                     path,
                     Reason::EachNotList,
-                    format!("variable `{name}` must be a list of strings"),
+                    sc_composer::msg!(messages::VARIABLE_NOT_LIST, name),
                 )
             };
             raw.as_array()
@@ -192,7 +193,7 @@ fn format_string(
         invalid(
             path,
             Reason::PlaceholderInvalid,
-            format!("invalid placeholder in `{source}`"),
+            sc_composer::msg!(messages::PLACEHOLDER_INVALID, source),
         )
     };
     let mut output = String::with_capacity(source.len());
@@ -229,7 +230,7 @@ fn format_string(
                 invalid(
                     path,
                     Reason::VariableMissing,
-                    format!("missing variable `{name}`"),
+                    sc_composer::msg!(messages::VARIABLE_MISSING, name),
                 )
             })?;
             output.push_str(&scalar_value(value, name, path)?);
@@ -247,7 +248,7 @@ fn scalar_value(value: &Value, name: &str, path: &Path) -> RuleResult<String> {
         Value::Null | Value::Array(_) | Value::Object(_) => Err(invalid(
             path,
             Reason::VariableNotScalar,
-            format!("variable `{name}` must be a string, number, or boolean"),
+            sc_composer::msg!(messages::VARIABLE_NOT_SCALAR, name),
         )),
     }
 }

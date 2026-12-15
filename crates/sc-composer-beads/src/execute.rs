@@ -157,7 +157,7 @@ pub(crate) fn execute_graph_revision_with_diagnostics(
     }
     if !request.operation.is_repour() {
         return Err(BeadComposeError::RequestDeserializationFailed {
-            message: "graph revision requires pour, preview_pour, repour, or preview_repour".into(),
+            message: crate::error::messages::GRAPH_REVISION_OPERATION.into(),
         });
     }
     match &options.target {

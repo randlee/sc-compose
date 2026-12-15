@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::error::BeadComposeError;
+use crate::error::{BeadComposeError, messages};
 use crate::paths::public_path_buf;
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -110,7 +110,7 @@ pub(crate) fn output_error(destination: &Path, error: BeadComposeError) -> BeadC
     match error {
         BeadComposeError::RenderFailed { message } => BeadComposeError::OutputPathInvalid {
             path: public_path_buf(destination),
-            rule: format!("cannot publish output: {message}"),
+            rule: sc_composer::msg!(messages::PUBLISH_OUTPUT, message),
         },
         other => other,
     }

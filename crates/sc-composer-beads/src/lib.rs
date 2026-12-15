@@ -50,6 +50,7 @@ pub use error::{
     BeadComposeError, BeadErrorClass, GraphConflictReason, GraphFormulaUnsupportedReason,
     GraphIdField, GraphRelationInvalidReason, RelationRuleInvalidReason,
 };
+pub use error_json::cleanup_diagnostics;
 #[doc(inline)]
 pub use execute::{ExecuteInput, ExecuteOutcome, execute};
 #[doc(inline)]

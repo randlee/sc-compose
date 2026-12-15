@@ -51,14 +51,102 @@ pub(super) fn pour_formula(
         bd_executable,
         allowed_roots,
     };
-    let outcome = py.detach(|| run_direct_pour(input)).map_err(|error| {
-        warn_cleanup_error(py, &error).unwrap_or_else(|| rust_error_to_pyerr(py, &error))
+    project_direct(py, py.detach(|| run_direct_pour(input)))
+}
+
+fn project_direct(
+    py: Python<'_>,
+    result: Result<sc_composer_beads::DirectPourOutcome, sc_composer_beads::BeadComposeError>,
+) -> PyResult<PyBeadComposeReceipt> {
+    let outcome = result.map_err(|error| {
+        let _ = warn_cleanup_error(py, &error);
+        rust_error_to_pyerr(py, &error)
     })?;
-    warn_diagnostics(py, &outcome.diagnostics)?;
+    let _ = warn_diagnostics(py, &outcome.diagnostics);
     PyBeadComposeReceipt::from_rust_with_extras(
         py,
         outcome.receipt,
         outcome.refusal.as_ref(),
         &outcome.ephemeral_paths,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sc_composer_beads::{BeadComposeError, BeadDiagnostic, DirectPourOutcome};
+
+    #[test]
+    fn warnings_as_errors_preserve_direct_outcomes() {
+        const CHILD: &str = "SC_COMPOSE_TEST_WARNING_OUTCOMES_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let outputs: Vec<_> = ["success", "error"]
+                .into_iter()
+                .map(|mode| {
+                    std::process::Command::new(std::env::current_exe().unwrap())
+                        .args([
+                            "--exact",
+                            "direct::tests::warnings_as_errors_preserve_direct_outcomes",
+                            "--nocapture",
+                        ])
+                        .env(CHILD, mode)
+                        .env("PYTHONWARNINGS", "error")
+                        .output()
+                        .unwrap()
+                })
+                .collect();
+            assert!(
+                outputs.iter().all(|output| output.status.success()),
+                "success child: {}\nerror child: {}",
+                String::from_utf8_lossy(&outputs[0].stderr),
+                String::from_utf8_lossy(&outputs[1].stderr)
+            );
+            return;
+        }
+        Python::initialize();
+        Python::attach(|py| {
+            py.import("warnings")
+                .unwrap()
+                .call_method1("warn", ("warning probe",))
+                .unwrap_err();
+            let receipt = serde_json::from_value(serde_json::json!({
+                "schema": "sc-compose/beads/v1", "operation": "pour",
+                "rendered_formula": "plan.formula.toml", "stages": [], "outcome": "succeeded"
+            }))
+            .unwrap();
+            let success = DirectPourOutcome {
+                receipt,
+                diagnostics: vec![BeadDiagnostic {
+                    code: "WARN_BEADS_STAGING_CLEANUP".into(),
+                    message: "controlled cleanup failure".into(),
+                    details: None,
+                    recovery: None,
+                }],
+                refusal: None,
+                ephemeral_paths: vec![],
+            };
+            if std::env::var(CHILD).unwrap() == "success" {
+                let projected = project_direct(py, Ok(success))
+                    .expect("receipt must survive warning escalation");
+                assert_eq!(projected.outcome.kind, "succeeded");
+                return;
+            }
+            let error = BeadComposeError::CleanupFailed {
+                error: Box::new(BeadComposeError::BdUnavailable {
+                    executable: "missing-bd".into(),
+                }),
+                path: "staging".into(),
+                cleanup: std::io::Error::other("controlled cleanup failure"),
+            };
+            let projected = project_direct(py, Err(error))
+                .expect_err("original error must survive warning escalation");
+            let code: String = projected
+                .value(py)
+                .getattr("code")
+                .unwrap()
+                .extract()
+                .unwrap();
+            assert_eq!(code, "BEADS_BD_UNAVAILABLE");
+        });
+    }
 }

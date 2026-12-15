@@ -348,8 +348,11 @@ fn with_progress(error: BeadComposeError, applied: usize, total: usize) -> BeadC
         } if total > 1 => BeadComposeError::GraphApplyFailed {
             command,
             status,
-            cause: format!(
-                "{cause}; applied {applied} of {total} writes, {} pending; rerun the same command to finish",
+            cause: sc_composer::msg!(
+                crate::error::messages::APPLY_PARTIAL_WRITES,
+                cause,
+                applied,
+                total,
                 total - applied
             ),
         },
@@ -459,7 +462,7 @@ fn confirm_readback(
         } => BeadComposeError::GraphApplyFailed {
             command,
             status,
-            cause: format!("read-back failed after writes: {cause}"),
+            cause: sc_composer::msg!(crate::error::messages::READBACK_FAILED, cause),
         },
         error => error,
     })?;
@@ -467,7 +470,7 @@ fn confirm_readback(
         GraphPlan::Noop(_) => Ok(()),
         GraphPlan::Create(_) => Err(BeadComposeError::GraphApplyUnconfirmed {
             command: Vec::new(),
-            cause: "read-back still differs from the plan after apply".into(),
+            cause: crate::error::messages::READBACK_DIFFERS.into(),
             ids: graph
                 .parent
                 .iter()
@@ -631,11 +634,11 @@ impl Runtime<'_> {
             if all_missing(&output) {
                 continue;
             }
-            for (id, row) in self.read_rows(&output, "bd show returned a row without a valid id")? {
+            for (id, row) in self.read_rows(&output, crate::error::messages::SHOW_ROW_NO_ID)? {
                 if !ids.contains(&id) || found.insert(id, row).is_some() {
                     return Err(self.read_error(
                         output.exit_status,
-                        "bd show returned an unexpected or duplicate issue id",
+                        crate::error::messages::SHOW_UNEXPECTED_ID,
                     ));
                 }
             }
@@ -651,7 +654,7 @@ impl Runtime<'_> {
             root.to_string(),
         ])?;
         Ok(self
-            .read_rows(&output, "bd children returned a row without a valid id")?
+            .read_rows(&output, crate::error::messages::CHILDREN_ROW_NO_ID)?
             .into_iter()
             .collect())
     }
@@ -706,7 +709,7 @@ impl Runtime<'_> {
         }
         args.extend(["--json".into(), "--".into(), id.to_string()]);
         let output = self.invoke(args)?;
-        self.read_rows(&output, "bd dep list returned an invalid id")?
+        self.read_rows(&output, crate::error::messages::DEP_LIST_INVALID_ID)?
             .into_iter()
             .map(|(id, row)| {
                 let kind = row
@@ -715,7 +718,7 @@ impl Runtime<'_> {
                     .ok_or_else(|| {
                         self.read_error(
                             output.exit_status,
-                            "bd dep list returned a row without dependency_type",
+                            crate::error::messages::DEP_LIST_NO_TYPE,
                         )
                     })?;
                 let kind = GraphDependencyType::try_from(kind.to_owned()).map_err(|error| {
@@ -741,7 +744,7 @@ fn graph_plan_path(runtime: &Runtime<'_>) -> Result<(PathBuf, PathBuf), BeadComp
         .and_then(|p| fs::canonicalize(p).ok())
         .ok_or_else(|| BeadComposeError::GraphPlanPathInvalid {
             path: public_path.clone(),
-            rule: "output parent must exist and be accessible".into(),
+            rule: crate::error::messages::PLAN_PARENT_MISSING.into(),
         })?;
     if !parent.starts_with(&runtime.normalized.working_directory) {
         return Err(BeadComposeError::OutputOutsideWorkingDirectory { path: public_path });
@@ -757,7 +760,7 @@ fn graph_plan_path_error(error: BeadComposeError) -> BeadComposeError {
         }
         BeadComposeError::OutputPathSymlink { path } => BeadComposeError::GraphPlanPathInvalid {
             path,
-            rule: "graph plan destination must not be a symbolic link".into(),
+            rule: crate::error::messages::PLAN_SYMLINK.into(),
         },
         error => error,
     }

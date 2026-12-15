@@ -363,14 +363,12 @@ impl PyBeadComposeReceipt {
         error: Option<&BeadDiagnostic>,
         ephemeral_paths: &[&str],
     ) -> PyResult<Self> {
-        let wire_value = serde_json::to_value(sc_composer_beads::ReceiptOutput {
+        let wire = serde_json::to_string(&sc_composer_beads::ReceiptOutput {
             receipt: &inner,
             error,
             ephemeral_paths,
         })
         .map_err(|error| output_serialization_error(py, error.to_string()))?;
-        let wire = serde_json::to_string(&wire_value)
-            .map_err(|error| output_serialization_error(py, error.to_string()))?;
         let error = error.map(|error| json_to_py(py, error)).transpose()?;
         let graph = inner
             .graph
@@ -637,7 +635,7 @@ fn execute_revision(
             sc_composer_beads::execute(input)
         })
         .map_err(|error| rust_error_to_pyerr(py, &error))?;
-    warn_diagnostics(py, &outcome.diagnostics)?;
+    let _ = warn_diagnostics(py, &outcome.diagnostics);
     PyBeadComposeReceipt::from_rust_with_extras(py, outcome.receipt, outcome.refusal.as_ref(), &[])
 }
 
@@ -771,26 +769,15 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyBeadOperation>()?;
     module.add_class::<PyPourAuthorization>()?;
     module.add_class::<PyBeadStage>()?;
-    for (class_name, names) in [
-        (
-            "BeadOperation",
-            BeadOperation::ALL
-                .iter()
-                .map(|value| value.as_str())
-                .collect::<Vec<_>>(),
-        ),
-        (
-            "BeadStage",
-            BeadStage::ALL
-                .iter()
-                .map(|value| value.as_str())
-                .collect::<Vec<_>>(),
-        ),
-    ] {
-        let class = module.getattr(class_name)?;
-        for name in names {
-            class.setattr(name.to_ascii_uppercase(), name)?;
-        }
+    let operation = module.getattr("BeadOperation")?;
+    for value in BeadOperation::ALL {
+        let name = value.as_str();
+        operation.setattr(name.to_ascii_uppercase(), name)?;
+    }
+    let stage = module.getattr("BeadStage")?;
+    for value in BeadStage::ALL {
+        let name = value.as_str();
+        stage.setattr(name.to_ascii_uppercase(), name)?;
     }
     module.add_class::<PyBeadStageOutcome>()?;
     module.add_class::<PyBeadOutcome>()?;
