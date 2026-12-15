@@ -4,29 +4,17 @@ use super::{ExtractError, XmlDocument, XmlElement, XmlNode};
 
 pub(super) fn reject_unsupported_template_syntax(template: &str) -> Result<(), ExtractError> {
     if template.contains("{%") || template.contains("{#") {
-        return Err(unsupported(
-            super::DiagnosticCode::ErrExtractXmlControlFlowUnsupported,
-            "XML block extraction does not support Jinja statements or comments",
-            "use a known XML template with scalar placeholders",
-        ));
+        return Err(error(super::super::error::XML_CONTROL));
     }
     if template.contains("{{{") || template.contains("}}}") {
-        return Err(unsupported(
-            super::DiagnosticCode::ErrExtractTemplateUnsupported,
-            "XML extraction supports only double-brace scalar expressions",
-            "use double-brace scalar placeholders",
-        ));
+        return Err(error(super::super::error::XML_DELIMITERS));
     }
     Ok(())
 }
 
 pub(super) fn reject_dynamic_element_syntax(template: &str) -> Result<(), ExtractError> {
     if template.contains("<{{") || template.contains("</{{") {
-        return Err(unsupported(
-            super::DiagnosticCode::ErrExtractXmlDynamicElementName,
-            "dynamic XML element names are outside the reversible extraction subset",
-            "use static XML element names",
-        ));
+        return Err(error(super::super::error::XML_DYNAMIC));
     }
     Ok(())
 }
@@ -35,11 +23,7 @@ pub(super) fn reject_dynamic_element_names(document: &XmlDocument) -> Result<(),
     if any_element(document, |element| {
         element.name.contains('{') || element.name.contains('}')
     }) {
-        Err(unsupported(
-            super::DiagnosticCode::ErrExtractXmlDynamicElementName,
-            "dynamic XML element names are outside the reversible extraction subset",
-            "use static XML element names",
-        ))
+        Err(error(super::super::error::XML_DYNAMIC))
     } else {
         Ok(())
     }
@@ -53,25 +37,14 @@ pub(super) fn reject_namespaces(document: &XmlDocument) -> Result<(), ExtractErr
                 .keys()
                 .any(|name| name == "xmlns" || name.starts_with("xmlns:"))
     }) {
-        Err(unsupported(
-            super::DiagnosticCode::ErrExtractXmlNamespaceUnsupported,
-            "XML namespaces are outside the unambiguous extraction subset",
-            "use unqualified XML element and attribute names",
-        ))
+        Err(error(super::super::error::XML_NAMESPACES))
     } else {
         Ok(())
     }
 }
 
-fn unsupported(code: super::DiagnosticCode, message: &str, description: &str) -> ExtractError {
-    ExtractError::format_error(
-        code,
-        super::ExtractionDiagnosticKind::Unsupported,
-        message,
-        super::RecoveryHintKind::UnsupportedConstruct {
-            description: description.to_owned(),
-        },
-    )
+fn error((spec, message): (super::super::error::ErrorSpec, &str)) -> ExtractError {
+    spec.error(message)
 }
 
 fn any_element(document: &XmlDocument, predicate: impl Fn(&XmlElement) -> bool) -> bool {

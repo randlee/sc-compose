@@ -4,7 +4,6 @@ use crate::messages::RAW_TEXT_TEMPLATE;
 use serde::{Deserialize, Serialize};
 
 use crate::diagnostics::DiagnosticCode;
-use crate::error::RecoveryHintKind;
 use crate::frontmatter::parse_template_document;
 
 use super::{
@@ -39,16 +38,16 @@ pub type RawExtractionReport = ExtractionReport<RawPathSegment, RawExtractionSou
 pub(crate) fn extract_raw(
     request: &ExtractRequest<'_>,
 ) -> Result<RawExtractionReport, ExtractError> {
-    let parsed_template = parse_template_document(request.template)
-        .map_err(|error| template_error(crate::fill(RAW_TEXT_TEMPLATE, &[&error])))?;
+    let parsed_template = parse_template_document(request.template).map_err(|error| {
+        super::error::RAW_PARSE.error(crate::fill(RAW_TEXT_TEMPLATE, &[&error]))
+    })?;
     let template = parsed_template.body();
     if template.contains("{%") || template.contains("{#") {
-        return Err(template_error(
-            "raw-text extraction does not support Jinja statements or comments",
-        ));
+        return Err(super::error::RAW_PARSE
+            .error("raw-text extraction does not support Jinja statements or comments"));
     }
 
-    let segments = raw_text::parse_raw_text_segments(template).map_err(|error| {
+    let map_raw = |error| {
         super::error::map_raw_text(
             error,
             &super::error::RAW_TEMPLATE,
@@ -56,20 +55,13 @@ pub(crate) fn extract_raw(
             None,
             None,
         )
-    })?;
+    };
+    let segments = raw_text::parse_raw_text_segments(template).map_err(map_raw)?;
     let matched = raw_text::match_raw_text(&raw_text::RawTextMatchInput {
         segments: &segments,
         rendered_candidate: request.rendered,
     })
-    .map_err(|error| {
-        super::error::map_raw_text(
-            error,
-            &super::error::RAW_TEMPLATE,
-            &super::error::RAW_SHAPE,
-            None,
-            None,
-        )
-    })?;
+    .map_err(map_raw)?;
 
     let (values, occurrences) = super::collect_captures(
         request,
@@ -118,17 +110,6 @@ pub(crate) fn extract_raw(
     };
 
     RawExtractionReport::new(values, occurrences, confidence, diagnostics)
-}
-
-fn template_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractTemplateUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "use static text and double-brace scalar placeholders".to_owned(),
-        },
-    )
 }
 
 #[cfg(test)]

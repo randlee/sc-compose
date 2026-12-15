@@ -15,6 +15,15 @@ use crate::types::{ComposeRequest, UnknownVariablePolicy, VariableName, Variable
 
 use super::ValidationState;
 
+fn at(
+    severity: DiagnosticSeverity,
+    code: DiagnosticCode,
+    message: impl Into<String>,
+    path: &Path,
+) -> Diagnostic {
+    Diagnostic::new(severity, code, message).with_path(path.to_path_buf())
+}
+
 pub(super) fn collect_policy_diagnostics(
     request: &ComposeRequest,
     expanded: &ExpandedTemplate,
@@ -25,14 +34,12 @@ pub(super) fn collect_policy_diagnostics(
     let mut errors = Vec::new();
 
     if expanded.text.trim().is_empty() {
-        errors.push(
-            Diagnostic::new(
-                DiagnosticSeverity::Error,
-                DiagnosticCode::ErrValEmpty,
-                "template body is empty",
-            )
-            .with_path(resolved_path.to_path_buf()),
-        );
+        errors.push(at(
+            DiagnosticSeverity::Error,
+            DiagnosticCode::ErrValEmpty,
+            "template body is empty",
+            resolved_path,
+        ));
     }
 
     warnings.extend(missing_frontmatter_warnings_for_path(
@@ -87,20 +94,18 @@ fn json_mode_diagnostics(
 
     if !is_json_template_path(resolved_path) {
         if mode_is_declared {
-            errors.push(
-                Diagnostic::new(
-                    DiagnosticSeverity::Error,
-                    DiagnosticCode::ErrJsonEscapeModeNonJson,
-                    "JSON escape mode is only valid for JSON templates",
-                )
-                .with_path(resolved_path.to_path_buf()),
-            );
+            errors.push(at(
+                DiagnosticSeverity::Error,
+                DiagnosticCode::ErrJsonEscapeModeNonJson,
+                "JSON escape mode is only valid for JSON templates",
+                resolved_path,
+            ));
         }
         return (warnings, errors);
     }
 
     let effective_mode =
-        crate::resolve_json_escape_mode(request.policy.json_escape_mode, declared_mode);
+        expanded.effective_json_escape_mode(request.policy.json_escape_mode, &[resolved_path]);
     errors.extend(json_mode_include_conflict_diagnostics(
         expanded,
         resolved_path,
@@ -109,16 +114,14 @@ fn json_mode_diagnostics(
 
     let legacy_mode = matches!(effective_mode, crate::JsonEscapeMode::Legacy);
     if legacy_mode {
-        warnings.push(
-            Diagnostic::new(
-                DiagnosticSeverity::Warning,
-                DiagnosticCode::WarnJsonLegacyEscapeMode,
-                JSON_LEGACY_WARNING,
-            )
-            .with_path(resolved_path.to_path_buf()),
-        );
-        for expression in quoted_json_placeholder_expressions(&expanded.text) {
-            let Ok(name) = VariableName::new(&expression) else {
+        warnings.push(at(
+            DiagnosticSeverity::Warning,
+            DiagnosticCode::WarnJsonLegacyEscapeMode,
+            JSON_LEGACY_WARNING,
+            resolved_path,
+        ));
+        for placeholder in crate::template_scanner::quoted_placeholders(&expanded.text) {
+            let Ok(name) = VariableName::new(placeholder.expression) else {
                 continue;
             };
             if state
@@ -126,14 +129,12 @@ fn json_mode_diagnostics(
                 .get(&name)
                 .is_some_and(|value| !value.is_string())
             {
-                errors.push(
-                    Diagnostic::new(
-                        DiagnosticSeverity::Error,
-                        DiagnosticCode::ErrJsonLegacyNonString,
-                        crate::fill(LEGACY_JSON_ESCAPE, &[&name]),
-                    )
-                    .with_path(resolved_path.to_path_buf()),
-                );
+                errors.push(at(
+                    DiagnosticSeverity::Error,
+                    DiagnosticCode::ErrJsonLegacyNonString,
+                    crate::fill(LEGACY_JSON_ESCAPE, &[&name]),
+                    resolved_path,
+                ));
             }
         }
     }
@@ -186,12 +187,6 @@ fn json_mode_include_conflict_diagnostics(
         .collect()
 }
 
-fn quoted_json_placeholder_expressions(body: &str) -> Vec<String> {
-    crate::template_scanner::quoted_placeholders(body)
-        .map(|placeholder| placeholder.expression.to_owned())
-        .collect()
-}
-
 fn policy_target<'a>(
     policy: UnknownVariablePolicy,
     warnings: &'a mut Vec<Diagnostic>,
@@ -220,27 +215,21 @@ fn push_unbound_variable_diagnostics(
     };
 
     for variable in &state.referenced_variables {
-        if is_builtin_variable(variable)
+        if super::BUILTIN_VARIABLE_NAMES.contains(&variable.as_str())
             || super::required_paths::is_bound_path(&state.context, variable)
         {
             continue;
         }
 
-        let diagnostic = Diagnostic::new(
+        let diagnostic = at(
             severity,
             DiagnosticCode::ErrValUnboundVariable,
             crate::fill(UNBOUND_VARIABLE, &[&variable]),
-        )
-        .with_path(resolved_path.to_path_buf());
+            resolved_path,
+        );
 
         target.push(diagnostic);
     }
-}
-
-fn is_builtin_variable(variable: &VariableName) -> bool {
-    super::BUILTIN_VARIABLE_NAMES
-        .iter()
-        .any(|name| *name == variable.as_str())
 }
 
 fn push_extra_input_diagnostics(
@@ -276,12 +265,12 @@ fn push_extra_input_diagnostics(
         .cloned()
         .collect::<Vec<_>>()
     {
-        let diagnostic = Diagnostic::new(
+        let diagnostic = at(
             severity,
             DiagnosticCode::ErrValExtraInput,
             crate::fill(EXTRA_PROVIDED_VARIABLE, &[&variable]),
-        )
-        .with_path(resolved_path.to_path_buf());
+            resolved_path,
+        );
 
         target.push(diagnostic);
     }
@@ -460,9 +449,8 @@ fn per_pass_referenced_variables(
 fn top_level_variable_name(variable: &VariableName) -> VariableName {
     let top_level = variable
         .as_str()
-        .split('.')
-        .next()
-        .unwrap_or(variable.as_str());
+        .split_once('.')
+        .map_or(variable.as_str(), |(first, _)| first);
     VariableName::new(top_level).unwrap_or_else(|_| variable.clone())
 }
 
@@ -487,14 +475,16 @@ mod tests {
     use crate::types::{ComposePolicy, UnknownVariablePolicy};
     use crate::{DiagnosticCode, DiagnosticSeverity, ExpandedTemplate, OutputFormat, validate};
 
-    use super::{missing_frontmatter_warnings_for_path, quoted_json_placeholder_expressions};
+    use super::missing_frontmatter_warnings_for_path;
 
     #[test]
     fn quoted_json_scanner_skips_comments_raw_blocks_and_literals() {
         assert_eq!(
-            quoted_json_placeholder_expressions(include_str!(
+            crate::template_scanner::quoted_placeholders(include_str!(
                 "../../../../tests/fixtures/json-scanner-parity.j2"
-            )),
+            ))
+            .map(|placeholder| placeholder.expression)
+            .collect::<Vec<_>>(),
             vec!["value"]
         );
     }

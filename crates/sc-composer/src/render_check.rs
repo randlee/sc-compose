@@ -347,10 +347,6 @@ pub enum OutputCheckReason {
         /// Maximum supported number of nested objects and arrays.
         limit: usize,
     },
-    /// The requested format contract was violated.
-    ContractViolation,
-    /// Rendering itself failed before output checking.
-    RenderFailure,
 }
 
 /// Check a complete rendered body before it reaches stdout or a file.

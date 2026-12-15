@@ -193,9 +193,7 @@ pub use path_utils::derived_output_path;
 #[doc(inline)]
 pub use render_check::context_summary;
 #[doc(inline)]
-pub use template_lint::{
-    TemplateContractsOutcome, TemplateContractsReport, lint_repository_templates, lint_request,
-};
+pub use template_lint::{TemplateContractsReport, lint_repository_templates, lint_request};
 #[doc(inline)]
 pub use verify::apply_builtin_overrides;
 

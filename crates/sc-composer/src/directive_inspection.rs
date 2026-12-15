@@ -84,86 +84,31 @@ pub fn inspect_template_directives(
 fn scan_directives(source: &str) -> Vec<TemplateDirective> {
     let mut directives = Vec::new();
     let mut cursor = 0;
-    let mut raw_block = false;
-
-    while let Some((start, delimiter)) = next_tag(source, cursor) {
-        match delimiter {
-            TagDelimiter::Comment => {
-                cursor = source[start + 2..]
-                    .find("#}")
-                    .map_or(source.len(), |end| start + 2 + end + 2);
-            }
-            TagDelimiter::Variable => {
-                cursor = source[start + 2..]
-                    .find("}}")
-                    .map_or(source.len(), |end| start + 2 + end + 2);
-            }
-            TagDelimiter::Block => {
-                let Some((end, content)) = block_tag(source, start + 2) else {
-                    break;
-                };
-                let keyword = first_keyword(content);
-
-                if raw_block {
-                    if keyword == Some("endraw") {
-                        raw_block = false;
-                    }
-                } else if keyword == Some("raw") {
-                    raw_block = true;
-                } else if let Some(directive) = match keyword {
-                    Some("include") => Some(TemplateDirectiveKind::Include),
-                    Some("import") => Some(TemplateDirectiveKind::Import),
-                    Some("from") => Some(TemplateDirectiveKind::FromImport),
-                    _ => None,
-                } {
-                    directives.push(TemplateDirective {
-                        directive,
-                        source_span: SourceSpan {
-                            byte_start: start,
-                            byte_end: end,
-                        },
-                    });
-                }
-                cursor = end;
-            }
+    while let Some((start, end, content)) = crate::template_scanner::next_statement(source, cursor)
+    {
+        let keyword = content
+            .trim()
+            .trim_start_matches(['-', '+'])
+            .split_whitespace()
+            .next();
+        if let Some(directive) = match keyword {
+            Some("include") => Some(TemplateDirectiveKind::Include),
+            Some("import") => Some(TemplateDirectiveKind::Import),
+            Some("from") => Some(TemplateDirectiveKind::FromImport),
+            _ => None,
+        } {
+            directives.push(TemplateDirective {
+                directive,
+                source_span: SourceSpan {
+                    byte_start: start,
+                    byte_end: end,
+                },
+            });
         }
+        cursor = end;
     }
 
     directives
-}
-
-#[derive(Clone, Copy)]
-enum TagDelimiter {
-    Comment,
-    Variable,
-    Block,
-}
-
-fn next_tag(source: &str, cursor: usize) -> Option<(usize, TagDelimiter)> {
-    [
-        (source[cursor..].find("{#"), TagDelimiter::Comment),
-        (source[cursor..].find("{{"), TagDelimiter::Variable),
-        (source[cursor..].find("{%"), TagDelimiter::Block),
-    ]
-    .into_iter()
-    .filter_map(|(offset, delimiter)| offset.map(|offset| (cursor + offset, delimiter)))
-    .min_by_key(|(offset, _)| *offset)
-}
-
-fn block_tag(source: &str, content_start: usize) -> Option<(usize, &str)> {
-    let close = content_start
-        + crate::template_scanner::find_closing_delimiter(&source[content_start..], "%}", false)?;
-    Some((close + 2, &source[content_start..close]))
-}
-
-fn first_keyword(content: &str) -> Option<&str> {
-    content
-        .trim()
-        .trim_start_matches(['-', '+'])
-        .trim()
-        .trim_end_matches(['-', '+'])
-        .split_whitespace()
-        .next()
 }
 
 #[cfg(test)]
@@ -233,6 +178,26 @@ mod tests {
                 TemplateDirectiveKind::Include,
                 TemplateDirectiveKind::FromImport
             ]
+        );
+    }
+
+    #[test]
+    fn endraw_inside_literal_comment_makes_following_include_live() {
+        let source = "{% raw %}{# {% endraw %} #}{% include \"x\" %}";
+        let mut env = minijinja::Environment::new();
+        env.add_template("main", source).unwrap();
+        env.add_template("x", "LIVE").unwrap();
+        assert_eq!(
+            env.get_template("main").unwrap().render(()).unwrap(),
+            "{#  #}LIVE"
+        );
+        let directives = inspect_template_directives(source.as_bytes()).unwrap();
+        assert_eq!(directives.len(), 1);
+        assert_eq!(directives[0].directive, TemplateDirectiveKind::Include);
+        let span = directives[0].source_span;
+        assert_eq!(
+            &source[span.byte_start..span.byte_end],
+            "{% include \"x\" %}"
         );
     }
 

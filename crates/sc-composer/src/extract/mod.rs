@@ -140,33 +140,19 @@ impl ExtractionPathSegment {
     }
 }
 
-/// Output format supported by the initial extraction contract.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ExtractFormat {
-    /// Known-template XML output.
-    Xml,
-    /// Known-template JSON output.
-    Json,
-    /// Known-template YAML output.
-    Yaml,
-    /// Known-template TOML output.
-    Toml,
-    /// Known-template raw text.
-    Raw,
-}
-
-impl ExtractFormat {
-    /// Return the stable lowercase wire spelling.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Xml => "xml",
-            Self::Json => "json",
-            Self::Yaml => "yaml",
-            Self::Toml => "toml",
-            Self::Raw => "raw",
-        }
+crate::wire_enum! {
+    /// Output format supported by the initial extraction contract.
+    pub enum ExtractFormat {
+        /// Known-template XML output.
+        Xml = "xml",
+        /// Known-template JSON output.
+        Json = "json",
+        /// Known-template YAML output.
+        Yaml = "yaml",
+        /// Known-template TOML output.
+        Toml = "toml",
+        /// Known-template raw text.
+        Raw = "raw",
     }
 }
 

@@ -63,14 +63,6 @@ impl WriteError {
         self
     }
 
-    fn from_diagnostic(diagnostic: Diagnostic, recovery_hints: Vec<RecoveryHint>) -> Self {
-        Self {
-            diagnostic: Box::new(diagnostic),
-            recovery_hints,
-            source: None,
-        }
-    }
-
     fn from_output_check_error(error: crate::OutputCheckError) -> Self {
         let diagnostic = error.diagnostics.first().cloned().unwrap_or_else(|| {
             Diagnostic::new(
@@ -79,7 +71,12 @@ impl WriteError {
                 error.to_string(),
             )
         });
-        Self::from_diagnostic(diagnostic, Vec::new()).with_source(error)
+        Self {
+            diagnostic: Box::new(diagnostic),
+            recovery_hints: Vec::new(),
+            source: None,
+        }
+        .with_source(error)
     }
 
     fn with_source(mut self, source: impl StdError + Send + Sync + 'static) -> Self {
@@ -176,9 +173,7 @@ pub fn write_composed(
 }
 
 fn write_output(rendered: &str, output: &Path) -> Result<usize, WriteError> {
-    let mut file = File::create(output)
-        .map_err(|error| io_error(crate::fill(FAILED_TO_WRITE, &[&output.display()]), error))?;
-    file.write_all(rendered.as_bytes())
+    fs::write(output, rendered)
         .map_err(|error| io_error(crate::fill(FAILED_TO_WRITE, &[&output.display()]), error))?;
     Ok(rendered.len())
 }
@@ -197,6 +192,7 @@ fn append_json_record_with_lock(
     rendered: &str,
     lock: impl FnOnce(&File) -> std::io::Result<()>,
 ) -> Result<usize, WriteError> {
+    const ACCESS_APPEND_TARGET: &str = "failed to access append target";
     let line = render_json_record(template_path, rendered)?;
     let mut file = OpenOptions::new()
         .read(true)
@@ -205,31 +201,17 @@ fn append_json_record_with_lock(
         .truncate(false)
         .open(output)
         .map_err(|error| io_error(crate::fill(FAILED_TO_OPEN, &[&output.display()]), error))?;
-    lock(&file).map_err(|error| {
-        WriteError::new(
-            DiagnosticCode::ErrRenderWrite,
-            "failed to lock append target",
-            Vec::new(),
-        )
-        .with_source(error)
-    })?;
+    lock(&file).map_err(|error| io_error("failed to lock append target".to_owned(), error))?;
     let original_len = file
         .metadata()
-        .map_err(|error| {
-            WriteError::new(
-                DiagnosticCode::ErrRenderWrite,
-                crate::fill(FAILED_TO_INSPECT, &[&output.display()]),
-                Vec::new(),
-            )
-            .with_source(error)
-        })?
+        .map_err(|error| io_error(crate::fill(FAILED_TO_INSPECT, &[&output.display()]), error))?
         .len();
     if original_len > 0 {
         file.seek(SeekFrom::End(-1))
-            .map_err(|error| io_error("failed to access append target".to_owned(), error))?;
+            .map_err(|error| io_error(ACCESS_APPEND_TARGET.to_owned(), error))?;
         let mut tail = [0];
         file.read_exact(&mut tail)
-            .map_err(|error| io_error("failed to access append target".to_owned(), error))?;
+            .map_err(|error| io_error(ACCESS_APPEND_TARGET.to_owned(), error))?;
         if tail[0] != b'\n' {
             return Err(WriteError::new(
                 DiagnosticCode::ErrRenderAppendNoFinalNewline,
@@ -242,7 +224,7 @@ fn append_json_record_with_lock(
         }
     }
     file.seek(SeekFrom::End(0))
-        .map_err(|error| io_error("failed to access append target".to_owned(), error))?;
+        .map_err(|error| io_error(ACCESS_APPEND_TARGET.to_owned(), error))?;
     if let Err(error) = file.write_all(line.as_bytes()).and_then(|()| file.flush()) {
         let rollback = file.set_len(original_len);
         return Err(append_failure(output, error, rollback));
@@ -274,14 +256,8 @@ fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, Wr
             )
             .with_source(error)
         })?;
-    let mut line = serde_json::to_string(&object).map_err(|error| {
-        WriteError::new(
-            DiagnosticCode::ErrRenderWrite,
-            "failed to serialize JSON record",
-            Vec::new(),
-        )
-        .with_source(error)
-    })?;
+    let mut line = serde_json::to_string(&object)
+        .map_err(|error| io_error("failed to serialize JSON record".to_owned(), error))?;
     compact_json_whitespace(&mut line);
     line.push('\n');
     Ok(line)
@@ -341,16 +317,14 @@ fn render_would_change(output: &Path, rendered: &str) -> Result<bool, WriteError
     match fs::read(output) {
         Ok(existing) => Ok(existing != rendered.as_bytes()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(true),
-        Err(error) => Err(WriteError::new(
-            DiagnosticCode::ErrRenderWrite,
+        Err(error) => Err(io_error(
             crate::fill(FAILED_TO_READ_4, &[&output.display()]),
-            Vec::new(),
-        )
-        .with_source(error)),
+            error,
+        )),
     }
 }
 
-fn io_error(message: String, source: std::io::Error) -> WriteError {
+fn io_error(message: String, source: impl StdError + Send + Sync + 'static) -> WriteError {
     WriteError::new(DiagnosticCode::ErrRenderWrite, message, Vec::new()).with_source(source)
 }
 

@@ -47,17 +47,13 @@ pub enum TemplateEscapeMode {
 /// Resolve JSON interpolation mode using CLI override, root frontmatter, and
 /// the 1.4.1-compatible `auto` default, in that order.
 #[must_use]
-pub const fn resolve_json_escape_mode(
+pub fn resolve_json_escape_mode(
     cli_override: Option<JsonEscapeMode>,
     frontmatter_mode: Option<JsonEscapeMode>,
 ) -> JsonEscapeMode {
-    match cli_override {
-        Some(mode) => mode,
-        None => match frontmatter_mode {
-            Some(mode) => mode,
-            None => JsonEscapeMode::Auto,
-        },
-    }
+    cli_override
+        .or(frontmatter_mode)
+        .unwrap_or(JsonEscapeMode::Auto)
 }
 
 /// Additional named templates that the main template may extend or include.

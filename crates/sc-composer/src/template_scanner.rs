@@ -24,29 +24,15 @@ pub fn next_jinja_variable_expression(
     mut search_start: usize,
 ) -> Option<JinjaVariableExpressionSpan> {
     while search_start < source.len() {
-        let remainder = &source[search_start..];
-        let variable = remainder.find("{{");
-        let comment = remainder.find("{#");
-        let statement = remainder.find("{%");
-        if variable.is_none() && comment.is_none() && statement.is_none() {
-            return None;
-        }
+        let (next, tag) = next_tag(source, search_start)?;
 
-        let variable_offset = variable.map(|offset| search_start + offset);
-        let comment_offset = comment.map(|offset| search_start + offset);
-        let statement_offset = statement.map(|offset| search_start + offset);
-        let next = [variable_offset, comment_offset, statement_offset]
-            .into_iter()
-            .flatten()
-            .min()?;
-
-        if Some(next) == comment_offset {
+        if tag == 0 {
             let end = source[next + 2..].find("#}")?;
             search_start = next + 2 + end + 2;
             continue;
         }
 
-        if Some(next) == statement_offset {
+        if tag == 2 {
             let end = source[next + 2..].find("%}")?;
             let statement_text = statement_name(&source[next + 2..next + 2 + end]);
             if statement_text == "raw" {
@@ -125,6 +111,42 @@ fn top_level_closing(text: &str, delimiter: &str) -> Option<usize> {
             '(' | '[' | '{' => depth += 1,
             ')' | ']' | '}' => depth = depth.saturating_sub(1),
             _ => {}
+        }
+    }
+    None
+}
+
+fn next_tag(source: &str, cursor: usize) -> Option<(usize, u8)> {
+    let rest = &source[cursor..];
+    [
+        (rest.find("{#"), 0),
+        (rest.find("{{"), 1),
+        (rest.find("{%"), 2),
+    ]
+    .into_iter()
+    .filter_map(|(offset, tag)| offset.map(|offset| (cursor + offset, tag)))
+    .min_by_key(|(offset, _)| *offset)
+}
+
+/// Find the next statement outside comments, expressions, and raw blocks.
+pub(crate) fn next_statement(source: &str, mut cursor: usize) -> Option<(usize, usize, &str)> {
+    while cursor < source.len() {
+        let (start, tag) = next_tag(source, cursor)?;
+        let content_start = start + 2;
+        match tag {
+            0 => cursor = content_start + source[content_start..].find("#}")? + 2,
+            1 => cursor = content_start + source[content_start..].find("}}")? + 2,
+            _ => {
+                let close =
+                    content_start + find_closing_delimiter(&source[content_start..], "%}", false)?;
+                let end = close + 2;
+                let content = &source[content_start..close];
+                if statement_name(content) == "raw" {
+                    cursor = raw_block_end(source, end)?;
+                } else {
+                    return Some((start, end, content));
+                }
+            }
         }
     }
     None

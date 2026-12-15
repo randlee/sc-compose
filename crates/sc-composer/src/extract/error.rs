@@ -434,7 +434,8 @@ pub(super) struct XmlErrors {
 
 mod rows;
 pub(in crate::extract) use rows::{
-    JSON, RAW_SHAPE, RAW_TEMPLATE, TOML, XML, YAML, YAML_ALIAS, YAML_STREAM,
+    JSON, RAW_PARSE, RAW_SHAPE, RAW_TEMPLATE, TOML, XML, XML_CONTROL, XML_DELIMITERS, XML_DYNAMIC,
+    XML_NAMESPACES, YAML, YAML_ALIAS, YAML_STREAM,
 };
 
 #[cfg(test)]

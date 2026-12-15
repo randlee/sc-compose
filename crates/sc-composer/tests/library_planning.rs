@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use sc_composer::{
     ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, Diagnostic, DiagnosticCode,
     DiagnosticSeverity, NoopObserver, ProfileKind, ProfileName, RenderCheckReport,
-    TemplateContractsOutcome, VariableName, apply_builtin_overrides, checked_validate,
+    RepositoryLintOutcome, VariableName, apply_builtin_overrides, checked_validate,
     derived_output_path, lint_repository_templates, lint_request, planned_init_changes,
 };
 
@@ -88,7 +88,7 @@ fn repository_lint_uses_request_analyzer_and_keeps_warnings_nonfatal() {
     )
     .unwrap();
     let report = lint_repository_templates(&root, &[]).unwrap();
-    assert_eq!(report.outcome, TemplateContractsOutcome::Failed);
+    assert_eq!(report.outcome, RepositoryLintOutcome::Failed);
     assert_eq!(report.payload["data"]["templates_scanned"], 2);
     assert_eq!(
         serde_json::from_str::<serde_json::Value>(&report.raw_json).unwrap(),
@@ -96,7 +96,7 @@ fn repository_lint_uses_request_analyzer_and_keeps_warnings_nonfatal() {
     );
     std::fs::write(root.join("auto.json.j2"), "{\"value\": {{ value }}}").unwrap();
     let report = lint_repository_templates(&root, &[]).unwrap();
-    assert_eq!(report.outcome, TemplateContractsOutcome::Passed);
+    assert_eq!(report.outcome, RepositoryLintOutcome::Passed);
     assert_eq!(report.payload["ok"], true);
     assert!(!report.payload["diagnostics"].as_array().unwrap().is_empty());
 }

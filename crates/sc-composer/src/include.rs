@@ -91,6 +91,19 @@ impl ExpandedTemplate {
             .unwrap_or_default()
     }
 
+    pub(crate) fn effective_json_escape_mode(
+        &self,
+        requested: Option<crate::JsonEscapeMode>,
+        roots: &[&Path],
+    ) -> crate::JsonEscapeMode {
+        crate::resolve_json_escape_mode(
+            requested,
+            self.root_passes(roots)
+                .first()
+                .and_then(Frontmatter::json_escape_mode),
+        )
+    }
+
     /// Find the source file and line of a one-based line of [`Self::text`].
     ///
     /// `template_path`, `root` and `policy` must be the values the template

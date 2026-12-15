@@ -195,10 +195,8 @@ fn render_expanded(
 ) -> Result<(String, Option<u8>), ComposeError> {
     let (preserve_crlf, variable_delimiters) = options;
     let parsed = parsed_root_template(expanded, resolved_path);
-    let json_escape_mode = crate::resolve_json_escape_mode(
-        request.policy.json_escape_mode,
-        parsed.frontmatter().and_then(Frontmatter::json_escape_mode),
-    );
+    let json_escape_mode =
+        expanded.effective_json_escape_mode(request.policy.json_escape_mode, &[resolved_path]);
     let template_name = resolved_template_name(resolved_path);
     let locate = |error: crate::RenderError| {
         if origins.is_retained() {

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::{
     ComposeError, ComposePolicy, ComposeRequest, ConfigError, ConfiningRoot, Diagnostic,
     DiagnosticCode, DiagnosticSeverity, RenderCheckMeta, RenderCheckReport,
-    TemplateContractsOutcome, lint_repository_templates,
+    lint_repository_templates,
 };
 
 /// Static lint reports for the requested templates.
@@ -60,7 +60,7 @@ pub fn lint_templates(
 }
 
 /// Outcome of a repository sweep, including configuration failures.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RepositoryLintOutcome {
     /// The sweep found no error diagnostics.
@@ -70,6 +70,18 @@ pub enum RepositoryLintOutcome {
     Failed,
     /// The sweep could not analyze its configured inputs.
     ConfigError,
+}
+
+impl RepositoryLintOutcome {
+    /// Return the wire spelling used by repository lint reports.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Passed => "pass",
+            Self::Failed => "failed",
+            Self::ConfigError => "config_error",
+        }
+    }
 }
 
 /// Shared repository sweep payload, including the artifacts it has written.
@@ -114,11 +126,12 @@ pub fn lint_repository_report(
     let (raw_payload, stdout, outcome, exit_status) =
         match lint_repository_templates(root, allowed_roots) {
             Ok(report) => {
-                let (outcome, status) = match report.outcome {
-                    TemplateContractsOutcome::Passed => (RepositoryLintOutcome::Passed, 0),
-                    TemplateContractsOutcome::Failed => (RepositoryLintOutcome::Failed, 2),
+                let status = if report.outcome == RepositoryLintOutcome::Passed {
+                    0
+                } else {
+                    2
                 };
-                (report.payload, report.raw_json, outcome, status)
+                (report.payload, report.raw_json, report.outcome, status)
             }
             Err(error) => {
                 let payload = configuration_payload(&error);
@@ -225,11 +238,7 @@ fn render_repository_lint_report(result: &RepositoryLintReport, payload: &Value)
     }
 
     let command = result.command_id;
-    let outcome = match result.outcome {
-        RepositoryLintOutcome::Passed => "pass",
-        RepositoryLintOutcome::Failed => "failed",
-        RepositoryLintOutcome::ConfigError => "config_error",
-    };
+    let outcome = result.outcome.as_str();
     let count = result.findings_count;
     let raw_artifact = result.raw_artifact;
     crate::fill(

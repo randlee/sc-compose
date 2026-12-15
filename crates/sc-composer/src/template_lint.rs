@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{
     ComposePolicy, ComposeRequest, ConfiningRoot, Diagnostic, DiagnosticCode, DiagnosticSeverity,
-    JsonEscapeMode, expand_includes, is_json_template_path, resolve_json_escape_mode,
+    JsonEscapeMode, expand_includes, is_json_template_path,
 };
 use serde_json::{Value, json};
 
@@ -31,11 +31,8 @@ pub(crate) fn lint_request_report(
 ) -> Result<RequestLintReport, ComposeError> {
     let resolved = crate::resolve_template_path(request)?;
     let expanded = crate::expand_includes(&resolved.resolved_path, &request.root, &request.policy)?;
-    let mode = effective_mode(
-        &expanded,
-        &[&resolved.resolved_path],
-        request.policy.json_escape_mode,
-    );
+    let mode = expanded
+        .effective_json_escape_mode(request.policy.json_escape_mode, &[&resolved.resolved_path]);
     let json_context = is_json_template_path(&resolved.resolved_path);
     let (diagnostics, findings) = analyze_expanded(&expanded, mode, json_context);
     Ok(RequestLintReport {
@@ -43,20 +40,6 @@ pub(crate) fn lint_request_report(
         diagnostics,
         findings,
     })
-}
-
-fn effective_mode(
-    expanded: &crate::ExpandedTemplate,
-    roots: &[&Path],
-    requested: Option<JsonEscapeMode>,
-) -> JsonEscapeMode {
-    resolve_json_escape_mode(
-        requested,
-        expanded
-            .root_passes(roots)
-            .first()
-            .and_then(crate::Frontmatter::json_escape_mode),
-    )
 }
 
 fn analyze_expanded(
@@ -167,15 +150,6 @@ fn analyze_template_source(
     diagnostics
 }
 
-/// Outcome of the repository template contract scan.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TemplateContractsOutcome {
-    /// No error diagnostics were found.
-    Passed,
-    /// At least one error diagnostic was found.
-    Failed,
-}
-
 /// Structured result for the repository-level template contract target.
 #[derive(Debug)]
 pub struct TemplateContractsReport {
@@ -184,14 +158,7 @@ pub struct TemplateContractsReport {
     /// Pretty-printed form of the structured payload.
     pub raw_json: String,
     /// Typed outcome; adapters choose their process status.
-    pub outcome: TemplateContractsOutcome,
-}
-
-/// Per-template analysis collected before repository report assembly.
-struct RepositoryTemplateLint {
-    findings: Vec<Value>,
-    diagnostics: Vec<Value>,
-    error_count: usize,
+    pub outcome: crate::RepositoryLintOutcome,
 }
 
 /// Private report accumulator that preserves the template-contracts envelope.
@@ -204,13 +171,6 @@ struct TemplateContractsAccumulator {
 }
 
 impl TemplateContractsAccumulator {
-    fn record(&mut self, template: RepositoryTemplateLint) {
-        self.template_count += 1;
-        self.findings.extend(template.findings);
-        self.diagnostics.extend(template.diagnostics);
-        self.error_count += template.error_count;
-    }
-
     fn assemble(self) -> TemplateContractsReport {
         let payload = json!({
             "ok": self.error_count == 0,
@@ -230,9 +190,9 @@ impl TemplateContractsAccumulator {
             payload,
             raw_json,
             outcome: if self.error_count == 0 {
-                TemplateContractsOutcome::Passed
+                crate::RepositoryLintOutcome::Passed
             } else {
-                TemplateContractsOutcome::Failed
+                crate::RepositoryLintOutcome::Failed
             },
         }
     }
@@ -263,11 +223,7 @@ pub fn lint_repository_templates(
     policy.allowed_roots.extend_from_slice(allowed_roots);
 
     for template in templates {
-        report.record(lint_repository_template(
-            &template,
-            &confining_root,
-            &policy,
-        )?);
+        lint_repository_template(&template, &confining_root, &policy, &mut report)?;
     }
 
     Ok(report.assemble())
@@ -277,7 +233,8 @@ fn lint_repository_template(
     template: &Path,
     confining_root: &ConfiningRoot,
     policy: &ComposePolicy,
-) -> Result<RepositoryTemplateLint, ComposeError> {
+    report: &mut TemplateContractsAccumulator,
+) -> Result<(), ComposeError> {
     let expanded = expand_includes(template, confining_root, policy)?;
     let mode = template_json_escape_mode(template, &expanded);
     let (diagnostics, mut findings) = analyze_expanded(&expanded, mode, true);
@@ -301,11 +258,11 @@ fn lint_repository_template(
         diagnostics.push(json!(diagnostic));
     }
 
-    Ok(RepositoryTemplateLint {
-        findings,
-        diagnostics,
-        error_count,
-    })
+    report.template_count += 1;
+    report.findings.extend(findings);
+    report.diagnostics.extend(diagnostics);
+    report.error_count += error_count;
+    Ok(())
 }
 
 fn template_json_escape_mode(
@@ -315,7 +272,7 @@ fn template_json_escape_mode(
     let canonical_template = template
         .canonicalize()
         .unwrap_or_else(|_| template.to_path_buf());
-    effective_mode(expanded, &[template, &canonical_template], None)
+    expanded.effective_json_escape_mode(None, &[template, &canonical_template])
 }
 
 /// Traverse the repository for JSON templates.
@@ -386,10 +343,7 @@ fn skip_whitespace(source: &str, mut offset: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        RepositoryTemplateLint, TemplateContractsAccumulator, discover_repository_json_templates,
-        lint_source,
-    };
+    use super::{TemplateContractsAccumulator, discover_repository_json_templates, lint_source};
     use crate::DiagnosticCode;
     use crate::fs_fixture::temp_root;
     use serde_json::json;
@@ -473,15 +427,15 @@ mod tests {
 
     #[test]
     fn report_assembly_preserves_template_contracts_envelope() {
-        let mut report = TemplateContractsAccumulator::default();
-        report.record(RepositoryTemplateLint {
+        let report = TemplateContractsAccumulator {
             findings: vec![json!({"diagnostic_code": "ERR_JSON_MODE_CONTRACT"})],
             diagnostics: vec![json!({"code": "ERR_JSON_MODE_CONTRACT"})],
             error_count: 1,
-        });
+            template_count: 1,
+        };
 
         let report = report.assemble();
-        assert_eq!(report.outcome, super::TemplateContractsOutcome::Failed);
+        assert_eq!(report.outcome, crate::RepositoryLintOutcome::Failed);
         assert_eq!(report.payload["ok"], false);
         assert_eq!(report.payload["command"], "template-contracts");
         assert_eq!(report.payload["data"]["status"], "fail");

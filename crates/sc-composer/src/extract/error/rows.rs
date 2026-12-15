@@ -82,3 +82,46 @@ pub(in crate::extract) const RAW_SHAPE: ErrorSpec = ErrorSpec {
     recovery: InspectInput,
     description: "align rendered static text with the known template",
 };
+
+pub(in crate::extract) const RAW_PARSE: ErrorSpec = ErrorSpec {
+    code: DiagnosticCode::ErrExtractTemplateUnsupported,
+    kind: Unsupported,
+    recovery: UnsupportedConstruct,
+    description: "use static text and double-brace scalar placeholders",
+};
+pub(in crate::extract) const XML_CONTROL: (ErrorSpec, &str) = (
+    ErrorSpec {
+        code: DiagnosticCode::ErrExtractXmlControlFlowUnsupported,
+        kind: Unsupported,
+        recovery: UnsupportedConstruct,
+        description: "use a known XML template with scalar placeholders",
+    },
+    "XML block extraction does not support Jinja statements or comments",
+);
+pub(in crate::extract) const XML_DELIMITERS: (ErrorSpec, &str) = (
+    ErrorSpec {
+        code: DiagnosticCode::ErrExtractTemplateUnsupported,
+        kind: Unsupported,
+        recovery: UnsupportedConstruct,
+        description: "use double-brace scalar placeholders",
+    },
+    "XML extraction supports only double-brace scalar expressions",
+);
+pub(in crate::extract) const XML_DYNAMIC: (ErrorSpec, &str) = (
+    ErrorSpec {
+        code: DiagnosticCode::ErrExtractXmlDynamicElementName,
+        kind: Unsupported,
+        recovery: UnsupportedConstruct,
+        description: "use static XML element names",
+    },
+    "dynamic XML element names are outside the reversible extraction subset",
+);
+pub(in crate::extract) const XML_NAMESPACES: (ErrorSpec, &str) = (
+    ErrorSpec {
+        code: DiagnosticCode::ErrExtractXmlNamespaceUnsupported,
+        kind: Unsupported,
+        recovery: UnsupportedConstruct,
+        description: "use unqualified XML element and attribute names",
+    },
+    "XML namespaces are outside the unambiguous extraction subset",
+);
