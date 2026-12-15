@@ -172,17 +172,13 @@ impl Loader<'_> {
                         column,
                         message,
                     },
-                    other => {
-                        let error = match other {
-                            ConfigError::Read { source, .. } => ConfigError::Read {
-                                path: display_path.to_path_buf(),
-                                source,
-                            },
-                            other => other,
-                        };
+                    mut other => {
+                        if let ConfigError::Read { path, .. } = &mut other {
+                            *path = display_path.to_path_buf();
+                        }
                         ConfigWarning::FileUnreadable {
                             path: display_path.to_path_buf(),
-                            message: error.to_string(),
+                            message: other.to_string(),
                         }
                     }
                 };
@@ -258,6 +254,13 @@ impl Loader<'_> {
         }
     }
 
+    fn usable_path(&self, value: &Value, base: &Path) -> Option<PathBuf> {
+        value
+            .as_str()
+            .filter(|value| !value.is_empty())
+            .and_then(|value| resolve_path(self.ctx, base, value))
+    }
+
     fn apply(&mut self, key: &str, value: &Value, base: &Path, source: &SettingSource) {
         if key == "allowed_roots" {
             if let Some(roots) = value.as_object() {
@@ -276,11 +279,7 @@ impl Loader<'_> {
             });
             return;
         }
-        let Some(path) = value
-            .as_str()
-            .filter(|value| !value.is_empty())
-            .and_then(|value| resolve_path(self.ctx, base, value))
-        else {
+        let Some(path) = self.usable_path(value, base) else {
             self.invalid(key, source, "expected a usable path");
             self.paths.remove(key);
             return;
@@ -301,11 +300,7 @@ impl Loader<'_> {
             self.roots.insert(name.into(), None);
             return;
         }
-        let Some(path) = value
-            .as_str()
-            .filter(|value| !value.is_empty())
-            .and_then(|value| resolve_path(self.ctx, base, value))
-        else {
+        let Some(path) = self.usable_path(value, base) else {
             self.invalid(
                 &format!("allowed_roots.{name}"),
                 source,

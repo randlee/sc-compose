@@ -1,11 +1,11 @@
 //! Data-only exception class names.
 
-/// Exception class names in registration order; `ScComposeError` is the base.
-pub(crate) const EXCEPTION_NAMES: [&str; 6] = [
-    "ScComposeError",
-    "ScRenderError",
-    "ScValidationError",
-    "ScResolveError",
-    "ScIncludeError",
-    "ScConfigError",
-];
+pub(crate) const BASE: &str = "ScComposeError";
+pub(crate) const RENDER: &str = "ScRenderError";
+pub(crate) const VALIDATION: &str = "ScValidationError";
+pub(crate) const RESOLVE: &str = "ScResolveError";
+pub(crate) const INCLUDE: &str = "ScIncludeError";
+pub(crate) const CONFIG: &str = "ScConfigError";
+
+/// Exception names in registration order.
+pub(crate) const EXCEPTION_NAMES: [&str; 6] = [BASE, RENDER, VALIDATION, RESOLVE, INCLUDE, CONFIG];

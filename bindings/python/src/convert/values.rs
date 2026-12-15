@@ -1,5 +1,6 @@
+use pyo3::PyTypeInfo;
 use pyo3::prelude::*;
-use pyo3::types::{PyInt, PyList, PyTuple};
+use pyo3::types::{PyInt, PyList, PyMapping, PyTuple};
 
 use crate::errors::{parse_error, validation_error};
 
@@ -51,9 +52,7 @@ fn py_to_json_value_at_depth(
     if let Ok(value) = value.extract::<String>() {
         return Ok(serde_json::Value::String(value));
     }
-    let py = value.py();
-    let mapping_type = py.import("collections.abc")?.getattr("Mapping")?;
-    if value.is_instance(&mapping_type)? {
+    if value.is_instance(PyMapping::type_object(value.py()).as_any())? {
         let mut object = serde_json::Map::new();
         let items = value.call_method0("items")?.try_iter()?;
         for item in items {
@@ -84,4 +83,23 @@ fn py_to_json_value_at_depth(
         ),
         None,
     ))
+}
+
+#[cfg(test)]
+mod mapping_check_tests {
+    use pyo3::prelude::*;
+
+    #[test]
+    fn mapping_check_preserves_python_instance_check_errors() {
+        Python::initialize();
+        Python::attach(|py| {
+            let value = py.eval(pyo3::ffi::c_str!("type('Broken', (), {'__class__': property(lambda self: (_ for _ in ()).throw(RuntimeError('controlled mapping check')))})()"), None, None).unwrap();
+            let error = super::py_to_json_value(&value).unwrap_err();
+            assert!(error.is_instance_of::<pyo3::exceptions::PyRuntimeError>(py));
+            assert_eq!(
+                error.value(py).str().unwrap().extract::<String>().unwrap(),
+                "controlled mapping check"
+            );
+        });
+    }
 }

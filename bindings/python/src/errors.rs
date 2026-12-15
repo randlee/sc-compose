@@ -1,6 +1,6 @@
 use std::ffi::CString;
 
-use crate::exception_table::EXCEPTION_NAMES;
+use crate::exception_table::{self, EXCEPTION_NAMES};
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
@@ -61,15 +61,18 @@ impl ExceptionTypes {
     }
 
     /// The Python class raised for an error class; `Notice` is the base.
-    fn for_class(&self, class: ErrorClass) -> &Py<PyType> {
-        &self.classes[match class {
-            ErrorClass::Resolve => 3,
-            ErrorClass::Include => 4,
-            ErrorClass::Validation => 2,
-            ErrorClass::Render => 1,
-            ErrorClass::Config | ErrorClass::Extract => 5,
-            ErrorClass::Notice => 0,
-        }]
+    fn for_class(&self, class: ErrorClass) -> PyResult<&Py<PyType>> {
+        let name = match class {
+            ErrorClass::Resolve => exception_table::RESOLVE,
+            ErrorClass::Include => exception_table::INCLUDE,
+            ErrorClass::Validation => exception_table::VALIDATION,
+            ErrorClass::Render => exception_table::RENDER,
+            ErrorClass::Config | ErrorClass::Extract => exception_table::CONFIG,
+            ErrorClass::Notice => exception_table::BASE,
+        };
+        self.named()
+            .find_map(|(candidate, class)| (candidate == name).then_some(class))
+            .ok_or_else(|| PyException::new_err(format!("missing exception class {name}")))
     }
 
     /// Public module names paired with their classes, in registration order.
@@ -218,7 +221,7 @@ fn exception_with_details(
     Python::attach(|py| {
         ExceptionTypes::get(py)
             .and_then(|types| {
-                types.for_class(class).bind(py).call1((
+                types.for_class(class)?.bind(py).call1((
                     message,
                     code.map(str::to_owned),
                     details.recovery_hints,
@@ -315,7 +318,12 @@ mod tests {
             assert_eq!(V190.len(), DiagnosticCode::ALL.len());
             for (code, (wire, _, _, python)) in DiagnosticCode::ALL.iter().zip(V190) {
                 assert_eq!(code.as_str(), *wire);
-                let raised = types.for_class(code.class()).bind(py).name().unwrap();
+                let raised = types
+                    .for_class(code.class())
+                    .unwrap()
+                    .bind(py)
+                    .name()
+                    .unwrap();
                 assert_eq!(
                     Some(raised.to_string()).filter(|name| name != "ScComposeError"),
                     python.map(str::to_owned),
