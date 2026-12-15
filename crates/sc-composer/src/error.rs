@@ -56,36 +56,30 @@ impl ComposeError {
     /// Return the failing family's human-readable message.
     #[must_use]
     pub fn message(&self) -> &str {
-        match self {
-            Self::Resolve(error) => error.message(),
-            Self::Include(error) => error.message(),
-            Self::Validation(error) => error.message(),
-            Self::Render(error) => error.message(),
-            Self::Config(error) => error.message(),
-        }
+        self.family().1
     }
 
     /// Return the recovery hints of families that carry them.
     #[must_use]
     pub fn recovery_hints(&self) -> &[RecoveryHint] {
-        match self {
-            Self::Validation(error) => error.recovery_hints(),
-            Self::Config(error) => error.recovery_hints(),
-            Self::Resolve(_) | Self::Include(_) | Self::Render(_) => &[],
-        }
+        self.family().2
     }
 
     /// Return the class of the failing family. It equals `code().class()`
     /// except for codes some families reuse (for example `ERR_CONFIG_READ`
     /// raised by include expansion keeps the include class).
     #[must_use]
-    pub const fn class(&self) -> ErrorClass {
+    pub fn class(&self) -> ErrorClass {
+        self.family().0
+    }
+
+    fn family(&self) -> (ErrorClass, &str, &[RecoveryHint]) {
         match self {
-            Self::Resolve(_) => ErrorClass::Resolve,
-            Self::Include(_) => ErrorClass::Include,
-            Self::Validation(_) => ErrorClass::Validation,
-            Self::Render(_) => ErrorClass::Render,
-            Self::Config(_) => ErrorClass::Config,
+            Self::Resolve(e) => (ErrorClass::Resolve, e.message(), &[]),
+            Self::Include(e) => (ErrorClass::Include, e.message(), &[]),
+            Self::Validation(e) => (ErrorClass::Validation, e.message(), e.recovery_hints()),
+            Self::Render(e) => (ErrorClass::Render, e.message(), &[]),
+            Self::Config(e) => (ErrorClass::Config, e.message(), e.recovery_hints()),
         }
     }
 }
