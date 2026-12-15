@@ -31,6 +31,15 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- `sc_composer::ExtractError` displays its message without the diagnostic code or source; use `code()` for the code and `Error::source()` for the cause (architect ruling, 2026-12-14).
+- Removed Rust `Renderer::with_delimiters_and_json_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
+- Removed Rust `Renderer::with_delimiters_and_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
+- Removed Rust `discover_tokens_with_delimiters`; use `discover_tokens_with` and `Delimiters`.
+- Rust `Diagnostic` now exposes public `cause` and `hints` fields.
+- Rust `InitResult` adds the public `created` field; external struct literals must specify it. Previously serialized results deserialize with an empty list.
+- Report errors retain typed filesystem, glob and parser causes in their error chains; diagnostic codes are unchanged.
+- Lint no longer treats malformed raw openers with repeated control markers or nonbreaking whitespace as raw blocks, matching the renderer.
+- `sc_composer::template_scanner` exposes `next_foldable_expression` and `FoldableExpressionSpan` for scanning ordinary expression delimiters.
 - Rust `Renderer::with_delimiters` accepts the explicit `TemplateEscapeMode`.
 - Report catalogs accept the bundled `public_api`, `cli`, and `icd` template families as report kinds.
 - Removed the unused Rust `RecoveryHintKind::ProvideVariable` variant.
@@ -38,27 +47,20 @@ All notable changes to this project will be documented in this file.
 - Removed the unused Rust `MetadataValue::to_json_value` and `ConfiningRoot::into_inner` methods.
 - Removed the unused Rust `ParsedTemplate::from_parts_validated` constructor.
 - Rust custom-delimiter discovery uses `discover_tokens_with` and `Delimiters`.
-
 - `sc-composer-beads` removes the unused `execute_bead_request*` and `execute_graph_revision_with_runner` Rust wrapper APIs; use `execute(ExecuteInput)` instead.
 - Report index and verification reject sibling-report artifacts outside `reports/latest/<id>` with `ERR_CONFIG_PARSE` (exit 3), using the same artifact rule as publish-manifest.
 - Report family lookup rejects malformed `[[report]]` data with `ERR_CONFIG_PARSE` instead of ignoring it.
-
 - The minimum supported Rust version is now 1.98.1 (previously 1.94.1).
 - CLI output write failures that previously could panic now return `ERR_RENDER_WRITE` with exit status 2.
 - `extract --json` exits 2 when stdout cannot be written; v1.9.0 exited 3.
 - Unknown top-level keys in the first frontmatter block now emit `WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY`; put custom data under `metadata`.
 - Templates can call `raise_exception(message)` to stop rendering with `ERR_RENDER_RAISED`.
 - `lint` and `lint --json` use the template analyzer or repository sweep and its diagnostic envelope instead of the former sc-lint runner output.
-
 - The unreleased `sc-compose-packs` crate removes `AddError` and `GetTemplateError`; `TemplateStore::add` and `get_template` return `PackError`.
-
 - A present but malformed `reporting.templates` entry in `reports/catalog/reports.toml` is now an `ERR_CONFIG_PARSE` error instead of silently using the bundled template.
-
 - Reports smoke creates its output directory when missing.
 - The render-many source-set identifier is accepted and ignored by the CLI and Python wheel.
-
 - Reports publish-manifest now fails with `ERR_CONFIG_PARSE` when the archive root cannot be read, instead of writing `archive_root: null`.
-
 - The unreleased `sc-compose-packs` crate removes the catch-all `PackError::Message` variant.
 - Reverse extraction uses one evidence-ratio confidence rule across formats and returns `ERR_EXTRACT_<FMT>_SHAPE_MISMATCH` when a string placeholder renders as a typed value in JSON, TOML, or YAML; raw static-text mismatches use `ERR_EXTRACT_RAW_STATIC_MISMATCH`; and adjacent placeholders use `ERR_EXTRACT_AMBIGUOUS` across formats, reserving format-specific ambiguity codes for repeated paths (plan Z3.1, `comp-cd2wn`). CLI extraction errors preserve their native error and parser cause.
 - Extraction `--json` errors include an optional cause chain and recovery hints (approved Q9 exception).

@@ -355,6 +355,36 @@ mod location_tests {
     }
 
     #[test]
+    fn malformed_raw_openers_match_renderer_scanner_and_lint() {
+        for opener in ["{%-- raw %}", "{% raw\u{a0}%}"] {
+            let source = format!("{opener}{{{{ x | frontmatter_safe | yaml_safe }}}}");
+            assert!(
+                crate::render_template(&source, serde_json::json!({"x": "VISIBLE"})).is_err(),
+                "{source:?}"
+            );
+            let span = super::next_jinja_variable_expression(&source, 0).unwrap();
+            assert_eq!(
+                &source[span.expression_start..span.close],
+                " x | frontmatter_safe | yaml_safe "
+            );
+            let root = crate::fs_fixture::temp_root("malformed_raw_opener");
+            crate::fs_fixture::write_file(&root.join("input.md.j2"), &source);
+            let request = crate::ComposeRequest::file(
+                "input.md.j2".into(),
+                crate::ConfiningRoot::new(&root).unwrap(),
+                crate::ComposePolicy::default(),
+            );
+            let diagnostics = crate::lint_request(&request).unwrap();
+            assert!(
+                diagnostics
+                    .iter()
+                    .any(|item| item.code == crate::DiagnosticCode::WarnLintRedundantFilterChain),
+                "{source:?}: {diagnostics:?}"
+            );
+        }
+    }
+
+    #[test]
     fn overlapping_raw_delimiter_matches_renderer_and_discovery() {
         for (template, expected) in [
             (
