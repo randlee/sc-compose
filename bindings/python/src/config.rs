@@ -11,10 +11,7 @@ pub(crate) fn apply_config(
     policy: &mut ComposePolicy,
 ) -> PyResult<Vec<String>> {
     let settings = sc_compose_config::load_from(root.as_path()).map_err(parse_error)?;
-    let warnings = py.import("warnings")?;
-    for warning in &settings.warnings {
-        warnings.call_method1("warn", (warning.coded_message(),))?;
-    }
+    warn_all(py, &settings.warnings)?;
     let report = settings.root_report();
     policy.allowed_roots.extend(
         settings
@@ -23,4 +20,15 @@ pub(crate) fn apply_config(
             .map(|root| ConfiningRoot::from_path_buf(root.path)),
     );
     Ok(report)
+}
+
+pub(crate) fn warn_all(
+    py: Python<'_>,
+    warnings: &[sc_compose_config::ConfigWarning],
+) -> PyResult<()> {
+    let module = py.import("warnings")?;
+    for warning in warnings {
+        module.call_method1("warn", (warning.coded_message(),))?;
+    }
+    Ok(())
 }

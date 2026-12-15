@@ -6,7 +6,7 @@ use pyo3::exceptions::PyAttributeError;
 use pyo3::prelude::*;
 use sc_compose_reports as reports;
 
-use crate::convert::{coerce_path_like, json_to_py};
+use crate::convert::json_to_py;
 use crate::errors::{coded_error, parse_error, reports_error_to_pyerr};
 
 fn serialized(value: &impl serde::Serialize) -> PyResult<serde_json::Value> {
@@ -114,13 +114,10 @@ fn smoke_result(value: &reports::ReportsSmokeResult) -> PyResult<PyReportsSmokeR
     Ok(result)
 }
 
-fn path(value: &Bound<'_, PyAny>) -> PyResult<PathBuf> {
-    coerce_path_like(value)
-}
-
 #[pyfunction]
 fn reports_init(root: &Bound<'_, PyAny>) -> PyResult<PyReportsInitResult> {
-    let value = reports::reports_init(&path(root)?).map_err(reports_error_to_pyerr)?;
+    let value =
+        reports::reports_init(&root.extract::<PathBuf>()?).map_err(reports_error_to_pyerr)?;
     PyReportsInitResult::from_native(&value)
 }
 
@@ -132,15 +129,15 @@ fn reports_smoke(
     vars: &Bound<'_, PyAny>,
     archive: bool,
 ) -> PyResult<PyReportsSmokeResult> {
-    let root_path = path(root)?;
+    let root_path = root.extract::<PathBuf>()?;
     let confined = sc_composer::ConfiningRoot::new(&root_path).map_err(parse_error)?;
     let mut policy = sc_composer::ComposePolicy::default();
     crate::config::apply_config(root.py(), &confined, &mut policy)?;
     let value = reports::reports_smoke(
         &root_path,
         reports::ReportsSmokeOptions {
-            fixture: path(fixture)?,
-            vars: path(vars)?,
+            fixture: fixture.extract::<PathBuf>()?,
+            vars: vars.extract::<PathBuf>()?,
             archive,
             allowed_roots: policy.allowed_roots,
         },
@@ -152,19 +149,22 @@ fn reports_smoke(
 
 #[pyfunction]
 fn reports_index(root: &Bound<'_, PyAny>) -> PyResult<PyReportIndex> {
-    let value = reports::reports_index(&path(root)?).map_err(reports_error_to_pyerr)?;
+    let value =
+        reports::reports_index(&root.extract::<PathBuf>()?).map_err(reports_error_to_pyerr)?;
     PyReportIndex::from_native(&value)
 }
 
 #[pyfunction]
 fn reports_verify(root: &Bound<'_, PyAny>) -> PyResult<PyReportVerifyResult> {
-    let value = reports::reports_verify(&path(root)?).map_err(reports_error_to_pyerr)?;
+    let value =
+        reports::reports_verify(&root.extract::<PathBuf>()?).map_err(reports_error_to_pyerr)?;
     PyReportVerifyResult::from_native(&value)
 }
 
 #[pyfunction]
 fn report_catalog(root: &Bound<'_, PyAny>) -> PyResult<PyReportCatalog> {
-    let value = reports::report_catalog(&path(root)?).map_err(reports_error_to_pyerr)?;
+    let value =
+        reports::report_catalog(&root.extract::<PathBuf>()?).map_err(reports_error_to_pyerr)?;
     PyReportCatalog::from_native(&value)
 }
 
@@ -189,11 +189,11 @@ fn report_render_many(
         .map(|value| reports::TemplateChoice::Selector(value.to_owned()))
         .or_else(|| family.map(|value| reports::TemplateChoice::Family(value.to_owned())));
     let value = reports::report_render_many(
-        &path(root)?,
+        &root.extract::<PathBuf>()?,
         &reports::SourceSetDefinition {
             glob: glob.to_owned(),
             template,
-            output_dir: path(output_dir)?,
+            output_dir: output_dir.extract::<PathBuf>()?,
         },
     )
     .map_err(reports_error_to_pyerr)?;
@@ -213,15 +213,15 @@ fn reports_finalize(
 ) -> PyResult<PyMaterializedReport> {
     let artifacts = artifacts
         .into_iter()
-        .map(|item| path(&item))
+        .map(|item| item.extract::<PathBuf>())
         .collect::<PyResult<Vec<_>>>()?;
     let value = reports::reports_finalize(
-        &path(root)?,
+        &root.extract::<PathBuf>()?,
         reports::ReportsFinalizeOptions {
             report_id: report_id.to_owned(),
             kind: kind.to_owned(),
             status: status.to_owned(),
-            entrypoint: path(entrypoint)?,
+            entrypoint: entrypoint.extract::<PathBuf>()?,
             artifacts,
             archive,
         },
@@ -238,9 +238,9 @@ fn reports_render_spec(
     archive: bool,
 ) -> PyResult<PyReportsSmokeResult> {
     let value = reports::reports_render_spec(
-        &path(root)?,
+        &root.extract::<PathBuf>()?,
         reports::ReportsRenderSpecOptions {
-            spec_path: path(spec_path)?,
+            spec_path: spec_path.extract::<PathBuf>()?,
             archive,
         },
     )
@@ -250,7 +250,8 @@ fn reports_render_spec(
 
 #[pyfunction]
 fn reports_publish_manifest(root: &Bound<'_, PyAny>) -> PyResult<PyPublishManifestResult> {
-    let value = reports::reports_publish_manifest(&path(root)?).map_err(reports_error_to_pyerr)?;
+    let value = reports::reports_publish_manifest(&root.extract::<PathBuf>()?)
+        .map_err(reports_error_to_pyerr)?;
     PyPublishManifestResult::from_native(&value)
 }
 

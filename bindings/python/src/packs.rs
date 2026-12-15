@@ -1,10 +1,13 @@
 //! Python adapters for the pack library; configuration stays at this boundary.
 
+use crate::wire::py_getters;
+use std::path::PathBuf;
+
 use pyo3::prelude::*;
 use sc_compose_packs::{Example, PackError, TemplateStore, load_examples};
 use sc_composer::to_forward_slash;
 
-use crate::convert::{coerce_path_like, json_to_py};
+use crate::convert::json_to_py;
 use crate::errors::{coded_error, coded_error_with_hints};
 
 #[pyclass(name = "TemplateMeta", frozen, get_all)]
@@ -55,19 +58,16 @@ struct PyTemplatePack {
     inner: sc_compose_packs::TemplatePack,
 }
 
-#[pymethods]
-impl PyTemplatePack {
-    #[getter]
-    fn root(&self) -> String {
-        to_forward_slash(&self.inner.root)
+py_getters! {
+    PyTemplatePack {
+        root => fwd_path,
+        template_path => fwd_path,
     }
-    #[getter]
-    fn template_path(&self) -> String {
-        to_forward_slash(&self.inner.template_path)
-    }
-    #[getter]
-    fn input_defaults(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        json_to_py(py, &self.inner.input_defaults)
+    extra {
+        #[getter]
+        fn input_defaults(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+            json_to_py(py, &self.inner.input_defaults)
+        }
     }
 }
 
@@ -96,13 +96,10 @@ fn store(
         context.environment.retain(|(name, _)| name != key);
         context
             .environment
-            .push((key.into(), coerce_path_like(path)?.into_os_string()));
+            .push((key.into(), path.extract::<PathBuf>()?.into_os_string()));
     }
     let settings = sc_compose_config::load(&context);
-    for warning in &settings.warnings {
-        py.import("warnings")?
-            .call_method1("warn", (warning.coded_message(),))?;
-    }
+    crate::config::warn_all(py, &settings.warnings)?;
     let kind = if examples {
         sc_compose_packs::StoreKind::Examples
     } else {
@@ -197,7 +194,7 @@ fn add_template(
     name: Option<&str>,
     templates_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyTemplateAddResult> {
-    let source = coerce_path_like(source)?;
+    let source = source.extract::<PathBuf>()?;
     let value = store(py, templates_dir, false)?
         .add(&source, name)
         .map_err(|error| classified_pack_error(&error))?;

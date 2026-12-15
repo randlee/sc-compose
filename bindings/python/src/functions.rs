@@ -5,11 +5,11 @@ use std::path::{Path, PathBuf};
 use pyo3::prelude::*;
 use serde_json::Value;
 
-use crate::convert::{coerce_path_like, extract_pass_contexts, json_to_py, py_to_json_value};
+use crate::convert::{extract_pass_contexts, json_to_py, py_to_json_value};
 use crate::enums::parse_extract_format;
 use crate::errors::{
     checked_compose_error_to_pyerr, coded_error, coded_error_with_hints, compose_error_to_pyerr,
-    compose_error_with_roots, extract_error_to_pyerr, output_check_error_to_pyerr, parse_error,
+    extract_error_to_pyerr, output_check_error_to_pyerr, parse_error, roots_err,
     write_error_to_pyerr,
 };
 use crate::types::{
@@ -55,7 +55,7 @@ fn lint_templates(
 ) -> PyResult<PyLintReport> {
     let templates = extract_lint_templates(templates)?;
     let root = sc_composer::ConfiningRoot::new(
-        root.map(coerce_path_like)
+        root.map(PyAnyMethods::extract::<PathBuf>)
             .transpose()?
             .unwrap_or_else(|| PathBuf::from(".")),
     )
@@ -75,7 +75,7 @@ fn extract_lint_templates(templates: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<
         |templates| {
             templates
                 .try_iter()?
-                .map(|item| item.and_then(|item| coerce_path_like(&item)))
+                .map(|item| item.and_then(|item| item.extract::<PathBuf>()))
                 .collect()
         },
     )
@@ -114,13 +114,8 @@ fn named_lint_report(
 /// resolution, validation, and variable-source tracking should use
 /// `compose()` instead.
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn compose(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
-    let inner = sc_composer::compose(&request.inner)
-        .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    let inner = sc_composer::compose(&request.inner).map_err(roots_err(&request.root_report))?;
     // Same checked-render contract as `sc-compose render`: a JSON output that
     // is not one complete JSON document is an error, never a returned body.
     sc_composer::check_composed_output(&request.inner, &inner, true)
@@ -139,7 +134,7 @@ fn compose_multi_pass(
     let policy = multi_pass_policy(passes)?;
     let inner =
         sc_composer::compose_multi_pass(&request.inner, &policy, &mut sc_composer::NoopObserver)
-            .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+            .map_err(roots_err(&request.root_report))?;
     sc_composer::check_composed_output(&request.inner, &inner, true)
         .map_err(checked_compose_error_to_pyerr)?;
     Ok(PyComposeResult { inner })
@@ -164,10 +159,6 @@ fn multi_pass_policy(passes: Vec<Bound<'_, PyAny>>) -> PyResult<sc_composer::Mul
 
 #[pyfunction]
 #[pyo3(signature = (request, *, check_render=false, passes=None), text_signature = "(request, *, check_render=False, passes=None)")]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn validate(
     request: PyRef<'_, PyComposeRequest>,
     check_render: bool,
@@ -180,7 +171,7 @@ fn validate(
     } else {
         sc_composer::validate_with_observer(&request.inner, &mut observer)
     }
-    .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    .map_err(roots_err(&request.root_report))?;
     if !check_render {
         return Ok(PyValidationReport {
             inner,
@@ -192,7 +183,7 @@ fn validate(
         .map(|policy| {
             policy
                 .bind_resolved(&request.inner, &mut sc_composer::NoopObserver)
-                .map_err(|error| compose_error_with_roots(error, &request.root_report))
+                .map_err(roots_err(&request.root_report))
         })
         .transpose()?;
     let check_state = sc_composer::checked_validate_report(
@@ -201,7 +192,7 @@ fn validate(
         &mut observer,
         Vec::new(),
     )
-    .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    .map_err(roots_err(&request.root_report))?;
     inner.ok = check_state.permits_emission();
     inner.warnings = check_state
         .diagnostics()
@@ -222,25 +213,17 @@ fn validate(
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn resolve_template_path(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyResolveResult> {
     sc_composer::resolve_template_path(&request.inner)
         .map(|inner| PyResolveResult { inner })
-        .map_err(|error| compose_error_with_roots(error, &request.root_report))
+        .map_err(roots_err(&request.root_report))
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn resolve_profile(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyResolveResult> {
     sc_composer::resolve_profile(&request.inner)
         .map(|inner| PyResolveResult { inner })
-        .map_err(|error| compose_error_with_roots(error, &request.root_report))
+        .map_err(roots_err(&request.root_report))
 }
 
 #[pyfunction]
@@ -279,10 +262,6 @@ fn extract_variables(
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn render_loaded_template(
     request: PyRef<'_, PyLoadedTemplateRequest>,
 ) -> PyResult<PyRenderedArtifact> {
@@ -302,10 +281,6 @@ fn parse_template_document(input: &str) -> PyResult<PyParsedTemplate> {
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn render_all(
     parsed: PyRef<'_, PyParsedTemplate>,
     contexts: &Bound<'_, PyAny>,
@@ -316,44 +291,36 @@ fn render_all(
 
 #[pyfunction]
 #[pyo3(signature = (request, deployed_path, *, passes=None, builtin_vars=Vec::new()), text_signature = "(request, deployed_path, *, passes=None, builtin_vars=())")]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn verify(
     request: PyRef<'_, PyComposeRequest>,
     deployed_path: &Bound<'_, PyAny>,
     passes: Option<Vec<Bound<'_, PyAny>>>,
     builtin_vars: Vec<(String, String)>,
 ) -> PyResult<PyVerifyResult> {
-    let deployed_path = coerce_path_like(deployed_path)?;
+    let deployed_path = deployed_path.extract::<PathBuf>()?;
     let mut inner = request.inner.clone();
     if let Some(passes) = passes {
         inner = multi_pass_policy(passes)?
             .bind_resolved(&inner, &mut sc_composer::NoopObserver)
-            .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+            .map_err(roots_err(&request.root_report))?;
     }
     sc_composer::apply_builtin_overrides(&mut inner, &builtin_vars)
         .map_err(compose_error_to_pyerr)?;
     sc_composer::verify(&inner, deployed_path)
         .map(|inner| PyVerifyResult { inner })
-        .map_err(|error| compose_error_with_roots(error, &request.root_report))
+        .map_err(roots_err(&request.root_report))
 }
 
 #[pyfunction]
 #[pyo3(signature = (template_path, root, policy=None))]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn expand_includes(
     template_path: &Bound<'_, PyAny>,
     root: &Bound<'_, PyAny>,
     policy: Option<PyRef<'_, PyComposePolicy>>,
 ) -> PyResult<PyExpandedTemplate> {
     let py = template_path.py();
-    let template_path = coerce_path_like(template_path)?;
-    let root = sc_composer::ConfiningRoot::new(coerce_path_like(root)?).map_err(parse_error)?;
+    let template_path = template_path.extract::<PathBuf>()?;
+    let root = sc_composer::ConfiningRoot::new(root.extract::<PathBuf>()?).map_err(parse_error)?;
     let mut policy = policy
         .as_ref()
         .map_or_else(sc_composer::ComposePolicy::default, |policy| {
@@ -362,13 +329,13 @@ fn expand_includes(
     let root_report = crate::config::apply_config(py, &root, &mut policy)?;
     sc_composer::expand_includes(Path::new(&template_path), &root, &policy)
         .map(|inner| PyExpandedTemplate { inner })
-        .map_err(|error| compose_error_with_roots(error, &root_report))
+        .map_err(roots_err(&root_report))
 }
 
 /// Load configured allowed roots and their non-fatal warnings for a workspace.
 #[pyfunction]
 fn load_allowed_roots(start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
-    let start = coerce_path_like(start)?;
+    let start = start.extract::<PathBuf>()?;
     let settings = sc_compose_config::load_from(&start).map_err(|error| {
         coded_error(
             format!("failed to resolve configuration workspace root: {error}"),
@@ -420,7 +387,7 @@ fn collect_variables(
 #[pyfunction]
 fn load_var_file(path: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     let py = path.py();
-    let path = coerce_path_like(path)?;
+    let path = path.extract::<PathBuf>()?;
     let variables = sc_composer::load_var_file(Path::new(&path)).map_err(compose_error_to_pyerr)?;
     json_to_py(py, &variables)
 }
@@ -434,7 +401,7 @@ fn template_init(
     force: bool,
     dry_run: bool,
 ) -> PyResult<PyFrontmatterInitResult> {
-    let path = coerce_path_like(path)?;
+    let path = path.extract::<PathBuf>()?;
     let passes = extract_template_init_passes(passes)?;
     sc_composer::template_init(
         &path,
@@ -475,7 +442,7 @@ fn write_composed(
     append: bool,
 ) -> PyResult<PyWriteResult> {
     let result: PyRef<'_, PyComposeResult> = result.extract()?;
-    let output = output.map(coerce_path_like).transpose()?;
+    let output = output.map(PyAnyMethods::extract::<PathBuf>).transpose()?;
     sc_composer::write_composed(
         &result.inner,
         output.as_deref().map(Path::new),
@@ -492,7 +459,7 @@ fn frontmatter_init(
     force: bool,
     dry_run: bool,
 ) -> PyResult<PyFrontmatterInitResult> {
-    let path = coerce_path_like(path)?;
+    let path = path.extract::<PathBuf>()?;
     sc_composer::frontmatter_init(path, force, dry_run)
         .map(|inner| PyFrontmatterInitResult { inner })
         .map_err(compose_error_to_pyerr)
@@ -501,7 +468,7 @@ fn frontmatter_init(
 #[pyfunction]
 #[pyo3(signature = (root, dry_run=false))]
 fn init_workspace(root: &Bound<'_, PyAny>, dry_run: bool) -> PyResult<PyInitResult> {
-    let root = coerce_path_like(root)?;
+    let root = root.extract::<PathBuf>()?;
     sc_composer::init_workspace(root, dry_run)
         .map(|inner| PyInitResult { inner })
         .map_err(compose_error_to_pyerr)
@@ -521,32 +488,27 @@ fn input_value_from_yaml(input: &str, py: Python<'_>) -> PyResult<Py<PyAny>> {
 
 #[pyfunction]
 fn to_forward_slash(path: &Bound<'_, PyAny>) -> PyResult<String> {
-    Ok(sc_composer::to_forward_slash(Path::new(&coerce_path_like(
-        path,
-    )?)))
+    Ok(sc_composer::to_forward_slash(Path::new(
+        &path.extract::<PathBuf>()?,
+    )))
 }
 
 #[pyfunction]
 fn discover_tokens(text: &str) -> Vec<PyVariableName> {
-    sc_composer::discover_tokens(text)
-        .into_iter()
-        .map(|inner| PyVariableName { inner })
-        .collect()
+    crate::wire::wrap(&sc_composer::discover_tokens(text), |inner| {
+        PyVariableName { inner }
+    })
 }
 
 #[pyfunction]
 fn discover_tokens_with_brace_count(text: &str, brace_count: usize) -> Vec<PyVariableName> {
-    sc_composer::discover_tokens_with_brace_count(text, brace_count)
-        .into_iter()
-        .map(|inner| PyVariableName { inner })
-        .collect()
+    crate::wire::wrap(
+        &sc_composer::discover_tokens_with_brace_count(text, brace_count),
+        |inner| PyVariableName { inner },
+    )
 }
 
 #[pyfunction]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "PyO3 extracted arguments use owned PyRef values."
-)]
 fn discover_all_pass_tokens(
     parsed: PyRef<'_, PyParsedTemplate>,
 ) -> BTreeMap<usize, Vec<PyVariableName>> {
@@ -555,10 +517,7 @@ fn discover_all_pass_tokens(
         .map(|(pass, tokens)| {
             (
                 pass,
-                tokens
-                    .into_iter()
-                    .map(|inner| PyVariableName { inner })
-                    .collect(),
+                crate::wire::wrap(&tokens, |inner| PyVariableName { inner }),
             )
         })
         .collect()

@@ -1,13 +1,7 @@
-use std::path::PathBuf;
-
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
 use crate::errors::validation_error;
-
-pub(crate) fn coerce_path_like(value: &Bound<'_, PyAny>) -> PyResult<PathBuf> {
-    value.extract::<PathBuf>()
-}
 
 pub(super) fn expect_dict<'py>(
     value: &'py Bound<'py, PyAny>,

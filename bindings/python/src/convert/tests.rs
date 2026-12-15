@@ -275,7 +275,7 @@ fn filesystem_path_conversion_keeps_non_unicode_code_units() {
             .call1((0xdcff,))
             .unwrap();
         let source = path.call_method1("with_name", (suffix,)).unwrap();
-        let converted = super::coerce_path_like(&source).unwrap();
+        let converted = source.extract::<PathBuf>().unwrap();
         let round_trip = converted.into_pyobject(py).unwrap();
         assert!(round_trip.as_any().eq(&source).unwrap());
     });

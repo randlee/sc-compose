@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
 use pyo3::prelude::*;
-use sc_composer::{InputValue, NamedTemplateAsset, ProfileName, RuntimeKind, VariableName};
+use sc_composer::{InputValue, NamedTemplateAsset, ProfileName, VariableName};
 
 use crate::convert::helpers::collect_optional;
 use crate::convert::maps::extract_var_map;
-use crate::enums::parse_runtime_kind;
+
 use crate::errors::{coded_error, validation_error};
 use crate::types::{PyNamedTemplateAsset, PyPassConfig, PyProfileName, PyVariableName};
 
@@ -31,12 +31,6 @@ pub(crate) fn extract_profile_name(value: &Bound<'_, PyAny>) -> PyResult<Profile
             sc_composer::DiagnosticCode::ErrConfigMode,
         )
     })
-}
-
-pub(crate) fn extract_runtime_kind(
-    value: Option<&Bound<'_, PyAny>>,
-) -> PyResult<Option<RuntimeKind>> {
-    value.map(parse_runtime_kind).transpose()
 }
 
 pub(crate) fn extract_variable_names(
