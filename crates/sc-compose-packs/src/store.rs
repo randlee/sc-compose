@@ -1,15 +1,14 @@
 use crate::messages::{
-    EXAMPLE_PACK_NAME, FAILED_TO_COPY, FAILED_TO_CREATE, FAILED_TO_CREATE_2, FAILED_TO_CREATE_3,
-    FAILED_TO_ENUMERATE, FAILED_TO_INSPECT, FAILED_TO_INSPECT_2, FAILED_TO_INSPECT_3,
-    FAILED_TO_INSPECT_4, FAILED_TO_PARSE, FAILED_TO_READ_2, FAILED_TO_READ_3, FAILED_TO_RESOLVE,
-    FAILED_TO_RESOLVE_2, FAILED_TO_WRITE, INVALID_TEMPLATE_JSON,
+    EXAMPLE_PACK_NAME, FAILED_TO_COPY, FAILED_TO_CREATE, FAILED_TO_CREATE_2, FAILED_TO_ENUMERATE,
+    FAILED_TO_INSPECT, FAILED_TO_PARSE, FAILED_TO_READ_2, FAILED_TO_RESOLVE, FAILED_TO_RESOLVE_2,
+    FAILED_TO_WRITE, INVALID_TEMPLATE_JSON,
 };
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{PackError, PackErrorKind, Result};
+use crate::{PackError, PackErrorKind, Result, ctx};
 
 macro_rules! pack_error { ($($arg:tt)*) => { PackError::Classified { kind: PackErrorKind::InvalidName, message: format!($($arg)*) } }; }
 use sc_composer::{InputValue, VariableName, is_j2_template};
@@ -112,20 +111,12 @@ impl TemplateStore {
     }
 
     fn ensure_templates_root(&self) -> Result<()> {
-        fs::create_dir_all(&self.source_dir).map_err(|error| {
-            PackError::context(
-                error,
-                sc_composer::fill(FAILED_TO_CREATE, &[&self.source_dir.display()]),
-            )
-        })?;
+        fs::create_dir_all(&self.source_dir)
+            .map_err(ctx(FAILED_TO_CREATE, &self.source_dir.display()))?;
         let readme = self.source_dir.join("README.md");
         if !readme.exists() {
-            fs::write(&readme, TEMPLATE_ROOT_README).map_err(|error| {
-                PackError::context(
-                    error,
-                    sc_composer::fill(FAILED_TO_WRITE, &[&readme.display()]),
-                )
-            })?;
+            fs::write(&readme, TEMPLATE_ROOT_README)
+                .map_err(ctx(FAILED_TO_WRITE, &readme.display()))?;
         }
         Ok(())
     }
@@ -191,12 +182,7 @@ impl TemplateStore {
         self.ensure_templates_root()?;
 
         if fs::symlink_metadata(source)
-            .map_err(|error| {
-                PackError::context(
-                    error,
-                    sc_composer::fill(FAILED_TO_INSPECT, &[&source.display()]),
-                )
-            })?
+            .map_err(ctx(FAILED_TO_INSPECT, &source.display()))?
             .file_type()
             .is_symlink()
             && source.is_dir()
@@ -207,12 +193,7 @@ impl TemplateStore {
             ));
         }
 
-        let source = fs::canonicalize(source).map_err(|error| {
-            PackError::context(
-                error,
-                sc_composer::fill(FAILED_TO_RESOLVE, &[&source.display()]),
-            )
-        })?;
+        let source = fs::canonicalize(source).map_err(ctx(FAILED_TO_RESOLVE, &source.display()))?;
         let pack_name = if let Some(name) = requested_name {
             name.to_owned()
         } else {
@@ -226,12 +207,8 @@ impl TemplateStore {
         };
         validate_pack_name(&pack_name)?;
         let destination = self.source_dir.join(&pack_name);
-        let root = fs::canonicalize(&self.source_dir).map_err(|error| {
-            PackError::context(
-                error,
-                sc_composer::fill(FAILED_TO_RESOLVE_2, &[&self.source_dir.display()]),
-            )
-        })?;
+        let root = fs::canonicalize(&self.source_dir)
+            .map_err(ctx(FAILED_TO_RESOLVE_2, &self.source_dir.display()))?;
         if source.is_dir() && root.join(&pack_name).starts_with(&source) {
             return Err(pack_error!(
                 "destination must be outside the source directory"
@@ -312,28 +289,13 @@ fn optional_metadata(path: &Path) -> Result<Option<fs::Metadata>> {
     match fs::metadata(path) {
         Ok(metadata) => Ok(Some(metadata)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(PackError::context(
-            error,
-            sc_composer::fill(FAILED_TO_INSPECT_2, &[&path.display()]),
-        )),
+        Err(error) => Err(ctx(FAILED_TO_INSPECT, &path.display())(error)),
     }
 }
 
 fn read_directory(path: &Path) -> Result<impl Iterator<Item = Result<fs::DirEntry>> + '_> {
-    let entries = fs::read_dir(path).map_err(|error| {
-        PackError::context(
-            error,
-            sc_composer::fill(FAILED_TO_READ_2, &[&path.display()]),
-        )
-    })?;
-    Ok(entries.map(|entry| {
-        entry.map_err(|error| {
-            PackError::context(
-                error,
-                sc_composer::fill(FAILED_TO_ENUMERATE, &[&path.display()]),
-            )
-        })
-    }))
+    let entries = fs::read_dir(path).map_err(ctx(FAILED_TO_READ_2, &path.display()))?;
+    Ok(entries.map(|entry| entry.map_err(ctx(FAILED_TO_ENUMERATE, &path.display()))))
 }
 
 fn validate_pack_name(name: &str) -> Result<()> {
@@ -420,18 +382,11 @@ fn load_manifest(path: &Path) -> Result<TemplateManifest> {
             return Ok(TemplateManifest::default());
         }
         Err(error) => {
-            return Err(PackError::context(
-                error,
-                sc_composer::fill(FAILED_TO_READ_3, &[&manifest_path.display()]),
-            ));
+            return Err(ctx(FAILED_TO_READ_2, &manifest_path.display())(error));
         }
     };
-    serde_json::from_str::<TemplateManifest>(&contents).map_err(|error| {
-        PackError::context(
-            error,
-            sc_composer::fill(FAILED_TO_PARSE, &[&manifest_path.display()]),
-        )
-    })
+    serde_json::from_str::<TemplateManifest>(&contents)
+        .map_err(ctx(FAILED_TO_PARSE, &manifest_path.display()))
 }
 
 fn validate_manifest_defaults(
@@ -478,10 +433,7 @@ fn copy_import(source: &Path, destination: &Path) -> Result<()> {
                 destination: destination.to_path_buf(),
             }
         } else {
-            PackError::context(
-                error,
-                sc_composer::fill(FAILED_TO_CREATE_2, &[&destination.display()]),
-            )
+            ctx(FAILED_TO_CREATE_2, &destination.display())(error)
         }
     })?;
     let result = if source.is_dir() {
@@ -521,12 +473,7 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
         let destination_path = destination.join(entry.file_name());
         if entry
             .file_type()
-            .map_err(|error| {
-                PackError::context(
-                    error,
-                    sc_composer::fill(FAILED_TO_INSPECT_3, &[&source_path.display()]),
-                )
-            })?
+            .map_err(ctx(FAILED_TO_INSPECT, &source_path.display()))?
             .is_symlink()
         {
             return Err(pack_error!(
@@ -535,12 +482,8 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
             ));
         }
         if source_path.is_dir() {
-            fs::create_dir(&destination_path).map_err(|error| {
-                PackError::context(
-                    error,
-                    sc_composer::fill(FAILED_TO_CREATE_3, &[&destination_path.display()]),
-                )
-            })?;
+            fs::create_dir(&destination_path)
+                .map_err(ctx(FAILED_TO_CREATE_2, &destination_path.display()))?;
             copy_directory_recursive(&source_path, &destination_path)?;
         } else {
             copy_file(&source_path, &destination_path, &destination_path)?;
@@ -550,12 +493,7 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
 }
 
 fn copy_file(source: &Path, destination: &Path, context: &Path) -> Result<()> {
-    let metadata = fs::metadata(source).map_err(|error| {
-        PackError::context(
-            error,
-            sc_composer::fill(FAILED_TO_INSPECT_4, &[&source.display()]),
-        )
-    })?;
+    let metadata = fs::metadata(source).map_err(ctx(FAILED_TO_INSPECT, &source.display()))?;
     if !metadata.is_file() {
         return Err(pack_error!("not a regular file: {}", source.display()));
     }

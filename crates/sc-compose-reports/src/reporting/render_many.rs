@@ -52,12 +52,26 @@ impl Serialize for RenderManyResult {
 
 #[derive(Debug, thiserror::Error)]
 pub enum RenderManyError {
-    #[error("invalid source glob '{glob}': {message}")]
-    InvalidGlob { glob: String, message: String },
-    #[error("failed to walk source glob '{glob}': {message}")]
-    GlobWalk { glob: String, message: String },
-    #[error("invalid render-many template path {}: {message}", path.display())]
-    InvalidTemplatePath { path: PathBuf, message: String },
+    #[error("invalid source glob '{glob}': {source}")]
+    InvalidGlob {
+        glob: String,
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+    #[error("failed to walk source glob '{glob}': {source}")]
+    GlobWalk {
+        glob: String,
+        source: glob::GlobError,
+    },
+    #[error("invalid render-many template path {}: {source}", path.display())]
+    InvalidTemplatePath {
+        path: PathBuf,
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+    #[error("failed to canonicalize render-many workspace root {}: {source}", path.display())]
+    Root {
+        path: PathBuf,
+        source: std::io::Error,
+    },
     #[error("multiple sources produce report output {}", path.display())]
     DuplicateOutput { path: PathBuf },
     #[error(transparent)]
@@ -105,7 +119,7 @@ pub fn render_many(
     if !is_normalized_relative_path(&source_set.output_dir) {
         return Err(RenderManyError::InvalidTemplatePath {
             path: source_set.output_dir.clone(),
-            message: "output directory must be a normalized relative path".to_owned(),
+            source: "output directory must be a normalized relative path".into(),
         });
     }
     let resolved_template = resolve_template(root, source_set.template.as_ref())?;
@@ -131,7 +145,10 @@ pub fn render_many(
                 source: Box::new(source),
             }
         })?;
-        write_rendered_entry(root, &source_entry, &rendered)?;
+        crate::path_utils::write_creating_parent(
+            &root.join(&source_entry.record.output_path),
+            rendered.rendered.as_bytes(),
+        )?;
         generated_outputs.push(source_entry.record.output_path.clone());
         entries.push(source_entry.record.clone());
     }
@@ -151,12 +168,10 @@ fn discover_sources(
     source_set: &SourceSetDefinition,
     output_extension: &str,
 ) -> Result<Vec<SourceEntry>, RenderManyError> {
-    let canonical_root =
-        root.canonicalize()
-            .map_err(|error| RenderManyError::InvalidTemplatePath {
-                path: root.to_path_buf(),
-                message: error.to_string(),
-            })?;
+    let canonical_root = root.canonicalize().map_err(|error| RenderManyError::Root {
+        path: root.to_path_buf(),
+        source: error,
+    })?;
     let requested_glob = Path::new(&source_set.glob);
     let relative_glob = if requested_glob.is_absolute() {
         requested_glob
@@ -164,7 +179,7 @@ fn discover_sources(
             .or_else(|_| requested_glob.strip_prefix(root))
             .map_err(|error| RenderManyError::InvalidGlob {
                 glob: source_set.glob.clone(),
-                message: error.to_string(),
+                source: error.into(),
             })?
     } else {
         requested_glob
@@ -176,48 +191,36 @@ fn discover_sources(
     );
     let paths = glob(&pattern).map_err(|error| RenderManyError::InvalidGlob {
         glob: source_set.glob.clone(),
-        message: error.to_string(),
+        source: error.into(),
     })?;
 
     let mut entries = Vec::new();
     for path in paths {
         let source_path = path.map_err(|error| RenderManyError::GlobWalk {
             glob: source_set.glob.clone(),
-            message: error.to_string(),
+            source: error,
         })?;
         let absolute_source =
             source_path
                 .canonicalize()
                 .map_err(|error| RenderManyError::InvalidTemplatePath {
                     path: source_path.clone(),
-                    message: error.to_string(),
+                    source: error.into(),
                 })?;
         let relative_source = absolute_source
             .strip_prefix(&canonical_root)
             .map_err(|error| RenderManyError::InvalidTemplatePath {
                 path: absolute_source.clone(),
-                message: error.to_string(),
+                source: error.into(),
             })?;
-        let output_path =
-            derive_output_path(&source_set.output_dir, relative_source, output_extension);
+        let mut output_path = source_set.output_dir.join(relative_source);
+        output_path.set_extension(output_extension);
         entries.push(
             SourceEntry::load(&absolute_source, relative_source, output_path)
                 .map_err(RenderManyError::SourceEntry)?,
         );
     }
     Ok(entries)
-}
-
-fn write_rendered_entry(
-    root: &Path,
-    entry: &SourceEntry,
-    rendered: &RenderedArtifact,
-) -> Result<(), RenderManyError> {
-    crate::path_utils::write_creating_parent(
-        &root.join(&entry.record.output_path),
-        rendered.rendered.as_bytes(),
-    )
-    .map_err(RenderManyError::Write)
 }
 
 fn write_manifest(
@@ -230,12 +233,6 @@ fn write_manifest(
         .map_err(|source| RenderManyError::SerializeManifest { source })?;
     crate::path_utils::write_creating_parent(&root.join(&manifest_path), &manifest_bytes)?;
     Ok(manifest_path)
-}
-
-fn derive_output_path(output_dir: &Path, source_path: &Path, extension: &str) -> PathBuf {
-    let mut output_path = output_dir.join(source_path);
-    output_path.set_extension(extension);
-    output_path
 }
 
 fn render_entry(
@@ -271,6 +268,64 @@ mod tests {
 
     use super::{SourceSetDefinition, render_many};
     use crate::fs_fixture::{temp_root, write_file};
+
+    #[test]
+    fn invalid_glob_preserves_its_typed_pattern_error_source() {
+        use std::error::Error;
+        let root = temp_root("typed-glob-source");
+        let source_set = SourceSetDefinition {
+            glob: "[".to_owned(),
+            template: None,
+            output_dir: PathBuf::from("out"),
+        };
+        let error = super::discover_sources(&root, &source_set, "html").unwrap_err();
+        assert!(matches!(error, super::RenderManyError::InvalidGlob { .. }));
+        assert!(
+            error
+                .source()
+                .and_then(|cause| cause.downcast_ref::<glob::PatternError>())
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn public_render_many_keeps_glob_cause_and_config_code() {
+        use std::error::Error;
+        let root = temp_root("public-typed-glob-source");
+        write_file(&root.join("template.html.j2"), "{{ body }}");
+        let mut request = request("template.html.j2");
+        request.glob = "[".to_owned();
+        let error = crate::report_render_many(&root, &request).unwrap_err();
+        assert_eq!(
+            error.code(),
+            Some(sc_composer::DiagnosticCode::ErrConfigParse)
+        );
+        assert!(
+            error
+                .source()
+                .and_then(|cause| cause.downcast_ref::<glob::PatternError>())
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn missing_workspace_root_retains_its_typed_io_cause() {
+        use std::error::Error;
+        let root = temp_root("missing-render-many-root");
+        let error =
+            super::discover_sources(&root.join("absent"), &request("template.html.j2"), "html")
+                .unwrap_err();
+        assert!(matches!(error, super::RenderManyError::Root { .. }));
+        assert_eq!(
+            error
+                .source()
+                .unwrap()
+                .downcast_ref::<std::io::Error>()
+                .unwrap()
+                .kind(),
+            std::io::ErrorKind::NotFound
+        );
+    }
 
     fn request(template_selector: &str) -> SourceSetDefinition {
         SourceSetDefinition {
@@ -391,7 +446,7 @@ mod tests {
         assert_source_contains(
             &super::RenderManyError::SourceEntry(SourceEntryError::InvalidMetadata {
                 path: PathBuf::from("docs/input.txt"),
-                message: "metadata failed".to_owned(),
+                source: io::Error::other("metadata failed").into(),
             }),
             "metadata failed",
         );

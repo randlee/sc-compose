@@ -77,24 +77,17 @@ pub(super) struct TemplateEntry {
     pub path: Option<String>,
 }
 
-pub(super) fn parse_catalog<T: serde::de::DeserializeOwned + Default>(
-    contents: &str,
-) -> Result<CatalogDocument<T>, toml::de::Error> {
-    toml::from_str(contents)
-}
-
 pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogError> {
     let catalog_path = repo_root.join(REPORT_CATALOG_RELATIVE_PATH);
     let contents = std::fs::read_to_string(&catalog_path).map_err(|source| CatalogError::Read {
         path: catalog_path.clone(),
         source,
     })?;
-    let document = parse_catalog::<Option<serde::de::IgnoredAny>>(&contents).map_err(|source| {
-        CatalogError::Parse {
+    let document = toml::from_str::<CatalogDocument<Option<serde::de::IgnoredAny>>>(&contents)
+        .map_err(|source| CatalogError::Parse {
             path: catalog_path.clone(),
             source: Box::new(source),
-        }
-    })?;
+        })?;
 
     let reports: Vec<ReportDefinition> = document.report.ok_or_else(|| {
         CatalogError::Invalid(sc_composer::fill(

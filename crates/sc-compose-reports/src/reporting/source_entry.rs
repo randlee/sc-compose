@@ -33,8 +33,11 @@ pub enum SourceEntryError {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("invalid metadata in {}: {message}", path.display())]
-    InvalidMetadata { path: PathBuf, message: String },
+    #[error("invalid metadata in {}: {source}", path.display())]
+    InvalidMetadata {
+        path: PathBuf,
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
 }
 
 impl SourceEntry {
@@ -72,18 +75,18 @@ fn parse_metadata(
         && let Some(spec) =
             parse_report_spec(raw_source).map_err(|error| SourceEntryError::InvalidMetadata {
                 path: source_path.to_path_buf(),
-                message: error.to_string(),
+                source: error.into(),
             })?
     {
         let metadata =
             spec.report_metadata()
                 .map_err(|error| SourceEntryError::InvalidMetadata {
                     path: source_path.to_path_buf(),
-                    message: error.to_string(),
+                    source: error.into(),
                 })?;
         let body = render_mermaid(&spec).map_err(|error| SourceEntryError::InvalidMetadata {
             path: source_path.to_path_buf(),
-            message: error.to_string(),
+            source: error.into(),
         })?;
         return Ok((metadata, spec.sets(), body));
     }
@@ -154,13 +157,13 @@ fn finalize_metadata(
             .as_str()
             .ok_or_else(|| SourceEntryError::InvalidMetadata {
                 path: source_path.to_path_buf(),
-                message: "metadata keys must be strings".to_owned(),
+                source: "metadata keys must be strings".into(),
             })?;
         if key == "sets" {
             let serde_yaml::Value::Sequence(sequence) = value else {
                 return Err(SourceEntryError::InvalidMetadata {
                     path: source_path.to_path_buf(),
-                    message: "metadata field 'sets' must be a YAML sequence of strings".to_owned(),
+                    source: "metadata field 'sets' must be a YAML sequence of strings".into(),
                 });
             };
             let parsed_sets = sequence
@@ -169,7 +172,7 @@ fn finalize_metadata(
                     item.as_str().map(str::to_owned).ok_or_else(|| {
                         SourceEntryError::InvalidMetadata {
                             path: source_path.to_path_buf(),
-                            message: "metadata field 'sets' must contain only strings".to_owned(),
+                            source: "metadata field 'sets' must contain only strings".into(),
                         }
                     })
                 })
@@ -181,7 +184,7 @@ fn finalize_metadata(
         let json_value =
             serde_json::to_value(value).map_err(|error| SourceEntryError::InvalidMetadata {
                 path: source_path.to_path_buf(),
-                message: error.to_string(),
+                source: error.into(),
             })?;
         metadata.insert(key.to_owned(), json_value);
     }
@@ -192,6 +195,18 @@ fn finalize_metadata(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn semantic_metadata_preserves_the_report_spec_error_and_parser_cause() {
+        use std::error::Error;
+        let error = parse_metadata(Path::new("broken.toml"), "[spec").unwrap_err();
+        let spec = error
+            .source()
+            .unwrap()
+            .downcast_ref::<crate::reporting::spec::ReportSpecError>()
+            .unwrap();
+        assert!(spec.source().unwrap().is::<toml::de::Error>());
+    }
 
     #[test]
     fn metadata_mapping_keeps_sets_and_body_while_non_mappings_stay_raw() {

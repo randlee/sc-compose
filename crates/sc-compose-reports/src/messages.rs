@@ -11,7 +11,6 @@ pub(crate) const SMOKE_FIXTURE_MUST: &str =
     "smoke fixture {0} must remain under workspace root {1}";
 pub(crate) const FAILED_TO_CANONICALIZE: &str = "failed to canonicalize workspace root {0}";
 pub(crate) const STATE_AS: &str = "  state \"{0}\" as {1}";
-pub(crate) const FAILED_TO_CANONICALIZE_2: &str = "failed to canonicalize workspace root {0}";
 pub(crate) const FAILED_TO_RESOLVE: &str = "failed to resolve {0}";
 pub(crate) const FAILED_TO_CREATE: &str = "failed to create {0}";
 pub(crate) const FAILED_TO_RENDER: &str = "failed to render Mermaid from {0}";

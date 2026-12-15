@@ -1,4 +1,4 @@
-use crate::messages::{FAILED_TO_CANONICALIZE_2, FAILED_TO_RESOLVE};
+use crate::messages::{FAILED_TO_CANONICALIZE, FAILED_TO_RESOLVE};
 use std::path::{Path, PathBuf};
 
 use crate::error::ErrorDetail;
@@ -8,7 +8,7 @@ use crate::ReportsError;
 pub fn canonicalize_root(root: &Path) -> Result<PathBuf, ReportsError> {
     std::fs::canonicalize(root).map_err(|error| {
         ReportsError::config(ErrorDetail::new(error).context(sc_composer::fill(
-            FAILED_TO_CANONICALIZE_2,
+            FAILED_TO_CANONICALIZE,
             &[&root.display()],
         )))
     })

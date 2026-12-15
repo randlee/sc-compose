@@ -44,7 +44,3 @@ pub(super) fn build(
         artifacts: to_forward_slash_all(artifacts),
     }
 }
-
-pub(super) fn serialize(metadata: &ReportMetadata) -> Result<Vec<u8>, OutputError> {
-    serde_json::to_vec_pretty(metadata).map_err(OutputError::SerializeMetadata)
-}

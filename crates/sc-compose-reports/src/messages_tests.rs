@@ -17,7 +17,6 @@ mod tests {
         (m::SMOKE_FIXTURE_MUST, &["<fixture_path>", "<workspace_root>"], "smoke fixture <fixture_path> must remain under workspace root <workspace_root>"),
         (m::FAILED_TO_CANONICALIZE, &["<workspace_root>"], "failed to canonicalize workspace root <workspace_root>"),
         (m::STATE_AS, &["<escape_label>", "<sanitize_node_id>"], "  state \"<escape_label>\" as <sanitize_node_id>"),
-        (m::FAILED_TO_CANONICALIZE_2, &["<root>"], "failed to canonicalize workspace root <root>"),
         (m::FAILED_TO_RESOLVE, &["<joined>"], "failed to resolve <joined>"),
         (m::FAILED_TO_CREATE, &["<path>"], "failed to create <path>"),
         (m::FAILED_TO_RENDER, &["<absolute_spec_path>"], "failed to render Mermaid from <absolute_spec_path>"),

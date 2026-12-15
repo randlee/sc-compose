@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
-use crate::{PackError, Result};
+use crate::{Result, ctx};
 use sc_composer::parse_template_document;
 
 use crate::{TemplateMeta, TemplateStore};
@@ -27,12 +27,8 @@ pub fn load_examples(store: &TemplateStore) -> Result<Vec<Example>> {
         .list()?
         .into_iter()
         .map(|meta| {
-            let source = fs::read_to_string(&meta.path).map_err(|error| {
-                PackError::context(
-                    error,
-                    sc_composer::fill(FAILED_TO_READ, &[&meta.path.display()]),
-                )
-            })?;
+            let source = fs::read_to_string(&meta.path)
+                .map_err(ctx(FAILED_TO_READ, &meta.path.display()))?;
             // Discovery still lists a malformed or schema-less template. Do not
             // claim that its required inputs are known to be empty.
             let required_variables = parse_template_document(&source).ok().and_then(|parsed| {

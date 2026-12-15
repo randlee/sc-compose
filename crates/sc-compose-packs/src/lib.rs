@@ -142,6 +142,13 @@ impl PackError {
     }
 }
 
+fn ctx<'a, E: std::error::Error + Send + Sync + 'static>(
+    template: &'a str,
+    arg: &'a dyn std::fmt::Display,
+) -> impl FnOnce(E) -> PackError + 'a {
+    move |error| PackError::context(error, sc_composer::fill(template, &[arg]))
+}
+
 #[cfg(test)]
 mod recovery_hint_tests {
     use super::{PackError, PackErrorKind, RecoveryHintKind};

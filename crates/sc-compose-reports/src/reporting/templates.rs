@@ -109,12 +109,13 @@ fn lookup_family_selector(
     contents: &str,
     family: &str,
 ) -> Result<TemplateSelector, TemplateError> {
-    let document =
-        crate::reporting::catalog::parse_catalog::<crate::reporting::catalog::Reporting>(contents)
-            .map_err(|source| CatalogError::Parse {
-                path: catalog_path.to_path_buf(),
-                source: Box::new(source),
-            })?;
+    let document = toml::from_str::<
+        crate::reporting::catalog::CatalogDocument<crate::reporting::catalog::Reporting>,
+    >(contents)
+    .map_err(|source| CatalogError::Parse {
+        path: catalog_path.to_path_buf(),
+        source: Box::new(source),
+    })?;
     let Some(entry) = document.reporting.templates.get(family) else {
         return Ok(TemplateSelector::Shared {
             family: family.to_owned(),

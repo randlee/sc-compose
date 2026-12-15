@@ -97,7 +97,7 @@ pub fn finalize_report_outputs(
     let metadata = metadata::build(request, produced_at.clone(), &latest_artifacts);
     crate::path_utils::write_creating_parent(
         &root.join(&metadata_path),
-        &metadata::serialize(&metadata)?,
+        &serde_json::to_vec_pretty(&metadata).map_err(OutputError::SerializeMetadata)?,
     )?;
     let archived_artifacts = if request.archive {
         materialization::archive_artifacts(
