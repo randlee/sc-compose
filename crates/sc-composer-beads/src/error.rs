@@ -252,6 +252,9 @@ pub enum BeadComposeError {
     RenderFailed {
         /// Rendering failure details retained for diagnostics.
         message: String,
+        /// Underlying rendering or filesystem failure, when one is available.
+        #[source]
+        source: Option<Box<dyn std::error::Error + Send + Sync>>,
     },
     /// `bd cook --dry-run` failed.
     CookFailed {
@@ -528,7 +531,7 @@ impl Display for BeadComposeError {
             }
             Self::RequestDeserializationFailed { message: value }
             | Self::DirectRequestInvalid { message: value }
-            | Self::RenderFailed { message: value }
+            | Self::RenderFailed { message: value, .. }
             | Self::UnknownSchema { actual: value }
             | Self::RelationEndpointInvalid { value }
             | Self::BeadVariableKeyInvalid { key: value }

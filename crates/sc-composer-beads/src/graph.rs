@@ -285,19 +285,17 @@ fn check_dirty(runtime: &mut Runtime<'_>) -> Result<(), BeadComposeError> {
         "SELECT table_name, staged, status FROM dolt_status".into(),
         "--json".into(),
     ])?;
+    let unknown = |error: BeadComposeError| BeadComposeError::GraphDirtyUnknown {
+        cause_code: error.code().into(),
+        cause: error.to_string(),
+    };
     if output.exit_status != Some(0) {
         let error = runtime.read_error(output.exit_status, output.diagnostic());
-        return Err(BeadComposeError::GraphDirtyUnknown {
-            cause_code: error.code().into(),
-            cause: error.to_string(),
-        });
+        return Err(unknown(error));
     }
     let rows: Vec<Value> = serde_json::from_str(&output.stdout).map_err(|cause| {
         let error = runtime.read_error(output.exit_status, &cause.to_string());
-        BeadComposeError::GraphDirtyUnknown {
-            cause_code: error.code().into(),
-            cause: error.to_string(),
-        }
+        unknown(error)
     })?;
     if rows.is_empty() {
         Ok(())

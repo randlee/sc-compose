@@ -227,23 +227,16 @@ impl PendingCreate {
         args.push("--json".into());
         let output = runtime.invoke_presenting(args, Some((plan_input.path(), &public_path)))?;
         let command = runtime.last_argv();
-        let present_text = |text: &str| {
-            text.replace(
-                plan_input.path().to_string_lossy().as_ref(),
-                public_path.to_string_lossy().as_ref(),
-            )
-        };
-        let failure = |cause: String| BeadComposeError::GraphApplyFailed {
-            command: command.clone(),
-            status: output.exit_status,
-            cause: short_cause(&present_text(&cause)),
-        };
         if output.exit_status != Some(0) {
             let presented_output = output.presented(
                 plan_input.path().to_string_lossy().as_ref(),
                 public_path.to_string_lossy().as_ref(),
             );
-            return Err(failure(process_failure_cause(&presented_output)));
+            return Err(BeadComposeError::GraphApplyFailed {
+                command,
+                status: output.exit_status,
+                cause: short_cause(&process_failure_cause(&presented_output)),
+            });
         }
         if preview {
             return Ok(());
@@ -251,7 +244,7 @@ impl PendingCreate {
         // bd exited 0: its transaction may have committed, so from here on a
         // failure must not claim that nothing was written.
         self.record_created(&output.stdout)
-            .map_err(|cause| self.unconfirmed(command, &present_text(&cause)))
+            .map_err(|cause| self.unconfirmed(command, &cause))
     }
 
     /// Consume an exit-0 apply response, returning the cause it is unusable.

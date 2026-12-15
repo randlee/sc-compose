@@ -163,32 +163,22 @@ fn capture_child(
 
     let mut capture = CaptureTracker::new();
     let mut terminated_for_limit = false;
-    let mut capture_disconnected = false;
     while !capture.is_complete() {
-        match capture_receiver.recv() {
-            Ok(event) => capture.observe(event),
-            Err(mpsc::RecvError) => {
-                capture_disconnected = true;
-            }
+        if let Ok(event) = capture_receiver.recv() {
+            capture.observe(event);
+        } else {
+            terminate_capture_failure(true, child.as_mut(), &mut terminated_for_limit)?;
+            break;
         }
 
         terminate_capture_failure(
-            capture_disconnected || capture.requires_contained_termination(),
+            capture.requires_contained_termination(),
             child.as_mut(),
             &mut terminated_for_limit,
         )?;
-
-        if capture_disconnected {
-            break;
-        }
     }
 
     join_capture_readers(stdout_reader, stderr_reader)?;
-    if capture_disconnected {
-        return Err(io::Error::other(
-            crate::error::messages::CAPTURE_CLOSED_EARLY,
-        ));
-    }
 
     let (stdout, stderr) = capture.finish()?;
     debug_assert!(
@@ -317,9 +307,6 @@ impl CaptureTracker {
         let stderr = self
             .stderr
             .expect("stderr completion checked before capture finalization")?;
-        if stdout.exceeded || stderr.exceeded {
-            return Err(output_limit_error(self.limit_bytes));
-        }
         Ok((stdout, stderr))
     }
 }

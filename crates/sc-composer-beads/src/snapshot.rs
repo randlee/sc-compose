@@ -37,12 +37,6 @@ pub(crate) struct InputSnapshot {
 
 impl InputSnapshot {
     fn snapshot_path(destination: &Path) -> Result<PathBuf, BeadComposeError> {
-        let parent = destination
-            .parent()
-            .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
-                path: public_path_buf(destination),
-                source: None,
-            })?;
         // bd chooses TOML only for the complete .formula.toml suffix.
         let name = destination
             .file_name()
@@ -57,7 +51,7 @@ impl InputSnapshot {
             },
             |format| format.output.trim_start_matches('.'),
         );
-        Ok(parent.join(unique_name(".sc-compose-input-", &format!(".{suffix}"))))
+        sibling_unique(destination, ".sc-compose-input-", &format!(".{suffix}"))
     }
 
     pub(crate) fn reserve(destination: &Path) -> Result<Self, BeadComposeError> {
@@ -100,9 +94,12 @@ impl Drop for InputSnapshot {
     }
 }
 
-pub(crate) fn render_error(error: impl std::fmt::Display) -> BeadComposeError {
+pub(crate) fn render_error(
+    error: impl std::error::Error + Send + Sync + 'static,
+) -> BeadComposeError {
     BeadComposeError::RenderFailed {
         message: error.to_string(),
+        source: Some(Box::new(error)),
     }
 }
 
@@ -128,10 +125,21 @@ pub(crate) fn sibling_unique(
 
 pub(crate) fn output_error(destination: &Path, error: BeadComposeError) -> BeadComposeError {
     match error {
-        BeadComposeError::RenderFailed { message } => BeadComposeError::OutputPathInvalid {
+        BeadComposeError::RenderFailed { message, .. } => BeadComposeError::OutputPathInvalid {
             path: public_path_buf(destination),
             rule: sc_composer::msg!(messages::PUBLISH_OUTPUT, message),
         },
         other => other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error;
+
+    #[test]
+    fn render_error_retains_io_source() {
+        let error = super::render_error(std::io::Error::other("controlled snapshot failure"));
+        assert!(Error::source(&error).is_some());
     }
 }

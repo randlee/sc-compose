@@ -5,8 +5,7 @@ use crate::contract::{
 };
 use crate::error::BeadComposeError;
 use crate::execute::{
-    NormalizedRequest, ReceiptDraft, StageFailure, append_variables, run_stage,
-    run_stage_with_output,
+    NormalizedRequest, ReceiptDraft, StageFailure, append_variables, run_stage_with_output,
 };
 use crate::paths::public_path_buf;
 use crate::runner::{CommandSpec, ProcessRunner};
@@ -155,7 +154,9 @@ fn run_registry_pour(
     } else {
         StageFailure::Pour
     };
-    let outcome = run_stage(runner, failure, &pour, &mut stages)?.unwrap_or(BeadOutcome::Succeeded);
+    let outcome = run_stage_with_output(runner, failure, &pour, &mut stages)?
+        .err()
+        .unwrap_or(BeadOutcome::Succeeded);
     Ok(
         ReceiptDraft::new(request, normalized.rendered_formula, stages)
             .pour_mode(crate::BeadPourMode::Registry)

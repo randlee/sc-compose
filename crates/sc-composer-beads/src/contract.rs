@@ -74,20 +74,11 @@ impl BeadOperation {
     }
 }
 
-/// Explicit authorization required for a persistent pour.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-pub enum PourAuthorization {
-    /// Permit exactly one persistent Beads creation operation.
-    CreatePersistentBeads,
-}
-
-impl PourAuthorization {
-    /// Stable wire token for this authorization.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::CreatePersistentBeads => "CreatePersistentBeads",
-        }
+sc_composer::wire_enum! {
+    /// Explicit authorization required for a persistent pour.
+    pub enum PourAuthorization {
+        /// Permit exactly one persistent Beads creation operation.
+        CreatePersistentBeads = "CreatePersistentBeads",
     }
 }
 
@@ -95,25 +86,11 @@ impl TryFrom<&str> for PourAuthorization {
     type Error = BeadComposeError;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        let authorization = Self::CreatePersistentBeads;
-        if value == authorization.as_str() {
-            Ok(authorization)
+        if value == Self::CreatePersistentBeads.as_str() {
+            Ok(Self::CreatePersistentBeads)
         } else {
             Err(BeadComposeError::PourAuthorizationInvalid)
         }
-    }
-}
-
-impl<'de> Deserialize<'de> for PourAuthorization {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let value = Value::deserialize(deserializer)?;
-        value
-            .as_str()
-            .and_then(|value| Self::try_from(value).ok())
-            .ok_or_else(|| D::Error::custom(BeadComposeError::PourAuthorizationInvalid))
     }
 }
 
@@ -718,6 +695,8 @@ pub struct BeadGraphNode {
     pub action: BeadNodeAction,
 }
 
+pub(crate) const ROOT_KEY: &str = "_root";
+
 /// A graph receipt endpoint, encoded as a bead id, `step:<id>`, or `_root`.
 ///
 /// The wire format reserves `step:` and `_root` for unresolved identities.
@@ -737,7 +716,7 @@ pub enum GraphEndpoint {
 impl TryFrom<String> for GraphEndpoint {
     type Error = BeadComposeError;
     fn try_from(value: String) -> Result<Self, Self::Error> {
-        if value == "_root" {
+        if value == ROOT_KEY {
             Ok(Self::Root)
         } else if let Some(step) = value.strip_prefix("step:") {
             StepId::new(step).map(Self::Step)
@@ -752,7 +731,7 @@ impl std::fmt::Display for GraphEndpoint {
         match self {
             Self::Bead(id) => write!(f, "{id}"),
             Self::Step(id) => write!(f, "step:{id}"),
-            Self::Root => f.write_str("_root"),
+            Self::Root => f.write_str(ROOT_KEY),
         }
     }
 }

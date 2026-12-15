@@ -16,6 +16,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(crate) const REMOVED_LABEL: &str = "repour:removed";
+
 /// The ownership fields shared by provenance v1 and v2.
 #[derive(Deserialize)]
 struct Owner {
@@ -329,7 +331,9 @@ pub(super) fn node_updates(
                     changes: Vec::new(),
                 });
             }
-            calls[0].args.push("--remove-label=repour:removed".into());
+            calls[0]
+                .args
+                .push(format!("--remove-label={REMOVED_LABEL}"));
         }
         if let Some(call) = calls.first_mut() {
             call.changes = changes[first_change..].to_vec();
@@ -357,7 +361,7 @@ pub(super) fn node_updates(
 pub(super) fn has_removed_label(row: &Value) -> bool {
     row.get("labels")
         .and_then(Value::as_array)
-        .is_some_and(|labels| labels.iter().any(|label| label == "repour:removed"))
+        .is_some_and(|labels| labels.iter().any(|label| label == REMOVED_LABEL))
 }
 
 fn provenance(value: &impl serde::Serialize) -> Map<String, Value> {
@@ -424,10 +428,10 @@ fn append_restored_label(result: &mut Vec<crate::GraphChange>, id: &BeadId, row:
         .cloned()
         .unwrap_or_else(|| Value::Array(Vec::new()));
     if let Some(crate::GraphChange::FieldChange { after, .. }) = result.iter_mut().find(|change| matches!(change, crate::GraphChange::FieldChange { bead, field: GraphField::Labels, .. } if bead == id)) {
-        if let Some(labels) = after.as_array_mut() { labels.retain(|label| label != "repour:removed"); }
+        if let Some(labels) = after.as_array_mut() { labels.retain(|label| label != REMOVED_LABEL); }
     } else {
         let mut after = before.as_array().cloned().unwrap_or_default();
-        after.retain(|label| label != "repour:removed");
+        after.retain(|label| label != REMOVED_LABEL);
         result.push(crate::GraphChange::FieldChange { bead: id.clone(), status: row_status(row), field: GraphField::Labels, before, after: Value::Array(after) });
     }
 }

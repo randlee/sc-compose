@@ -174,6 +174,7 @@ fn every_advertised_error_has_its_stable_code() {
         (
             BeadComposeError::RenderFailed {
                 message: "bad template".to_owned(),
+                source: None,
             },
             "BEADS_RENDER_FAILED",
         ),
@@ -348,6 +349,7 @@ fn library_owns_error_stages_and_the_pour_authorization_token() {
         (
             BeadComposeError::RenderFailed {
                 message: "boom".into(),
+                source: None,
             },
             Some(BeadStage::Render),
         ),

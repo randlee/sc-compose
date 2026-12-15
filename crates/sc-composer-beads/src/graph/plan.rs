@@ -37,7 +37,7 @@ pub(super) struct PlanKey(String);
 
 impl PlanKey {
     fn root() -> Self {
-        Self("_root".to_owned())
+        Self(crate::contract::ROOT_KEY.to_owned())
     }
 
     fn step(step: &StepId, attach: bool) -> Self {
@@ -260,7 +260,7 @@ fn mark_repour(v: &ValidatedGraph, existing: &Existing, pending: &mut PendingCre
             pending.updates.push(NodeUpdate {
                 id: id.clone(),
                 calls: vec![UpdateCall {
-                    args: vec!["--add-label=repour:removed".into()],
+                    args: vec![format!("--add-label={}", super::repour::REMOVED_LABEL)],
                     changes: vec![change],
                 }],
             });
@@ -429,7 +429,7 @@ fn create_step(
     if let Some(parent) = anchor(v) {
         fields.insert("parent_id".into(), json!(parent));
     } else {
-        fields.insert("parent_key".into(), json!("_root"));
+        fields.insert("parent_key".into(), json!(PlanKey::root().as_str()));
     }
     let metadata = fields
         .entry("metadata")

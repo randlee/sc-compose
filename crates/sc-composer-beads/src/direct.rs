@@ -236,10 +236,7 @@ fn resolve_direct_source(
     let source = resolve_direct_formula(root, operand, executable, runner, active_cache)?
         .ok_or_else(|| BeadComposeError::DirectSourceFailed {
             path: PathBuf::from(operand),
-            source: Box::new(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                "formula source not found",
-            )),
+            source: Box::new(std::io::Error::other("formula source not found")),
         })?;
     let original_source =
         fs::canonicalize(&source).map_err(|error| BeadComposeError::DirectSourceFailed {
@@ -434,10 +431,7 @@ fn capture_external_source(
         .ok_or_else(|| {
             snapshot_failure(
                 source,
-                Box::new(std::io::Error::new(
-                    std::io::ErrorKind::InvalidInput,
-                    "formula source has no parent",
-                )),
+                Box::new(std::io::Error::other("formula source has no parent")),
             )
         })?
         .to_path_buf();
@@ -481,10 +475,7 @@ fn write_source_snapshot(
         let parent = destination.parent().ok_or_else(|| {
             snapshot_failure(
                 &destination,
-                Box::new(std::io::Error::new(
-                    std::io::ErrorKind::InvalidInput,
-                    "formula snapshot has no parent",
-                )),
+                Box::new(std::io::Error::other("formula snapshot has no parent")),
             )
         })?;
         fs::create_dir_all(parent)
@@ -538,8 +529,7 @@ fn active_formulas_with_runner(
     let path = crate::pour::parse_active_beads_dir(&output.stdout).ok_or_else(|| {
         BeadComposeError::ActiveRegistryResolutionFailed {
             exit_status: output.exit_status,
-            source: Some(Box::new(std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
+            source: Some(Box::new(std::io::Error::other(
                 "bd where returned no usable registry path",
             ))),
         }

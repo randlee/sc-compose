@@ -33,14 +33,7 @@ pub(crate) fn render_formula_with_options(
         &mut sc_composer::NoopObserver,
         Some((OPEN_DELIMITER, CLOSE_DELIMITER)),
     )
-    .map_err(|error| BeadComposeError::RenderFailed {
-        message: error
-            .diagnostics()
-            .into_iter()
-            .map(|diagnostic| diagnostic.message)
-            .collect::<Vec<_>>()
-            .join("; "),
-    })?;
+    .map_err(compose_failure)?;
     if advanced {
         expanded.text = crate::expressions::fold_bead_expressions(&expanded.text);
     }
@@ -90,9 +83,7 @@ pub(crate) fn render_formula_with_options(
     .and_then(|renderer| {
         renderer.render_named(&template.to_string_lossy(), &expanded.text, context)
     })
-    .map_err(|error| BeadComposeError::RenderFailed {
-        message: error.message().to_owned(),
-    })?;
+    .map_err(render_failure)?;
     atomic_write(rendered_formula, rendered.as_bytes())
 }
 
@@ -103,6 +94,28 @@ fn validation_failure(errors: &[sc_composer::Diagnostic]) -> BeadComposeError {
             .map(|diagnostic| format!("{:?}: {}", diagnostic.code, diagnostic.message))
             .collect::<Vec<_>>()
             .join("; "),
+        source: None,
+    }
+}
+
+fn compose_failure(error: sc_composer::ComposeError) -> BeadComposeError {
+    let message = error
+        .diagnostics()
+        .into_iter()
+        .map(|diagnostic| diagnostic.message)
+        .collect::<Vec<_>>()
+        .join("; ");
+    BeadComposeError::RenderFailed {
+        message,
+        source: Some(Box::new(error)),
+    }
+}
+
+fn render_failure(error: sc_composer::RenderError) -> BeadComposeError {
+    let message = error.message().to_owned();
+    BeadComposeError::RenderFailed {
+        message,
+        source: Some(Box::new(error)),
     }
 }
 

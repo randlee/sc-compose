@@ -132,6 +132,11 @@ fn merge_bead_variables(request: &mut BeadComposeRequest) -> Result<(), BeadComp
     Ok(())
 }
 
+fn prepare_sc_compose_request(request: &mut BeadComposeRequest) -> Result<(), BeadComposeError> {
+    validate_request_preamble(request, BeadRenderBy::ScCompose, false)?;
+    merge_bead_variables(request)
+}
+
 pub(crate) fn execute_graph_revision_with_diagnostics(
     request: &BeadComposeRequest,
     options: &crate::revision::GraphRevisionOptions,
@@ -171,8 +176,7 @@ pub(crate) fn execute_graph_revision_with_diagnostics(
         }
     }
     if execution.render_by == BeadRenderBy::ScCompose {
-        validate_request_preamble(&request, execution.render_by, false)?;
-        merge_bead_variables(&mut request)?;
+        prepare_sc_compose_request(&mut request)?;
     }
     let mut result = execute_graph(
         &request,
@@ -211,8 +215,7 @@ pub(crate) fn execute_with_options_runner_and_diagnostics(
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
     let mut effective = request.clone();
     if options.render_by == BeadRenderBy::ScCompose {
-        validate_request_preamble(request, options.render_by, false)?;
-        merge_bead_variables(&mut effective)?;
+        prepare_sc_compose_request(&mut effective)?;
     }
     let request = &effective;
     if crate::graph::is_attach(request.operation) || request.operation.is_repour() {
@@ -296,7 +299,7 @@ fn execute_formula(
         args: cook_args(cook_input, request),
         working_directory: normalized.working_directory.clone(),
     };
-    let cook_result = run_stage(runner, StageFailure::Cook, &cook, &mut stages)?;
+    let cook_result = run_stage_with_output(runner, StageFailure::Cook, &cook, &mut stages)?.err();
     present_snapshot_paths(
         &mut stages,
         formula_input.path(),
@@ -576,12 +579,10 @@ fn validate_request_preamble(
         return Err(BeadComposeError::PourAuthorizationRequired);
     }
     validate_shape(request, render_by)?;
-    for key in request.bead_variables.keys() {
+    for (key, value) in &request.bead_variables {
         if !valid_bead_key(key) {
             return Err(BeadComposeError::BeadVariableKeyInvalid { key: key.clone() });
         }
-    }
-    for (key, value) in &request.bead_variables {
         if values_passed_to_bd && value.contains('\0') {
             return Err(BeadComposeError::BeadVariableValueInvalid {
                 key: key.clone(),
@@ -741,18 +742,6 @@ impl StageFailure {
             Self::PreviewPour => BeadComposeError::PREVIEW_POUR_FAILED_CODE,
             Self::Pour => BeadComposeError::POUR_FAILED_CODE,
         }
-    }
-}
-
-pub(crate) fn run_stage(
-    runner: &dyn ProcessRunner,
-    failure: StageFailure,
-    spec: &CommandSpec,
-    stages: &mut Vec<BeadStageReceipt>,
-) -> Result<Option<BeadOutcome>, BeadComposeError> {
-    match run_stage_with_output(runner, failure, spec, stages)? {
-        Ok(_) => Ok(None),
-        Err(outcome) => Ok(Some(outcome)),
     }
 }
 
@@ -1898,6 +1887,7 @@ mod public_path_error_tests {
             std::path::Path::new("/work/rendered.formula.toml"),
             BeadComposeError::RenderFailed {
                 message: String::from("boom"),
+                source: None,
             },
         );
         assert_public(&error, "BEADS_OUTPUT_PATH_INVALID");
