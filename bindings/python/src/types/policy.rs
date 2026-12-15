@@ -171,10 +171,9 @@ pub(crate) struct PyResolverPolicy {
 impl PyResolverPolicy {
     fn __repr__(&self) -> String {
         format!(
-            "ResolverPolicy(candidate_directories={}, filename_probes={}, ambiguous_without_runtime_is_error={})",
+            "ResolverPolicy(candidate_directories={}, filename_probes={})",
             self.inner.candidate_directories.len(),
-            self.inner.filename_probes.len(),
-            self.inner.ambiguous_without_runtime_is_error
+            self.inner.filename_probes.len()
         )
     }
 }

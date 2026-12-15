@@ -701,7 +701,6 @@ mod tests {
         let policy = crate::types::ResolverPolicy {
             candidate_directories: vec![allowed.clone()],
             filename_probes: vec!["example.md".to_owned()],
-            ..Default::default()
         };
         let resolved = resolve_profile_impl(
             &root,
@@ -726,7 +725,6 @@ mod tests {
         let policy = crate::types::ResolverPolicy {
             candidate_directories: vec![denied, allowed.clone()],
             filename_probes: vec!["example.md".to_owned()],
-            ..Default::default()
         };
         let resolved = resolve_profile_impl(
             &root,

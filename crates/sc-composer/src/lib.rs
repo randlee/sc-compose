@@ -90,8 +90,8 @@ pub use directive_inspection::{
     SourceSpan, TemplateDirective, TemplateDirectiveKind, inspect_template_directives,
 };
 pub use discovery::{
-    discover_all_pass_tokens, discover_tokens, discover_tokens_with_brace_count,
-    discover_tokens_with_delimiters,
+    Delimiters, discover_all_pass_tokens, discover_tokens, discover_tokens_with,
+    discover_tokens_with_brace_count,
 };
 #[doc(inline)]
 #[doc(hidden)]

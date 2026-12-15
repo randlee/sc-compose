@@ -68,18 +68,22 @@ pub(crate) fn discover_tokens_for(
     )
 }
 
-/// Discover template variable tokens using caller-provided expression
-/// delimiters.
+/// Expression delimiters used for template variable discovery.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Delimiters<'a> {
+    /// Opening expression delimiter.
+    pub open: &'a str,
+    /// Closing expression delimiter.
+    pub close: &'a str,
+}
+
+/// Discover template variable tokens using caller-provided expression delimiters.
 #[must_use]
-pub fn discover_tokens_with_delimiters(
-    text: &str,
-    open_delimiter: &str,
-    close_delimiter: &str,
-) -> BTreeSet<VariableName> {
+pub fn discover_tokens_with(text: &str, delimiters: Delimiters<'_>) -> BTreeSet<VariableName> {
     discover_delimited_tokens(
         text,
-        open_delimiter,
-        close_delimiter,
+        delimiters.open,
+        delimiters.close,
         ScanMode::WholeStatement,
     )
 }
@@ -270,8 +274,8 @@ pub(crate) fn discover_all_pass_tokens_for(
 #[cfg(test)]
 mod tests {
     use super::{
-        discover_all_pass_tokens, discover_tokens, discover_tokens_with_brace_count,
-        discover_tokens_with_delimiters, has_bare_for_loop_over,
+        discover_all_pass_tokens, discover_tokens, discover_tokens_with,
+        discover_tokens_with_brace_count, has_bare_for_loop_over,
     };
     use crate::parse_template_document;
 
@@ -539,8 +543,13 @@ mod tests {
 
     #[test]
     fn custom_delimiters_are_scanned_without_matching_standard_expressions() {
-        let tokens =
-            discover_tokens_with_delimiters("{{ standard }} [[ custom.value ]]", "[[", "]]");
+        let tokens = discover_tokens_with(
+            "{{ standard }} [[ custom.value ]]",
+            super::Delimiters {
+                open: "[[",
+                close: "]]",
+            },
+        );
 
         assert_eq!(
             tokens,

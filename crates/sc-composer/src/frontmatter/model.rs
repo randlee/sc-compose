@@ -5,7 +5,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 
 use crate::diagnostics::Diagnostic;
-use crate::error::ComposeError;
 use crate::renderer::JsonEscapeMode;
 use crate::types::{InputValue, MetadataValue, VariableName, default_pass_number};
 
@@ -111,22 +110,6 @@ impl ParsedTemplate {
     #[must_use]
     pub(crate) fn from_parts(passes: Vec<Frontmatter>, body: String) -> Self {
         Self { passes, body }
-    }
-
-    /// Construct a parsed template from normalized parts after re-validating
-    /// duplicate explicit pass numbers.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`ComposeError`] when the provided passes contain duplicate
-    /// explicit `pass` declarations that would have been rejected by
-    /// [`crate::frontmatter::parse_template_document`].
-    pub fn from_parts_validated(
-        passes: Vec<Frontmatter>,
-        body: String,
-    ) -> Result<Self, ComposeError> {
-        super::normalizer::validate_explicit_pass_numbers(&passes)?;
-        Ok(Self { passes, body })
     }
 
     /// Borrow the outermost parsed frontmatter if one existed.

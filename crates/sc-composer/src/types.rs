@@ -103,16 +103,6 @@ impl MetadataValue {
     pub(crate) fn new(value: serde_yaml::Value) -> Self {
         Self(value)
     }
-
-    /// Serialize the metadata value into a JSON-compatible representation.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`serde_json::Error`] when the metadata value cannot be
-    /// represented as JSON.
-    pub fn to_json_value(&self) -> Result<serde_json::Value, serde_json::Error> {
-        serde_json::to_value(&self.0)
-    }
 }
 
 /// Validated variable identifier used in the public API.
@@ -216,12 +206,6 @@ impl ConfiningRoot {
     #[must_use]
     pub fn as_path(&self) -> &Path {
         &self.0
-    }
-
-    /// Consume the newtype and return the inner path buffer.
-    #[must_use]
-    pub fn into_inner(self) -> PathBuf {
-        self.0
     }
 }
 
@@ -340,8 +324,6 @@ pub struct ResolverPolicy {
     pub candidate_directories: Vec<PathBuf>,
     /// Ordered filename probes used within each candidate directory.
     pub filename_probes: Vec<String>,
-    /// Whether ambiguity without an explicit runtime is treated as an error.
-    pub ambiguous_without_runtime_is_error: bool,
 }
 
 /// Per-pass configuration carried through the multi-pass composition pipeline.

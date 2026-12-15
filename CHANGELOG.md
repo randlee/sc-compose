@@ -32,6 +32,11 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - Report catalogs accept the bundled `public_api`, `cli`, and `icd` template families as report kinds.
+- Removed the unused Rust `RecoveryHintKind::ProvideVariable` variant.
+- Removed the unused Rust `ResolverPolicy::ambiguous_without_runtime_is_error` field.
+- Removed the unused Rust `MetadataValue::to_json_value` and `ConfiningRoot::into_inner` methods.
+- Removed the unused Rust `ParsedTemplate::from_parts_validated` constructor.
+- Rust custom-delimiter discovery uses `discover_tokens_with` and `Delimiters`.
 
 - Report index and verification reject sibling-report artifacts outside `reports/latest/<id>` with `ERR_CONFIG_PARSE` (exit 3), using the same artifact rule as publish-manifest.
 - Report family lookup rejects malformed `[[report]]` data with `ERR_CONFIG_PARSE` instead of ignoring it.
