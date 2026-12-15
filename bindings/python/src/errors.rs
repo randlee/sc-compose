@@ -185,30 +185,27 @@ pub(crate) fn validation_error(message: String, code: Option<&str>) -> PyErr {
     clippy::needless_pass_by_value,
     reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."
 )]
-pub(crate) fn config_error(message: String, code: Option<&str>) -> PyErr {
-    exception_with_attrs(ErrorClass::Config, &message, code)
+pub(crate) fn coded_error(message: String, code: DiagnosticCode) -> PyErr {
+    exception_with_attrs(code.class(), &message, Some(code.as_str()))
 }
 
 pub(crate) fn parse_error(error: impl std::fmt::Display) -> PyErr {
-    config_error(
-        error.to_string(),
-        Some(DiagnosticCode::ErrConfigParse.as_str()),
-    )
+    coded_error(error.to_string(), DiagnosticCode::ErrConfigParse)
 }
 
 #[allow(
     clippy::needless_pass_by_value,
     reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."
 )]
-pub(crate) fn config_error_with_recovery_hints(
+pub(crate) fn coded_error_with_hints(
     message: String,
-    code: Option<&str>,
+    code: DiagnosticCode,
     recovery_hints: Vec<String>,
 ) -> PyErr {
     exception_with_details(
-        ErrorClass::Config,
+        code.class(),
         &message,
-        code,
+        Some(code.as_str()),
         ExceptionDetails {
             recovery_hints,
             ..ExceptionDetails::default()
@@ -421,7 +418,7 @@ mod tests {
                 Some("ERR_VAL_EMPTY".to_owned())
             );
 
-            let err = config_error("bad config".to_owned(), Some("ERR_CONFIG_PARSE"));
+            let err = coded_error("bad config".to_owned(), DiagnosticCode::ErrConfigParse);
             let exc = err.value(py);
             assert_eq!(exc.get_type().name().unwrap(), "ScConfigError");
             assert_eq!(

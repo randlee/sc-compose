@@ -6,7 +6,7 @@ use sc_composer::{InputValue, NamedTemplateAsset, ProfileName, RuntimeKind, Vari
 use crate::convert::helpers::collect_optional;
 use crate::convert::maps::extract_var_map;
 use crate::enums::parse_runtime_kind;
-use crate::errors::{config_error, validation_error};
+use crate::errors::{coded_error, validation_error};
 use crate::types::{PyNamedTemplateAsset, PyPassConfig, PyProfileName, PyVariableName};
 
 pub(crate) fn extract_supporting_templates(
@@ -25,8 +25,12 @@ pub(crate) fn extract_profile_name(value: &Bound<'_, PyAny>) -> PyResult<Profile
         return Ok(profile_name.inner.clone());
     }
     let value = value.extract::<String>()?;
-    ProfileName::new(value)
-        .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_MODE")))
+    ProfileName::new(value).map_err(|error| {
+        coded_error(
+            error.to_string(),
+            sc_composer::DiagnosticCode::ErrConfigMode,
+        )
+    })
 }
 
 pub(crate) fn extract_runtime_kind(

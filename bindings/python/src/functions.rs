@@ -8,9 +8,9 @@ use serde_json::Value;
 use crate::convert::{coerce_path_like, extract_pass_contexts, json_to_py, py_to_json_value};
 use crate::enums::parse_extract_format;
 use crate::errors::{
-    checked_compose_error_to_pyerr, compose_error_to_pyerr, compose_error_with_roots, config_error,
-    config_error_with_recovery_hints, extract_error_to_pyerr, output_check_error_to_pyerr,
-    parse_error, write_error_to_pyerr,
+    checked_compose_error_to_pyerr, coded_error, coded_error_with_hints, compose_error_to_pyerr,
+    compose_error_with_roots, extract_error_to_pyerr, output_check_error_to_pyerr, parse_error,
+    write_error_to_pyerr,
 };
 use crate::types::{
     PyComposePolicy, PyComposeRequest, PyComposeResult, PyEffectiveRoots, PyExpandedTemplate,
@@ -272,9 +272,9 @@ fn extract_variables(
     let format = parse_extract_format(format)?;
     let filter = |value, name: &str| {
         crate::convert::extract_variable_names(value, name).map_err(|error| {
-            config_error_with_recovery_hints(
+            coded_error_with_hints(
                 format!("invalid extraction {name} filter: {error}"),
-                Some(sc_composer::DiagnosticCode::ErrExtractInvalidRequest.as_str()),
+                sc_composer::DiagnosticCode::ErrExtractInvalidRequest,
                 vec![format!("use valid variable names in the {name} filter")],
             )
         })
@@ -379,9 +379,9 @@ fn expand_includes(
 fn load_allowed_roots(start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
     let start = coerce_path_like(start)?;
     let settings = sc_compose_config::load_from(&start).map_err(|error| {
-        config_error(
+        coded_error(
             format!("failed to resolve configuration workspace root: {error}"),
-            Some(sc_composer::DiagnosticCode::ErrConfigParse.as_str()),
+            sc_composer::DiagnosticCode::ErrConfigParse,
         )
     })?;
     Ok(PyEffectiveRoots {
@@ -403,9 +403,9 @@ fn collect_variables(
         .into_iter()
         .map(|entry| {
             sc_composer::parse_variable_entry(&entry).map_err(|error| {
-                config_error(
+                coded_error(
                     format!("invalid `--var` value `{entry}`: {}", error.message()),
-                    Some(error.code().as_str()),
+                    error.code(),
                 )
             })
         })
@@ -460,9 +460,9 @@ fn extract_template_init_passes(
     let groups = value
         .extract::<Vec<(u8, BTreeMap<String, String>)>>()
         .map_err(|error| {
-            config_error(
+            coded_error(
                 format!("invalid template-init pass groups: {error}"),
-                Some(sc_composer::DiagnosticCode::ErrConfigParse.as_str()),
+                sc_composer::DiagnosticCode::ErrConfigParse,
             )
         })?;
     groups
