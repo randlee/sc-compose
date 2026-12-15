@@ -116,3 +116,12 @@ pub(crate) const PLACEHOLDER_INVALID: &str = "invalid placeholder in `{source}`"
 /// Relation rules: a scalar placeholder received a non-scalar variable.
 pub(crate) const VARIABLE_NOT_SCALAR: &str =
     "variable `{name}` must be a string, number, or boolean";
+/// The child process stdout pipe was not captured.
+pub(crate) const CHILD_STDOUT_UNCAPTURED: &str = "child stdout was not captured";
+/// The child process stderr pipe was not captured.
+pub(crate) const CHILD_STDERR_UNCAPTURED: &str = "child stderr was not captured";
+/// Output capture ended before both streams completed.
+pub(crate) const CAPTURE_CLOSED_EARLY: &str =
+    "child output capture closed before both streams completed";
+/// Refusal of an unknown `render_by` value.
+pub(crate) const RENDER_BY_INVALID: &str = "render_by must be sc-compose or bd";

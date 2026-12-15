@@ -7,7 +7,7 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
-use crate::error::{BeadComposeError, GraphIdField};
+use crate::error::{BeadComposeError, GraphIdField, messages};
 
 /// Stable schema identifier for the Beads composition protocol.
 pub const BEADS_SCHEMA_V1: &str = "sc-compose/beads/v1";
@@ -29,7 +29,7 @@ impl TryFrom<&str> for BeadRenderBy {
         match value {
             "sc-compose" => Ok(Self::ScCompose),
             "bd" => Ok(Self::Bd),
-            _ => Err("render_by must be sc-compose or bd"),
+            _ => Err(messages::RENDER_BY_INVALID),
         }
     }
 }
