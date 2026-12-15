@@ -25,24 +25,11 @@ const OUTPUT_CODE: &str = RustBeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE
 #[path = "../../../crates/test-support/fs_fixture.rs"]
 mod fs_fixture;
 
-#[pyclass(name = "EffectiveRoots")]
+#[pyclass(name = "EffectiveRoots", get_all)]
 #[derive(Clone, Debug)]
 struct PyEffectiveRoots {
-    roots: Vec<AllowedRoot>,
-    warnings: Vec<ConfigWarning>,
-}
-
-#[pymethods]
-impl PyEffectiveRoots {
-    #[getter]
-    fn roots(&self) -> Vec<BTreeMap<String, String>> {
-        self.roots.iter().map(AllowedRoot::fields).collect()
-    }
-
-    #[getter]
-    fn warnings(&self) -> Vec<BTreeMap<String, String>> {
-        self.warnings.iter().map(ConfigWarning::fields).collect()
-    }
+    roots: Vec<BTreeMap<String, String>>,
+    warnings: Vec<BTreeMap<String, String>>,
 }
 
 static BEAD_ERROR_TYPE: PyOnceLock<Py<PyType>> = PyOnceLock::new();
@@ -214,40 +201,29 @@ impl PyPourAuthorization {
 #[pyclass(name = "BeadStage")]
 struct PyBeadStage;
 
-#[pyclass(name = "BeadStageOutcome")]
+#[pyclass(name = "BeadStageOutcome", get_all)]
 #[derive(Clone, Debug)]
 struct PyBeadStageOutcome {
-    #[pyo3(get)]
     kind: String,
-    #[pyo3(get)]
     code: Option<String>,
 }
 
-#[pyclass(name = "BeadOutcome")]
+#[pyclass(name = "BeadOutcome", get_all)]
 #[derive(Clone, Debug)]
 struct PyBeadOutcome {
-    #[pyo3(get)]
     kind: String,
-    #[pyo3(get)]
     code: Option<String>,
 }
 
-#[pyclass(name = "BeadStageReceipt")]
+#[pyclass(name = "BeadStageReceipt", get_all)]
 #[derive(Clone, Debug)]
 struct PyBeadStageReceipt {
-    #[pyo3(get)]
     stage: String,
-    #[pyo3(get)]
     argv: Vec<String>,
-    #[pyo3(get)]
     exit_status: Option<i32>,
-    #[pyo3(get)]
     elapsed_ms: u64,
-    #[pyo3(get)]
     stdout_excerpt: String,
-    #[pyo3(get)]
     stderr_excerpt: String,
-    #[pyo3(get)]
     outcome: PyBeadStageOutcome,
 }
 
@@ -536,8 +512,16 @@ fn load_allowed_roots(py: Python<'_>, start: &Bound<'_, PyAny>) -> PyResult<PyEf
     let start = coerce_path(py, start, "start")?;
     let settings = load_settings(py, &start)?;
     Ok(PyEffectiveRoots {
-        roots: settings.allowed_roots,
-        warnings: settings.warnings,
+        roots: settings
+            .allowed_roots
+            .iter()
+            .map(AllowedRoot::fields)
+            .collect(),
+        warnings: settings
+            .warnings
+            .iter()
+            .map(ConfigWarning::fields)
+            .collect(),
     })
 }
 
@@ -823,6 +807,37 @@ mod tests {
                 .contains(RustBeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE)
         );
         assert_eq!(OUTPUT_STAGE, "output");
+    }
+
+    #[test]
+    fn output_serialization_failures_keep_class_code_and_stage() {
+        struct Unserializable;
+        impl serde::Serialize for Unserializable {
+            fn serialize<S: serde::Serializer>(&self, _serializer: S) -> Result<S::Ok, S::Error> {
+                Err(serde::ser::Error::custom(
+                    "controlled serialization failure",
+                ))
+            }
+        }
+        Python::initialize();
+        Python::attach(|py| {
+            for error in [
+                json_to_py(py, &Unserializable).unwrap_err(),
+                json_wire_to_py(py, "{").unwrap_err(),
+            ] {
+                let value = error.value(py);
+                assert_eq!(value.get_type().name().unwrap(), "BeadComposeError");
+                assert_eq!(
+                    value.getattr("code").unwrap().extract::<String>().unwrap(),
+                    OUTPUT_CODE
+                );
+                assert_eq!(
+                    value.getattr("stage").unwrap().extract::<String>().unwrap(),
+                    OUTPUT_STAGE
+                );
+                assert!(!error.to_string().is_empty());
+            }
+        });
     }
 
     #[test]

@@ -6,7 +6,7 @@ use sc_composer::{InputValue, NamedTemplateAsset, ProfileName, VariableName};
 use crate::convert::helpers::collect_optional;
 use crate::convert::maps::extract_var_map;
 
-use crate::errors::{coded_error, validation_error};
+use crate::errors::validation_error;
 use crate::types::{PyNamedTemplateAsset, PyPassConfig, PyProfileName, PyVariableName};
 
 pub(crate) fn extract_supporting_templates(
@@ -25,12 +25,7 @@ pub(crate) fn extract_profile_name(value: &Bound<'_, PyAny>) -> PyResult<Profile
         return Ok(profile_name.inner.clone());
     }
     let value = value.extract::<String>()?;
-    ProfileName::new(value).map_err(|error| {
-        coded_error(
-            error.to_string(),
-            sc_composer::DiagnosticCode::ErrConfigMode,
-        )
-    })
+    PyProfileName::new(&value).map(|name| name.inner)
 }
 
 pub(crate) fn extract_variable_names(
@@ -42,14 +37,12 @@ pub(crate) fn extract_variable_names(
             return Ok(variable.inner.clone());
         }
         let raw = item.extract::<String>().map_err(|_error| {
-            validation_error(
-                format!("{field} entries must be strings or VariableName instances"),
-                None,
-            )
+            validation_error(format!(
+                "{field} entries must be strings or VariableName instances"
+            ))
         })?;
-        VariableName::new(raw.clone()).map_err(|error| {
-            validation_error(format!("invalid variable name `{raw}`: {error}"), None)
-        })
+        VariableName::new(raw.clone())
+            .map_err(|error| validation_error(format!("invalid variable name `{raw}`: {error}")))
     })
 }
 
@@ -59,7 +52,7 @@ pub(crate) fn extract_pass_configs(
     collect_optional(value, |item| {
         item.extract::<PyRef<'_, PyPassConfig>>()
             .map(|pass| pass.inner.clone())
-            .map_err(|_error| validation_error("passes entries must be PassConfig instances", None))
+            .map_err(|_error| validation_error("passes entries must be PassConfig instances"))
     })
 }
 
@@ -70,21 +63,17 @@ pub(crate) fn extract_pass_contexts(
     for item in value.try_iter()? {
         let item = item?;
         let pair = item.cast::<pyo3::types::PyTuple>().map_err(|_error| {
-            validation_error(
-                "contexts entries must be (pass_number, variables) tuples",
-                None,
-            )
+            validation_error("contexts entries must be (pass_number, variables) tuples")
         })?;
         if pair.len() != 2 {
             return Err(validation_error(
                 "contexts entries must contain exactly two items",
-                None,
             ));
         }
         let pass_number = pair
             .get_item(0)?
             .extract::<u8>()
-            .map_err(|_error| validation_error("context pass numbers must be integers", None))?;
+            .map_err(|_error| validation_error("context pass numbers must be integers"))?;
         let variables = extract_var_map(Some(&pair.get_item(1)?))?;
         contexts.push((pass_number, variables));
     }

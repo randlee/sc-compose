@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use pyo3::prelude::*;
 use serde_json::Value;
 
-use crate::convert::{extract_pass_contexts, json_to_py, py_to_json_value};
+use crate::convert::{collect_optional, extract_pass_contexts, json_to_py, py_to_json_value};
 use crate::enums::parse_extract_format;
 use crate::errors::{
     checked_compose_error_to_pyerr, coded_error, coded_error_with_hints, compose_error_to_pyerr,
@@ -53,7 +53,7 @@ fn lint_templates(
     templates: Option<&Bound<'_, PyAny>>,
     root: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyLintReport> {
-    let templates = extract_lint_templates(templates)?;
+    let templates = collect_optional(templates, |item| item.extract::<PathBuf>())?;
     let root = sc_composer::ConfiningRoot::new(
         root.map(PyAnyMethods::extract::<PathBuf>)
             .transpose()?
@@ -67,18 +67,6 @@ fn lint_templates(
     Ok(PyLintReport {
         inner: sc_composer::DiagnosticEnvelope::new(payload, report.diagnostics().to_vec()),
     })
-}
-
-fn extract_lint_templates(templates: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<PathBuf>> {
-    templates.map_or_else(
-        || Ok(Vec::new()),
-        |templates| {
-            templates
-                .try_iter()?
-                .map(|item| item.and_then(|item| item.extract::<PathBuf>()))
-                .collect()
-        },
-    )
 }
 
 #[pyfunction]
@@ -312,10 +300,9 @@ fn expand_includes(
 fn load_allowed_roots(start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
     let start = start.extract::<PathBuf>()?;
     let settings = sc_compose_config::load_from(&start).map_err(|error| {
-        coded_error(
-            format!("failed to resolve configuration workspace root: {error}"),
-            sc_composer::DiagnosticCode::ErrConfigParse,
-        )
+        parse_error(format!(
+            "failed to resolve configuration workspace root: {error}"
+        ))
     })?;
     Ok(PyEffectiveRoots {
         roots: settings.allowed_roots,
@@ -392,12 +379,7 @@ fn extract_template_init_passes(
 ) -> PyResult<Vec<sc_composer::TemplateInitPass>> {
     let groups = value
         .extract::<Vec<(u8, BTreeMap<String, String>)>>()
-        .map_err(|error| {
-            coded_error(
-                format!("invalid template-init pass groups: {error}"),
-                sc_composer::DiagnosticCode::ErrConfigParse,
-            )
-        })?;
+        .map_err(|error| parse_error(format!("invalid template-init pass groups: {error}")))?;
     groups
         .into_iter()
         .map(|(pass_number, variables)| {

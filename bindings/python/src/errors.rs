@@ -160,8 +160,8 @@ pub(crate) fn write_error_to_pyerr(error: &WriteError) -> PyErr {
     attach_error_source(py_error, source)
 }
 
-pub(crate) fn validation_error(message: impl Into<String>, code: Option<&str>) -> PyErr {
-    exception_with_attrs(ErrorClass::Validation, &message.into(), code)
+pub(crate) fn validation_error(message: impl Into<String>) -> PyErr {
+    exception_with_attrs(ErrorClass::Validation, &message.into(), None)
 }
 
 pub(crate) fn coded_error(message: impl Into<String>, code: DiagnosticCode) -> PyErr {
@@ -397,7 +397,7 @@ mod tests {
         Python::attach(|py| {
             let module = PyModule::new(py, "_native").unwrap();
             register(&module).unwrap();
-            let err = validation_error("bad input", Some("ERR_VAL_EMPTY"));
+            let err = coded_error("bad input", DiagnosticCode::ErrValEmpty);
             let exc = err.value(py);
             assert_eq!(exc.get_type().name().unwrap(), "ScValidationError");
             assert_eq!(
@@ -411,6 +411,13 @@ mod tests {
                     .unwrap(),
                 Some("ERR_VAL_EMPTY".to_owned())
             );
+
+            let uncoded = validation_error("uncoded input");
+            assert_eq!(
+                uncoded.value(py).get_type().name().unwrap(),
+                "ScValidationError"
+            );
+            assert!(uncoded.value(py).getattr("code").unwrap().is_none());
 
             let err = coded_error("bad config", DiagnosticCode::ErrConfigParse);
             let exc = err.value(py);

@@ -1,6 +1,7 @@
 """Configured roots are applied to Python Beads requests."""
 from pathlib import Path
 
+import pytest
 import sc_composer_beads as beads
 
 
@@ -41,6 +42,19 @@ def test_load_allowed_roots_returns_provenance_and_warnings(tmp_path: Path, conf
         "source": f"project:{config}",
     }]
     assert [warning["code"] for warning in effective.warnings] == ["WARN_CONFIG_ROOT_MISSING"]
+    roots = effective.roots
+    roots[0]["path"] = "modified"
+    roots.clear()
+    warnings = effective.warnings
+    warnings[0]["code"] = "modified"
+    warnings.clear()
+    assert effective.roots[0]["path"] == str(peer.resolve())
+    assert effective.warnings[0]["code"] == "WARN_CONFIG_ROOT_MISSING"
+    with pytest.raises(AttributeError):
+        effective.roots = []
+    with pytest.raises(AttributeError):
+        effective.warnings = []
+
 
 
 def test_relative_root_preserves_path_and_project_source(tmp_path: Path, config_layout) -> None:

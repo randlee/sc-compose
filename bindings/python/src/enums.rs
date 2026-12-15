@@ -6,43 +6,28 @@ use sc_composer::{
 
 use crate::errors::coded_error;
 
-#[pyclass(name = "RuntimeKind")]
-pub(crate) struct PyRuntimeKind;
+macro_rules! enum_classes {
+    ($($wrapper:ident = $name:literal: $core:ident),+ $(,)?) => {
+        $(
+            #[pyclass(name = $name)]
+            pub(crate) struct $wrapper;
+        )+
+        pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+            $(module.add_class::<$wrapper>()?;)+
+            $(add_values(module, $name, $core::ALL)?;)+
+            Ok(())
+        }
+    };
+}
 
-#[pyclass(name = "ProfileKind")]
-pub(crate) struct PyProfileKind;
-
-#[pyclass(name = "UnknownVariablePolicy")]
-pub(crate) struct PyUnknownVariablePolicy;
-
-#[pyclass(name = "JsonEscapeMode")]
-pub(crate) struct PyJsonEscapeMode;
-
-#[pyclass(name = "VariableSource")]
-pub(crate) struct PyVariableSource;
-
-#[pyclass(name = "DiagnosticSeverity")]
-pub(crate) struct PyDiagnosticSeverity;
-
-#[pyclass(name = "DiagnosticCode")]
-pub(crate) struct PyDiagnosticCode;
-
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    module.add_class::<PyRuntimeKind>()?;
-    module.add_class::<PyProfileKind>()?;
-    module.add_class::<PyUnknownVariablePolicy>()?;
-    module.add_class::<PyJsonEscapeMode>()?;
-    module.add_class::<PyVariableSource>()?;
-    module.add_class::<PyDiagnosticSeverity>()?;
-    module.add_class::<PyDiagnosticCode>()?;
-    add_values(module, "RuntimeKind", RuntimeKind::ALL)?;
-    add_values(module, "ProfileKind", ProfileKind::ALL)?;
-    add_values(module, "UnknownVariablePolicy", UnknownVariablePolicy::ALL)?;
-    add_values(module, "JsonEscapeMode", JsonEscapeMode::ALL)?;
-    add_values(module, "VariableSource", VariableSource::ALL)?;
-    add_values(module, "DiagnosticSeverity", DiagnosticSeverity::ALL)?;
-    add_values(module, "DiagnosticCode", DiagnosticCode::ALL)?;
-    Ok(())
+enum_classes! {
+    PyRuntimeKind = "RuntimeKind": RuntimeKind,
+    PyProfileKind = "ProfileKind": ProfileKind,
+    PyUnknownVariablePolicy = "UnknownVariablePolicy": UnknownVariablePolicy,
+    PyJsonEscapeMode = "JsonEscapeMode": JsonEscapeMode,
+    PyVariableSource = "VariableSource": VariableSource,
+    PyDiagnosticSeverity = "DiagnosticSeverity": DiagnosticSeverity,
+    PyDiagnosticCode = "DiagnosticCode": DiagnosticCode,
 }
 
 fn add_values<T: serde::Serialize>(

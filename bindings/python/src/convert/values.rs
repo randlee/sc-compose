@@ -18,13 +18,10 @@ fn py_to_json_value_at_depth(
     depth: usize,
 ) -> PyResult<serde_json::Value> {
     if depth > sc_composer::render_check::MAX_JSON_NESTING_DEPTH {
-        return Err(validation_error(
-            format!(
-                "Python input nesting exceeds the maximum of {}",
-                sc_composer::render_check::MAX_JSON_NESTING_DEPTH
-            ),
-            None,
-        ));
+        return Err(validation_error(format!(
+            "Python input nesting exceeds the maximum of {}",
+            sc_composer::render_check::MAX_JSON_NESTING_DEPTH
+        )));
     }
     if value.is_none() {
         return Ok(serde_json::Value::Null);
@@ -41,12 +38,11 @@ fn py_to_json_value_at_depth(
         }
         return Err(validation_error(
             "integer values must fit in the JSON signed or unsigned 64-bit range",
-            None,
         ));
     }
     if let Ok(value) = value.extract::<f64>() {
         let number = serde_json::Number::from_f64(value)
-            .ok_or_else(|| validation_error("floating-point values must be finite", None))?;
+            .ok_or_else(|| validation_error("floating-point values must be finite"))?;
         return Ok(serde_json::Value::Number(number));
     }
     if let Ok(value) = value.extract::<String>() {
@@ -61,7 +57,7 @@ fn py_to_json_value_at_depth(
             let value = item.get_item(1)?;
             let key = key
                 .extract::<String>()
-                .map_err(|_error| validation_error("object keys must be strings", None))?;
+                .map_err(|_error| validation_error("object keys must be strings"))?;
             object.insert(key, py_to_json_value_at_depth(&value, depth + 1)?);
         }
         return Ok(serde_json::Value::Object(object));
@@ -76,13 +72,10 @@ fn py_to_json_value_at_depth(
         return Ok(serde_json::Value::Array(items));
     }
 
-    Err(validation_error(
-        format!(
-            "unsupported Python value type for compose input: {}",
-            value.get_type().name()?
-        ),
-        None,
-    ))
+    Err(validation_error(format!(
+        "unsupported Python value type for compose input: {}",
+        value.get_type().name()?
+    )))
 }
 
 #[cfg(test)]

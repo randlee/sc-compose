@@ -91,7 +91,7 @@ impl PyVariableName {
     fn new(value: &str) -> PyResult<Self> {
         VariableName::new(value)
             .map(|inner| Self { inner })
-            .map_err(|error| validation_error(error.to_string(), None))
+            .map_err(|error| validation_error(error.to_string()))
     }
 
     fn __str__(&self) -> String {
@@ -112,7 +112,7 @@ pub(crate) struct PyProfileName {
 #[pymethods]
 impl PyProfileName {
     #[new]
-    fn new(value: &str) -> PyResult<Self> {
+    pub(crate) fn new(value: &str) -> PyResult<Self> {
         sc_composer::ProfileName::new(value)
             .map(|inner| Self { inner })
             .map_err(|error| {

@@ -4,11 +4,11 @@ use crate::wire::py_getters;
 use std::path::PathBuf;
 
 use pyo3::prelude::*;
-use sc_compose_packs::{Example, PackError, TemplateStore, load_examples};
+use sc_compose_packs::{Example, PackError, StoreKind, TemplateStore, load_examples};
 use sc_composer::to_forward_slash;
 
 use crate::convert::json_to_py;
-use crate::errors::{coded_error, coded_error_with_hints};
+use crate::errors::{coded_error_with_hints, parse_error};
 
 #[pyclass(name = "TemplateMeta", frozen, get_all)]
 struct PyTemplateMeta {
@@ -82,16 +82,14 @@ struct PyTemplateAddResult {
 fn store(
     py: Python<'_>,
     explicit: Option<&Bound<'_, PyAny>>,
-    examples: bool,
+    kind: StoreKind,
 ) -> PyResult<TemplateStore> {
-    let cwd = std::env::current_dir().map_err(|error| pack_error(error.to_string()))?;
-    let mut context = sc_compose_config::LoadContext::from_process(cwd)
-        .map_err(|error| pack_error(error.to_string()))?;
+    let cwd = std::env::current_dir().map_err(parse_error)?;
+    let mut context = sc_compose_config::LoadContext::from_process(cwd).map_err(parse_error)?;
     if let Some(path) = explicit {
-        let key = if examples {
-            sc_compose_config::DATA_DIR_ENV
-        } else {
-            sc_compose_config::TEMPLATE_DIR_ENV
+        let key = match kind {
+            StoreKind::Examples => sc_compose_config::DATA_DIR_ENV,
+            StoreKind::Templates => sc_compose_config::TEMPLATE_DIR_ENV,
         };
         context.environment.retain(|(name, _)| name != key);
         context
@@ -100,17 +98,8 @@ fn store(
     }
     let settings = sc_compose_config::load(&context);
     crate::config::warn_all(py, &settings.warnings)?;
-    let kind = if examples {
-        sc_compose_packs::StoreKind::Examples
-    } else {
-        sc_compose_packs::StoreKind::Templates
-    };
     TemplateStore::from_settings(&settings, kind)
-        .ok_or_else(|| pack_error("pack directory is unavailable".to_owned()))
-}
-
-fn pack_error(message: String) -> PyErr {
-    coded_error(message, sc_composer::DiagnosticCode::ErrConfigParse)
+        .ok_or_else(|| parse_error("pack directory is unavailable"))
 }
 
 fn classified_pack_error(error: &PackError) -> PyErr {
@@ -132,7 +121,7 @@ fn classified_pack_error(error: &PackError) -> PyErr {
 #[pyfunction]
 #[pyo3(signature = (*, data_dir=None))]
 fn list_examples(py: Python<'_>, data_dir: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<PyExample>> {
-    load_examples(&store(py, data_dir, true)?)
+    load_examples(&store(py, data_dir, StoreKind::Examples)?)
         .map(|items| items.into_iter().map(PyExample::from).collect())
         .map_err(|error| classified_pack_error(&error))
 }
@@ -144,7 +133,7 @@ fn suggest_example(
     name: &str,
     data_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Option<String>> {
-    sc_compose_packs::suggest(&store(py, data_dir, true)?, name)
+    sc_compose_packs::suggest(&store(py, data_dir, StoreKind::Examples)?, name)
         .map_err(|error| classified_pack_error(&error))
 }
 
@@ -155,7 +144,7 @@ fn get_example(
     name: &str,
     data_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Option<PyTemplatePack>> {
-    store(py, data_dir, true)?
+    store(py, data_dir, StoreKind::Examples)?
         .get_example(name)
         .map(|pack| pack.map(|inner| PyTemplatePack { inner }))
         .map_err(|error| classified_pack_error(&error))
@@ -167,7 +156,7 @@ fn list_templates(
     py: Python<'_>,
     templates_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Vec<PyTemplateMeta>> {
-    store(py, templates_dir, false)?
+    store(py, templates_dir, StoreKind::Templates)?
         .list()
         .map(|items| items.into_iter().map(PyTemplateMeta::from).collect())
         .map_err(|error| classified_pack_error(&error))
@@ -180,7 +169,7 @@ fn get_template(
     name: &str,
     templates_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Option<PyTemplatePack>> {
-    store(py, templates_dir, false)?
+    store(py, templates_dir, StoreKind::Templates)?
         .get_template(name)
         .map(|pack| pack.map(|inner| PyTemplatePack { inner }))
         .map_err(|error| classified_pack_error(&error))
@@ -195,7 +184,7 @@ fn add_template(
     templates_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyTemplateAddResult> {
     let source = source.extract::<PathBuf>()?;
-    let value = store(py, templates_dir, false)?
+    let value = store(py, templates_dir, StoreKind::Templates)?
         .add(&source, name)
         .map_err(|error| classified_pack_error(&error))?;
     Ok(PyTemplateAddResult {

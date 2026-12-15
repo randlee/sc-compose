@@ -30,9 +30,8 @@ pub(crate) fn extract_var_map(
     let mut vars = BTreeMap::new();
     for (key, value) in dict.iter() {
         let key = extract_string_key(&key, "variable names must be strings")?;
-        let variable = VariableName::new(key.clone()).map_err(|error| {
-            validation_error(format!("invalid variable name `{key}`: {error}"), None)
-        })?;
+        let variable = VariableName::new(key.clone())
+            .map_err(|error| validation_error(format!("invalid variable name `{key}`: {error}")))?;
         let input = py_to_json_value(&value)?;
         vars.insert(variable, input);
     }

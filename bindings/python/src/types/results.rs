@@ -118,6 +118,15 @@ pub(crate) struct PyExtractionPathSegment {
     pub(crate) inner: ExtractionPathSegment,
 }
 
+impl PyExtractionPathSegment {
+    fn raw(&self) -> Option<&RawPathSegment> {
+        match &self.inner {
+            ExtractionPathSegment::Raw(raw) => Some(raw),
+            _ => None,
+        }
+    }
+}
+
 py_getters! {
     PyExtractionPathSegment {
         kind: &'static str => method(kind),
@@ -138,44 +147,32 @@ py_getters! {
 
         #[getter]
         fn byte_start(&self) -> Option<usize> {
-            match &self.inner {
-                ExtractionPathSegment::Raw(RawPathSegment { byte_start, .. }) => Some(*byte_start),
-                _ => None,
-            }
+            self.raw().map(|raw| raw.byte_start)
         }
 
         #[getter]
         fn byte_end(&self) -> Option<usize> {
-            match &self.inner {
-                ExtractionPathSegment::Raw(RawPathSegment { byte_end, .. }) => Some(*byte_end),
-                _ => None,
-            }
+            self.raw().map(|raw| raw.byte_end)
         }
 
         #[getter]
         fn line(&self) -> Option<usize> {
-            match &self.inner {
-                ExtractionPathSegment::Raw(RawPathSegment { line, .. }) => Some(*line),
-                _ => None,
-            }
+            self.raw().map(|raw| raw.line)
         }
 
         #[getter]
         fn column(&self) -> Option<usize> {
-            match &self.inner {
-                ExtractionPathSegment::Raw(RawPathSegment { column, .. }) => Some(*column),
-                _ => None,
-            }
+            self.raw().map(|raw| raw.column)
         }
 
         fn __repr__(&self) -> String {
             let kind = self.kind();
-            if let ExtractionPathSegment::Raw(RawPathSegment {
+            if let Some(RawPathSegment {
                 byte_start,
                 byte_end,
                 line,
                 column,
-            }) = &self.inner
+            }) = self.raw()
             {
                 return format!(
                     "ExtractionPathSegment(kind='{kind}', byte_start={byte_start}, byte_end={byte_end}, line={line}, column={column})"

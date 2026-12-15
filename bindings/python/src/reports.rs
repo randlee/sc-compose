@@ -7,7 +7,7 @@ use pyo3::prelude::*;
 use sc_compose_reports as reports;
 
 use crate::convert::json_to_py;
-use crate::errors::{coded_error, parse_error, reports_error_to_pyerr};
+use crate::errors::{parse_error, reports_error_to_pyerr};
 
 fn serialized(value: &impl serde::Serialize) -> PyResult<serde_json::Value> {
     serde_json::to_value(value).map_err(parse_error)
@@ -180,10 +180,7 @@ fn report_render_many(
 ) -> PyResult<PyRenderManyResult> {
     let _ = id;
     if template.is_some() && family.is_some() {
-        return Err(coded_error(
-            "template and family are mutually exclusive".to_owned(),
-            sc_composer::DiagnosticCode::ErrConfigParse,
-        ));
+        return Err(parse_error("template and family are mutually exclusive"));
     }
     let template = template
         .map(|value| reports::TemplateChoice::Selector(value.to_owned()))
@@ -208,13 +205,9 @@ fn reports_finalize(
     kind: &str,
     status: &str,
     entrypoint: &Bound<'_, PyAny>,
-    artifacts: Vec<Bound<'_, PyAny>>,
+    artifacts: Vec<PathBuf>,
     archive: bool,
 ) -> PyResult<PyMaterializedReport> {
-    let artifacts = artifacts
-        .into_iter()
-        .map(|item| item.extract::<PathBuf>())
-        .collect::<PyResult<Vec<_>>>()?;
     let value = reports::reports_finalize(
         &root.extract::<PathBuf>()?,
         reports::ReportsFinalizeOptions {
