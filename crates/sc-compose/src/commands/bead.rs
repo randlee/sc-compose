@@ -252,7 +252,7 @@ fn print_refused_receipt(
 fn human_path(path: &Path, field: &str, ephemeral: &[&str]) -> String {
     let text = escape_human_text(&path.display().to_string());
     if ephemeral.contains(&field) {
-        format!("{text} (ephemeral: removed when this command exited)")
+        msg!(EPHEMERAL_REMOVED_WHEN, text)
     } else {
         text
     }

@@ -168,7 +168,7 @@ fn command_root(command: &Command) -> Option<&Path> {
 pub(crate) fn setting_path(value: Option<&PathBuf>, name: &str) -> Result<PathBuf> {
     value
         .cloned()
-        .with_context(|| format!("failed to determine {name}"))
+        .with_context(|| msg!(FAILED_TO_DETERMINE, name))
 }
 
 #[cfg(test)]

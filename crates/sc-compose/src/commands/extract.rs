@@ -41,7 +41,7 @@ pub(crate) fn run_extract(
 fn read_input(path: &Path, label: &str) -> Result<String, CommandError> {
     std::fs::read_to_string(path).map_err(|error| {
         CommandError::coded_with_hints(
-            anyhow!(error).context(format!("failed to read {label} file {}", path.display())),
+            anyhow!(error).context(msg!(FAILED_TO_READ, label, path.display())),
             DiagnosticCode::ErrConfigRead,
             vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
                 path: path.to_owned(),
@@ -62,7 +62,7 @@ fn parse_filter(
                     anyhow!("invalid {filter_name} variable `{name}`: {error}"),
                     DiagnosticCode::ErrExtractInvalidRequest,
                     vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                        key: format!("use a valid {filter_name} variable name"),
+                        key: msg!(USE_A_VALID, filter_name),
                     })],
                 )
             })
