@@ -33,7 +33,7 @@ fn main() {
     let raw_args = std::env::args_os().collect::<Vec<_>>();
     let wants_json = raw_args_want_json(raw_args.iter().cloned());
     let code = match parse_cli_from(raw_args) {
-        Ok(cli) => run_cli(cli),
+        Ok(cli) => run_cli(&cli),
         Err(error) => report_cli_parse_error(&error, wants_json),
     };
     std::process::exit(code);
@@ -107,16 +107,16 @@ fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
     }
 }
 
-fn run_cli(cli: Cli) -> i32 {
+fn run_cli(cli: &Cli) -> i32 {
     run_cli_with_logger(cli, observability::build_logger_for_root)
 }
 
-fn run_cli_with_logger<F>(cli: Cli, build_logger: F) -> i32
+fn run_cli_with_logger<F>(cli: &Cli, build_logger: F) -> i32
 where
     F: FnOnce(std::path::PathBuf, bool) -> Result<Logger, CommandError>,
 {
     let wants_json = cli.json;
-    let context = match config_context::CommandContext::load(&cli) {
+    let context = match config_context::CommandContext::load(cli) {
         Ok(context) => context,
         Err(error) => {
             let error = CommandError::coded(error, DiagnosticCode::ErrConfigParse);
@@ -134,34 +134,28 @@ where
             return report_error(&error, wants_json, Some(&context));
         }
     };
-    let (code, _observer) = run_cli_with_observer_and_context(
-        cli,
-        wants_json,
-        observer_impl::CliObserver::new(logger),
-        &context,
-    );
+    let (code, _observer) =
+        run_cli_with_observer_and_context(cli, observer_impl::CliObserver::new(logger), &context);
     code
 }
 
 #[cfg(test)]
 fn run_cli_with_observer(
-    cli: Cli,
-    wants_json: bool,
+    cli: &Cli,
     observer: observer_impl::CliObserver,
 ) -> (i32, observer_impl::CliObserver) {
-    let context = config_context::CommandContext::load(&cli).expect("test configuration");
-    run_cli_with_observer_and_context(cli, wants_json, observer, &context)
+    let context = config_context::CommandContext::load(cli).expect("test configuration");
+    run_cli_with_observer_and_context(cli, observer, &context)
 }
 
 fn run_cli_with_observer_and_context(
-    cli: Cli,
-    wants_json: bool,
+    cli: &Cli,
     mut observer: observer_impl::CliObserver,
     context: &config_context::CommandContext,
 ) -> (i32, observer_impl::CliObserver) {
     let code = match commands::dispatch::run(cli, &mut observer, context) {
         Ok(code) => code,
-        Err(error) => report_error(&error, wants_json, Some(context)),
+        Err(error) => report_error(&error, context.json, Some(context)),
     };
     observer.shutdown();
     (code, observer)

@@ -25,7 +25,6 @@ pub(crate) fn run_bead(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let (args, operation, root, allow_uncommitted) = revision_arguments(args);
-    let json = context.json;
     let root = match root
         .map(|value| {
             sc_composer_beads::BeadId::new(value).map_err(|_invalid_id| {
@@ -38,7 +37,7 @@ pub(crate) fn run_bead(
         .transpose()
     {
         Ok(root) => root,
-        Err(error) => return print_bead_error(&error, operation, json, context),
+        Err(error) => return print_bead_error(&error, operation, None, context),
     };
     let options = BeadExecutionOptions {
         render_by: match args.render_by {
@@ -58,7 +57,7 @@ pub(crate) fn run_bead(
             context,
         );
     };
-    let request = match finish_parsed_request(prepared, operation, json, context) {
+    let request = match finish_parsed_request(prepared, operation, context) {
         Ok(request) => request,
         Err(response) => return response,
     };
@@ -80,7 +79,7 @@ pub(crate) fn run_bead(
             &[],
             context,
         ),
-        Err(error) => print_bead_error(&error, operation, json, context),
+        Err(error) => print_bead_error(&error, operation, None, context),
     }
 }
 
@@ -92,14 +91,13 @@ fn run_direct_command(
     options: &BeadExecutionOptions,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let json = context.json;
     let Some(operand) = args.formula.clone() else {
         return print_bead_error(
             &BeadComposeError::DirectRequestInvalid {
                 message: "formula is required".into(),
             },
             operation,
-            json,
+            None,
             context,
         );
     };
@@ -123,7 +121,7 @@ fn run_direct_command(
             &outcome.ephemeral_paths,
             context,
         ),
-        Err(error) => print_bead_error(&error, operation, json, context),
+        Err(error) => print_bead_error(&error, operation, None, context),
     }
 }
 
@@ -167,7 +165,6 @@ pub(crate) fn revision_arguments(
 fn finish_parsed_request(
     parsed: Result<RequestParseOutcome, BeadComposeError>,
     operation: BeadOperation,
-    json: bool,
     context: &crate::config_context::CommandContext,
 ) -> Result<BeadComposeRequest, Result<i32, CommandError>> {
     match parsed {
@@ -179,14 +176,13 @@ fn finish_parsed_request(
             &[],
             context,
         )),
-        Err(error @ BeadComposeError::GraphIdInvalid { .. }) => Err(print_bead_error_with_exit(
+        Err(error @ BeadComposeError::GraphIdInvalid { .. }) => Err(print_bead_error(
             &error,
             operation,
-            json,
-            exit_codes::USAGE_FAIL,
+            Some(exit_codes::USAGE_FAIL),
             context,
         )),
-        Err(error) => Err(print_bead_error(&error, operation, json, context)),
+        Err(error) => Err(print_bead_error(&error, operation, None, context)),
     }
 }
 
@@ -249,16 +245,6 @@ fn print_receipt_output(
     )
 }
 
-fn print_bead_error(
-    error: &BeadComposeError,
-    operation: BeadOperation,
-    json: bool,
-    context: &crate::config_context::CommandContext,
-) -> Result<i32, CommandError> {
-    let exit_code = bead_error_exit_code(error);
-    print_bead_error_with_exit(error, operation, json, exit_code, context)
-}
-
 fn bead_error_exit_code(error: &BeadComposeError) -> i32 {
     match error.class() {
         BeadErrorClass::Request => exit_codes::USAGE_FAIL,
@@ -267,14 +253,13 @@ fn bead_error_exit_code(error: &BeadComposeError) -> i32 {
     }
 }
 
-fn print_bead_error_with_exit(
+fn print_bead_error(
     error: &BeadComposeError,
     operation: BeadOperation,
-    json: bool,
-    exit_code: i32,
+    exit_override: Option<i32>,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    if json {
+    if context.json {
         print_json(
             Some(context),
             serde_json::json!({
@@ -293,7 +278,7 @@ fn print_bead_error_with_exit(
             human_bead_error(error).map_err(|error| CommandError::usage(error.into()))?
         );
     }
-    Ok(exit_code)
+    Ok(exit_override.unwrap_or_else(|| bead_error_exit_code(error)))
 }
 
 /// Present the library's canonical error envelope without duplicating its recovery rules.

@@ -34,11 +34,9 @@ pub(crate) fn run_named_lint(
 
 #[path = "compose_output.rs"]
 mod compose_output;
-#[path = "compose_render.rs"]
-mod compose_render;
 
+pub(crate) use compose_output::execute_render;
 pub(crate) use compose_output::format_diagnostic;
-pub(crate) use compose_render::execute_render;
 
 pub(crate) fn run_render(
     args: &RenderArgs,
@@ -70,7 +68,7 @@ pub(crate) fn run_render(
         sc_composer::compose_with_observer(&request, observer)
     }
     .map_err(CommandError::compose)?;
-    compose_render::finish_render(&request, &args.render, &result, context)
+    compose_output::finish_render(&request, &args.render, &result, context)
 }
 
 pub(crate) fn run_resolve(

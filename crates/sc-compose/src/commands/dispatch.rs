@@ -22,23 +22,21 @@ use crate::commands::workspace::{run_init, run_observability_health};
 use crate::observer_impl::{CliObserver, CommandEndEvent, CommandStartEvent};
 
 pub(crate) fn run(
-    cli: Cli,
+    cli: &Cli,
     observer: &mut CliObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let name = cli.command_name.clone();
-    let json = cli.json;
-    observe_command(observer, &name, json, |observer| {
+    observe_command(observer, &cli.command_name, context.json, |observer| {
         dispatch(cli, observer, context)
     })
 }
 
 fn dispatch(
-    cli: Cli,
+    cli: &Cli,
     observer: &mut CliObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    match cli.command {
+    match &cli.command {
         Command::Reference => {
             crate::print_json(
                 Some(context),
@@ -49,23 +47,23 @@ fn dispatch(
         }
         Command::Lint(args) => {
             if args.templates.is_empty() {
-                run_repository_lint(&args, context)
+                run_repository_lint(args, context)
             } else {
-                run_named_lint(&args, context)
+                run_named_lint(args, context)
             }
         }
-        Command::Help(args) => run_help(&args, context),
-        Command::Render(args) => run_render(&args, observer, context),
-        Command::Resolve(args) => run_resolve(&args, observer, context),
-        Command::Validate(args) => run_validate(&args, observer, context),
-        Command::Verify(args) => run_verify(&args, observer, context),
-        Command::Extract(args) => run_extract(&args, context),
-        Command::TemplateInit(args) => run_template_init(&args, context),
-        Command::FrontmatterInit(args) => run_frontmatter_init(&args, context),
-        Command::Init(args) => run_init(&args, context),
+        Command::Help(args) => run_help(args, context),
+        Command::Render(args) => run_render(args, observer, context),
+        Command::Resolve(args) => run_resolve(args, observer, context),
+        Command::Validate(args) => run_validate(args, observer, context),
+        Command::Verify(args) => run_verify(args, observer, context),
+        Command::Extract(args) => run_extract(args, context),
+        Command::TemplateInit(args) => run_template_init(args, context),
+        Command::FrontmatterInit(args) => run_frontmatter_init(args, context),
+        Command::Init(args) => run_init(args, context),
         Command::ObservabilityHealth => run_observability_health(observer, context),
-        Command::Examples(args) => run_examples_command(&args, observer, context),
-        Command::Templates(args) => run_templates_command(&args, observer, context),
+        Command::Examples(args) => run_examples_command(args, observer, context),
+        Command::Templates(args) => run_templates_command(args, observer, context),
         Command::Reports(args) => match &args.command {
             ReportsSubcommand::Init(args) => run_reports_init(args, context),
             ReportsSubcommand::Smoke(args) => run_reports_smoke(args, observer, context),
@@ -75,9 +73,9 @@ fn dispatch(
             ReportsSubcommand::Verify(args) => run_reports_verify(args, context),
             ReportsSubcommand::PublishManifest(args) => run_reports_publish_manifest(args, context),
         },
-        Command::Bead(args) => run_bead(&args, context),
-        Command::ReportRenderMany(args) => run_report_render_many(&args, context),
-        Command::ReportCatalog(args) => run_report_catalog(&args, context),
+        Command::Bead(args) => run_bead(args, context),
+        Command::ReportRenderMany(args) => run_report_render_many(args, context),
+        Command::ReportCatalog(args) => run_report_catalog(args, context),
     }
 }
 

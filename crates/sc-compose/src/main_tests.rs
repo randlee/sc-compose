@@ -74,7 +74,8 @@ fn observe_command_emits_start_and_end_for_failure() {
 fn unavailable_health_projection_is_driven_by_explicit_shutdown() {
     let mut observer = test_observer("health-unavailable-projection");
     observer.shutdown();
-    let value = crate::observability::health_json_value(&observer.health());
+    let health = observer.health();
+    let value = crate::observability::health_json_value(&health, &health).unwrap();
     assert!(value["query"].is_null());
     assert_eq!(value["maintenance"]["state"], "Stopped");
 }
@@ -148,7 +149,7 @@ fn shutdown_marks_query_health_unavailable() {
 fn cli_runner_preserves_logger_startup_failure_code() {
     let cli = crate::cli::parse_cli_from(["sc-compose", "resolve", "--mode", "file"])
         .expect("test CLI arguments");
-    let code = super::run_cli_with_logger(cli, |_log_root, _wants_json| {
+    let code = super::run_cli_with_logger(&cli, |_log_root, _wants_json| {
         Err(CommandError::usage(anyhow!("logger startup failed")))
     });
 
@@ -160,7 +161,7 @@ fn cli_runner_reports_text_and_json_command_errors() {
     let text_cli = crate::cli::parse_cli_from(["sc-compose", "resolve", "--mode", "file"])
         .expect("test CLI arguments");
     let text_observer = test_observer("runner-text-error");
-    let (text_code, text_observer) = super::run_cli_with_observer(text_cli, false, text_observer);
+    let (text_code, text_observer) = super::run_cli_with_observer(&text_cli, text_observer);
     assert_eq!(text_code, exit_codes::USAGE_FAIL);
     assert_observer_is_stopped(&text_observer);
 
@@ -168,7 +169,7 @@ fn cli_runner_reports_text_and_json_command_errors() {
         crate::cli::parse_cli_from(["sc-compose", "resolve", "--mode", "file", "--json"])
             .expect("test CLI arguments");
     let json_observer = test_observer("runner-json-error");
-    let (json_code, json_observer) = super::run_cli_with_observer(json_cli, true, json_observer);
+    let (json_code, json_observer) = super::run_cli_with_observer(&json_cli, json_observer);
     assert_eq!(json_code, exit_codes::USAGE_FAIL);
     assert_observer_is_stopped(&json_observer);
 }
@@ -185,7 +186,7 @@ fn cli_runner_shutdown_precedes_returning_success_code() {
     ])
     .expect("test CLI arguments");
     let observer = test_observer("runner-success");
-    let (code, observer) = super::run_cli_with_observer(cli, false, observer);
+    let (code, observer) = super::run_cli_with_observer(&cli, observer);
 
     assert_eq!(code, exit_codes::SUCCESS);
     assert_observer_is_stopped(&observer);

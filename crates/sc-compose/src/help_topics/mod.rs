@@ -10,6 +10,7 @@ pub(crate) const TOPICS: &[(&str, &str)] = &[
         "exit-codes",
         include_str!("../../docs/manual/exit-codes.md"),
     ),
+    ("lint", include_str!("../../docs/manual/lint.md")),
     ("render", include_str!("../../docs/manual/render.md")),
     ("resolve", include_str!("../../docs/manual/resolve.md")),
     ("validate", include_str!("../../docs/manual/validate.md")),
@@ -48,4 +49,16 @@ pub(crate) fn find(topic: &str) -> Option<&'static str> {
         .iter()
         .find(|(name, _)| *name == topic)
         .map(|(_, manual)| *manual)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn lint_manual_covers_both_modes_and_json() {
+        let manual = super::find("lint").expect("lint has a help topic");
+        for expected in ["TEMPLATE", "repository", "--json", "0", "2", "3"] {
+            assert!(manual.contains(expected), "missing {expected}");
+        }
+        assert!(super::topic_names().contains(&"lint"));
+    }
 }

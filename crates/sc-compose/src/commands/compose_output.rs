@@ -2,12 +2,41 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::anyhow;
-use sc_composer::{ComposeRequest, Diagnostic};
+use sc_composer::{ComposeRequest, CompositionObserver, Diagnostic};
 
 use crate::cli::RenderBehaviorArgs;
 use crate::commands::emit_with;
 use crate::{CommandError, print_diagnostic_messages};
 use sc_composer::to_forward_slash;
+
+pub(crate) fn execute_render(
+    request: &ComposeRequest,
+    args: &RenderBehaviorArgs,
+    observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
+    let result =
+        sc_composer::compose_with_observer(request, observer).map_err(CommandError::compose)?;
+    finish_render(request, args, &result, context)
+}
+
+pub(super) fn finish_render(
+    request: &ComposeRequest,
+    args: &RenderBehaviorArgs,
+    result: &sc_composer::ComposeResult,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
+    let checked = sc_composer::check_composed_output(request, result, args.check_render)
+        .map_err(CommandError::compose)?;
+    let should_check =
+        args.check_render || checked.meta().output_format() == sc_composer::OutputFormat::Json;
+    let report = should_check.then(|| sc_composer::RenderCheckReport::RenderChecked {
+        meta: checked.meta().clone(),
+        checked_context: sc_composer::context_summary(&result.variable_sources),
+        diagnostics: Vec::new(),
+    });
+    emit_render_output(request, args, result, &checked, report, context)
+}
 
 pub(super) fn emit_render_output(
     request: &ComposeRequest,
@@ -16,7 +45,7 @@ pub(super) fn emit_render_output(
     checked_output: &sc_composer::CheckedOutput,
     render_check: Option<sc_composer::RenderCheckReport>,
     context: &crate::config_context::CommandContext,
-) -> Result<(), CommandError> {
+) -> Result<i32, CommandError> {
     let warnings = &result.warnings;
     let resolved_path = &result.resolve_result.resolved_path;
     let rendered_text = checked_output.body();
@@ -24,7 +53,7 @@ pub(super) fn emit_render_output(
         && request.guidance_block.as_deref().is_none_or(str::is_empty)
         && request.user_prompt.as_deref().is_none_or(str::is_empty)
         && rendered_text.ends_with("\r\n"));
-    let output_path: Option<&Path> = args.output.as_deref().or(args.append.as_deref());
+    let output_path = args.output_path();
     let output = prepare_render_output(
         request,
         args,
@@ -35,7 +64,16 @@ pub(super) fn emit_render_output(
     )?;
     emit_with(
         context,
-        || render_json_payload(args, resolved_path, rendered_text, render_check, &output),
+        || {
+            render_json_payload(
+                args,
+                output_path,
+                resolved_path,
+                rendered_text,
+                render_check,
+                &output,
+            )
+        },
         warnings,
         crate::exit_codes::SUCCESS,
         || {
@@ -47,7 +85,6 @@ pub(super) fn emit_render_output(
             Ok(())
         },
     )
-    .map(|_| ())
 }
 
 struct RenderOutputInfo {
@@ -96,12 +133,12 @@ fn prepare_render_output(
 
 fn render_json_payload(
     args: &RenderBehaviorArgs,
+    output_path: Option<&Path>,
     resolved_path: &Path,
     rendered_text: &str,
     render_check: Option<sc_composer::RenderCheckReport>,
     output: &RenderOutputInfo,
 ) -> Result<serde_json::Value, CommandError> {
-    let output_path = args.output.as_deref().or(args.append.as_deref());
     let mut payload = if args.dry_run {
         serde_json::json!({
             "would_write": to_forward_slash(&output.derived_path),

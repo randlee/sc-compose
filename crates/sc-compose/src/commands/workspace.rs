@@ -61,7 +61,9 @@ pub(crate) fn run_observability_health(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let health = observer.health();
-    let payload = serde_json::json!({ "logging": observability::health_json_value(&health) });
+    let logging = observability::health_json_value(&health, &health)
+        .map_err(|error| CommandError::render_write(error.into()))?;
+    let payload = serde_json::json!({ "logging": logging });
     emit(context, &payload, &[], crate::exit_codes::SUCCESS, || {
         observability::print_observability_health(&health)
     })

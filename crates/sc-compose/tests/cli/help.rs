@@ -30,7 +30,7 @@ fn help_list_is_stable_and_scriptable() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "exit-codes\nrender\nresolve\nvalidate\nverify\nextract\ntemplate-init\nfrontmatter-init\ninit\nexamples\ntemplates\nreports\nbead\nrepour\nrepour-strategy\nobservability-health\n"
+        "exit-codes\nlint\nrender\nresolve\nvalidate\nverify\nextract\ntemplate-init\nfrontmatter-init\ninit\nexamples\ntemplates\nreports\nbead\nrepour\nrepour-strategy\nobservability-health\n"
     );
 }
 

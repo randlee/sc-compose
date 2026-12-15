@@ -305,6 +305,12 @@ pub(crate) struct RenderBehaviorArgs {
     pub(crate) check_render: bool,
 }
 
+impl RenderBehaviorArgs {
+    pub(crate) fn output_path(&self) -> Option<&std::path::Path> {
+        self.output.as_deref().or(self.append.as_deref())
+    }
+}
+
 #[derive(Debug, Clone, Args)]
 pub(crate) struct ResolveArgs {
     #[command(flatten)]

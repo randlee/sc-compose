@@ -6,7 +6,7 @@ use sc_observability_types::{
 };
 use serde::Serialize;
 
-use super::json::{health_json_from_serialized, health_json_value};
+use super::json::health_json_value;
 use super::logger::build_logger_config;
 
 #[test]
@@ -20,14 +20,14 @@ fn build_logger_config_disables_console_sink_and_keeps_default_retention() {
 #[test]
 fn health_json_value_nulls_unavailable_query_state() {
     let health = sample_health();
-    let value = health_json_value(&health);
+    let value = health_json_value(&health, &health).unwrap();
 
     assert!(value["query"].is_null());
     assert_eq!(value["active_log_path"], "logs/sc-compose.log.jsonl");
 }
 
 #[test]
-fn health_json_value_falls_back_when_serialization_fails() {
+fn health_json_value_reports_serialization_failure() {
     #[derive(Clone, Copy)]
     struct FailingSerialize;
 
@@ -41,14 +41,8 @@ fn health_json_value_falls_back_when_serialization_fails() {
     }
 
     let health = sample_health();
-    let value = health_json_from_serialized(serde_json::to_value(FailingSerialize), &health);
-
-    assert_eq!(value["state"], "Healthy");
-    assert_eq!(value["active_log_path"], "logs/sc-compose.log.jsonl");
-    let Some(serialization_error) = value["serialization_error"].as_str() else {
-        panic!("serialization_error should be a string");
-    };
-    assert!(serialization_error.contains("boom"));
+    let error = health_json_value(&FailingSerialize, &health).unwrap_err();
+    assert!(error.to_string().contains("boom"));
 }
 
 #[test]
@@ -60,16 +54,16 @@ fn render_health_text_lines_formats_unavailable_sections_and_last_error() {
         at: Timestamp::UNIX_EPOCH,
     });
 
-    assert!(health_json_value(&health)["query"].is_null());
-    assert!(health_json_value(&health)["maintenance"].is_null());
+    assert!(health_json_value(&health, &health).unwrap()["query"].is_null());
+    assert!(health_json_value(&health, &health).unwrap()["maintenance"].is_null());
     assert!(
-        health_json_value(&health)["sink_statuses"]
+        health_json_value(&health, &health).unwrap()["sink_statuses"]
             .as_array()
             .unwrap()
             .is_empty()
     );
 
-    assert!(health_json_value(&health)["last_error"]["message"].is_string());
+    assert!(health_json_value(&health, &health).unwrap()["last_error"]["message"].is_string());
 }
 
 fn sample_health() -> LoggingHealthReport {
