@@ -124,10 +124,13 @@ fn pack_error(message: String) -> PyErr {
 }
 
 fn classified_pack_error(error: &PackError) -> PyErr {
-    let message = match std::error::Error::source(error) {
-        Some(source) => format!("{error}: {source}"),
-        None => error.to_string(),
-    };
+    let mut message = error.to_string();
+    let mut cause = std::error::Error::source(error);
+    while let Some(current) = cause {
+        message.push_str(": ");
+        message.push_str(&current.to_string());
+        cause = current.source();
+    }
     let hints = error
         .recovery_hints()
         .into_iter()
@@ -229,4 +232,43 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(get_template, module)?)?;
     module.add_function(wrap_pyfunction!(add_template, module)?)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod error_chain_tests {
+    use super::*;
+
+    #[test]
+    fn classified_pack_error_keeps_nested_sources_once() {
+        Python::initialize();
+        Python::attach(|py| {
+            let error = PackError::Rollback {
+                path: "partial".into(),
+                source: Box::new(PackError::Context {
+                    context: "import context".into(),
+                    source: Box::new(std::io::Error::other("original failure")),
+                }),
+                cleanup: std::io::Error::other("cleanup failure"),
+            };
+            let py_error = classified_pack_error(&error);
+            let exception = py_error.value(py);
+            let text = exception
+                .getattr("message")
+                .unwrap()
+                .extract::<String>()
+                .unwrap();
+            assert_eq!(text.matches("import context").count(), 1, "{text}");
+            assert_eq!(text.matches("original failure").count(), 1, "{text}");
+            assert_eq!(text.matches("cleanup failure").count(), 1, "{text}");
+            assert_eq!(exception.get_type().name().unwrap(), "ScConfigError");
+            assert_eq!(
+                exception
+                    .getattr("code")
+                    .unwrap()
+                    .extract::<String>()
+                    .unwrap(),
+                error.code().as_str()
+            );
+        });
+    }
 }

@@ -498,8 +498,16 @@ fn extract_error_text_includes_library_cause() {
     assert_eq!(result.status.code(), Some(2));
     let stderr = String::from_utf8(result.stderr).unwrap();
     assert!(stderr.contains(error.code().as_str()), "{stderr}");
-    assert!(
-        stderr.contains(&cause),
-        "missing source {cause:?} in {stderr}"
-    );
+    assert_eq!(stderr.matches(&cause).count(), 1, "{stderr}");
+    let result = sc_compose()
+        .arg("extract")
+        .arg(&template)
+        .arg(&rendered)
+        .args(["--format", "json", "--json"])
+        .bounded_output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    let value: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    let message = value["diagnostics"][0]["message"].as_str().unwrap();
+    assert_eq!(message.matches(&cause).count(), 1, "{message}");
 }
