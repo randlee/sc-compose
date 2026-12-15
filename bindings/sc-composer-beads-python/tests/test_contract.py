@@ -667,6 +667,10 @@ def test_pour_formula_matches_direct_cli_contract(
         fake_bd.chmod(fake_bd.stat().st_mode | stat.S_IXUSR)
     shutil.copy2(fake_bd, tmp_path / bd_name)
     monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ.get('PATH', '')}")
+    if os.name == "nt":
+        # Rust's Windows PATH search does not resolve .cmd via PATHEXT. Use the
+        # existing config override for both the direct wheel call and CLI.
+        monkeypatch.setenv("SC_COMPOSE__BD_EXECUTABLE", str(tmp_path / bd_name))
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".beads" / "formulas").mkdir(parents=True)
     formula = tmp_path / ".beads" / "formulas" / "demo.formula.toml.j2"
