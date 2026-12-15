@@ -7,6 +7,8 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Bundled benchmark summary and run report examples render standalone HTML charts.
+
 - The unreleased `sc-compose-config` crate provides `Settings::builtin` for fileless settings.
 - `sc-composer-beads` exposes `ALL`, `as_str`, and `Display` for its wire-named enums.
 - `sc-compose lint [<template>...]` runs the existing template analyzer for named templates, or the repository template-contract sweep with no template. The Python wheel exposes the same behavior as `sc_compose.lint_templates()`.

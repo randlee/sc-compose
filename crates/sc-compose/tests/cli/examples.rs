@@ -181,3 +181,102 @@ fn suggestion_ties_use_name_order_and_unrelated_names_get_only_list_recovery() {
     let stderr = String::from_utf8_lossy(&unknown.stderr);
     assert!(!stderr.contains("did you mean"), "{stderr}");
 }
+
+fn assert_sample_scalars(value: &Value, html: &str) {
+    match value {
+        Value::Array(values) => values
+            .iter()
+            .for_each(|value| assert_sample_scalars(value, html)),
+        Value::Object(values) => values
+            .values()
+            .for_each(|value| assert_sample_scalars(value, html)),
+        Value::Null => {}
+        scalar => {
+            let text = scalar
+                .as_str()
+                .map_or_else(|| scalar.to_string(), str::to_owned);
+            let escaped = text
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+                .replace('"', "&#34;")
+                .replace('\'', "&#39;");
+            assert!(
+                html.contains(&text) || html.contains(&escaped),
+                "missing sample value {text:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn bundled_benchmark_examples_render_their_sample_data() {
+    let fixture = TempFixture::new("benchmark-examples");
+    for name in ["benchmark-summary", "benchmark-run-report"] {
+        let sample_path = repo_root()
+            .join("examples")
+            .join(format!("{name}.sample-vars.json"));
+        let output_path = fixture.path.join(format!("{name}.html"));
+        let result = sc_compose()
+            .args(["examples", name, "--var-file"])
+            .arg(&sample_path)
+            .arg("--output")
+            .arg(&output_path)
+            .arg("--json")
+            .env("SC_COMPOSE_DATA_DIR", repo_root())
+            .bounded_output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(0), "{result:?}");
+        let envelope: Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(envelope["diagnostics"], serde_json::json!([]));
+        let sample: Value = serde_json::from_slice(&std::fs::read(sample_path).unwrap()).unwrap();
+        let html = std::fs::read_to_string(output_path).unwrap();
+        let (before_vendor, after_vendor) = html.split_once("<script>").unwrap();
+        let (vendor, after_vendor) = after_vendor.split_once("</script>").unwrap();
+        assert!(vendor.contains("5.6.0"));
+        let content = format!("{before_vendor}{after_vendor}");
+        assert!(content.contains("echarts.init"));
+        let chart_data = content
+            .split_once("<script id=\"chart-data\" type=\"application/json\">")
+            .unwrap()
+            .1
+            .split_once("</script>")
+            .unwrap()
+            .0;
+        let chart_data: Value = serde_json::from_str(chart_data).unwrap();
+        assert_eq!(chart_data, serde_json::json!({"charts": sample["charts"]}));
+        assert_sample_scalars(&sample, &content);
+        let expected = std::fs::read(
+            repo_root()
+                .join("docs/examples/benchmark-report")
+                .join(format!("{name}.html")),
+        )
+        .unwrap();
+        assert_eq!(
+            html.as_bytes(),
+            expected,
+            "rendered page differs for {name}"
+        );
+    }
+}
+
+#[test]
+fn benchmark_examples_are_listed_with_samples() {
+    let result = sc_compose()
+        .args(["examples", "list", "--json"])
+        .env("SC_COMPOSE_DATA_DIR", repo_root())
+        .bounded_output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(0), "{result:?}");
+    let envelope: Value = serde_json::from_slice(&result.stdout).unwrap();
+    let packs = envelope["payload"]["packs"].as_array().unwrap();
+    for name in ["benchmark-summary", "benchmark-run-report"] {
+        let entry = packs.iter().find(|entry| entry["name"] == name).unwrap();
+        assert_eq!(
+            std::path::Path::new(entry["sample_vars"].as_str().unwrap()),
+            repo_root()
+                .join("examples")
+                .join(format!("{name}.sample-vars.json"))
+        );
+    }
+}

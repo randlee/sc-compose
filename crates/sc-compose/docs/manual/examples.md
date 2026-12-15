@@ -71,6 +71,14 @@ variables:
 $ sc-compose examples evidence-report --var-file examples/evidence-report.sample-vars.json --output evidence-report.xhtml
 ```
 
+The bundled `benchmark-summary` and `benchmark-run-report` examples render
+self-contained HTML benchmark reports using their advertised sample inputs:
+
+```console
+$ sc-compose examples benchmark-summary --var-file "<printed path>" --output report.html
+$ sc-compose examples benchmark-run-report --var-file "<printed path>" --output report.html
+```
+
 The bundled `release-checklist` pack stops with `ERR_RENDER_RAISED` (exit `2`)
 when `channel` is not `stable` or `beta`, and keeps its custom frontmatter data
 under `metadata:`:
