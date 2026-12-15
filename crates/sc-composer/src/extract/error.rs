@@ -91,12 +91,7 @@ impl ExtractError {
     /// Adapter-facing message, preserving the native diagnostic wording.
     #[must_use]
     pub fn message(&self) -> String {
-        if let Self::InvalidRequest { message, .. } = self {
-            message.clone()
-        } else {
-            self.diagnostic()
-                .map_or_else(|| self.to_string(), |diagnostic| diagnostic.message.clone())
-        }
+        self.to_string()
     }
 
     pub(crate) fn invalid_request(message: impl Into<String>) -> Self {
@@ -111,26 +106,6 @@ impl ExtractError {
     }
 
     pub(crate) fn unsupported(message: impl Into<String>, recovery: RecoveryHintKind) -> Self {
-        Self::unsupported_with_boxed(message.into(), recovery, None)
-    }
-
-    pub(crate) fn unsupported_with_source(
-        message: impl Into<String>,
-        recovery: RecoveryHintKind,
-        source: impl Error,
-    ) -> Self {
-        Self::unsupported_with_boxed(
-            message.into(),
-            recovery,
-            Some(ExtractErrorSource::from_error(&source)),
-        )
-    }
-
-    fn unsupported_with_boxed(
-        message: String,
-        recovery: RecoveryHintKind,
-        source: Option<ExtractErrorSource>,
-    ) -> Self {
         Self::UnsupportedSyntax {
             diagnostic: ExtractionDiagnostic::new(
                 DiagnosticCode::ErrExtractUnsupported,
@@ -139,31 +114,11 @@ impl ExtractError {
                 None,
             ),
             recovery_hints: vec![RecoveryHint::new(recovery)],
-            source,
+            source: None,
         }
     }
 
     pub(crate) fn malformed(message: impl Into<String>, recovery: RecoveryHintKind) -> Self {
-        Self::malformed_with_boxed(message.into(), recovery, None)
-    }
-
-    pub(crate) fn malformed_with_source(
-        message: impl Into<String>,
-        recovery: RecoveryHintKind,
-        source: impl Error,
-    ) -> Self {
-        Self::malformed_with_boxed(
-            message.into(),
-            recovery,
-            Some(ExtractErrorSource::from_error(&source)),
-        )
-    }
-
-    fn malformed_with_boxed(
-        message: String,
-        recovery: RecoveryHintKind,
-        source: Option<ExtractErrorSource>,
-    ) -> Self {
         Self::MalformedXml {
             diagnostic: ExtractionDiagnostic::new(
                 DiagnosticCode::ErrExtractMalformed,
@@ -172,7 +127,7 @@ impl ExtractError {
                 None,
             ),
             recovery_hints: vec![RecoveryHint::new(recovery)],
-            source,
+            source: None,
         }
     }
 
@@ -189,18 +144,14 @@ impl ExtractError {
         }
     }
 
-    pub(crate) fn format_error_with_source(
-        code: DiagnosticCode,
-        kind: ExtractionDiagnosticKind,
-        message: impl Into<String>,
-        recovery: RecoveryHintKind,
-        source: impl Error,
-    ) -> Self {
-        Self::FormatError {
-            diagnostic: ExtractionDiagnostic::new(code, kind, message, None),
-            recovery_hints: vec![RecoveryHint::new(recovery)],
-            source: Some(ExtractErrorSource::from_error(&source)),
-        }
+    pub(crate) fn with_source(mut self, source: &impl Error) -> Self {
+        let (Self::InvalidRequest { source: slot, .. }
+        | Self::MalformedXml { source: slot, .. }
+        | Self::UnsupportedSyntax { source: slot, .. }
+        | Self::AmbiguousStructure { source: slot, .. }
+        | Self::FormatError { source: slot, .. }) = &mut self;
+        *slot = Some(ExtractErrorSource::from_error(source));
+        self
     }
 
     pub(crate) fn ambiguous_delimiter(message: impl Into<String>) -> Self {
@@ -343,13 +294,7 @@ impl ErrorSpec {
         message: impl Into<String>,
         source: impl Error,
     ) -> ExtractError {
-        ExtractError::format_error_with_source(
-            self.code,
-            self.kind,
-            message,
-            self.recovery_hint(),
-            source,
-        )
+        self.error(message).with_source(&source)
     }
 }
 
@@ -510,16 +455,10 @@ mod tests {
             ExtractError::unsupported("unsupported", hint.clone()),
             ExtractError::malformed("malformed", hint.clone()),
             ExtractError::ambiguous("ambiguous", None, hint.clone()),
-            ExtractError::unsupported_with_source(
-                "unsupported source",
-                hint.clone(),
-                std::io::Error::other("cause"),
-            ),
-            ExtractError::malformed_with_source(
-                "malformed source",
-                hint.clone(),
-                std::io::Error::other("cause"),
-            ),
+            ExtractError::unsupported("unsupported source", hint.clone())
+                .with_source(&std::io::Error::other("cause")),
+            ExtractError::malformed("malformed source", hint.clone())
+                .with_source(&std::io::Error::other("cause")),
         ];
         for (error, (message, code)) in errors.iter().zip([
             ("unsupported", "ERR_EXTRACT_UNSUPPORTED"),

@@ -168,14 +168,6 @@ mod tests {
     }
 
     #[test]
-    fn parse_allows_omitted_default_pass_duplicates() {
-        let parsed = parse_template_document("---\n---\n---\n---\nbody").unwrap();
-        assert_eq!(parsed.passes().len(), 2);
-        assert_eq!(parsed.passes()[0].pass_number(), 1);
-        assert_eq!(parsed.passes()[1].pass_number(), 1);
-    }
-
-    #[test]
     fn schema_presence_distinguishes_explicit_empty_from_absent() {
         for header in [
             "required_variables: []",

@@ -38,7 +38,7 @@ impl ExpansionState {
             ComposeError::from(IncludeError::new(
                 DiagnosticCode::ErrConfigRead,
                 crate::fill(RESOLVED_INCLUDE_MANIFEST, &[&error]),
-                self.active_chain.clone(),
+                Vec::new(),
             ))
         })?;
 

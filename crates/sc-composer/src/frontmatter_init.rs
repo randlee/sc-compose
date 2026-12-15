@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::{ComposeError, ConfigError, FrontmatterInitResult, VariableName, discover_tokens};
+use crate::{ComposeError, FrontmatterInitResult, discover_tokens};
 
 /// Insert or rewrite normalized frontmatter for a single template.
 ///
@@ -24,7 +24,7 @@ pub fn frontmatter_init(
     let discovered = discover_tokens(parsed.body())
         .into_iter()
         .collect::<Vec<_>>();
-    let frontmatter_text = build_frontmatter(&discovered, false)?;
+    let frontmatter_text = crate::template_header::single_pass_header(&discovered, false)?;
     let template_text = format!("{frontmatter_text}{}", parsed.body());
     let would_change = edit.write(&template_text, dry_run)?;
 
@@ -36,13 +36,6 @@ pub fn frontmatter_init(
         changed: !dry_run && would_change,
         would_change,
     })
-}
-
-pub(crate) fn build_frontmatter(
-    discovered: &[VariableName],
-    json: bool,
-) -> Result<String, ConfigError> {
-    crate::template_header::single_pass_header(discovered, json)
 }
 
 #[cfg(test)]

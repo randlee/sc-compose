@@ -194,7 +194,7 @@ fn render_expanded(
     options: (bool, Option<(&str, &str)>),
 ) -> Result<(String, Option<u8>), ComposeError> {
     let (preserve_crlf, variable_delimiters) = options;
-    let parsed = parsed_root_template(expanded, resolved_path);
+    let root_passes = expanded.root_passes(&[resolved_path]);
     let json_escape_mode =
         expanded.effective_json_escape_mode(request.policy.json_escape_mode, &[resolved_path]);
     let template_name = resolved_template_name(resolved_path);
@@ -205,15 +205,15 @@ fn render_expanded(
             error.located_in(expanded, resolved_path, &request.root, &request.policy)
         }
     };
-    let rendered = if variable_delimiters.is_none() && parsed.passes().len() > 1 {
+    let rendered = if variable_delimiters.is_none() && root_passes.len() > 1 {
         let contexts = build_pass_contexts(
-            parsed.passes(),
+            root_passes,
             &request.policy.passes,
             validation_state,
             resolved_path,
         );
         let passes = render_all_with_observer(
-            &parsed,
+            (root_passes, &expanded.text),
             &contexts,
             (&template_name, Some(resolved_path)),
             observer,
@@ -263,14 +263,6 @@ fn report_rendered_bytes(observer: &mut dyn CompositionObserver, count: usize) {
     });
 }
 
-fn parsed_root_template(
-    expanded: &crate::ExpandedTemplate,
-    resolved_path: &std::path::Path,
-) -> ParsedTemplate {
-    let root_passes = expanded.root_passes(&[resolved_path]).to_vec();
-    ParsedTemplate::from_parts(root_passes, expanded.text.clone())
-}
-
 /// Render all passes in sequence for a parsed multi-pass template.
 ///
 /// # Errors
@@ -284,7 +276,7 @@ pub fn render_all(
 ) -> Result<String, ComposeError> {
     let mut observer = NoopObserver;
     render_all_with_observer(
-        parsed,
+        (parsed.passes(), parsed.body()),
         contexts,
         ("inline", None),
         &mut observer,
@@ -393,7 +385,7 @@ fn build_pass_contexts(
 }
 
 fn render_all_with_observer(
-    parsed: &ParsedTemplate,
+    source: (&[Frontmatter], &str),
     contexts: &[(u8, BTreeMap<VariableName, InputValue>)],
     template: (&str, Option<&Path>),
     observer: &mut dyn CompositionObserver,
@@ -401,29 +393,24 @@ fn render_all_with_observer(
     json_escape_mode: crate::JsonEscapeMode,
     output_options: (Option<OutputFormat>, bool),
 ) -> Result<PassRenderResult, ComposeError> {
+    let (passes, source_body) = source;
     let (template_name, template_path) = template;
     let (output_format, preserve_crlf) = output_options;
-    if contexts.len() != parsed.passes().len() {
+    if contexts.len() != passes.len() {
         return Err(ConfigError::new(
             DiagnosticCode::ErrConfigParse,
             crate::fill(
                 EXPECTED_RENDER_CONTEXTS,
-                &[
-                    &parsed.passes().len(),
-                    &parsed.passes().len(),
-                    &contexts.len(),
-                ],
+                &[&passes.len(), &passes.len(), &contexts.len()],
             ),
         )
         .into());
     }
 
-    let mut body = parsed.body().to_owned();
+    let mut body = source_body.to_owned();
     let mut failing_pass = None;
     let mut first_pass = true;
-    for (frontmatter, (context_pass_number, variables)) in
-        parsed.passes().iter().zip(contexts.iter())
-    {
+    for (frontmatter, (context_pass_number, variables)) in passes.iter().zip(contexts.iter()) {
         let header_pass_number = frontmatter.pass_number();
         if *context_pass_number != header_pass_number {
             return Err(ConfigError::new(

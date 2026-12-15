@@ -49,7 +49,6 @@ pub(crate) const FAILED_TO_APPEND: &str = "failed to append JSON record; rollbac
 pub(crate) const FAILED_TO_READ_4: &str = "failed to read {0}";
 pub(crate) const INCLUDE_DEPTH_EXCEEDED: &str = "include depth exceeded maximum of {0}";
 pub(crate) const INCLUDE_CYCLE_DETECTED: &str = "include cycle detected at {0}";
-pub(crate) const CACHED_INCLUDE_SOURCE: &str = "cached include source is unavailable: {0}";
 pub(crate) const FAILED_TO_HASH: &str = "failed to hash template {0}: {1}";
 pub(crate) const TEMPLATE_FILE_IS: &str = "template file is not valid UTF-8: {0}";
 pub(crate) const RESOLVED_INCLUDE_MANIFEST: &str = "resolved include manifest is invalid: {0}";

@@ -81,13 +81,6 @@ impl<'de> Deserialize<'de> for YamlKey {
             {
                 Ok(YamlKey(v.to_owned()))
             }
-
-            fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
-            where
-                E: de::Error,
-            {
-                Ok(YamlKey(v))
-            }
         }
 
         deserializer.deserialize_any(KeyVisitor)
@@ -176,13 +169,6 @@ impl<'de> Visitor<'de> for NodeVisitor<'_> {
         E: de::Error,
     {
         Ok(YamlNode::String(v.to_owned()))
-    }
-
-    fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::String(v))
     }
 
     fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E>

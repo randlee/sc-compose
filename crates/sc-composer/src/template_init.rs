@@ -66,6 +66,10 @@ struct PlannedReplacement {
 }
 
 impl PlannedReplacement {
+    fn label(&self) -> String {
+        format!("{}={}", self.variable_name.as_str(), self.value)
+    }
+
     fn render_token(&self) -> String {
         format!(
             "{} {} {}",
@@ -165,11 +169,7 @@ fn apply_replacements(
     let mut missing = Vec::new();
     for replacement in replacements {
         if !original.contains(&replacement.value) {
-            missing.push(format!(
-                "{}={}",
-                replacement.variable_name.as_str(),
-                replacement.value
-            ));
+            missing.push(replacement.label());
         }
     }
     if !missing.is_empty() {
@@ -191,11 +191,7 @@ fn apply_replacements(
             consume_json_string_quotes,
         );
         if spans.is_empty() {
-            unavailable.push(format!(
-                "{}={}",
-                replacement.variable_name.as_str(),
-                replacement.value
-            ));
+            unavailable.push(replacement.label());
             continue;
         }
         for (start, end) in spans {
@@ -275,7 +271,7 @@ fn build_stacked_frontmatter(
             .iter()
             .map(|(name, _)| name.clone())
             .collect::<Vec<_>>();
-        return crate::frontmatter_init::build_frontmatter(&variables, is_json_template);
+        return crate::template_header::single_pass_header(&variables, is_json_template);
     }
 
     let mut text = String::new();

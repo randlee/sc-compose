@@ -82,11 +82,11 @@ pub(crate) fn extract_xml(
     validate_input_size(request.template, "template")?;
     validate_input_size(request.rendered, "rendered XML")?;
     let parsed_template = parse_template_document(request.template).map_err(|error| {
-        ExtractError::unsupported_with_source(
+        ExtractError::unsupported(
             crate::fill(TEMPLATE_FRONTMATTER_IS_2, &[&error]),
             unsupported_hint(),
-            error,
         )
+        .with_source(&error)
     })?;
     let template_source = parsed_template.body();
     let normalized = normalize_rendered(request.rendered)?;
@@ -110,7 +110,7 @@ pub(crate) fn extract_xml(
     let mut captures = Vec::new();
     let mut evidence = Evidence::default();
     collect_expected_evidence(&template, template.root, &mut evidence)?;
-    let root_path = vec![XmlPathSegment::Element {
+    let mut root_path = vec![XmlPathSegment::Element {
         name: template.element(template.root).name.clone(),
         ordinal: 0,
     }];
@@ -119,7 +119,7 @@ pub(crate) fn extract_xml(
         template.root,
         &rendered,
         rendered.root,
-        &root_path,
+        &mut root_path,
         &mut captures,
         &mut evidence,
     )?;
@@ -184,7 +184,7 @@ fn missing_occurrence_report(
     collect_template_occurrences(
         template,
         template.root,
-        &[XmlPathSegment::Element {
+        &mut vec![XmlPathSegment::Element {
             name: template.element(template.root).name.clone(),
             ordinal: 0,
         }],
@@ -283,7 +283,7 @@ fn malformed_with_source<E>(message: String, source: E) -> ExtractError
 where
     E: StdError + Send + Sync + 'static,
 {
-    ExtractError::malformed_with_source(message, malformed_hint(), source)
+    ExtractError::malformed(message, malformed_hint()).with_source(&source)
 }
 
 pub(super) fn unsupported_hint() -> RecoveryHintKind {

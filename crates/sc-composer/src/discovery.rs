@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::frontmatter::ParsedTemplate;
+use crate::frontmatter::{Frontmatter, ParsedTemplate};
 use crate::types::VariableName;
 
 mod identifiers;
@@ -248,24 +248,21 @@ pub(crate) fn has_bare_for_loop_over(text: &str, variable: &str) -> bool {
 pub fn discover_all_pass_tokens(
     parsed: &ParsedTemplate,
 ) -> BTreeMap<usize, BTreeSet<VariableName>> {
-    discover_all_pass_tokens_for(parsed, ScanMode::WholeStatement)
+    discover_all_pass_tokens_for(parsed.passes(), parsed.body(), ScanMode::WholeStatement)
 }
 
 /// Per-pass discovery with an explicit compatibility or argument-only scan.
 pub(crate) fn discover_all_pass_tokens_for(
-    parsed: &ParsedTemplate,
+    passes: &[Frontmatter],
+    body: &str,
     mode: ScanMode,
 ) -> BTreeMap<usize, BTreeSet<VariableName>> {
-    parsed
-        .passes()
+    passes
         .iter()
         .map(|frontmatter| {
             let pass_number = usize::from(frontmatter.pass_number());
             let brace_count = pass_number + 1;
-            (
-                pass_number,
-                discover_tokens_for(parsed.body(), brace_count, mode),
-            )
+            (pass_number, discover_tokens_for(body, brace_count, mode))
         })
         .collect()
 }

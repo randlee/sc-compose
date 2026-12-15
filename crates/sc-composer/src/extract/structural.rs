@@ -127,7 +127,7 @@ pub(super) fn match_document(
         format,
         maximum,
     };
-    matched.walk(template, rendered, &[])?;
+    matched.walk(template, rendered, &mut Vec::new())?;
     Ok(matched)
 }
 
@@ -136,7 +136,7 @@ impl Matched {
         &mut self,
         template: &Node<'_>,
         rendered: &Node<'_>,
-        path: &[Segment],
+        path: &mut Vec<Segment>,
     ) -> Result<(), ExtractError> {
         match (template, rendered) {
             (Node::Map(template), Node::Map(rendered)) => self.map(template, rendered, path)?,
@@ -177,7 +177,7 @@ impl Matched {
         &mut self,
         template: &[(&str, Node<'_>)],
         rendered: &[(&str, Node<'_>)],
-        path: &[Segment],
+        path: &mut Vec<Segment>,
     ) -> Result<(), ExtractError> {
         let rendered_by_key = rendered
             .iter()
@@ -188,12 +188,9 @@ impl Matched {
             let rendered_value = rendered_by_key
                 .get(key)
                 .ok_or_else(|| self.format.errors().missing_path(&format_path(path), key))?;
-            let child = path
-                .iter()
-                .cloned()
-                .chain([Segment::Key((*key).to_owned())])
-                .collect::<Vec<_>>();
-            self.walk(template_value, rendered_value, &child)?;
+            path.push(Segment::Key((*key).to_owned()));
+            self.walk(template_value, rendered_value, path)?;
+            path.pop();
         }
         let template_keys = template.iter().map(|(key, _)| *key).collect::<HashSet<_>>();
         if rendered.iter().any(|(key, _)| !template_keys.contains(key)) {
@@ -215,7 +212,7 @@ impl Matched {
         &mut self,
         template: &[Node<'_>],
         rendered: &[Node<'_>],
-        path: &[Segment],
+        path: &mut Vec<Segment>,
     ) -> Result<(), ExtractError> {
         if template.len() != rendered.len() {
             let kind = match self.format {
@@ -236,12 +233,9 @@ impl Matched {
             ));
         }
         for (index, (template, rendered)) in template.iter().zip(rendered).enumerate() {
-            let child = path
-                .iter()
-                .cloned()
-                .chain([Segment::Index(index)])
-                .collect::<Vec<_>>();
-            self.walk(template, rendered, &child)?;
+            path.push(Segment::Index(index));
+            self.walk(template, rendered, path)?;
+            path.pop();
         }
         Ok(())
     }

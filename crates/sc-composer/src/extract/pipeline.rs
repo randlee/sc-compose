@@ -1,6 +1,6 @@
 //! Shared structural extraction sequencing; format adapters retain their parsers and guards.
 
-use super::{ExtractError, ExtractRequest, ExtractionReport, confidence, input_limits, structural};
+use super::{ExtractError, ExtractRequest, ExtractionReport, input_limits, structural};
 use crate::messages::TEMPLATE_FRONTMATTER_IS;
 
 pub(super) const MAXIMUM_NESTING_DEPTH: usize = 64;
@@ -56,8 +56,7 @@ pub(super) fn extract<T, P, S: Clone>(
         spec.format,
         MAXIMUM_OCCURRENCES,
     )?;
-    let confidence =
-        confidence::evidence_confidence(matched.compared_values, matched.compared_values);
+    let confidence = f64::from(u8::from(matched.compared_values > 0));
     let (values, occurrences) = super::collect_captures(
         request,
         matched.captures.into_iter().map(|capture| {

@@ -27,14 +27,15 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
             .cloned()
             .unwrap_or_default();
         let status = validate_required_path(&state.context, variable);
-        let should_report_array_shape = matches!(&status, RequiredPathStatus::Satisfied)
+        let array_mismatch = (matches!(&status, RequiredPathStatus::Satisfied)
             && !variable.as_str().contains('.')
-            && !has_dotted_required_sibling(state, variable)
-            && state.context.get(variable).is_some_and(|value| {
-                !value.is_array()
-                    && source
-                        .is_some_and(|source| has_bare_for_loop_over(source, variable.as_str()))
-            });
+            && !has_dotted_required_sibling(state, variable))
+        .then_some(state.context.get(variable))
+        .flatten()
+        .filter(|value| {
+            !value.is_array()
+                && source.is_some_and(|source| has_bare_for_loop_over(source, variable.as_str()))
+        });
 
         let diagnostic = match status {
             RequiredPathStatus::Satisfied => None,
@@ -62,11 +63,7 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
             ));
         }
 
-        if should_report_array_shape {
-            let value = state
-                .context
-                .get(variable)
-                .expect("array-shape check requires a present context value");
+        if let Some(value) = array_mismatch {
             diagnostics.push(required_path_diagnostic(
                 DiagnosticCode::ErrValArrayShapeMismatch,
                 origin,

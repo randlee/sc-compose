@@ -43,7 +43,7 @@ impl XmlDocument {
 
 pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ExtractError> {
     let mut reader = configured_reader(source);
-    let mut stack: Vec<(String, BTreeMap<String, String>, Vec<XmlNode>)> = Vec::new();
+    let mut stack: Vec<XmlElement> = Vec::new();
     let mut root = None;
     let mut elements = Vec::new();
     loop {
@@ -55,7 +55,11 @@ pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ExtractError> {
                 validate_parse_depth(stack.len())?;
                 let name = decode_name(element.name().as_ref())?;
                 let attributes = decode_attributes(&reader, &element)?;
-                stack.push((name, attributes, Vec::new()));
+                stack.push(XmlElement {
+                    name,
+                    attributes,
+                    children: Vec::new(),
+                });
             }
             Event::Empty(element) => {
                 validate_parse_depth(stack.len())?;
@@ -73,19 +77,10 @@ pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ExtractError> {
                 )?;
             }
             Event::End(_) => {
-                let (name, attributes, children) = stack
+                let element = stack
                     .pop()
                     .ok_or_else(|| super::malformed("unexpected XML closing tag".to_owned()))?;
-                attach_element(
-                    &mut stack,
-                    &mut root,
-                    &mut elements,
-                    XmlElement {
-                        name,
-                        attributes,
-                        children,
-                    },
-                )?;
+                attach_element(&mut stack, &mut root, &mut elements, element)?;
             }
             Event::Text(text) => {
                 attach_text(&mut stack, decode_xml_text(text.as_ref())?)?;
@@ -169,7 +164,7 @@ fn decode_xml_cdata(bytes: &[u8]) -> Result<String, ExtractError> {
 
 fn reject_post_root_content(
     root: Option<XmlElementId>,
-    stack: &[(String, BTreeMap<String, String>, Vec<XmlNode>)],
+    stack: &[XmlElement],
 ) -> Result<(), ExtractError> {
     if root.is_some() && stack.is_empty() {
         return Err(super::malformed(
@@ -207,15 +202,15 @@ fn decode_attributes(
 }
 
 fn attach_element(
-    stack: &mut [(String, BTreeMap<String, String>, Vec<XmlNode>)],
+    stack: &mut [XmlElement],
     root: &mut Option<XmlElementId>,
     elements: &mut Vec<XmlElement>,
     element: XmlElement,
 ) -> Result<(), ExtractError> {
     let id = XmlElementId(elements.len());
     elements.push(element);
-    if let Some((_, _, children)) = stack.last_mut() {
-        children.push(XmlNode::Element(id));
+    if let Some(parent) = stack.last_mut() {
+        parent.children.push(XmlNode::Element(id));
     } else if root.is_some() {
         return Err(super::malformed(
             "XML input contains more than one root element".to_owned(),
@@ -226,10 +221,7 @@ fn attach_element(
     Ok(())
 }
 
-fn attach_text(
-    stack: &mut [(String, BTreeMap<String, String>, Vec<XmlNode>)],
-    value: String,
-) -> Result<(), ExtractError> {
+fn attach_text(stack: &mut [XmlElement], value: String) -> Result<(), ExtractError> {
     if stack.is_empty() {
         if value.trim().is_empty() {
             return Ok(());
@@ -241,10 +233,12 @@ fn attach_text(
     if value.is_empty() {
         return Ok(());
     }
-    if let Some(XmlNode::Text(previous)) = stack.last_mut().and_then(|entry| entry.2.last_mut()) {
+    if let Some(XmlNode::Text(previous)) =
+        stack.last_mut().and_then(|entry| entry.children.last_mut())
+    {
         previous.push_str(&value);
-    } else if let Some((_, _, children)) = stack.last_mut() {
-        children.push(XmlNode::Text(value));
+    } else if let Some(parent) = stack.last_mut() {
+        parent.children.push(XmlNode::Text(value));
     }
     Ok(())
 }

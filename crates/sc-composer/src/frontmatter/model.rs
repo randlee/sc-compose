@@ -106,12 +106,6 @@ pub struct ParsedTemplate {
 }
 
 impl ParsedTemplate {
-    /// Construct a parsed template from already-normalized parts.
-    #[must_use]
-    pub(crate) fn from_parts(passes: Vec<Frontmatter>, body: String) -> Self {
-        Self { passes, body }
-    }
-
     /// Borrow the outermost parsed frontmatter if one existed.
     #[must_use]
     pub fn frontmatter(&self) -> Option<&Frontmatter> {

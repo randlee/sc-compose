@@ -6,35 +6,30 @@ impl ComposeError {
     /// Project this error into stable structured diagnostics.
     #[must_use]
     pub fn diagnostics(&self) -> Vec<Diagnostic> {
-        compose_error_diagnostics(self)
-    }
-}
-
-fn compose_error_diagnostics(error: &ComposeError) -> Vec<Diagnostic> {
-    match error {
-        ComposeError::Validation(validation) if !validation.diagnostics().is_empty() => {
-            validation.diagnostics().to_vec()
-        }
-        ComposeError::Resolve(resolve) => vec![Diagnostic::new(
-            DiagnosticSeverity::Error,
-            resolve.code(),
-            resolve.message(),
-        )],
-        ComposeError::Include(include) => vec![
-            Diagnostic::new(DiagnosticSeverity::Error, include.code(), include.message())
-                .with_include_chain(include.include_chain().to_vec()),
-        ],
-        ComposeError::Validation(validation) => vec![Diagnostic::new(
-            DiagnosticSeverity::Error,
-            validation.code(),
-            validation.message(),
-        )],
-        ComposeError::Render(render) => vec![render_diagnostic(render)],
-        ComposeError::Config(config) => vec![Diagnostic::new(
-            DiagnosticSeverity::Error,
-            config.code(),
-            config_diagnostic_message(config),
-        )],
+        let (code, message) = match self {
+            ComposeError::Validation(validation) if !validation.diagnostics().is_empty() => {
+                return validation.diagnostics().to_vec();
+            }
+            ComposeError::Resolve(resolve) => (resolve.code(), resolve.message()),
+            ComposeError::Validation(validation) => (validation.code(), validation.message()),
+            ComposeError::Include(include) => {
+                return vec![
+                    Diagnostic::new(DiagnosticSeverity::Error, include.code(), include.message())
+                        .with_include_chain(include.include_chain().to_vec()),
+                ];
+            }
+            ComposeError::Render(render) => return vec![render_diagnostic(render)],
+            ComposeError::Config(config) => {
+                let mut message = config.message().to_owned();
+                super::display::append_source_chain(&mut message, config);
+                return vec![Diagnostic::new(
+                    DiagnosticSeverity::Error,
+                    config.code(),
+                    message,
+                )];
+            }
+        };
+        vec![Diagnostic::new(DiagnosticSeverity::Error, code, message)]
     }
 }
 
@@ -56,10 +51,4 @@ fn render_diagnostic(render: &crate::RenderError) -> Diagnostic {
         diagnostic = diagnostic.with_path(path.to_owned());
     }
     diagnostic
-}
-
-fn config_diagnostic_message(error: &crate::ConfigError) -> String {
-    let mut message = error.message().to_owned();
-    super::display::append_source_chain(&mut message, error);
-    message
 }

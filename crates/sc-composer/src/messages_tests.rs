@@ -51,7 +51,6 @@ mod tests {
         (m::FAILED_TO_READ_4, &["<output>"], "failed to read <output>"),
         (m::INCLUDE_DEPTH_EXCEEDED, &["<max_depth>"], "include depth exceeded maximum of <max_depth>"),
         (m::INCLUDE_CYCLE_DETECTED, &["<path>"], "include cycle detected at <path>"),
-        (m::CACHED_INCLUDE_SOURCE, &["<path>"], "cached include source is unavailable: <path>"),
         (m::FAILED_TO_HASH, &["<path>", "<error>"], "failed to hash template <path>: <error>"),
         (m::TEMPLATE_FILE_IS, &["<path>"], "template file is not valid UTF-8: <path>"),
         (m::RESOLVED_INCLUDE_MANIFEST, &["<error>"], "resolved include manifest is invalid: <error>"),

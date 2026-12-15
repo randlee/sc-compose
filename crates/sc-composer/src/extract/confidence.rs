@@ -16,16 +16,13 @@ mod tests {
 
     #[test]
     fn same_evidence_gives_same_confidence_across_formats() {
-        let formats = ["JSON", "YAML", "TOML", "raw text", "XML"];
         let cases: [(usize, usize, f64); 3] = [(3, 4, 0.75), (0, 4, 0.0), (4, 4, 1.0)];
         for (matched, total, expected) in cases {
-            for format in formats {
-                assert_eq!(
-                    evidence_confidence(matched, total).to_bits(),
-                    expected.to_bits(),
-                    "{format} confidence for {matched}/{total} evidence"
-                );
-            }
+            assert_eq!(
+                evidence_confidence(matched, total).to_bits(),
+                expected.to_bits(),
+                "confidence for {matched}/{total} evidence"
+            );
         }
     }
 }

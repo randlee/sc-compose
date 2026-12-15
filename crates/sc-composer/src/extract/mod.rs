@@ -306,10 +306,10 @@ impl<P, S> ExtractionReport<P, S> {
     /// Returns [`ExtractError::InvalidRequest`] when confidence is not finite
     /// or falls outside the inclusive range `0.0..=1.0`.
     pub fn new_with_ambiguity_code(
-        values: BTreeMap<VariableName, String>,
+        mut values: BTreeMap<VariableName, String>,
         occurrences: Vec<ExtractionOccurrence<P, S>>,
         mut confidence: f64,
-        diagnostics: Vec<ExtractionDiagnostic>,
+        mut diagnostics: Vec<ExtractionDiagnostic>,
         ambiguity_code: DiagnosticCode,
     ) -> Result<Self, ExtractError> {
         if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
@@ -318,16 +318,13 @@ impl<P, S> ExtractionReport<P, S> {
             ));
         }
 
-        let mut values = values;
-        let mut diagnostics = diagnostics;
         let mut seen = BTreeSet::new();
-        let mut duplicate_diagnostics = Vec::new();
         let mut has_duplicates = false;
         for (index, occurrence) in occurrences.iter().enumerate() {
             if !seen.insert(&occurrence.variable) {
                 has_duplicates = true;
                 values.remove(&occurrence.variable);
-                duplicate_diagnostics.push(ExtractionDiagnostic::new(
+                diagnostics.push(ExtractionDiagnostic::new(
                     ambiguity_code,
                     ExtractionDiagnosticKind::Ambiguous,
                     crate::fill(VARIABLE_HAS_MULTIPLE, &[&occurrence.variable]),
@@ -335,7 +332,6 @@ impl<P, S> ExtractionReport<P, S> {
                 ));
             }
         }
-        diagnostics.extend(duplicate_diagnostics);
         if has_duplicates {
             confidence = confidence.min(0.5);
             if !diagnostics

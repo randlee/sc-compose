@@ -7,7 +7,7 @@ use time::macros::format_description;
 
 use crate::ExpandedTemplate;
 use crate::discovery::{ScanMode, discover_all_pass_tokens_for, discover_tokens_for};
-use crate::frontmatter::{Frontmatter, ParsedTemplate};
+use crate::frontmatter::Frontmatter;
 use crate::types::{ComposeRequest, VariableName, VariableSource};
 
 use super::ValidationState;
@@ -94,11 +94,9 @@ fn populate_pass_validation_maps(
         return;
     }
 
-    let parsed = ParsedTemplate::from_parts(root_passes.to_vec(), expanded.text.clone());
-
-    let referenced_variables_by_pass = discover_all_pass_tokens_for(&parsed, mode);
-    let root_pass_declared = parsed
-        .passes()
+    let referenced_variables_by_pass =
+        discover_all_pass_tokens_for(root_passes, &expanded.text, mode);
+    let root_pass_declared = root_passes
         .iter()
         .flat_map(|pass| {
             pass.required_variables()
@@ -120,8 +118,7 @@ fn populate_pass_validation_maps(
         .cloned()
         .collect();
     state.referenced_variables_by_pass = referenced_variables_by_pass;
-    state.declared_variables_by_pass = parsed
-        .passes()
+    state.declared_variables_by_pass = root_passes
         .iter()
         .map(|pass| {
             let declared = shared_declared
@@ -135,7 +132,7 @@ fn populate_pass_validation_maps(
         })
         .collect();
 
-    for pass in parsed.passes() {
+    for pass in root_passes {
         let pass_number = usize::from(pass.pass_number());
         for variable in pass.defaults().keys() {
             state
@@ -159,33 +156,27 @@ pub(crate) fn inject_builtin_vars(state: &mut ValidationState, template_path: &P
 
 fn inject_builtins(state: &mut ValidationState, template_name: String) {
     let now = OffsetDateTime::now_utc();
-    insert_builtin_var(state, super::BUILTIN_VARIABLE_NAMES[0], template_name);
-    insert_builtin_var(state, super::BUILTIN_VARIABLE_NAMES[1], current_hostname());
-    insert_builtin_var(state, super::BUILTIN_VARIABLE_NAMES[2], current_username());
-    insert_builtin_var(
-        state,
-        super::BUILTIN_VARIABLE_NAMES[3],
-        format_render_date(now),
-    );
-    insert_builtin_var(
-        state,
-        super::BUILTIN_VARIABLE_NAMES[4],
-        format_render_timestamp(now),
-    );
+    let values = [
+        (super::TEMPLATE_NAME, template_name),
+        (super::HOSTNAME, current_hostname()),
+        (super::USERNAME, current_username()),
+        (super::RENDER_DATE, format_render_date(now)),
+        (super::RENDER_TIMESTAMP, format_render_timestamp(now)),
+    ];
+    for (raw, value) in values {
+        insert_builtin_var(state, raw, value);
+    }
 }
 
 fn declare_builtin_variables(state: &mut ValidationState) {
     for raw_name in super::BUILTIN_VARIABLE_NAMES {
-        if let Ok(name) = VariableName::new(raw_name) {
-            state.declared_variables.insert(name);
-        }
+        let name = VariableName::new(raw_name).expect("built-in variable name is valid");
+        state.declared_variables.insert(name);
     }
 }
 
 fn insert_builtin_var(state: &mut ValidationState, raw_name: &'static str, value: String) {
-    let Ok(name) = VariableName::new(raw_name) else {
-        return;
-    };
+    let name = VariableName::new(raw_name).expect("built-in variable name is valid");
     let preserve_caller_value = matches!(
         state.variable_sources.get(&name),
         Some(VariableSource::Environment | VariableSource::ExplicitInput)

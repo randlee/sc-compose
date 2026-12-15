@@ -260,11 +260,7 @@ fn push_extra_input_diagnostics(
             .collect::<BTreeSet<_>>(),
     );
 
-    for variable in provided_variables
-        .difference(&declared_or_referenced)
-        .cloned()
-        .collect::<Vec<_>>()
-    {
+    for variable in provided_variables.difference(&declared_or_referenced) {
         let diagnostic = at(
             severity,
             DiagnosticCode::ErrValExtraInput,
@@ -342,14 +338,11 @@ fn default_usage_diagnostics(state: &ValidationState) -> Vec<Diagnostic> {
         .variable_sources
         .iter()
         .filter_map(|(variable, source)| {
-            if !matches!(
-                source,
-                VariableSource::TemplateInputDefault
-                    | VariableSource::FrontmatterDefault
-                    | VariableSource::IncludedDefault
-            ) {
-                return None;
-            }
+            let carries_origin = match source {
+                VariableSource::FrontmatterDefault | VariableSource::IncludedDefault => true,
+                VariableSource::TemplateInputDefault => false,
+                _ => return None,
+            };
             let used_by_reference = default_used_by_reference(state, variable);
             let used_by_required = state
                 .required_origins
@@ -368,18 +361,14 @@ fn default_usage_diagnostics(state: &ValidationState) -> Vec<Diagnostic> {
                 crate::fill(VARIABLE_NOT_PROVIDED, &[&variable, &value_json]),
             );
 
-            Some(match source {
-                VariableSource::FrontmatterDefault | VariableSource::IncludedDefault => {
-                    if let Some(path) = state.default_origins.get(variable).and_then(Clone::clone) {
-                        diagnostic.with_path(path)
-                    } else {
-                        diagnostic
-                    }
+            Some(if carries_origin {
+                if let Some(path) = state.default_origins.get(variable).and_then(Clone::clone) {
+                    diagnostic.with_path(path)
+                } else {
+                    diagnostic
                 }
-                VariableSource::TemplateInputDefault => diagnostic,
-                VariableSource::ExplicitInput
-                | VariableSource::Environment
-                | VariableSource::Builtin => unreachable!(),
+            } else {
+                diagnostic
             })
         })
         .collect()

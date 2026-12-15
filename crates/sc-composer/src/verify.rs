@@ -70,20 +70,12 @@ pub fn verify_with_observer(
 
 fn read_deployed_text(deployed_path: &Path) -> Result<String, ComposeError> {
     fs::read_to_string(deployed_path).map_err(|error| {
-        let code = if error.kind() == std::io::ErrorKind::NotFound {
-            DiagnosticCode::ErrResolveNotFound
-        } else if error.kind() == std::io::ErrorKind::InvalidData {
-            DiagnosticCode::ErrConfigRead
-        } else {
-            DiagnosticCode::ErrConfigParse
+        let (code, template) = match error.kind() {
+            std::io::ErrorKind::NotFound => (DiagnosticCode::ErrResolveNotFound, DEPLOYED_FILE_NOT),
+            std::io::ErrorKind::InvalidData => (DiagnosticCode::ErrConfigRead, DEPLOYED_FILE_IS),
+            _ => (DiagnosticCode::ErrConfigParse, FAILED_TO_READ_3),
         };
-        let message = if code == DiagnosticCode::ErrResolveNotFound {
-            crate::fill(DEPLOYED_FILE_NOT, &[&deployed_path.display()])
-        } else if code == DiagnosticCode::ErrConfigRead {
-            crate::fill(DEPLOYED_FILE_IS, &[&deployed_path.display()])
-        } else {
-            crate::fill(FAILED_TO_READ_3, &[&deployed_path.display()])
-        };
+        let message = crate::fill(template, &[&deployed_path.display()]);
         ConfigError::new(code, message)
             .with_source(error)
             .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {

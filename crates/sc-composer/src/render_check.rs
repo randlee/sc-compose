@@ -87,11 +87,7 @@ impl RenderCheckMeta {
     pub fn for_template(template: impl Into<PathBuf>) -> Self {
         let template = template.into();
         let output_format = OutputFormat::from_template_path(&template);
-        Self {
-            template,
-            output_format,
-            json_escape_mode: None,
-        }
+        Self::for_template_with_format(template, output_format)
     }
 
     /// Build the metadata a composed render is checked against: the output
@@ -385,69 +381,64 @@ pub fn check_rendered_output_with_meta(
     meta: RenderCheckMeta,
     rendered: &str,
 ) -> Result<CheckedOutput, OutputCheckError> {
-    if meta.output_format != OutputFormat::Json {
-        return Ok(CheckedOutput {
-            body: rendered.to_owned(),
-            meta,
-        });
-    }
+    if meta.output_format == OutputFormat::Json {
+        // RawValue validates JSON grammar without converting number lexemes to f64.
+        // Its iterative parser is paired with our explicit nesting bound below.
+        let parse_error = serde_json::from_str::<&serde_json::value::RawValue>(rendered).err();
+        let syntax_offset = parse_error
+            .as_ref()
+            .map(|error| byte_offset_at(rendered, error.line(), error.column(), error.classify()));
+        // Preserve the first failure: an earlier syntax error remains malformed,
+        // while exceeding the supported depth is reported before later failures.
+        if let Some(byte_offset) = excessive_json_depth(rendered, MAX_JSON_NESTING_DEPTH)
+            && syntax_offset.is_none_or(|offset| byte_offset <= offset)
+        {
+            let prefix = &rendered[..byte_offset];
+            let line = prefix.bytes().filter(|byte| *byte == b'\n').count() + 1;
+            let column = prefix.rsplit('\n').next().map_or(0, str::len) + 1;
+            return Err(OutputCheckError {
+                reason: OutputCheckReason::JsonDepthLimit {
+                    limit: MAX_JSON_NESTING_DEPTH,
+                },
+                diagnostics: vec![
+                    Diagnostic::new(
+                        DiagnosticSeverity::Error,
+                        DiagnosticCode::ErrRenderJsonDepthLimit,
+                        crate::fill(
+                            RENDERED_JSON_EXCEEDS,
+                            &[&MAX_JSON_NESTING_DEPTH, &line, &column, &byte_offset],
+                        ),
+                    )
+                    .with_path(&meta.template)
+                    .with_location(line, column),
+                ],
+            });
+        }
+        if let Some(error) = parse_error {
+            let line = error.line();
+            let column = error.column();
+            let byte_offset = byte_offset_at(rendered, line, column, error.classify());
 
-    // RawValue validates JSON grammar without converting number lexemes to f64.
-    // Its iterative parser is paired with our explicit nesting bound below.
-    let parse_error = serde_json::from_str::<&serde_json::value::RawValue>(rendered).err();
-    let syntax_offset = parse_error
-        .as_ref()
-        .map(|error| byte_offset_at(rendered, error.line(), error.column(), error.classify()));
-    // Preserve the first failure: an earlier syntax error remains malformed,
-    // while exceeding the supported depth is reported before later failures.
-    if let Some(byte_offset) = excessive_json_depth(rendered, MAX_JSON_NESTING_DEPTH)
-        && syntax_offset.is_none_or(|offset| byte_offset <= offset)
-    {
-        let prefix = &rendered[..byte_offset];
-        let line = prefix.bytes().filter(|byte| *byte == b'\n').count() + 1;
-        let column = prefix.rsplit('\n').next().map_or(0, str::len) + 1;
-        return Err(OutputCheckError {
-            reason: OutputCheckReason::JsonDepthLimit {
-                limit: MAX_JSON_NESTING_DEPTH,
-            },
-            diagnostics: vec![
-                Diagnostic::new(
-                    DiagnosticSeverity::Error,
-                    DiagnosticCode::ErrRenderJsonDepthLimit,
-                    crate::fill(
-                        RENDERED_JSON_EXCEEDS,
-                        &[&MAX_JSON_NESTING_DEPTH, &line, &column, &byte_offset],
-                    ),
-                )
-                .with_path(&meta.template)
-                .with_location(line, column),
-            ],
-        });
+            let diagnostic = Diagnostic::new(
+                DiagnosticSeverity::Error,
+                DiagnosticCode::ErrRenderJsonMalformed,
+                crate::fill(RENDERED_JSON_IS, &[&line, &column, &byte_offset]),
+            )
+            .with_path(&meta.template)
+            .with_location(line, column);
+            return Err(OutputCheckError {
+                reason: OutputCheckReason::InvalidJson {
+                    line,
+                    column,
+                    byte_offset,
+                },
+                diagnostics: vec![diagnostic],
+            });
+        }
     }
-    let Some(error) = parse_error else {
-        return Ok(CheckedOutput {
-            body: rendered.to_owned(),
-            meta,
-        });
-    };
-    let line = error.line();
-    let column = error.column();
-    let byte_offset = byte_offset_at(rendered, line, column, error.classify());
-
-    let diagnostic = Diagnostic::new(
-        DiagnosticSeverity::Error,
-        DiagnosticCode::ErrRenderJsonMalformed,
-        crate::fill(RENDERED_JSON_IS, &[&line, &column, &byte_offset]),
-    )
-    .with_path(&meta.template)
-    .with_location(line, column);
-    Err(OutputCheckError {
-        reason: OutputCheckReason::InvalidJson {
-            line,
-            column,
-            byte_offset,
-        },
-        diagnostics: vec![diagnostic],
+    Ok(CheckedOutput {
+        body: rendered.to_owned(),
+        meta,
     })
 }
 

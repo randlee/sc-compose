@@ -23,7 +23,7 @@ pub(super) fn match_element(
     template_id: XmlElementId,
     rendered_document: &XmlDocument,
     rendered_id: XmlElementId,
-    path: &[XmlPathSegment],
+    path: &mut Vec<XmlPathSegment>,
     captures: &mut Vec<Capture>,
     evidence: &mut Evidence,
 ) -> Result<(), ExtractError> {
@@ -84,7 +84,7 @@ fn match_children(
     documents: &MatchDocuments<'_>,
     template: &super::XmlElement,
     rendered: &super::XmlElement,
-    path: &[XmlPathSegment],
+    path: &mut Vec<XmlPathSegment>,
     captures: &mut Vec<Capture>,
     evidence: &mut Evidence,
 ) -> Result<(), ExtractError> {
@@ -111,21 +111,19 @@ fn match_children(
         return Ok(());
     }
 
-    if template_children.len() == 1
-        && rendered_children.is_empty()
-        && matches!(&template_children[0], XmlNode::Text(value) if is_single_variable(value))
+    if let ([XmlNode::Text(value)], true) =
+        (template_children.as_slice(), rendered_children.is_empty())
+        && is_single_variable(value)
     {
-        if let XmlNode::Text(value) = &template_children[0] {
-            let segments = parse_value_segments(value.trim(), path)?;
-            if let [raw_text::RawTextSegment::Variable(variable)] = segments.as_slice() {
-                check_capture_limit(captures)?;
-                captures.push(Capture {
-                    variable: variable.clone(),
-                    path: path.to_owned(),
-                    source: XmlExtractionSource::TextNode,
-                    rendered_text: String::new(),
-                });
-            }
+        let segments = parse_value_segments(value.trim(), path)?;
+        if let [raw_text::RawTextSegment::Variable(variable)] = segments.as_slice() {
+            check_capture_limit(captures)?;
+            captures.push(Capture {
+                variable: variable.clone(),
+                path: path.to_owned(),
+                source: XmlExtractionSource::TextNode,
+                rendered_text: String::new(),
+            });
         }
         return Ok(());
     }
@@ -152,7 +150,7 @@ fn match_child_sequence(
     template: &super::XmlElement,
     template_children: &[XmlNode],
     rendered_children: &[XmlNode],
-    path: &[XmlPathSegment],
+    path: &mut Vec<XmlPathSegment>,
     captures: &mut Vec<Capture>,
     evidence: &mut Evidence,
 ) -> Result<(), ExtractError> {
@@ -174,24 +172,21 @@ fn match_child_sequence(
                 let ordinal = element_ordinals
                     .entry(template_element.name.clone())
                     .or_default();
-                let child_path = path
-                    .iter()
-                    .cloned()
-                    .chain([XmlPathSegment::Element {
-                        name: template_element.name.clone(),
-                        ordinal: *ordinal,
-                    }])
-                    .collect::<Vec<_>>();
+                path.push(XmlPathSegment::Element {
+                    name: template_element.name.clone(),
+                    ordinal: *ordinal,
+                });
                 *ordinal += 1;
                 match_element(
                     documents.template,
                     *template_id,
                     documents.rendered,
                     *rendered_id,
-                    &child_path,
+                    path,
                     captures,
                     evidence,
                 )?;
+                path.pop();
             }
             _ => {
                 return Err(ERRORS

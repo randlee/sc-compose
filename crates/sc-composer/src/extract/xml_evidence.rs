@@ -67,7 +67,7 @@ pub(super) struct TemplateOccurrence {
 pub(super) fn collect_template_occurrences(
     document: &XmlDocument,
     template_id: XmlElementId,
-    path: &[XmlPathSegment],
+    path: &mut Vec<XmlPathSegment>,
     occurrences: &mut Vec<TemplateOccurrence>,
 ) -> Result<(), ExtractError> {
     let template = document.element(template_id);
@@ -99,16 +99,13 @@ pub(super) fn collect_template_occurrences(
             XmlNode::Element(element_id) => {
                 let element = document.element(*element_id);
                 let ordinal = element_ordinals.entry(element.name.clone()).or_default();
-                let child_path = path
-                    .iter()
-                    .cloned()
-                    .chain([XmlPathSegment::Element {
-                        name: element.name.clone(),
-                        ordinal: *ordinal,
-                    }])
-                    .collect::<Vec<_>>();
+                path.push(XmlPathSegment::Element {
+                    name: element.name.clone(),
+                    ordinal: *ordinal,
+                });
                 *ordinal += 1;
-                collect_template_occurrences(document, *element_id, &child_path, occurrences)?;
+                collect_template_occurrences(document, *element_id, path, occurrences)?;
+                path.pop();
             }
         }
     }

@@ -26,13 +26,13 @@ pub fn next_jinja_variable_expression(
     while search_start < source.len() {
         let (next, tag) = next_tag(source, search_start)?;
 
-        if tag == 0 {
+        if tag == COMMENT_TAG {
             let end = source[next + 2..].find("#}")?;
             search_start = next + 2 + end + 2;
             continue;
         }
 
-        if tag == 2 {
+        if tag == STATEMENT_TAG {
             let end = source[next + 2..].find("%}")?;
             let statement_text = statement_name(&source[next + 2..next + 2 + end]);
             if statement_text == "raw" {
@@ -116,16 +116,19 @@ fn top_level_closing(text: &str, delimiter: &str) -> Option<usize> {
     None
 }
 
+const COMMENT_TAG: u8 = b'#';
+const EXPRESSION_TAG: u8 = b'{';
+const STATEMENT_TAG: u8 = b'%';
+
 fn next_tag(source: &str, cursor: usize) -> Option<(usize, u8)> {
-    let rest = &source[cursor..];
-    [
-        (rest.find("{#"), 0),
-        (rest.find("{{"), 1),
-        (rest.find("{%"), 2),
-    ]
-    .into_iter()
-    .filter_map(|(offset, tag)| offset.map(|offset| (cursor + offset, tag)))
-    .min_by_key(|(offset, _)| *offset)
+    let mut at = cursor;
+    loop {
+        at += source[at..].find('{')?;
+        match source.as_bytes().get(at + 1) {
+            Some(&tag @ (COMMENT_TAG | EXPRESSION_TAG | STATEMENT_TAG)) => return Some((at, tag)),
+            _ => at += 1,
+        }
+    }
 }
 
 /// Find the next statement outside comments, expressions, and raw blocks.
@@ -134,8 +137,8 @@ pub(crate) fn next_statement(source: &str, mut cursor: usize) -> Option<(usize, 
         let (start, tag) = next_tag(source, cursor)?;
         let content_start = start + 2;
         match tag {
-            0 => cursor = content_start + source[content_start..].find("#}")? + 2,
-            1 => cursor = content_start + source[content_start..].find("}}")? + 2,
+            COMMENT_TAG => cursor = content_start + source[content_start..].find("#}")? + 2,
+            EXPRESSION_TAG => cursor = content_start + source[content_start..].find("}}")? + 2,
             _ => {
                 let close =
                     content_start + find_closing_delimiter(&source[content_start..], "%}", false)?;
@@ -342,6 +345,33 @@ pub(crate) fn line_column(source: &str, offset: usize) -> (usize, usize) {
 
 #[cfg(test)]
 mod location_tests {
+    #[test]
+    fn single_pass_tag_search_matches_earliest_delimiter_at_character_boundaries() {
+        for source in [
+            "",
+            "é{é{{#{#x#}{% raw %}",
+            "{{{%{#",
+            "{x{{a}}{% b %}{# c #}",
+            "λ{",
+            "ordinary text",
+        ] {
+            for cursor in (0..=source.len()).filter(|&at| source.is_char_boundary(at)) {
+                let rest = &source[cursor..];
+                let expected = [("{#", b'#'), ("{{", b'{'), ("{%", b'%')]
+                    .into_iter()
+                    .filter_map(|(delimiter, tag)| {
+                        rest.find(delimiter).map(|at| (cursor + at, tag))
+                    })
+                    .min_by_key(|(at, _)| *at);
+                assert_eq!(
+                    super::next_tag(source, cursor),
+                    expected,
+                    "source={source:?} cursor={cursor}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn non_ascii_whitespace_does_not_close_raw_block() {
         let source = "{% raw %}A{% endraw\u{a0}%}{{ x }}{% endraw %}|{{ x }}";

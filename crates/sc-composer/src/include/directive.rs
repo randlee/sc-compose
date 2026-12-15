@@ -6,7 +6,8 @@ pub(super) enum IncludeDirective {
     /// A Jinja conditional path whose branches are both statically known.
     Conditional {
         condition: String,
-        candidates: Vec<String>,
+        then_path: String,
+        else_path: String,
     },
     /// A native include was found, but its target cannot be enumerated safely.
     Dynamic,
@@ -40,7 +41,8 @@ fn parse_conditional_expression(expression: &str) -> IncludeDirective {
     {
         return IncludeDirective::Conditional {
             condition: condition.trim().to_owned(),
-            candidates: vec![then_path, else_path],
+            then_path,
+            else_path,
         };
     }
 
@@ -88,7 +90,8 @@ mod tests {
             parse_include_directive(line),
             Some(IncludeDirective::Conditional {
                 condition: "x".to_owned(),
-                candidates: vec!["a.md".to_owned(), "b.md".to_owned()],
+                then_path: "a.md".to_owned(),
+                else_path: "b.md".to_owned(),
             })
         );
     }

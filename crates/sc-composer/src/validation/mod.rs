@@ -11,13 +11,19 @@ use crate::ExpandedTemplate;
 use crate::discovery::discover_delimited_tokens;
 use crate::types::{ComposeRequest, InputValue, ValidationReport, VariableName, VariableSource};
 
+const TEMPLATE_NAME: &str = "TEMPLATE_NAME";
+const HOSTNAME: &str = "HOSTNAME";
+const USERNAME: &str = "USERNAME";
+const RENDER_DATE: &str = "RENDER_DATE";
+const RENDER_TIMESTAMP: &str = "RENDER_TIMESTAMP";
+
 /// Built-in render-context variable names injected for every render.
 pub const BUILTIN_VARIABLE_NAMES: [&str; 5] = [
-    "TEMPLATE_NAME",
-    "HOSTNAME",
-    "USERNAME",
-    "RENDER_DATE",
-    "RENDER_TIMESTAMP",
+    TEMPLATE_NAME,
+    HOSTNAME,
+    USERNAME,
+    RENDER_DATE,
+    RENDER_TIMESTAMP,
 ];
 
 #[derive(Debug, Default)]

@@ -47,13 +47,14 @@ pub enum TemplateEscapeMode {
 /// Resolve JSON interpolation mode using CLI override, root frontmatter, and
 /// the 1.4.1-compatible `auto` default, in that order.
 #[must_use]
-pub fn resolve_json_escape_mode(
+pub const fn resolve_json_escape_mode(
     cli_override: Option<JsonEscapeMode>,
     frontmatter_mode: Option<JsonEscapeMode>,
 ) -> JsonEscapeMode {
-    cli_override
-        .or(frontmatter_mode)
-        .unwrap_or(JsonEscapeMode::Auto)
+    match (cli_override, frontmatter_mode) {
+        (Some(mode), _) | (None, Some(mode)) => mode,
+        (None, None) => JsonEscapeMode::Auto,
+    }
 }
 
 /// Additional named templates that the main template may extend or include.
@@ -132,17 +133,10 @@ fn turtle_escape_filter(value: &str) -> String {
 }
 
 fn md_table_safe_filter(value: &str) -> String {
-    value
-        .chars()
-        .map(|character| match character {
-            '|' => "\\|".to_owned(),
-            '\n' | '\r' => " ".to_owned(),
-            _ => character.to_string(),
-        })
-        .collect()
+    value.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
-fn escape_markup(value: &str) -> String {
+fn xml_char_safe_string(value: &str) -> String {
     let mut escaped = String::with_capacity(value.len());
     for character in value.chars() {
         match character {
@@ -151,27 +145,13 @@ fn escape_markup(value: &str) -> String {
             '>' => escaped.push_str("&gt;"),
             '"' => escaped.push_str("&quot;"),
             '\'' => escaped.push_str("&#x27;"),
+            '\u{0}'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' => {
+                escaped.push_str(XML_REPLACEMENT_NCR);
+            }
             _ => escaped.push(character),
         }
     }
     escaped
-}
-
-fn encode_xml_illegal_controls(value: &str) -> String {
-    let mut encoded = String::with_capacity(value.len());
-    for character in value.chars() {
-        let code = character as u32;
-        if (0..=0x08).contains(&code) || matches!(code, 0x0b | 0x0c | 0x0e..=0x1f) {
-            encoded.push_str(XML_REPLACEMENT_NCR);
-        } else {
-            encoded.push(character);
-        }
-    }
-    encoded
-}
-
-fn xml_char_safe_string(value: &str) -> String {
-    encode_xml_illegal_controls(&escape_markup(value))
 }
 
 fn xml_char_safe_filter(value: &str) -> JinjaValue {
@@ -889,6 +869,8 @@ mod tests {
 
     #[test]
     fn json_escape_mode_resolution_uses_cli_then_frontmatter_then_auto() {
+        const DEFAULT_MODE: JsonEscapeMode = resolve_json_escape_mode(None, None);
+        assert_eq!(DEFAULT_MODE, JsonEscapeMode::Auto);
         assert_eq!(
             resolve_json_escape_mode(Some(JsonEscapeMode::Legacy), Some(JsonEscapeMode::Auto)),
             JsonEscapeMode::Legacy
