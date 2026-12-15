@@ -14,8 +14,9 @@ the template analyzer. Without a template, lint runs the repository
 `reports/latest/sc-lint/`. The default root is the current directory.
 
 Text output summarizes the result. With `--json`, the standard envelope
-contains the result in `payload` and diagnostics in `diagnostics`. Named
-checks include `payload.valid`; the repository sweep includes `command_id`,
+contains the result in `payload`. Named checks report findings in the
+top-level `diagnostics`; the repository sweep reports them in
+`payload.diagnostics`. Named checks include `payload.valid`; the sweep includes `command_id`,
 `target`, `outcome`, `exit_status`, `findings_count`, `report`, and
 `raw_payload`.
 
