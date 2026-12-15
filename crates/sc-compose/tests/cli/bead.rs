@@ -1,11 +1,11 @@
 use crate::support::bounded_command;
 
-trait BoundedOutput {
-    fn bounded_output(&mut self) -> std::io::Result<std::process::Output>;
+trait BoundedRun {
+    fn run(&mut self) -> std::process::Output;
 }
-impl BoundedOutput for std::process::Command {
-    fn bounded_output(&mut self) -> std::io::Result<std::process::Output> {
-        Ok(bounded_command::run_command(self))
+impl BoundedRun for std::process::Command {
+    fn run(&mut self) -> std::process::Output {
+        bounded_command::run_command(self)
     }
 }
 use std::fs;
@@ -37,7 +37,7 @@ fn blocked_graph_plan_reports_its_path_before_bd() {
         &request,
         &json!({
             "schema": BEADS_SCHEMA, "operation": "preview_attach",
-            "working_directory": root, "template": template,
+            "working_directory": root.to_path_buf(), "template": template,
             "rendered_formula": rendered, "compose_variables": {},
             "formula_name": "sample", "bead_variables": {}, "bd_executable": bd,
             "pour_authorization": "CreatePersistentBeads", "parent": "proj-1",
@@ -49,8 +49,7 @@ fn blocked_graph_plan_reports_its_path_before_bd() {
         .args(["bead", "preview-attach", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .expect("run CLI");
+        .run();
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).expect("JSON");
     let error = &value["payload"]["error"];
@@ -90,7 +89,7 @@ fn write_request(
         &serde_json::to_string_pretty(&json!({
             "schema": BEADS_SCHEMA,
             "operation": "render",
-            "working_directory": root,
+            "working_directory": root.to_path_buf(),
             "template": template,
             "rendered_formula": rendered_formula,
             "compose_variables": {
@@ -126,8 +125,7 @@ fn initialize_beads_workspace(root: &Path, bd: &Path) {
         .env("USERPROFILE", root.join(".home"))
         .env("BEADS_DIR", root.join(".beads"))
         .current_dir(root)
-        .bounded_output()
-        .expect("start pinned bd init");
+        .run();
     assert!(
         output.status.success(),
         "bd init failed: {}",
@@ -224,8 +222,7 @@ fn validate_loads_the_complete_request_and_emits_the_receipt_envelope() {
         .args(["bead", "validate", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .expect("run bead validate");
+        .run();
 
     assert!(command.status.success(), "{command:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&command.stdout).expect("envelope");
@@ -256,8 +253,7 @@ fn failed_validation_stops_preview_before_registry_or_pour() {
         .args(["bead", "preview-pour", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .expect("run bead preview");
+        .run();
 
     assert_eq!(command.status.code(), Some(2), "{command:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&command.stdout).expect("envelope");
@@ -278,8 +274,7 @@ fn repour_without_a_target_is_a_usage_error_that_starts_no_bd() {
     let output = sc_compose()
         .args(["bead", "repour", "plan.formula.toml.j2"])
         .current_dir(&fixture.path)
-        .bounded_output()
-        .expect("run bead repour");
+        .run();
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     assert!(
         String::from_utf8_lossy(&output.stderr).contains("--root"),
@@ -305,8 +300,7 @@ fn repour_with_an_invalid_root_id_returns_the_typed_id_error() {
         ])
         .arg("--json")
         .current_dir(&fixture.path)
-        .bounded_output()
-        .expect("run bead repour");
+        .run();
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(value["payload"]["error"]["code"], "BEADS_GRAPH_ID_INVALID");
@@ -325,8 +319,7 @@ fn persistent_pour_refuses_before_starting_bd_without_authorization() {
         .args(["bead", "pour", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .expect("run bead pour");
+        .run();
 
     assert_eq!(command.status.code(), Some(3), "{command:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&command.stdout).expect("envelope");
@@ -350,8 +343,7 @@ fn malformed_request_preserves_the_r1_deserialization_code() {
         .args(["bead", "validate", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .expect("run malformed request");
+        .run();
 
     assert_eq!(command.status.code(), Some(3), "{command:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&command.stdout).expect("envelope");
@@ -370,8 +362,7 @@ fn unreadable_request_preserves_path_and_io_kind() {
         .args(["bead", "validate", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .expect("run unreadable request");
+        .run();
 
     assert_eq!(command.status.code(), Some(3), "{command:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&command.stdout).expect("envelope");
@@ -395,8 +386,7 @@ fn invalid_utf8_request_is_a_read_failure() {
         .args(["bead", "validate", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(command.status.code(), Some(3));
     let envelope: serde_json::Value = serde_json::from_slice(&command.stdout).unwrap();
     assert_eq!(
@@ -429,8 +419,7 @@ fn render_failure_uses_the_r1_receipt_code_and_nonzero_exit() {
         .args(["bead", "render", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .expect("run bead render");
+        .run();
 
     assert_eq!(command.status.code(), Some(2), "{command:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&command.stdout).expect("envelope");
@@ -458,8 +447,7 @@ fn unavailable_bd_preserves_the_r1_error_code_and_nonzero_exit() {
         .args(["bead", "validate", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .expect("run unavailable bd request");
+        .run();
 
     assert_eq!(command.status.code(), Some(2), "{command:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&command.stdout).expect("envelope");
@@ -483,8 +471,7 @@ fn failed_preview_reports_its_exact_r1_stage_code() {
         .args(["bead", "preview-pour", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .expect("run failed bead preview");
+        .run();
 
     assert_eq!(command.status.code(), Some(2), "{command:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&command.stdout).expect("envelope");
@@ -518,8 +505,7 @@ fn authorized_failed_pour_reports_its_exact_r1_stage_code() {
         .args(["bead", "pour", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .expect("run failed authorized pour");
+        .run();
 
     assert_eq!(command.status.code(), Some(2), "{command:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&command.stdout).expect("envelope");
@@ -554,8 +540,7 @@ fn pinned_bd_validates_the_canonical_cli_fixture_when_configured() {
         .env("XDG_CONFIG_HOME", fixture.path.join(".home/.config"))
         .env("USERPROFILE", fixture.path.join(".home"))
         .env("BEADS_DIR", fixture.path.join(".beads"))
-        .bounded_output()
-        .expect("run pinned bd validation");
+        .run();
 
     assert!(command.status.success(), "{command:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&command.stdout).expect("envelope");
@@ -574,8 +559,7 @@ fn invalid_pour_authorization_returns_its_code_before_render_or_bd() {
         .args(["bead", "pour", "--request"])
         .arg(request)
         .arg("--json")
-        .bounded_output()
-        .expect("bead pour");
+        .run();
     assert_eq!(command.status.code(), Some(3), "{command:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&command.stdout).expect("envelope");
     assert_eq!(
@@ -603,8 +587,7 @@ fn malformed_relation_endpoint_has_stable_request_code_before_side_effects() {
         .args(["bead", "render", "--request"])
         .arg(request)
         .arg("--json")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(result.status.code(), Some(3));
     let envelope: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(
@@ -715,7 +698,7 @@ impl GraphCliWorkspace {
         if json_output {
             command.arg("--json");
         }
-        let output = command.bounded_output().expect("bead CLI");
+        let output = command.run();
         assert_eq!(output.status.code(), Some(code), "{operation}: {output:?}");
         output
     }
@@ -777,8 +760,7 @@ fn direct_plan_fix_pour_persists_values_and_declared_dependency() {
         .env("USERPROFILE", workspace.fixture.path.join(".home"))
         .env("BEADS_DIR", &workspace.beads_dir)
         .env("BEADS_NO_DAEMON", "1")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(output.status.success(), "{output:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     // This first pour creates beads, so its staged graph plan is reported.
@@ -848,8 +830,7 @@ fn assert_plan_fix_path_matches(
         .env("USERPROFILE", workspace.fixture.path.join(".home"))
         .env("BEADS_DIR", &workspace.beads_dir)
         .env("BEADS_NO_DAEMON", "1")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(output.status.success(), "{output:?}");
     let receipt: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_receipt_paths_exist_or_are_ephemeral(&receipt["payload"]);
@@ -894,8 +875,7 @@ fn assert_plan_fix_json_matches(
         .env("USERPROFILE", workspace.fixture.path.join(".home"))
         .env("BEADS_DIR", &workspace.beads_dir)
         .env("BEADS_NO_DAEMON", "1")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(json_output.status.success(), "{json_output:?}");
     let json_receipt: serde_json::Value = serde_json::from_slice(&json_output.stdout).unwrap();
     for (step, direct) in [("review", review_row), ("fix", fix_row)] {
@@ -955,8 +935,7 @@ fn assert_direct_pour_refusals_preserve_state(workspace: &GraphCliWorkspace) {
             .env("USERPROFILE", workspace.fixture.path.join(".home"))
             .env("BEADS_DIR", &workspace.beads_dir)
             .env("BEADS_NO_DAEMON", "1")
-            .bounded_output()
-            .unwrap();
+            .run();
         assert!(!result.status.success(), "{args:?}: {result:?}");
         assert_eq!(
             workspace.snapshot(),
@@ -1000,10 +979,7 @@ fn pinned_bd_graph_pour_and_attach_run_the_release_example_with_text_and_exit_co
     assert_attach_exit_codes(&workspace, &request);
     assert_attach_and_repeat(&workspace, &request, &parent);
     assert_missing_edge_recovery(&workspace, &request, &parent);
-    let help = sc_compose()
-        .args(["help", "bead"])
-        .bounded_output()
-        .expect("help bead");
+    let help = sc_compose().args(["help", "bead"]).run();
     assert!(help.status.success());
 }
 
@@ -1165,8 +1141,7 @@ fn direct_pour_rejects_duplicate_mixed_and_missing_sources_before_staging() {
             .args(*args)
             .env("SC_LOG_ROOT", &logs.path)
             .current_dir(&root.path)
-            .bounded_output()
-            .expect("run direct pour refusal");
+            .run();
         assert!(!output.status.success(), "{args:?}: {output:?}");
         assert_eq!(fs::read_dir(&root.path).unwrap().count(), 0, "{args:?}");
     }
@@ -1210,8 +1185,7 @@ fn missing_direct_formula_reports_typed_source_failure() {
         .env("HOME", &logs.path)
         .env("USERPROFILE", &logs.path)
         .env("XDG_CONFIG_HOME", logs.path.join("config"))
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(output.status.code(), Some(2));
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(text.contains("BEADS_DIRECT_SOURCE_FAILED"), "{text}");
@@ -1267,7 +1241,7 @@ fn direct_pour_receipt_flags_staged_paths_removed_on_exit() {
         if json {
             command.arg("--json");
         }
-        let output = command.bounded_output().expect("run direct pour");
+        let output = command.run();
         assert_eq!(output.status.code(), Some(2), "{output:?}");
         output
     };
@@ -1311,8 +1285,7 @@ fn direct_pour_receipt_flags_staged_paths_removed_on_exit() {
         .args(["bead", "render", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .expect("run request render");
+        .run();
     assert!(rendered.status.success(), "{rendered:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&rendered.stdout).expect("envelope");
     assert!(envelope["payload"].get("ephemeral_paths").is_none());
@@ -1360,8 +1333,7 @@ fn direct_bd_owned_registry_pour_passes_variables_to_bd() {
         .env("USERPROFILE", workspace.fixture.path.join(".home"))
         .env("BEADS_DIR", &workspace.beads_dir)
         .env("BEADS_NO_DAEMON", "1")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(output.status.success(), "{output:?}");
     let receipt: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let stages = receipt["payload"]["stages"].as_array().unwrap();
@@ -1455,8 +1427,7 @@ fn direct_named_user_registry_snapshots_confined_includes() {
         .env("GT_ROOT", &home.path)
         .env("BEADS_DIR", &workspace.beads_dir)
         .env("BEADS_NO_DAEMON", "1")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(priority.status.success(), "{priority:?}");
     let priority_receipt: serde_json::Value = serde_json::from_slice(&priority.stdout).unwrap();
     let priority_id = priority_receipt["payload"]["graph"]["ids"]["build"]
@@ -1479,8 +1450,7 @@ fn direct_named_user_registry_snapshots_confined_includes() {
         .env("GT_ROOT", &home.path)
         .env("BEADS_DIR", &workspace.beads_dir)
         .env("BEADS_NO_DAEMON", "1")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(!refused.status.success());
     assert_eq!(workspace.snapshot(), before);
 }
@@ -1502,8 +1472,7 @@ fn run_external_registry_pour(workspace: &GraphCliWorkspace, home: &Path) -> ser
         .env("GT_ROOT", home)
         .env("BEADS_DIR", &workspace.beads_dir)
         .env("BEADS_NO_DAEMON", "1")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(output.status.success(), "{output:?}");
     serde_json::from_slice(&output.stdout).unwrap()
 }
@@ -1689,8 +1658,7 @@ fn advanced_graph_cli_with_args(
         .env("USERPROFILE", workspace.fixture.path.join(".home"))
         .env("BEADS_DIR", &workspace.beads_dir)
         .env("BEADS_NO_DAEMON", "1")
-        .bounded_output()
-        .unwrap()
+        .run()
 }
 
 #[test]
@@ -1705,7 +1673,7 @@ fn cli_strict_is_explicit_and_schema_scoped() {
     .unwrap();
     let request = fixture.path.join("request.json");
     write_file(&request, &json!({
-        "schema": BEADS_SCHEMA, "operation": "render", "working_directory": fixture.path,
+        "schema": BEADS_SCHEMA, "operation": "render", "working_directory": fixture.path.to_path_buf(),
         "template": template, "rendered_formula": output, "compose_variables": {"value": "allowed"},
         "formula_name": null, "bead_variables": {}, "bd_executable": null, "pour_authorization": null
     }).to_string());
@@ -1715,7 +1683,7 @@ fn cli_strict_is_explicit_and_schema_scoped() {
         if strict {
             command.arg("--strict");
         }
-        command.bounded_output().unwrap()
+        command.run()
     };
     assert!(run(false).status.success());
     assert_eq!(run(true).status.code(), Some(2));
@@ -1757,7 +1725,7 @@ fn revision_cli_fixture(fixture: &TempFixture) -> (PathBuf, PathBuf) {
     write_file(
         &request,
         &json!({
-            "schema": BEADS_SCHEMA, "operation":"repour", "working_directory":root,
+            "schema": BEADS_SCHEMA, "operation":"repour", "working_directory":root.to_path_buf(),
             "template":template, "rendered_formula":rendered, "compose_variables":{},
             "formula_name":"sample", "bead_variables":{}, "bd_executable":bd,
             "pour_authorization":"CreatePersistentBeads", "parent":"proj-1", "relations":[]
@@ -1780,8 +1748,7 @@ fn revision_cli_retains_invalid_graph_id_refusal_diagnostic() {
         .args(["bead", "repour", "--request"])
         .arg(&request)
         .args(["--allow-uncommitted", "--json"])
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     let body: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(
@@ -1806,8 +1773,7 @@ fn revision_cli_refuses_unknown_database_and_previews_with_override() {
         .args(["bead", "pour", "--request"])
         .arg(&request)
         .args(["--dry-run", "--json"])
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(conflict.status.code(), Some(2), "{conflict:?}");
     let body: serde_json::Value = serde_json::from_slice(&conflict.stdout).unwrap();
     assert_eq!(body["payload"]["error"]["code"], "BEADS_GRAPH_CONFLICT");
@@ -1819,8 +1785,7 @@ fn revision_cli_refuses_unknown_database_and_previews_with_override() {
         .args(["bead", "pour", "--request"])
         .arg(&request)
         .arg("--dry-run")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(human.status.code(), Some(2));
     let text = String::from_utf8(human.stderr).unwrap();
     assert!(
@@ -1831,8 +1796,7 @@ fn revision_cli_refuses_unknown_database_and_previews_with_override() {
         .args(["bead", "repour", "--request"])
         .arg(&request)
         .args(["--dry-run", "--json"])
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(refused.status.code(), Some(2), "{refused:?}");
     let body: serde_json::Value = serde_json::from_slice(&refused.stdout).unwrap();
     assert_eq!(
@@ -1843,8 +1807,7 @@ fn revision_cli_refuses_unknown_database_and_previews_with_override() {
         .args(["bead", "repour", "--request"])
         .arg(&request)
         .args(["--dry-run", "--allow-uncommitted", "--json"])
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(preview.status.success(), "{preview:?}");
     let body: serde_json::Value = serde_json::from_slice(&preview.stdout).unwrap();
     assert_eq!(body["payload"]["operation"], "preview_repour");
@@ -1873,8 +1836,7 @@ fn revision_cli_reports_partial_revision() {
         .args(["bead", "repour", "--request"])
         .arg(&request)
         .args(["--allow-uncommitted", "--json"])
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(partial.status.code(), Some(2), "{partial:?}");
     let body: serde_json::Value = serde_json::from_slice(&partial.stdout).unwrap();
     assert_eq!(
@@ -1902,8 +1864,7 @@ fn revision_cli_blocks_invalid_graph_path_before_bd() {
         .args(["bead", "repour", "--request"])
         .arg(&request)
         .args(["--dry-run", "--json"])
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(output.status.code(), Some(2));
     let body: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(
@@ -1925,8 +1886,7 @@ fn revision_cli_dirty_and_invalid_plans_never_write_without_override() {
             .arg(&request)
             .args(args)
             .arg("--json")
-            .bounded_output()
-            .unwrap()
+            .run()
     };
     let refused = run(&[]);
     let value: serde_json::Value = serde_json::from_slice(&refused.stdout).unwrap();
@@ -1965,10 +1925,7 @@ fn revision_cli_dirty_and_invalid_plans_never_write_without_override() {
 
 #[test]
 fn revision_help_points_to_both_manual_topics() {
-    let output = sc_compose()
-        .args(["bead", "repour", "--help"])
-        .bounded_output()
-        .unwrap();
+    let output = sc_compose().args(["bead", "repour", "--help"]).run();
     assert!(output.status.success());
 }
 
@@ -1985,8 +1942,7 @@ fn revision_cli_reports_exact_graph_change_variants() {
         .args(["bead", "repour", "--request"])
         .arg(&request)
         .args(["--dry-run", "--allow-uncommitted", "--json"])
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(output.status.success(), "{output:?}");
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let changes = value["payload"]["graph"]["changes"].as_array().unwrap();
@@ -2021,7 +1977,7 @@ fn direct_where_failure_retains_human_stderr_without_changing_json() {
         if json {
             command.arg("--json");
         }
-        command.bounded_output().unwrap()
+        command.run()
     };
     let human = run(false);
     assert_eq!(human.status.code(), Some(2));
@@ -2083,8 +2039,7 @@ fn request_workspace_configuration_overrides_process_directory() {
         .env("XDG_CONFIG_HOME", home.join("xdg"))
         .env_remove("SC_COMPOSE__BD_EXECUTABLE")
         .env_remove("SC_LOG_ROOT")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(
         output.status.success(),
         "stdout={} stderr={}",
@@ -2141,8 +2096,7 @@ fn unparsable_request_has_no_working_directory_config_warnings() {
         .env("HOME", fixture.path.join("home"))
         .env("USERPROFILE", fixture.path.join("home"))
         .env("APPDATA", fixture.path.join("appdata"))
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(!output.status.success());
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert!(!envelope.to_string().contains("WARN_CONFIG_"), "{envelope}");
@@ -2176,8 +2130,7 @@ fn request_invalid_working_directory_keeps_typed_error_and_ignores_cwd_config() 
         .env("HOME", fixture.path.join("home"))
         .env("USERPROFILE", fixture.path.join("home"))
         .env("APPDATA", fixture.path.join("appdata"))
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(!output.status.success());
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(
@@ -2203,8 +2156,7 @@ fn request_regular_file_working_directory_is_rejected_with_io_cause() {
         .args(["bead", "render", "--request"])
         .arg(&request)
         .arg("--json")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(!output.status.success());
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(

@@ -7,8 +7,6 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 
@@ -16,37 +14,18 @@ use serde_json::Value;
 #[path = "../../../test-support/fake_exec.rs"]
 pub mod fake_exec;
 
-// macOS can report the same wall-clock timestamp for parallel test threads.
-// Keep fixture paths unique within a test process so one fixture's Drop cannot
-// remove another test's current directory or subprocess executable.
-static TEMP_ROOT_COUNTER: AtomicU64 = AtomicU64::new(0);
-
-pub fn temp_root(label: &str) -> PathBuf {
-    temp_root_with_prefix(label, "sc-compose-test")
-}
-
-fn temp_root_with_prefix(label: &str, prefix: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let sequence = TEMP_ROOT_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let root = std::env::temp_dir().join(format!(
-        "{prefix}-{label}-{}-{nanos}-{sequence}",
-        std::process::id()
-    ));
-    fs::create_dir(&root).unwrap();
-    root
-}
+#[path = "../../../test-support/fs_fixture.rs"]
+pub mod fs_fixture;
+pub use fs_fixture::{TempRoot, temp_root, write_file};
 
 pub struct TempFixture {
-    pub path: PathBuf,
+    pub path: TempRoot,
 }
 
 impl TempFixture {
     pub fn new(label: &str) -> Self {
         Self {
-            path: temp_root_with_prefix(label, "sc-compose-fixture"),
+            path: temp_root(label),
         }
     }
 
@@ -62,19 +41,6 @@ impl TempFixture {
     }
 }
 
-impl Drop for TempFixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
-
-pub fn write_file(path: &Path, contents: &str) {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).unwrap();
-    }
-    fs::write(path, contents).unwrap();
-}
-
 pub struct ScComposeCommand {
     command: Command,
     log_root: TempFixture,
@@ -84,6 +50,28 @@ pub struct ScComposeCommand {
 pub(crate) mod bounded_command;
 
 impl ScComposeCommand {
+    pub fn render_file(root: impl AsRef<Path>, file: impl AsRef<OsStr>) -> Self {
+        Self::file_command("render", root, file)
+    }
+
+    pub fn validate_file(root: impl AsRef<Path>, file: impl AsRef<OsStr>) -> Self {
+        Self::file_command("validate", root, file)
+    }
+
+    fn file_command(operation: &str, root: impl AsRef<Path>, file: impl AsRef<OsStr>) -> Self {
+        let mut command = sc_compose();
+        command
+            .args([operation, "--mode", "file", "--root"])
+            .arg(root.as_ref())
+            .arg("--file")
+            .arg(file);
+        command
+    }
+
+    pub fn run(&mut self) -> std::process::Output {
+        bounded_command::run_command(&mut self.command)
+    }
+
     pub fn log_root_path(&self) -> &Path {
         &self.log_root.path
     }
@@ -129,24 +117,14 @@ impl ScComposeCommand {
     pub fn status(&mut self) -> std::io::Result<std::process::ExitStatus> {
         self.command.status()
     }
-
-    pub fn output(&mut self) -> std::io::Result<std::process::Output> {
-        self.command.output()
-    }
-
-    #[allow(
-        clippy::unnecessary_wraps,
-        reason = "matches the test command's output interface"
-    )]
-    pub fn bounded_output(&mut self) -> std::io::Result<std::process::Output> {
-        Ok(bounded_command::run_command(&mut self.command))
-    }
 }
 
 pub fn sc_compose() -> ScComposeCommand {
     let log_root = TempFixture::new("sc-compose-logs");
     let mut command = Command::new(env!("CARGO_BIN_EXE_sc-compose"));
-    command.env("SC_LOG_ROOT", &log_root.path);
+    command
+        .stdin(Stdio::null())
+        .env("SC_LOG_ROOT", &log_root.path);
     ScComposeCommand { command, log_root }
 }
 
@@ -158,6 +136,23 @@ pub fn parse_stdout(output: &std::process::Output) -> Value {
             String::from_utf8_lossy(&output.stderr)
         )
     })
+}
+
+pub fn json_ok(output: &std::process::Output) -> Value {
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    let value = parse_stdout(output);
+    assert_envelope(&value);
+    value
+}
+
+pub fn json_err(output: &std::process::Output, exit: i32, code: &str) -> Value {
+    assert_eq!(output.status.code(), Some(exit), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    let value = parse_stdout(output);
+    assert_envelope(&value);
+    assert_first_code(&value, code);
+    value
 }
 
 pub fn assert_envelope(value: &Value) {
@@ -325,20 +320,15 @@ pub fn render_report_summary(root: &Path, vars_path: &str, output_path: &str) {
     if let Some(parent) = root.join(output_path).parent() {
         fs::create_dir_all(parent).unwrap();
     }
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(root)
-        .arg("--file")
-        .arg("examples/report-evidence-summary.html.j2")
-        .arg("--var-file")
-        .arg(root.join(vars_path))
-        .arg("--output")
-        .arg(root.join(output_path))
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(
+        root,
+        "examples/report-evidence-summary.html.j2",
+    )
+    .arg("--var-file")
+    .arg(root.join(vars_path))
+    .arg("--output")
+    .arg(root.join(output_path))
+    .run();
     assert!(output.status.success(), "{output:?}");
 }
 
@@ -396,7 +386,7 @@ pub fn finalize_report(
     for artifact in artifacts {
         command.arg("--artifact").arg(artifact);
     }
-    let output = command.output().unwrap();
+    let output = command.run();
     assert!(output.status.success(), "{output:?}");
 }
 
@@ -415,3 +405,46 @@ pub fn create_symlink_if_supported(target: &Path, link: &Path) -> bool {
         Err(_) => false,
     }
 }
+
+pub fn extract_fixture(name: &str, ext: &str) -> (PathBuf, PathBuf) {
+    let root = repo_root().join("crates/sc-composer/tests/fixtures/reverse-extract");
+    (
+        root.join(format!("{name}.{ext}.j2")),
+        root.join(format!("{name}.{ext}")),
+    )
+}
+
+pub fn extract_run(
+    template: impl AsRef<OsStr>,
+    rendered: impl AsRef<OsStr>,
+    format: Option<&str>,
+    json: bool,
+) -> std::process::Output {
+    let mut command = sc_compose();
+    command.arg("extract").arg(template).arg(rendered);
+    if let Some(format) = format {
+        command.arg("--format").arg(format);
+    }
+    if json {
+        command.arg("--json");
+    }
+    command.run()
+}
+
+pub const EXTRACT_FAILURES: &[(&str, &str)] = &[
+    ("malformed", "ERR_EXTRACT_MALFORMED"),
+    ("unsupported-filter", "ERR_EXTRACT_TEMPLATE_UNSUPPORTED"),
+];
+
+pub const XML_DIRTY_PREFIX_REJECTIONS: &[(&str, &str)] = &[
+    ("xml-dirty-prefix-multiple-root", "ERR_EXTRACT_MALFORMED"),
+    ("xml-dirty-prefix-malformed-suffix", "ERR_EXTRACT_MALFORMED"),
+    (
+        "xml-dirty-prefix-unterminated-comment",
+        "ERR_EXTRACT_MALFORMED",
+    ),
+    ("xml-dirty-prefix-unterminated-pi", "ERR_EXTRACT_MALFORMED"),
+    ("xml-dirty-prefix-ambiguous", "ERR_EXTRACT_MALFORMED"),
+    ("xml-dirty-prefix-post-root", "ERR_EXTRACT_MALFORMED"),
+    ("xml-dirty-prefix-doctype", "ERR_EXTRACT_UNSUPPORTED"),
+];

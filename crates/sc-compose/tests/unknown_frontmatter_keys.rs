@@ -27,7 +27,7 @@ fn first_block_unknown_key_warns_in_cli_without_changing_exit_or_render_bytes() 
                     if json {
                         cli.arg("--json");
                     }
-                    cli.output().unwrap()
+                    cli.run()
                 });
                 let [known, unknown] = outputs;
                 assert!(known.status.success(), "{known:?}");

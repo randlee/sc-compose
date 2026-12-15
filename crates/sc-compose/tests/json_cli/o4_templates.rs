@@ -52,20 +52,11 @@ fn hostile_context() -> Value {
 }
 
 fn render_template(path: &str, vars: &Path) -> Value {
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            template_root().to_str().unwrap(),
-            "--file",
-            path,
-            "--var-file",
-            vars.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(template_root().to_str().unwrap(), path)
+            .arg("--var-file")
+            .arg(vars.to_str().unwrap())
+            .run();
     assert!(
         output.status.success(),
         "{path} failed: stdout={} stderr={}",
@@ -122,22 +113,15 @@ fn six_known_templates_validate_with_lint_in_auto_mode() {
     write_file(&vars, &hostile_context().to_string());
 
     for path in TEMPLATES {
-        let output = sc_compose()
-            .args([
-                "validate",
-                "--lint",
-                "--mode",
-                "file",
-                "--root",
-                template_root().to_str().unwrap(),
-                "--file",
-                path,
-                "--var-file",
-                vars.to_str().unwrap(),
-                "--json",
-            ])
-            .output()
-            .unwrap();
+        let output = crate::support::ScComposeCommand::validate_file(
+            template_root().to_str().unwrap(),
+            path,
+        )
+        .arg("--lint")
+        .arg("--var-file")
+        .arg(vars.to_str().unwrap())
+        .arg("--json")
+        .run();
         assert!(
             output.status.success(),
             "{path} failed validation: {}",
@@ -222,39 +206,21 @@ fn legacy_compatibility_fixture_is_valid_and_warns_once() {
         &json!({"value": "quote \" slash \\\nline"}).to_string(),
     );
 
-    let rendered = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "legacy.json.j2",
-            "--var-file",
-            vars.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let rendered =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "legacy.json.j2")
+            .arg("--var-file")
+            .arg(vars.to_str().unwrap())
+            .run();
     assert!(rendered.status.success(), "{rendered:?}");
     let value: Value = serde_json::from_slice(&rendered.stdout).unwrap();
     assert_eq!(value["value"], "quote \" slash \\\u{000a}line");
 
-    let validation = sc_compose()
-        .args([
-            "validate",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "legacy.json.j2",
-            "--var-file",
-            vars.to_str().unwrap(),
-            "--json",
-        ])
-        .output()
-        .unwrap();
+    let validation =
+        crate::support::ScComposeCommand::validate_file(root.to_str().unwrap(), "legacy.json.j2")
+            .arg("--var-file")
+            .arg(vars.to_str().unwrap())
+            .arg("--json")
+            .run();
     assert!(validation.status.success(), "{validation:?}");
     let payload = parse_stdout(&validation);
     assert_eq!(
@@ -280,8 +246,7 @@ fn template_contract_lint_passes_for_a_clean_o4_corpus() {
         .args(["lint", "--root"])
         .arg(&fixture.path)
         .arg("--json")
-        .bounded_output()
-        .expect("run repository template lint");
+        .run();
     assert!(output.status.success(), "{output:?}");
     let envelope = parse_stdout(&output);
     let data = &envelope["payload"]["raw_payload"]["data"];

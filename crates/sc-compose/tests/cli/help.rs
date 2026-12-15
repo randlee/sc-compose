@@ -1,7 +1,7 @@
 use crate::support::*;
 
 fn assert_topic_contains(topic: &str, expected: &[&str]) {
-    let output = sc_compose().args(["help", topic]).output().unwrap();
+    let output = sc_compose().args(["help", topic]).run();
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -15,7 +15,7 @@ fn assert_topic_contains(topic: &str, expected: &[&str]) {
 
 #[test]
 fn help_without_topic_prints_manual_index() {
-    let output = sc_compose().arg("help").output().unwrap();
+    let output = sc_compose().arg("help").run();
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -25,7 +25,7 @@ fn help_without_topic_prints_manual_index() {
 
 #[test]
 fn help_list_is_stable_and_scriptable() {
-    let output = sc_compose().args(["help", "--list"]).output().unwrap();
+    let output = sc_compose().args(["help", "--list"]).run();
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
@@ -108,7 +108,7 @@ fn assert_render_write(output: &std::process::Output) {
 
 #[test]
 fn exit_codes_manual_documents_all_statuses() {
-    let output = sc_compose().args(["help", "exit-codes"]).output().unwrap();
+    let output = sc_compose().args(["help", "exit-codes"]).run();
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -208,7 +208,7 @@ fn repour_guides_are_bundled_in_the_cli() {
             include_str!("../../docs/manual/repour-strategy.md"),
         ),
     ] {
-        let output = sc_compose().args(["help", topic]).output().unwrap();
+        let output = sc_compose().args(["help", topic]).run();
         assert!(output.status.success(), "{output:?}");
         assert_eq!(
             String::from_utf8_lossy(&output.stdout).trim(),
@@ -227,10 +227,7 @@ fn observability_health_manual_documents_process_local_health() {
 
 #[test]
 fn unknown_manual_topic_returns_usage_failure_and_valid_topics() {
-    let output = sc_compose()
-        .args(["help", "not-a-real-topic"])
-        .output()
-        .unwrap();
+    let output = sc_compose().args(["help", "not-a-real-topic"]).run();
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -241,8 +238,7 @@ fn unknown_manual_topic_returns_usage_failure_and_valid_topics() {
 fn unknown_manual_topic_json_uses_diagnostic_envelope() {
     let output = sc_compose()
         .args(["help", "not-a-real-topic", "--json"])
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     assert!(
@@ -259,7 +255,7 @@ fn unknown_manual_topic_json_uses_diagnostic_envelope() {
 
 #[test]
 fn help_json_returns_the_standard_envelope() {
-    let output = sc_compose().args(["help", "--json"]).output().unwrap();
+    let output = sc_compose().args(["help", "--json"]).run();
 
     assert!(output.status.success(), "{output:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -269,7 +265,7 @@ fn help_json_returns_the_standard_envelope() {
 
 #[test]
 fn root_help_points_to_shipped_manuals() {
-    let output = sc_compose().args(["--help"]).output().unwrap();
+    let output = sc_compose().args(["--help"]).run();
 
     assert!(output.status.success(), "{output:?}");
 }

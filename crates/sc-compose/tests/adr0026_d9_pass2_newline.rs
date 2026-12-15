@@ -1,7 +1,7 @@
 //! Multi-pass rendering keeps variable-line boundaries.
 #[path = "support/mod.rs"]
 mod support;
-use support::{sc_compose, temp_root, write_file};
+use support::{temp_root, write_file};
 
 #[test]
 fn pass_two_preserves_variable_line_breaks() {
@@ -18,14 +18,13 @@ fn pass_two_preserves_variable_line_breaks() {
                 "---\npass: 1\ndefaults: {{name: value}}\n---\n---\npass: 2\ndefaults: {{name: value}}\n---\n{body}"
             ),
         );
-        let output = sc_compose()
-            .args([
-                "render", "--all", "--pass", "1", "--pass", "2", "--mode", "file", "--root",
-            ])
-            .arg(&root)
-            .args(["--file", "template.j2"])
-            .output()
-            .unwrap();
+        let output = crate::support::ScComposeCommand::render_file(&root, "template.j2")
+            .arg("--all")
+            .arg("--pass")
+            .arg("1")
+            .arg("--pass")
+            .arg("2")
+            .run();
         assert!(
             output.status.success(),
             "{name}: {}",
@@ -42,15 +41,15 @@ fn third_pass_also_preserves_the_following_line_break() {
         &root.join("template.j2"),
         "---\npass: 1\n---\n---\npass: 2\n---\n---\npass: 3\ndefaults: {name: value}\n---\nA {{{{ name }}}}\nB\n",
     );
-    let output = sc_compose()
-        .args([
-            "render", "--all", "--pass", "1", "--pass", "2", "--pass", "3", "--mode", "file",
-            "--root",
-        ])
-        .arg(&root)
-        .args(["--file", "template.j2"])
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.j2")
+        .arg("--all")
+        .arg("--pass")
+        .arg("1")
+        .arg("--pass")
+        .arg("2")
+        .arg("--pass")
+        .arg("3")
+        .run();
     assert!(
         output.status.success(),
         "{}",

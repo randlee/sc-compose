@@ -5,7 +5,8 @@ use support::{sc_compose, temp_root, write_file};
 
 #[test]
 fn raised_exception_has_location_for_render_and_checked_validation() {
-    let root = temp_root("raised-exception").canonicalize().unwrap();
+    let root_fixture = temp_root("raised-exception");
+    let root = root_fixture.canonicalize().unwrap();
     write_file(&root.join("main.md.j2"), "before\n@<child.md.j2>\n");
     write_file(
         &root.join("child.md.j2"),
@@ -19,7 +20,7 @@ fn raised_exception_has_location_for_render_and_checked_validation() {
         if command == "validate" {
             cli.arg("--check-render");
         }
-        let output = cli.output().unwrap();
+        let output = cli.run();
         assert_eq!(output.status.code(), Some(2), "{output:?}");
         let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         let diagnostic = json["diagnostics"]
@@ -64,7 +65,7 @@ fn bare_raise_exception_is_undefined_and_strictly_undeclared() {
         if strict {
             command.arg("--strict");
         }
-        let output = command.output().unwrap();
+        let output = command.run();
         let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         if strict {
             assert_eq!(output.status.code(), Some(2), "{json}");
@@ -99,8 +100,7 @@ fn strict_raise_exception_call_ignores_identifier_suffix_occurrence() {
         .args(["render", "--root"])
         .arg(&root)
         .args(["--file", "call.j2", "--strict", "--json"])
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -117,9 +117,8 @@ fn strict_raise_exception_call_ignores_identifier_suffix_occurrence() {
 
 #[test]
 fn later_pass_path_is_present_without_all_and_for_checked_validate() {
-    let root = temp_root("pass-raise-all-entrypoints")
-        .canonicalize()
-        .unwrap();
+    let root_fixture = temp_root("pass-raise-all-entrypoints");
+    let root = root_fixture.canonicalize().unwrap();
     write_file(
         &root.join("multi.j2"),
         "---\npass: 1\n---\n---\npass: 2\n---\nx\n{{{ raise_exception('pass2') }}}\n",
@@ -132,7 +131,7 @@ fn later_pass_path_is_present_without_all_and_for_checked_validate() {
         if command == "validate" {
             cli.arg("--check-render");
         }
-        let output = cli.output().unwrap();
+        let output = cli.run();
         assert_eq!(output.status.code(), Some(2), "{output:?}");
         let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         let diagnostic = json["diagnostics"]
@@ -153,7 +152,8 @@ fn later_pass_path_is_present_without_all_and_for_checked_validate() {
 
 #[test]
 fn later_pass_raise_exception_json_includes_pass_location() {
-    let root = temp_root("pass-raise").canonicalize().unwrap();
+    let root_fixture = temp_root("pass-raise");
+    let root = root_fixture.canonicalize().unwrap();
     write_file(
         &root.join("multi.j2"),
         "---\npass: 1\n---\n---\npass: 2\n---\nx\n{{{ raise_exception('pass2') }}}\n",
@@ -164,8 +164,7 @@ fn later_pass_raise_exception_json_includes_pass_location() {
         .args([
             "--file", "multi.j2", "--all", "--pass", "1", "--pass", "2", "--json",
         ])
-        .output()
-        .unwrap();
+        .run();
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let diagnostic = json["diagnostics"]

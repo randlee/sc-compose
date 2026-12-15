@@ -17,13 +17,11 @@ fn observability_health_json_uses_diagnostic_envelope_and_stays_stdout_clean() {
         .arg("observability-health")
         .arg("--json")
         .env("SC_LOG_ROOT", &root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["logging"]["state"], "Healthy");
     assert_eq!(value["payload"]["logging"]["query"]["state"], "Healthy");
     assert_eq!(
@@ -45,16 +43,14 @@ fn legacy_test_environment_cannot_shut_down_the_shipped_logger() {
         .arg("--json")
         .env("SC_LOG_ROOT", &root)
         .env("SC_COMPOSE_TEST_FORCE_QUERY_UNAVAILABLE", "1")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(
         output.stderr.is_empty(),
         "--json must not emit console log noise"
     );
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["logging"]["query"]["state"], "Healthy");
     assert_eq!(
         value["payload"]["logging"]["maintenance"]["state"],
@@ -74,8 +70,7 @@ fn reports_smoke_json_keeps_observability_health_green_under_logger_12() {
         .arg("--root")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
     assert!(init.status.success());
 
     let smoke = sc_compose()
@@ -90,26 +85,22 @@ fn reports_smoke_json_keeps_observability_health_green_under_logger_12() {
         .arg("--archive")
         .arg("--json")
         .env("SC_LOG_ROOT", &log_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(smoke.status.success());
     assert!(smoke.stderr.is_empty());
-    let smoke_value = parse_stdout(&smoke);
-    assert_envelope(&smoke_value);
+    let smoke_value = crate::support::json_ok(&smoke);
     assert_eq!(smoke_value["payload"]["report_id"], "smoke");
 
     let health = sc_compose()
         .arg("observability-health")
         .arg("--json")
         .env("SC_LOG_ROOT", &log_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(health.status.success());
     assert!(health.stderr.is_empty());
-    let value = parse_stdout(&health);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&health);
     assert_eq!(value["payload"]["logging"]["state"], "Healthy");
     assert_eq!(value["payload"]["logging"]["query"]["state"], "Healthy");
     assert_eq!(

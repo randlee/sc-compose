@@ -21,7 +21,7 @@ fn template_engine_failures_have_template_code_in_text_and_json() {
                 if json {
                     cli.arg("--json");
                 }
-                let output = cli.output().unwrap();
+                let output = cli.run();
                 let text = format!(
                     "{}{}",
                     String::from_utf8_lossy(&output.stdout),
@@ -62,7 +62,7 @@ fn output_write_failure_retains_write_code() {
         if json {
             cli.arg("--json");
         }
-        let output = cli.output().unwrap();
+        let output = cli.run();
         let text = format!(
             "{}{}",
             String::from_utf8_lossy(&output.stdout),

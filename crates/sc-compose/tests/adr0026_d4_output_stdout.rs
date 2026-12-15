@@ -5,7 +5,7 @@ mod support;
 use std::fs;
 
 use serde_json::Value;
-use support::{repo_root, sc_compose, temp_root, write_file};
+use support::{repo_root, temp_root, write_file};
 
 fn copy_case_file(root: &std::path::Path, name: &str) {
     let fixture = repo_root()
@@ -20,13 +20,12 @@ fn output_file_suppresses_text_stdout_without_changing_file_bytes() {
     copy_case_file(&root, "output.md.j2");
     let output_path = root.join("out.txt");
 
-    let output = sc_compose()
-        .args(["render", "--mode", "file", "--root"])
-        .arg(&root)
-        .args(["--file", "output.md.j2", "--var", "v=a", "--output"])
+    let output = crate::support::ScComposeCommand::render_file(&root, "output.md.j2")
+        .arg("--var")
+        .arg("v=a")
+        .arg("--output")
         .arg(&output_path)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -48,13 +47,10 @@ fn append_file_suppresses_text_stdout_and_preserves_appended_bytes() {
     let append_path = root.join("records.jsonl");
     write_file(&append_path, "{\"old\":true}\n");
 
-    let output = sc_compose()
-        .args(["render", "--mode", "file", "--root"])
-        .arg(&root)
-        .args(["--file", "append.json.j2", "--append"])
+    let output = crate::support::ScComposeCommand::render_file(&root, "append.json.j2")
+        .arg("--append")
         .arg(&append_path)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -77,12 +73,10 @@ fn default_text_output_still_writes_stdout() {
     let root = temp_root("adr0026-d4-default");
     copy_case_file(&root, "output.md.j2");
 
-    let output = sc_compose()
-        .args(["render", "--mode", "file", "--root"])
-        .arg(&root)
-        .args(["--file", "output.md.j2", "--var", "v=a"])
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "output.md.j2")
+        .arg("--var")
+        .arg("v=a")
+        .run();
 
     assert!(
         output.status.success(),
@@ -98,14 +92,13 @@ fn json_output_keeps_its_stdout_envelope_when_writing_a_file() {
     copy_case_file(&root, "output.md.j2");
     let output_path = root.join("out.txt");
 
-    let output = sc_compose()
-        .args(["render", "--mode", "file", "--root"])
-        .arg(&root)
-        .args(["--file", "output.md.j2", "--var", "v=a", "--output"])
+    let output = crate::support::ScComposeCommand::render_file(&root, "output.md.j2")
+        .arg("--var")
+        .arg("v=a")
+        .arg("--output")
         .arg(&output_path)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),

@@ -10,55 +10,10 @@ fn assert_not_signaled(status: std::process::ExitStatus) {
     );
 }
 
-fn fixture(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
-    let root = repo_root().join("crates/sc-composer/tests/fixtures/reverse-extract");
-    (
-        root.join(format!("{name}.xml.j2")),
-        root.join(format!("{name}.xml")),
-    )
-}
-
-fn yaml_fixture(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
-    let root = repo_root().join("crates/sc-composer/tests/fixtures/reverse-extract");
-    (
-        root.join(format!("{name}.yaml.j2")),
-        root.join(format!("{name}.yaml")),
-    )
-}
-
-fn json_fixture(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
-    let root = repo_root().join("crates/sc-composer/tests/fixtures/reverse-extract");
-    (
-        root.join(format!("{name}.json.j2")),
-        root.join(format!("{name}.json")),
-    )
-}
-
-fn toml_fixture(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
-    let root = repo_root().join("crates/sc-composer/tests/fixtures/reverse-extract");
-    (
-        root.join(format!("{name}.toml.j2")),
-        root.join(format!("{name}.toml")),
-    )
-}
-
-fn raw_fixture(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
-    let root = repo_root().join("crates/sc-composer/tests/fixtures/reverse-extract");
-    (
-        root.join(format!("{name}.raw.j2")),
-        root.join(format!("{name}.raw")),
-    )
-}
-
 #[test]
 fn extract_text_reports_inputs_values_provenance_and_confidence() {
-    let (template, rendered) = fixture("attributes");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(&template)
-        .arg(&rendered)
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("attributes", "xml");
+    let output = extract_run(&template, &rendered, None, false);
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -71,7 +26,7 @@ fn extract_text_reports_inputs_values_provenance_and_confidence() {
 
 #[test]
 fn extract_text_applies_repeatable_include_and_exclude_filters() {
-    let (template, rendered) = fixture("attributes");
+    let (template, rendered) = extract_fixture("attributes", "xml");
     let output = sc_compose()
         .arg("extract")
         .arg(&template)
@@ -80,8 +35,7 @@ fn extract_text_applies_repeatable_include_and_exclude_filters() {
         .arg("name")
         .arg("--exclude")
         .arg("id")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -91,58 +45,30 @@ fn extract_text_applies_repeatable_include_and_exclude_filters() {
 
 #[test]
 fn extract_text_reports_empty_values_and_missing_occurrences_as_warnings() {
-    let (template, rendered) = fixture("entities-whitespace-empty");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(&template)
-        .arg(&rendered)
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("entities-whitespace-empty", "xml");
+    let output = extract_run(&template, &rendered, None, false);
     assert!(output.status.success(), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stdout).contains("empty: \"\""));
 
-    let (template, rendered) = fixture("missing-occurrence");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(&template)
-        .arg(&rendered)
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("missing-occurrence", "xml");
+    let output = extract_run(&template, &rendered, None, false);
     assert!(output.status.success(), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stdout).contains("WARN_EXTRACT_NOT_OBSERVED"));
 }
 
 #[test]
 fn extract_text_maps_failures_to_usage_exit_and_actionable_stderr() {
-    let (template, rendered) = fixture("malformed");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(&template)
-        .arg(&rendered)
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(2));
-    assert!(output.stdout.is_empty());
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("ERR_EXTRACT_MALFORMED"));
+    for &(name, code) in EXTRACT_FAILURES {
+        let (template, rendered) = extract_fixture(name, "xml");
+        let output = extract_run(&template, &rendered, None, false);
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains(code));
+    }
 
-    let (template, rendered) = fixture("unsupported-filter");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(&template)
-        .arg(&rendered)
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_EXTRACT_TEMPLATE_UNSUPPORTED"));
-
-    let (template, rendered) = fixture("same-variable-conflicting-occurrences");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(&template)
-        .arg(&rendered)
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("same-variable-conflicting-occurrences", "xml");
+    let output = extract_run(&template, &rendered, None, false);
     assert!(
         output.status.success(),
         "conflicting occurrences are a report diagnostic"
@@ -154,18 +80,16 @@ fn extract_text_maps_failures_to_usage_exit_and_actionable_stderr() {
         .arg(rendered)
         .arg("--include")
         .arg("bad/name")
-        .output()
-        .unwrap();
+        .run();
     assert_eq!(output.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_EXTRACT_INVALID_REQUEST"));
 
-    let (ambiguous_template, ambiguous_rendered) = fixture("ambiguous-adjacent");
+    let (ambiguous_template, ambiguous_rendered) = extract_fixture("ambiguous-adjacent", "xml");
     let output = sc_compose()
         .arg("extract")
         .arg(ambiguous_template)
         .arg(ambiguous_rendered)
-        .output()
-        .unwrap();
+        .run();
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_EXTRACT_AMBIGUOUS"));
 }
@@ -177,13 +101,7 @@ fn json_error_envelope_carries_cause_and_hints() {
     let rendered = fixture.path().join("missing.json");
     write_file(&template, r#"{"name":"{{ name }}"}"#);
 
-    let output = sc_compose()
-        .arg("extract")
-        .arg(&template)
-        .arg(&rendered)
-        .arg("--json")
-        .output()
-        .unwrap();
+    let output = extract_run(&template, &rendered, None, true);
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     assert!(
@@ -217,8 +135,7 @@ fn extract_text_reports_missing_input_paths() {
         .arg("extract")
         .arg(root.join("missing-template.xml.j2"))
         .arg(root.join("missing-rendered.xml"))
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(output.stdout.is_empty());
@@ -227,13 +144,8 @@ fn extract_text_reports_missing_input_paths() {
 
 #[test]
 fn extract_text_accepts_xml_declaration_comments_and_static_text_fixture() {
-    let (template, rendered) = fixture("declaration-comments");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(template)
-        .arg(rendered)
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("declaration-comments", "xml");
+    let output = extract_run(template, rendered, None, false);
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -243,13 +155,8 @@ fn extract_text_accepts_xml_declaration_comments_and_static_text_fixture() {
 
 #[test]
 fn extract_text_reports_xml_dirty_prefix_recovery() {
-    let (template, rendered) = fixture("xml-dirty-prefix");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(template)
-        .arg(rendered)
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("xml-dirty-prefix", "xml");
+    let output = extract_run(template, rendered, None, false);
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -259,38 +166,17 @@ fn extract_text_reports_xml_dirty_prefix_recovery() {
 
 #[test]
 fn extract_text_covers_xml_dirty_prefix_block_and_rejection_corpus() {
-    let (template, rendered) = fixture("xml-dirty-prefix-blocks");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(template)
-        .arg(rendered)
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("xml-dirty-prefix-blocks", "xml");
+    let output = extract_run(template, rendered, None, false);
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("<code>Ada</code> and <message>accepted</message>"));
     assert!(stdout.contains("WARN_EXTRACT_DIRTY_PREFIX_STRIPPED"));
 
-    for (name, code) in [
-        ("xml-dirty-prefix-multiple-root", "ERR_EXTRACT_MALFORMED"),
-        ("xml-dirty-prefix-malformed-suffix", "ERR_EXTRACT_MALFORMED"),
-        (
-            "xml-dirty-prefix-unterminated-comment",
-            "ERR_EXTRACT_MALFORMED",
-        ),
-        ("xml-dirty-prefix-unterminated-pi", "ERR_EXTRACT_MALFORMED"),
-        ("xml-dirty-prefix-ambiguous", "ERR_EXTRACT_MALFORMED"),
-        ("xml-dirty-prefix-post-root", "ERR_EXTRACT_MALFORMED"),
-        ("xml-dirty-prefix-doctype", "ERR_EXTRACT_UNSUPPORTED"),
-    ] {
-        let (template, rendered) = fixture(name);
-        let output = sc_compose()
-            .arg("extract")
-            .arg(template)
-            .arg(rendered)
-            .output()
-            .unwrap();
+    for &(name, code) in XML_DIRTY_PREFIX_REJECTIONS {
+        let (template, rendered) = extract_fixture(name, "xml");
+        let output = extract_run(template, rendered, None, false);
         assert_eq!(output.status.code(), Some(2), "{name}: {output:?}");
         assert!(
             String::from_utf8_lossy(&output.stderr).contains(code),
@@ -302,13 +188,8 @@ fn extract_text_covers_xml_dirty_prefix_block_and_rejection_corpus() {
 
 #[test]
 fn extract_text_xml_block_format_emits_canonical_content_source() {
-    let (template, rendered) = fixture("xml-blocks");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(template)
-        .arg(rendered)
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("xml-blocks", "xml");
+    let output = extract_run(template, rendered, None, false);
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -319,13 +200,8 @@ fn extract_text_xml_block_format_emits_canonical_content_source() {
 
 #[test]
 fn extract_text_uses_committed_repeated_sibling_fixture() {
-    let (template, rendered) = fixture("repeated-siblings");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(template)
-        .arg(rendered)
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("repeated-siblings", "xml");
+    let output = extract_run(template, rendered, None, false);
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -337,13 +213,8 @@ fn extract_text_uses_committed_repeated_sibling_fixture() {
 
 #[test]
 fn extract_text_uses_committed_static_prefix_suffix_fixture() {
-    let (template, rendered) = fixture("static-prefix-suffix");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(template)
-        .arg(rendered)
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("static-prefix-suffix", "xml");
+    let output = extract_run(template, rendered, None, false);
 
     assert!(output.status.success(), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stdout).contains("name: \"Ada\""));
@@ -351,16 +222,9 @@ fn extract_text_uses_committed_static_prefix_suffix_fixture() {
 
 #[test]
 fn extract_text_supports_json_format_without_changing_xml_default() {
-    let (template, rendered) = json_fixture("json-atm-payload");
+    let (template, rendered) = extract_fixture("json-atm-payload", "json");
 
-    let output = sc_compose()
-        .arg("extract")
-        .arg(&template)
-        .arg(&rendered)
-        .arg("--format")
-        .arg("json")
-        .output()
-        .unwrap();
+    let output = extract_run(&template, &rendered, Some("json"), false);
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -371,15 +235,8 @@ fn extract_text_supports_json_format_without_changing_xml_default() {
 
 #[test]
 fn extract_text_supports_yaml_format_and_skips_template_frontmatter() {
-    let (template, rendered) = yaml_fixture("yaml-atm-config");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(template)
-        .arg(rendered)
-        .arg("--format")
-        .arg("yaml")
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("yaml-atm-config", "yaml");
+    let output = extract_run(template, rendered, Some("yaml"), false);
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -390,15 +247,8 @@ fn extract_text_supports_yaml_format_and_skips_template_frontmatter() {
 
 #[test]
 fn extract_text_supports_toml_format_and_array_of_table_paths() {
-    let (template, rendered) = toml_fixture("toml-cargo-config");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(template)
-        .arg(rendered)
-        .arg("--format")
-        .arg("toml")
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("toml-cargo-config", "toml");
+    let output = extract_run(template, rendered, Some("toml"), false);
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -409,15 +259,8 @@ fn extract_text_supports_toml_format_and_array_of_table_paths() {
 
 #[test]
 fn extract_text_supports_raw_markdown_format_and_text_spans() {
-    let (template, rendered) = raw_fixture("markdown");
-    let output = sc_compose()
-        .arg("extract")
-        .arg(template)
-        .arg(rendered)
-        .arg("--format")
-        .arg("raw")
-        .output()
-        .unwrap();
+    let (template, rendered) = extract_fixture("markdown", "raw");
+    let output = extract_run(template, rendered, Some("raw"), false);
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -460,8 +303,7 @@ fn extract_xml_deeply_nested_input_does_not_abort_the_process() {
         .arg(&rendered_path)
         .arg("--format")
         .arg("xml")
-        .output()
-        .unwrap();
+        .run();
 
     #[cfg(unix)]
     assert_not_signaled(output.status);
@@ -493,8 +335,7 @@ fn extract_error_text_includes_library_cause() {
         .arg(&template)
         .arg(&rendered)
         .args(["--format", "json"])
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(result.status.code(), Some(2));
     let stderr = String::from_utf8(result.stderr).unwrap();
     assert!(stderr.contains(error.code().as_str()), "{stderr}");
@@ -504,8 +345,7 @@ fn extract_error_text_includes_library_cause() {
         .arg(&template)
         .arg(&rendered)
         .args(["--format", "json", "--json"])
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(result.status.code(), Some(2));
     let value: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     let message = value["diagnostics"][0]["message"].as_str().unwrap();

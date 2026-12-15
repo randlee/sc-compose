@@ -18,14 +18,12 @@ fn bare_examples_matches_list_and_succeeds_without_error_logs() {
     let listed = sc_compose()
         .args(["examples", "list"])
         .env("SC_COMPOSE_DATA_DIR", &fixture.path)
-        .bounded_output()
-        .unwrap();
+        .run();
     let bare = sc_compose()
         .arg("examples")
         .current_dir(&fixture.path)
         .env("SC_COMPOSE_DATA_DIR", &fixture.path)
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(listed.status.code(), Some(0), "{listed:?}");
     assert_eq!(bare.status.code(), Some(0), "{bare:?}");
     assert_eq!(bare.stdout, listed.stdout);
@@ -38,21 +36,18 @@ fn bare_examples_json_matches_explicit_list_and_empty_catalog_succeeds() {
     let listed = sc_compose()
         .args(["examples", "list", "--json"])
         .env("SC_COMPOSE_DATA_DIR", &fixture.path)
-        .bounded_output()
-        .unwrap();
+        .run();
     let bare = sc_compose()
         .args(["examples", "--json"])
         .env("SC_COMPOSE_DATA_DIR", &fixture.path)
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(bare.status.code(), Some(0), "{bare:?}");
     assert_eq!(listed.status.code(), Some(0), "{listed:?}");
     assert_eq!(bare.stdout, listed.stdout);
     let empty = sc_compose()
         .arg("examples")
         .env("SC_COMPOSE_DATA_DIR", fixture.path.join("absent"))
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(empty.status.code(), Some(0), "{empty:?}");
     assert!(empty.stdout.is_empty());
 }
@@ -77,8 +72,7 @@ fn examples_list_advertises_inputs_and_its_sample_path_renders() {
     let text = sc_compose()
         .args(["examples", "list"])
         .env("SC_COMPOSE_DATA_DIR", &root)
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(text.status.code(), Some(0), "{text:?}");
     let stdout = String::from_utf8(text.stdout).unwrap();
     assert_eq!(text.status.code(), Some(0));
@@ -87,8 +81,7 @@ fn examples_list_advertises_inputs_and_its_sample_path_renders() {
     let json = sc_compose()
         .args(["examples", "list", "--json"])
         .env("SC_COMPOSE_DATA_DIR", &root)
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(json.status.code(), Some(0), "{json:?}");
     let value: Value = serde_json::from_slice(&json.stdout).unwrap();
     let packs = value["payload"]["packs"].as_array().unwrap();
@@ -99,8 +92,7 @@ fn examples_list_advertises_inputs_and_its_sample_path_renders() {
     let rendered = sc_compose()
         .args(["examples", "report", "--var-file", sample])
         .env("SC_COMPOSE_DATA_DIR", &root)
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(rendered.status.code(), Some(0), "{rendered:?}");
     assert!(String::from_utf8_lossy(&rendered.stdout).contains("<h1>Sample report</h1>"));
 }
@@ -111,8 +103,7 @@ fn missing_example_suggests_a_close_pack_name_in_text_and_json() {
     let text = sc_compose()
         .args(["examples", "greetng"])
         .env("SC_COMPOSE_DATA_DIR", &fixture.path)
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(text.status.code(), Some(3), "{text:?}");
     let stderr = String::from_utf8_lossy(&text.stderr);
     assert!(stderr.contains("ERR_CONFIG_PACK_NOT_FOUND"), "{stderr}");
@@ -120,8 +111,7 @@ fn missing_example_suggests_a_close_pack_name_in_text_and_json() {
     let json = sc_compose()
         .args(["examples", "greetng", "--json"])
         .env("SC_COMPOSE_DATA_DIR", &fixture.path)
-        .bounded_output()
-        .unwrap();
+        .run();
     let value: Value = serde_json::from_slice(&json.stdout).unwrap();
     assert!(
         value["diagnostics"][0]["message"]
@@ -143,8 +133,7 @@ fn extension_suggestions_use_filenames_and_mentions_without_hard_coded_pack_name
         let result = sc_compose()
             .args(["examples", "xhtml"])
             .env("SC_COMPOSE_DATA_DIR", &fixture.path)
-            .bounded_output()
-            .unwrap();
+            .run();
         assert_eq!(result.status.code(), Some(3), "{result:?}");
         let stderr = String::from_utf8_lossy(&result.stderr);
         assert!(stderr.contains("did you mean `novel`?"), "{stderr}");
@@ -166,8 +155,7 @@ fn suggestion_ties_use_name_order_and_unrelated_names_get_only_list_recovery() {
     let tied = sc_compose()
         .args(["examples", "xhtml"])
         .env("SC_COMPOSE_DATA_DIR", &fixture.path)
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(
         String::from_utf8_lossy(&tied.stderr).contains("did you mean `alpha`?"),
         "{tied:?}"
@@ -175,8 +163,7 @@ fn suggestion_ties_use_name_order_and_unrelated_names_get_only_list_recovery() {
     let unknown = sc_compose()
         .args(["examples", "unrelated-name"])
         .env("SC_COMPOSE_DATA_DIR", &fixture.path)
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(unknown.status.code(), Some(3), "{unknown:?}");
     let stderr = String::from_utf8_lossy(&unknown.stderr);
     assert!(!stderr.contains("did you mean"), "{stderr}");
@@ -224,8 +211,7 @@ fn bundled_benchmark_examples_render_their_sample_data() {
             .arg(&output_path)
             .arg("--json")
             .env("SC_COMPOSE_DATA_DIR", repo_root())
-            .bounded_output()
-            .unwrap();
+            .run();
         assert_eq!(result.status.code(), Some(0), "{result:?}");
         let envelope: Value = serde_json::from_slice(&result.stdout).unwrap();
         assert_eq!(envelope["diagnostics"], serde_json::json!([]));
@@ -265,8 +251,7 @@ fn benchmark_examples_are_listed_with_samples() {
     let result = sc_compose()
         .args(["examples", "list", "--json"])
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(result.status.code(), Some(0), "{result:?}");
     let envelope: Value = serde_json::from_slice(&result.stdout).unwrap();
     let packs = envelope["payload"]["packs"].as_array().unwrap();

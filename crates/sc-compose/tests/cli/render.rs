@@ -44,8 +44,7 @@ fn render_validate_and_verify_reject_pass_groups_without_all() {
         }
         let output = invocation
             .args(["--pass", "1", "--var", "name=pass", "--json"])
-            .bounded_output()
-            .unwrap();
+            .run();
 
         assert_eq!(
             output.status.code(),
@@ -69,25 +68,16 @@ fn render_rejects_global_input_before_pass_without_all() {
         ("--var", "name=global"),
         ("--var-file", var_file.to_str().unwrap()),
     ] {
-        let output = sc_compose()
-            .args([
-                "render",
-                "--mode",
-                "file",
-                "--root",
-                root.to_str().unwrap(),
-                "--file",
-                "template.md.j2",
-                flag,
-                value,
-                "--pass",
-                "1",
-                "--var",
-                "name=pass",
-                "--json",
-            ])
-            .bounded_output()
-            .unwrap();
+        let output =
+            crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "template.md.j2")
+                .arg(flag)
+                .arg(value)
+                .arg("--pass")
+                .arg("1")
+                .arg("--var")
+                .arg("name=pass")
+                .arg("--json")
+                .run();
 
         assert_eq!(output.status.code(), Some(3), "{flag}");
         let envelope: Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -121,20 +111,13 @@ fn render_rejects_global_vars_mixed_with_all_pass_inputs() {
         ];
 
         for scenario in scenarios {
-            let output = sc_compose()
-                .args([
-                    "render",
-                    "--mode",
-                    "file",
-                    "--root",
-                    root.to_str().unwrap(),
-                    "--file",
-                    "template.md.j2",
-                ])
-                .args(scenario)
-                .args(["--json"])
-                .bounded_output()
-                .unwrap();
+            let output = crate::support::ScComposeCommand::render_file(
+                root.to_str().unwrap(),
+                "template.md.j2",
+            )
+            .args(scenario)
+            .args(["--json"])
+            .run();
 
             assert_eq!(
                 output.status.code(),
@@ -152,8 +135,7 @@ fn render_rejects_global_vars_mixed_with_all_pass_inputs() {
 fn nested_bead_validate_does_not_strip_pass_options() {
     let output = sc_compose()
         .args(["bead", "validate", "--pass", "1", "--json"])
-        .bounded_output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     let envelope: Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -168,25 +150,16 @@ fn render_append_writes_compact_json_line() {
         "{\"name\": {{ name }}, \"count\": {{ count }}}",
     );
     let destination = root.join("records.jsonl");
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "record.json.j2",
-            "--var",
-            "name=\"Ada\"",
-            "--var",
-            "count=2",
-            "--append",
-            destination.to_str().unwrap(),
-            "--json",
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+            .arg("--var")
+            .arg("name=\"Ada\"")
+            .arg("--var")
+            .arg("count=2")
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .arg("--json")
+            .run();
     assert!(
         output.status.success(),
         "{}",
@@ -210,8 +183,7 @@ fn examples_and_templates_reject_append_without_changing_destination() {
     for command in ["examples", "templates"] {
         let output = sc_compose()
             .args([command, "hello", "--append", destination.to_str().unwrap()])
-            .output()
-            .unwrap();
+            .run();
 
         assert_eq!(
             output.status.code(),
@@ -241,22 +213,13 @@ fn render_append_preserves_typed_var_file_values_and_escaped_strings() {
     );
     let destination = root.join("records.jsonl");
 
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "record.json.j2",
-            "--var-file",
-            vars_file.to_str().unwrap(),
-            "--append",
-            destination.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+            .arg("--var-file")
+            .arg(vars_file.to_str().unwrap())
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .run();
     assert!(
         output.status.success(),
         "{}",
@@ -290,20 +253,11 @@ fn render_append_rejects_non_object_without_changing_destination() {
     write_file(&root.join("record.json.j2"), "[1, 2]");
     let destination = root.join("records.jsonl");
     write_file(&destination, "{\"old\":true}\n");
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "record.json.j2",
-            "--append",
-            destination.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .run();
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_RENDER_APPEND_NOT_OBJECT"));
     assert_eq!(
@@ -318,20 +272,11 @@ fn render_append_rejects_incomplete_destination_without_changing_it() {
     write_file(&root.join("record.json.j2"), "{\"ok\":true}");
     let destination = root.join("records.jsonl");
     write_file(&destination, "{\"old\":true}");
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "record.json.j2",
-            "--append",
-            destination.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .run();
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_RENDER_APPEND_NO_FINAL_NEWLINE"));
     assert_eq!(fs::read_to_string(&destination).unwrap(), "{\"old\":true}");
@@ -346,22 +291,13 @@ fn render_append_keeps_prior_records_and_json_types() {
     );
     let destination = root.join("records.jsonl");
     for value in ["\"first\\nline\"", "\"second\""] {
-        let output = sc_compose()
-            .args([
-                "render",
-                "--mode",
-                "file",
-                "--root",
-                root.to_str().unwrap(),
-                "--file",
-                "record.json.j2",
-                "--var",
-                &format!("text={value}"),
-                "--append",
-                destination.to_str().unwrap(),
-            ])
-            .output()
-            .unwrap();
+        let output =
+            crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+                .arg("--var")
+                .arg(format!("text={value}"))
+                .arg("--append")
+                .arg(destination.to_str().unwrap())
+                .run();
         assert!(
             output.status.success(),
             "{}",
@@ -385,20 +321,11 @@ fn render_append_rejects_non_json_without_changing_destination() {
     write_file(&root.join("text.md.j2"), "not json");
     let destination = root.join("records.jsonl");
     write_file(&destination, "{\"old\":true}\n");
-    let invalid = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "text.md.j2",
-            "--append",
-            destination.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let invalid =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "text.md.j2")
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .run();
     assert_eq!(invalid.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&invalid.stderr).contains("ERR_RENDER_JSON_MALFORMED"));
     assert_eq!(
@@ -416,22 +343,13 @@ fn render_append_rejects_output_conflict_without_changing_destination() {
     fs::write(&destination, original).unwrap();
     let output_path = root.join("rendered.json");
 
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "record.json.j2",
-            "--append",
-            destination.to_str().unwrap(),
-            "--output",
-            output_path.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .arg("--output")
+            .arg(output_path.to_str().unwrap())
+            .run();
     assert_eq!(
         output.status.code(),
         Some(3),
@@ -444,23 +362,14 @@ fn render_append_rejects_output_conflict_without_changing_destination() {
         "conflicting --output must not create a file"
     );
 
-    let json_output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "record.json.j2",
-            "--append",
-            destination.to_str().unwrap(),
-            "--output",
-            output_path.to_str().unwrap(),
-            "--json",
-        ])
-        .output()
-        .unwrap();
+    let json_output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .arg("--output")
+            .arg(output_path.to_str().unwrap())
+            .arg("--json")
+            .run();
     assert_eq!(json_output.status.code(), Some(3));
     assert!(json_output.stderr.is_empty());
     let envelope: Value = serde_json::from_slice(&json_output.stdout).unwrap();
@@ -477,21 +386,12 @@ fn render_append_rejects_dry_run_conflict_without_changing_destination() {
     let original = b"{\"old\":true}\n";
     fs::write(&destination, original).unwrap();
 
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "record.json.j2",
-            "--append",
-            destination.to_str().unwrap(),
-            "--dry-run",
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .arg("--dry-run")
+            .run();
     assert_eq!(
         output.status.code(),
         Some(3),
@@ -500,22 +400,13 @@ fn render_append_rejects_dry_run_conflict_without_changing_destination() {
     );
     assert_eq!(fs::read(&destination).unwrap(), original);
 
-    let json_output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "record.json.j2",
-            "--append",
-            destination.to_str().unwrap(),
-            "--dry-run",
-            "--json",
-        ])
-        .output()
-        .unwrap();
+    let json_output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .arg("--dry-run")
+            .arg("--json")
+            .run();
     assert_eq!(json_output.status.code(), Some(3));
     assert!(json_output.stderr.is_empty());
     let envelope: Value = serde_json::from_slice(&json_output.stdout).unwrap();
@@ -532,23 +423,14 @@ fn render_append_keeps_destination_unchanged_for_missing_variables() {
     );
     let destination = root.join("records.jsonl");
     write_file(&destination, "{\"old\":true}\n");
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "record.json.j2",
-            "--strict",
-            "--unknown-var-mode",
-            "error",
-            "--append",
-            destination.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+            .arg("--strict")
+            .arg("--unknown-var-mode")
+            .arg("error")
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .run();
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_VAL_MISSING_REQUIRED"));
     assert_eq!(fs::read(destination).unwrap(), b"{\"old\":true}\n");
@@ -564,22 +446,13 @@ fn render_append_keeps_destination_unchanged_for_invalid_var_file() {
     let original = b"{\"old\":true}\n";
     fs::write(&destination, original).unwrap();
 
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "record.json.j2",
-            "--var-file",
-            vars_file.to_str().unwrap(),
-            "--append",
-            destination.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+            .arg("--var-file")
+            .arg(vars_file.to_str().unwrap())
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_CONFIG_VARFILE"));
@@ -592,27 +465,18 @@ fn render_append_keeps_destination_unchanged_for_invalid_variables() {
     write_file(&root.join("record.json.j2"), "{\"name\": {{ name }}}");
     let destination = root.join("records.jsonl");
     write_file(&destination, "{\"old\":true}\n");
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "record.json.j2",
-            "--var",
-            "name=\"Ada\"",
-            "--var",
-            "unexpected=true",
-            "--strict",
-            "--unknown-var-mode",
-            "error",
-            "--append",
-            destination.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+            .arg("--var")
+            .arg("name=\"Ada\"")
+            .arg("--var")
+            .arg("unexpected=true")
+            .arg("--strict")
+            .arg("--unknown-var-mode")
+            .arg("error")
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .run();
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_VAL_EXTRA_INPUT"));
     assert_eq!(fs::read_to_string(destination).unwrap(), "{\"old\":true}\n");
@@ -627,20 +491,11 @@ fn render_append_reports_write_error_for_read_only_destination() {
     let mut permissions = fs::metadata(&destination).unwrap().permissions();
     permissions.set_readonly(true);
     fs::set_permissions(&destination, permissions).unwrap();
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "record.json.j2",
-            "--append",
-            destination.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+            .arg("--append")
+            .arg(destination.to_str().unwrap())
+            .run();
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_RENDER_WRITE"));
     assert_eq!(fs::read_to_string(destination).unwrap(), "{\"old\":true}\n");
@@ -652,22 +507,13 @@ fn render_append_twice_produces_two_lines() {
     write_file(&root.join("record.json.j2"), "{\"id\": {{ id }}}");
     let destination = root.join("records.jsonl");
     for id in ["first", "second"] {
-        let output = sc_compose()
-            .args([
-                "render",
-                "--mode",
-                "file",
-                "--root",
-                root.to_str().unwrap(),
-                "--file",
-                "record.json.j2",
-                "--var",
-                &format!("id={id}"),
-                "--append",
-                destination.to_str().unwrap(),
-            ])
-            .bounded_output()
-            .unwrap();
+        let output =
+            crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "record.json.j2")
+                .arg("--var")
+                .arg(format!("id={id}"))
+                .arg("--append")
+                .arg(destination.to_str().unwrap())
+                .run();
         assert!(
             output.status.success(),
             "{}",
@@ -689,14 +535,7 @@ fn render_dry_run_does_not_create_output_file() {
     );
     let output = root.join("out.md");
 
-    let status = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let status = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--output")
         .arg(&output)
         .arg("--dry-run")
@@ -715,14 +554,7 @@ fn exit_code_zero_for_valid_render() {
         "---\ndefaults:\n  name: world\n---\nhello {{ name }}\n",
     );
 
-    let status = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let status = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .status()
         .unwrap();
 
@@ -751,20 +583,13 @@ fn render_scoop_manifest_uses_json_auto_mode_complete_value_placeholders() {
 }"#,
     );
 
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().expect("UTF-8 temporary root"),
-            "--file",
-            "manifest.json.j2",
-            "--var-file",
-            vars_file.to_str().expect("UTF-8 variable file"),
-        ])
-        .output()
-        .expect("render Scoop manifest");
+    let output = crate::support::ScComposeCommand::render_file(
+        root.to_str().expect("UTF-8 temporary root"),
+        "manifest.json.j2",
+    )
+    .arg("--var-file")
+    .arg(vars_file.to_str().expect("UTF-8 variable file"))
+    .run();
 
     assert!(
         output.status.success(),
@@ -811,20 +636,13 @@ fn render_homebrew_formula_escapes_manifest_values_as_ruby_strings() {
 }"#,
     );
 
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().expect("UTF-8 temporary root"),
-            "--file",
-            "formula.rb.j2",
-            "--var-file",
-            vars_file.to_str().expect("UTF-8 variable file"),
-        ])
-        .output()
-        .expect("render Homebrew formula");
+    let output = crate::support::ScComposeCommand::render_file(
+        root.to_str().expect("UTF-8 temporary root"),
+        "formula.rb.j2",
+    )
+    .arg("--var-file")
+    .arg(vars_file.to_str().expect("UTF-8 variable file"))
+    .run();
 
     assert!(
         output.status.success(),
@@ -851,14 +669,7 @@ fn exit_code_two_for_validation_failure() {
         "---\nrequired_variables:\n  - name\n---\nhello {{ name }}\n",
     );
 
-    let status = sc_compose()
-        .arg("validate")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let status = crate::support::ScComposeCommand::validate_file(&root, "template.md.j2")
         .status()
         .unwrap();
 
@@ -885,8 +696,7 @@ fn render_rejects_scalar_for_existing_jagged_array_fixture() {
             "--var-file",
             vars_file.to_str().unwrap(),
         ])
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(2));
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -902,14 +712,7 @@ fn render_rejects_scalar_for_existing_jagged_array_fixture() {
 fn exit_code_three_for_resolve_failure() {
     let root = temp_root("exit-resolve");
 
-    let status = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("missing.md.j2")
+    let status = crate::support::ScComposeCommand::render_file(&root, "missing.md.j2")
         .status()
         .unwrap();
 
@@ -921,21 +724,12 @@ fn empty_custom_variable_delimiters_report_source_once() {
     let root = temp_root("empty-custom-delimiters");
     write_file(&root.join("template.md.j2"), "hello\n");
 
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "template.md.j2",
-            "--variable-delimiters",
-            "",
-            "",
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "template.md.j2")
+            .arg("--variable-delimiters")
+            .arg("")
+            .arg("")
+            .run();
     let stderr = String::from_utf8_lossy(&output.stderr);
 
     assert_eq!(output.status.code(), Some(3), "stderr: {stderr}");
@@ -966,8 +760,7 @@ fn render_xml_template_escapes_interpolated_special_characters() {
             "--output",
             root.join("out.xml").to_str().unwrap(),
         ])
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "stderr: {:?}", output.stderr);
     assert_eq!(
@@ -999,8 +792,7 @@ fn render_custom_delimiter_xml_template_escapes_interpolated_special_characters(
             "--output",
             root.join("out.xml").to_str().unwrap(),
         ])
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "stderr: {:?}", output.stderr);
     assert_eq!(
@@ -1026,8 +818,7 @@ fn render_html_template_escapes_interpolated_special_characters() {
             "--output",
             root.join("out.html").to_str().unwrap(),
         ])
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "stderr: {:?}", output.stderr);
     assert_eq!(
@@ -1051,8 +842,7 @@ fn render_non_markup_template_keeps_interpolated_special_characters_raw() {
             "--var",
             "note=record with <tag> & quotes",
         ])
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "stderr: {:?}", output.stderr);
     assert_eq!(
@@ -1084,22 +874,13 @@ fn render_sprint_plan_yaml_safe_cli_regression() {
     );
 
     let output_path = root.join("rendered.md");
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "sprint-plan.md.j2",
-            "--var-file",
-            root.join("vars.json").to_str().unwrap(),
-            "--output",
-            output_path.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "sprint-plan.md.j2")
+            .arg("--var-file")
+            .arg(root.join("vars.json").to_str().unwrap())
+            .arg("--output")
+            .arg(output_path.to_str().unwrap())
+            .run();
 
     assert!(
         output.status.success(),
@@ -1126,18 +907,10 @@ fn render_uses_json_var_file_inputs() {
     let vars_file = root.join("vars.json");
     write_file(&vars_file, "{ \"name\": \"json-world\" }\n");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert_eq!(
@@ -1170,17 +943,9 @@ fn render_inline_vars_override_files_independent_of_argument_order() {
             "x=from-cli",
         ],
     ] {
-        let output = sc_compose()
-            .arg("render")
-            .arg("--mode")
-            .arg("file")
-            .arg("--root")
-            .arg(&root)
-            .arg("--file")
-            .arg("template.md.j2")
+        let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
             .args(inputs)
-            .output()
-            .unwrap();
+            .run();
 
         assert!(
             output.status.success(),
@@ -1212,14 +977,7 @@ fn render_last_inline_var_and_later_var_file_win() {
         r#"{"x":"second-file","second_only":"second-retained"}"#,
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var")
         .arg("x=first-cli")
         .arg("--var-file")
@@ -1228,8 +986,7 @@ fn render_last_inline_var_and_later_var_file_win() {
         .arg("x=last-cli")
         .arg("--var-file")
         .arg(&second_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -1257,19 +1014,11 @@ fn validate_and_render_adjacent_jinja_document_frontmatter() {
     let vars_unset = root.join("vars-unset.json");
     write_file(&vars_unset, "{\"id\":\"item\"}\n");
 
-    let validate = sc_compose()
-        .arg("validate")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let validate = crate::support::ScComposeCommand::validate_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_set)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
     assert!(validate.status.success(), "{validate:?}");
     let validate_json: Value = serde_json::from_slice(&validate.stdout).unwrap();
     let validate_codes = validate_json["diagnostics"]
@@ -1281,40 +1030,24 @@ fn validate_and_render_adjacent_jinja_document_frontmatter() {
     assert!(!validate_codes.contains(&"ERR_CONFIG_PARSE"));
 
     let rendered_set = root.join("rendered-set.md");
-    let render_set = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let render_set = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_set)
         .arg("--output")
         .arg(&rendered_set)
-        .output()
-        .unwrap();
+        .run();
     assert!(render_set.status.success(), "{render_set:?}");
     let rendered_set_text = fs::read_to_string(&rendered_set).unwrap();
     assert!(rendered_set_text.contains("worktree: ../worktree"));
     assert!(rendered_set_text.contains("id: item"));
 
     let rendered_unset = root.join("rendered-unset.md");
-    let render_unset = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let render_unset = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_unset)
         .arg("--output")
         .arg(&rendered_unset)
-        .output()
-        .unwrap();
+        .run();
     assert!(render_unset.status.success(), "{render_unset:?}");
     let rendered_unset_text = fs::read_to_string(&rendered_unset).unwrap();
     assert!(!rendered_unset_text.contains("worktree:"));
@@ -1328,18 +1061,10 @@ fn render_uses_yaml_var_file_inputs() {
     let vars_file = root.join("vars.yaml");
     write_file(&vars_file, "name: yaml-world\n");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert_eq!(
@@ -1358,18 +1083,10 @@ fn render_rejects_yaml_merge_key_var_file_with_actionable_location() {
         "defaults: &defaults\n  base: /tmp\n  name: base\nitem:\n  <<: *defaults\n  name: override\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -1387,18 +1104,10 @@ fn render_preserves_json_merge_shaped_keys() {
     let vars_file = root.join("vars.json");
     write_file(&vars_file, r#"{"config":{"<<":"literal"}}"#);
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "stderr: {:?}", output.stderr);
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "literal");
@@ -1423,8 +1132,7 @@ fn verify_reports_clean_when_render_matches_deployed() {
         .arg("--against")
         .arg("template.md.j2")
         .arg(&deployed)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
 }
@@ -1448,8 +1156,7 @@ fn verify_reports_drift_with_exit_code_one() {
         .arg("--against")
         .arg("template.md.j2")
         .arg(&deployed)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(1), "{output:?}");
 }
@@ -1474,8 +1181,7 @@ fn verify_quiet_suppresses_diff_output() {
         .arg("template.md.j2")
         .arg("--quiet")
         .arg(&deployed)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(1), "{output:?}");
 }
@@ -1498,8 +1204,7 @@ fn verify_builtin_var_override_can_make_output_deterministic() {
         .arg("--builtin-var")
         .arg("RENDER_DATE=2026-01-01")
         .arg(&deployed)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
 }
@@ -1517,8 +1222,7 @@ fn verify_requires_against_in_file_mode() {
         .arg("--root")
         .arg(&root)
         .arg(&deployed)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
 }
@@ -1540,8 +1244,7 @@ fn verify_reports_missing_deployed_file() {
         .arg("--against")
         .arg("template.md.j2")
         .arg(root.join("missing.md"))
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
 }
@@ -1561,8 +1264,7 @@ fn verify_reports_missing_template_path() {
         .arg("--against")
         .arg("missing.md.j2")
         .arg(&deployed)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
 }
@@ -1586,8 +1288,7 @@ fn verify_treats_crlf_deployed_file_as_clean() {
         .arg("--against")
         .arg("template.md.j2")
         .arg(&deployed)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
 }
@@ -1611,8 +1312,7 @@ fn verify_treats_trailing_newline_difference_as_clean() {
         .arg("--against")
         .arg("template.md.j2")
         .arg(&deployed)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
 }
@@ -1625,20 +1325,12 @@ fn render_all_rejects_repeated_equals_syntax_prefix_in_var_argument() {
         "---\npasses:\n  - pass: 1\nrequired_variables:\n  - foo\n---\n{{ foo }}\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--all")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
         .arg("--pass")
         .arg("1")
         .arg("--var=--var=foo=bar")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(!output.status.success());
     assert_eq!(output.status.code(), Some(2));
@@ -1652,15 +1344,8 @@ fn render_all_renders_multi_pass_template_with_inline_pass_vars() {
         "---\npass: 2\n---\n---\npass: 1\n---\ndeploy {{ task }} for {{{ team }}}\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.2.j2")
         .arg("--all")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.2.j2")
         .arg("--pass")
         .arg("2")
         .arg("--var")
@@ -1669,8 +1354,7 @@ fn render_all_renders_multi_pass_template_with_inline_pass_vars() {
         .arg("1")
         .arg("--var")
         .arg("task=test")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
@@ -1689,15 +1373,8 @@ fn render_all_renders_multi_pass_template_with_per_pass_var_files() {
     write_file(&root.join("vars-pass2.json"), "{ \"team\": \"wyvern\" }\n");
     write_file(&root.join("vars-pass1.yaml"), "task: test\n");
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.2.j2")
         .arg("--all")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.2.j2")
         .arg("--pass")
         .arg("2")
         .arg("--var-file")
@@ -1706,8 +1383,7 @@ fn render_all_renders_multi_pass_template_with_per_pass_var_files() {
         .arg("1")
         .arg("--var-file")
         .arg(root.join("vars-pass1.yaml"))
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
@@ -1724,18 +1400,10 @@ fn validate_all_accepts_multi_pass_template() {
         "---\npass: 2\n---\n---\npass: 1\n---\ndeploy {{ task }} for {{{ team }}}\n",
     );
 
-    let output = sc_compose()
-        .arg("validate")
+    let output = crate::support::ScComposeCommand::validate_file(&root, "template.2.j2")
         .arg("--all")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.2.j2")
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
 
@@ -1759,17 +1427,9 @@ fn validate_strict_accepts_loop_context_builtins_inside_for() {
         "---\ndefaults:\n  items: [one, two]\n---\n{% for item in items %}{{ loop.index }} {{ loop.index0 }} {{ loop.revindex }} {{ loop.revindex0 }} {{ loop.first }} {{ loop.last }} {{ loop.length }} {{ loop.depth }} {{ loop.depth0 }} {{ loop.cycle(\"odd\", \"even\") }}:{{ item }}{% endfor %}\n",
     );
 
-    let output = sc_compose()
-        .arg("validate")
+    let output = crate::support::ScComposeCommand::validate_file(&root, "template.md.j2")
         .arg("--strict")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -1787,18 +1447,10 @@ fn validate_strict_rejects_loop_context_outside_for_and_lookalikes() {
         "---\ndefaults:\n  items: [one]\n---\noutside={{ loop.last }}\n{% for item in items %}inside={{ loop.anything }}{% endfor %}\n",
     );
 
-    let output = sc_compose()
-        .arg("validate")
+    let output = crate::support::ScComposeCommand::validate_file(&root, "template.md.j2")
         .arg("--strict")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(2));
 
@@ -1819,20 +1471,12 @@ fn render_brace_count_uses_custom_triple_brace_delimiters() {
     let root = temp_root("brace-count");
     write_file(&root.join("template.md.j2"), "hello {{{ name }}}\n");
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--brace-count")
         .arg("3")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
         .arg("--var")
         .arg("name=world")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
@@ -1846,21 +1490,13 @@ fn render_variable_delimiters_uses_explicit_delimiter_pair() {
     let root = temp_root("variable-delimiters");
     write_file(&root.join("template.md.j2"), "hello << name >>\n");
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--variable-delimiters")
         .arg("<<")
         .arg(">>")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
         .arg("--var")
         .arg("name=world")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
@@ -1876,25 +1512,18 @@ fn render_json_custom_delimiters_respect_mode_precedence() {
         &cli_override_root.join("payload.json.j2"),
         "---\njson_escape_mode: legacy\n---\n{\"value\": {{{ value }}}}\n",
     );
-    let cli_override = sc_compose()
-        .args([
-            "render",
-            "--variable-delimiters",
-            "{{{",
-            "}}}",
-            "--json-escape-mode",
-            "auto",
-            "--mode",
-            "file",
-            "--root",
-            cli_override_root.to_str().unwrap(),
-            "--file",
-            "payload.json.j2",
-            "--var",
-            "value=cli override",
-        ])
-        .output()
-        .unwrap();
+    let cli_override = crate::support::ScComposeCommand::render_file(
+        cli_override_root.to_str().unwrap(),
+        "payload.json.j2",
+    )
+    .arg("--variable-delimiters")
+    .arg("{{{")
+    .arg("}}}")
+    .arg("--json-escape-mode")
+    .arg("auto")
+    .arg("--var")
+    .arg("value=cli override")
+    .run();
     assert!(cli_override.status.success(), "{cli_override:?}");
     let cli_value: Value =
         serde_json::from_slice(&cli_override.stdout).expect("CLI override must produce valid JSON");
@@ -1905,23 +1534,16 @@ fn render_json_custom_delimiters_respect_mode_precedence() {
         &frontmatter_root.join("payload.json.j2"),
         "---\njson_escape_mode: legacy\n---\n{\"value\": \"{{{ value }}}\"}\n",
     );
-    let frontmatter = sc_compose()
-        .args([
-            "render",
-            "--variable-delimiters",
-            "{{{",
-            "}}}",
-            "--mode",
-            "file",
-            "--root",
-            frontmatter_root.to_str().unwrap(),
-            "--file",
-            "payload.json.j2",
-            "--var",
-            "value=frontmatter fallback",
-        ])
-        .output()
-        .unwrap();
+    let frontmatter = crate::support::ScComposeCommand::render_file(
+        frontmatter_root.to_str().unwrap(),
+        "payload.json.j2",
+    )
+    .arg("--variable-delimiters")
+    .arg("{{{")
+    .arg("}}}")
+    .arg("--var")
+    .arg("value=frontmatter fallback")
+    .run();
     assert!(frontmatter.status.success(), "{frontmatter:?}");
     let frontmatter_value: Value = serde_json::from_slice(&frontmatter.stdout)
         .expect("frontmatter mode must produce valid JSON");
@@ -1932,23 +1554,16 @@ fn render_json_custom_delimiters_respect_mode_precedence() {
         &default_root.join("payload.json.j2"),
         "{\"value\": {{{ value }}}}\n",
     );
-    let default = sc_compose()
-        .args([
-            "render",
-            "--variable-delimiters",
-            "{{{",
-            "}}}",
-            "--mode",
-            "file",
-            "--root",
-            default_root.to_str().unwrap(),
-            "--file",
-            "payload.json.j2",
-            "--var",
-            "value=default auto",
-        ])
-        .output()
-        .unwrap();
+    let default = crate::support::ScComposeCommand::render_file(
+        default_root.to_str().unwrap(),
+        "payload.json.j2",
+    )
+    .arg("--variable-delimiters")
+    .arg("{{{")
+    .arg("}}}")
+    .arg("--var")
+    .arg("value=default auto")
+    .run();
     assert!(default.status.success(), "{default:?}");
     let default_value: Value =
         serde_json::from_slice(&default.stdout).expect("default mode must produce valid JSON");
@@ -1960,21 +1575,13 @@ fn render_variable_delimiters_reports_invalid_delimiters_without_panicking() {
     let root = temp_root("variable-delimiters-invalid");
     write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--variable-delimiters")
         .arg("")
         .arg(">>")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
         .arg("--var")
         .arg("name=world")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     let stderr = String::from_utf8(output.stderr).unwrap();
@@ -1988,21 +1595,13 @@ fn render_all_warns_and_falls_back_for_single_pass_template() {
     let root = temp_root("render-all-single-pass");
     write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--all")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
         .arg("--pass")
         .arg("1")
         .arg("--var")
         .arg("name=world")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
@@ -2023,21 +1622,13 @@ fn render_all_accepts_equals_syntax_for_pass_groups() {
         "---\npass: 2\n---\n---\npass: 1\n---\ndeploy {{ task }} for {{{ team }}}\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.2.j2")
         .arg("--all")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.2.j2")
         .arg("--pass=2")
         .arg("--var=team=wyvern")
         .arg("--pass=1")
         .arg("--var=task=test")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
@@ -2054,15 +1645,8 @@ fn render_all_rejects_wrong_pass_order() {
         "---\npass: 2\n---\n---\npass: 1\n---\ndeploy {{ task }} for {{{ team }}}\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.2.j2")
         .arg("--all")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.2.j2")
         .arg("--pass")
         .arg("1")
         .arg("--var")
@@ -2071,8 +1655,7 @@ fn render_all_rejects_wrong_pass_order() {
         .arg("2")
         .arg("--var")
         .arg("team=wyvern")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(!output.status.success(), "{output:?}");
     assert!(
@@ -2089,21 +1672,13 @@ fn render_all_reports_missing_pass_variables() {
         "---\npass: 2\nrequired_variables:\n  - team\n---\n---\npass: 1\nrequired_variables:\n  - task\n---\ndeploy {{ task }} for {{{ team }}}\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.2.j2")
         .arg("--all")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.2.j2")
         .arg("--pass")
         .arg("2")
         .arg("--pass")
         .arg("1")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(2), "{output:?}");
 }
@@ -2116,21 +1691,13 @@ fn render_all_normalizes_pass_zero_to_default_pass_number() {
         "---\nrequired_variables:\n  - name\ndefaults:\n  name: fallback\n---\nhello {{ name }}\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--all")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
         .arg("--pass")
         .arg("0")
         .arg("--var")
         .arg("name=world")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
@@ -2147,18 +1714,10 @@ fn render_brace_count_runs_validation_before_custom_rendering() {
         "---\nrequired_variables:\n  - name\n---\nhello {{{ name }}}\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--brace-count")
         .arg("3")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(2), "{output:?}");
 }
@@ -2168,18 +1727,10 @@ fn render_brace_count_rejects_values_below_two() {
     let root = temp_root("brace-count-invalid");
     write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
 
-    let output = sc_compose()
-        .arg("render")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--brace-count")
         .arg("1")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     assert!(
@@ -2198,18 +1749,10 @@ fn render_treats_required_variable_as_satisfied_by_input_defaults_alias() {
     );
     write_file(&vars_file, "{}");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -2235,20 +1778,12 @@ fn validate_still_errors_for_variables_not_in_required_or_input_defaults() {
         r#"{ "task_id": "SC-1", "unexpected": "value" }"#,
     );
 
-    let output = sc_compose()
-        .arg("validate")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::validate_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
         .arg("--unknown-var-mode")
         .arg("error")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(2));
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -2263,20 +1798,12 @@ fn render_unknown_var_mode_errors_on_referenced_unbound_variable() {
         "bound={{ bound }} missing={{ missing }}\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var")
         .arg("bound=present")
         .arg("--unknown-var-mode")
         .arg("error")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(2));
     let combined = format!(
@@ -2290,7 +1817,7 @@ fn render_unknown_var_mode_errors_on_referenced_unbound_variable() {
 
 #[test]
 fn unknown_var_mode_help_describes_both_policy_axes() {
-    let output = sc_compose().args(["render", "--help"]).output().unwrap();
+    let output = sc_compose().args(["render", "--help"]).run();
 
     assert!(output.status.success());
     let help = String::from_utf8_lossy(&output.stdout);
@@ -2305,18 +1832,10 @@ fn validate_warns_when_defaults_and_input_defaults_both_exist() {
         "---\ndefaults:\n  name: old\ninput_defaults:\n  name: new\nrequired_variables:\n  - task_id\n---\nhello {{ task_id }} {{ name }}\n",
     );
 
-    let output = sc_compose()
-        .arg("validate")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::validate_file(&root, "template.md.j2")
         .arg("--var")
         .arg("task_id=SC-1")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -2340,18 +1859,10 @@ fn render_accepts_array_of_objects_in_json_var_file() {
         r#"{ "sprints": [ { "id": "S1", "stage": "qa" }, { "id": "S2", "stage": "merged" } ] }"#,
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -2372,18 +1883,10 @@ fn render_accepts_array_of_objects_in_yaml_var_file() {
         "sprints:\n  - id: S1\n    stage: qa\n  - id: S2\n    stage: merged\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -2392,21 +1895,13 @@ fn render_accepts_array_of_objects_in_yaml_var_file() {
 }
 
 fn render_release_checklist_example(channel: &str) -> std::process::Output {
-    sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(repo_root())
-        .arg("--file")
-        .arg("examples/release-checklist.md.j2")
+    crate::support::ScComposeCommand::render_file(repo_root(), "examples/release-checklist.md.j2")
         .arg("--var")
         .arg("version=1.10.0")
         .arg("--var")
         .arg(format!("channel={channel}"))
         .arg("--json")
-        .output()
-        .unwrap()
+        .run()
 }
 
 #[test]
@@ -2447,18 +1942,13 @@ fn render_accepts_issue_157_nested_categories_fixture() {
     let vars_file = repo_root()
         .join("examples")
         .join("changelog-categories.sample-vars.json");
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(repo_root())
-        .arg("--file")
-        .arg("examples/changelog-categories.md.j2")
-        .arg("--var-file")
-        .arg(vars_file)
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(
+        repo_root(),
+        "examples/changelog-categories.md.j2",
+    )
+    .arg("--var-file")
+    .arg(vars_file)
+    .run();
 
     assert!(
         output.status.success(),
@@ -2479,18 +1969,13 @@ fn render_accepts_issue_157_jagged_array_fixture() {
     let vars_file = repo_root()
         .join("examples")
         .join("jagged-array-values.sample-vars.json");
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(repo_root())
-        .arg("--file")
-        .arg("examples/jagged-array-values.md.j2")
-        .arg("--var-file")
-        .arg(vars_file)
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(
+        repo_root(),
+        "examples/jagged-array-values.md.j2",
+    )
+    .arg("--var-file")
+    .arg(vars_file)
+    .run();
 
     assert!(
         output.status.success(),
@@ -2515,18 +2000,10 @@ fn render_accepts_recursive_values_in_yaml_var_file() {
         "categories:\n  - name: Added\n    items:\n      - summary: nested YAML item\nrows:\n  - [1, 2, 3]\n  - [4, 5]\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -2552,18 +2029,10 @@ fn f4_cli_regression_accepts_deeply_nested_json_values() {
         r#"{"groups":[{"name":"api","items":[{"id":"one","tags":["read","write"],"matrix":[1,2]},{"id":"two","tags":["admin"],"matrix":[3,4]}]}]}"#,
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "stderr: {:?}", output.stderr);
     assert_eq!(
@@ -2585,18 +2054,10 @@ fn f4_cli_regression_rejects_nested_duplicate_json_and_yaml_keys() {
     ] {
         let vars_file = root.join(filename);
         write_file(&vars_file, contents);
-        let output = sc_compose()
-            .arg("render")
-            .arg("--mode")
-            .arg("file")
-            .arg("--root")
-            .arg(&root)
-            .arg("--file")
-            .arg("template.md.j2")
+        let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
             .arg("--var-file")
             .arg(&vars_file)
-            .output()
-            .unwrap();
+            .run();
 
         assert_eq!(output.status.code(), Some(3), "{filename}");
         assert!(
@@ -2614,18 +2075,10 @@ fn f4_cli_regression_rejects_non_string_yaml_key_inside_array_object() {
     let vars_file = root.join("vars.yaml");
     write_file(&vars_file, "items:\n  - metadata:\n      7: invalid\n");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_VAL_OBJECT_SHAPE"));
@@ -2638,18 +2091,10 @@ fn f4_cli_regression_rejects_top_level_non_object_var_file() {
     let vars_file = root.join("vars.json");
     write_file(&vars_file, "[\"not\", \"an object\"]\n");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(
@@ -2666,18 +2111,10 @@ fn f4_cli_regression_rejects_malformed_var_file() {
     let vars_file = root.join("vars.json");
     write_file(&vars_file, "{ \"name\": \"unterminated\"\n");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(
@@ -2696,18 +2133,10 @@ fn render_strips_utf8_bom_before_frontmatter() {
     )
     .unwrap();
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var")
         .arg("name=x")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "stderr: {:?}", output.stderr);
     assert_eq!(String::from_utf8_lossy(&output.stdout), "Hello x\n");
@@ -2722,16 +2151,7 @@ fn render_reports_invalid_template_utf8_as_config_read() {
     )
     .unwrap();
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2").run();
     let stderr = String::from_utf8_lossy(&output.stderr);
 
     assert_eq!(output.status.code(), Some(2));
@@ -2750,16 +2170,7 @@ fn render_reports_declared_required_variable_as_missing() {
         "---\nvariables:\n  needed:\n    required: true\n---\nX {{needed}}\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2").run();
     let stderr = String::from_utf8_lossy(&output.stderr);
 
     assert_eq!(output.status.code(), Some(2));
@@ -2785,18 +2196,10 @@ fn render_rejects_duplicate_json_and_yaml_var_file_keys() {
     for (filename, contents) in inputs {
         let vars_file = root.join(filename);
         write_file(&vars_file, contents);
-        let output = sc_compose()
-            .arg("render")
-            .arg("--mode")
-            .arg("file")
-            .arg("--root")
-            .arg(&root)
-            .arg("--file")
-            .arg("template.md.j2")
+        let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
             .arg("--var-file")
             .arg(&vars_file)
-            .output()
-            .unwrap();
+            .run();
         let stderr = String::from_utf8_lossy(&output.stderr);
 
         assert_eq!(output.status.code(), Some(3), "{filename}: {stderr}");
@@ -2811,18 +2214,10 @@ fn render_rejects_non_string_nested_yaml_map_keys() {
     let vars_file = root.join("vars.yaml");
     write_file(&vars_file, "value:\n  1: invalid-key\n");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_VAL_OBJECT_SHAPE"));
@@ -2835,18 +2230,10 @@ fn render_rejects_top_level_yaml_sequence_var_file() {
     let vars_file = root.join("vars.yaml");
     write_file(&vars_file, "- one\n- two\n");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_CONFIG_VARFILE"));
@@ -2861,18 +2248,10 @@ fn render_accepts_recursive_values_in_frontmatter_defaults() {
     );
     write_file(&root.join("vars.json"), "{}\n");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(root.join("vars.json"))
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -2891,20 +2270,12 @@ fn render_xml_control_byte_output_is_well_formed() {
     );
     write_file(&root.join("vars.json"), "{\"value\": \"\\u0000\"}\n");
     let output_path = root.join("rendered.xml");
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("report.xml.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "report.xml.j2")
         .arg("--var-file")
         .arg(root.join("vars.json"))
         .arg("--output")
         .arg(&output_path)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -2915,21 +2286,19 @@ fn render_xml_control_byte_output_is_well_formed() {
     assert!(rendered.contains("&#xfffd;"), "rendered XML: {rendered}");
 
     let python_code = "import sys, xml.etree.ElementTree as ET; ET.fromstring(sys.argv[1])";
-    let python = if Command::new("python3")
-        .arg("--version")
-        .output()
+    let python = if bounded_command::try_run_command(Command::new("python3").arg("--version"))
         .is_ok_and(|probe| probe.status.success())
     {
         "python3"
     } else {
         "python"
     };
-    let parsed = Command::new(python)
-        .arg("-c")
-        .arg(python_code)
-        .arg(&rendered)
-        .output()
-        .unwrap();
+    let parsed = bounded_command::run_command(
+        Command::new(python)
+            .arg("-c")
+            .arg(python_code)
+            .arg(&rendered),
+    );
     assert!(
         parsed.status.success(),
         "Python XML parse failed: {}\nXML: {rendered}",
@@ -2951,20 +2320,12 @@ fn render_markdown_table_safe_cli_regression() {
     );
     let output_path = root.join("rendered.md");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("table.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "table.md.j2")
         .arg("--var-file")
         .arg(root.join("vars.json"))
         .arg("--output")
         .arg(&output_path)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -3003,20 +2364,15 @@ fn render_sprint_plan_cli_neutralizes_injected_frontmatter_delimiters() {
     );
     let output_path = root.join("rendered.md");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg(".claude/skills/codex-orchestration/sprint-plan.md.j2")
-        .arg("--var-file")
-        .arg(&vars_path)
-        .arg("--output")
-        .arg(&output_path)
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(
+        &root,
+        ".claude/skills/codex-orchestration/sprint-plan.md.j2",
+    )
+    .arg("--var-file")
+    .arg(&vars_path)
+    .arg("--output")
+    .arg(&output_path)
+    .run();
 
     assert!(
         output.status.success(),
@@ -3045,18 +2401,10 @@ fn render_supports_multi_level_nested_includes() {
         "---\nrequired_variables:\n  - owner\n---\nTop start\n@<partials/middle.md.j2>\nTop end\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("nested-root.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "nested-root.md.j2")
         .arg("--var")
         .arg("owner=Phase B")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     let rendered = String::from_utf8(output.stdout).unwrap();
@@ -3080,18 +2428,10 @@ fn render_accepts_object_values_in_json_var_file() {
         r#"{ "pr": { "number": 43, "url": "https://example.test/pr/43" } }"#,
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert_eq!(
@@ -3113,18 +2453,10 @@ fn render_accepts_object_values_in_yaml_var_file() {
         "pr:\n  number: 43\n  url: https://example.test/pr/43\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var-file")
         .arg(&vars_file)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert_eq!(
@@ -3138,19 +2470,11 @@ fn render_uses_env_prefix_inputs() {
     let root = temp_root("env-prefix");
     write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--env-prefix")
         .arg("SC_")
         .env("SC_NAME", "env-world")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert_eq!(
@@ -3167,21 +2491,13 @@ fn render_injects_builtin_variables_and_respects_override_precedence() {
         "---\ndefaults:\n  HOSTNAME: default-host\n---\n{{ TEMPLATE_NAME }}|{{ HOSTNAME }}|{{ USERNAME }}|{{ RENDER_DATE }}|{{ RENDER_TIMESTAMP }}\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("report.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "report.md.j2")
         .arg("--env-prefix")
         .arg("SC_")
         .arg("--var")
         .arg("USERNAME=cli-user")
         .env("SC_HOSTNAME", "env-host")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -3207,19 +2523,11 @@ fn render_dry_run_text_reports_would_change() {
     );
     write_file(&output_path, "hello world");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--output")
         .arg(&output_path)
         .arg("--dry-run")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
 }
@@ -3232,16 +2540,7 @@ fn render_reports_include_escape_for_path_confinement_violations() {
     write_file(&outside, "outside\n");
     write_file(&root.join("template.md.j2"), "@<../outside-include.md>\n");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2").run();
 
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_INCLUDE_ESCAPE"));
@@ -3259,16 +2558,7 @@ fn render_reports_include_escape_for_symlink_escape_at_cli_layer() {
     }
     write_file(&root.join("template.md.j2"), "@<linked-outside.md>\n");
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2").run();
 
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_INCLUDE_ESCAPE"));
@@ -3286,16 +2576,7 @@ fn windows_backslash_escape_requires_cli_confinement_coverage() {
         "@<..\\outside-backslash-include.md>\n",
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2").run();
 
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_INCLUDE_ESCAPE"));
@@ -3319,14 +2600,7 @@ fn render_smoke_pipeline_handles_includes_vars_var_file_env_and_output() {
     );
     write_file(&vars_file, "title: Engineer\n");
 
-    let status = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let status = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var")
         .arg("name=Casey")
         .arg("--var-file")
@@ -3365,8 +2639,7 @@ fn render_schema_less_boolean_values_keep_lowercase() {
             .arg(&root)
             .args(["--file", "boolean.md.j2"])
             .args(vars)
-            .output()
-            .unwrap();
+            .run();
         assert!(output.status.success(), "{output:?}");
         assert_eq!(output.stdout, expected.as_bytes());
     }
@@ -3406,8 +2679,7 @@ fn configured_peer_root_allows_confined_include() {
         .arg(&root)
         .arg("--file")
         .arg("template.md.j2")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(
         output.status.success(),
         "{}",
@@ -3429,8 +2701,7 @@ fn init_with_nonexistent_root_preserves_error_and_loads_cwd_config() {
         .args(["init", "--root"])
         .arg(&destination)
         .arg("--json")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(!output.status.success());
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let diagnostics = envelope["diagnostics"].as_array().unwrap();
@@ -3456,8 +2727,7 @@ fn init_existing_root_still_succeeds() {
     let output = isolated_config_command(&root)
         .args(["init", "--root"])
         .arg(&root)
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(
         output.status.success(),
         "{}",
@@ -3478,8 +2748,7 @@ fn config_warning_appears_in_json_diagnostics() {
         .args(["render", "--mode", "file", "--root"])
         .arg(&root)
         .args(["--file", "template.md.j2", "--json"])
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(
         output.status.success(),
         "{}",
@@ -3499,19 +2768,12 @@ fn config_warning_appears_in_json_diagnostics() {
 fn custom_delimiter_validation_presents_each_diagnostic_once() {
     let root = temp_root("custom-validation-diagnostic");
     write_file(&root.join("template.txt.j2"), "[[ missing ]]\n");
-    let output = sc_compose()
-        .args(["render", "--mode", "file", "--root"])
-        .arg(&root)
-        .args([
-            "--file",
-            "template.txt.j2",
-            "--variable-delimiters",
-            "[[",
-            "]]",
-            "--strict",
-        ])
-        .bounded_output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.txt.j2")
+        .arg("--variable-delimiters")
+        .arg("[[")
+        .arg("]]")
+        .arg("--strict")
+        .run();
     assert_eq!(output.status.code(), Some(2));
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert_eq!(
@@ -3530,14 +2792,11 @@ fn json_var_file_error_preserves_the_io_cause() {
     write_file(&root.join("template.txt.j2"), "hello\n");
     let missing = root.join("missing.json");
     let cause = fs::read_to_string(&missing).unwrap_err().to_string();
-    let output = sc_compose()
-        .args(["render", "--mode", "file", "--root"])
-        .arg(&root)
-        .args(["--file", "template.txt.j2", "--var-file"])
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.txt.j2")
+        .arg("--var-file")
         .arg(&missing)
         .arg("--json")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(output.status.code(), Some(3));
     let payload = parse_stdout(&output);
     let message = payload["diagnostics"][0]["message"].as_str().unwrap();
@@ -3554,8 +2813,7 @@ fn json_template_init_error_preserves_the_io_cause() {
         .arg(&missing)
         .args(["--pass", "1", "--var", "name=literal"])
         .arg("--json")
-        .bounded_output()
-        .unwrap();
+        .run();
     assert_eq!(output.status.code(), Some(3));
     let payload = parse_stdout(&output);
     let message = payload["diagnostics"][0]["message"].as_str().unwrap();
@@ -3578,7 +2836,7 @@ fn output_write_errors_preserve_one_cause_in_text_and_json() {
         if json {
             command.arg("--json");
         }
-        let output = command.bounded_output().unwrap();
+        let output = command.run();
         assert_eq!(output.status.code(), Some(2));
         let message = if json {
             parse_stdout(&output)["diagnostics"][0]["message"]
@@ -3608,8 +2866,7 @@ fn json_escape_diagnostic_preserves_configured_root_paths() {
         .args(["render", "--mode", "file", "--root"])
         .arg(&root)
         .args(["--file", "template.md.j2", "--json"])
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(!output.status.success());
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let diagnostics = envelope["diagnostics"].as_array().unwrap();
@@ -3679,7 +2936,7 @@ fn verify_all_binds_every_group_without_an_all_warning() {
                 "right=second",
             ]);
         }
-        let output = invocation.bounded_output().unwrap();
+        let output = invocation.run();
         assert_eq!(
             output.status.code(),
             Some(0),

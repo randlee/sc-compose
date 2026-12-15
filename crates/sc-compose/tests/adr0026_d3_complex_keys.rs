@@ -47,7 +47,7 @@ fn duplicate_complex_keys_name_the_key_and_block() {
             if json {
                 cmd.arg("--json");
             }
-            let output = cmd.output().unwrap();
+            let output = cmd.run();
             let text = format!(
                 "{}{}",
                 String::from_utf8_lossy(&output.stdout),
@@ -69,12 +69,7 @@ fn duplicate_keys_in_unrecognized_yaml_body_are_not_frontmatter() {
     let root = temp_root("d3-yaml-body");
     let body = "---\nordinary: 1\nordinary: 2\n---\nbody\n";
     write_file(&root.join("t.j2"), &format!("---\npass: 1\n---\n{body}"));
-    let output = sc_compose()
-        .args(["render", "--mode", "file", "--root"])
-        .arg(&root)
-        .args(["--file", "t.j2"])
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "t.j2").run();
     assert!(
         output.status.success(),
         "{}",

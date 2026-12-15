@@ -21,8 +21,7 @@ fn frontmatter_init_relative_path_edits_that_file() {
         .arg("frontmatter-init")
         .args(["--file", "sub/file.md"])
         .current_dir(root.path())
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(output.status.success(), "{output:?}");
     assert!(fs::read_to_string(file).unwrap().starts_with("---\n"));
     assert_eq!(fs::read_to_string(decoy).unwrap(), "decoy\n");
@@ -40,8 +39,7 @@ fn template_init_relative_path_edits_that_file() {
         .arg("sub/file.md")
         .args(["--pass", "1", "--var", "task=test"])
         .current_dir(root.path())
-        .bounded_output()
-        .unwrap();
+        .run();
     assert!(output.status.success(), "{output:?}");
     assert!(fs::read_to_string(file).unwrap().starts_with("---\n"));
     assert_eq!(fs::read_to_string(decoy).unwrap(), "decoy\n");
@@ -71,8 +69,7 @@ fn template_init_builds_multi_pass_template_from_pass_groups() {
         .arg("1")
         .arg("--var")
         .arg("task=test")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -96,8 +93,7 @@ fn template_init_single_pass_omits_pass_one_marker() {
         .arg("1")
         .arg("--var")
         .arg("task=test")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -124,22 +120,13 @@ fn template_init_json_then_cli_render_is_a_semantic_round_trip() {
         .arg("1")
         .arg("--var")
         .arg("worktree_path=/tmp/wt")
-        .output()
-        .unwrap();
+        .run();
     assert!(init.status.success(), "{init:?}");
 
-    let render = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("payload.json")
+    let render = crate::support::ScComposeCommand::render_file(&root, "payload.json")
         .arg("--var")
         .arg("worktree_path=/tmp/wt")
-        .output()
-        .unwrap();
+        .run();
     assert!(render.status.success(), "{render:?}");
     let rendered: Value =
         serde_json::from_slice(&render.stdout).expect("template-init output must render as JSON");
@@ -167,8 +154,7 @@ fn template_init_round_trip_verifies_clean() {
         .arg("1")
         .arg("--var")
         .arg("task=test")
-        .output()
-        .unwrap();
+        .run();
     assert!(init.status.success(), "{init:?}");
 
     let verify = sc_compose()
@@ -189,8 +175,7 @@ fn template_init_round_trip_verifies_clean() {
         .arg("--var")
         .arg("task=test")
         .arg(&deployed)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(verify.status.success(), "{verify:?}");
 }
@@ -209,8 +194,7 @@ fn template_init_reports_values_not_found() {
         .arg("1")
         .arg("--var")
         .arg("team=wyvern")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
 }
@@ -233,8 +217,7 @@ fn template_init_rejects_duplicate_literal_assignments() {
         .arg("1")
         .arg("--var")
         .arg("second=alpha")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
 }
@@ -257,8 +240,7 @@ fn template_init_avoids_rewriting_inside_inserted_tokens() {
         .arg("1")
         .arg("--var")
         .arg("suffix=me")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -275,8 +257,7 @@ fn examples_list_uses_data_dir_override() {
         .arg("examples")
         .arg("list")
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -291,8 +272,7 @@ fn examples_list_with_nonexistent_data_dir_exits_zero_and_prints_nothing() {
         .arg("examples")
         .arg("list")
         .env("SC_COMPOSE_DATA_DIR", root.join("missing-data-root"))
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "");
@@ -306,8 +286,7 @@ fn examples_named_render_uses_data_dir_override() {
         .arg("--var")
         .arg("name=Casey")
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert_eq!(
@@ -331,8 +310,7 @@ fn examples_named_render_accepts_array_values_from_var_file() {
         .arg("--var-file")
         .arg(&vars_file)
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -350,8 +328,7 @@ fn examples_named_render_sprint_report_html_renders_browser_viewable_html() {
         .arg("--var-file")
         .arg(&vars_file)
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -376,8 +353,7 @@ fn examples_named_render_dry_run_derives_html_output_path_from_example_name() {
         .arg(&vars_file)
         .arg("--dry-run")
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -392,8 +368,7 @@ fn bundled_evidence_report_renders_well_formed_xhtml() {
         .args(["examples", "evidence-report", "--var-file"])
         .arg(repo_root().join("examples/evidence-report.sample-vars.json"))
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
     assert!(output.status.success(), "{output:?}");
     let rendered = std::str::from_utf8(&output.stdout).unwrap();
     assert!(rendered.contains("Build &amp; release evidence"));
@@ -414,8 +389,7 @@ fn examples_list_includes_report_evidence_summary() {
         .arg("examples")
         .arg("list")
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -435,8 +409,7 @@ fn examples_named_render_report_evidence_summary_renders_browser_viewable_html()
         .arg("--var-file")
         .arg(&vars_file)
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -448,24 +421,20 @@ fn examples_named_render_report_evidence_summary_renders_browser_viewable_html()
 
 #[test]
 fn general_task_template_validate_accepts_optional_input_defaults_without_explicit_values() {
-    let vars_file = temp_root("general-task-validate").join("vars.json");
+    let vars_file_fixture = temp_root("general-task-validate");
+    let vars_file = vars_file_fixture.join("vars.json");
     write_file(
         &vars_file,
         r#"{ "task_id": "SC-GENERAL-TASK-REVIEW-001", "description": "review", "deliverables": "pass review", "acceptance_criteria": "passes", "references": "template + dev-template" }"#,
     );
 
-    let output = sc_compose()
-        .arg("validate")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(repo_root())
-        .arg("--file")
-        .arg(".claude/skills/team-lead/general-task-template.xml.j2")
-        .arg("--var-file")
-        .arg(&vars_file)
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::validate_file(
+        repo_root(),
+        ".claude/skills/team-lead/general-task-template.xml.j2",
+    )
+    .arg("--var-file")
+    .arg(&vars_file)
+    .run();
 
     assert!(
         output.status.success(),
@@ -476,24 +445,20 @@ fn general_task_template_validate_accepts_optional_input_defaults_without_explic
 
 #[test]
 fn general_task_template_render_uses_optional_input_defaults_when_absent() {
-    let vars_file = temp_root("general-task-defaults").join("vars.json");
+    let vars_file_fixture = temp_root("general-task-defaults");
+    let vars_file = vars_file_fixture.join("vars.json");
     write_file(
         &vars_file,
         r#"{ "task_id": "SC-GENERAL-TASK-REVIEW-001", "description": "review", "deliverables": "pass review", "acceptance_criteria": "passes", "references": "template + dev-template" }"#,
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(repo_root())
-        .arg("--file")
-        .arg(".claude/skills/team-lead/general-task-template.xml.j2")
-        .arg("--var-file")
-        .arg(&vars_file)
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(
+        repo_root(),
+        ".claude/skills/team-lead/general-task-template.xml.j2",
+    )
+    .arg("--var-file")
+    .arg(&vars_file)
+    .run();
 
     assert!(
         output.status.success(),
@@ -509,26 +474,22 @@ fn general_task_template_render_uses_optional_input_defaults_when_absent() {
 
 #[test]
 fn general_task_template_render_dry_run_reports_default_usage_info() {
-    let vars_file = temp_root("general-task-dry-run-defaults").join("vars.json");
+    let vars_file_fixture = temp_root("general-task-dry-run-defaults");
+    let vars_file = vars_file_fixture.join("vars.json");
     write_file(
         &vars_file,
         r#"{ "task_id": "SC-GENERAL-TASK-REVIEW-001", "description": "review", "deliverables": "pass review", "acceptance_criteria": "passes", "references": "template + dev-template" }"#,
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(repo_root())
-        .arg("--file")
-        .arg(".claude/skills/team-lead/general-task-template.xml.j2")
-        .arg("--var-file")
-        .arg(&vars_file)
-        .arg("--dry-run")
-        .arg("--json")
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(
+        repo_root(),
+        ".claude/skills/team-lead/general-task-template.xml.j2",
+    )
+    .arg("--var-file")
+    .arg(&vars_file)
+    .arg("--dry-run")
+    .arg("--json")
+    .run();
 
     assert!(
         output.status.success(),
@@ -548,7 +509,8 @@ fn general_task_template_render_dry_run_reports_default_usage_info() {
 
 #[test]
 fn general_task_template_render_allows_overriding_optional_input_defaults() {
-    let vars_file = temp_root("general-task-override").join("vars.json");
+    let vars_file_fixture = temp_root("general-task-override");
+    let vars_file = vars_file_fixture.join("vars.json");
     let worktree_path = std::env::temp_dir().join(format!(
         "wt-{}-{}",
         std::process::id(),
@@ -573,18 +535,13 @@ fn general_task_template_render_allows_overriding_optional_input_defaults() {
         .to_string(),
     );
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(repo_root())
-        .arg("--file")
-        .arg(".claude/skills/team-lead/general-task-template.xml.j2")
-        .arg("--var-file")
-        .arg(&vars_file)
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(
+        repo_root(),
+        ".claude/skills/team-lead/general-task-template.xml.j2",
+    )
+    .arg("--var-file")
+    .arg(&vars_file)
+    .run();
 
     assert!(
         output.status.success(),
@@ -618,8 +575,7 @@ fn templates_named_render_dry_run_reports_template_json_default_usage() {
         .arg("--dry-run")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -643,8 +599,7 @@ fn examples_named_render_missing_pack_reports_list_recovery_hint() {
         .arg("examples")
         .arg("missing-pack")
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     let stderr = String::from_utf8(output.stderr).unwrap();
@@ -662,8 +617,7 @@ fn examples_named_render_reports_not_renderable_when_example_names_collide() {
         .arg("examples")
         .arg("hello")
         .env("SC_COMPOSE_DATA_DIR", &root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     let stderr = String::from_utf8(output.stderr).unwrap();
@@ -688,8 +642,7 @@ fn templates_named_render_uses_array_input_defaults_from_template_json() {
         .arg("templates")
         .arg("pytest-defaults")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -715,8 +668,7 @@ fn template_json_object_input_defaults_obey_precedence() {
         .arg("templates")
         .arg("report")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(default_output.status.success());
     assert_eq!(
@@ -735,8 +687,7 @@ fn template_json_object_input_defaults_obey_precedence() {
         .arg("--var-file")
         .arg(&vars_file)
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(explicit_output.status.success());
     assert_eq!(
@@ -763,8 +714,7 @@ fn templates_named_render_accepts_recursive_values_in_template_json_defaults() {
         .arg("templates")
         .arg("nested-report")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -792,8 +742,7 @@ fn templates_named_render_uses_array_of_objects_input_defaults_from_template_jso
         .arg("templates")
         .arg("sprint-summary")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -830,8 +779,7 @@ fn templates_reject_names_that_escape_the_store() {
                 .arg(input)
                 .arg(name)
                 .env("SC_COMPOSE_TEMPLATE_DIR", &store)
-                .output()
-                .unwrap();
+                .run();
             assert_eq!(output.status.code(), Some(3), "name={name:?} {output:?}");
             let stderr = String::from_utf8_lossy(&output.stderr);
             assert!(stderr.contains("ERR_CONFIG_PARSE"), "{stderr}");
@@ -840,24 +788,21 @@ fn templates_reject_names_that_escape_the_store() {
             .arg("templates")
             .arg(name)
             .env("SC_COMPOSE_TEMPLATE_DIR", &store)
-            .output()
-            .unwrap();
+            .run();
         assert_eq!(output.status.code(), Some(3), "name={name:?} {output:?}");
         assert!(!String::from_utf8_lossy(&output.stdout).contains("outside secret marker"));
     }
     let escaped_read = sc_compose()
         .args(["templates", "../outside"])
         .env("SC_COMPOSE_TEMPLATE_DIR", &store)
-        .output()
-        .unwrap();
+        .run();
     assert_eq!(escaped_read.status.code(), Some(3));
     assert!(!String::from_utf8_lossy(&escaped_read.stdout).contains("outside secret marker"));
     let absolute_read = sc_compose()
         .arg("templates")
         .arg(&outside)
         .env("SC_COMPOSE_TEMPLATE_DIR", &store)
-        .output()
-        .unwrap();
+        .run();
     assert_eq!(absolute_read.status.code(), Some(3));
     assert!(!String::from_utf8_lossy(&absolute_read.stdout).contains("outside secret marker"));
     assert!(!root.join("escape").exists());
@@ -881,8 +826,7 @@ fn templates_add_directory_creates_pack_and_readme_and_named_render_uses_input_d
         .arg("add")
         .arg(&source_dir)
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(add_output.status.success());
     assert!(templates_root.join("README.md").exists());
@@ -897,8 +841,7 @@ fn templates_add_directory_creates_pack_and_readme_and_named_render_uses_input_d
         .arg("templates")
         .arg("list")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(list_output.status.success());
     assert!(
@@ -911,8 +854,7 @@ fn templates_add_directory_creates_pack_and_readme_and_named_render_uses_input_d
         .arg("templates")
         .arg("report-pack")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(render_output.status.success());
     assert_eq!(
@@ -931,8 +873,7 @@ fn templates_list_with_nonexistent_template_dir_exits_zero_and_prints_nothing() 
             "SC_COMPOSE_TEMPLATE_DIR",
             root.join("missing-templates-root"),
         )
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "");
@@ -950,8 +891,7 @@ fn templates_add_duplicate_name_reports_template_exists() {
         .arg("add")
         .arg(&source)
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
     assert!(first.status.success());
 
     let duplicate = sc_compose()
@@ -959,8 +899,7 @@ fn templates_add_duplicate_name_reports_template_exists() {
         .arg("add")
         .arg(&source)
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(duplicate.status.code(), Some(3));
     let stderr = String::from_utf8(duplicate.stderr).unwrap();
@@ -979,8 +918,7 @@ fn templates_add_file_creates_pack_named_from_template_file() {
         .arg("add")
         .arg(&source)
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(templates_root.join("service-config").is_dir());
@@ -1004,8 +942,7 @@ fn templates_named_render_reports_not_renderable_when_multiple_root_templates_ex
         .arg("templates")
         .arg("ambiguous")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     let stderr = String::from_utf8(output.stderr).unwrap();
@@ -1021,8 +958,7 @@ fn templates_named_render_missing_pack_reports_list_recovery_hint() {
         .arg("templates")
         .arg("missing-pack")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     let stderr = String::from_utf8(output.stderr).unwrap();
@@ -1041,8 +977,7 @@ fn templates_named_render_reports_parse_errors_for_invalid_template_manifest() {
         .arg("templates")
         .arg("broken")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     let stderr = String::from_utf8(output.stderr).unwrap();
@@ -1062,8 +997,7 @@ fn frontmatter_init_dry_run_reports_changed_and_would_change_without_writing() {
         .arg(&template)
         .arg("--dry-run")
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let value = parse_stdout(&output);
@@ -1083,8 +1017,7 @@ fn init_dry_run_does_not_create_workspace_and_reports_would_create_files() {
         .arg(&root)
         .arg("--dry-run")
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(!root.join(".prompts").exists());
@@ -1108,8 +1041,7 @@ fn init_text_reports_recommendations() {
         .arg("--root")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
 
@@ -1134,8 +1066,7 @@ fn init_dry_run_text_reports_recommendations() {
         .arg(&root)
         .arg("--dry-run")
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
 

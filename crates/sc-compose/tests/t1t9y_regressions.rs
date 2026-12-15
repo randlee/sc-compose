@@ -63,7 +63,7 @@ fn assert_command_lifecycle(arguments: &[&str], expected_action: &str) {
     {
         let mut command = sc_compose();
         let log = command.log_root_path().join("logs/sc-compose.log.jsonl");
-        let output = command.args(arguments).bounded_output().unwrap();
+        let output = command.args(arguments).run();
         let events = match fs::read_to_string(log) {
             Ok(contents) => contents,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),

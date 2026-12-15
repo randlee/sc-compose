@@ -78,6 +78,8 @@ fn try_run(command: &mut Command, stdout: Option<Stdio>) -> io::Result<Output> {
         .stdout(stdout.unwrap_or_else(Stdio::piped))
         .stderr(Stdio::piped());
     let mut child = command.spawn()?;
+    // Like Command::output, send EOF when a caller configured piped stdin.
+    drop(child.stdin.take());
     let stderr = child.stderr.take().expect("piped bd stderr");
     let stdout_bytes = Arc::new(Mutex::new(Vec::new()));
     let stderr_bytes = Arc::new(Mutex::new(Vec::new()));

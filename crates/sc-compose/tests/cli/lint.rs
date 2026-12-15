@@ -11,22 +11,11 @@ fn lint_named_template_reports_same_findings_as_validate_lint() {
 
     let lint = sc_compose()
         .args(["lint", "payload.json.j2", "--root", root, "--json"])
-        .bounded_output()
-        .expect("run named template lint");
-    let validate = sc_compose()
-        .args([
-            "validate",
-            "--lint",
-            "--mode",
-            "file",
-            "--root",
-            root,
-            "--file",
-            "payload.json.j2",
-            "--json",
-        ])
-        .bounded_output()
-        .expect("run validate --lint");
+        .run();
+    let validate = crate::support::ScComposeCommand::validate_file(root, "payload.json.j2")
+        .arg("--lint")
+        .arg("--json")
+        .run();
 
     assert_eq!(lint.status.code(), Some(2));
     assert_eq!(validate.status.code(), Some(2));
@@ -66,8 +55,7 @@ fn lint_without_template_runs_repository_sweep() {
             fixture.path.to_str().expect("UTF-8 fixture root"),
             "--json",
         ])
-        .bounded_output()
-        .expect("run repository template lint");
+        .run();
 
     assert_eq!(output.status.code(), Some(2));
     let envelope = parse_stdout(&output);
@@ -112,8 +100,7 @@ fn repository_sweep_reports_auto_and_legacy_contract_findings() {
         .args(["lint", "--root"])
         .arg(&fixture.path)
         .arg("--json")
-        .bounded_output()
-        .expect("run repository template lint");
+        .run();
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     let envelope = parse_stdout(&output);
     let findings = envelope["payload"]["raw_payload"]["data"]["findings"]
@@ -138,7 +125,7 @@ fn fixture_cleanup_survives_a_panicking_assertion() {
     let mut log_root = None;
     let result = catch_unwind(AssertUnwindSafe(|| {
         let fixture = TempFixture::new("panic-cleanup");
-        fixture_path = Some(fixture.path.clone());
+        fixture_path = Some(fixture.path.to_path_buf());
         let command = sc_compose();
         log_root = Some(command.log_root_path().to_path_buf());
         assert!(std::hint::black_box(false), "controlled panic");

@@ -46,12 +46,7 @@ fn includes_preserve_line_terminators_and_layout() {
     ] {
         write_file(&root.join("template.j2"), parent);
         write_file(&root.join("child.md"), child);
-        let output = sc_compose()
-            .args(["render", "--mode", "file", "--root"])
-            .arg(&root)
-            .args(["--file", "template.j2"])
-            .output()
-            .unwrap();
+        let output = crate::support::ScComposeCommand::render_file(&root, "template.j2").run();
         assert!(
             output.status.success(),
             "{name}: {}",
@@ -74,13 +69,9 @@ fn conditional_include_keeps_the_line_break_in_both_branches() {
         (&["--var", "pick=chosen"][..], "A\nY\nB\nZ\n"),
         (&[][..], "A\nN\nB\nZ\n"),
     ] {
-        let output = sc_compose()
-            .args(["render", "--mode", "file", "--root"])
-            .arg(&root)
-            .args(["--file", "template.j2"])
+        let output = crate::support::ScComposeCommand::render_file(&root, "template.j2")
             .args(args)
-            .output()
-            .unwrap();
+            .run();
         assert!(
             output.status.success(),
             "{}",
@@ -111,7 +102,7 @@ fn final_crlf_survives_stdout_file_and_json_with_custom_delimiters() {
             if mode == "json" {
                 command.arg("--json");
             }
-            let output = command.output().unwrap();
+            let output = command.run();
             assert!(
                 output.status.success(),
                 "{mode} custom={custom}: {}",
@@ -142,13 +133,10 @@ fn unrelated_noninclude_and_variable_crlf_keep_existing_stdout_behavior() {
         ("variable", "@<child.md>\n{{ v }}", "child\nend\n"),
     ] {
         write_file(&root.join("template.j2"), body);
-        let output = sc_compose()
-            .args(["render", "--mode", "file", "--root"])
-            .arg(&root)
-            .args(["--file", "template.j2", "--var-file"])
+        let output = crate::support::ScComposeCommand::render_file(&root, "template.j2")
+            .arg("--var-file")
             .arg(root.join("vars.json"))
-            .output()
-            .unwrap();
+            .run();
         assert!(
             output.status.success(),
             "{name}: {}",
@@ -172,7 +160,7 @@ fn final_blank_lines_keep_existing_trimming_and_crlf_kind() {
         if custom {
             command.args(["--variable-delimiters", "<<", ">>"]);
         }
-        let output = command.output().unwrap();
+        let output = command.run();
         assert!(
             output.status.success(),
             "{}",
@@ -187,19 +175,12 @@ fn custom_delimiter_include_error_retains_source_location() {
     let root = temp_root("adr0026-d8-error-location");
     write_file(&root.join("template.j2"), "A\r\n@<child.md>\r\nB\r\n");
     write_file(&root.join("child.md"), "{% if %}\n");
-    let output = sc_compose()
-        .args(["render", "--mode", "file", "--root"])
-        .arg(&root)
-        .args([
-            "--file",
-            "template.j2",
-            "--variable-delimiters",
-            "<<",
-            ">>",
-            "--json",
-        ])
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.j2")
+        .arg("--variable-delimiters")
+        .arg("<<")
+        .arg(">>")
+        .arg("--json")
+        .run();
     assert!(!output.status.success());
 }
 
@@ -219,12 +200,7 @@ fn crlf_receipt_case_materializes_git_stable_fixture() {
         .collect::<Vec<_>>();
     std::fs::write(root.join("template.j2"), bytes).unwrap();
     std::fs::copy(fixture.join("child.md"), root.join("child.md")).unwrap();
-    let output = sc_compose()
-        .args(["render", "--mode", "file", "--root"])
-        .arg(&root)
-        .args(["--file", "template.j2"])
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.j2").run();
     assert!(
         output.status.success(),
         "{}",
@@ -238,12 +214,7 @@ fn render_with_empty_child(label: &str, template: &[u8]) -> Vec<u8> {
     let root = temp_root(label);
     std::fs::write(root.join("template.j2"), template).unwrap();
     std::fs::write(root.join("e.md"), b"").unwrap();
-    let output = sc_compose()
-        .args(["render", "--mode", "file", "--root"])
-        .arg(&root)
-        .args(["--file", "template.j2"])
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.j2").run();
     assert!(
         output.status.success(),
         "{}",

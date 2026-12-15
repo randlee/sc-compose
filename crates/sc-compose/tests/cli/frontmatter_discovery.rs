@@ -18,8 +18,7 @@ fn render_frontmatter_tag_blocks_without_undeclared_token_warnings() {
             .args(["render", "--root"])
             .arg(&fixture.path)
             .args(["--file", "template.md.j2", "--var", "x=a<b", "--json"])
-            .bounded_output()
-            .unwrap();
+            .run();
         assert_eq!(output.status.code(), Some(0), "{output:?}");
         let value: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert!(
