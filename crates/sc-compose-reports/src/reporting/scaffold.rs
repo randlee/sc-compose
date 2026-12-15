@@ -27,7 +27,7 @@ fn ensure_dir(
     if !path.exists() {
         fs::create_dir_all(&path).map_err(|error| {
             CommandError::render_write(
-                ErrorDetail::new(error).context(format!("failed to create {}", path.display())),
+                ErrorDetail::new(error).context(msg!(FAILED_TO_CREATE, path.display())),
             )
         })?;
         created_paths.push(format!("{relative}/"));

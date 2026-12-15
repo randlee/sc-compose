@@ -119,13 +119,15 @@ fn lookup_family_selector(
     };
     let (source, path) = (entry.source.as_deref(), entry.path.as_deref());
     match (source, path) {
-        (Some(_), Some(_)) => Err(TemplateError::InvalidCatalog(format!(
-            "reporting.templates.{family} must not define both 'source' and 'path'"
+        (Some(_), Some(_)) => Err(TemplateError::InvalidCatalog(msg!(
+            REPORTING_TEMPLATES_MUST,
+            family
         ))),
         (Some(source), None) => parse_template_selector(source),
         (None, Some(path)) => Ok(TemplateSelector::RepoPath(PathBuf::from(path))),
-        (None, None) => Err(TemplateError::InvalidCatalog(format!(
-            "reporting.templates.{family} must define either 'source' or 'path'"
+        (None, None) => Err(TemplateError::InvalidCatalog(msg!(
+            REPORTING_TEMPLATES_MUST_2,
+            family
         ))),
     }
 }
@@ -176,7 +178,7 @@ fn resolve_repo_template(
             })?,
     )?;
     Ok(ResolvedTemplate {
-        template_name: format!("repo-template/{}", to_forward_slash(normalized)),
+        template_name: msg!(REPO_TEMPLATE, to_forward_slash(normalized)),
         template_text,
         supporting_templates: supporting_templates(),
         output_extension,
@@ -185,9 +187,9 @@ fn resolve_repo_template(
 }
 
 fn output_extension_from_name(file_name: &str) -> Result<String, TemplateError> {
-    let stripped = file_name.strip_suffix(".j2").ok_or_else(|| {
-        TemplateError::InvalidSelector(format!("template '{file_name}' must end with .j2"))
-    })?;
+    let stripped = file_name
+        .strip_suffix(".j2")
+        .ok_or_else(|| TemplateError::InvalidSelector(msg!(TEMPLATE_MUST_END, file_name)))?;
     Ok(Path::new(stripped)
         .extension()
         .and_then(|value| value.to_str())

@@ -1,5 +1,14 @@
 //! Report discovery, rendering and publication.
 
+/// Fill the named message template with `Display` arguments.
+macro_rules! msg {
+    ($name:ident $(, $arg:expr)*) => {
+        sc_composer::fill($crate::messages::$name, &[$(&$arg),*])
+    };
+}
+mod messages;
+mod messages_tests;
+
 mod error;
 mod path_utils;
 mod reporting;

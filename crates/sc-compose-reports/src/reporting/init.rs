@@ -98,8 +98,8 @@ pub fn run_smoke_report(
     let template_path = fixture_path
         .strip_prefix(&workspace_root)
         .map_err(|error| {
-            ReportsError::config(ErrorDetail::new(error).context(format!(
-                "smoke fixture {} must remain under workspace root {}",
+            ReportsError::config(ErrorDetail::new(error).context(msg!(
+                SMOKE_FIXTURE_MUST,
                 fixture_path.display(),
                 workspace_root.display()
             )))
@@ -111,10 +111,10 @@ pub fn run_smoke_report(
             template_path: template_path.to_path_buf(),
         },
         root: ConfiningRoot::new(&workspace_root).map_err(|error| {
-            ReportsError::config(ErrorDetail::new(error).context(format!(
-                "failed to canonicalize workspace root {}",
-                workspace_root.display()
-            )))
+            ReportsError::config(
+                ErrorDetail::new(error)
+                    .context(msg!(FAILED_TO_CANONICALIZE, workspace_root.display())),
+            )
         })?,
         vars_input: sc_composer::load_var_file(&vars_path)
             .map_err(|error| ReportsError::compose(error.into()))?,

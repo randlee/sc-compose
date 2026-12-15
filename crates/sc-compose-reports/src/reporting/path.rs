@@ -6,10 +6,9 @@ use crate::ReportsError;
 
 pub fn canonicalize_root(root: &Path) -> Result<PathBuf, ReportsError> {
     std::fs::canonicalize(root).map_err(|error| {
-        ReportsError::config(ErrorDetail::new(error).context(format!(
-            "failed to canonicalize workspace root {}",
-            root.display()
-        )))
+        ReportsError::config(
+            ErrorDetail::new(error).context(msg!(FAILED_TO_CANONICALIZE_2, root.display())),
+        )
     })
 }
 
@@ -17,7 +16,7 @@ pub fn resolve_relative_path(workspace_root: &Path, path: &Path) -> Result<PathB
     let joined = workspace_root.join(path);
     std::fs::canonicalize(&joined).map_err(|error| {
         ReportsError::config(
-            ErrorDetail::new(error).context(format!("failed to resolve {}", joined.display())),
+            ErrorDetail::new(error).context(msg!(FAILED_TO_RESOLVE, joined.display())),
         )
     })
 }

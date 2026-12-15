@@ -4,6 +4,7 @@ version = "0.8.9"
 max_production_lines = 1000
 
 [line_counts.exclusions]
+"crates/sc-compose-reports/src/messages.rs" = "data-only constants: error and diagnostic message templates"
 "crates/sc-compose-reports/src/reporting/template_constants.rs" = "data-only constants: report template families"
 "crates/sc-compose-reports/src/reporting/scaffold_constants.rs" = "data-only constants: starter scaffold assets and paths"
 "crates/sc-composer/src/messages.rs" = "data-only constants: error and diagnostic message templates"

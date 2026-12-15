@@ -33,8 +33,8 @@ fn render_state_machine(spec: &StateMachineSpec) -> Result<String, MermaidRender
     let mut lines = vec!["stateDiagram-v2".to_owned()];
     for state in &spec.states {
         if let Some(label) = &state.label {
-            lines.push(format!(
-                "  state \"{}\" as {}",
+            lines.push(msg!(
+                STATE_AS,
                 escape_label(label),
                 sanitize_node_id(&state.id)
             ));
