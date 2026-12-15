@@ -51,10 +51,7 @@ fn directory_import_refuses_socket_entries_and_removes_partial_pack() {
     let _socket = UnixListener::bind(source.join("socket")).unwrap();
     let store = TemplateStore::templates(sandbox.path().join("store"));
 
-    let error = store
-        .add(&source, Some("imported"))
-        .unwrap_err()
-        .into_pack_error();
+    let error = store.add(&source, Some("imported")).unwrap_err();
 
     assert_eq!(error.kind(), sc_compose_packs::PackErrorKind::InvalidName);
     assert_eq!(error.code(), sc_composer::DiagnosticCode::ErrConfigParse);
@@ -68,10 +65,7 @@ fn socket_source_is_refused_and_partial_pack_removed() {
     let _socket = UnixListener::bind(&source).unwrap();
     let store = TemplateStore::templates(sandbox.path().join("store"));
 
-    let error = store
-        .add(&source, Some("imported"))
-        .unwrap_err()
-        .into_pack_error();
+    let error = store.add(&source, Some("imported")).unwrap_err();
 
     assert_eq!(error.kind(), sc_compose_packs::PackErrorKind::InvalidName);
     assert_eq!(error.code(), sc_composer::DiagnosticCode::ErrConfigParse);
@@ -125,10 +119,8 @@ fn underlying_error_is_not_duplicated_in_the_error_chain() {
     let root = sandbox.path().to_path_buf();
     let source = root.join("missing");
     let store = TemplateStore::templates(root.join("store"));
-    let sc_compose_packs::AddError::Other(error) = store.add(&source, Some("name")).unwrap_err()
-    else {
-        panic!("expected a source error");
-    };
+    let error = store.add(&source, Some("name")).unwrap_err();
+    assert_eq!(error.kind(), sc_compose_packs::PackErrorKind::Io);
     let underlying = error.source().expect("underlying IO error").to_string();
     let chain = format!("{error}: {underlying}");
     assert_eq!(chain.matches(&underlying).count(), 1);

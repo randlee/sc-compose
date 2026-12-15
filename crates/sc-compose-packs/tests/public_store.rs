@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use sc_compose_packs::{AddError, GetTemplateError, TemplateStore, load_examples, suggest};
+use sc_compose_packs::{PackError, PackErrorKind, TemplateStore, load_examples, suggest};
 
 #[test]
 fn explicit_example_root_supports_discovery_and_suggestions() {
@@ -23,14 +23,17 @@ fn wrong_store_operations_return_errors_without_touching_the_filesystem() {
     templates
         .get_example("anything")
         .expect_err("wrong store kind must fail");
-    assert!(matches!(
-        examples.get_template("anything"),
-        Err(GetTemplateError::Parse(_))
-    ));
-    assert!(matches!(
-        examples.add(Path::new("missing-source"), None),
-        Err(AddError::Other(_))
-    ));
+    assert_eq!(
+        examples.get_template("anything").unwrap_err().kind(),
+        PackErrorKind::InvalidName
+    );
+    assert_eq!(
+        examples
+            .add(Path::new("missing-source"), None)
+            .unwrap_err()
+            .kind(),
+        PackErrorKind::InvalidName
+    );
 }
 
 #[test]
@@ -81,9 +84,8 @@ fn symlink_loop_is_not_a_missing_store_or_pack() {
         templates.list().unwrap_err().code(),
         DiagnosticCode::ErrConfigRead
     );
-    let GetTemplateError::Parse(error) = templates.get_template("loop").unwrap_err() else {
-        panic!("expected read error")
-    };
+    let error = templates.get_template("loop").unwrap_err();
+    assert_eq!(error.kind(), PackErrorKind::Io);
     assert_eq!(error.code(), DiagnosticCode::ErrConfigRead);
 }
 
@@ -107,12 +109,10 @@ fn recovery_distinguishes_collisions_missing_and_multiple_templates() {
     std::fs::write(templates.join("many/a.j2"), "a").unwrap();
     std::fs::write(templates.join("many/b.j2"), "b").unwrap();
     let store = TemplateStore::templates(templates);
-    let GetTemplateError::NotRenderable(empty) = store.get_template("empty").unwrap_err() else {
-        panic!("expected missing template error")
-    };
-    let GetTemplateError::NotRenderable(many) = store.get_template("many").unwrap_err() else {
-        panic!("expected multiple template error")
-    };
+    let empty = store.get_template("empty").unwrap_err();
+    let many = store.get_template("many").unwrap_err();
+    assert!(matches!(empty, PackError::TemplateCount { count: 0, .. }));
+    assert!(matches!(many, PackError::TemplateCount { count: 2, .. }));
     assert!(
         matches!(&empty.recovery_hints()[0].kind, RecoveryHintKind::ReviewConfiguration { key } if key.contains("add"))
     );
@@ -158,10 +158,10 @@ fn template_import_rejects_nested_and_accepts_top_level_file_symlinks() {
     symlink(&outside, source.join("linked.j2")).unwrap();
     let store_root = temp.path().join("store");
     let store = TemplateStore::templates(store_root.clone());
-    assert!(matches!(
-        store.add(&source, Some("nested")),
-        Err(AddError::Other(_))
-    ));
+    assert_eq!(
+        store.add(&source, Some("nested")).unwrap_err().kind(),
+        PackErrorKind::InvalidName
+    );
     assert!(!store_root.join("nested").exists());
     let imported = store
         .add(&source.join("linked.j2"), Some("direct"))
@@ -171,4 +171,28 @@ fn template_import_rejects_nested_and_accepts_top_level_file_symlinks() {
         "outside secret"
     );
     assert_eq!(std::fs::read_to_string(&outside).unwrap(), "outside secret");
+}
+
+#[test]
+fn store_operations_preserve_specific_error_classifications() {
+    let root = tempfile::tempdir().unwrap();
+    let store = TemplateStore::templates(root.path().join("store"));
+    let source = root.path().join("source.j2");
+    std::fs::write(&source, "hello").unwrap();
+    store.add(&source, Some("existing")).unwrap();
+    assert!(matches!(
+        store.add(&source, Some("existing")),
+        Err(PackError::AlreadyExists { .. })
+    ));
+    assert_eq!(
+        store.get_template("../invalid").unwrap_err().kind(),
+        PackErrorKind::InvalidName
+    );
+    let broken = store.source_dir.join("broken");
+    std::fs::create_dir(&broken).unwrap();
+    std::fs::write(broken.join("template.json"), "not json").unwrap();
+    assert_eq!(
+        store.get_template("broken").unwrap_err().kind(),
+        PackErrorKind::Manifest
+    );
 }

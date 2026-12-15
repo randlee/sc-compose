@@ -51,33 +51,6 @@ pub struct TemplateAddResult {
     pub changed: bool,
 }
 
-#[derive(Debug, thiserror::Error)]
-pub enum AddError {
-    #[error("template pack already exists at {}", destination.display())]
-    AlreadyExists { destination: PathBuf },
-    #[error(transparent)]
-    Other(#[from] PackError),
-}
-
-impl AddError {
-    /// Convert an import error to the shared classified error.
-    #[must_use]
-    pub fn into_pack_error(self) -> PackError {
-        match self {
-            Self::AlreadyExists { destination } => PackError::AlreadyExists { destination },
-            Self::Other(error) => error,
-        }
-    }
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum GetTemplateError {
-    #[error(transparent)]
-    Parse(PackError),
-    #[error(transparent)]
-    NotRenderable(PackError),
-}
-
 #[derive(Debug, Default, Deserialize)]
 struct TemplateManifest {
     description: Option<String>,
@@ -169,18 +142,14 @@ impl TemplateStore {
     ///
     /// # Errors
     /// Returns a parse error or a not-renderable error when the pack is invalid.
-    pub fn get_template(
-        &self,
-        name: &str,
-    ) -> std::result::Result<Option<TemplatePack>, GetTemplateError> {
+    pub fn get_template(&self, name: &str) -> Result<Option<TemplatePack>> {
         if self.kind != StoreKind::Templates {
-            return Err(GetTemplateError::Parse(pack_error!(
+            return Err(pack_error!(
                 "TemplateStore::get_template requires a templates store"
-            )));
+            ));
         }
-        validate_pack_name(name).map_err(GetTemplateError::Parse)?;
-        self.find_template_dir(name)
-            .map_err(GetTemplateError::Parse)?
+        validate_pack_name(name)?;
+        self.find_template_dir(name)?
             .map(|path| load_template_pack(&path))
             .transpose()
     }
@@ -189,74 +158,58 @@ impl TemplateStore {
     ///
     /// # Errors
     /// Returns an error for an existing destination or a failed import.
-    pub fn add(
-        &self,
-        source: &Path,
-        requested_name: Option<&str>,
-    ) -> std::result::Result<TemplateAddResult, AddError> {
+    pub fn add(&self, source: &Path, requested_name: Option<&str>) -> Result<TemplateAddResult> {
         if self.kind != StoreKind::Templates {
-            return Err(AddError::Other(pack_error!(
-                "TemplateStore::add requires a templates store"
-            )));
+            return Err(pack_error!("TemplateStore::add requires a templates store"));
         }
-        self.ensure_templates_root().map_err(AddError::Other)?;
+        self.ensure_templates_root()?;
 
         if fs::symlink_metadata(source)
             .map_err(|error| {
-                AddError::Other(PackError::context(
-                    error,
-                    format!("failed to inspect {}", source.display()),
-                ))
+                PackError::context(error, format!("failed to inspect {}", source.display()))
             })?
             .file_type()
             .is_symlink()
             && source.is_dir()
         {
-            return Err(AddError::Other(pack_error!(
+            return Err(pack_error!(
                 "directory symlink is not supported: {}",
                 source.display()
-            )));
+            ));
         }
 
-        let source = fs::canonicalize(source)
-            .map_err(|error| {
-                PackError::context(
-                    error,
-                    format!("failed to resolve template source {}", source.display()),
-                )
-            })
-            .map_err(AddError::Other)?;
+        let source = fs::canonicalize(source).map_err(|error| {
+            PackError::context(
+                error,
+                format!("failed to resolve template source {}", source.display()),
+            )
+        })?;
         let pack_name = if let Some(name) = requested_name {
             name.to_owned()
         } else {
             let name = default_pack_name(&source);
             if name.is_empty() {
-                return Err(AddError::Other(pack_error!(
+                return Err(pack_error!(
                     "source has no usable name; pass an explicit name"
-                )));
+                ));
             }
             name
         };
-        validate_pack_name(&pack_name).map_err(AddError::Other)?;
+        validate_pack_name(&pack_name)?;
         let destination = self.source_dir.join(&pack_name);
-        let root = fs::canonicalize(&self.source_dir)
-            .map_err(|error| {
-                PackError::context(
-                    error,
-                    format!("failed to resolve {}", self.source_dir.display()),
-                )
-            })
-            .map_err(AddError::Other)?;
+        let root = fs::canonicalize(&self.source_dir).map_err(|error| {
+            PackError::context(
+                error,
+                format!("failed to resolve {}", self.source_dir.display()),
+            )
+        })?;
         if source.is_dir() && root.join(&pack_name).starts_with(&source) {
-            return Err(AddError::Other(pack_error!(
+            return Err(pack_error!(
                 "destination must be outside the source directory"
-            )));
+            ));
         }
 
-        copy_import(&source, &destination).map_err(|error| match error {
-            PackError::AlreadyExists { destination } => AddError::AlreadyExists { destination },
-            other => AddError::Other(other),
-        })?;
+        copy_import(&source, &destination)?;
 
         Ok(TemplateAddResult {
             name: pack_name,
@@ -370,10 +323,9 @@ fn validate_pack_name(name: &str) -> Result<()> {
     Ok(())
 }
 
-fn load_template_pack(path: &Path) -> std::result::Result<TemplatePack, GetTemplateError> {
-    let manifest = load_manifest(path).map_err(GetTemplateError::Parse)?;
-    let input_defaults =
-        validate_manifest_defaults(manifest.input_defaults).map_err(GetTemplateError::Parse)?;
+fn load_template_pack(path: &Path) -> Result<TemplatePack> {
+    let manifest = load_manifest(path)?;
+    let input_defaults = validate_manifest_defaults(manifest.input_defaults)?;
     let template_path = resolve_template_entrypoint(path)?;
     Ok(TemplatePack {
         root: path.to_path_buf(),
@@ -466,14 +418,12 @@ fn validate_manifest_defaults(
     Ok(values)
 }
 
-fn resolve_template_entrypoint(path: &Path) -> std::result::Result<PathBuf, GetTemplateError> {
+fn resolve_template_entrypoint(path: &Path) -> Result<PathBuf> {
     let mut templates = Vec::new();
-    for entry in read_directory(path).map_err(GetTemplateError::Parse)? {
-        let entry = entry.map_err(GetTemplateError::Parse)?;
+    for entry in read_directory(path)? {
+        let entry = entry?;
         let entry_path = entry.path();
-        if optional_metadata(&entry_path)
-            .map_err(GetTemplateError::Parse)?
-            .is_some_and(|metadata| metadata.is_file())
+        if optional_metadata(&entry_path)?.is_some_and(|metadata| metadata.is_file())
             && is_j2_template(&entry_path)
         {
             templates.push(PathBuf::from(entry.file_name()));
@@ -482,10 +432,10 @@ fn resolve_template_entrypoint(path: &Path) -> std::result::Result<PathBuf, GetT
 
     match templates.len() {
         1 => Ok(templates.remove(0)),
-        count => Err(GetTemplateError::NotRenderable(PackError::TemplateCount {
+        count => Err(PackError::TemplateCount {
             path: path.to_path_buf(),
             count,
-        })),
+        }),
     }
 }
 

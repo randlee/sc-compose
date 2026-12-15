@@ -28,6 +28,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The unreleased `sc-compose-packs` crate removes `AddError` and `GetTemplateError`; `TemplateStore::add` and `get_template` return `PackError`.
+
 - A present but malformed `reporting.templates` entry in `reports/catalog/reports.toml` is now an `ERR_CONFIG_PARSE` error instead of silently using the bundled template.
 
 - Reports smoke creates its output directory when missing.

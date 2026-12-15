@@ -4,9 +4,7 @@ mod catalog;
 mod store;
 
 pub use catalog::{Example, load_examples, suggest};
-pub use store::{
-    AddError, GetTemplateError, TemplateAddResult, TemplateMeta, TemplatePack, TemplateStore,
-};
+pub use store::{TemplateAddResult, TemplateMeta, TemplatePack, TemplateStore};
 
 use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 

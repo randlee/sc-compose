@@ -6,7 +6,7 @@ use crate::commands::compose::execute_render;
 use crate::commands::{pack_error, pack_not_found_error, print_pack_list, store_root_error};
 use crate::render_request::{build_named_request, read_block_pair};
 use crate::{CommandError, print_json};
-use sc_compose_packs::{GetTemplateError, TemplateStore};
+use sc_compose_packs::TemplateStore;
 use sc_composer::to_forward_slash;
 
 fn templates_store(
@@ -48,9 +48,7 @@ pub(crate) fn run_templates_render(
                 "sc-compose templates list",
             ));
         }
-        Err(GetTemplateError::Parse(error) | GetTemplateError::NotRenderable(error)) => {
-            return Err(pack_error(error));
-        }
+        Err(error) => return Err(pack_error(error)),
     };
     let mut request = build_named_request(&pack, &args.input, read_block_pair(&args.render)?)?;
     context.apply_roots(&mut request);
@@ -62,10 +60,9 @@ pub(crate) fn run_templates_add(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let store = templates_store(context)?;
-    let result = match store.add(&args.src, args.name.as_deref()) {
-        Ok(result) => result,
-        Err(error) => return Err(pack_error(error.into_pack_error())),
-    };
+    let result = store
+        .add(&args.src, args.name.as_deref())
+        .map_err(pack_error)?;
     if context.json {
         print_json(
             Some(context),

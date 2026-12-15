@@ -1,7 +1,7 @@
 //! Python adapters for the pack library; configuration stays at this boundary.
 
 use pyo3::prelude::*;
-use sc_compose_packs::{Example, GetTemplateError, PackError, TemplateStore, load_examples};
+use sc_compose_packs::{Example, PackError, TemplateStore, load_examples};
 use sc_composer::to_forward_slash;
 
 use crate::convert::{coerce_path_like, json_to_py};
@@ -193,11 +193,7 @@ fn get_template(
     store(py, templates_dir, false)?
         .get_template(name)
         .map(|pack| pack.map(|inner| PyTemplatePack { inner }))
-        .map_err(|error| match error {
-            GetTemplateError::Parse(error) | GetTemplateError::NotRenderable(error) => {
-                classified_pack_error(&error)
-            }
-        })
+        .map_err(|error| classified_pack_error(&error))
 }
 
 #[pyfunction]
@@ -211,7 +207,7 @@ fn add_template(
     let source = coerce_path_like(source)?;
     let value = store(py, templates_dir, false)?
         .add(&source, name)
-        .map_err(|error| classified_pack_error(&error.into_pack_error()))?;
+        .map_err(|error| classified_pack_error(&error))?;
     Ok(PyTemplateAddResult {
         name: value.name,
         source: to_forward_slash(&value.source),
