@@ -3,22 +3,12 @@ use std::path::{Path, PathBuf};
 
 use sc_composer::NamedTemplateAsset;
 use serde_json::Value;
-use toml::Value as TomlValue;
 
 use crate::path_utils::{is_normalized_relative_path, to_forward_slash};
-use crate::reporting::catalog::REPORT_CATALOG_RELATIVE_PATH;
+use crate::reporting::catalog::{CatalogError, REPORT_CATALOG_RELATIVE_PATH};
 use crate::reporting::report_context::ReportTemplateContext;
 
-const BASE_REPORT_TEMPLATE_NAME: &str = "base/report.html.j2";
-const DIAGRAM_REPORT_TEMPLATE_NAME: &str = "diagram/report.html.j2";
-const BASE_REPORT_TEMPLATE_TEXT: &str =
-    include_str!("../../assets/reports/templates/base/report.html.j2");
-const DIAGRAM_REPORT_TEMPLATE_TEXT: &str =
-    include_str!("../../assets/reports/templates/diagram/report.html.j2");
-
-const EVIDENCE_FAMILY_NAMES: &[&str] = &["lint", "test", "smoke"];
-const PUBLIC_INTERFACE_FAMILY_NAMES: &[&str] = &["public_api", "cli", "icd"];
-const DIAGRAM_FAMILY_NAMES: &[&str] = &["diagram", "state_machine", "sql_query"];
+use super::template_constants::{FAMILIES, TEMPLATES};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedTemplate {
@@ -31,16 +21,8 @@ pub struct ResolvedTemplate {
 
 #[derive(Debug, thiserror::Error)]
 pub enum TemplateError {
-    #[error("failed to read report catalog {}", path.display())]
-    ReadCatalog {
-        path: PathBuf,
-        source: std::io::Error,
-    },
-    #[error("failed to parse report catalog {}", path.display())]
-    ParseCatalog {
-        path: PathBuf,
-        source: Box<toml::de::Error>,
-    },
+    #[error(transparent)]
+    Catalog(#[from] CatalogError),
     #[error("{0}")]
     InvalidCatalog(String),
     #[error("{0}")]
@@ -86,10 +68,11 @@ pub fn resolve_template_family(
             family: family.to_owned(),
         },
         Err(source) => {
-            return Err(TemplateError::ReadCatalog {
+            return Err(CatalogError::Read {
                 path: config_path,
                 source,
-            });
+            }
+            .into());
         }
     };
 
@@ -123,28 +106,18 @@ fn lookup_family_selector(
     contents: &str,
     family: &str,
 ) -> Result<TemplateSelector, TemplateError> {
-    let document = crate::reporting::catalog::parse_catalog(contents).map_err(|source| {
-        TemplateError::ParseCatalog {
-            path: catalog_path.to_path_buf(),
-            source: Box::new(source),
-        }
-    })?;
-    let Some(table) = document
-        .reporting
-        .as_ref()
-        .and_then(TomlValue::as_table)
-        .and_then(|table| table.get("templates"))
-        .and_then(TomlValue::as_table)
-        .and_then(|table| table.get(family))
-        .and_then(TomlValue::as_table)
-    else {
+    let document =
+        crate::reporting::catalog::parse_catalog::<crate::reporting::catalog::Reporting>(contents)
+            .map_err(|source| CatalogError::Parse {
+                path: catalog_path.to_path_buf(),
+                source: Box::new(source),
+            })?;
+    let Some(entry) = document.reporting.templates.get(family) else {
         return Ok(TemplateSelector::Shared {
             family: family.to_owned(),
         });
     };
-
-    let source = table.get("source").and_then(TomlValue::as_str);
-    let path = table.get("path").and_then(TomlValue::as_str);
+    let (source, path) = (entry.source.as_deref(), entry.path.as_deref());
     match (source, path) {
         (Some(_), Some(_)) => Err(TemplateError::InvalidCatalog(format!(
             "reporting.templates.{family} must not define both 'source' and 'path'"
@@ -158,32 +131,20 @@ fn lookup_family_selector(
 }
 
 fn resolve_shared_family(family: &str) -> Result<ResolvedTemplate, TemplateError> {
-    if EVIDENCE_FAMILY_NAMES.contains(&family) || PUBLIC_INTERFACE_FAMILY_NAMES.contains(&family) {
-        return Ok(ResolvedTemplate {
-            template_name: BASE_REPORT_TEMPLATE_NAME.to_owned(),
-            template_text: BASE_REPORT_TEMPLATE_TEXT.to_owned(),
-            supporting_templates: supporting_templates(),
-            output_extension: "html".to_owned(),
-            uses_report_context: true,
-        });
-    }
-    if DIAGRAM_FAMILY_NAMES.contains(&family) {
-        return Ok(ResolvedTemplate {
-            template_name: DIAGRAM_REPORT_TEMPLATE_NAME.to_owned(),
-            template_text: DIAGRAM_REPORT_TEMPLATE_TEXT.to_owned(),
-            supporting_templates: supporting_templates(),
-            output_extension: "html".to_owned(),
-            uses_report_context: true,
-        });
-    }
-
-    let mut supported = Vec::new();
-    supported.extend_from_slice(EVIDENCE_FAMILY_NAMES);
-    supported.extend_from_slice(PUBLIC_INTERFACE_FAMILY_NAMES);
-    supported.extend_from_slice(DIAGRAM_FAMILY_NAMES);
-    Err(TemplateError::UnknownSharedFamily {
-        family: family.to_owned(),
-        supported,
+    let (name, text) = FAMILIES
+        .iter()
+        .find(|(name, _)| *name == family)
+        .and_then(|(_, template)| TEMPLATES.iter().find(|(name, _)| name == template))
+        .ok_or_else(|| TemplateError::UnknownSharedFamily {
+            family: family.to_owned(),
+            supported: FAMILIES.iter().map(|(name, _)| *name).collect(),
+        })?;
+    Ok(ResolvedTemplate {
+        template_name: (*name).to_owned(),
+        template_text: (*text).to_owned(),
+        supporting_templates: supporting_templates(),
+        output_extension: "html".to_owned(),
+        uses_report_context: true,
     })
 }
 
@@ -192,8 +153,14 @@ fn resolve_repo_template(
     template_path: &Path,
     uses_report_context: bool,
 ) -> Result<ResolvedTemplate, TemplateError> {
-    let normalized = normalized_relative_path(template_path)?;
-    let absolute = root.join(&normalized);
+    if !is_normalized_relative_path(template_path) {
+        return Err(TemplateError::InvalidTemplatePath {
+            path: template_path.to_path_buf(),
+            message: "template path must be a normalized relative path".to_owned(),
+        });
+    }
+    let normalized = template_path;
+    let absolute = root.join(normalized);
     let template_text =
         std::fs::read_to_string(&absolute).map_err(|source| TemplateError::ReadTemplate {
             path: absolute.clone(),
@@ -204,28 +171,17 @@ fn resolve_repo_template(
             .file_name()
             .and_then(|value| value.to_str())
             .ok_or_else(|| TemplateError::InvalidTemplatePath {
-                path: normalized.clone(),
+                path: normalized.to_path_buf(),
                 message: "template path must end in a UTF-8 filename".to_owned(),
             })?,
     )?;
     Ok(ResolvedTemplate {
-        template_name: format!("repo-template/{}", to_forward_slash(&normalized)),
+        template_name: format!("repo-template/{}", to_forward_slash(normalized)),
         template_text,
         supporting_templates: supporting_templates(),
         output_extension,
         uses_report_context,
     })
-}
-
-fn normalized_relative_path(path: &Path) -> Result<PathBuf, TemplateError> {
-    if !is_normalized_relative_path(path) {
-        return Err(TemplateError::InvalidTemplatePath {
-            path: path.to_path_buf(),
-            message: "template path must be a normalized relative path".to_owned(),
-        });
-    }
-
-    Ok(path.to_path_buf())
 }
 
 fn output_extension_from_name(file_name: &str) -> Result<String, TemplateError> {
@@ -240,16 +196,13 @@ fn output_extension_from_name(file_name: &str) -> Result<String, TemplateError> 
 }
 
 fn supporting_templates() -> Vec<NamedTemplateAsset> {
-    vec![
-        NamedTemplateAsset {
-            template_name: BASE_REPORT_TEMPLATE_NAME.to_owned(),
-            template_text: BASE_REPORT_TEMPLATE_TEXT.to_owned(),
-        },
-        NamedTemplateAsset {
-            template_name: DIAGRAM_REPORT_TEMPLATE_NAME.to_owned(),
-            template_text: DIAGRAM_REPORT_TEMPLATE_TEXT.to_owned(),
-        },
-    ]
+    TEMPLATES
+        .iter()
+        .map(|(name, text)| NamedTemplateAsset {
+            template_name: (*name).to_owned(),
+            template_text: (*text).to_owned(),
+        })
+        .collect()
 }
 
 pub(super) fn render_context_map(context: &ReportTemplateContext) -> BTreeMap<String, Value> {

@@ -151,10 +151,8 @@ pub fn run_render_spec_report(
             absolute_spec_path.display()
         )))
     })?;
-    let entrypoint = PathBuf::from("reports")
-        .join("latest")
-        .join(spec.report_id())
-        .join("index.mmd");
+    let entrypoint =
+        crate::reporting::output::latest_report_root(spec.report_id()).join("index.mmd");
     let absolute_output = workspace_root.join(&entrypoint);
     crate::path_utils::write_creating_parent(&absolute_output, mermaid.as_bytes())
         .map_err(|error| ReportsError::render_write(ErrorDetail::new(error)))?;

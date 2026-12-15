@@ -435,3 +435,127 @@ fn reports_init_write_error_chain_names_cause_once() {
     let io_message = io_message.expect("source chain must contain the original I/O error");
     assert_eq!(messages.join(": ").matches(&io_message).count(), 1);
 }
+
+fn malformed_family_error(configuration: &str) -> sc_compose_reports::ReportsError {
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
+    let root = Scratch::new();
+    fs::create_dir_all(root.0.join("reports/catalog")).unwrap();
+    fs::write(root.0.join("reports/catalog/reports.toml"), configuration).unwrap();
+    fs::write(root.0.join("input.txt"), "report body").unwrap();
+    let error = report_render_many(
+        &root.0,
+        &SourceSetDefinition {
+            glob: "*.txt".into(),
+            template: Some(TemplateChoice::Family("lint".into())),
+            output_dir: "out".into(),
+        },
+    )
+    .unwrap_err();
+    assert!(matches!(
+        &error,
+        sc_compose_reports::ReportsError::Usage { .. }
+    ));
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    error
+}
+
+#[test]
+fn render_many_family_override_with_wrong_shape_is_config_error() {
+    for configuration in [
+        "[reporting]\ntemplates = { lint = 'x' }",
+        "reporting = 'wrong shape'",
+    ] {
+        malformed_family_error(configuration);
+    }
+}
+
+#[test]
+fn render_many_family_source_type_error_is_toml_parse() {
+    use std::error::Error;
+    let error = malformed_family_error("[reporting.templates.lint]\nsource = 5");
+    let mut cause: Option<&(dyn Error + 'static)> = Some(&error);
+    let mut parsed = false;
+    while let Some(current) = cause {
+        parsed |= current.downcast_ref::<Box<toml::de::Error>>().is_some();
+        cause = current.source();
+    }
+    assert!(
+        parsed,
+        "typed catalog parse cause must be retained: {error}"
+    );
+}
+
+#[test]
+fn scaffold_files_equal_their_source_assets() {
+    let root = Scratch::new();
+    reports_init(&root.0).unwrap();
+    for (relative, expected) in [
+        (
+            "reports/catalog/reports.toml",
+            include_bytes!("../assets/scaffold/reports.toml").as_slice(),
+        ),
+        (
+            "reports/smoke/reference-template.html.j2",
+            include_bytes!("../assets/scaffold/reference-template.html.j2").as_slice(),
+        ),
+        (
+            "reports/smoke/sample-vars.json",
+            include_bytes!("../assets/scaffold/sample-vars.json").as_slice(),
+        ),
+    ] {
+        assert_eq!(fs::read(root.0.join(relative)).unwrap(), expected);
+    }
+}
+
+#[test]
+fn family_lookup_ignores_unrelated_malformed_report_shape() {
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
+    let root = Scratch::new();
+    fs::create_dir_all(root.0.join("reports/catalog")).unwrap();
+    fs::write(
+        root.0.join("reports/catalog/reports.toml"),
+        "report = [{ id = 5 }]\n[reporting.templates.lint]\nsource = 'shared:lint'",
+    )
+    .unwrap();
+    fs::write(root.0.join("input.txt"), "report body").unwrap();
+    let result = report_render_many(
+        &root.0,
+        &SourceSetDefinition {
+            glob: "*.txt".into(),
+            template: Some(TemplateChoice::Family("lint".into())),
+            output_dir: "out".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(result.entries.len(), 1);
+    assert!(root.0.join(result.manifest_path).is_file());
+    assert_eq!(
+        report_catalog(&root.0).unwrap_err().code(),
+        Some(DiagnosticCode::ErrConfigParse)
+    );
+}
+
+#[test]
+fn catalog_commands_ignore_unrelated_malformed_template_override() {
+    let root = Scratch::new();
+    reports_init(&root.0).unwrap();
+    let catalog_path = root.0.join("reports/catalog/reports.toml");
+    let mut catalog = fs::read_to_string(&catalog_path).unwrap();
+    catalog.push_str("\n[reporting]\ntemplates = { lint = 'x' }\n");
+    fs::write(catalog_path, catalog).unwrap();
+    fs::write(root.0.join("reports/latest/smoke/index.html"), "smoke").unwrap();
+    let metadata = serde_json::json!({
+        "report_id":"smoke", "kind":"smoke", "produced_at":"fixed", "status":"pass",
+        "entrypoint":"reports/latest/smoke/index.html", "artifacts":["reports/latest/smoke/index.html"],
+    });
+    fs::write(
+        root.0.join("reports/latest/smoke/report.json"),
+        metadata.to_string(),
+    )
+    .unwrap();
+    assert_eq!(report_catalog(&root.0).unwrap().reports[0].id, "smoke");
+    assert_eq!(reports_index(&root.0).unwrap().entries.len(), 1);
+    let verified = reports_verify(&root.0).unwrap();
+    assert_eq!(verified.required_count, 1);
+    assert_eq!(verified.verified_count, 1);
+}

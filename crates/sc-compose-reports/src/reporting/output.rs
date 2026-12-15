@@ -6,8 +6,8 @@ mod layout;
 mod materialization;
 mod metadata;
 
-pub(super) use layout::validate_report_id;
 pub use layout::{ARCHIVE_ROOT_RELATIVE_PATH, LATEST_ROOT_RELATIVE_PATH};
+pub(super) use layout::{latest_report_root, validate_report_id};
 pub use metadata::ReportMetadata;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -73,7 +73,8 @@ pub fn finalize_report_outputs(
     root: &Path,
     request: &FinalizeReportRequest,
 ) -> Result<MaterializedReport, OutputError> {
-    let latest_report_root = layout::latest_report_root(&request.entrypoint, &request.report_id)?;
+    let latest_report_root =
+        layout::validated_report_root(&request.entrypoint, &request.report_id)?;
     let metadata_path = latest_report_root.join("report.json");
     let latest_artifacts: Vec<_> = std::iter::once(request.entrypoint.clone())
         .chain(

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::path_utils::normalize_relative_path;
 use crate::reporting::index::ReportIndexEntry;
-use crate::reporting::output::LATEST_ROOT_RELATIVE_PATH;
+use crate::reporting::output::latest_report_root;
 
 use super::error::{PublishManifestError, invalid_artifact_path};
 use super::model::PublishManifestFile;
@@ -10,7 +10,7 @@ use super::model::PublishManifestFile;
 pub(super) fn build_manifest_files(
     entry: &ReportIndexEntry,
 ) -> Result<Vec<PublishManifestFile>, PublishManifestError> {
-    let latest_report_root = PathBuf::from(LATEST_ROOT_RELATIVE_PATH).join(&entry.report_id);
+    let latest_report_root = latest_report_root(&entry.report_id);
     let publish_root = PathBuf::from("reports").join(&entry.report_id);
 
     entry

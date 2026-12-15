@@ -4,63 +4,8 @@ use std::path::Path;
 use crate::error::ErrorDetail;
 
 use crate::ReportsError as CommandError;
-use crate::reporting::catalog::REPORT_CATALOG_RELATIVE_PATH;
-use crate::reporting::output::{ARCHIVE_ROOT_RELATIVE_PATH, LATEST_ROOT_RELATIVE_PATH};
 
-const STARTER_TEMPLATES_RELATIVE_PATH: &str = "reports/templates";
-const STARTER_SMOKE_DIR_RELATIVE_PATH: &str = "reports/smoke";
-const STARTER_SMOKE_OUTPUT_DIR_RELATIVE_PATH: &str = "reports/latest/smoke";
-pub const STARTER_SMOKE_FIXTURE_RELATIVE_PATH: &str = "reports/smoke/reference-template.html.j2";
-pub const STARTER_SMOKE_VARS_RELATIVE_PATH: &str = "reports/smoke/sample-vars.json";
-pub const SMOKE_ENTRYPOINT_RELATIVE_PATH: &str = "reports/latest/smoke/index.html";
-
-const STARTER_REPORTS_TOML: &str = r#"[[report]]
-id = "smoke"
-kind = "smoke"
-producer = "just smoke"
-required = true
-entrypoint = "reports/latest/smoke/index.html"
-metadata = "reports/latest/smoke/report.json"
-"#;
-
-const STARTER_SMOKE_TEMPLATE: &str = r#"---
-required_variables:
-  - title
-  - summary
----
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>{{ title }}</title>
-</head>
-<body>
-  <main>
-    <h1>{{ title }}</h1>
-    <p>{{ summary }}</p>
-  </main>
-</body>
-</html>
-"#;
-
-const STARTER_SMOKE_VARS: &str = r#"{
-  "title": "Smoke Report",
-  "summary": "Shared reporting scaffold smoke test."
-}
-"#;
-
-const SCAFFOLD_DIRECTORIES: [&str; 5] = [
-    LATEST_ROOT_RELATIVE_PATH,
-    ARCHIVE_ROOT_RELATIVE_PATH,
-    STARTER_TEMPLATES_RELATIVE_PATH,
-    STARTER_SMOKE_DIR_RELATIVE_PATH,
-    STARTER_SMOKE_OUTPUT_DIR_RELATIVE_PATH,
-];
-const SCAFFOLD_FILES: [(&str, &str); 3] = [
-    (REPORT_CATALOG_RELATIVE_PATH, STARTER_REPORTS_TOML),
-    (STARTER_SMOKE_FIXTURE_RELATIVE_PATH, STARTER_SMOKE_TEMPLATE),
-    (STARTER_SMOKE_VARS_RELATIVE_PATH, STARTER_SMOKE_VARS),
-];
+use super::scaffold_constants::{SCAFFOLD_DIRECTORIES, SCAFFOLD_FILES};
 
 pub fn write_report_scaffold(workspace_root: &Path) -> Result<Vec<String>, CommandError> {
     let mut created_paths = Vec::new();

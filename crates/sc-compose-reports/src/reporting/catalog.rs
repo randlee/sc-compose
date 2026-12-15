@@ -1,8 +1,7 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use toml::Value;
 
 use crate::path_utils::is_normalized_relative_path;
 
@@ -38,7 +37,7 @@ impl Serialize for ReportCatalog {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReportDefinition {
     pub id: String,
     pub kind: String,
@@ -67,12 +66,27 @@ pub enum CatalogError {
 }
 
 #[derive(Deserialize)]
-pub(super) struct CatalogDocument {
-    pub report: Option<Value>,
-    pub reporting: Option<Value>,
+pub(super) struct CatalogDocument<T: Default> {
+    pub report: Option<toml::Value>,
+    #[serde(default)]
+    pub reporting: T,
 }
 
-pub(super) fn parse_catalog(contents: &str) -> Result<CatalogDocument, toml::de::Error> {
+#[derive(Deserialize, Default)]
+pub(super) struct Reporting {
+    #[serde(default)]
+    pub templates: BTreeMap<String, TemplateEntry>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct TemplateEntry {
+    pub source: Option<String>,
+    pub path: Option<String>,
+}
+
+pub(super) fn parse_catalog<T: serde::de::DeserializeOwned + Default>(
+    contents: &str,
+) -> Result<CatalogDocument<T>, toml::de::Error> {
     toml::from_str(contents)
 }
 
@@ -82,129 +96,55 @@ pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogErr
         path: catalog_path.clone(),
         source,
     })?;
-    let document = parse_catalog(&contents).map_err(|source| CatalogError::Parse {
-        path: catalog_path.clone(),
-        source: Box::new(source),
+    let document = parse_catalog::<Option<serde::de::IgnoredAny>>(&contents).map_err(|source| {
+        CatalogError::Parse {
+            path: catalog_path.clone(),
+            source: Box::new(source),
+        }
     })?;
 
-    let report_entries = document
+    let reports: Vec<ReportDefinition> = document
         .report
-        .as_ref()
-        .and_then(Value::as_array)
         .ok_or_else(|| {
             CatalogError::Invalid(format!(
                 "{REPORT_CATALOG_RELATIVE_PATH} must define one or more [[report]] entries"
             ))
+        })?
+        .try_into()
+        .map_err(|source| CatalogError::Parse {
+            path: catalog_path.clone(),
+            source: Box::new(source),
         })?;
-
     let mut seen_ids = BTreeSet::new();
-    let mut reports = Vec::with_capacity(report_entries.len());
-    for (index, entry) in report_entries.iter().enumerate() {
-        let report = ReportDefinition::from_value(entry, index)?;
+    for report in &reports {
+        super::output::validate_report_id(&report.id)
+            .map_err(|error| CatalogError::Invalid(error.to_string()))?;
+        if !ALLOWED_REPORT_KINDS.contains(&report.kind.as_str()) {
+            return Err(CatalogError::Invalid(format!(
+                "report '{}' uses unsupported kind '{}'",
+                report.id, report.kind
+            )));
+        }
+        for (field, path) in [
+            ("entrypoint", &report.entrypoint),
+            ("metadata", &report.metadata),
+        ] {
+            if !is_normalized_relative_path(path) {
+                return Err(CatalogError::Invalid(format!(
+                    "report '{}' field '{field}' must be a normalized relative path",
+                    report.id
+                )));
+            }
+        }
         if !seen_ids.insert(report.id.clone()) {
             return Err(CatalogError::Invalid(format!(
                 "duplicate report id '{}' in {}",
                 report.id, REPORT_CATALOG_RELATIVE_PATH
             )));
         }
-        reports.push(report);
     }
-
     Ok(ReportCatalog {
         catalog_path,
         reports,
     })
-}
-
-impl ReportDefinition {
-    fn from_value(value: &Value, index: usize) -> Result<Self, CatalogError> {
-        let table = value.as_table().ok_or_else(|| {
-            CatalogError::Invalid(format!(
-                "report entry {index} in {REPORT_CATALOG_RELATIVE_PATH} must be a TOML table"
-            ))
-        })?;
-
-        let raw_id = string_field(table, index, "id")?;
-        let id = super::output::validate_report_id(&raw_id)
-            .map_err(|error| CatalogError::Invalid(error.to_string()))?
-            .as_str()
-            .to_owned();
-        let kind = string_field(table, index, "kind")?;
-        if !ALLOWED_REPORT_KINDS.contains(&kind.as_str()) {
-            return Err(CatalogError::Invalid(format!(
-                "report '{id}' uses unsupported kind '{kind}'"
-            )));
-        }
-
-        let producer = string_field(table, index, "producer")?;
-        let required = bool_field(table, index, "required", &id)?;
-        let entrypoint = normalized_relative_path(
-            &string_field(table, index, "entrypoint")?,
-            &id,
-            "entrypoint",
-        )?;
-        let metadata =
-            normalized_relative_path(&string_field(table, index, "metadata")?, &id, "metadata")?;
-
-        Ok(Self {
-            id,
-            kind,
-            producer,
-            required,
-            entrypoint,
-            metadata,
-        })
-    }
-}
-
-fn string_field(
-    table: &toml::map::Map<String, Value>,
-    index: usize,
-    field: &str,
-) -> Result<String, CatalogError> {
-    let Some(value) = table.get(field) else {
-        return Err(CatalogError::Invalid(format!(
-            "report entry {index} in {REPORT_CATALOG_RELATIVE_PATH} is missing required field '{field}'"
-        )));
-    };
-
-    value.as_str().map(str::to_owned).ok_or_else(|| {
-        CatalogError::Invalid(format!(
-            "report entry {index} field '{field}' in {REPORT_CATALOG_RELATIVE_PATH} must be a string"
-        ))
-    })
-}
-
-fn bool_field(
-    table: &toml::map::Map<String, Value>,
-    index: usize,
-    field: &str,
-    id: &str,
-) -> Result<bool, CatalogError> {
-    let Some(value) = table.get(field) else {
-        return Err(CatalogError::Invalid(format!(
-            "report entry {index} in {REPORT_CATALOG_RELATIVE_PATH} is missing required field '{field}'"
-        )));
-    };
-
-    value.as_bool().ok_or_else(|| {
-        CatalogError::Invalid(format!(
-            "report '{id}' field '{field}' must be true or false"
-        ))
-    })
-}
-
-fn normalized_relative_path(
-    value: &str,
-    report_id: &str,
-    field: &str,
-) -> Result<PathBuf, CatalogError> {
-    let path = PathBuf::from(value);
-    if !is_normalized_relative_path(&path) {
-        return Err(CatalogError::Invalid(format!(
-            "report '{report_id}' field '{field}' must be a normalized relative path"
-        )));
-    }
-
-    Ok(path)
 }

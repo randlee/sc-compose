@@ -13,7 +13,8 @@ use crate::reporting::output::{
     FinalizeReportRequest, MaterializedReport, finalize_report_outputs,
 };
 use crate::reporting::path::{canonicalize_root, resolve_relative_path};
-use crate::reporting::scaffold::{SMOKE_ENTRYPOINT_RELATIVE_PATH, write_report_scaffold};
+use crate::reporting::scaffold::write_report_scaffold;
+use crate::reporting::scaffold_constants::SMOKE_ENTRYPOINT_RELATIVE_PATH;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReportsInitResult {
