@@ -26,7 +26,6 @@ mod tests {
         (m::REPORTING_TEMPLATES_MUST_2, &["<family>"], "reporting.templates.<family> must define either 'source' or 'path'"),
         (m::REPO_TEMPLATE, &["<to_forward_slash>"], "repo-template/<to_forward_slash>"),
         (m::TEMPLATE_MUST_END, &["<file_name>"], "template '<file_name>' must end with .j2"),
-        (m::ARTIFACT_MUST_REMAIN, &["<latest_report_root>", "<message>"], "artifact must remain under <latest_report_root>: <message>"),
         (m::ENTRYPOINT_MUST_REMAIN, &["<report_root>"], "entrypoint must remain under <report_root>"),
         (m::ARTIFACT_MUST_REMAIN_2, &["<latest_report_root>"], "artifact must remain under <latest_report_root>"),
     ];

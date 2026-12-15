@@ -27,8 +27,6 @@ pub enum TemplateError {
     #[error(transparent)]
     Catalog(#[from] CatalogError),
     #[error("{0}")]
-    InvalidCatalog(String),
-    #[error("{0}")]
     InvalidSelector(String),
     #[error("unknown shared template family '{family}'; supported families: {}", supported.join(", "))]
     UnknownSharedFamily {
@@ -123,15 +121,13 @@ fn lookup_family_selector(
     };
     let (source, path) = (entry.source.as_deref(), entry.path.as_deref());
     match (source, path) {
-        (Some(_), Some(_)) => Err(TemplateError::InvalidCatalog(sc_composer::fill(
-            REPORTING_TEMPLATES_MUST,
-            &[&family],
+        (Some(_), Some(_)) => Err(TemplateError::Catalog(CatalogError::Invalid(
+            sc_composer::fill(REPORTING_TEMPLATES_MUST, &[&family]),
         ))),
         (Some(source), None) => parse_template_selector(source),
         (None, Some(path)) => Ok(TemplateSelector::RepoPath(PathBuf::from(path))),
-        (None, None) => Err(TemplateError::InvalidCatalog(sc_composer::fill(
-            REPORTING_TEMPLATES_MUST_2,
-            &[&family],
+        (None, None) => Err(TemplateError::Catalog(CatalogError::Invalid(
+            sc_composer::fill(REPORTING_TEMPLATES_MUST_2, &[&family]),
         ))),
     }
 }
@@ -165,24 +161,23 @@ fn resolve_repo_template(
             message: "template path must be a normalized relative path".to_owned(),
         });
     }
-    let normalized = template_path;
-    let absolute = root.join(normalized);
+    let absolute = root.join(template_path);
     let template_text =
         std::fs::read_to_string(&absolute).map_err(|source| TemplateError::ReadTemplate {
             path: absolute.clone(),
             source,
         })?;
     let output_extension = output_extension_from_name(
-        normalized
+        template_path
             .file_name()
             .and_then(|value| value.to_str())
             .ok_or_else(|| TemplateError::InvalidTemplatePath {
-                path: normalized.to_path_buf(),
+                path: template_path.to_path_buf(),
                 message: "template path must end in a UTF-8 filename".to_owned(),
             })?,
     )?;
     Ok(ResolvedTemplate {
-        template_name: sc_composer::fill(REPO_TEMPLATE, &[&to_forward_slash(normalized)]),
+        template_name: sc_composer::fill(REPO_TEMPLATE, &[&to_forward_slash(template_path)]),
         template_text,
         supporting_templates: supporting_templates(),
         output_extension,

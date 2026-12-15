@@ -33,11 +33,20 @@ pub enum SourceEntryError {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("invalid metadata in {}: {source}", path.display())]
+    #[error("invalid metadata in {}", path.display())]
     InvalidMetadata {
         path: PathBuf,
         source: Box<dyn std::error::Error + Send + Sync>,
     },
+}
+
+fn invalid_metadata<E: Into<Box<dyn std::error::Error + Send + Sync>>>(
+    path: &Path,
+) -> impl Fn(E) -> SourceEntryError + '_ {
+    move |source| SourceEntryError::InvalidMetadata {
+        path: path.to_path_buf(),
+        source: source.into(),
+    }
 }
 
 impl SourceEntry {
@@ -72,22 +81,12 @@ fn parse_metadata(
     raw_source: &str,
 ) -> Result<ParsedMetadata, SourceEntryError> {
     if source_path.extension().and_then(|value| value.to_str()) == Some("toml")
-        && let Some(spec) =
-            parse_report_spec(raw_source).map_err(|error| SourceEntryError::InvalidMetadata {
-                path: source_path.to_path_buf(),
-                source: error.into(),
-            })?
+        && let Some(spec) = parse_report_spec(raw_source).map_err(invalid_metadata(source_path))?
     {
-        let metadata =
-            spec.report_metadata()
-                .map_err(|error| SourceEntryError::InvalidMetadata {
-                    path: source_path.to_path_buf(),
-                    source: error.into(),
-                })?;
-        let body = render_mermaid(&spec).map_err(|error| SourceEntryError::InvalidMetadata {
-            path: source_path.to_path_buf(),
-            source: error.into(),
-        })?;
+        let metadata = spec
+            .report_metadata()
+            .map_err(invalid_metadata(source_path))?;
+        let body = render_mermaid(&spec).map_err(invalid_metadata(source_path))?;
         return Ok((metadata, spec.sets(), body));
     }
     if let Some((metadata_text, body)) = parse_block_comment_metadata(raw_source)
@@ -155,25 +154,20 @@ fn finalize_metadata(
     for (key, value) in mapping {
         let key = key
             .as_str()
-            .ok_or_else(|| SourceEntryError::InvalidMetadata {
-                path: source_path.to_path_buf(),
-                source: "metadata keys must be strings".into(),
-            })?;
+            .ok_or_else(|| invalid_metadata(source_path)("metadata keys must be strings"))?;
         if key == "sets" {
             let serde_yaml::Value::Sequence(sequence) = value else {
-                return Err(SourceEntryError::InvalidMetadata {
-                    path: source_path.to_path_buf(),
-                    source: "metadata field 'sets' must be a YAML sequence of strings".into(),
-                });
+                return Err(invalid_metadata(source_path)(
+                    "metadata field 'sets' must be a YAML sequence of strings",
+                ));
             };
             let parsed_sets = sequence
                 .into_iter()
                 .map(|item| {
                     item.as_str().map(str::to_owned).ok_or_else(|| {
-                        SourceEntryError::InvalidMetadata {
-                            path: source_path.to_path_buf(),
-                            source: "metadata field 'sets' must contain only strings".into(),
-                        }
+                        invalid_metadata(source_path)(
+                            "metadata field 'sets' must contain only strings",
+                        )
                     })
                 })
                 .collect::<Result<Vec<_>, _>>()?;
@@ -181,11 +175,7 @@ fn finalize_metadata(
             continue;
         }
 
-        let json_value =
-            serde_json::to_value(value).map_err(|error| SourceEntryError::InvalidMetadata {
-                path: source_path.to_path_buf(),
-                source: error.into(),
-            })?;
+        let json_value = serde_json::to_value(value).map_err(invalid_metadata(source_path))?;
         metadata.insert(key.to_owned(), json_value);
     }
 
@@ -222,7 +212,13 @@ mod tests {
             assert_eq!(body, raw);
         }
         let error = parse_metadata(Path::new("query.sql"), "/* {1: value} */\nbody").unwrap_err();
-        assert!(error.to_string().contains("metadata keys must be strings"));
+        assert_eq!(error.to_string(), "invalid metadata in query.sql");
+        assert!(
+            std::error::Error::source(&error)
+                .unwrap()
+                .to_string()
+                .contains("metadata keys must be strings")
+        );
     }
 
     #[test]

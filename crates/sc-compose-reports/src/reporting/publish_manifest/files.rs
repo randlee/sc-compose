@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use crate::reporting::index::ReportIndexEntry;
 use crate::reporting::output::{latest_report_root, validate_artifact};
 
-use super::error::{PublishManifestError, invalid_artifact_path};
+use super::error::PublishManifestError;
 use super::model::PublishManifestFile;
 
 pub(super) fn build_manifest_files(
@@ -36,8 +36,13 @@ pub(super) fn artifact_publish_path(
     latest_report_root: &Path,
     publish_root: &Path,
 ) -> Result<PathBuf, PublishManifestError> {
-    let relative = validate_artifact(artifact, latest_report_root)
-        .map_err(|error| invalid_artifact_path(report_id, artifact, latest_report_root, error))?;
+    let relative = validate_artifact(artifact, latest_report_root).map_err(|source| {
+        PublishManifestError::Artifact {
+            report_id: report_id.to_owned(),
+            path: artifact.to_path_buf(),
+            source,
+        }
+    })?;
     Ok(publish_root.join(relative))
 }
 

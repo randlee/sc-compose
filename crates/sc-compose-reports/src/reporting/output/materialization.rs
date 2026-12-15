@@ -8,12 +8,7 @@ pub(super) fn archive_artifacts(
     artifacts: &[(PathBuf, PathBuf)],
 ) -> Result<Vec<PathBuf>, OutputError> {
     let absolute_archive = root.join(archive_root);
-    if let Some(parent) = absolute_archive.parent() {
-        std::fs::create_dir_all(parent).map_err(|source| OutputError::CreateDir {
-            path: parent.to_path_buf(),
-            source,
-        })?;
-    }
+    create_parent(&absolute_archive)?;
     std::fs::create_dir(&absolute_archive).map_err(|source| OutputError::CreateDir {
         path: absolute_archive,
         source,
@@ -30,16 +25,21 @@ pub(super) fn archive_artifacts(
 fn copy_relative_file(root: &Path, from: &Path, to: &Path) -> Result<(), OutputError> {
     let absolute_from = root.join(from);
     let absolute_to = root.join(to);
-    if let Some(parent) = absolute_to.parent() {
-        std::fs::create_dir_all(parent).map_err(|source| OutputError::CreateDir {
-            path: parent.to_path_buf(),
-            source,
-        })?;
-    }
+    create_parent(&absolute_to)?;
     std::fs::copy(&absolute_from, &absolute_to).map_err(|source| OutputError::CopyFile {
         from: absolute_from,
         to: absolute_to,
         source,
     })?;
+    Ok(())
+}
+
+fn create_parent(path: &Path) -> Result<(), OutputError> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|source| OutputError::CreateDir {
+            path: parent.to_path_buf(),
+            source,
+        })?;
+    }
     Ok(())
 }

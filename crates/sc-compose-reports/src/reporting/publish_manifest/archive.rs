@@ -42,8 +42,7 @@ pub(super) fn latest_archive_root(
             }
         }
     }
-    candidates.sort();
-    Ok(candidates.pop())
+    Ok(candidates.into_iter().max())
 }
 
 #[cfg(all(test, unix))]

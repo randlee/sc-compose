@@ -26,18 +26,8 @@ pub struct ReportsInitResult {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReportsSmokeResult {
-    pub report_id: String,
-    pub kind: String,
-    pub produced_at: String,
-    pub status: String,
-    #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub entrypoint: PathBuf,
-    #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub metadata: PathBuf,
-    #[serde(serialize_with = "crate::path_utils::serialize_paths")]
-    pub artifacts: Vec<PathBuf>,
-    #[serde(serialize_with = "crate::path_utils::serialize_paths")]
-    pub archived_artifacts: Vec<PathBuf>,
+    #[serde(flatten)]
+    pub report: MaterializedReport,
     #[serde(skip_serializing)]
     pub warnings: Vec<Diagnostic>,
 }
@@ -48,14 +38,7 @@ impl ReportsSmokeResult {
         warnings: Vec<Diagnostic>,
     ) -> Self {
         Self {
-            report_id: materialized.report_id,
-            kind: materialized.kind,
-            produced_at: materialized.produced_at,
-            status: materialized.status,
-            entrypoint: materialized.entrypoint,
-            metadata: materialized.metadata,
-            artifacts: materialized.latest_artifacts,
-            archived_artifacts: materialized.archived_artifacts,
+            report: materialized,
             warnings,
         }
     }

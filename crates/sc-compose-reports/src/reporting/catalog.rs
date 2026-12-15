@@ -54,6 +54,8 @@ pub enum CatalogError {
         path: PathBuf,
         source: Box<toml::de::Error>,
     },
+    #[error("invalid report catalog output")]
+    Output(#[source] super::output::OutputError),
     #[error("{0}")]
     Invalid(String),
 }
@@ -97,8 +99,7 @@ pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogErr
     })?;
     let mut seen_ids = BTreeSet::new();
     for report in &reports {
-        super::output::validate_report_id(&report.id)
-            .map_err(|error| CatalogError::Invalid(error.to_string()))?;
+        super::output::validate_report_id(&report.id).map_err(CatalogError::Output)?;
         if report.kind != "custom"
             && !super::template_constants::FAMILIES
                 .iter()
@@ -131,4 +132,24 @@ pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogErr
         catalog_path,
         reports,
     })
+}
+
+#[cfg(test)]
+mod typed_source_tests {
+    #[test]
+    fn invalid_catalog_report_id_preserves_output_error_source() {
+        use std::error::Error;
+        let root = crate::fs_fixture::temp_root("catalog-output-source");
+        crate::fs_fixture::write_file(
+            &root.join(super::REPORT_CATALOG_RELATIVE_PATH),
+            "[[report]]\nid = '../escape'\nkind = 'test'\nproducer = 'test'\nrequired = false\nentrypoint = 'reports/latest/test/index.html'\nmetadata = 'reports/latest/test/report.json'\n",
+        );
+        let error = super::load_report_catalog(&root).unwrap_err();
+        assert!(
+            error
+                .source()
+                .and_then(|source| source.downcast_ref::<crate::reporting::output::OutputError>())
+                .is_some()
+        );
+    }
 }

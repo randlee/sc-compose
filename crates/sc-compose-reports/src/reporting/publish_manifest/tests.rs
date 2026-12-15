@@ -12,6 +12,33 @@ use super::files::{artifact_publish_path, build_manifest_files};
 use super::model::{PublishManifest, PublishManifestFile, PublishManifestReport};
 
 #[test]
+fn artifact_publish_error_preserves_typed_output_source() {
+    use std::error::Error;
+    let latest_report_root = Path::new("reports/latest/smoke");
+    let error = artifact_publish_path(
+        "smoke",
+        Path::new("reports/latest/other/index.html"),
+        latest_report_root,
+        Path::new("reports/smoke"),
+    )
+    .unwrap_err();
+    let source = error.source().expect("typed artifact path source");
+    assert!(source.is::<crate::reporting::output::OutputError>());
+    assert!(source.to_string().contains("artifact must remain under"));
+    assert!(
+        source
+            .to_string()
+            .contains(&latest_report_root.display().to_string())
+    );
+    assert_eq!(
+        format!("{error}\n{source}")
+            .matches("artifact must remain under")
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn artifact_publish_path_rejects_parent_escaped_artifact() {
     let latest_report_root = Path::new("reports/latest").join("smoke");
     let publish_root = Path::new("reports").join("smoke");
@@ -25,7 +52,7 @@ fn artifact_publish_path_rejects_parent_escaped_artifact() {
     .unwrap_err();
 
     assert!(
-        matches!(error, super::error::PublishManifestError::InvalidArtifactPath { ref report_id, .. } if report_id == "smoke")
+        matches!(error, super::error::PublishManifestError::Artifact { ref report_id, .. } if report_id == "smoke")
     );
 }
 
@@ -43,7 +70,7 @@ fn artifact_publish_path_rejects_empty_remainder_at_report_root() {
     .unwrap_err();
 
     assert!(
-        matches!(error, super::error::PublishManifestError::InvalidArtifactPath { ref report_id, .. } if report_id == "smoke")
+        matches!(error, super::error::PublishManifestError::Artifact { ref report_id, .. } if report_id == "smoke")
     );
 }
 
@@ -59,7 +86,7 @@ fn artifact_publish_path_rejects_absolute_artifact_at_manifest_surface() {
         artifact_publish_path("smoke", &artifact, &latest_report_root, &publish_root).unwrap_err();
 
     assert!(
-        matches!(error, super::error::PublishManifestError::InvalidArtifactPath { ref report_id, .. } if report_id == "smoke")
+        matches!(error, super::error::PublishManifestError::Artifact { ref report_id, .. } if report_id == "smoke")
     );
 }
 

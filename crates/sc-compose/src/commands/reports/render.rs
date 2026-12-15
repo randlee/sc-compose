@@ -31,16 +31,16 @@ pub(crate) fn run_reports_render_spec(
         || {
             print_report_result(
                 (
-                    &result.report_id,
-                    &result.kind,
-                    &result.produced_at,
-                    &result.status,
+                    &result.report.report_id,
+                    &result.report.kind,
+                    &result.report.produced_at,
+                    &result.report.status,
                 ),
                 (
-                    &result.entrypoint,
-                    &result.metadata,
-                    &result.artifacts,
-                    &result.archived_artifacts,
+                    &result.report.entrypoint,
+                    &result.report.metadata,
+                    &result.report.latest_artifacts,
+                    &result.report.archived_artifacts,
                 ),
             )?;
             Ok(())

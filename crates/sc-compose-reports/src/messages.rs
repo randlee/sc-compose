@@ -22,6 +22,5 @@ pub(crate) const REPORTING_TEMPLATES_MUST_2: &str =
     "reporting.templates.{0} must define either 'source' or 'path'";
 pub(crate) const REPO_TEMPLATE: &str = "repo-template/{0}";
 pub(crate) const TEMPLATE_MUST_END: &str = "template '{0}' must end with .j2";
-pub(crate) const ARTIFACT_MUST_REMAIN: &str = "artifact must remain under {0}: {1}";
 pub(crate) const ENTRYPOINT_MUST_REMAIN: &str = "entrypoint must remain under {0}";
 pub(crate) const ARTIFACT_MUST_REMAIN_2: &str = "artifact must remain under {0}";

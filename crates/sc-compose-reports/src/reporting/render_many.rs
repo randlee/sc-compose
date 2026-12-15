@@ -52,22 +52,22 @@ impl Serialize for RenderManyResult {
 
 #[derive(Debug, thiserror::Error)]
 pub enum RenderManyError {
-    #[error("invalid source glob '{glob}': {source}")]
+    #[error("invalid source glob '{glob}'")]
     InvalidGlob {
         glob: String,
         source: Box<dyn std::error::Error + Send + Sync>,
     },
-    #[error("failed to walk source glob '{glob}': {source}")]
+    #[error("failed to walk source glob '{glob}'")]
     GlobWalk {
         glob: String,
         source: glob::GlobError,
     },
-    #[error("invalid render-many template path {}: {source}", path.display())]
-    InvalidTemplatePath {
+    #[error("invalid render-many path {}", path.display())]
+    InvalidPath {
         path: PathBuf,
         source: Box<dyn std::error::Error + Send + Sync>,
     },
-    #[error("failed to canonicalize render-many workspace root {}: {source}", path.display())]
+    #[error("failed to canonicalize render-many workspace root {}", path.display())]
     Root {
         path: PathBuf,
         source: std::io::Error,
@@ -117,7 +117,7 @@ pub fn render_many(
     source_set: &SourceSetDefinition,
 ) -> Result<RenderManyResult, RenderManyError> {
     if !is_normalized_relative_path(&source_set.output_dir) {
-        return Err(RenderManyError::InvalidTemplatePath {
+        return Err(RenderManyError::InvalidPath {
             path: source_set.output_dir.clone(),
             source: "output directory must be a normalized relative path".into(),
         });
@@ -125,8 +125,8 @@ pub fn render_many(
     let resolved_template = resolve_template(root, source_set.template.as_ref())?;
     let mut discovered = discover_sources(root, source_set, &resolved_template.output_extension)?;
     discovered.sort_by(|left, right| left.record.source_path.cmp(&right.record.source_path));
-    let mut outputs = BTreeSet::new();
-    outputs.insert(source_set.output_dir.join("manifest.json"));
+    let manifest_path = source_set.output_dir.join("manifest.json");
+    let mut outputs = BTreeSet::from([manifest_path.clone()]);
     for entry in &discovered {
         if !outputs.insert(entry.record.output_path.clone()) {
             return Err(RenderManyError::DuplicateOutput {
@@ -153,7 +153,7 @@ pub fn render_many(
         entries.push(source_entry.record.clone());
     }
 
-    let manifest_path = write_manifest(root, &source_set.output_dir, &entries)?;
+    write_manifest(root, &manifest_path, &entries)?;
     generated_outputs.push(manifest_path.clone());
 
     Ok(RenderManyResult {
@@ -203,13 +203,13 @@ fn discover_sources(
         let absolute_source =
             source_path
                 .canonicalize()
-                .map_err(|error| RenderManyError::InvalidTemplatePath {
+                .map_err(|error| RenderManyError::InvalidPath {
                     path: source_path.clone(),
                     source: error.into(),
                 })?;
         let relative_source = absolute_source
             .strip_prefix(&canonical_root)
-            .map_err(|error| RenderManyError::InvalidTemplatePath {
+            .map_err(|error| RenderManyError::InvalidPath {
                 path: absolute_source.clone(),
                 source: error.into(),
             })?;
@@ -225,14 +225,13 @@ fn discover_sources(
 
 fn write_manifest(
     root: &Path,
-    output_dir: &Path,
+    manifest_path: &Path,
     entries: &[RenderManyManifestEntry],
-) -> Result<PathBuf, RenderManyError> {
-    let manifest_path = output_dir.join("manifest.json");
+) -> Result<(), RenderManyError> {
     let manifest_bytes = serde_json::to_vec_pretty(entries)
         .map_err(|source| RenderManyError::SerializeManifest { source })?;
-    crate::path_utils::write_creating_parent(&root.join(&manifest_path), &manifest_bytes)?;
-    Ok(manifest_path)
+    crate::path_utils::write_creating_parent(&root.join(manifest_path), &manifest_bytes)?;
+    Ok(())
 }
 
 fn render_entry(
@@ -268,6 +267,51 @@ mod tests {
 
     use super::{SourceSetDefinition, render_many};
     use crate::fs_fixture::{temp_root, write_file};
+
+    #[test]
+    fn report_error_chain_shows_each_typed_cause_once() {
+        use std::error::Error;
+        let pattern = glob::Pattern::new("[").unwrap_err();
+        let pattern_message = pattern.to_string();
+        let cases: Vec<(Box<dyn Error>, String)> = vec![
+            (
+                Box::new(super::RenderManyError::InvalidGlob {
+                    glob: "[".to_owned(),
+                    source: Box::new(pattern),
+                }),
+                pattern_message,
+            ),
+            (
+                Box::new(super::RenderManyError::Root {
+                    path: PathBuf::from("workspace"),
+                    source: std::io::Error::other("controlled root cause"),
+                }),
+                "controlled root cause".to_owned(),
+            ),
+            (
+                Box::new(
+                    crate::reporting::source_entry::SourceEntryError::InvalidMetadata {
+                        path: PathBuf::from("source"),
+                        source: std::io::Error::other("controlled metadata cause").into(),
+                    },
+                ),
+                "controlled metadata cause".to_owned(),
+            ),
+        ];
+        for (error, cause) in cases {
+            let mut chain = Vec::new();
+            let mut current = Some(error.as_ref());
+            while let Some(error) = current {
+                chain.push(error.to_string());
+                current = error.source();
+            }
+            assert_eq!(
+                chain.join("\n").matches(cause.as_str()).count(),
+                1,
+                "{chain:?}"
+            );
+        }
+    }
 
     #[test]
     fn invalid_glob_preserves_its_typed_pattern_error_source() {
@@ -410,9 +454,15 @@ mod tests {
             use std::error::Error;
 
             let source = error.source().expect("wrapped error source");
+            let mut messages = vec![source.to_string()];
+            let mut current = source.source();
+            while let Some(source) = current {
+                messages.push(source.to_string());
+                current = source.source();
+            }
             assert!(
-                source.to_string().contains(expected),
-                "source `{source}` did not contain `{expected}`"
+                messages.join("\n").contains(expected),
+                "source chain {messages:?} did not contain {expected}"
             );
         }
 

@@ -1,6 +1,4 @@
-use crate::messages::ARTIFACT_MUST_REMAIN;
-use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::reporting::index::ReportIndexError;
 
@@ -10,11 +8,11 @@ pub enum PublishManifestError {
     Index(Box<ReportIndexError>),
     #[error("failed to format publish-manifest timestamp")]
     TimeFormat(#[source] time::error::Format),
-    #[error("invalid publish-manifest artifact path for {report_id} {}: {message}", path.display())]
-    InvalidArtifactPath {
+    #[error("invalid publish-manifest artifact path for {report_id} {}", path.display())]
+    Artifact {
         report_id: String,
         path: PathBuf,
-        message: String,
+        source: crate::reporting::output::OutputError,
     },
     #[error("failed to inspect archive root {}", path.display())]
     ReadArchiveRoot {
@@ -30,21 +28,5 @@ pub enum PublishManifestError {
 impl PublishManifestError {
     pub(crate) fn is_write(&self) -> bool {
         matches!(self, Self::Write(_))
-    }
-}
-
-pub(super) fn invalid_artifact_path(
-    report_id: &str,
-    path: &Path,
-    latest_report_root: &Path,
-    message: impl fmt::Display,
-) -> PublishManifestError {
-    PublishManifestError::InvalidArtifactPath {
-        report_id: report_id.to_owned(),
-        path: path.to_path_buf(),
-        message: sc_composer::fill(
-            ARTIFACT_MUST_REMAIN,
-            &[&latest_report_root.display(), &message],
-        ),
     }
 }

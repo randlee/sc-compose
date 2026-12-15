@@ -71,6 +71,8 @@ pub enum ReportIndexError {
         path: PathBuf,
         source: serde_json::Error,
     },
+    #[error("invalid report output")]
+    Output(#[source] super::output::OutputError),
     #[error("invalid report metadata {}: {message}", path.display())]
     InvalidMetadata { path: PathBuf, message: String },
     #[error("failed to inspect report evidence {}", path.display())]
@@ -148,12 +150,8 @@ fn index_entry(
         }
         let report_root = latest_report_root(&report.id);
         for artifact in &metadata.artifacts {
-            validate_artifact(Path::new(artifact), &report_root).map_err(|error| {
-                ReportIndexError::InvalidMetadata {
-                    path: root.join(&report.metadata),
-                    message: error.to_string(),
-                }
-            })?;
+            validate_artifact(Path::new(artifact), &report_root)
+                .map_err(ReportIndexError::Output)?;
         }
         status = Some(metadata.status);
         produced_at = Some(metadata.produced_at);
