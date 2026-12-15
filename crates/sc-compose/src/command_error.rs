@@ -37,7 +37,7 @@ impl CommandError {
         recovery_hints: Vec<RecoveryHint>,
     ) -> Self {
         Self {
-            exit_code: crate::command_error::exit_for_class(diagnostic_code.class()),
+            exit_code: crate::exit_codes::CLASS_EXIT[diagnostic_code.class() as usize],
             diagnostic_code: Some(diagnostic_code),
             diagnostics: vec![Diagnostic::new(
                 DiagnosticSeverity::Error,
@@ -53,7 +53,7 @@ impl CommandError {
         let checked = std::error::Error::source(&error)
             .is_some_and(<dyn std::error::Error>::is::<sc_composer::OutputCheckError>);
         Self {
-            exit_code: crate::command_error::exit_for_class(error.class()),
+            exit_code: crate::exit_codes::CLASS_EXIT[error.class() as usize],
             diagnostic_code: error.code(),
             diagnostics: error.diagnostics(),
             recovery_hints: if checked {
@@ -75,7 +75,7 @@ impl CommandError {
         let error = anyhow!(error);
         diagnostic.message = format!("{error:#}");
         Self {
-            exit_code: crate::command_error::exit_for_class(diagnostic.code.class()),
+            exit_code: crate::exit_codes::CLASS_EXIT[diagnostic.code.class() as usize],
             diagnostic_code: Some(diagnostic.code),
             diagnostics: vec![diagnostic],
             recovery_hints,
@@ -198,16 +198,6 @@ mod write_error_tests {
     }
 }
 
-/// Exit status for a failure of the given class.
-pub(crate) const fn exit_for_class(class: sc_composer::ErrorClass) -> i32 {
-    use sc_composer::ErrorClass::{Config, Extract, Include, Notice, Render, Resolve, Validation};
-    match class {
-        Resolve | Config => crate::exit_codes::USAGE_FAIL,
-        Include | Validation | Render | Extract => crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
-        Notice => crate::exit_codes::SUCCESS,
-    }
-}
-
 #[cfg(test)]
 mod exit_class_tests {
     use sc_composer::{DiagnosticCode, ErrorClass, ErrorClass::*};
@@ -220,7 +210,11 @@ mod exit_class_tests {
         assert_eq!(V190.len(), DiagnosticCode::ALL.len());
         for (code, (wire, _, exit, _)) in DiagnosticCode::ALL.iter().zip(V190) {
             assert_eq!(code.as_str(), *wire);
-            assert_eq!(super::exit_for_class(code.class()), *exit, "{wire}");
+            assert_eq!(
+                crate::exit_codes::CLASS_EXIT[code.class() as usize],
+                *exit,
+                "{wire}"
+            );
         }
     }
 }
