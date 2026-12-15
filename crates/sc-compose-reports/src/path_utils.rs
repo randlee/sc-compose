@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-pub(crate) use sc_composer::to_forward_slash;
+pub(crate) use sc_composer::{to_forward_slash, to_forward_slash_all};
 
 #[derive(Debug, thiserror::Error)]
 #[error("failed to write {}", path.display())]
@@ -44,7 +44,7 @@ pub(crate) fn serialize_paths<S>(paths: &[PathBuf], serializer: S) -> Result<S::
 where
     S: serde::Serializer,
 {
-    serializer.collect_seq(paths.iter().map(|path| to_forward_slash(path)))
+    serializer.collect_seq(to_forward_slash_all(paths))
 }
 
 pub(crate) fn slug(input: &str, replacement: char) -> String {

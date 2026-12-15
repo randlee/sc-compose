@@ -6,7 +6,7 @@ use sc_composer::{LoadedTemplateRequest, RenderError, RenderedArtifact, render_l
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::path_utils::{is_normalized_relative_path, to_forward_slash};
+use crate::path_utils::{is_normalized_relative_path, to_forward_slash, to_forward_slash_all};
 use crate::reporting::report_context::context_from_source_entry;
 use crate::reporting::source_entry::{SourceEntry, SourceEntryError};
 use crate::reporting::templates::{
@@ -43,11 +43,7 @@ impl Serialize for RenderManyResult {
         let mut result = serializer.serialize_struct("RenderManyResult", 4)?;
         result.serialize_field("manifest_path", &to_forward_slash(&self.manifest_path))?;
         result.serialize_field("output_count", &self.generated_outputs.len())?;
-        let paths: Vec<_> = self
-            .generated_outputs
-            .iter()
-            .map(|path| to_forward_slash(path))
-            .collect();
+        let paths = to_forward_slash_all(&self.generated_outputs);
         result.serialize_field("generated_outputs", &paths)?;
         result.serialize_field("entries", &self.entries)?;
         result.end()
@@ -64,11 +60,6 @@ pub enum RenderManyError {
     InvalidTemplatePath { path: PathBuf, message: String },
     #[error("multiple sources produce report output {}", path.display())]
     DuplicateOutput { path: PathBuf },
-    #[error("failed to create render-many output dir {}", path.display())]
-    CreateOutputDir {
-        path: PathBuf,
-        source: std::io::Error,
-    },
     #[error(transparent)]
     Write(#[from] crate::path_utils::WriteError),
     #[error("failed to serialize render-many manifest")]
@@ -86,7 +77,7 @@ pub enum RenderManyError {
 
 impl RenderManyError {
     pub(crate) fn is_write(&self) -> bool {
-        matches!(self, Self::CreateOutputDir { .. } | Self::Write(_))
+        matches!(self, Self::Write(_))
     }
 }
 
@@ -129,11 +120,6 @@ pub fn render_many(
             });
         }
     }
-    let output_root = root.join(&source_set.output_dir);
-    std::fs::create_dir_all(&output_root).map_err(|source| RenderManyError::CreateOutputDir {
-        path: output_root.clone(),
-        source,
-    })?;
 
     let mut entries = Vec::with_capacity(discovered.len());
     let mut generated_outputs = Vec::with_capacity(discovered.len() + 1);
@@ -396,10 +382,10 @@ mod tests {
         }
 
         assert_source_contains(
-            &super::RenderManyError::CreateOutputDir {
+            &super::RenderManyError::Write(crate::path_utils::WriteError {
                 path: PathBuf::from("reports"),
                 source: io::Error::other("create output dir failed"),
-            },
+            }),
             "create output dir failed",
         );
         assert_source_contains(

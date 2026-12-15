@@ -126,7 +126,7 @@ pub use observer::{
     ValidationOutcomeEvent, VerifyEndEvent, VerifyStartEvent,
 };
 #[doc(inline)]
-pub use path_utils::{display_path, to_forward_slash};
+pub use path_utils::{display_path, to_forward_slash, to_forward_slash_all};
 #[doc(inline)]
 pub use render_check::{
     CheckedOutput, ContextSummary, OutputCheckError, OutputCheckReason, OutputFormat,

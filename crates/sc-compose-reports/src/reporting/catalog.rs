@@ -10,16 +10,6 @@ use crate::path_utils::is_normalized_relative_path;
 
 pub const REPORT_CATALOG_RELATIVE_PATH: &str = "reports/catalog/reports.toml";
 
-const ALLOWED_REPORT_KINDS: &[&str] = &[
-    "lint",
-    "test",
-    "smoke",
-    "diagram",
-    "state_machine",
-    "sql_query",
-    "custom",
-];
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportCatalog {
     pub catalog_path: PathBuf,
@@ -116,7 +106,11 @@ pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogErr
     for report in &reports {
         super::output::validate_report_id(&report.id)
             .map_err(|error| CatalogError::Invalid(error.to_string()))?;
-        if !ALLOWED_REPORT_KINDS.contains(&report.kind.as_str()) {
+        if report.kind != "custom"
+            && !super::template_constants::FAMILIES
+                .iter()
+                .any(|(kind, _)| *kind == report.kind)
+        {
             return Err(CatalogError::Invalid(sc_composer::fill(
                 REPORT_USES_UNSUPPORTED,
                 &[&report.id, &report.kind],

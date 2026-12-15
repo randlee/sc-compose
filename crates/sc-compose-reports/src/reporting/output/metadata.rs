@@ -4,7 +4,7 @@ use time::format_description::FormatItem;
 use time::format_description::well_known::Rfc3339;
 use time::macros::format_description;
 
-use crate::path_utils::to_forward_slash;
+use crate::path_utils::{to_forward_slash, to_forward_slash_all};
 
 use super::{FinalizeReportRequest, OutputError};
 
@@ -41,10 +41,7 @@ pub(super) fn build(
         produced_at,
         status: request.status.clone(),
         entrypoint: to_forward_slash(&request.entrypoint),
-        artifacts: artifacts
-            .iter()
-            .map(|path| to_forward_slash(path))
-            .collect(),
+        artifacts: to_forward_slash_all(artifacts),
     }
 }
 

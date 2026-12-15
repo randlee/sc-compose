@@ -162,14 +162,14 @@ fn statement_name(text: &str) -> &str {
     text.trim().trim_matches(['-', '+']).trim()
 }
 
-fn raw_block_end(source: &str, mut offset: usize) -> Option<usize> {
+pub(crate) fn raw_block_end(source: &str, mut offset: usize) -> Option<usize> {
     while let Some(relative) = source[offset..].find("{%") {
         let start = offset + relative + 2;
         let end = start + source[start..].find("%}")?;
-        offset = end + 2;
         if statement_name(&source[start..end]) == "endraw" {
-            return Some(offset);
+            return Some(end + 2);
         }
+        offset = start;
     }
     None
 }
@@ -256,6 +256,37 @@ pub(crate) fn line_column(source: &str, offset: usize) -> (usize, usize) {
 
 #[cfg(test)]
 mod location_tests {
+    #[test]
+    fn overlapping_raw_delimiter_matches_renderer_and_discovery() {
+        for (template, expected) in [
+            (
+                "{% raw %}{% literal {% endraw %}{{ visible }}",
+                "{% literal rendered",
+            ),
+            (
+                "{% raw %}{% endraw_extra %}{{ hidden }}{% endraw %}{{ visible }}",
+                "{% endraw_extra %}{{ hidden }}rendered",
+            ),
+        ] {
+            let rendered =
+                crate::render_template(template, serde_json::json!({"visible": "rendered"}))
+                    .unwrap();
+            assert_eq!(rendered, expected);
+            let names = crate::discovery::discover_tokens_for(
+                template,
+                2,
+                crate::discovery::ScanMode::ArgumentsOnly,
+            );
+            assert_eq!(names, [crate::VariableName::new("visible").unwrap()].into());
+            let span = super::next_jinja_variable_expression(template, 0)
+                .expect("rendered variable remains visible to lexical scanning");
+            assert_eq!(
+                template[span.expression_start..span.close].trim(),
+                "visible"
+            );
+        }
+    }
+
     #[test]
     fn columns_count_unicode_scalars_and_reset_after_crlf() {
         let source = "é🙂\r\nλ{{ value }}";

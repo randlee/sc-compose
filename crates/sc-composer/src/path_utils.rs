@@ -9,6 +9,12 @@ pub fn to_forward_slash(path: &Path) -> String {
     path.replace('\\', "/")
 }
 
+/// Normalize paths to forward slashes, preserving their input order.
+#[must_use]
+pub fn to_forward_slash_all(paths: &[PathBuf]) -> Vec<String> {
+    paths.iter().map(|path| to_forward_slash(path)).collect()
+}
+
 /// Plan an output path using an explicit path or the caller's profile id.
 #[must_use]
 pub fn derived_output_path(

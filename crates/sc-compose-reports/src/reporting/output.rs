@@ -95,7 +95,10 @@ pub fn finalize_report_outputs(
         .collect::<Result<Vec<_>, _>>()?;
     let (produced_at, archive_label) = metadata::timestamp_pair()?;
     let metadata = metadata::build(request, produced_at.clone(), &latest_artifacts);
-    materialization::write_metadata(root, &metadata_path, &metadata::serialize(&metadata)?)?;
+    crate::path_utils::write_creating_parent(
+        &root.join(&metadata_path),
+        &metadata::serialize(&metadata)?,
+    )?;
     let archived_artifacts = if request.archive {
         materialization::archive_artifacts(
             root,

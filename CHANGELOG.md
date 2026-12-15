@@ -31,6 +31,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Report catalogs accept the bundled `public_api`, `cli`, and `icd` template families as report kinds.
+
 - Report index and verification reject sibling-report artifacts outside `reports/latest/<id>` with `ERR_CONFIG_PARSE` (exit 3), using the same artifact rule as publish-manifest.
 - Report family lookup rejects malformed `[[report]]` data with `ERR_CONFIG_PARSE` instead of ignoring it.
 

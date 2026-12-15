@@ -2,15 +2,6 @@ use std::path::{Path, PathBuf};
 
 use super::OutputError;
 
-pub(super) fn write_metadata(
-    root: &Path,
-    relative_path: &Path,
-    contents: &[u8],
-) -> Result<(), OutputError> {
-    crate::path_utils::write_creating_parent(&root.join(relative_path), contents)
-        .map_err(OutputError::Write)
-}
-
 pub(super) fn archive_artifacts(
     root: &Path,
     archive_root: &Path,

@@ -582,3 +582,58 @@ fn index_and_verify_reject_artifacts_in_another_report_root() {
         assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
     }
 }
+
+#[test]
+fn catalog_accepts_template_families_and_custom_kind() {
+    let root = Scratch::new();
+    fs::create_dir_all(root.0.join("reports/catalog")).unwrap();
+    for kind in [
+        "public_api",
+        "cli",
+        "icd",
+        "lint",
+        "test",
+        "smoke",
+        "diagram",
+        "state_machine",
+        "sql_query",
+        "custom",
+    ] {
+        fs::write(
+            root.0.join("reports/catalog/reports.toml"),
+            format!(
+                r#"
+[[report]]
+id = "fixture"
+kind = "{kind}"
+producer = "test"
+required = false
+entrypoint = "reports/latest/fixture/index.html"
+metadata = "reports/latest/fixture/report.json"
+"#
+            ),
+        )
+        .unwrap();
+        let catalog =
+            report_catalog(&root.0).unwrap_or_else(|error| panic!("kind {kind}: {error}"));
+        assert_eq!(catalog.reports.len(), 1);
+        assert_eq!(catalog.reports[0].kind, kind);
+    }
+}
+
+#[test]
+fn batch_path_normalization_preserves_order_and_empty_input() {
+    assert_eq!(
+        sc_composer::to_forward_slash_all(&[
+            PathBuf::from(r"reports\latest\second.html"),
+            PathBuf::from("reports/latest/first.html"),
+            PathBuf::from(r"\\?\C:\reports\third.html"),
+        ]),
+        [
+            "reports/latest/second.html",
+            "reports/latest/first.html",
+            "C:/reports/third.html"
+        ]
+    );
+    assert!(sc_composer::to_forward_slash_all(&[]).is_empty());
+}
