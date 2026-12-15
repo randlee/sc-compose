@@ -194,7 +194,7 @@ fn is_within_any(candidate: &Path, roots: &[PathBuf]) -> bool {
     roots.iter().any(|root| candidate.starts_with(root))
 }
 
-fn normalize_path(path: &Path) -> PathBuf {
+pub(crate) fn normalize_path(path: &Path) -> PathBuf {
     let mut normalized = PathBuf::new();
     for component in path.components() {
         match component {

@@ -127,7 +127,10 @@ pub(crate) fn canonicalize_with_roots(
             DiagnosticCode::ErrResolveEscape,
             format!(
                 "template path escapes configured roots: {}",
-                crate::path_utils::display_path(&candidate).display()
+                crate::path_utils::lexical_display(&crate::path_containment::normalize_path(
+                    &candidate,
+                ))
+                .display()
             ),
             vec![candidate],
         )
@@ -567,6 +570,38 @@ mod tests {
     }
 
     #[test]
+    fn escape_message_does_not_touch_the_filesystem() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let root = sandbox.path().join("root");
+        fs::create_dir(&root).unwrap();
+        let outside = sandbox.path().join("outside");
+        fs::create_dir(&outside).unwrap();
+        let candidate = root.join("..").join("outside/x.j2");
+        let ComposeError::Resolve(missing) =
+            super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err()
+        else {
+            panic!("expected resolver escape");
+        };
+        fs::write(&candidate, "outside").unwrap();
+        let ComposeError::Resolve(existing) =
+            super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err()
+        else {
+            panic!("expected resolver escape");
+        };
+        assert_eq!(missing.code(), DiagnosticCode::ErrResolveEscape);
+        assert_eq!(existing.code(), DiagnosticCode::ErrResolveEscape);
+        assert_eq!(missing.message(), existing.message());
+        assert!(
+            !missing
+                .message()
+                .split(['/', '\\'])
+                .any(|part| part == "..")
+        );
+        assert_eq!(missing.attempted_paths(), std::slice::from_ref(&candidate));
+        assert_eq!(existing.attempted_paths(), std::slice::from_ref(&candidate));
+    }
+
+    #[test]
     fn in_root_missing_file_remains_not_found() {
         let root = temp_root("resolver_in_root_missing");
         let candidate = root.join("missing/template.md.j2");
@@ -840,7 +875,7 @@ mod confine_tests {
     }
     #[cfg(windows)]
     #[test]
-    fn escape_message_uses_display_path_but_retains_canonical_attempt() {
+    fn escape_message_uses_lexical_display_and_retains_the_attempted_candidate() {
         let sandbox = tempfile::tempdir().unwrap();
         let directory = sandbox.path().join("root");
         std::fs::create_dir(&directory).unwrap();
@@ -852,6 +887,6 @@ mod confine_tests {
         };
         assert_eq!(error.code(), DiagnosticCode::ErrResolveEscape);
         assert!(!error.message().contains(r"\\?\"));
-        assert_eq!(error.attempted_paths(), &[outside.canonicalize().unwrap()]);
+        assert_eq!(error.attempted_paths(), &[outside]);
     }
 }

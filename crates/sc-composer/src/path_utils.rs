@@ -67,8 +67,13 @@ fn canonical_display_with(
     }
 }
 
+#[cfg(not(windows))]
+pub(crate) fn lexical_display(path: &Path) -> PathBuf {
+    path.to_path_buf()
+}
+
 #[cfg(windows)]
-fn lexical_display(path: &Path) -> PathBuf {
+pub(crate) fn lexical_display(path: &Path) -> PathBuf {
     use std::ffi::OsString;
     use std::path::{Component, Prefix};
     let mut components = path.components();
