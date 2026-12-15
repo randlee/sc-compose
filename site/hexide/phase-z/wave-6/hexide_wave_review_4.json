@@ -1,0 +1,35 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "crates/sc-compose-config"
+ ],
+ "frozen_head": "35d32fcd5f8ab4ff53c34d8c2c17d194386c9714",
+ "crates": [
+  {
+   "crate": "sc-compose-config",
+   "lines": 610,
+   "limit": 1000
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.153",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/load.rs apply()/root()",
+   "summary": "usable-path parse step duplicated; one helper",
+   "net_line_delta": -5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.154",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/load.rs Loader::file()",
+   "summary": "error arm rebuilds ConfigError::Read to format it; flatten match",
+   "net_line_delta": -6,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": -11,
+ "summary": "2 minor findings; ADR-0027 boundary clean; review_4.1 fix verified."
+}

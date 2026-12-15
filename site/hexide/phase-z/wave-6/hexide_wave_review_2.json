@@ -1,0 +1,91 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "crates/sc-composer"
+ ],
+ "frozen_head": "35d32fcd5f8ab4ff53c34d8c2c17d194386c9714",
+ "crates": [
+  {
+   "crate": "sc-composer",
+   "lines": 12750,
+   "limit": 12076
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.144",
+   "severity": "important",
+   "location": "crates/sc-composer/src/directive_inspection.rs:84-167",
+   "summary": "scan_directives re-implements the template_scanner tag walker; shared next_statement helper, keep v1.9.0 API",
+   "net_line_delta": -30,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.145",
+   "severity": "important",
+   "location": "crates/sc-composer/src/template_lint.rs:343-386",
+   "summary": "44-line hand-rolled lexer replaceable by template_scanner::split_top_level",
+   "net_line_delta": -28,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.146",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/write_output.rs:178-355",
+   "summary": "io_error chain repeated; duplicated append-target message; File::create+write_all -> fs::write",
+   "net_line_delta": -22,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.147",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/template_lint.rs:176-250",
+   "summary": "TemplateContractsOutcome duplicates RepositoryLintOutcome; HTML renderer re-derives wire spellings",
+   "net_line_delta": -16,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.148",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/validation/diagnostics.rs",
+   "summary": "Diagnostic::new(..).with_path(..) spelled 8 times; trivial wrappers; dead None branch",
+   "net_line_delta": -20,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.149",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/mod.rs:150-175",
+   "summary": "OccurrencePathSegment/OccurrenceSource never built in production; as_str via wire_enum!; duplicated map_raw_text; API gate check needed",
+   "net_line_delta": -40,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.150",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/composer.rs:198",
+   "summary": "effective JSON escape mode rule computed in 3 places plus renderer.rs",
+   "net_line_delta": -10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.151",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/observer.rs:11-45",
+   "summary": "ObservationEvent/ObservationSink unused in workspace; v1.9.0, conditional on atm-core check",
+   "net_line_delta": -28,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.152",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/composer.rs:210-257",
+   "summary": "duplicated render-failure observer closure and Renderer builder; two context-key stringifiers",
+   "net_line_delta": -10,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": -204,
+ "summary": "9 findings (3 important, 6 minor), about -204 against a ~674-line overage; review_2.4 and 2.6 still open, not re-filed; line counts estimated, not measured."
+}
