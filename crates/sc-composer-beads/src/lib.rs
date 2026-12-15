@@ -72,9 +72,9 @@ pub use contract::{
     BeadGraphNode, BeadGraphProvenance, BeadId, BeadNodeAction, BeadOperation, BeadOutcome,
     BeadPourMode, BeadRelation, BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt,
     DependencyName, FormulaName, GraphDependencyType, GraphEndpoint, GraphRef, MissingEdge,
-    PROVENANCE_KEY, PourAuthorization, RefusedBeadComposeReceipt, RequestParseOutcome,
-    Sha256Digest, StepId, parse_relations, parse_request, parse_request_for_operation,
-    parse_request_with_outcome,
+    PROVENANCE_KEY, PourAuthorization, ReceiptOutput, RefusedBeadComposeReceipt,
+    RequestParseOutcome, Sha256Digest, StepId, parse_relations, parse_request,
+    parse_request_for_operation, parse_request_with_outcome,
 };
 #[doc(inline)]
 pub use direct::{

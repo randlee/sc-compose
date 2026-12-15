@@ -22,10 +22,7 @@ pub(super) fn pour_formula(
     let py = formula.py();
     let formula = coerce_path(py, formula, "formula")?;
     let operand = formula.to_string_lossy().into_owned();
-    let variables = variables
-        .map(|value| parse_bead_variables(py, Some(value)))
-        .transpose()?
-        .unwrap_or_default();
+    let variables = parse_bead_variables(py, variables)?;
     let parent = root
         .map(|value| {
             coerce_path(py, value, "root").and_then(|path| {
@@ -62,10 +59,6 @@ pub(super) fn pour_formula(
         py,
         outcome.receipt,
         outcome.refusal.as_ref(),
-        outcome
-            .ephemeral_paths
-            .into_iter()
-            .map(str::to_owned)
-            .collect(),
+        &outcome.ephemeral_paths,
     )
 }

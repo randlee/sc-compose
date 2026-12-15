@@ -7,6 +7,8 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `sc-composer-beads` provides `ReceiptOutput`, the printed receipt envelope shared by the CLI and the wheel.
+
 - Bundled benchmark summary and run report examples render standalone HTML charts.
 - Python `validate` and `verify` accept multi-pass inputs; `verify` also accepts built-in overrides. The Rust `MultiPassPolicy::bind_resolved` binds ordered inputs to template headers.
 

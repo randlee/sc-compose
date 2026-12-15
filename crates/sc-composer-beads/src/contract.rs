@@ -243,6 +243,20 @@ pub struct RefusedBeadComposeReceipt {
     pub error: BeadDiagnostic,
 }
 
+/// A printed receipt with optional refusal and removed-path details.
+#[derive(Debug, Serialize)]
+pub struct ReceiptOutput<'a> {
+    /// The receipt fields.
+    #[serde(flatten)]
+    pub receipt: &'a BeadComposeReceipt,
+    /// Refusal diagnostic, omitted when absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<&'a BeadDiagnostic>,
+    /// Receipt fields whose files were removed, omitted when empty.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub ephemeral_paths: &'a [&'a str],
+}
+
 /// Parse relation JSON using the same stable endpoint errors as requests.
 ///
 /// # Errors
@@ -878,4 +892,49 @@ pub struct BeadGraphProvenance {
     pub ref_: Option<GraphRef>,
     /// Formula step, absent on a pour root.
     pub step: Option<StepId>,
+}
+
+#[cfg(test)]
+mod receipt_output_tests {
+    use super::*;
+
+    #[test]
+    fn envelope_omits_empty_extras_and_adds_present_values() {
+        let receipt = BeadComposeReceipt {
+            schema: BEADS_SCHEMA_V1.into(),
+            operation: BeadOperation::PreviewPour,
+            rendered_formula: "formula.toml".into(),
+            stages: Vec::new(),
+            outcome: BeadOutcome::Succeeded,
+            pour_mode: None,
+            graph: None,
+            missing_edges: Vec::new(),
+        };
+        let empty = ReceiptOutput {
+            receipt: &receipt,
+            error: None,
+            ephemeral_paths: &[],
+        };
+        assert_eq!(
+            serde_json::to_string(&empty).unwrap(),
+            serde_json::to_string(&receipt).unwrap()
+        );
+        let diagnostic = BeadDiagnostic {
+            code: "TEST".into(),
+            message: "controlled".into(),
+            details: None,
+            recovery: None,
+        };
+        let fields = ["rendered_formula"];
+        let output = serde_json::to_value(ReceiptOutput {
+            receipt: &receipt,
+            error: Some(&diagnostic),
+            ephemeral_paths: &fields,
+        })
+        .unwrap();
+        let mut expected = serde_json::to_value(&receipt).unwrap();
+        expected["error"] = serde_json::to_value(&diagnostic).unwrap();
+        expected["ephemeral_paths"] = serde_json::json!(fields);
+        assert_eq!(output, expected);
+    }
 }

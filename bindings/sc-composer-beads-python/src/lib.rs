@@ -106,15 +106,11 @@ fn receipt_deserialization_error(py: Python<'_>, message: impl Into<String>) -> 
     )
 }
 
-fn rust_error_stage(error_kind: &RustBeadComposeError) -> &'static str {
-    error_kind.stage().map_or(REQUEST_STAGE, BeadStage::as_str)
-}
-
 fn rust_error_to_pyerr(py: Python<'_>, error_kind: &RustBeadComposeError) -> PyErr {
     let error = error(
         py,
         error_kind.code(),
-        Some(rust_error_stage(error_kind)),
+        Some(error_kind.stage().map_or(REQUEST_STAGE, BeadStage::as_str)),
         error_kind.to_string(),
     );
     let diagnostic = sc_composer_beads::BeadDiagnostic::from_error(error_kind);
@@ -321,7 +317,7 @@ impl PyBeadComposeReceipt {
                     format!("failed to decode receipt: {error}"),
                 )
             })?;
-        Self::from_rust(class.py(), receipt)
+        Self::from_rust_with_extras(class.py(), receipt, None, &[])
     }
 
     /// Return the canonical Rust receipt JSON as Python JSON data.
@@ -364,38 +360,21 @@ fn outcome(inner: &BeadOutcome) -> PyBeadOutcome {
 }
 
 impl PyBeadComposeReceipt {
-    fn from_rust(py: Python<'_>, inner: BeadComposeReceipt) -> PyResult<Self> {
-        Self::from_rust_with_extras(py, inner, None, Vec::new())
-    }
-
     fn from_rust_with_extras(
         py: Python<'_>,
         inner: BeadComposeReceipt,
         error: Option<&BeadDiagnostic>,
-        ephemeral_paths: Vec<String>,
+        ephemeral_paths: &[&str],
     ) -> PyResult<Self> {
-        let mut wire_value = serde_json::to_value(&inner)
-            .map_err(|error| output_serialization_error(py, error.to_string()))?;
-        let error_value = error
-            .map(serde_json::to_value)
-            .transpose()
-            .map_err(|error| output_serialization_error(py, error.to_string()))?;
-        let error = error_value
-            .as_ref()
-            .map(|error| json_to_py(py, error))
-            .transpose()?;
-        if let Some(serialized) = error_value
-            && let Some(fields) = wire_value.as_object_mut()
-        {
-            fields.insert("error".into(), serialized);
-        }
-        if !ephemeral_paths.is_empty()
-            && let Some(fields) = wire_value.as_object_mut()
-        {
-            fields.insert("ephemeral_paths".into(), serde_json::json!(ephemeral_paths));
-        }
+        let wire_value = serde_json::to_value(sc_composer_beads::ReceiptOutput {
+            receipt: &inner,
+            error,
+            ephemeral_paths,
+        })
+        .map_err(|error| output_serialization_error(py, error.to_string()))?;
         let wire = serde_json::to_string(&wire_value)
             .map_err(|error| output_serialization_error(py, error.to_string()))?;
+        let error = error.map(|error| json_to_py(py, error)).transpose()?;
         let graph = inner
             .graph
             .as_ref()
@@ -413,7 +392,10 @@ impl PyBeadComposeReceipt {
             graph,
             missing_edges,
             error,
-            ephemeral_paths,
+            ephemeral_paths: ephemeral_paths
+                .iter()
+                .map(|path| (*path).to_owned())
+                .collect(),
         })
     }
 }
@@ -662,12 +644,7 @@ fn execute_revision(
         })
         .map_err(|error| rust_error_to_pyerr(py, &error))?;
     warn_diagnostics(py, &outcome.diagnostics)?;
-    PyBeadComposeReceipt::from_rust_with_extras(
-        py,
-        outcome.receipt,
-        outcome.refusal.as_ref(),
-        Vec::new(),
-    )
+    PyBeadComposeReceipt::from_rust_with_extras(py, outcome.receipt, outcome.refusal.as_ref(), &[])
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
@@ -713,15 +690,7 @@ fn preview_pour(
     strict: bool,
     root: Option<&str>,
 ) -> PyResult<PyBeadComposeReceipt> {
-    execute_revision(
-        py,
-        request,
-        BeadOperation::PreviewPour,
-        render_by,
-        strict,
-        root,
-        false,
-    )
+    pour(py, request, render_by, strict, root, true)
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, dry_run=false))]
@@ -786,13 +755,13 @@ fn preview_repour(
     root: Option<&str>,
     allow_uncommitted: bool,
 ) -> PyResult<PyBeadComposeReceipt> {
-    execute_revision(
+    repour(
         py,
         request,
-        BeadOperation::PreviewRepour,
         render_by,
         strict,
         root,
+        true,
         allow_uncommitted,
     )
 }

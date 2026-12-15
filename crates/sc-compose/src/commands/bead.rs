@@ -225,7 +225,12 @@ fn print_refused_receipt(
     if json {
         print_json(
             Some(context),
-            with_ephemeral_paths(receipt, ephemeral)?,
+            serde_json::to_value(sc_composer_beads::ReceiptOutput {
+                receipt: &receipt.receipt,
+                error: Some(&receipt.error),
+                ephemeral_paths: ephemeral,
+            })
+            .map_err(|error| CommandError::usage(error.into()))?,
             warnings.to_vec(),
         )?;
     } else {
@@ -241,23 +246,6 @@ fn print_refused_receipt(
         print_human_receipt(&receipt.receipt, &[diagnostic], ephemeral)?;
     }
     Ok(exit_codes::VALIDATION_OR_RENDER_FAIL)
-}
-
-/// The JSON receipt plus an additive `ephemeral_paths` list naming the
-/// receipt fields whose files were removed when the command ended. The field
-/// is absent when every reported path is kept.
-fn with_ephemeral_paths(
-    receipt: &impl serde::Serialize,
-    ephemeral: &[&str],
-) -> Result<serde_json::Value, CommandError> {
-    let mut value =
-        serde_json::to_value(receipt).map_err(|error| CommandError::usage(error.into()))?;
-    if !ephemeral.is_empty()
-        && let Some(fields) = value.as_object_mut()
-    {
-        fields.insert("ephemeral_paths".into(), serde_json::json!(ephemeral));
-    }
-    Ok(value)
 }
 
 /// Human label for a receipt path, flagged when the command removed it.
@@ -284,7 +272,12 @@ fn print_receipt(
     if json {
         print_json(
             Some(context),
-            with_ephemeral_paths(receipt, ephemeral)?,
+            serde_json::to_value(sc_composer_beads::ReceiptOutput {
+                receipt,
+                error: None,
+                ephemeral_paths: ephemeral,
+            })
+            .map_err(|error| CommandError::usage(error.into()))?,
             cleanup_diagnostics(diagnostics),
         )?;
     } else {
