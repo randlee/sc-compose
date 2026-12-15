@@ -40,7 +40,7 @@ pub(super) fn artifact_publish_path(
         PublishManifestError::Artifact {
             report_id: report_id.to_owned(),
             path: artifact.to_path_buf(),
-            source,
+            source: Box::new(source),
         }
     })?;
     Ok(publish_root.join(relative))

@@ -1,6 +1,8 @@
 //! CLI regression tests promoted from the Phase T adversarial fuzz campaign.
 
-use super::support::{TempRoot, parse_stdout, sc_compose, temp_root, write_file};
+#[cfg(unix)]
+use super::support::TempRoot;
+use super::support::{parse_stdout, sc_compose, temp_root, write_file};
 
 #[cfg(unix)]
 use crate::support::fake_exec;

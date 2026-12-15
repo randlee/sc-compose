@@ -196,3 +196,61 @@ fn latest_archive_root_selects_lexically_latest_archive_directory() {
 fn create_dir(path: &Path) {
     fs::create_dir_all(path).expect("create dir");
 }
+
+#[test]
+fn publish_manifest_error_messages_and_sources_stay_compatible() {
+    use super::error::PublishManifestError;
+    use crate::reporting::index::ReportIndexError;
+    use std::error::Error;
+
+    fn check<E: Error + 'static>(error: &PublishManifestError, message: &str) {
+        assert_eq!(error.to_string(), message);
+        assert!(error.source().expect("original cause").is::<E>());
+    }
+
+    check::<std::io::Error>(
+        &PublishManifestError::ReadArchiveRoot {
+            path: PathBuf::from("archive"),
+            source: std::io::Error::other("read denied"),
+        },
+        "failed to inspect archive root archive",
+    );
+    check::<serde_json::Error>(
+        &PublishManifestError::Serialize(
+            serde_json::from_str::<serde_json::Value>("{").unwrap_err(),
+        ),
+        "failed to serialize publish manifest",
+    );
+    check::<time::error::Format>(
+        &PublishManifestError::TimeFormat(
+            time::Date::MIN
+                .format(&time::macros::format_description!("[hour]"))
+                .unwrap_err(),
+        ),
+        "failed to format publish-manifest timestamp",
+    );
+    check::<std::io::Error>(
+        &crate::path_utils::WriteError {
+            path: PathBuf::from("manifest.json"),
+            source: std::io::Error::other("write denied"),
+        }
+        .into(),
+        "failed to write manifest.json",
+    );
+    check::<std::io::Error>(
+        &PublishManifestError::Index(Box::new(ReportIndexError::ReadMetadata {
+            path: PathBuf::from("metadata.json"),
+            source: std::io::Error::other("metadata denied"),
+        })),
+        "failed to read report metadata metadata.json",
+    );
+    let no_cause = PublishManifestError::Index(Box::new(ReportIndexError::InvalidMetadata {
+        path: PathBuf::from("metadata.json"),
+        message: "invalid".into(),
+    }));
+    assert_eq!(
+        no_cause.to_string(),
+        "invalid report metadata metadata.json: invalid"
+    );
+    assert!(no_cause.source().is_none());
+}

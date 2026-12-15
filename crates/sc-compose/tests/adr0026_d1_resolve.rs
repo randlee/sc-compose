@@ -1,7 +1,9 @@
 //! File resolution distinguishes root escapes from missing in-root files.
 #[path = "support/mod.rs"]
 mod support;
-use support::{sc_compose, temp_root, write_file};
+#[cfg(unix)]
+use support::sc_compose;
+use support::{temp_root, write_file};
 
 #[cfg(unix)]
 #[test]
