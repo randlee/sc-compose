@@ -24,6 +24,12 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Beads request validation checks all variable names before values, restoring the v1.9.0 error precedence when both are invalid.
+- Windows Beads allowed-root path errors omit the verbatim path prefix.
+- Human-readable Beads diagnostics use display names for error kinds and stages.
+- Beads graph creation failures report a named failed operation when no command was recorded.
+- Direct Beads formula discovery limits failure-cause text to the shared short diagnostic.
+- Beads subprocesses receive closed standard input rather than inheriting the caller's input, so they cannot wait for an interactive response.
 - Directive inspection recognizes directives after an `endraw` inside a literal `{# #}` in a raw block, matching the renderer.
 - Beads `BeadComposeError::RenderFailed` retains its underlying error source.
 - Report error messages no longer repeat their causes; causes remain available through error sources and the `cause` field.
@@ -39,7 +45,6 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - Rust repository lint uses `RepositoryLintOutcome` in place of the unreleased `TemplateContractsOutcome`.
-- Rust `resolve_json_escape_mode` is no longer a `const fn`.
 
 - `sc_composer::ExtractError` displays its message without the diagnostic code or source; use `code()` for the code and `Error::source()` for the cause (architect ruling recorded in `comp-phase-z.129`).
 - Removed Rust `Renderer::with_delimiters_and_json_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
@@ -91,7 +96,7 @@ All notable changes to this project will be documented in this file.
 
 ### Removed
 
-- Removed the unused Rust `OutputCheckReason::{ContractViolation, RenderFailure}` variants, introduced in v1.9.0.
+- Removed the unused Rust `OutputCheckReason::{ContractViolation, RenderFailure}` variants, introduced in v1.4.1.
 
 - `sc-composer-beads` removes `BeadComposeError::{DIRECT_REQUEST_INVALID_CODE, DIRECT_STAGING_FAILED_CODE, DIRECT_SOURCE_FAILED_CODE, DIRECT_SNAPSHOT_FAILED_CODE}` (v1.9.0) and `BD_CAPTURE_FAILED_CODE`; use `BeadComposeError::code()`.
 
