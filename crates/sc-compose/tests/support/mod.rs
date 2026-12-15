@@ -125,8 +125,14 @@ pub fn sc_compose() -> ScComposeCommand {
     let env_root = TempFixture::new("sc-compose-env");
     let home = env_root.path.join("home");
     let xdg_config_home = env_root.path.join("xdg-config");
+    let appdata = env_root.path.join("appdata");
+    let local_appdata = env_root.path.join("local-appdata");
+    let xdg_data_home = env_root.path.join("xdg-data");
     fs::create_dir_all(&home).expect("create isolated HOME");
     fs::create_dir_all(&xdg_config_home).expect("create isolated XDG_CONFIG_HOME");
+    fs::create_dir_all(&appdata).expect("create isolated APPDATA");
+    fs::create_dir_all(&local_appdata).expect("create isolated LOCALAPPDATA");
+    fs::create_dir_all(&xdg_data_home).expect("create isolated XDG_DATA_HOME");
     let mut command = Command::new(env!("CARGO_BIN_EXE_sc-compose"));
     command
         .stdin(Stdio::null())
@@ -134,6 +140,9 @@ pub fn sc_compose() -> ScComposeCommand {
         .env("HOME", &home)
         .env("USERPROFILE", &home)
         .env("XDG_CONFIG_HOME", &xdg_config_home)
+        .env("APPDATA", &appdata)
+        .env("LOCALAPPDATA", &local_appdata)
+        .env("XDG_DATA_HOME", &xdg_data_home)
         .env_remove("SC_COMPOSE_DATA_DIR")
         .env_remove("SC_COMPOSE_TEMPLATE_DIR");
     for (key, _) in std::env::vars_os() {
