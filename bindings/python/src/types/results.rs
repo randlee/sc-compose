@@ -8,7 +8,7 @@ use sc_composer::{
     ComposeResult, Diagnostic, ExpandedTemplate, ExtractionDiagnostic, ExtractionPathSegment,
     ExtractionReport, ExtractionSource, Frontmatter, FrontmatterInitResult, InitResult,
     ParsedTemplate, RawPathSegment, RenderedArtifact, Renderer, ResolveResult, ValidationReport,
-    VerifyResult,
+    VerifyResult, display_path,
 };
 
 use crate::convert::{json_to_py, py_to_json_value};
@@ -642,7 +642,7 @@ impl PyWriteResult {
 impl PyFrontmatterInitResult {
     #[getter]
     fn target_path(&self) -> String {
-        self.inner.target_path.display().to_string()
+        display_path(&self.inner.target_path).display().to_string()
     }
 
     #[getter]

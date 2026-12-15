@@ -2,6 +2,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyString;
 use sc_composer::{
     ComposeMode, ComposePolicy, ConfiningRoot, PassConfig, ResolverPolicy, VariableName,
+    display_path,
 };
 
 use crate::convert::{
@@ -46,7 +47,7 @@ pub(crate) fn compose_policy_repr(py: Python<'_>, policy: &ComposePolicy) -> PyR
     let allowed_roots = policy
         .allowed_roots
         .iter()
-        .map(|root| python_string_repr(py, &root.as_path().display().to_string()))
+        .map(|root| python_string_repr(py, &display_path(root.as_path()).display().to_string()))
         .collect::<PyResult<Vec<_>>>()?
         .join(", ");
     Ok(format!(

@@ -42,7 +42,13 @@ fn strip_j2_suffix(path: &Path) -> PathBuf {
     rebuilt
 }
 
-pub(crate) fn display_path(path: &Path) -> PathBuf {
+/// Choose a readable path spelling while preserving Windows filesystem identity.
+///
+/// Existing Windows paths use their canonical spelling, removing a verbatim
+/// prefix only when the shorter spelling resolves to the same canonical path.
+/// Missing Windows paths use lexical display; other platforms are unchanged.
+#[must_use]
+pub fn display_path(path: &Path) -> PathBuf {
     #[cfg(windows)]
     {
         if let Ok(canonical) = path.canonicalize() {

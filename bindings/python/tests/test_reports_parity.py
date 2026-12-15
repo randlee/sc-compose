@@ -19,7 +19,7 @@ OPERATIONS = ["init", "smoke", "index", "verify", "many", "catalog", "finalize",
 def _write(root: Path, path: str, text: str) -> None:
     target = root / path
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(text, encoding="utf-8")
+    target.write_bytes(text.encode("utf-8"))
 
 
 def _smoke(root: Path, executable: Path) -> dict:
