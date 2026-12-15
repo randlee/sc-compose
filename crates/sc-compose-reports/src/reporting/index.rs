@@ -1,3 +1,4 @@
+use crate::messages::REPORT_ID_DOES;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -142,10 +143,7 @@ fn index_entry(
         if metadata.report_id != report.id {
             return Err(ReportIndexError::InvalidMetadata {
                 path: root.join(&report.metadata),
-                message: format!(
-                    "report id '{}' does not match catalog id '{}'",
-                    metadata.report_id, report.id
-                ),
+                message: sc_composer::fill(REPORT_ID_DOES, &[&metadata.report_id, &report.id]),
             });
         }
         let report_root = latest_report_root(&report.id);

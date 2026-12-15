@@ -54,9 +54,9 @@ fn observe_command_treats_successful_nonzero_exit_as_success() {
 fn observe_command_emits_start_and_end_for_failure() {
     let mut observer = test_observer("command-failure");
     let result = observe_command(&mut observer, "render", true, |_observer| {
-        Err(CommandError::usage_with_code(
+        Err(CommandError::coded(
             anyhow!("boom"),
-            DiagnosticCode::ErrRenderStdinDoubleRead,
+            DiagnosticCode::ErrConfigParse,
         ))
     });
     let _ = result.unwrap_err();
@@ -67,10 +67,7 @@ fn observe_command_emits_start_and_end_for_failure() {
     assert_eq!(events[0]["fields"]["json_output"], true);
     assert_eq!(events[1]["fields"]["exit_code"], exit_codes::USAGE_FAIL);
     assert_eq!(events[1]["outcome"], "failure");
-    assert_eq!(
-        events[1]["fields"]["diagnostic_code"],
-        "ERR_RENDER_STDIN_DOUBLE_READ"
-    );
+    assert_eq!(events[1]["fields"]["diagnostic_code"], "ERR_CONFIG_PARSE");
 }
 
 #[test]

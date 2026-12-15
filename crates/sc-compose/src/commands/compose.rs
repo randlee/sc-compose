@@ -84,7 +84,7 @@ pub(crate) fn run_resolve(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     if matches!(args.common.mode, Mode::File) {
-        return Err(CommandError::usage_with_code(
+        return Err(CommandError::coded(
             anyhow!("resolve is only supported in profile mode"),
             DiagnosticCode::ErrConfigMode,
         ));

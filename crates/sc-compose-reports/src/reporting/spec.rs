@@ -1,3 +1,4 @@
+use crate::messages::{FAILED_TO_PARSE, FAILED_TO_READ, FAILED_TO_RENDER};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -146,9 +147,9 @@ pub fn run_render_spec_report(
     let workspace_root = canonicalize_root(root)?;
     let (absolute_spec_path, spec) = load_report_spec(&workspace_root, spec_path)?;
     let mermaid = render_mermaid(&spec).map_err(|error| {
-        ReportsError::config(ErrorDetail::new(error).context(format!(
-            "failed to render Mermaid from {}",
-            absolute_spec_path.display()
+        ReportsError::config(ErrorDetail::new(error).context(sc_composer::fill(
+            FAILED_TO_RENDER,
+            &[&absolute_spec_path.display()],
         )))
     })?;
     let entrypoint =
@@ -181,19 +182,19 @@ fn load_report_spec(
 ) -> Result<(PathBuf, ReportSpec), ReportsError> {
     let absolute_spec_path = resolve_relative_path(workspace_root, spec_path)?;
     let raw_source = std::fs::read_to_string(&absolute_spec_path).map_err(|error| {
-        ReportsError::config(ErrorDetail::new(error).context(format!(
-            "failed to read semantic spec {}",
-            absolute_spec_path.display()
+        ReportsError::config(ErrorDetail::new(error).context(sc_composer::fill(
+            FAILED_TO_READ,
+            &[&absolute_spec_path.display()],
         )))
     })?;
     let Some(spec) = parse_report_spec(&raw_source).map_err(|error| {
-        ReportsError::config(ErrorDetail::new(error).context(format!(
-            "failed to parse semantic spec {}",
-            absolute_spec_path.display()
+        ReportsError::config(ErrorDetail::new(error).context(sc_composer::fill(
+            FAILED_TO_PARSE,
+            &[&absolute_spec_path.display()],
         )))
     })?
     else {
-        return Err(ReportsError::config(ErrorDetail::message(
+        return Err(ReportsError::config(ErrorDetail::new(
             "semantic spec must define [spec] with supported kind",
         )));
     };

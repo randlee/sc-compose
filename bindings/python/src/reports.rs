@@ -7,7 +7,7 @@ use pyo3::prelude::*;
 use sc_compose_reports as reports;
 
 use crate::convert::{coerce_path_like, json_to_py};
-use crate::errors::{config_error, parse_error, reports_error_to_pyerr};
+use crate::errors::{coded_error, parse_error, reports_error_to_pyerr};
 
 fn serialized(value: &impl serde::Serialize) -> PyResult<serde_json::Value> {
     serde_json::to_value(value).map_err(parse_error)
@@ -180,9 +180,9 @@ fn report_render_many(
 ) -> PyResult<PyRenderManyResult> {
     let _ = id;
     if template.is_some() && family.is_some() {
-        return Err(config_error(
+        return Err(coded_error(
             "template and family are mutually exclusive".to_owned(),
-            Some(sc_composer::DiagnosticCode::ErrConfigParse.as_str()),
+            sc_composer::DiagnosticCode::ErrConfigParse,
         ));
     }
     let template = template

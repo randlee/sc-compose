@@ -1,3 +1,6 @@
+mod messages;
+mod messages_tests;
+
 mod cli;
 mod cli_reference;
 mod command_error;
@@ -93,7 +96,7 @@ fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
         return error.exit_code();
     }
 
-    let command_error = CommandError::usage_with_code(
+    let command_error = CommandError::coded(
         anyhow!(rendered.trim_end().to_owned()),
         DiagnosticCode::ErrConfigParse,
     );
@@ -121,7 +124,7 @@ where
     let context = match config_context::CommandContext::load(&cli) {
         Ok(context) => context,
         Err(error) => {
-            let error = CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse);
+            let error = CommandError::coded(error, DiagnosticCode::ErrConfigParse);
             return report_error(&error, wants_json, None);
         }
     };

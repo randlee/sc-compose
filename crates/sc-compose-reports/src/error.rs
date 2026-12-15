@@ -4,20 +4,19 @@ use std::fmt;
 /// A report operation failure with its diagnostic classification.
 #[derive(Debug, thiserror::Error)]
 pub enum ReportsError {
-    /// Invalid report input or configuration.
+    /// A report failure; `detail.code` classifies it.
     #[error(transparent)]
-    Usage { detail: ErrorDetail },
-    /// A rendering output could not be written.
-    #[error(transparent)]
-    RenderWrite { detail: ErrorDetail },
+    Failed { detail: ErrorDetail },
     /// A composition operation failed.
     #[error(transparent)]
     Compose(Box<ComposeError>),
 }
 
-/// Error context and its original cause.
+/// Error context, its stable code and its original cause.
 #[derive(Debug)]
 pub struct ErrorDetail {
+    /// Stable diagnostic code of this failure.
+    pub code: DiagnosticCode,
     context: Option<String>,
     source: Box<dyn std::error::Error + Send + Sync>,
 }
@@ -41,19 +40,13 @@ impl std::error::Error for ErrorDetail {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-struct MessageError(String);
-
 impl ErrorDetail {
-    pub(crate) fn new(source: impl std::error::Error + Send + Sync + 'static) -> Self {
+    pub(crate) fn new(source: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
         Self {
+            code: DiagnosticCode::ErrConfigParse,
             context: None,
-            source: Box::new(source),
+            source: source.into(),
         }
-    }
-    pub(crate) fn message(message: &str) -> Self {
-        Self::new(MessageError(message.to_owned()))
     }
     pub(crate) fn context(mut self, context: impl Into<String>) -> Self {
         self.context = Some(context.into());
@@ -65,16 +58,16 @@ impl ReportsError {
     #[must_use]
     pub fn code(&self) -> Option<DiagnosticCode> {
         match self {
-            Self::Usage { .. } => Some(DiagnosticCode::ErrConfigParse),
-            Self::RenderWrite { .. } => Some(DiagnosticCode::ErrRenderWrite),
+            Self::Failed { detail } => Some(detail.code),
             Self::Compose(error) => error.code(),
         }
     }
     pub(crate) fn config(detail: ErrorDetail) -> Self {
-        Self::Usage { detail }
+        Self::Failed { detail }
     }
-    pub(crate) fn render_write(detail: ErrorDetail) -> Self {
-        Self::RenderWrite { detail }
+    pub(crate) fn render_write(mut detail: ErrorDetail) -> Self {
+        detail.code = DiagnosticCode::ErrRenderWrite;
+        Self::Failed { detail }
     }
     pub(crate) fn compose(error: ComposeError) -> Self {
         Self::Compose(Box::new(error))

@@ -4,7 +4,7 @@ use sc_composer::{
     UnknownVariablePolicy, VariableSource,
 };
 
-use crate::errors::config_error;
+use crate::errors::coded_error;
 
 #[pyclass(name = "RuntimeKind")]
 pub(crate) struct PyRuntimeKind;
@@ -68,7 +68,10 @@ fn parse_enum<T: serde::de::DeserializeOwned>(
 
 fn parse_mode<T: serde::de::DeserializeOwned>(value: &str, noun: &str) -> PyResult<T> {
     parse_enum(value, || {
-        config_error(format!("unknown {noun}: {value}"), Some("ERR_CONFIG_MODE"))
+        coded_error(
+            format!("unknown {noun}: {value}"),
+            sc_composer::DiagnosticCode::ErrConfigMode,
+        )
     })
 }
 
@@ -90,11 +93,11 @@ pub(crate) fn parse_json_escape_mode(value: &str) -> PyResult<JsonEscapeMode> {
 
 pub(crate) fn parse_extract_format(value: &str) -> PyResult<ExtractFormat> {
     parse_enum(value, || {
-        crate::errors::config_error_with_recovery_hints(
+        crate::errors::coded_error_with_hints(
             format!(
                 "unsupported extraction format `{value}`; use `xml`, `json`, `yaml`, `toml`, or `raw`"
             ),
-            Some("ERR_EXTRACT_FORMAT_UNSUPPORTED"),
+            sc_composer::DiagnosticCode::ErrExtractFormatUnsupported,
             vec!["set format to `xml`, `json`, `yaml`, `toml`, or `raw`".to_owned()],
         )
     })

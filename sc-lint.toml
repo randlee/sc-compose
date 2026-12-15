@@ -4,8 +4,16 @@ version = "0.8.9"
 max_production_lines = 1000
 
 [line_counts.exclusions]
+"crates/sc-compose-packs/src/messages.rs" = "data-only constants: error and diagnostic message templates"
+"crates/sc-compose/src/messages.rs" = "data-only constants: error and diagnostic message templates"
+"crates/sc-compose-reports/src/messages.rs" = "data-only constants: error and diagnostic message templates"
 "crates/sc-compose-reports/src/reporting/template_constants.rs" = "data-only constants: report template families"
 "crates/sc-compose-reports/src/reporting/scaffold_constants.rs" = "data-only constants: starter scaffold assets and paths"
+"crates/sc-composer/src/messages.rs" = "data-only constants: error and diagnostic message templates"
+"crates/sc-composer/src/diagnostics/code_table.rs" = "data-only constants: diagnostic code order, wire spellings and error classes"
+"crates/sc-composer/src/extract/error/rows.rs" = "data-only constants: extraction error codes, kinds, recovery kinds and hint text per format"
+"bindings/python/src/exception_table.rs" = "data-only constants: Python exception class names and the class each error class raises"
+"crates/sc-compose/src/exit_codes.rs" = "data-only constants: CLI exit statuses"
 
 [identities]
 forbidden_literals = ["randlee", "team-lead", "arch-comp", "arch-ccomp", "comp", "comps", "team-lead@example.invalid", "ATM_HOME"]

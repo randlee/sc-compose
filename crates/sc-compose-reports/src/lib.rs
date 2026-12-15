@@ -1,5 +1,8 @@
 //! Report discovery, rendering and publication.
 
+mod messages;
+mod messages_tests;
+
 mod error;
 mod path_utils;
 mod reporting;

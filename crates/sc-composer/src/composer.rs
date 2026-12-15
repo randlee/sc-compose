@@ -1,5 +1,6 @@
 //! End-to-end composition orchestration.
 
+use crate::messages::{EXPECTED_RENDER_CONTEXTS, RENDER_CONTEXT_PASS};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -408,11 +409,13 @@ fn render_all_with_observer(
     if contexts.len() != parsed.passes().len() {
         return Err(ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!(
-                "expected {} render contexts for {} passes, got {}",
-                parsed.passes().len(),
-                parsed.passes().len(),
-                contexts.len()
+            crate::fill(
+                EXPECTED_RENDER_CONTEXTS,
+                &[
+                    &parsed.passes().len(),
+                    &parsed.passes().len(),
+                    &contexts.len(),
+                ],
             ),
         )
         .into());
@@ -428,8 +431,9 @@ fn render_all_with_observer(
         if *context_pass_number != header_pass_number {
             return Err(ConfigError::new(
                 DiagnosticCode::ErrConfigParse,
-                format!(
-                    "render context pass {context_pass_number} does not match header pass {header_pass_number}"
+                crate::fill(
+                    RENDER_CONTEXT_PASS,
+                    &[&context_pass_number, &header_pass_number],
                 ),
             )
             .into());

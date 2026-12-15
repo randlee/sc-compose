@@ -1,5 +1,6 @@
 //! Shared lint operations and repository sweep artifacts.
 
+use crate::messages::{DOCTYPE_HTML_HTML, WRITE_TEMPLATE_LINT};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -198,7 +199,7 @@ fn write_repository_lint_artifacts(
 fn report_write_error(kind: &str, path: &Path, error: std::io::Error) -> ComposeError {
     ConfigError::new(
         DiagnosticCode::ErrRenderWrite,
-        format!("write template lint {kind} report: {}", path.display()),
+        crate::fill(WRITE_TEMPLATE_LINT, &[&kind, &path.display()]),
     )
     .with_source(error)
     .with_recovery_hint(crate::RecoveryHint::new(
@@ -231,21 +232,23 @@ fn render_repository_lint_report(result: &RepositoryLintReport, payload: &Value)
     };
     let count = result.findings_count;
     let raw_artifact = result.raw_artifact;
-    format!(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>sc-lint {}</title></head><body><h1>sc-lint report</h1><dl><dt>Command</dt><dd>{}</dd><dt>Status</dt><dd class=\"{}\">{}</dd><dt>Findings</dt><dd>{}</dd><dt>Raw payload</dt><dd><a href=\"{}\">{}</a></dd></dl><h2>Diagnostics</h2><pre>{}</pre><h2>Findings</h2><pre>{}</pre><details><summary>Full JSON envelope</summary><pre>{}</pre></details></body></html>",
-        escape(command),
-        escape(command),
-        escape(outcome),
-        escape(outcome),
-        count,
-        escape(
-            raw_artifact
-                .strip_prefix("reports/latest/sc-lint/")
-                .unwrap_or(raw_artifact)
-        ),
-        escape(raw_artifact),
-        escape(&pretty(&result.diagnostics)),
-        escape(&pretty(&result.findings)),
-        escape(&pretty(payload)),
+    crate::fill(
+        DOCTYPE_HTML_HTML,
+        &[
+            &escape(command),
+            &escape(command),
+            &escape(outcome),
+            &escape(outcome),
+            &count,
+            &escape(
+                raw_artifact
+                    .strip_prefix("reports/latest/sc-lint/")
+                    .unwrap_or(raw_artifact),
+            ),
+            &escape(raw_artifact),
+            &escape(&pretty(&result.diagnostics)),
+            &escape(&pretty(&result.findings)),
+            &escape(&pretty(payload)),
+        ],
     )
 }

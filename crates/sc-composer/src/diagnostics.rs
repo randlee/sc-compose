@@ -1,5 +1,6 @@
 //! Structured diagnostics and stable `ERR_*` codes.
 
+mod code_table;
 mod envelope;
 mod filesystem;
 mod record;
@@ -11,4 +12,4 @@ pub const DIAGNOSTIC_SCHEMA_VERSION: &str = "1";
 pub use envelope::DiagnosticEnvelope;
 pub(crate) use filesystem::{FilesystemOperation, filesystem_failure};
 pub use record::Diagnostic;
-pub use schema::{DiagnosticCode, DiagnosticSeverity};
+pub use schema::{DiagnosticCode, DiagnosticSeverity, ErrorClass};

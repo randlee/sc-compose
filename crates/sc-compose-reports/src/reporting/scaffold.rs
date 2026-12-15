@@ -1,3 +1,4 @@
+use crate::messages::FAILED_TO_CREATE;
 use std::fs;
 use std::path::Path;
 
@@ -27,7 +28,8 @@ fn ensure_dir(
     if !path.exists() {
         fs::create_dir_all(&path).map_err(|error| {
             CommandError::render_write(
-                ErrorDetail::new(error).context(format!("failed to create {}", path.display())),
+                ErrorDetail::new(error)
+                    .context(sc_composer::fill(FAILED_TO_CREATE, &[&path.display()])),
             )
         })?;
         created_paths.push(format!("{relative}/"));

@@ -43,7 +43,7 @@ pub struct BeadExecutionOptions {
     pub strict: bool,
 }
 
-wire_enum! {
+sc_composer::wire_enum! {
     /// Requested Beads composition operation.
     #[non_exhaustive]
     pub enum BeadOperation {
@@ -289,7 +289,7 @@ pub struct BeadComposeReceipt {
     pub missing_edges: Vec<MissingEdge>,
 }
 
-wire_enum! {
+sc_composer::wire_enum! {
     /// One discrete execution stage.
     #[non_exhaustive]
     pub enum BeadStage {
@@ -552,7 +552,7 @@ graph_string!(
             .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)))
 );
 
-wire_enum! {
+sc_composer::wire_enum! {
     /// How a formula is poured.
     #[non_exhaustive]
     pub enum BeadPourMode {
@@ -574,7 +574,7 @@ pub enum BeadGraphMode {
     Attach,
 }
 
-wire_enum! {
+sc_composer::wire_enum! {
     /// Well-known bd dependency types, excluding hierarchy-owned parent-child.
     #[non_exhaustive]
     pub enum BeadDependencyType {

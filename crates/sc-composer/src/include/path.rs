@@ -1,3 +1,4 @@
+use crate::messages::INCLUDE_PATH_ESCAPES;
 use std::path::{Path, PathBuf};
 
 use super::super::path_containment::{Canonicalization, canonicalize_within_roots};
@@ -47,9 +48,9 @@ pub(super) fn canonicalize_include(
         }
         Err(escape) => Err(IncludeError::new(
             DiagnosticCode::ErrIncludeEscape,
-            format!(
-                "include path escapes confinement root: {}",
-                crate::path_utils::display_path(&escape.candidate).display()
+            crate::fill(
+                INCLUDE_PATH_ESCAPES,
+                &[&crate::path_utils::display_path(&escape.candidate).display()],
             ),
             stack.to_vec(),
         )

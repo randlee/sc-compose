@@ -28,7 +28,10 @@ impl StdinSource {
         read: impl FnOnce() -> Result<String, CommandError>,
     ) -> Result<String, CommandError> {
         if std::mem::replace(&mut self.consumed, true) {
-            return Err(CommandError::stdin_double_read());
+            return Err(CommandError::coded(
+                anyhow!("guidance and prompt cannot both read from stdin"),
+                DiagnosticCode::ErrRenderStdinDoubleRead,
+            ));
         }
         read()
     }
@@ -52,13 +55,13 @@ pub(crate) fn read_block_pair(render: &RenderBehaviorArgs) -> Result<RequestBloc
 
 fn validate_block_sources(render: &RenderBehaviorArgs) -> Result<(), CommandError> {
     if render.guidance.is_some() && render.guidance_file.is_some() {
-        return Err(CommandError::usage_with_code(
+        return Err(CommandError::coded(
             anyhow!("--guidance and --guidance-file are mutually exclusive"),
             DiagnosticCode::ErrConfigParse,
         ));
     }
     if render.prompt.is_some() && render.prompt_file.is_some() {
-        return Err(CommandError::usage_with_code(
+        return Err(CommandError::coded(
             anyhow!("--prompt and --prompt-file are mutually exclusive"),
             DiagnosticCode::ErrConfigParse,
         ));
@@ -94,14 +97,11 @@ pub(super) fn read_stdin_to_string() -> Result<String, CommandError> {
     let mut input = String::new();
     std::io::stdin()
         .read_to_string(&mut input)
-        .map_err(|error| {
-            CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-        })?;
+        .map_err(|error| CommandError::coded(anyhow!(error), DiagnosticCode::ErrConfigParse))?;
     Ok(input)
 }
 
 fn read_file_to_string(path: &str) -> Result<String, CommandError> {
-    std::fs::read_to_string(path).map_err(|error| {
-        CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-    })
+    std::fs::read_to_string(path)
+        .map_err(|error| CommandError::coded(anyhow!(error), DiagnosticCode::ErrConfigParse))
 }

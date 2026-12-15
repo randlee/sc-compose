@@ -1,5 +1,6 @@
 //! Format-neutral matching for known-template scalar values.
 
+use crate::messages::CANDIDATE_BYTES;
 use std::ops::Range;
 
 use crate::types::VariableName;
@@ -68,7 +69,7 @@ pub(crate) enum RawTextMatchError {
 pub(crate) fn format_diagnostic_message(message: &str, span: Option<Range<usize>>) -> String {
     span.map_or_else(
         || message.to_owned(),
-        |span| format!("{message} (candidate bytes {}..{})", span.start, span.end),
+        |span| crate::fill(CANDIDATE_BYTES, &[&message, &span.start, &span.end]),
     )
 }
 

@@ -1,5 +1,6 @@
 //! Read-only example discovery metadata and deterministic recovery suggestions.
 
+use crate::messages::{FAILED_TO_READ, SAMPLE_VARS_JSON};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
@@ -29,7 +30,7 @@ pub fn load_examples(store: &TemplateStore) -> Result<Vec<Example>> {
             let source = fs::read_to_string(&meta.path).map_err(|error| {
                 PackError::context(
                     error,
-                    format!("failed to read example {}", meta.path.display()),
+                    sc_composer::fill(FAILED_TO_READ, &[&meta.path.display()]),
                 )
             })?;
             // Discovery still lists a malformed or schema-less template. Do not
@@ -52,7 +53,7 @@ pub fn load_examples(store: &TemplateStore) -> Result<Vec<Example>> {
             });
             let sample = store
                 .source_dir
-                .join(format!("{}.sample-vars.json", meta.name));
+                .join(sc_composer::fill(SAMPLE_VARS_JSON, &[&meta.name]));
             let filename = meta.path.file_name().unwrap_or_default().to_string_lossy();
             let extensions = template_extensions(&format!("{filename}\n{source}"));
             Ok(Example {

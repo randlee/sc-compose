@@ -1,3 +1,4 @@
+use crate::messages::OF_THE_PASS;
 use std::backtrace::Backtrace;
 use std::error::Error as StdError;
 use std::fmt;
@@ -197,9 +198,9 @@ impl RenderError {
     pub(crate) fn in_pass_input(mut self, pass: u8, template_path: Option<&Path>) -> Self {
         let replacement = self.location.as_deref_mut().map(|located| {
             located.pass_input_path = template_path.map(Path::to_owned);
-            format!(
-                "{}:{} of the pass {pass} input",
-                located.engine.template_name, located.engine.line
+            crate::fill(
+                OF_THE_PASS,
+                &[&located.engine.template_name, &located.engine.line, &pass],
             )
         });
         if let Some(replacement) = replacement {

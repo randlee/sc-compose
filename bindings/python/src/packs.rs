@@ -5,7 +5,7 @@ use sc_compose_packs::{Example, PackError, TemplateStore, load_examples};
 use sc_composer::to_forward_slash;
 
 use crate::convert::{coerce_path_like, json_to_py};
-use crate::errors::{config_error, config_error_with_recovery_hints};
+use crate::errors::{coded_error, coded_error_with_hints};
 
 #[pyclass(name = "TemplateMeta", frozen, get_all)]
 struct PyTemplateMeta {
@@ -117,10 +117,7 @@ fn store(
 }
 
 fn pack_error(message: String) -> PyErr {
-    config_error(
-        message,
-        Some(sc_composer::DiagnosticCode::ErrConfigParse.as_str()),
-    )
+    coded_error(message, sc_composer::DiagnosticCode::ErrConfigParse)
 }
 
 fn classified_pack_error(error: &PackError) -> PyErr {
@@ -136,7 +133,7 @@ fn classified_pack_error(error: &PackError) -> PyErr {
         .into_iter()
         .map(|hint| hint.to_string())
         .collect();
-    config_error_with_recovery_hints(message, Some(error.code().as_str()), hints)
+    coded_error_with_hints(message, error.code(), hints)
 }
 
 #[pyfunction]

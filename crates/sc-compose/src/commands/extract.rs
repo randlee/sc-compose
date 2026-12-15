@@ -1,3 +1,4 @@
+use crate::messages::{FAILED_TO_READ, USE_A_VALID};
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -40,8 +41,11 @@ pub(crate) fn run_extract(
 
 fn read_input(path: &Path, label: &str) -> Result<String, CommandError> {
     std::fs::read_to_string(path).map_err(|error| {
-        CommandError::usage_with_code_and_hints(
-            anyhow!(error).context(format!("failed to read {label} file {}", path.display())),
+        CommandError::coded_with_hints(
+            anyhow!(error).context(sc_composer::fill(
+                FAILED_TO_READ,
+                &[&label, &path.display()],
+            )),
             DiagnosticCode::ErrConfigRead,
             vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
                 path: path.to_owned(),
@@ -58,11 +62,11 @@ fn parse_filter(
         .iter()
         .map(|name| {
             sc_composer::VariableName::new(name).map_err(|error| {
-                CommandError::usage_with_code_and_hints(
+                CommandError::coded_with_hints(
                     anyhow!("invalid {filter_name} variable `{name}`: {error}"),
                     DiagnosticCode::ErrExtractInvalidRequest,
                     vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                        key: format!("use a valid {filter_name} variable name"),
+                        key: sc_composer::fill(USE_A_VALID, &[&filter_name]),
                     })],
                 )
             })
@@ -71,19 +75,13 @@ fn parse_filter(
 }
 
 fn extract_error(error: &ExtractError) -> CommandError {
-    let code = error.code();
-    let message = error.message();
-    let exit_code = if matches!(error, ExtractError::InvalidRequest { .. }) {
-        crate::exit_codes::USAGE_FAIL
-    } else {
-        crate::exit_codes::VALIDATION_OR_RENDER_FAIL
-    };
+    let (code, message) = (error.code(), error.message());
     let recovery_hints = error.recovery_hints().to_vec();
     let error = match std::error::Error::source(error).map(ToString::to_string) {
         Some(cause) => anyhow!(cause).context(message),
         None => anyhow!(message),
     };
-    CommandError::with_code(exit_code, code, error, recovery_hints)
+    CommandError::coded_with_hints(error, code, recovery_hints)
 }
 
 fn json_output_error(mut error: CommandError) -> CommandError {

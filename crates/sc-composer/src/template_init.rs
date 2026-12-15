@@ -1,5 +1,6 @@
 //! Literal-to-variable template initialization (ADR-0006).
 
+use crate::messages::{INVALID_TEMPLATE_INIT, VALUES_COULD_NOT, VALUES_NOT_FOUND};
 use std::path::Path;
 
 use crate::template_header::{TemplateHeader, serialize_header};
@@ -44,7 +45,7 @@ impl TemplateInitPass {
                     .map_err(|error| {
                         ConfigError::new(
                             DiagnosticCode::ErrConfigParse,
-                            format!("invalid template-init variable `{name}`: {error}"),
+                            crate::fill(INVALID_TEMPLATE_INIT, &[&name, &error]),
                         )
                     })
             })
@@ -174,10 +175,7 @@ fn apply_replacements(
     if !missing.is_empty() {
         return Err(ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!(
-                "values not found in file: {}. Check for typos or differences in whitespace/encoding.",
-                missing.join(", ")
-            ),
+            crate::fill(VALUES_NOT_FOUND, &[&missing.join(", ")]),
         ));
     }
 
@@ -209,10 +207,7 @@ fn apply_replacements(
     if !unavailable.is_empty() {
         return Err(ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!(
-                "values could not be substituted without overlap: {}. Check for typos, duplicate literal assignments, or overlapping replacements.",
-                unavailable.join(", ")
-            ),
+            crate::fill(VALUES_COULD_NOT, &[&unavailable.join(", ")]),
         ));
     }
 

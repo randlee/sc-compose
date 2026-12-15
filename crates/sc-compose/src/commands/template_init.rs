@@ -32,7 +32,7 @@ pub(crate) fn run_template_init(
     let init_passes = pass_inputs
         .iter()
         .map(|pass| sc_composer::TemplateInitPass::try_new(pass.pass_number, pass.vars.clone())
-            .map_err(|error| CommandError::usage_with_code_and_hints(error.into(), DiagnosticCode::ErrConfigParse,
+            .map_err(|error| CommandError::coded_with_hints(error.into(), DiagnosticCode::ErrConfigParse,
                 vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
                     key: "use variable names containing only ASCII letters, digits, ., _, or -".to_owned(),
                 })])))

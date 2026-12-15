@@ -1,3 +1,4 @@
+use crate::messages::FAILED_TO_INITIALIZE;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -20,10 +21,7 @@ pub(super) fn build_logger_with_config(
     config: LoggerConfig,
     wants_json: bool,
 ) -> Result<Logger, CommandError> {
-    let context = format!(
-        "failed to initialize observability logger for log root {}",
-        config.log_root.display()
-    );
+    let context = sc_composer::fill(FAILED_TO_INITIALIZE, &[&config.log_root.display()]);
     let mut builder = Logger::builder(config)
         .map_err(|error| CommandError::usage(anyhow!(error).context(context.clone())))?;
     if !wants_json {

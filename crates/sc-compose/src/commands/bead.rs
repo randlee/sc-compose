@@ -1,5 +1,6 @@
 //! Thin command-line presentation for the versioned Beads request protocol.
 
+use crate::messages::EPHEMERAL_REMOVED_WHEN;
 use std::path::{Path, PathBuf};
 
 use sc_composer_beads::error::escape_human_text;
@@ -252,7 +253,7 @@ fn print_refused_receipt(
 fn human_path(path: &Path, field: &str, ephemeral: &[&str]) -> String {
     let text = escape_human_text(&path.display().to_string());
     if ephemeral.contains(&field) {
-        format!("{text} (ephemeral: removed when this command exited)")
+        sc_composer::fill(EPHEMERAL_REMOVED_WHEN, &[&text])
     } else {
         text
     }

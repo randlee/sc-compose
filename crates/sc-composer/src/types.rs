@@ -225,48 +225,32 @@ impl ConfiningRoot {
     }
 }
 
-/// Runtime family used for profile resolution policy.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum RuntimeKind {
-    /// Claude runtime layout.
-    Claude,
-    /// Hermes runtime layout.
-    Hermes,
-    /// Codex runtime layout.
-    Codex,
-    /// Gemini runtime layout.
-    Gemini,
-    /// `OpenCode` runtime layout.
-    Opencode,
+crate::wire_enum! {
+    /// Runtime family used for profile resolution policy.
+    pub enum RuntimeKind {
+        /// Claude runtime layout.
+        Claude = "claude",
+        /// Hermes runtime layout.
+        Hermes = "hermes",
+        /// Codex runtime layout.
+        Codex = "codex",
+        /// Gemini runtime layout.
+        Gemini = "gemini",
+        /// `OpenCode` runtime layout.
+        Opencode = "opencode",
+    }
 }
 
-impl RuntimeKind {
-    /// All supported values in declaration order.
-    pub const ALL: &[Self] = &[
-        Self::Claude,
-        Self::Hermes,
-        Self::Codex,
-        Self::Gemini,
-        Self::Opencode,
-    ];
-}
-
-/// Logical profile kind resolved by shared or runtime-specific prompt lookup.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ProfileKind {
-    /// Agent prompt profile.
-    Agent,
-    /// Command prompt profile.
-    Command,
-    /// Skill prompt profile.
-    Skill,
-}
-
-impl ProfileKind {
-    /// All supported values in declaration order.
-    pub const ALL: &[Self] = &[Self::Agent, Self::Command, Self::Skill];
+crate::wire_enum! {
+    /// Logical profile kind resolved by shared or runtime-specific prompt lookup.
+    pub enum ProfileKind {
+        /// Agent prompt profile.
+        Agent = "agent",
+        /// Command prompt profile.
+        Command = "command",
+        /// Skill prompt profile.
+        Skill = "skill",
+    }
 }
 
 /// Validated profile identifier used by profile-mode resolution.
@@ -335,22 +319,18 @@ pub enum ComposeMode {
     },
 }
 
-/// Policy values used for variable diagnostics.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum UnknownVariablePolicy {
-    /// Treat extra variables as a hard error.
-    Error,
-    /// Emit warnings for extra variables.
-    Warn,
-    /// Ignore extra variables.
-    #[default]
-    Ignore,
-}
-
-impl UnknownVariablePolicy {
-    /// All supported values in declaration order.
-    pub const ALL: &[Self] = &[Self::Error, Self::Warn, Self::Ignore];
+crate::wire_enum! {
+    /// Policy values used for variable diagnostics.
+    #[derive(Default)]
+    pub enum UnknownVariablePolicy {
+        /// Treat extra variables as a hard error.
+        Error = "error",
+        /// Emit warnings for extra variables.
+        Warn = "warn",
+        /// Ignore extra variables.
+        #[default]
+        Ignore = "ignore",
+    }
 }
 
 /// Data-driven resolver policy placeholder carried through request types.
@@ -678,8 +658,8 @@ mod tests {
     use crate::DiagnosticCode;
 
     use super::{
-        PassConfig, ProfileName, RuntimeKind, VariableName, default_pass_number,
-        input_value_from_yaml, validate_input_value,
+        PassConfig, ProfileKind, ProfileName, RuntimeKind, UnknownVariablePolicy, VariableName,
+        default_pass_number, input_value_from_yaml, validate_input_value,
     };
 
     #[test]
@@ -688,6 +668,35 @@ mod tests {
             serde_json::to_string(&RuntimeKind::Hermes).unwrap(),
             "\"hermes\""
         );
+        wire_names_round_trip(
+            RuntimeKind::ALL,
+            &["claude", "hermes", "codex", "gemini", "opencode"],
+        );
+        wire_names_round_trip(ProfileKind::ALL, &["agent", "command", "skill"]);
+        wire_names_round_trip(UnknownVariablePolicy::ALL, &["error", "warn", "ignore"]);
+        assert_eq!(
+            UnknownVariablePolicy::default(),
+            UnknownVariablePolicy::Ignore
+        );
+    }
+
+    /// The v1.9.0 serde spelling, `as_str` and `Display` agree and round-trip for every variant.
+    fn wire_names_round_trip<T>(all: &[T], expected: &[&str])
+    where
+        T: Copy
+            + PartialEq
+            + std::fmt::Debug
+            + std::fmt::Display
+            + serde::Serialize
+            + serde::de::DeserializeOwned,
+    {
+        assert_eq!(all.len(), expected.len());
+        for (value, wire) in all.iter().zip(expected) {
+            let json = serde_json::to_string(value).unwrap();
+            assert_eq!(json, format!("\"{wire}\""));
+            assert_eq!(value.to_string(), *wire);
+            assert_eq!(serde_json::from_str::<T>(&json).unwrap(), *value);
+        }
     }
 
     #[test]

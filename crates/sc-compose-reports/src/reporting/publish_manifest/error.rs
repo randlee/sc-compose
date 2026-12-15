@@ -1,3 +1,4 @@
+use crate::messages::ARTIFACT_MUST_REMAIN;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -41,9 +42,9 @@ pub(super) fn invalid_artifact_path(
     PublishManifestError::InvalidArtifactPath {
         report_id: report_id.to_owned(),
         path: path.to_path_buf(),
-        message: format!(
-            "artifact must remain under {}: {message}",
-            latest_report_root.display()
+        message: sc_composer::fill(
+            ARTIFACT_MUST_REMAIN,
+            &[&latest_report_root.display(), &message],
         ),
     }
 }

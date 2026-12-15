@@ -1,5 +1,9 @@
 //! Pure known-template extraction contract and report model.
 
+use crate::messages::{
+    DUPLICATE_EXCLUDE_VARIABLE, DUPLICATE_INCLUDE_VARIABLE, VARIABLE_APPEARS_IN,
+    VARIABLE_HAS_MULTIPLE,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -212,8 +216,9 @@ impl<'a> ExtractRequest<'a> {
         let mut include = BTreeSet::new();
         for variable in self.include {
             if !include.insert(variable) {
-                return Err(ExtractError::invalid_request(format!(
-                    "duplicate include variable: {variable}"
+                return Err(ExtractError::invalid_request(crate::fill(
+                    DUPLICATE_INCLUDE_VARIABLE,
+                    &[&variable],
                 )));
             }
         }
@@ -221,13 +226,15 @@ impl<'a> ExtractRequest<'a> {
         let mut exclude = BTreeSet::new();
         for variable in self.exclude {
             if !exclude.insert(variable) {
-                return Err(ExtractError::invalid_request(format!(
-                    "duplicate exclude variable: {variable}"
+                return Err(ExtractError::invalid_request(crate::fill(
+                    DUPLICATE_EXCLUDE_VARIABLE,
+                    &[&variable],
                 )));
             }
             if include.contains(variable) {
-                return Err(ExtractError::invalid_request(format!(
-                    "variable appears in both include and exclude filters: {variable}"
+                return Err(ExtractError::invalid_request(crate::fill(
+                    VARIABLE_APPEARS_IN,
+                    &[&variable],
                 )));
             }
         }
@@ -305,10 +312,7 @@ impl<P, S> ExtractionReport<P, S> {
                 duplicate_diagnostics.push(ExtractionDiagnostic::new(
                     ambiguity_code,
                     ExtractionDiagnosticKind::Ambiguous,
-                    format!(
-                        "variable has multiple structural occurrences: {}",
-                        occurrence.variable
-                    ),
+                    crate::fill(VARIABLE_HAS_MULTIPLE, &[&occurrence.variable]),
                     Some(OccurrenceIndex(index)),
                 ));
             }

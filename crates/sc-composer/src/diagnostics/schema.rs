@@ -1,255 +1,259 @@
-use std::fmt;
-
 use serde::{Deserialize, Serialize};
 
-/// Severity assigned to a diagnostic record.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum DiagnosticSeverity {
-    /// Fatal condition.
-    Error,
-    /// Non-fatal condition requiring user attention.
-    Warning,
-    /// Informational diagnostic.
-    Info,
-}
+use super::code_table::{ALL_CODES, CODE_ROWS};
 
-impl DiagnosticSeverity {
-    /// All supported values in declaration order.
-    pub const ALL: &[Self] = &[Self::Error, Self::Warning, Self::Info];
-}
-
-impl fmt::Display for DiagnosticSeverity {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let severity = match self {
-            Self::Error => "error",
-            Self::Warning => "warning",
-            Self::Info => "info",
-        };
-        f.write_str(severity)
+crate::wire_enum! {
+    /// Severity assigned to a diagnostic record.
+    pub enum DiagnosticSeverity {
+        /// Fatal condition.
+        Error = "error",
+        /// Non-fatal condition requiring user attention.
+        Warning = "warning",
+        /// Informational diagnostic.
+        Info = "info",
     }
 }
 
-macro_rules! diagnostic_codes {
-    ($($(#[$meta:meta])* $variant:ident => $wire:literal,)+) => {
-        /// Canonical stable diagnostic code.
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-        pub enum DiagnosticCode {
-            $($(#[$meta])* #[serde(rename = $wire)] $variant,)+
-        }
-
-        impl DiagnosticCode {
-            /// Canonical list of every stable diagnostic code.
-            pub const ALL: &[Self] = &[$(Self::$variant,)+];
-
-            /// Return the stable string representation of the code.
-            #[must_use]
-            pub const fn as_str(self) -> &'static str {
-                match self { $(Self::$variant => $wire,)+ }
-            }
-        }
-    };
+/// Error class owning a diagnostic code. Adapters map it to their own outcome
+/// (CLI exit status, Python exception class). `Notice` is for warnings and
+/// informational codes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ErrorClass {
+    /// Template or profile resolution.
+    Resolve,
+    /// Include expansion.
+    Include,
+    /// Input or template validation.
+    Validation,
+    /// Rendering or output writing.
+    Render,
+    /// Configuration, request or usage.
+    Config,
+    /// Structured extraction.
+    Extract,
+    /// Non-fatal warning or information.
+    Notice,
 }
 
-diagnostic_codes! {
+/// Canonical stable diagnostic code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DiagnosticCode {
     /// No matching template or profile was found.
-    ErrResolveNotFound => "ERR_RESOLVE_NOT_FOUND",
+    ErrResolveNotFound,
     /// The template path escapes the configured roots.
-    ErrResolveEscape => "ERR_RESOLVE_ESCAPE",
+    ErrResolveEscape,
     /// Multiple matching templates or profiles were found.
-    ErrResolveAmbiguous => "ERR_RESOLVE_AMBIGUOUS",
+    ErrResolveAmbiguous,
     /// An include path escaped the configured confinement root.
-    ErrIncludeEscape => "ERR_INCLUDE_ESCAPE",
+    ErrIncludeEscape,
     /// An include target could not be resolved.
-    ErrIncludeNotFound => "ERR_INCLUDE_NOT_FOUND",
+    ErrIncludeNotFound,
     /// An include target or resolved template path exists but could not be
     /// read due to filesystem permissions.
-    ErrIncludePermissionDenied => "ERR_INCLUDE_PERMISSION_DENIED",
+    ErrIncludePermissionDenied,
     /// An include directive resolved to a directory instead of a file.
-    ErrIncludeIsADirectory => "ERR_INCLUDE_IS_A_DIRECTORY",
+    ErrIncludeIsADirectory,
     /// An include chain traversed a filesystem symlink loop.
-    ErrIncludeFilesystemLoop => "ERR_INCLUDE_FILESYSTEM_LOOP",
+    ErrIncludeFilesystemLoop,
     /// The include graph re-entered an active file, forming a cycle.
-    ErrIncludeCycle => "ERR_INCLUDE_CYCLE",
+    ErrIncludeCycle,
     /// The include graph exceeded the configured maximum depth.
-    ErrIncludeDepth => "ERR_INCLUDE_DEPTH",
+    ErrIncludeDepth,
     /// An include target could not be enumerated as a static dependency.
-    ErrIncludeDynamicUnresolved => "ERR_INCLUDE_DYNAMIC_UNRESOLVED",
+    ErrIncludeDynamicUnresolved,
     /// Structured object input used an unsupported shape.
-    ErrValObjectShape => "ERR_VAL_OBJECT_SHAPE",
+    ErrValObjectShape,
     /// Legacy code reserved for a retired nested-array validation restriction.
     ///
     /// Current recursive structured-input validation does not emit this code
     /// for JSON/YAML-compatible values, but it remains part of the public
     /// diagnostic enum for compatibility.
-    ErrValNestedArrayUnsupported => "ERR_VAL_NESTED_ARRAY_UNSUPPORTED",
+    ErrValNestedArrayUnsupported,
     /// Frontmatter declarations contained duplicate variables.
-    ErrValDuplicate => "ERR_VAL_DUPLICATE",
+    ErrValDuplicate,
     /// Frontmatter used both defaults sections and `input_defaults` overrides them.
-    WarnValConflictingDefaultSections => "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
+    WarnValConflictingDefaultSections,
     /// The first frontmatter block contained an ignored top-level key.
-    WarnConfigUnknownFrontmatterKey => "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
+    WarnConfigUnknownFrontmatterKey,
     /// `--all` was requested for a template without stacked headers.
-    WarnConfigSinglePassAllFallback => "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK",
+    WarnConfigSinglePassAllFallback,
     /// A private Beads staging directory could not be removed.
-    WarnBeadsStagingCleanup => "WARN_BEADS_STAGING_CLEANUP",
+    WarnBeadsStagingCleanup,
     /// A configuration file could not be parsed.
-    WarnConfigFileUnparsable => "WARN_CONFIG_FILE_UNPARSABLE",
+    WarnConfigFileUnparsable,
     /// A configuration file could not be read.
-    WarnConfigFileUnreadable => "WARN_CONFIG_FILE_UNREADABLE",
+    WarnConfigFileUnreadable,
     /// A configuration key is not supported.
-    WarnConfigUnknownKey => "WARN_CONFIG_UNKNOWN_KEY",
+    WarnConfigUnknownKey,
     /// A configured root is missing.
-    WarnConfigRootMissing => "WARN_CONFIG_ROOT_MISSING",
+    WarnConfigRootMissing,
     /// A configured root is not a directory.
-    WarnConfigRootNotFolder => "WARN_CONFIG_ROOT_NOT_FOLDER",
+    WarnConfigRootNotFolder,
     /// A configuration value is invalid.
-    WarnConfigInvalidValue => "WARN_CONFIG_INVALID_VALUE",
+    WarnConfigInvalidValue,
     /// A template uses a redundant frontmatter/YAML safety filter chain.
-    WarnLintRedundantFilterChain => "WARN_LINT_REDUNDANT_FILTER_CHAIN",
+    WarnLintRedundantFilterChain,
     /// A JSON template uses the manually quoted legacy interpolation shape.
-    WarnJsonLegacyEscapeMode => "WARN_JSON_LEGACY_ESCAPE_MODE",
+    WarnJsonLegacyEscapeMode,
     /// A quoted JSON placeholder expression is too complex to classify safely.
-    WarnJsonQuotedPlaceholder => "WARN_JSON_QUOTED_PLACEHOLDER",
+    WarnJsonQuotedPlaceholder,
     /// A JSON placeholder shape is incompatible with the effective mode.
-    ErrJsonModeContract => "ERR_JSON_MODE_CONTRACT",
+    ErrJsonModeContract,
     /// An included template explicitly declares a JSON mode that conflicts
     /// with the root template's effective mode.
-    ErrJsonModeIncludeConflict => "ERR_JSON_MODE_INCLUDE_CONFLICT",
+    ErrJsonModeIncludeConflict,
     /// A template body was empty when content was required.
-    ErrValEmpty => "ERR_VAL_EMPTY",
+    ErrValEmpty,
     /// The root template omitted a frontmatter block.
-    ErrValMissingFrontmatter => "ERR_VAL_MISSING_FRONTMATTER",
+    ErrValMissingFrontmatter,
     /// A required variable was still missing after context merge.
-    ErrValMissingRequired => "ERR_VAL_MISSING_REQUIRED",
+    ErrValMissingRequired,
     /// A required nested field path was missing inside a present object.
-    ErrValMissingNestedField => "ERR_VAL_MISSING_NESTED_FIELD",
+    ErrValMissingNestedField,
     /// Nested required-path traversal encountered the wrong intermediate shape.
-    ErrValShapeMismatch => "ERR_VAL_SHAPE_MISMATCH",
+    ErrValShapeMismatch,
     /// A required variable consumed by a bare for-loop was not an array.
-    ErrValArrayShapeMismatch => "ERR_VAL_ARRAY_SHAPE_MISMATCH",
+    ErrValArrayShapeMismatch,
     /// A referenced token was not declared in frontmatter.
-    ErrValUndeclaredToken => "ERR_VAL_UNDECLARED_TOKEN",
+    ErrValUndeclaredToken,
     /// A caller-provided variable was not declared or referenced.
-    ErrValExtraInput => "ERR_VAL_EXTRA_INPUT",
+    ErrValExtraInput,
     /// A referenced variable had no value binding at render time.
-    ErrValUnboundVariable => "ERR_VAL_UNBOUND_VARIABLE",
+    ErrValUnboundVariable,
     /// A variable was not provided explicitly and a default value was used.
-    InfoValDefaultUsed => "INFO_VAL_DEFAULT_USED",
+    InfoValDefaultUsed,
     /// The CLI attempted to read stdin twice for incompatible inputs.
-    ErrRenderStdinDoubleRead => "ERR_RENDER_STDIN_DOUBLE_READ",
+    ErrRenderStdinDoubleRead,
     /// Template syntax or engine evaluation failed.
-    ErrRenderTemplate => "ERR_RENDER_TEMPLATE",
+    ErrRenderTemplate,
     /// A template explicitly raised an exception.
-    ErrRenderRaised => "ERR_RENDER_RAISED",
+    ErrRenderRaised,
     /// Output writing or materialization failed.
-    ErrRenderWrite => "ERR_RENDER_WRITE",
+    ErrRenderWrite,
     /// JSON Lines append requires one JSON object.
-    ErrRenderAppendNotObject => "ERR_RENDER_APPEND_NOT_OBJECT",
+    ErrRenderAppendNotObject,
     /// JSON Lines append target has an incomplete final record.
-    ErrRenderAppendNoFinalNewline => "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
+    ErrRenderAppendNoFinalNewline,
     /// A write was refused because the target was read-only.
-    ErrConfigReadonly => "ERR_CONFIG_READONLY",
+    ErrConfigReadonly,
     /// A command or helper was invoked in an incompatible mode.
-    ErrConfigMode => "ERR_CONFIG_MODE",
+    ErrConfigMode,
     /// JSON escape mode was declared for a non-JSON template.
-    ErrJsonEscapeModeNonJson => "ERR_JSON_ESCAPE_MODE_NON_JSON",
+    ErrJsonEscapeModeNonJson,
     /// Legacy JSON interpolation received a non-string value in a quoted slot.
-    ErrJsonLegacyNonString => "ERR_JSON_LEGACY_NON_STRING",
+    ErrJsonLegacyNonString,
     /// Rendered JSON failed the complete-body parser gate.
-    ErrRenderJsonMalformed => "ERR_RENDER_JSON_MALFORMED",
+    ErrRenderJsonMalformed,
     /// Rendered JSON exceeded the supported nesting limit.
-    ErrRenderJsonDepthLimit => "ERR_RENDER_JSON_DEPTH_LIMIT",
+    ErrRenderJsonDepthLimit,
     /// A configuration or text file could not be read as valid text.
-    ErrConfigRead => "ERR_CONFIG_READ",
+    ErrConfigRead,
     /// Configuration or YAML parsing failed.
-    ErrConfigParse => "ERR_CONFIG_PARSE",
+    ErrConfigParse,
     /// A var-file contained an unsupported structure.
-    ErrConfigVarfile => "ERR_CONFIG_VARFILE",
+    ErrConfigVarfile,
     /// A named example or template pack could not be found.
-    ErrConfigPackNotFound => "ERR_CONFIG_PACK_NOT_FOUND",
+    ErrConfigPackNotFound,
     /// A requested CLI help topic was not registered.
-    ErrConfigHelpTopicNotFound => "ERR_CONFIG_HELP_TOPIC_NOT_FOUND",
+    ErrConfigHelpTopicNotFound,
     /// A named template pack was not renderable by name.
-    ErrConfigPackNotRenderable => "ERR_CONFIG_PACK_NOT_RENDERABLE",
+    ErrConfigPackNotRenderable,
     /// A template import target already exists.
-    ErrConfigTemplateExists => "ERR_CONFIG_TEMPLATE_EXISTS",
+    ErrConfigTemplateExists,
     /// An extraction request violates the in-memory contract.
-    ErrExtractInvalidRequest => "ERR_EXTRACT_INVALID_REQUEST",
+    ErrExtractInvalidRequest,
     /// The rendered extraction input is malformed XML.
-    ErrExtractMalformed => "ERR_EXTRACT_MALFORMED",
+    ErrExtractMalformed,
     /// The template uses syntax outside the supported extraction subset.
-    ErrExtractUnsupported => "ERR_EXTRACT_UNSUPPORTED",
+    ErrExtractUnsupported,
     /// The extraction result has more than one structural interpretation.
-    ErrExtractAmbiguous => "ERR_EXTRACT_AMBIGUOUS",
+    ErrExtractAmbiguous,
     /// A declared extraction occurrence was not observed in the rendered XML.
-    WarnExtractNotObserved => "WARN_EXTRACT_NOT_OBSERVED",
+    WarnExtractNotObserved,
     /// Extraction evidence is insufficient for a high-confidence report.
-    WarnExtractLowConfidence => "WARN_EXTRACT_LOW_CONFIDENCE",
+    WarnExtractLowConfidence,
     /// Bytes were removed from an approved rendered XML preamble.
-    WarnExtractDirtyPrefixStripped => "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED",
+    WarnExtractDirtyPrefixStripped,
     /// The rendered JSON input is malformed.
-    ErrExtractJsonMalformed => "ERR_EXTRACT_JSON_MALFORMED",
+    ErrExtractJsonMalformed,
     /// A JSON object contains a duplicate key.
-    ErrExtractJsonDuplicateKey => "ERR_EXTRACT_JSON_DUPLICATE_KEY",
+    ErrExtractJsonDuplicateKey,
     /// A known-template JSON path is absent from the rendered value.
-    ErrExtractJsonPathMissing => "ERR_EXTRACT_JSON_PATH_MISSING",
+    ErrExtractJsonPathMissing,
     /// A rendered JSON value differs from the known-template structure.
-    ErrExtractJsonShapeMismatch => "ERR_EXTRACT_JSON_SHAPE_MISMATCH",
+    ErrExtractJsonShapeMismatch,
     /// A JSON placeholder occurs in an unsupported value shape.
-    ErrExtractJsonValueUnsupported => "ERR_EXTRACT_JSON_VALUE_UNSUPPORTED",
+    ErrExtractJsonValueUnsupported,
     /// A JSON variable occurs at multiple distinct paths.
-    ErrExtractJsonAmbiguous => "ERR_EXTRACT_JSON_AMBIGUOUS",
+    ErrExtractJsonAmbiguous,
     /// A template expression is outside the supported known-template subset.
-    ErrExtractTemplateUnsupported => "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
+    ErrExtractTemplateUnsupported,
     /// Static raw text differs from the known template.
-    ErrExtractRawStaticMismatch => "ERR_EXTRACT_RAW_STATIC_MISMATCH",
+    ErrExtractRawStaticMismatch,
     /// A rendered XML element name differs from the known template.
-    ErrExtractXmlElementMismatch => "ERR_EXTRACT_XML_ELEMENT_MISMATCH",
+    ErrExtractXmlElementMismatch,
     /// A rendered XML attribute shape differs from the known template.
-    ErrExtractXmlAttributeMismatch => "ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH",
+    ErrExtractXmlAttributeMismatch,
     /// A rendered XML child-node shape differs from the known template.
-    ErrExtractXmlChildStructureMismatch => "ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH",
+    ErrExtractXmlChildStructureMismatch,
     /// XML structural matching encountered a static-content mismatch.
-    ErrExtractXmlStaticMismatch => "ERR_EXTRACT_XML_STATIC_MISMATCH",
+    ErrExtractXmlStaticMismatch,
     /// XML control-flow syntax cannot be reversed by known-template matching.
-    ErrExtractXmlControlFlowUnsupported => "ERR_EXTRACT_XML_CONTROL_FLOW_UNSUPPORTED",
+    ErrExtractXmlControlFlowUnsupported,
     /// XML element names contain unsupported dynamic expressions.
-    ErrExtractXmlDynamicElementName => "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME",
+    ErrExtractXmlDynamicElementName,
     /// XML namespaces are outside the supported unambiguous subset.
-    ErrExtractXmlNamespaceUnsupported => "ERR_EXTRACT_XML_NAMESPACE_UNSUPPORTED",
+    ErrExtractXmlNamespaceUnsupported,
     /// The requested extraction format is not supported by this surface.
-    ErrExtractFormatUnsupported => "ERR_EXTRACT_FORMAT_UNSUPPORTED",
+    ErrExtractFormatUnsupported,
     /// The rendered YAML is malformed or not one valid document.
-    ErrExtractYamlMalformed => "ERR_EXTRACT_YAML_MALFORMED",
+    ErrExtractYamlMalformed,
     /// A YAML mapping repeats a key.
-    ErrExtractYamlDuplicateKey => "ERR_EXTRACT_YAML_DUPLICATE_KEY",
+    ErrExtractYamlDuplicateKey,
     /// A YAML alias or anchor is outside the extraction contract.
-    ErrExtractYamlAliasUnsupported => "ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED",
+    ErrExtractYamlAliasUnsupported,
     /// More than one YAML document was supplied.
-    ErrExtractYamlDocumentStream => "ERR_EXTRACT_YAML_DOCUMENT_STREAM",
+    ErrExtractYamlDocumentStream,
     /// A known-template YAML path is absent from the rendered document.
-    ErrExtractYamlPathMissing => "ERR_EXTRACT_YAML_PATH_MISSING",
+    ErrExtractYamlPathMissing,
     /// The rendered YAML shape differs from the known template.
-    ErrExtractYamlShapeMismatch => "ERR_EXTRACT_YAML_SHAPE_MISMATCH",
+    ErrExtractYamlShapeMismatch,
     /// A YAML placeholder occurs outside a supported string scalar.
-    ErrExtractYamlValueUnsupported => "ERR_EXTRACT_YAML_VALUE_UNSUPPORTED",
+    ErrExtractYamlValueUnsupported,
     /// A YAML variable occurs at multiple distinct paths.
-    ErrExtractYamlAmbiguous => "ERR_EXTRACT_YAML_AMBIGUOUS",
+    ErrExtractYamlAmbiguous,
     /// The rendered TOML input is malformed.
-    ErrExtractTomlMalformed => "ERR_EXTRACT_TOML_MALFORMED",
+    ErrExtractTomlMalformed,
     /// An extraction input exceeded a configured size, depth, or occurrence bound.
-    ErrExtractInputLimit => "ERR_EXTRACT_INPUT_LIMIT",
+    ErrExtractInputLimit,
     /// A TOML document or table contains a duplicate key.
-    ErrExtractTomlDuplicateKey => "ERR_EXTRACT_TOML_DUPLICATE_KEY",
+    ErrExtractTomlDuplicateKey,
     /// A known-template TOML path is absent from the rendered document.
-    ErrExtractTomlPathMissing => "ERR_EXTRACT_TOML_PATH_MISSING",
+    ErrExtractTomlPathMissing,
     /// The rendered TOML shape differs from the known template.
-    ErrExtractTomlShapeMismatch => "ERR_EXTRACT_TOML_SHAPE_MISMATCH",
+    ErrExtractTomlShapeMismatch,
     /// A TOML placeholder occurs outside a supported string value.
-    ErrExtractTomlValueUnsupported => "ERR_EXTRACT_TOML_VALUE_UNSUPPORTED",
+    ErrExtractTomlValueUnsupported,
     /// A TOML variable occurs at multiple distinct paths.
-    ErrExtractTomlAmbiguous => "ERR_EXTRACT_TOML_AMBIGUOUS",
+    ErrExtractTomlAmbiguous,
+}
+
+impl DiagnosticCode {
+    /// Canonical list of every stable diagnostic code.
+    pub const ALL: &[Self] = &ALL_CODES;
+
+    /// Return the stable string representation of the code.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        CODE_ROWS[self as usize].0
+    }
+
+    /// Return the error class that owns this code.
+    #[must_use]
+    pub const fn class(self) -> ErrorClass {
+        CODE_ROWS[self as usize].1
+    }
 }
 
 #[cfg(test)]
@@ -270,7 +274,6 @@ mod tests {
             );
         }
     }
-
     #[test]
     #[expect(
         clippy::too_many_lines,

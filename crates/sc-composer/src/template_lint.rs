@@ -1,5 +1,6 @@
 //! Template source linting and repository contract scans.
 
+use crate::messages::{FAILED_TO_SCAN_2, QUOTED_JSON_PLACEHOLDER, QUOTED_JSON_PLACEHOLDER_2};
 use std::path::{Path, PathBuf};
 
 use crate::{
@@ -142,18 +143,14 @@ fn analyze_template_source(
                     JsonEscapeMode::Auto => (
                         DiagnosticSeverity::Error,
                         DiagnosticCode::ErrJsonModeContract,
-                        format!(
-                            "quoted JSON placeholder `{expression}` is incompatible with auto escape mode; migrate to a bare placeholder. See docs/migration/json-escape-mode.md"
-                        ),
+                        crate::fill(QUOTED_JSON_PLACEHOLDER, &[&expression]),
                     ),
                 }
             } else {
                 (
                     DiagnosticSeverity::Warning,
                     DiagnosticCode::WarnJsonQuotedPlaceholder,
-                    format!(
-                        "quoted JSON placeholder `{expression}` is too complex to classify safely; migrate to a bare placeholder or an explicit raw JSON field"
-                    ),
+                    crate::fill(QUOTED_JSON_PLACEHOLDER_2, &[&expression]),
                 )
             };
             diagnostics.push(
@@ -254,7 +251,7 @@ pub fn lint_repository_templates(
     let templates = discover_repository_json_templates(root).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigRead,
-            format!("failed to scan templates in {}", error.path.display()),
+            crate::fill(FAILED_TO_SCAN_2, &[&error.path.display()]),
         )
         .with_source(error.source)
     })?;

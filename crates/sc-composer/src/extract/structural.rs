@@ -1,5 +1,9 @@
 //! Shared structural matching with format-specific scalar equality and errors.
 
+use crate::messages::{
+    EXTRACTION_DOES_NOT, EXTRACTION_EXCEEDED_THE, KEYS_DO_NOT, LENGTH_DOES_NOT,
+    PLACEHOLDERS_IN_KEYS, STRING_CHANGED_TYPE, VALUE_DOES_NOT,
+};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
@@ -37,10 +41,10 @@ impl Format {
     }
     pub(super) fn reject_statements(self, source: &str) -> Result<(), ExtractError> {
         if source.contains("{%") || source.contains("{#") {
-            return Err(self.errors().template.error(format!(
-                "{} extraction does not support Jinja statements or comments",
-                self.label()
-            )));
+            return Err(self
+                .errors()
+                .template
+                .error(crate::fill(EXTRACTION_DOES_NOT, &[&self.label()])));
         }
         Ok(())
     }
@@ -162,7 +166,7 @@ impl Matched {
                 };
                 return Err(self.shape(
                     path,
-                    format!("{} string {kind} changed type", self.format.label()),
+                    crate::fill(STRING_CHANGED_TYPE, &[&self.format.label(), &kind]),
                 ));
             }
             (Node::Null, Node::Null) => self.compared_values += 1,
@@ -170,13 +174,7 @@ impl Matched {
                 self.compared_values += 1;
             }
             _ => {
-                return Err(self.shape(
-                    path,
-                    format!(
-                        "{} value does not match the known template",
-                        self.format.label()
-                    ),
-                ));
+                return Err(self.shape(path, crate::fill(VALUE_DOES_NOT, &[&self.format.label()])));
             }
         }
         Ok(())
@@ -212,11 +210,7 @@ impl Matched {
         if rendered.iter().any(|(key, _)| !template_keys.contains(key)) {
             return Err(self.shape(
                 path,
-                format!(
-                    "{} {} keys do not match the known template",
-                    self.format.label(),
-                    self.format.mapping()
-                ),
+                crate::fill(KEYS_DO_NOT, &[&self.format.label(), &self.format.mapping()]),
             ));
         }
         Ok(())
@@ -243,10 +237,7 @@ impl Matched {
             };
             return Err(self.shape(
                 path,
-                format!(
-                    "{} {kind} length does not match the known template",
-                    self.format.label()
-                ),
+                crate::fill(LENGTH_DOES_NOT, &[&self.format.label(), &kind]),
             ));
         }
         for (index, (template, rendered)) in template.iter().zip(rendered).enumerate() {
@@ -277,10 +268,9 @@ impl Matched {
         self.compared_values += 1;
         for capture in matched.captures {
             if self.captures.len() >= self.maximum {
-                return Err(errors.input_limit.error(format!(
-                    "{} extraction exceeded the maximum of {} occurrences",
-                    self.format.label(),
-                    self.maximum
+                return Err(errors.input_limit.error(crate::fill(
+                    EXTRACTION_EXCEEDED_THE,
+                    &[&self.format.label(), &self.maximum],
                 )));
             }
             if matches!(self.format, Format::Json) {
@@ -308,9 +298,9 @@ impl Matched {
                 Format::Toml => "TOML table and value keys must be static",
                 Format::Yaml => "YAML mapping keys must be static strings",
             };
-            return Err(errors.value.error(format!(
-                "{description}; placeholders in keys are unsupported"
-            )));
+            return Err(errors
+                .value
+                .error(crate::fill(PLACEHOLDERS_IN_KEYS, &[&description])));
         }
         Ok(())
     }

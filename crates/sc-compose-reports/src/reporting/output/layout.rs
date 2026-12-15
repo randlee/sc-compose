@@ -1,3 +1,4 @@
+use crate::messages::{ARTIFACT_MUST_REMAIN_2, ENTRYPOINT_MUST_REMAIN};
 use std::path::{Path, PathBuf};
 
 use super::OutputError;
@@ -15,7 +16,7 @@ pub(super) fn validated_report_root(
     if !is_normalized_relative_path(entrypoint) || !entrypoint.starts_with(&report_root) {
         return Err(OutputError::InvalidPath {
             path: entrypoint.to_path_buf(),
-            message: format!("entrypoint must remain under {}", report_root.display()),
+            message: sc_composer::fill(ENTRYPOINT_MUST_REMAIN, &[&report_root.display()]),
         });
     }
     Ok(report_root)
@@ -63,10 +64,7 @@ pub(in crate::reporting) fn validate_artifact(
         .strip_prefix(latest_report_root)
         .map_err(|_strip_error| OutputError::InvalidPath {
             path: artifact.to_path_buf(),
-            message: format!(
-                "artifact must remain under {}",
-                latest_report_root.display()
-            ),
+            message: sc_composer::fill(ARTIFACT_MUST_REMAIN_2, &[&latest_report_root.display()]),
         })?;
     normalize_relative_path(relative).map_err(|message| OutputError::InvalidPath {
         path: artifact.to_path_buf(),

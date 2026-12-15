@@ -1,5 +1,9 @@
 //! Format-aware checks that must complete before rendered output is emitted.
 
+use crate::messages::{
+    AFTER_RENDER_PASS, EXPLICIT_CALLER_VALUES, FAILED_TO_READ_2, RENDERED_JSON_EXCEEDS,
+    RENDERED_JSON_IS,
+};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::Write;
@@ -107,7 +111,7 @@ impl RenderCheckMeta {
             let source = std::fs::read_to_string(template).map_err(|error| {
                 crate::ConfigError::new(
                     DiagnosticCode::ErrConfigRead,
-                    format!("failed to read template metadata {}", template.display()),
+                    crate::fill(FAILED_TO_READ_2, &[&template.display()]),
                 )
                 .with_source(error)
                 .with_recovery_hint(crate::RecoveryHint::new(
@@ -299,7 +303,7 @@ impl OutputCheckError {
         if let Some(pass_number) = pass_number {
             for diagnostic in &mut self.diagnostics {
                 diagnostic.message =
-                    format!("{} (after render pass {pass_number})", diagnostic.message);
+                    crate::fill(AFTER_RENDER_PASS, &[&diagnostic.message, &pass_number]);
             }
         }
         self
@@ -395,12 +399,21 @@ pub fn check_rendered_output_with_meta(
         let line = prefix.bytes().filter(|byte| *byte == b'\n').count() + 1;
         let column = prefix.rsplit('\n').next().map_or(0, str::len) + 1;
         return Err(OutputCheckError {
-            reason: OutputCheckReason::JsonDepthLimit { limit: MAX_JSON_NESTING_DEPTH },
-            diagnostics: vec![Diagnostic::new(
-                DiagnosticSeverity::Error,
-                DiagnosticCode::ErrRenderJsonDepthLimit,
-                format!("rendered JSON exceeds the maximum nesting depth of {MAX_JSON_NESTING_DEPTH} at line {line}, column {column}, byte offset {byte_offset}"),
-            ).with_path(&meta.template).with_location(line, column)],
+            reason: OutputCheckReason::JsonDepthLimit {
+                limit: MAX_JSON_NESTING_DEPTH,
+            },
+            diagnostics: vec![
+                Diagnostic::new(
+                    DiagnosticSeverity::Error,
+                    DiagnosticCode::ErrRenderJsonDepthLimit,
+                    crate::fill(
+                        RENDERED_JSON_EXCEEDS,
+                        &[&MAX_JSON_NESTING_DEPTH, &line, &column, &byte_offset],
+                    ),
+                )
+                .with_path(&meta.template)
+                .with_location(line, column),
+            ],
         });
     }
     let Some(error) = parse_error else {
@@ -416,9 +429,7 @@ pub fn check_rendered_output_with_meta(
     let diagnostic = Diagnostic::new(
         DiagnosticSeverity::Error,
         DiagnosticCode::ErrRenderJsonMalformed,
-        format!(
-            "rendered JSON is invalid at line {line}, column {column}, byte offset {byte_offset}"
-        ),
+        crate::fill(RENDERED_JSON_IS, &[&line, &column, &byte_offset]),
     )
     .with_path(&meta.template)
     .with_location(line, column);
@@ -494,18 +505,20 @@ pub fn context_summary(
         }
     }
 
-    format!(
-        "{} explicit caller values{}; {} environment values{}; {} template-pack defaults{}; {} root frontmatter defaults{}; {} included frontmatter defaults{}",
-        explicit.len(),
-        format_context_names(&explicit),
-        environment.len(),
-        format_context_names(&environment),
-        template_pack_defaults.len(),
-        format_context_names(&template_pack_defaults),
-        root_defaults.len(),
-        format_context_names(&root_defaults),
-        included_defaults.len(),
-        format_context_names(&included_defaults),
+    crate::fill(
+        EXPLICIT_CALLER_VALUES,
+        &[
+            &explicit.len(),
+            &format_context_names(&explicit),
+            &environment.len(),
+            &format_context_names(&environment),
+            &template_pack_defaults.len(),
+            &format_context_names(&template_pack_defaults),
+            &root_defaults.len(),
+            &format_context_names(&root_defaults),
+            &included_defaults.len(),
+            &format_context_names(&included_defaults),
+        ],
     )
 }
 

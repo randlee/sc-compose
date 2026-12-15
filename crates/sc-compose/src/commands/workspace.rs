@@ -1,4 +1,5 @@
 use crate::cli::InitArgs;
+use crate::messages::FAILED_TO_CANONICALIZE_2;
 use crate::observer_impl::CliObserver;
 use crate::{CommandError, observability, print_diagnostic_messages, print_json};
 use anyhow::{Result, anyhow};
@@ -10,10 +11,10 @@ pub(crate) fn run_init(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let canonical_root = std::fs::canonicalize(&args.root).map_err(|error| {
-        CommandError::usage_with_code_and_hints(
-            anyhow!(error).context(format!(
-                "failed to canonicalize workspace root {}",
-                args.root.display()
+        CommandError::coded_with_hints(
+            anyhow!(error).context(sc_composer::fill(
+                FAILED_TO_CANONICALIZE_2,
+                &[&args.root.display()],
             )),
             DiagnosticCode::ErrConfigParse,
             vec![RecoveryHint::new(RecoveryHintKind::InspectPath {

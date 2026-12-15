@@ -1,3 +1,4 @@
+use crate::messages::INVALID_PASS_NUMBER;
 use std::ffi::OsString;
 
 use clap::error::ErrorKind;
@@ -109,7 +110,7 @@ fn begin_pass(
     }
     let pass_number = value
         .parse::<u8>()
-        .map_err(|error| format!("invalid pass number `{value}`: {error}"))?;
+        .map_err(|error| sc_composer::fill(INVALID_PASS_NUMBER, &[&value, &error]))?;
     *current = Some(PassInputArgs {
         pass_number,
         vars: Vec::new(),

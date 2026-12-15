@@ -1,12 +1,13 @@
 //! Canonical crate-owned error families.
 
-use crate::diagnostics::DiagnosticCode;
+use crate::diagnostics::{DiagnosticCode, ErrorClass};
 
 mod config;
 mod core;
 mod diagnostics;
 mod display;
 pub(crate) use display::append_source_chain;
+pub use display::fill;
 mod include;
 mod recovery;
 mod render;
@@ -50,6 +51,36 @@ impl ComposeError {
             Self::Validation(error) => Some(error.code()),
             Self::Render(error) => error.code(),
             Self::Config(error) => Some(error.code()),
+        }
+    }
+
+    /// Return the failing family's human-readable message.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        self.family().1
+    }
+
+    /// Return the recovery hints of families that carry them.
+    #[must_use]
+    pub fn recovery_hints(&self) -> &[RecoveryHint] {
+        self.family().2
+    }
+
+    /// Return the class of the failing family. It equals `code().class()`
+    /// except for codes some families reuse (for example `ERR_CONFIG_READ`
+    /// raised by include expansion keeps the include class).
+    #[must_use]
+    pub fn class(&self) -> ErrorClass {
+        self.family().0
+    }
+
+    fn family(&self) -> (ErrorClass, &str, &[RecoveryHint]) {
+        match self {
+            Self::Resolve(e) => (ErrorClass::Resolve, e.message(), &[]),
+            Self::Include(e) => (ErrorClass::Include, e.message(), &[]),
+            Self::Validation(e) => (ErrorClass::Validation, e.message(), e.recovery_hints()),
+            Self::Render(e) => (ErrorClass::Render, e.message(), &[]),
+            Self::Config(e) => (ErrorClass::Config, e.message(), e.recovery_hints()),
         }
     }
 }

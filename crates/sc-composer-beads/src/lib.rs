@@ -4,45 +4,6 @@
 //! This crate owns the versioned `sc-compose/beads/v1` contract and invokes
 //! the authoritative `bd` executable without depending on a CLI or adapter.
 
-/// Declares a unit enum whose wire names are written once.
-macro_rules! wire_enum {
-    (
-        $(#[$meta:meta])*
-        pub enum $name:ident {
-            $( $(#[$variant_meta:meta])* $variant:ident = $wire:literal, )+
-        }
-    ) => {
-        $(#[$meta])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-        pub enum $name {
-            $(
-                $(#[$variant_meta])*
-                #[serde(rename = $wire)]
-                $variant,
-            )+
-        }
-
-        impl $name {
-            /// Every variant, in declaration order.
-            pub const ALL: &'static [Self] = &[$(Self::$variant),+];
-
-            /// Return the stable wire name.
-            #[must_use]
-            pub const fn as_str(self) -> &'static str {
-                match self {
-                    $(Self::$variant => $wire,)+
-                }
-            }
-        }
-
-        impl std::fmt::Display for $name {
-            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str(self.as_str())
-            }
-        }
-    };
-}
-
 /// Versioned Beads request and receipt contract types.
 pub mod contract;
 mod direct;

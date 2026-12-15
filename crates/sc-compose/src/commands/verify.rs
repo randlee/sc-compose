@@ -63,7 +63,7 @@ pub(crate) fn run_verify(
 
 fn effective_common_args(args: &VerifyArgs) -> Result<CommonArgs, CommandError> {
     if args.common.file.is_some() && args.against.is_some() {
-        return Err(CommandError::usage_with_code(
+        return Err(CommandError::coded(
             anyhow!("pass only one of --file or --against for verify"),
             DiagnosticCode::ErrConfigParse,
         ));
@@ -72,7 +72,7 @@ fn effective_common_args(args: &VerifyArgs) -> Result<CommonArgs, CommandError> 
         && args.common.file.is_none()
         && args.against.is_none()
     {
-        return Err(CommandError::usage_with_code_and_hints(
+        return Err(CommandError::coded_with_hints(
             anyhow!("--against is required in file mode"),
             DiagnosticCode::ErrConfigMode,
             vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {

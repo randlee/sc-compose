@@ -3,6 +3,7 @@ use super::display::format_diagnostic_message;
 use super::recovery::{RecoveryHint, RecoveryHintKind};
 use crate::Diagnostic;
 use crate::diagnostics::DiagnosticCode;
+use crate::messages::DUPLICATE_FRONTMATTER_VARIABLE;
 use crate::types::VariableName;
 
 /// Canonical validation error family.
@@ -52,7 +53,7 @@ impl ValidationError {
     pub(crate) fn duplicate_variable(variable: &VariableName) -> Self {
         Self::new(
             DiagnosticCode::ErrValDuplicate,
-            format!("duplicate frontmatter variable declaration: {variable}"),
+            crate::fill(DUPLICATE_FRONTMATTER_VARIABLE, &[&variable]),
         )
         .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
             key: "required_variables".to_owned(),

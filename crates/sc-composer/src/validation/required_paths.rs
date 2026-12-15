@@ -1,3 +1,4 @@
+use crate::messages::{MISSING_REQUIRED_NESTED, MISSING_REQUIRED_VARIABLE, REQUIRED_NESTED_FIELD};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -42,7 +43,7 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
                     DiagnosticCode::ErrValMissingRequired,
                     origin,
                     variable,
-                    format!("missing required variable: {variable}"),
+                    crate::fill(MISSING_REQUIRED_VARIABLE, &[&variable]),
                     include_chain.clone(),
                     source,
                 ));
@@ -52,7 +53,7 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
                     DiagnosticCode::ErrValMissingNestedField,
                     origin,
                     variable,
-                    format!("missing required nested field: {missing_path}"),
+                    crate::fill(MISSING_REQUIRED_NESTED, &[&missing_path]),
                     include_chain.clone(),
                     source,
                 ));
@@ -62,9 +63,7 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
                     DiagnosticCode::ErrValShapeMismatch,
                     origin,
                     variable,
-                    format!(
-                        "required nested field path {variable} expected an object at {at_path}"
-                    ),
+                    crate::fill(REQUIRED_NESTED_FIELD, &[&variable, &at_path]),
                     include_chain.clone(),
                     source,
                 ));

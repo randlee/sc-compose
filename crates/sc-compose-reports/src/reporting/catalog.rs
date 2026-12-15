@@ -1,3 +1,6 @@
+use crate::messages::{
+    DUPLICATE_REPORT_ID, MUST_DEFINE_ONE, REPORT_FIELD_MUST, REPORT_USES_UNSUPPORTED,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -104,8 +107,9 @@ pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogErr
     })?;
 
     let reports: Vec<ReportDefinition> = document.report.ok_or_else(|| {
-        CatalogError::Invalid(format!(
-            "{REPORT_CATALOG_RELATIVE_PATH} must define one or more [[report]] entries"
+        CatalogError::Invalid(sc_composer::fill(
+            MUST_DEFINE_ONE,
+            &[&REPORT_CATALOG_RELATIVE_PATH],
         ))
     })?;
     let mut seen_ids = BTreeSet::new();
@@ -113,9 +117,9 @@ pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogErr
         super::output::validate_report_id(&report.id)
             .map_err(|error| CatalogError::Invalid(error.to_string()))?;
         if !ALLOWED_REPORT_KINDS.contains(&report.kind.as_str()) {
-            return Err(CatalogError::Invalid(format!(
-                "report '{}' uses unsupported kind '{}'",
-                report.id, report.kind
+            return Err(CatalogError::Invalid(sc_composer::fill(
+                REPORT_USES_UNSUPPORTED,
+                &[&report.id, &report.kind],
             )));
         }
         for (field, path) in [
@@ -123,16 +127,16 @@ pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogErr
             ("metadata", &report.metadata),
         ] {
             if !is_normalized_relative_path(path) {
-                return Err(CatalogError::Invalid(format!(
-                    "report '{}' field '{field}' must be a normalized relative path",
-                    report.id
+                return Err(CatalogError::Invalid(sc_composer::fill(
+                    REPORT_FIELD_MUST,
+                    &[&report.id, &field],
                 )));
             }
         }
         if !seen_ids.insert(report.id.clone()) {
-            return Err(CatalogError::Invalid(format!(
-                "duplicate report id '{}' in {}",
-                report.id, REPORT_CATALOG_RELATIVE_PATH
+            return Err(CatalogError::Invalid(sc_composer::fill(
+                DUPLICATE_REPORT_ID,
+                &[&report.id, &REPORT_CATALOG_RELATIVE_PATH],
             )));
         }
     }

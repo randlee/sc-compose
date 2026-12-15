@@ -1,4 +1,5 @@
 //! Decode YAML mappings while retaining duplicate key identity.
+use crate::messages::DUPLICATE_ENTRY_WITH;
 use std::cell::Cell;
 use std::fmt;
 
@@ -137,10 +138,11 @@ impl<'de> Visitor<'de> for ValueSeed<'_> {
                 if let Some(duplicate) = self.duplicate {
                     duplicate.set(true);
                 }
-                return Err(A::Error::custom(format!(
-                    "duplicate entry with key {}",
-                    key.as_str()
-                        .map_or_else(|| format!("{key:?}"), str::to_owned)
+                return Err(A::Error::custom(crate::fill(
+                    DUPLICATE_ENTRY_WITH,
+                    &[&key
+                        .as_str()
+                        .map_or_else(|| format!("{key:?}"), str::to_owned)],
                 )));
             }
             let CheckedValue(value) = map.next_value_seed(Self {

@@ -1,5 +1,6 @@
 //! Error types for the known-template extraction contract.
 
+use crate::messages::PATH_IS_MISSING;
 use std::error::Error;
 use std::fmt;
 
@@ -324,20 +325,6 @@ pub(super) struct ErrorSpec {
 }
 
 impl ErrorSpec {
-    const fn new(
-        code: DiagnosticCode,
-        kind: ExtractionDiagnosticKind,
-        recovery: Recovery,
-        description: &'static str,
-    ) -> Self {
-        Self {
-            code,
-            kind,
-            recovery,
-            description,
-        }
-    }
-
     fn recovery_hint(&self) -> RecoveryHintKind {
         let description = self.description.to_owned();
         match self.recovery {
@@ -389,9 +376,9 @@ impl FormatErrors {
     }
 
     pub(super) fn missing_path(&self, path: &str, key: &str) -> ExtractError {
-        self.missing_path.error(format!(
-            "{} path {path} is missing {} key {key}",
-            self.name, self.missing_key_kind
+        self.missing_path.error(crate::fill(
+            PATH_IS_MISSING,
+            &[&self.name, &path, &self.missing_key_kind, &key],
         ))
     }
 
@@ -421,164 +408,8 @@ pub(super) struct XmlErrors {
     pub(super) input_limit: ErrorSpec,
 }
 
-const fn format_errors(
-    name: &'static str,
-    missing_key_kind: &'static str,
-    rows: [(DiagnosticCode, &'static str); 8],
-) -> FormatErrors {
-    use ExtractionDiagnosticKind::{Ambiguous, Malformed, NotObserved, Unsupported};
-    use Recovery::{DisambiguateOccurrences, InspectInput, UnsupportedConstruct};
-    FormatErrors {
-        template: ErrorSpec::new(rows[0].0, Unsupported, UnsupportedConstruct, rows[0].1),
-        malformed: ErrorSpec::new(rows[1].0, Malformed, InspectInput, rows[1].1),
-        duplicate: ErrorSpec::new(rows[2].0, Malformed, InspectInput, rows[2].1),
-        value: ErrorSpec::new(rows[3].0, Unsupported, UnsupportedConstruct, rows[3].1),
-        shape: ErrorSpec::new(rows[4].0, Unsupported, InspectInput, rows[4].1),
-        missing_path: ErrorSpec::new(rows[5].0, NotObserved, InspectInput, rows[5].1),
-        ambiguity: ErrorSpec::new(rows[6].0, Ambiguous, DisambiguateOccurrences, rows[6].1),
-        input_limit: ErrorSpec::new(rows[7].0, Malformed, InspectInput, rows[7].1),
-        name,
-        missing_key_kind,
-    }
-}
-
-pub(super) const JSON: FormatErrors = format_errors(
-    "JSON",
-    "object",
-    [
-        (
-            DiagnosticCode::ErrExtractTemplateUnsupported,
-            "use known-template JSON string values with scalar placeholders",
-        ),
-        (
-            DiagnosticCode::ErrExtractJsonMalformed,
-            "inspect the rendered JSON for one well-formed value",
-        ),
-        (
-            DiagnosticCode::ErrExtractJsonDuplicateKey,
-            "remove duplicate JSON object keys",
-        ),
-        (
-            DiagnosticCode::ErrExtractJsonValueUnsupported,
-            "put placeholders in JSON string values rather than keys or typed values",
-        ),
-        (
-            DiagnosticCode::ErrExtractJsonShapeMismatch,
-            "restore the rendered JSON object, array, and static-value shape",
-        ),
-        (
-            DiagnosticCode::ErrExtractJsonPathMissing,
-            "render the object key required by the known JSON template",
-        ),
-        (
-            DiagnosticCode::ErrExtractJsonAmbiguous,
-            "add static delimiters or use distinct JSON occurrence paths",
-        ),
-        (
-            DiagnosticCode::ErrExtractInputLimit,
-            "reduce JSON input size, nesting depth, or occurrence count",
-        ),
-    ],
-);
-
-pub(super) const YAML: FormatErrors = format_errors(
-    "YAML",
-    "mapping",
-    [
-        (
-            DiagnosticCode::ErrExtractTemplateUnsupported,
-            "use known-template YAML string scalars with scalar placeholders",
-        ),
-        (
-            DiagnosticCode::ErrExtractYamlMalformed,
-            "inspect the rendered YAML for one well-formed document",
-        ),
-        (
-            DiagnosticCode::ErrExtractYamlDuplicateKey,
-            "remove duplicate YAML mapping keys",
-        ),
-        (
-            DiagnosticCode::ErrExtractYamlValueUnsupported,
-            "put placeholders in YAML string scalar values rather than keys or typed values",
-        ),
-        (
-            DiagnosticCode::ErrExtractYamlShapeMismatch,
-            "restore the rendered YAML mapping, sequence, and static-value shape",
-        ),
-        (
-            DiagnosticCode::ErrExtractYamlPathMissing,
-            "render the mapping key required by the known YAML template",
-        ),
-        (
-            DiagnosticCode::ErrExtractYamlAmbiguous,
-            "add static delimiters or use distinct YAML occurrence paths",
-        ),
-        (
-            DiagnosticCode::ErrExtractInputLimit,
-            "reduce YAML input size, nesting depth, or occurrence count",
-        ),
-    ],
-);
-
-pub(super) const TOML: FormatErrors = format_errors(
-    "TOML",
-    "table",
-    [
-        (
-            DiagnosticCode::ErrExtractTemplateUnsupported,
-            "use known-template TOML string values with scalar placeholders",
-        ),
-        (
-            DiagnosticCode::ErrExtractTomlMalformed,
-            "inspect the rendered TOML for one well-formed document",
-        ),
-        (
-            DiagnosticCode::ErrExtractTomlDuplicateKey,
-            "remove duplicate TOML keys or table declarations",
-        ),
-        (
-            DiagnosticCode::ErrExtractTomlValueUnsupported,
-            "put placeholders in TOML basic or literal string values rather than keys or typed values",
-        ),
-        (
-            DiagnosticCode::ErrExtractTomlShapeMismatch,
-            "restore the rendered TOML table, array, and static-value shape",
-        ),
-        (
-            DiagnosticCode::ErrExtractTomlPathMissing,
-            "render the table or value key required by the known TOML template",
-        ),
-        (
-            DiagnosticCode::ErrExtractTomlAmbiguous,
-            "add static delimiters or use distinct TOML occurrence paths",
-        ),
-        (
-            DiagnosticCode::ErrExtractInputLimit,
-            "reduce TOML input size, nesting depth, or occurrence count",
-        ),
-    ],
-);
-
-pub(super) const XML: XmlErrors = XmlErrors {
-    template: ErrorSpec::new(
-        DiagnosticCode::ErrExtractTemplateUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        Recovery::UnsupportedConstruct,
-        "use supported scalar XML placeholders",
-    ),
-    shape: ErrorSpec::new(
-        DiagnosticCode::ErrExtractXmlStaticMismatch,
-        ExtractionDiagnosticKind::Unsupported,
-        Recovery::InspectInput,
-        "align rendered XML static content with the known template",
-    ),
-    input_limit: ErrorSpec::new(
-        DiagnosticCode::ErrExtractInputLimit,
-        ExtractionDiagnosticKind::Malformed,
-        Recovery::InspectInput,
-        "reduce XML input size, nesting depth, or occurrence count",
-    ),
-};
+mod rows;
+pub(in crate::extract) use rows::{JSON, TOML, XML, YAML};
 
 #[cfg(test)]
 mod tests {

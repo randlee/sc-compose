@@ -1,5 +1,8 @@
 //! Template and example pack discovery and import.
 
+mod messages;
+mod messages_tests;
+
 mod catalog;
 mod store;
 

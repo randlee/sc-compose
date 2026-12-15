@@ -5,6 +5,14 @@
 //! families, diagnostics envelope, and typed frontmatter parsing surface used
 //! by later sprints.
 
+/// Fill a caller-owned named message template with `Display` arguments.
+#[macro_export]
+macro_rules! msg {
+    ($name:path $(, $arg:expr)*) => {
+        $crate::fill($name, &[$(&$arg),*])
+    };
+}
+
 mod checked_validate;
 /// End-to-end composition orchestration.
 pub mod composer;
@@ -26,6 +34,8 @@ pub mod frontmatter_init;
 pub mod include;
 /// Workspace bootstrap helper.
 pub mod init_workspace;
+mod messages;
+mod messages_tests;
 mod multi_pass;
 mod nesting;
 /// Observer traits and event payloads.
@@ -41,6 +51,7 @@ pub mod renderer;
 pub mod resolver;
 /// Template filename extension helpers.
 pub mod template_ext;
+mod wire_enum;
 pub use template_ext::is_j2_template;
 mod template_edit;
 mod template_init;
@@ -72,6 +83,7 @@ pub use custom_render::compose_with_delimiters;
 #[doc(inline)]
 pub use diagnostics::{
     DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticCode, DiagnosticEnvelope, DiagnosticSeverity,
+    ErrorClass,
 };
 #[doc(inline)]
 pub use directive_inspection::{
@@ -81,6 +93,9 @@ pub use discovery::{
     discover_all_pass_tokens, discover_tokens, discover_tokens_with_brace_count,
     discover_tokens_with_delimiters,
 };
+#[doc(inline)]
+#[doc(hidden)]
+pub use error::fill;
 #[doc(inline)]
 pub use error::{
     ComposeError, ConfigError, IncludeError, RecoveryHint, RecoveryHintKind, RenderError,

@@ -1,5 +1,6 @@
 //! Runtime-aware profile resolution and search tracing.
 
+use crate::messages::{FAILED_TO_CANONICALIZE_2, TEMPLATE_PATH_ESCAPES};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -101,7 +102,7 @@ pub(crate) fn canonicalize_with_roots(
     let root = ConfiningRoot::new(root_path).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!("failed to canonicalize root: {}", root_path.display()),
+            crate::fill(FAILED_TO_CANONICALIZE_2, &[&root_path.display()]),
         )
         .with_source(error)
     })?;
@@ -123,18 +124,20 @@ pub(crate) fn canonicalize_with_roots(
                 .with_source(source)
                 .into())
         }
-        Err(ContainmentEscape { candidate }) => Err(ResolveError::new(
-            DiagnosticCode::ErrResolveEscape,
-            format!(
-                "template path escapes configured roots: {}",
-                crate::path_utils::lexical_display(&crate::path_containment::normalize_path(
-                    &candidate,
-                ))
-                .display()
-            ),
-            vec![candidate],
-        )
-        .into()),
+        Err(ContainmentEscape { candidate }) => {
+            Err(ResolveError::new(
+                DiagnosticCode::ErrResolveEscape,
+                crate::fill(
+                    TEMPLATE_PATH_ESCAPES,
+                    &[&crate::path_utils::lexical_display(
+                        &crate::path_containment::normalize_path(&candidate),
+                    )
+                    .display()],
+                ),
+                vec![candidate],
+            )
+            .into())
+        }
     }
 }
 

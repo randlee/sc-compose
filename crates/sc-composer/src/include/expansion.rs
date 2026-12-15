@@ -1,3 +1,7 @@
+use crate::messages::{
+    CACHED_INCLUDE_SOURCE, FAILED_TO_HASH, INCLUDE_CYCLE_DETECTED, INCLUDE_DEPTH_EXCEEDED,
+    TEMPLATE_FILE_IS,
+};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -188,7 +192,7 @@ fn expand_file(
     if stack.len() > usize::from(max_depth.get()) {
         return Err(IncludeError::new(
             DiagnosticCode::ErrIncludeDepth,
-            format!("include depth exceeded maximum of {}", max_depth.get()),
+            crate::fill(INCLUDE_DEPTH_EXCEEDED, &[&max_depth.get()]),
             stack.clone(),
         )
         .into());
@@ -198,7 +202,7 @@ fn expand_file(
         cycle_stack.push(path_buf.clone());
         return Err(IncludeError::new(
             DiagnosticCode::ErrIncludeCycle,
-            format!("include cycle detected at {}", path.display()),
+            crate::fill(INCLUDE_CYCLE_DETECTED, &[&path.display()]),
             cycle_stack,
         )
         .into());
@@ -357,7 +361,7 @@ fn read_and_hash_source(
         return state.source_texts.get(path).cloned().ok_or_else(|| {
             IncludeError::new(
                 DiagnosticCode::ErrConfigRead,
-                format!("cached include source is unavailable: {}", path.display()),
+                crate::fill(CACHED_INCLUDE_SOURCE, &[&path.display()]),
                 stack.to_vec(),
             )
             .into()
@@ -379,7 +383,7 @@ fn read_and_hash_source(
     .map_err(|error| {
         IncludeError::new(
             DiagnosticCode::ErrConfigRead,
-            format!("failed to hash template {}: {error}", path.display()),
+            crate::fill(FAILED_TO_HASH, &[&path.display(), &error]),
             stack.to_vec(),
         )
     })?
@@ -389,7 +393,7 @@ fn read_and_hash_source(
     String::from_utf8(raw_bytes).map_err(|error| {
         IncludeError::new(
             DiagnosticCode::ErrConfigRead,
-            format!("template file is not valid UTF-8: {}", path.display()),
+            crate::fill(TEMPLATE_FILE_IS, &[&path.display()]),
             stack.to_vec(),
         )
         .with_source(error)

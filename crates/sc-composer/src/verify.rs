@@ -1,5 +1,8 @@
 //! Drift-verification entrypoints for deployed template outputs.
 
+use crate::messages::{
+    DEPLOYED_FILE_IS, DEPLOYED_FILE_NOT, FAILED_TO_READ_3, INVALID_BUILTIN_OVERRIDE, USE_ONE_OF,
+};
 use std::fs;
 use std::path::Path;
 
@@ -75,14 +78,11 @@ fn read_deployed_text(deployed_path: &Path) -> Result<String, ComposeError> {
             DiagnosticCode::ErrConfigParse
         };
         let message = if code == DiagnosticCode::ErrResolveNotFound {
-            format!("deployed file not found: {}", deployed_path.display())
+            crate::fill(DEPLOYED_FILE_NOT, &[&deployed_path.display()])
         } else if code == DiagnosticCode::ErrConfigRead {
-            format!(
-                "deployed file is not valid UTF-8 text: {}",
-                deployed_path.display()
-            )
+            crate::fill(DEPLOYED_FILE_IS, &[&deployed_path.display()])
         } else {
-            format!("failed to read deployed file: {}", deployed_path.display())
+            crate::fill(FAILED_TO_READ_3, &[&deployed_path.display()])
         };
         ConfigError::new(code, message)
             .with_source(error)
@@ -132,11 +132,11 @@ pub fn apply_builtin_overrides(
         if !crate::BUILTIN_VARIABLE_NAMES.contains(&name.as_str()) {
             return Err(crate::ConfigError::new(
                 crate::DiagnosticCode::ErrConfigParse,
-                format!("invalid builtin override `{name}`"),
+                crate::fill(INVALID_BUILTIN_OVERRIDE, &[&name]),
             )
             .with_recovery_hint(crate::RecoveryHint::new(
                 crate::RecoveryHintKind::ReviewConfiguration {
-                    key: format!("use one of {}", crate::BUILTIN_VARIABLE_NAMES.join(", ")),
+                    key: crate::fill(USE_ONE_OF, &[&crate::BUILTIN_VARIABLE_NAMES.join(", ")]),
                 },
             )));
         }

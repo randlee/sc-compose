@@ -1,4 +1,5 @@
 //! Shared all-pass request contract.
+use crate::messages::ALL_REQUIRES_EXACTLY;
 use crate::{
     ComposeError, ComposeRequest, ConfigError, Diagnostic, DiagnosticCode, DiagnosticSeverity,
     ExpandedTemplate,
@@ -25,9 +26,9 @@ pub(crate) fn check(
     if render && request.policy.passes.len() != count {
         return Err(ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!(
-                "--all requires exactly {count} --pass N groups for this template, got {}",
-                request.policy.passes.len()
+            crate::fill(
+                ALL_REQUIRES_EXACTLY,
+                &[&count, &request.policy.passes.len()],
             ),
         )
         .into());

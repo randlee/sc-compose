@@ -12,7 +12,7 @@ use thiserror::Error;
 
 use crate::contract::{BeadId, BeadStage, GraphDependencyType, MissingEdge};
 
-wire_enum! {
+sc_composer::wire_enum! {
     /// Closed wire vocabulary for graph identifier and scope fields (ADR-0023).
     pub enum GraphIdField {
         /// A bead identifier.
@@ -894,7 +894,7 @@ pub enum BeadErrorClass {
     Execution,
 }
 
-wire_enum! {
+sc_composer::wire_enum! {
     /// Closed wire vocabulary for `GraphRelationInvalidReason` (ADR-0023).
     #[non_exhaustive]
     pub enum GraphRelationInvalidReason {
@@ -915,7 +915,7 @@ wire_enum! {
     }
 }
 
-wire_enum! {
+sc_composer::wire_enum! {
     /// Closed reason vocabulary for invalid formula relation-rule sidecars.
     pub enum RelationRuleInvalidReason {
         /// The sidecar could not be read or decoded.
@@ -935,7 +935,7 @@ wire_enum! {
     }
 }
 
-wire_enum! {
+sc_composer::wire_enum! {
     /// Closed wire vocabulary for `GraphFormulaUnsupportedReason` (ADR-0023).
     #[non_exhaustive]
     pub enum GraphFormulaUnsupportedReason {

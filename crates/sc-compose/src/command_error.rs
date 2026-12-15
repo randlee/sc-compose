@@ -26,31 +26,18 @@ impl CommandError {
         }
     }
 
-    pub(crate) fn usage_with_code(error: Error, diagnostic_code: DiagnosticCode) -> Self {
-        Self::usage_with_code_and_hints(error, diagnostic_code, Vec::new())
+    /// A failure with a stable code; the exit status comes from the code's class.
+    pub(crate) fn coded(error: Error, code: DiagnosticCode) -> Self {
+        Self::coded_with_hints(error, code, Vec::new())
     }
 
-    pub(crate) fn usage_with_code_and_hints(
+    pub(crate) fn coded_with_hints(
         error: Error,
         diagnostic_code: DiagnosticCode,
-        recovery_hints: Vec<RecoveryHint>,
-    ) -> Self {
-        Self::with_code(
-            crate::exit_codes::USAGE_FAIL,
-            diagnostic_code,
-            error,
-            recovery_hints,
-        )
-    }
-
-    pub(crate) fn with_code(
-        exit_code: i32,
-        diagnostic_code: DiagnosticCode,
-        error: Error,
         recovery_hints: Vec<RecoveryHint>,
     ) -> Self {
         Self {
-            exit_code,
+            exit_code: crate::exit_codes::CLASS_EXIT[diagnostic_code.class() as usize],
             diagnostic_code: Some(diagnostic_code),
             diagnostics: vec![Diagnostic::new(
                 DiagnosticSeverity::Error,
@@ -63,39 +50,23 @@ impl CommandError {
     }
 
     pub(crate) fn compose(error: ComposeError) -> Self {
-        if std::error::Error::source(&error)
-            .is_some_and(<dyn std::error::Error>::is::<sc_composer::OutputCheckError>)
-        {
-            return Self {
-                exit_code: crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
-                diagnostic_code: error.code(),
-                diagnostics: error.diagnostics(),
-                recovery_hints: Vec::new(),
-                error: anyhow!(error),
-            };
-        }
-        let exit_code = match &error {
-            ComposeError::Validation(_) | ComposeError::Render(_) | ComposeError::Include(_) => {
-                crate::exit_codes::VALIDATION_OR_RENDER_FAIL
-            }
-            ComposeError::Resolve(_) | ComposeError::Config(_) => crate::exit_codes::USAGE_FAIL,
-        };
+        let checked = std::error::Error::source(&error)
+            .is_some_and(<dyn std::error::Error>::is::<sc_composer::OutputCheckError>);
         Self {
-            exit_code,
+            exit_code: crate::exit_codes::CLASS_EXIT[error.class() as usize],
             diagnostic_code: error.code(),
             diagnostics: error.diagnostics(),
-            recovery_hints: compose_error_recovery_hints(&error),
+            recovery_hints: if checked {
+                Vec::new()
+            } else {
+                error.recovery_hints().to_vec()
+            },
             error: anyhow!(error),
         }
     }
 
     pub(crate) fn render_write(error: Error) -> Self {
-        Self::with_code(
-            crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
-            DiagnosticCode::ErrRenderWrite,
-            error,
-            Vec::new(),
-        )
+        Self::coded(error, DiagnosticCode::ErrRenderWrite)
     }
 
     pub(crate) fn write_output(error: WriteError) -> Self {
@@ -104,21 +75,12 @@ impl CommandError {
         let error = anyhow!(error);
         diagnostic.message = format!("{error:#}");
         Self {
-            exit_code: crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
+            exit_code: crate::exit_codes::CLASS_EXIT[diagnostic.code.class() as usize],
             diagnostic_code: Some(diagnostic.code),
             diagnostics: vec![diagnostic],
             recovery_hints,
             error,
         }
-    }
-
-    pub(crate) fn stdin_double_read() -> Self {
-        Self::with_code(
-            crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
-            DiagnosticCode::ErrRenderStdinDoubleRead,
-            anyhow!("guidance and prompt cannot both read from stdin"),
-            Vec::new(),
-        )
     }
 }
 
@@ -185,14 +147,6 @@ fn located_render_include_chain(error: &Error) -> Option<String> {
     })
 }
 
-fn compose_error_recovery_hints(error: &ComposeError) -> Vec<RecoveryHint> {
-    match error {
-        ComposeError::Validation(error) => error.recovery_hints().to_vec(),
-        ComposeError::Config(error) => error.recovery_hints().to_vec(),
-        ComposeError::Resolve(_) | ComposeError::Include(_) | ComposeError::Render(_) => Vec::new(),
-    }
-}
-
 #[cfg(test)]
 mod write_error_tests {
     #[test]
@@ -241,5 +195,26 @@ mod write_error_tests {
             .unwrap();
         assert!(hint.ends_with("records\\u{202E}.jsonl"), "{hint}");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "{}");
+    }
+}
+
+#[cfg(test)]
+mod exit_class_tests {
+    use sc_composer::{DiagnosticCode, ErrorClass, ErrorClass::*};
+
+    const V190: &[(&str, ErrorClass, i32, Option<&str>)] =
+        include!("../../sc-composer/tests/data/error_class_v190.in");
+
+    #[test]
+    fn every_code_keeps_its_v190_exit_status() {
+        assert_eq!(V190.len(), DiagnosticCode::ALL.len());
+        for (code, (wire, _, exit, _)) in DiagnosticCode::ALL.iter().zip(V190) {
+            assert_eq!(code.as_str(), *wire);
+            assert_eq!(
+                crate::exit_codes::CLASS_EXIT[code.class() as usize],
+                *exit,
+                "{wire}"
+            );
+        }
     }
 }

@@ -1,5 +1,8 @@
 //! Frontmatter section normalization, diagnostics, and pass validation.
 
+use crate::messages::{
+    DUPLICATE_EXPLICIT_PASS, INVALID_FRONTMATTER_VARIABLE, INVALID_FRONTMATTER_VARIABLE_2,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
@@ -77,7 +80,7 @@ fn parse_variable_name(name: &str, section: &str) -> Result<VariableName, Config
     VariableName::new(name).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!("invalid frontmatter variable name: {error}"),
+            crate::fill(INVALID_FRONTMATTER_VARIABLE, &[&error]),
         )
         .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
             key: section.to_owned(),
@@ -117,7 +120,7 @@ fn parse_default_entry(
     let variable = VariableName::new(name).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!("invalid frontmatter {section_name} variable name: {error}"),
+            crate::fill(INVALID_FRONTMATTER_VARIABLE_2, &[&section_name, &error]),
         )
         .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
             key: section_name.to_owned(),
@@ -136,10 +139,7 @@ pub(super) fn validate_explicit_pass_numbers(passes: &[Frontmatter]) -> Result<(
         {
             return Err(ValidationError::new(
                 DiagnosticCode::ErrConfigParse,
-                format!(
-                    "duplicate explicit pass number in stacked frontmatter: {}",
-                    frontmatter.pass_number()
-                ),
+                crate::fill(DUPLICATE_EXPLICIT_PASS, &[&frontmatter.pass_number()]),
             )
             .into());
         }

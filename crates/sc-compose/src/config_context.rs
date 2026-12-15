@@ -1,5 +1,6 @@
 //! One explicit configuration snapshot for a CLI invocation.
 
+use crate::messages::FAILED_TO_DETERMINE;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
@@ -45,7 +46,7 @@ impl CommandContext {
 
     pub(crate) fn pass_inputs(&self) -> Result<&[crate::cli::PassInputArgs], crate::CommandError> {
         self.passes.as_deref().map_err(|error| {
-            crate::CommandError::usage_with_code_and_hints(
+            crate::CommandError::coded_with_hints(
                 anyhow::anyhow!(error.clone()),
                 DiagnosticCode::ErrConfigParse,
                 vec![sc_composer::RecoveryHint::new(
@@ -168,7 +169,7 @@ fn command_root(command: &Command) -> Option<&Path> {
 pub(crate) fn setting_path(value: Option<&PathBuf>, name: &str) -> Result<PathBuf> {
     value
         .cloned()
-        .with_context(|| format!("failed to determine {name}"))
+        .with_context(|| sc_composer::fill(FAILED_TO_DETERMINE, &[&name]))
 }
 
 #[cfg(test)]
