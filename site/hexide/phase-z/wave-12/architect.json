@@ -1,0 +1,16 @@
+{
+  "reviewer": "arch-comp",
+  "mode": "triage",
+  "scope": [
+    "crates/sc-composer-beads"
+  ],
+  "frozen_head": "ec1e6860929434d06a335045bf845be2af28fe24",
+  "crates": [],
+  "findings": [],
+  "net_line_delta": 0,
+  "triage": [],
+  "overages": [],
+  "limit_changes": [],
+  "removal_accounting": "Bugs-only triage: no removal findings this wave.",
+  "summary": "Wave 12 fixed the Windows snapshot-path redaction defect: argv and Presented now share the public_path_display spelling at both bd call sites (graph cook, apply create --graph), with a deterministic unix reproducer via the PUBLIC_PATH_MARKER seam. Review and QA were null. Windows runtime is confirmed only by hosted CI on landing PR #1221."
+}
