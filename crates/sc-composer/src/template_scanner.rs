@@ -68,6 +68,68 @@ pub fn next_jinja_variable_expression(
     None
 }
 
+/// Byte offsets for an ordinary expression eligible for delimiter folding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FoldableExpressionSpan {
+    /// Byte offset of the opening delimiter.
+    pub open: usize,
+    /// Byte offset of the closing delimiter, or `None` when unterminated.
+    pub close: Option<usize>,
+}
+
+/// Find the next ordinary expression outside comments, statements, raw blocks,
+/// and triple-brace expressions. Unterminated tags stop the scan.
+#[must_use]
+pub fn next_foldable_expression(source: &str, mut offset: usize) -> Option<FoldableExpressionSpan> {
+    if !source.is_char_boundary(offset) {
+        return None;
+    }
+    while offset < source.len() {
+        offset += source[offset..].find('{')?;
+        let rest = &source[offset..];
+        let end = if let Some(body) = rest.strip_prefix("{{{") {
+            top_level_closing(body, "}}}").map(|end| 3 + end + 3)
+        } else if let Some(body) = rest.strip_prefix("{#") {
+            body.find("#}").map(|end| 2 + end + 2)
+        } else if let Some(body) = rest.strip_prefix("{%") {
+            let end = top_level_closing(body, "%}")? + 2;
+            if statement_name(&rest[2..end]) == "raw" {
+                raw_block_end(rest, end + 2)
+            } else {
+                Some(end + 2)
+            }
+        } else if rest.starts_with("{{") && !matches!(rest.as_bytes().get(2), Some(b'%' | b'#')) {
+            return Some(FoldableExpressionSpan {
+                open: offset,
+                close: top_level_closing(&rest[2..], "}}").map(|end| offset + 2 + end),
+            });
+        } else {
+            Some(1)
+        };
+        offset += end?;
+    }
+    None
+}
+
+fn top_level_closing(text: &str, delimiter: &str) -> Option<usize> {
+    let mut quote = QuoteState::default();
+    let mut depth = 0usize;
+    for (index, character) in text.char_indices() {
+        if quote.consume(character) {
+            continue;
+        }
+        if depth == 0 && text[index..].starts_with(delimiter) {
+            return Some(index);
+        }
+        match character {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    None
+}
+
 #[derive(Default)]
 pub(crate) struct QuoteState {
     quote: Option<char>,
@@ -159,7 +221,9 @@ pub(crate) fn split_top_level_once(input: &str, separator: char) -> Option<(&str
 }
 
 fn statement_name(text: &str) -> &str {
-    text.trim().trim_matches(['-', '+']).trim()
+    let text = text.strip_prefix(['-', '+']).unwrap_or(text);
+    let text = text.strip_suffix(['-', '+']).unwrap_or(text);
+    text.trim_matches(|c: char| c.is_ascii_whitespace())
 }
 
 pub(crate) fn raw_block_end(source: &str, mut offset: usize) -> Option<usize> {
@@ -256,6 +320,40 @@ pub(crate) fn line_column(source: &str, offset: usize) -> (usize, usize) {
 
 #[cfg(test)]
 mod location_tests {
+    #[test]
+    fn non_ascii_whitespace_does_not_close_raw_block() {
+        let source = "{% raw %}A{% endraw\u{a0}%}{{ x }}{% endraw %}|{{ x }}";
+        let raw_start = "{% raw %}".len();
+        let expected_end = source.find("{% endraw %}").unwrap() + "{% endraw %}".len();
+        assert_eq!(super::raw_block_end(source, raw_start), Some(expected_end));
+        let span = super::next_jinja_variable_expression(source, 0).unwrap();
+        assert_eq!(span.open, source.rfind("{{ x }}").unwrap());
+    }
+
+    #[test]
+    fn repeated_control_markers_do_not_close_raw_block() {
+        let source = "{% raw %}A{%-- endraw %}{{ x }}{% endraw %}|{{ x }}";
+        let expected_end = source.find("{% endraw %}").unwrap() + "{% endraw %}".len();
+        assert_eq!(
+            super::raw_block_end(source, "{% raw %}".len()),
+            Some(expected_end)
+        );
+        let span = super::next_jinja_variable_expression(source, 0).unwrap();
+        assert_eq!(span.open, source.rfind("{{ x }}").unwrap());
+    }
+
+    #[test]
+    fn whitespace_after_control_marker_does_not_close_raw_block() {
+        let source = "{% raw %}A{% endraw - %}{{ x }}{% endraw %}|{{ x }}";
+        let expected_end = source.find("{% endraw %}").unwrap() + "{% endraw %}".len();
+        assert_eq!(
+            super::raw_block_end(source, "{% raw %}".len()),
+            Some(expected_end)
+        );
+        let span = super::next_jinja_variable_expression(source, 0).unwrap();
+        assert_eq!(span.open, source.rfind("{{ x }}").unwrap());
+    }
+
     #[test]
     fn overlapping_raw_delimiter_matches_renderer_and_discovery() {
         for (template, expected) in [
