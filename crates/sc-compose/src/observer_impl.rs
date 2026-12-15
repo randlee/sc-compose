@@ -4,8 +4,8 @@ use std::sync::LazyLock;
 use crate::observability::service_name;
 use sc_composer::to_forward_slash;
 use sc_composer::{
-    CompositionObserver, IncludeOutcomeEvent, RenderOutcomeEvent, ResolveAttemptEvent,
-    ResolveOutcomeEvent, ValidationOutcomeEvent,
+    CompositionObserver, DiagnosticCode, IncludeOutcomeEvent, RenderOutcomeEvent,
+    ResolveAttemptEvent, ResolveOutcomeEvent, ValidationOutcomeEvent,
 };
 use sc_observability::v2::Logger;
 use sc_observability::{
@@ -183,6 +183,24 @@ impl CliObserver {
     }
 }
 
+/// Builds a log field map from `key => value` rows; `None` values are left out.
+macro_rules! fields {
+    ($($key:literal => $value:expr),* $(,)?) => {{
+        let mut map = Map::new();
+        $(map.insert($key.to_owned(), json!($value));)*
+        map.retain(|_, value| !value.is_null());
+        map
+    }};
+}
+
+fn code_diagnostic(
+    code: Option<DiagnosticCode>,
+    message: &str,
+    fields: &Map<String, Value>,
+) -> Option<Diagnostic> {
+    code.map(|code| event_diagnostic(code.as_str(), message, fields))
+}
+
 fn event_diagnostic(code: &str, message: &str, fields: &Map<String, Value>) -> Diagnostic {
     Diagnostic {
         timestamp: Timestamp::now_utc(),
@@ -225,8 +243,7 @@ impl Drop for CliObserver {
 
 impl CompositionObserver for CliObserver {
     fn on_resolve_attempt(&mut self, event: &ResolveAttemptEvent) {
-        let mut fields = Map::new();
-        fields.insert("template".to_owned(), json!(event.template));
+        let fields = fields! { "template" => event.template };
         self.emit_record(LogRecord::new(
             &RESOLVE_ATTEMPT,
             Level::Info,
@@ -242,26 +259,13 @@ impl CompositionObserver for CliObserver {
         } else {
             (&*RESOLVE_RESOLVED, Level::Info, "resolve completed")
         };
-        let mut fields = Map::new();
-        fields.insert(
-            "attempted_paths".to_owned(),
-            json!(crate::forward_slashes(&event.attempted_paths)),
-        );
-        if let Some(path) = &event.resolved_path {
-            fields.insert("resolved_path".to_owned(), json!(to_forward_slash(path)));
-        }
-        if let Some(code) = event.code {
-            fields.insert("diagnostic_code".to_owned(), json!(code.as_str()));
-        }
-        self.emit_record(LogRecord::new(
-            labels,
-            level,
-            message,
-            event
-                .code
-                .map(|code| event_diagnostic(code.as_str(), "resolve failed", &fields)),
-            fields,
-        ));
+        let fields = fields! {
+            "attempted_paths" => crate::forward_slashes(&event.attempted_paths),
+            "resolved_path" => event.resolved_path.as_deref().map(to_forward_slash),
+            "diagnostic_code" => event.code.map(DiagnosticCode::as_str),
+        };
+        let diagnostic = code_diagnostic(event.code, "resolve failed", &fields);
+        self.emit_record(LogRecord::new(labels, level, message, diagnostic, fields));
     }
 
     fn on_include_outcome(&mut self, event: &IncludeOutcomeEvent) {
@@ -274,46 +278,25 @@ impl CompositionObserver for CliObserver {
                 "include expansion completed",
             )
         };
-        let mut fields = Map::new();
-        fields.insert(
-            "resolved_files".to_owned(),
-            json!(crate::forward_slashes(&event.resolved_files)),
-        );
-        fields.insert(
-            "include_chain".to_owned(),
-            json!(crate::forward_slashes(&event.include_chain)),
-        );
-        if let Some(code) = event.code {
-            fields.insert("diagnostic_code".to_owned(), json!(code.as_str()));
-        }
-        self.emit_record(LogRecord::new(
-            labels,
-            level,
-            message,
-            event
-                .code
-                .map(|code| event_diagnostic(code.as_str(), "include expansion failed", &fields)),
-            fields,
-        ));
+        let fields = fields! {
+            "resolved_files" => crate::forward_slashes(&event.resolved_files),
+            "include_chain" => crate::forward_slashes(&event.include_chain),
+            "diagnostic_code" => event.code.map(DiagnosticCode::as_str),
+        };
+        let diagnostic = code_diagnostic(event.code, "include expansion failed", &fields);
+        self.emit_record(LogRecord::new(labels, level, message, diagnostic, fields));
     }
 
     fn on_validation_outcome(&mut self, event: &ValidationOutcomeEvent) {
         let failed = !event.errors.is_empty();
         let warnings = event.warnings.len();
-        let errors = event.errors.len();
-        let mut fields = Map::new();
-        fields.insert("warning_count".to_owned(), json!(warnings));
-        fields.insert("error_count".to_owned(), json!(errors));
-        if let Some(diagnostic) = event.errors.first().or_else(|| event.warnings.first()) {
-            fields.insert(
-                "diagnostic_code".to_owned(),
-                json!(diagnostic.code.as_str()),
-            );
-            fields.insert(
-                "diagnostic_message".to_owned(),
-                json!(diagnostic.message.clone()),
-            );
-        }
+        let first = event.errors.first().or_else(|| event.warnings.first());
+        let fields = fields! {
+            "warning_count" => warnings,
+            "error_count" => event.errors.len(),
+            "diagnostic_code" => first.map(|diagnostic| diagnostic.code.as_str()),
+            "diagnostic_message" => first.map(|diagnostic| &diagnostic.message),
+        };
         self.emit_record(LogRecord::new(
             if failed {
                 &VALIDATE_FAILED
@@ -334,24 +317,18 @@ impl CompositionObserver for CliObserver {
             } else {
                 "validation completed"
             },
-            event
-                .errors
-                .first()
-                .or_else(|| event.warnings.first())
-                .map(composer_diagnostic),
+            first.map(composer_diagnostic),
             fields,
         ));
     }
 
     fn on_render_outcome(&mut self, event: &RenderOutcomeEvent) {
         let failed = event.code.is_some();
-        let mut fields = Map::new();
-        if let Some(rendered_bytes) = event.rendered_bytes {
-            fields.insert("rendered_bytes".to_owned(), json!(rendered_bytes));
-        }
-        if let Some(code) = event.code {
-            fields.insert("diagnostic_code".to_owned(), json!(code.as_str()));
-        }
+        let fields = fields! {
+            "rendered_bytes" => event.rendered_bytes,
+            "diagnostic_code" => event.code.map(DiagnosticCode::as_str),
+        };
+        let diagnostic = code_diagnostic(event.code, "render failed", &fields);
         self.emit_record(LogRecord::new(
             if failed {
                 &RENDER_FAILED
@@ -364,9 +341,7 @@ impl CompositionObserver for CliObserver {
             } else {
                 "render completed"
             },
-            event
-                .code
-                .map(|code| event_diagnostic(code.as_str(), "render failed", &fields)),
+            diagnostic,
             fields,
         ));
     }
@@ -374,9 +349,10 @@ impl CompositionObserver for CliObserver {
 
 impl CliObserver {
     pub(crate) fn on_command_start(&mut self, event: &CommandStartEvent) {
-        let mut fields = Map::new();
-        fields.insert("command".to_owned(), json!(event.command_name));
-        fields.insert("json_output".to_owned(), json!(event.json_output));
+        let fields = fields! {
+            "command" => event.command_name,
+            "json_output" => event.json_output,
+        };
         self.emit_record(LogRecord::new(
             &COMMAND_STARTED,
             Level::Info,
@@ -388,17 +364,14 @@ impl CliObserver {
 
     pub(crate) fn on_command_end(&mut self, event: &CommandEndEvent) {
         let success = event.success;
-        let mut fields = Map::new();
-        fields.insert("command".to_owned(), json!(event.command_name));
-        fields.insert("exit_code".to_owned(), json!(event.exit_code));
-        fields.insert("elapsed_ms".to_owned(), json!(event.elapsed_ms));
-        fields.insert("json_output".to_owned(), json!(event.json_output));
-        if let Some(code) = &event.diagnostic_code {
-            fields.insert("diagnostic_code".to_owned(), json!(code));
-        }
-        if let Some(message) = &event.diagnostic_message {
-            fields.insert("diagnostic_message".to_owned(), json!(message));
-        }
+        let fields = fields! {
+            "command" => event.command_name,
+            "exit_code" => event.exit_code,
+            "elapsed_ms" => event.elapsed_ms,
+            "json_output" => event.json_output,
+            "diagnostic_code" => event.diagnostic_code.as_ref(),
+            "diagnostic_message" => event.diagnostic_message.as_ref(),
+        };
         self.emit_record(LogRecord::new(
             if success {
                 &COMMAND_COMPLETED
@@ -438,40 +411,21 @@ fn schema_version() -> SchemaVersion {
     }
 }
 
-/// Normalize a static event target into the validated observability newtype.
-fn target_category(value: &str) -> Result<TargetCategory, ValueValidationError> {
-    TargetCategory::new(value)
-}
-
-/// Normalize a static event action into the validated observability newtype.
-fn action_name(value: &str) -> Result<ActionName, ValueValidationError> {
-    ActionName::new(value)
-}
-
-/// Normalize a static event outcome into the validated observability newtype.
-fn outcome_label(value: &str) -> Result<OutcomeLabel, ValueValidationError> {
-    OutcomeLabel::new(value)
-}
-
-fn fallback_target_category() -> TargetCategory {
-    match TargetCategory::new(FALLBACK_TARGET) {
-        Ok(value) => value,
-        Err(error) => panic!("invalid fallback target {FALLBACK_TARGET:?}: {error}"),
-    }
-}
-
-fn fallback_action_name() -> ActionName {
-    match ActionName::new(FALLBACK_ACTION) {
-        Ok(value) => value,
-        Err(error) => panic!("invalid fallback action {FALLBACK_ACTION:?}: {error}"),
-    }
-}
-
-fn fallback_outcome_label() -> OutcomeLabel {
-    match OutcomeLabel::new(FALLBACK_OUTCOME) {
-        Ok(value) => value,
-        Err(error) => panic!("invalid fallback outcome {FALLBACK_OUTCOME:?}: {error}"),
-    }
+/// Validates one label, recording the rejected request and degrading to `fallback`.
+fn normalize_label<T>(
+    kind: &str,
+    requested: &str,
+    fallback: &str,
+    new: fn(&str) -> Result<T, ValueValidationError>,
+    fields: &mut Map<String, Value>,
+    errors: &mut Vec<String>,
+) -> T {
+    new(requested).unwrap_or_else(|error| {
+        fields.insert(format!("requested_{kind}"), json!(requested));
+        errors.push(format!("{kind} {requested:?}: {error}"));
+        new(fallback)
+            .unwrap_or_else(|error| panic!("invalid fallback {kind} {fallback:?}: {error}"))
+    })
 }
 
 fn normalize_event_labels(
@@ -483,39 +437,36 @@ fn normalize_event_labels(
     #[cfg(test)]
     LABEL_NORMALIZATIONS.with(|count| count.set(count.get() + 1));
     let mut errors = Vec::new();
-
-    let normalized_target = match target_category(target) {
-        Ok(value) => value,
-        Err(error) => {
-            fields.insert("requested_target".to_owned(), json!(target));
-            errors.push(format!("target {target:?}: {error}"));
-            fallback_target_category()
-        }
-    };
-
-    let normalized_action = match action_name(action) {
-        Ok(value) => value,
-        Err(error) => {
-            fields.insert("requested_action".to_owned(), json!(action));
-            errors.push(format!("action {action:?}: {error}"));
-            fallback_action_name()
-        }
-    };
-
-    let normalized_outcome = outcome.map(|value| match outcome_label(value) {
-        Ok(label) => label,
-        Err(error) => {
-            fields.insert("requested_outcome".to_owned(), json!(value));
-            errors.push(format!("outcome {value:?}: {error}"));
-            fallback_outcome_label()
-        }
+    let target = normalize_label(
+        "target",
+        target,
+        FALLBACK_TARGET,
+        |value| TargetCategory::new(value),
+        fields,
+        &mut errors,
+    );
+    let action = normalize_label(
+        "action",
+        action,
+        FALLBACK_ACTION,
+        |value| ActionName::new(value),
+        fields,
+        &mut errors,
+    );
+    let outcome = outcome.map(|value| {
+        normalize_label(
+            "outcome",
+            value,
+            FALLBACK_OUTCOME,
+            |value| OutcomeLabel::new(value),
+            fields,
+            &mut errors,
+        )
     });
-
     if !errors.is_empty() {
         fields.insert("label_validation_errors".to_owned(), json!(errors));
     }
-
-    (normalized_target, normalized_action, normalized_outcome)
+    (target, action, outcome)
 }
 
 #[cfg(test)]
@@ -540,12 +491,12 @@ mod tests {
         CommandStartEvent, EventLabels, INCLUDE_EXPANDED, INCLUDE_FAILED, LABEL_NORMALIZATIONS,
         LogRecord, RENDER_COMPLETED, RENDER_FAILED, RESOLVE_ATTEMPT, RESOLVE_FAILED,
         RESOLVE_RESOLVED, RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent,
-        VALIDATE_COMPLETED, VALIDATE_FAILED, ValidationOutcomeEvent, action_name, outcome_label,
-        schema_version, service_name, target_category,
+        VALIDATE_COMPLETED, VALIDATE_FAILED, ValidationOutcomeEvent, schema_version, service_name,
     };
     use sc_composer::{
         CompositionObserver, Diagnostic, DiagnosticCode, DiagnosticSeverity, IncludeOutcomeEvent,
     };
+    use sc_observability::{ActionName, OutcomeLabel, TargetCategory};
 
     #[test]
     fn static_schema_and_fallback_labels_satisfy_released_validation() {
@@ -1051,23 +1002,14 @@ mod tests {
             timestamp: Timestamp::now_utc(),
             level: Level::Info,
             service: service_name(),
-            target: match target_category("compose.command") {
-                Ok(value) => value,
-                Err(error) => panic!("valid target: {error}"),
-            },
-            action: match action_name("preflight") {
-                Ok(value) => value,
-                Err(error) => panic!("valid action: {error}"),
-            },
+            target: TargetCategory::new("compose.command").expect("valid target"),
+            action: ActionName::new("preflight").expect("valid action"),
             message: Some(message.to_owned()),
             identity: ProcessIdentity::default(),
             trace: None,
             request_id: None,
             correlation_id: None,
-            outcome: Some(match outcome_label("success") {
-                Ok(value) => value,
-                Err(error) => panic!("valid outcome: {error}"),
-            }),
+            outcome: Some(OutcomeLabel::new("success").expect("valid outcome")),
             diagnostic: None,
             state_transition: None,
             fields: Map::new(),
