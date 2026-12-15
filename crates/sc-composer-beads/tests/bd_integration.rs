@@ -20,8 +20,8 @@ use bounded_command::{run_command, try_run_command};
 mod fake_exec;
 
 use sc_composer_beads::{
-    BEADS_SCHEMA_V1, BeadComposeRequest, BeadOperation, BeadOutcome, CommandSpec,
-    PourAuthorization, ProcessOutput, ProcessRunner,
+    BEADS_SCHEMA_V1, BeadComposeRequest, BeadExecutionOptions, BeadOperation, BeadOutcome,
+    BeadRenderBy, CommandSpec, PourAuthorization, ProcessOutput, ProcessRunner,
 };
 use serde_json::{Map, json};
 
@@ -64,12 +64,13 @@ fn pinned_bd_cooks_and_previews_rendered_toml_and_json_formulas() {
             .join(format!("{formula_name}.formula.{extension}"));
         let template = root.join("templates").join(fixture);
         copy_fixture(fixture, &template);
-        let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
-            &request(&root, &template, output.clone(), formula_name, &bd),
-            &sc_composer_beads::BeadExecutionOptions::default(),
-            &sc_composer_beads::StdProcessRunner,
+        let receipt = execute_bead_request(&request(
+            &root,
+            &template,
+            output.clone(),
+            formula_name,
+            &bd,
         ))
-        .map(|outcome| outcome.receipt)
         .expect("valid Beads request");
         assert_eq!(
             receipt.outcome,
@@ -131,13 +132,8 @@ fn pinned_bd_missing_required_release_name_returns_a_failure_receipt() {
     missing_variable.bead_variables.clear();
     missing_variable.pour_authorization = Some(PourAuthorization::CreatePersistentBeads);
 
-    let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
-        &missing_variable,
-        &sc_composer_beads::BeadExecutionOptions::default(),
-        &sc_composer_beads::StdProcessRunner,
-    ))
-    .map(|outcome| outcome.receipt)
-    .expect("a required Beads variable failure must return a receipt");
+    let receipt = execute_bead_request(&missing_variable)
+        .expect("a required Beads variable failure must return a receipt");
 
     assert_eq!(
         receipt.outcome,
@@ -148,6 +144,23 @@ fn pinned_bd_missing_required_release_name_returns_a_failure_receipt() {
     );
     assert_eq!(receipt.stages.len(), 4, "{receipt:#?}");
     remove_temporary_workspace(&root).expect("remove temporary Beads workspace");
+}
+
+fn execute_bead_request(
+    request: &BeadComposeRequest,
+) -> Result<sc_composer_beads::BeadComposeReceipt, sc_composer_beads::BeadComposeError> {
+    let options = BeadExecutionOptions {
+        render_by: BeadRenderBy::Bd,
+        strict: false,
+    };
+    sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        request,
+        &options,
+        &BoundedRunner {
+            root: &request.working_directory,
+        },
+    ))
+    .map(|outcome| outcome.receipt)
 }
 
 struct BoundedRunner<'a> {
@@ -312,13 +325,8 @@ fn unauthorized_pour_does_not_start_the_pinned_beads_binary(root: &Path, bd: &Pa
     let mut request = request(root, &template, output, "unauthorized-pour", &probe);
     request.operation = BeadOperation::Pour;
 
-    let error = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
-        &request,
-        &sc_composer_beads::BeadExecutionOptions::default(),
-        &sc_composer_beads::StdProcessRunner,
-    ))
-    .map(|outcome| outcome.receipt)
-    .expect_err("persistent pour without authorization must be refused");
+    let error = execute_bead_request(&request)
+        .expect_err("persistent pour without authorization must be refused");
     assert_eq!(error.code(), "BEADS_POUR_AUTH_REQUIRED");
     assert!(
         !marker.exists(),
@@ -366,18 +374,13 @@ fn missing_executable_is_reported_before_any_real_beads_stage(root: &Path) {
         .join(".beads")
         .join("formulas")
         .join("unavailable.formula.toml");
-    let error = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
-        &request(
-            root,
-            &template,
-            output,
-            "unavailable",
-            Path::new("missing-bd-executable"),
-        ),
-        &sc_composer_beads::BeadExecutionOptions::default(),
-        &sc_composer_beads::StdProcessRunner,
+    let error = execute_bead_request(&request(
+        root,
+        &template,
+        output,
+        "unavailable",
+        Path::new("missing-bd-executable"),
     ))
-    .map(|outcome| outcome.receipt)
     .expect_err("a missing executable must not be treated as a process failure receipt");
     assert_eq!(error.code(), "BEADS_BD_UNAVAILABLE");
 }
@@ -389,12 +392,13 @@ fn invalid_formula_fails_cook(root: &Path, bd: &Path) {
         .join(".beads")
         .join("formulas")
         .join("invalid.formula.toml");
-    let invalid = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
-        &request(root, &invalid_template, invalid_output, "invalid", bd),
-        &sc_composer_beads::BeadExecutionOptions::default(),
-        &sc_composer_beads::StdProcessRunner,
+    let invalid = execute_bead_request(&request(
+        root,
+        &invalid_template,
+        invalid_output,
+        "invalid",
+        bd,
     ))
-    .map(|outcome| outcome.receipt)
     .expect("invalid formula creates a failure receipt");
     assert_eq!(
         invalid.outcome,
@@ -427,18 +431,13 @@ fn redirected_registry_is_resolved_by_bd_where(root: &Path, bd: &Path) {
         .join(".beads")
         .join("formulas")
         .join("redirect-workflow.formula.toml");
-    let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
-        &request(
-            &redirected_worktree,
-            &template,
-            output,
-            "redirect-workflow",
-            bd,
-        ),
-        &sc_composer_beads::BeadExecutionOptions::default(),
-        &sc_composer_beads::StdProcessRunner,
+    let receipt = execute_bead_request(&request(
+        &redirected_worktree,
+        &template,
+        output,
+        "redirect-workflow",
+        bd,
     ))
-    .map(|outcome| outcome.receipt)
     .expect("redirected registry request");
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
 }
@@ -458,13 +457,8 @@ fn same_name_extension_shadowing_blocks_preview(root: &Path, bd: &Path) {
         .join(".beads")
         .join("formulas")
         .join("toml-workflow.formula.toml");
-    let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
-        &request(root, &template, output, "toml-workflow", bd),
-        &sc_composer_beads::BeadExecutionOptions::default(),
-        &sc_composer_beads::StdProcessRunner,
-    ))
-    .map(|outcome| outcome.receipt)
-    .expect("shadowing creates a failure receipt");
+    let receipt = execute_bead_request(&request(root, &template, output, "toml-workflow", bd))
+        .expect("shadowing creates a failure receipt");
     assert_eq!(
         receipt.outcome,
         BeadOutcome::Failed {
