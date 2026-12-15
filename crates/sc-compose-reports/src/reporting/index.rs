@@ -71,8 +71,12 @@ pub enum ReportIndexError {
         path: PathBuf,
         source: serde_json::Error,
     },
-    #[error("invalid report output")]
-    Output(#[source] super::output::OutputError),
+    #[error("invalid report output {}", path.display())]
+    Output {
+        path: PathBuf,
+        #[source]
+        source: super::output::OutputError,
+    },
     #[error("invalid report metadata {}: {message}", path.display())]
     InvalidMetadata { path: PathBuf, message: String },
     #[error("failed to inspect report evidence {}", path.display())]
@@ -150,8 +154,12 @@ fn index_entry(
         }
         let report_root = latest_report_root(&report.id);
         for artifact in &metadata.artifacts {
-            validate_artifact(Path::new(artifact), &report_root)
-                .map_err(ReportIndexError::Output)?;
+            validate_artifact(Path::new(artifact), &report_root).map_err(|source| {
+                ReportIndexError::Output {
+                    path: root.join(&report.metadata),
+                    source,
+                }
+            })?;
         }
         status = Some(metadata.status);
         produced_at = Some(metadata.produced_at);
@@ -190,4 +198,47 @@ fn read_metadata(root: &Path, relative_path: &Path) -> Result<ReportMetadata, Re
     })?;
     serde_json::from_slice(&bytes)
         .map_err(|source| ReportIndexError::ParseMetadata { path, source })
+}
+
+#[cfg(test)]
+mod typed_source_tests {
+    use crate::fs_fixture::{temp_root, write_file};
+    use std::error::Error;
+    use std::path::PathBuf;
+
+    #[test]
+    fn index_output_error_keeps_typed_source_and_metadata_path_once() {
+        let root = temp_root("index-output-context");
+        let entrypoint = PathBuf::from("reports/latest/demo/index.html");
+        let metadata = PathBuf::from("reports/latest/demo/report.json");
+        write_file(&root.join(&entrypoint), "report");
+        write_file(&root.join(&metadata), &serde_json::json!({
+            "report_id": "demo", "kind": "test", "produced_at": "controlled", "status": "pass",
+            "entrypoint": "reports/latest/demo/index.html", "artifacts": ["reports/latest/other/out.html"]
+        }).to_string());
+        let error = super::index_entry(
+            &root,
+            crate::reporting::catalog::ReportDefinition {
+                id: "demo".to_owned(),
+                kind: "test".to_owned(),
+                producer: "test".to_owned(),
+                required: true,
+                entrypoint,
+                metadata: metadata.clone(),
+            },
+        )
+        .unwrap_err();
+        let expected_path = root.join(&metadata);
+        assert!(
+            matches!(&error, super::ReportIndexError::Output { path, .. } if path == &expected_path)
+        );
+        let source = error.source().expect("typed output source");
+        assert!(source.is::<crate::reporting::output::OutputError>());
+        assert_eq!(
+            format!("{error}\n{source}")
+                .matches(expected_path.display().to_string().as_str())
+                .count(),
+            1
+        );
+    }
 }
