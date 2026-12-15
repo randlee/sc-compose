@@ -6,7 +6,8 @@ max_production_lines = 1000
 [line_counts.exclusions]
 "crates/sc-compose-reports/src/reporting/template_constants.rs" = "data-only constants: report template families"
 "crates/sc-compose-reports/src/reporting/scaffold_constants.rs" = "data-only constants: starter scaffold assets and paths"
-"crates/sc-composer-beads/src/error/codes.rs" = "data-only constants: BEADS_* code source of truth"
+"crates/sc-composer-beads/src/error/codes.rs" = "data-only constants: BEADS_* codes and per-condition rows with message templates and recovery hints"
+"crates/sc-composer-beads/src/error/messages.rs" = "data-only constants: run-time-selected Beads message and recovery text"
 
 [identities]
 forbidden_literals = ["randlee", "team-lead", "arch-comp", "arch-ccomp", "comp", "comps", "team-lead@example.invalid", "ATM_HOME"]

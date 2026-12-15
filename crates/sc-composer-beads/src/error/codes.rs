@@ -176,55 +176,430 @@ impl BeadComposeError {
     ];
 }
 
-bead_codes! {
-    REQUEST_READ_FAILED = REQUEST_READ_FAILED_CODE, Request;
-    DIRECT_REQUEST_INVALID = DIRECT_REQUEST_INVALID_CODE, Request;
-    DIRECT_STAGING_FAILED = DIRECT_STAGING_FAILED_CODE, Execution;
-    DIRECT_SOURCE_FAILED = DIRECT_SOURCE_FAILED_CODE, Execution;
-    DIRECT_SNAPSHOT_FAILED = DIRECT_SNAPSHOT_FAILED_CODE, Execution;
-    REQUEST_DESERIALIZATION_FAILED = REQUEST_DESERIALIZATION_FAILED_CODE, Request;
-    RELATION_ENDPOINT_INVALID = RELATION_ENDPOINT_INVALID_CODE, Request;
-    RELATION_RULE_INVALID = RELATION_RULE_INVALID_CODE, Request;
-    UNKNOWN_SCHEMA = UNKNOWN_SCHEMA_CODE, Request;
-    FORMULA_NOT_FILE = FORMULA_NOT_FILE_CODE, Request;
-    FORMULA_EXTENSION_UNSUPPORTED = FORMULA_EXTENSION_UNSUPPORTED_CODE, Request;
-    TEMPLATE_PATH_INVALID = TEMPLATE_PATH_INVALID_CODE, Request;
-    OUTPUT_PATH_INVALID = OUTPUT_PATH_INVALID_CODE, Request;
-    GRAPH_PLAN_PATH_INVALID = OUTPUT_PATH_INVALID_CODE, Execution, Repour;
-    TEMPLATE_OUTSIDE_WORKING_DIR = TEMPLATE_OUTSIDE_WORKING_DIR_CODE, Request;
-    OUTPUT_OUTSIDE_WORKING_DIR = OUTPUT_OUTSIDE_WORKING_DIR_CODE, Request;
-    OUTPUT_PATH_SYMLINK = OUTPUT_PATH_SYMLINK_CODE, Request;
-    PATH_NOT_UTF8 = PATH_NOT_UTF8_CODE, Request;
-    VARIABLE_KEY_INVALID = VARIABLE_KEY_INVALID_CODE, Request;
-    VARIABLE_KEY_DUPLICATE = VARIABLE_KEY_DUPLICATE_CODE, Request;
-    VARIABLE_VALUE_INVALID = VARIABLE_VALUE_INVALID_CODE, Request;
-    FORMULA_NAME_REQUIRED = FORMULA_NAME_REQUIRED_CODE, Request;
-    POUR_AUTH_REQUIRED = POUR_AUTH_REQUIRED_CODE, Request;
-    POUR_AUTH_INVALID = POUR_AUTH_INVALID_CODE, Request;
-    BD_UNAVAILABLE = BD_UNAVAILABLE_CODE, Execution, Validate;
-    BD_CAPTURE_FAILED = BD_CAPTURE_FAILED_CODE, Execution, Validate;
-    PROCESS_ARGUMENT_INVALID = PROCESS_ARGUMENT_INVALID_CODE, Execution, Validate;
-    PROCESS_OUTPUT_LIMIT = PROCESS_OUTPUT_LIMIT_CODE, Execution;
-    RENDER_FAILED = RENDER_FAILED_CODE, Execution, Render;
-    COOK_FAILED = COOK_FAILED_CODE, Execution, Validate;
-    WHERE_FAILED = WHERE_FAILED_CODE, Execution, ResolveActiveRegistry;
-    FORMULA_OUTSIDE_ACTIVE_REGISTRY = FORMULA_OUTSIDE_ACTIVE_REGISTRY_CODE, Execution, ResolveActiveRegistry;
-    FORMULA_REGISTRY_AMBIGUOUS = FORMULA_REGISTRY_AMBIGUOUS_CODE, Execution, ResolveActiveRegistry;
-    PREVIEW_POUR_FAILED = PREVIEW_POUR_FAILED_CODE, Execution, PreviewPour;
-    POUR_FAILED = POUR_FAILED_CODE, Execution, Pour;
-    GRAPH_PARENT_NOT_FOUND = GRAPH_PARENT_NOT_FOUND_CODE, Execution;
-    GRAPH_ID_INVALID = GRAPH_ID_INVALID_CODE, Execution, Validate;
-    GRAPH_SCOPE_MISMATCH = GRAPH_SCOPE_MISMATCH_CODE, Execution;
-    GRAPH_FORMULA_UNSUPPORTED = GRAPH_FORMULA_UNSUPPORTED_CODE, Execution;
-    GRAPH_RELATION_INVALID = GRAPH_RELATION_INVALID_CODE, Execution;
-    GRAPH_CONFLICT = GRAPH_CONFLICT_CODE, Execution;
-    GRAPH_PLAN_CHANGED = GRAPH_CONFLICT_CODE, Execution, Repour;
-    GRAPH_EDGE_CONFLICT = GRAPH_EDGE_CONFLICT_CODE, Execution;
-    GRAPH_EDGE_MISSING = GRAPH_EDGE_MISSING_CODE, Execution;
-    GRAPH_READ_FAILED = GRAPH_READ_FAILED_CODE, Execution;
-    GRAPH_DIRTY = GRAPH_DIRTY_CODE, Execution, Repour;
-    GRAPH_DIRTY_UNKNOWN = GRAPH_DIRTY_UNKNOWN_CODE, Execution, Repour;
-    GRAPH_APPLY_PARTIAL = GRAPH_APPLY_PARTIAL_CODE, Execution, Repour;
-    GRAPH_APPLY_FAILED = GRAPH_APPLY_FAILED_CODE, Execution;
-    GRAPH_APPLY_UNCONFIRMED = GRAPH_APPLY_UNCONFIRMED_CODE, Execution;
+impl BeadCode {
+    pub(super) const REQUEST_READ_FAILED: Self = Self {
+        code: BeadComposeError::REQUEST_READ_FAILED_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "could not read Beads request `{path}`: {source}; check that the request path exists and is a readable UTF-8 file",
+        recovery: Some(
+            "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it.",
+        ),
+    };
+    pub(super) const DIRECT_REQUEST_INVALID: Self = Self {
+        code: BeadComposeError::DIRECT_REQUEST_INVALID_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "invalid direct-pour request: {value}",
+        recovery: None,
+    };
+    pub(super) const DIRECT_STAGING_FAILED: Self = Self {
+        code: BeadComposeError::DIRECT_STAGING_FAILED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "cannot prepare private formula staging at `{path}`: {source}; check directory permissions",
+        recovery: Some(
+            "Check the reported path, source includes, and filesystem permissions, then retry.",
+        ),
+    };
+    pub(super) const DIRECT_SOURCE_FAILED: Self = Self {
+        code: BeadComposeError::DIRECT_SOURCE_FAILED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "cannot locate formula source `{path}`: {source}; check the source path and permissions",
+        recovery: Some(
+            "Check the reported path, source includes, and filesystem permissions, then retry.",
+        ),
+    };
+    pub(super) const DIRECT_SNAPSHOT_FAILED: Self = Self {
+        code: BeadComposeError::DIRECT_SNAPSHOT_FAILED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "cannot snapshot formula source `{path}`: {source}; check source includes and destination permissions",
+        recovery: Some(
+            "Check the reported path, source includes, and filesystem permissions, then retry.",
+        ),
+    };
+    pub(super) const REQUEST_DESERIALIZATION_FAILED: Self = Self {
+        code: BeadComposeError::REQUEST_DESERIALIZATION_FAILED_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "invalid Beads composition request: {value}",
+        recovery: None,
+    };
+    pub(super) const RELATION_ENDPOINT_INVALID: Self = Self {
+        code: BeadComposeError::RELATION_ENDPOINT_INVALID_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "endpoint `{value}` must have a step: or bead: prefix (ADR-0023)",
+        recovery: None,
+    };
+    pub(super) const RELATION_RULE_INVALID: Self = Self {
+        code: BeadComposeError::RELATION_RULE_INVALID_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "invalid relation rules in `{path}` ({reason}): {detail}",
+        recovery: Some(
+            "Correct the named relation sidecar or supply the required Beads variables, then retry.",
+        ),
+    };
+    pub(super) const UNKNOWN_SCHEMA: Self = Self {
+        code: BeadComposeError::UNKNOWN_SCHEMA_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "unsupported Beads composition schema `{value}`",
+        recovery: None,
+    };
+    pub(super) const FORMULA_NOT_FILE: Self = Self {
+        code: BeadComposeError::FORMULA_NOT_FILE_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "formula path is not a file: {path}",
+        recovery: None,
+    };
+    pub(super) const FORMULA_EXTENSION_UNSUPPORTED: Self = Self {
+        code: BeadComposeError::FORMULA_EXTENSION_UNSUPPORTED_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "unsupported formula extension: {path}",
+        recovery: None,
+    };
+    pub(super) const TEMPLATE_PATH_INVALID: Self = Self {
+        code: BeadComposeError::TEMPLATE_PATH_INVALID_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "invalid template path: {path}",
+        recovery: None,
+    };
+    pub(super) const OUTPUT_PATH_INVALID: Self = Self {
+        code: BeadComposeError::OUTPUT_PATH_INVALID_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "invalid rendered_formula output path `{path}`: {rule}",
+        recovery: Some(
+            "Choose a rendered_formula path whose parent directory exists inside working_directory.",
+        ),
+    };
+    pub(super) const GRAPH_PLAN_PATH_INVALID: Self = Self {
+        code: BeadComposeError::OUTPUT_PATH_INVALID_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::Repour),
+        message: "invalid graph plan output path `{path}`: {rule}",
+        recovery: Some("Choose a writable graph plan path beside rendered_formula."),
+    };
+    pub(super) const TEMPLATE_OUTSIDE_WORKING_DIR: Self = Self {
+        code: BeadComposeError::TEMPLATE_OUTSIDE_WORKING_DIR_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "template path escapes working directory: {path}",
+        recovery: None,
+    };
+    pub(super) const OUTPUT_OUTSIDE_WORKING_DIR: Self = Self {
+        code: BeadComposeError::OUTPUT_OUTSIDE_WORKING_DIR_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "output path escapes working directory: {path}",
+        recovery: None,
+    };
+    pub(super) const OUTPUT_PATH_SYMLINK: Self = Self {
+        code: BeadComposeError::OUTPUT_PATH_SYMLINK_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "rendered output path is a symbolic link: {path}",
+        recovery: None,
+    };
+    pub(super) const PATH_NOT_UTF8: Self = Self {
+        code: BeadComposeError::PATH_NOT_UTF8_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "Beads composition paths must be valid UTF-8: {path}",
+        recovery: None,
+    };
+    pub(super) const VARIABLE_KEY_INVALID: Self = Self {
+        code: BeadComposeError::VARIABLE_KEY_INVALID_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "invalid Beads variable key `{value}`",
+        recovery: None,
+    };
+    pub(super) const VARIABLE_KEY_DUPLICATE: Self = Self {
+        code: BeadComposeError::VARIABLE_KEY_DUPLICATE_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "duplicate Beads variable key `{value}`",
+        recovery: None,
+    };
+    pub(super) const VARIABLE_VALUE_INVALID: Self = Self {
+        code: BeadComposeError::VARIABLE_VALUE_INVALID_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "invalid Beads variable value for `{key}`: {value}",
+        recovery: None,
+    };
+    pub(super) const FORMULA_NAME_REQUIRED: Self = Self {
+        code: BeadComposeError::FORMULA_NAME_REQUIRED_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "formula name is required for pour operations",
+        recovery: None,
+    };
+    pub(super) const POUR_AUTH_REQUIRED: Self = Self {
+        code: BeadComposeError::POUR_AUTH_REQUIRED_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "persistent Beads creation requires explicit authorization",
+        recovery: None,
+    };
+    pub(super) const POUR_AUTH_INVALID: Self = Self {
+        code: BeadComposeError::POUR_AUTH_INVALID_CODE,
+        class: BeadErrorClass::Request,
+        stage: None,
+        message: "persistent Beads creation authorization is invalid",
+        recovery: None,
+    };
+    pub(super) const BD_UNAVAILABLE: Self = Self {
+        code: BeadComposeError::BD_UNAVAILABLE_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::Validate),
+        message: "Beads executable is unavailable: {path}",
+        recovery: None,
+    };
+    pub(super) const BD_CAPTURE_FAILED: Self = Self {
+        code: BeadComposeError::BD_CAPTURE_FAILED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::Validate),
+        message: "failed to capture Beads process `{executable}`: {source}",
+        recovery: None,
+    };
+    pub(super) const PROCESS_ARGUMENT_INVALID: Self = Self {
+        code: BeadComposeError::PROCESS_ARGUMENT_INVALID_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::Validate),
+        message: "invalid argument for Beads executable `{executable}`: {message}",
+        recovery: None,
+    };
+    pub(super) const PROCESS_OUTPUT_LIMIT: Self = Self {
+        code: BeadComposeError::PROCESS_OUTPUT_LIMIT_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "Beads {stage} output exceeded the {limit_bytes}-byte capture limit",
+        recovery: None,
+    };
+    pub(super) const RENDER_FAILED: Self = Self {
+        code: BeadComposeError::RENDER_FAILED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::Render),
+        message: "formula rendering failed: {value}",
+        recovery: None,
+    };
+    pub(super) const COOK_FAILED: Self = Self {
+        code: BeadComposeError::COOK_FAILED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::Validate),
+        message: "Beads formula validation failed: {cause}",
+        recovery: None,
+    };
+    pub(super) const WHERE_FAILED: Self = Self {
+        code: BeadComposeError::WHERE_FAILED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::ResolveActiveRegistry),
+        message: "active Beads registry resolution failed",
+        recovery: None,
+    };
+    pub(super) const FORMULA_OUTSIDE_ACTIVE_REGISTRY: Self = Self {
+        code: BeadComposeError::FORMULA_OUTSIDE_ACTIVE_REGISTRY_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::ResolveActiveRegistry),
+        message: "formula is outside the active Beads registry: {path}",
+        recovery: None,
+    };
+    pub(super) const FORMULA_REGISTRY_AMBIGUOUS: Self = Self {
+        code: BeadComposeError::FORMULA_REGISTRY_AMBIGUOUS_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::ResolveActiveRegistry),
+        message: "active Beads registry has ambiguous formula `{value}`",
+        recovery: None,
+    };
+    pub(super) const PREVIEW_POUR_FAILED: Self = Self {
+        code: BeadComposeError::PREVIEW_POUR_FAILED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::PreviewPour),
+        message: "Beads pour preview failed",
+        recovery: None,
+    };
+    pub(super) const POUR_FAILED: Self = Self {
+        code: BeadComposeError::POUR_FAILED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::Pour),
+        message: "persistent Beads pour failed",
+        recovery: None,
+    };
+    pub(super) const GRAPH_PARENT_NOT_FOUND: Self = Self {
+        code: BeadComposeError::GRAPH_PARENT_NOT_FOUND_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "graph parent `{parent}` does not exist; create it or name an existing bead",
+        recovery: Some("Create the parent or name an existing bead."),
+    };
+    pub(super) const GRAPH_ID_INVALID: Self = Self {
+        code: BeadComposeError::GRAPH_ID_INVALID_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::Validate),
+        message: "invalid graph {field} `{value}`; follow ADR-0023: {rule}",
+        recovery: Some("Correct the identifier according to the named field's grammar."),
+    };
+    pub(super) const GRAPH_SCOPE_MISMATCH: Self = Self {
+        code: BeadComposeError::GRAPH_SCOPE_MISMATCH_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "graph scope {field} disagrees with `{value}`; make compose_variables agree with the top-level parent/ref",
+        recovery: Some("Make compose_variables agree with the top-level parent and ref."),
+    };
+    pub(super) const GRAPH_FORMULA_UNSUPPORTED: Self = Self {
+        code: BeadComposeError::GRAPH_FORMULA_UNSUPPORTED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "unsupported graph formula: {reason}; express the construct in the template or use registry pour",
+        recovery: Some("Express the unsupported construct in the template or use registry pour."),
+    };
+    pub(super) const GRAPH_RELATION_INVALID: Self = Self {
+        code: BeadComposeError::GRAPH_RELATION_INVALID_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "invalid graph relation {index}: {reason}; correct the relation",
+        recovery: Some("Correct the relation at the reported zero-based index."),
+    };
+    pub(super) const GRAPH_CONFLICT: Self = Self {
+        code: BeadComposeError::GRAPH_CONFLICT_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "graph bead `{id}` conflicts: {reason}; inspect its ownership or use a new ref",
+        recovery: Some("Inspect the named bead ownership or use a new ref."),
+    };
+    pub(super) const GRAPH_PLAN_CHANGED: Self = Self {
+        code: BeadComposeError::GRAPH_CONFLICT_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::Repour),
+        message: "graph plan changed ({reason}): {changes}; run sc-compose bead repour to apply these changes",
+        recovery: Some(
+            "The existing graph conflicts because {reason}: {changes}. Run sc-compose bead repour FORMULA --root ROOT (or sc-compose bead repour --request REQUEST for an attachment) with the original target to apply the intended revision.",
+        ),
+    };
+    pub(super) const GRAPH_EDGE_CONFLICT: Self = Self {
+        code: BeadComposeError::GRAPH_EDGE_CONFLICT_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "graph edge {from} -> {to} has type `{existing}`, requested `{requested}`; inspect the edge or change the relation",
+        recovery: Some("Inspect the existing edge or change the relation."),
+    };
+    pub(super) const GRAPH_EDGE_MISSING: Self = Self {
+        code: BeadComposeError::GRAPH_EDGE_MISSING_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "graph edges missing; repair then retry: {commands}",
+        recovery: Some(
+            "For each missing edge, run bd dep add <from> <to> --type <type>, then retry.",
+        ),
+    };
+    pub(super) const GRAPH_READ_FAILED: Self = Self {
+        code: BeadComposeError::GRAPH_READ_FAILED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "graph read failed ({status}): {cause}; {command}; fix bd and retry, nothing was written",
+        recovery: Some(
+            "Fix the bd read or preview failure and retry; no graph write was attempted.",
+        ),
+    };
+    pub(super) const GRAPH_DIRTY: Self = Self {
+        code: BeadComposeError::GRAPH_DIRTY_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::Repour),
+        message: "database has uncommitted changes; run bd dolt commit or use --allow-uncommitted",
+        recovery: Some("Run bd dolt commit or use --allow-uncommitted."),
+    };
+    pub(super) const GRAPH_DIRTY_UNKNOWN: Self = Self {
+        code: BeadComposeError::GRAPH_DIRTY_UNKNOWN_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::Repour),
+        message: "database cleanliness is unknown: {cause}; run bd dolt commit or use --allow-uncommitted",
+        recovery: Some("Run bd dolt commit or use --allow-uncommitted."),
+    };
+    pub(super) const GRAPH_APPLY_PARTIAL: Self = Self {
+        code: BeadComposeError::GRAPH_APPLY_PARTIAL_CODE,
+        class: BeadErrorClass::Execution,
+        stage: Some(BeadStage::Repour),
+        message: "graph apply partially completed: {details}; reconcile and rerun repour",
+        recovery: Some("Fix bd and rerun repour to complete the remaining changes."),
+    };
+    pub(super) const GRAPH_APPLY_FAILED: Self = Self {
+        code: BeadComposeError::GRAPH_APPLY_FAILED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "graph apply failed ({status}): {cause}; {command}; {recovery}",
+        recovery: None,
+    };
+    pub(super) const GRAPH_APPLY_UNCONFIRMED: Self = Self {
+        code: BeadComposeError::GRAPH_APPLY_UNCONFIRMED_CODE,
+        class: BeadErrorClass::Execution,
+        stage: None,
+        message: "graph apply unconfirmed: {cause}; {command}; bd exited 0, so beads may have been created; {reconcile}",
+        recovery: Some(
+            "bd exited 0, so beads may have been created. Reconcile before pouring again: run bd show on the listed ids (bd list when none are listed); a retry can create a second molecule.",
+        ),
+    };
+
+    /// Every row, in registry order.
+    #[cfg(test)]
+    pub(super) const ALL: &'static [Self] = &[
+        Self::REQUEST_READ_FAILED,
+        Self::DIRECT_REQUEST_INVALID,
+        Self::DIRECT_STAGING_FAILED,
+        Self::DIRECT_SOURCE_FAILED,
+        Self::DIRECT_SNAPSHOT_FAILED,
+        Self::REQUEST_DESERIALIZATION_FAILED,
+        Self::RELATION_ENDPOINT_INVALID,
+        Self::RELATION_RULE_INVALID,
+        Self::UNKNOWN_SCHEMA,
+        Self::FORMULA_NOT_FILE,
+        Self::FORMULA_EXTENSION_UNSUPPORTED,
+        Self::TEMPLATE_PATH_INVALID,
+        Self::OUTPUT_PATH_INVALID,
+        Self::GRAPH_PLAN_PATH_INVALID,
+        Self::TEMPLATE_OUTSIDE_WORKING_DIR,
+        Self::OUTPUT_OUTSIDE_WORKING_DIR,
+        Self::OUTPUT_PATH_SYMLINK,
+        Self::PATH_NOT_UTF8,
+        Self::VARIABLE_KEY_INVALID,
+        Self::VARIABLE_KEY_DUPLICATE,
+        Self::VARIABLE_VALUE_INVALID,
+        Self::FORMULA_NAME_REQUIRED,
+        Self::POUR_AUTH_REQUIRED,
+        Self::POUR_AUTH_INVALID,
+        Self::BD_UNAVAILABLE,
+        Self::BD_CAPTURE_FAILED,
+        Self::PROCESS_ARGUMENT_INVALID,
+        Self::PROCESS_OUTPUT_LIMIT,
+        Self::RENDER_FAILED,
+        Self::COOK_FAILED,
+        Self::WHERE_FAILED,
+        Self::FORMULA_OUTSIDE_ACTIVE_REGISTRY,
+        Self::FORMULA_REGISTRY_AMBIGUOUS,
+        Self::PREVIEW_POUR_FAILED,
+        Self::POUR_FAILED,
+        Self::GRAPH_PARENT_NOT_FOUND,
+        Self::GRAPH_ID_INVALID,
+        Self::GRAPH_SCOPE_MISMATCH,
+        Self::GRAPH_FORMULA_UNSUPPORTED,
+        Self::GRAPH_RELATION_INVALID,
+        Self::GRAPH_CONFLICT,
+        Self::GRAPH_PLAN_CHANGED,
+        Self::GRAPH_EDGE_CONFLICT,
+        Self::GRAPH_EDGE_MISSING,
+        Self::GRAPH_READ_FAILED,
+        Self::GRAPH_DIRTY,
+        Self::GRAPH_DIRTY_UNKNOWN,
+        Self::GRAPH_APPLY_PARTIAL,
+        Self::GRAPH_APPLY_FAILED,
+        Self::GRAPH_APPLY_UNCONFIRMED,
+    ];
 }
