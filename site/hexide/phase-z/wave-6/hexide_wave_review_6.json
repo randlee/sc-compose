@@ -1,0 +1,59 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "crates/sc-compose-reports"
+ ],
+ "frozen_head": "35d32fcd5f8ab4ff53c34d8c2c17d194386c9714",
+ "crates": [
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2400,
+   "limit": "1000 per file"
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.166",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/render_many.rs:55-70",
+   "summary": "five messages embed {source} while also #[source]; wheel cause chain prints it twice (W6.5 regression)",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.167",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/index.rs:151-155",
+   "summary": "OutputError stringified at 3 sites, drops typed cause; double-wrapped ARTIFACT_MUST_REMAIN",
+   "net_line_delta": -12,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.168",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/init.rs:27-62",
+   "summary": "ReportsSmokeResult copies MaterializedReport; serde(flatten)",
+   "net_line_delta": -14,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.169",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/source_entry.rs:76-188",
+   "summary": "InvalidMetadata constructor written 7 times",
+   "net_line_delta": -14,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.170",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/ (multiple)",
+   "summary": "duplicated write/create-parent error mapping; duplicate InvalidCatalog; misc",
+   "net_line_delta": -19,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": -59,
+ "summary": "5 findings (2 important error-cause defects, 3 minor); boundary clean; hand-counted lines."
+}
