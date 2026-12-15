@@ -104,7 +104,11 @@ mod injected_settings_tests {
             sc_composer::RecoveryHintKind::ReviewConfiguration { key }
                 if key == "set SC_COMPOSE_TEMPLATE_DIR"));
         let envelope: serde_json::Value = serde_json::from_str(
-            &crate::json_output::serialize(serde_json::json!({}), error.diagnostics).unwrap(),
+            &serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
+                serde_json::json!({}),
+                error.diagnostics,
+            ))
+            .unwrap(),
         )
         .unwrap();
         assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");

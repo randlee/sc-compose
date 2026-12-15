@@ -28,17 +28,12 @@ pub(crate) fn emit<P: Serialize>(
     exit: i32,
     text: impl FnOnce() -> Result<(), CommandError>,
 ) -> Result<i32, CommandError> {
-    if context.json {
-        print_json(Some(context), payload, warnings.to_vec())?;
-    } else {
-        text()?;
-    }
-    Ok(exit)
+    emit_with(context, || Ok(payload), warnings, exit, text)
 }
 
-pub(crate) fn emit_with(
+pub(crate) fn emit_with<P: Serialize>(
     context: &crate::config_context::CommandContext,
-    payload: impl FnOnce() -> Result<serde_json::Value, CommandError>,
+    payload: impl FnOnce() -> Result<P, CommandError>,
     warnings: &[sc_composer::Diagnostic],
     exit: i32,
     text: impl FnOnce() -> Result<(), CommandError>,
@@ -62,16 +57,14 @@ fn print_pack_list(
     });
     emit(context, &payload, &[], crate::exit_codes::SUCCESS, || {
         for pack in packs {
-            match (&pack.description, &pack.version) {
-                (Some(description), Some(version)) => {
-                    crate::checked_println!("{} - {} ({version})", pack.name, description);
-                }
-                (Some(description), None) => {
-                    crate::checked_println!("{} - {}", pack.name, description);
-                }
-                (None, Some(version)) => crate::checked_println!("{} ({version})", pack.name),
-                (None, None) => crate::checked_println!("{}", pack.name),
+            let mut line = pack.name.clone();
+            if let Some(description) = &pack.description {
+                line = format!("{line} - {description}");
             }
+            if let Some(version) = &pack.version {
+                line = format!("{line} ({version})");
+            }
+            crate::checked_println!("{line}");
         }
         Ok(())
     })

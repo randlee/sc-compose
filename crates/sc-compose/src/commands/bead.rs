@@ -25,17 +25,7 @@ pub(crate) fn run_bead(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let (args, operation, root, allow_uncommitted) = revision_arguments(args);
-    let root = match root
-        .map(|value| {
-            sc_composer_beads::BeadId::new(value).map_err(|_invalid_id| {
-                BeadComposeError::GraphIdInvalid {
-                    field: sc_composer_beads::GraphIdField::Bead,
-                    value: value.to_owned(),
-                }
-            })
-        })
-        .transpose()
-    {
+    let root = match root.map(sc_composer_beads::BeadId::new).transpose() {
         Ok(root) => root,
         Err(error) => return print_bead_error(&error, operation, None, context),
     };
@@ -61,7 +51,7 @@ pub(crate) fn run_bead(
         Ok(request) => request,
         Err(response) => return response,
     };
-    let host_roots = context.allowed_root_paths();
+    let host_roots = context.settings.allowed_root_paths();
     let result = execute(ExecuteInput {
         request: &request,
         options: &options,
@@ -111,7 +101,7 @@ fn run_direct_command(
         strict: options.strict,
         allow_uncommitted,
         bd_executable: context.settings.bd_executable.clone(),
-        allowed_roots: context.allowed_root_paths(),
+        allowed_roots: context.settings.allowed_root_paths(),
     };
     match sc_composer_beads::run_direct_pour(input) {
         Ok(outcome) => print_receipt_output(
@@ -499,11 +489,11 @@ mod tests {
         #[cfg(unix)]
         {
             // The word is POSIX: the system sh must read it back exactly.
-            let output = std::process::Command::new("/bin/sh")
+            let mut command = std::process::Command::new("/bin/sh");
+            command
                 .args(["-c", &format!("printf '%s\\0' {arguments}")])
-                .env("LC_ALL", "C.UTF-8")
-                .output()
-                .expect("POSIX sh printf");
+                .env("LC_ALL", "C.UTF-8");
+            let output = crate::bounded_command::run_command(&mut command);
             assert!(output.status.success(), "{output:?}");
             assert_eq!(output.stdout, format!("{from}\0{to}\0").into_bytes());
         }
@@ -523,8 +513,11 @@ mod tests {
         };
         let warnings: Vec<_> =
             sc_composer_beads::cleanup_diagnostics(error.cleanup_warning().as_slice());
-        let serialized =
-            crate::json_output::serialize(serde_json::json!({"error": &error}), warnings).unwrap();
+        let serialized = serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
+            serde_json::json!({"error": &error}),
+            warnings,
+        ))
+        .unwrap();
         let envelope: serde_json::Value = serde_json::from_str(&serialized).unwrap();
         assert_eq!(envelope["payload"]["error"]["code"], original_code);
         assert_eq!(super::bead_error_exit_code(&error), original_exit);
@@ -551,9 +544,11 @@ mod tests {
             },
         ];
         let diagnostics = sc_composer_beads::cleanup_diagnostics(&warnings);
-        let serialized =
-            crate::json_output::serialize(serde_json::json!({"outcome": "succeeded"}), diagnostics)
-                .unwrap();
+        let serialized = serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
+            serde_json::json!({"outcome": "succeeded"}),
+            diagnostics,
+        ))
+        .unwrap();
         let envelope: serde_json::Value = serde_json::from_str(&serialized).unwrap();
         assert_eq!(envelope["payload"]["outcome"], "succeeded");
         assert_eq!(envelope["diagnostics"].as_array().unwrap().len(), 1);

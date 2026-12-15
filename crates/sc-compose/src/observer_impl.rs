@@ -24,16 +24,6 @@ thread_local! {
     static LABEL_NORMALIZATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-struct LogRecord {
-    level: Level,
-    target: TargetCategory,
-    action: ActionName,
-    message: &'static str,
-    outcome: Option<OutcomeLabel>,
-    diagnostic: Option<Diagnostic>,
-    fields: Map<String, Value>,
-}
-
 struct EventLabels {
     target: TargetCategory,
     action: ActionName,
@@ -79,27 +69,6 @@ cached_event_labels! {
     COMMAND_STARTED => ("compose.command", "started", None),
     COMMAND_COMPLETED => ("compose.command", "completed", Some("success")),
     COMMAND_FAILED => ("compose.command", "failed", Some("failure")),
-}
-
-impl LogRecord {
-    fn new(
-        labels: &EventLabels,
-        level: Level,
-        message: &'static str,
-        diagnostic: Option<Diagnostic>,
-        mut fields: Map<String, Value>,
-    ) -> Self {
-        fields.extend(labels.fields.clone());
-        Self {
-            level,
-            target: labels.target.clone(),
-            action: labels.action.clone(),
-            message,
-            outcome: labels.outcome.clone(),
-            diagnostic,
-            fields,
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -149,29 +118,28 @@ impl CliObserver {
         self.stopped = true;
     }
 
-    fn emit_record(&self, record: LogRecord) {
-        let LogRecord {
-            level,
-            target,
-            action,
-            message,
-            outcome,
-            diagnostic,
-            fields,
-        } = record;
+    fn emit_record(
+        &self,
+        labels: &EventLabels,
+        level: Level,
+        message: &'static str,
+        diagnostic: Option<Diagnostic>,
+        mut fields: Map<String, Value>,
+    ) {
+        fields.extend(labels.fields.clone());
         let event = LogEvent {
             version: schema_version(),
             timestamp: Timestamp::now_utc(),
             level,
             service: self.service.clone(),
-            target,
-            action,
+            target: labels.target.clone(),
+            action: labels.action.clone(),
             message: Some(message.to_owned()),
             identity: ProcessIdentity::default(),
             trace: None,
             request_id: None,
             correlation_id: None,
-            outcome,
+            outcome: labels.outcome.clone(),
             diagnostic,
             state_transition: None,
             fields,
@@ -244,13 +212,13 @@ impl Drop for CliObserver {
 impl CompositionObserver for CliObserver {
     fn on_resolve_attempt(&mut self, event: &ResolveAttemptEvent) {
         let fields = fields! { "template" => event.template };
-        self.emit_record(LogRecord::new(
+        self.emit_record(
             &RESOLVE_ATTEMPT,
             Level::Info,
             "resolve attempt",
             None,
             fields,
-        ));
+        );
     }
 
     fn on_resolve_outcome(&mut self, event: &ResolveOutcomeEvent) {
@@ -265,7 +233,7 @@ impl CompositionObserver for CliObserver {
             "diagnostic_code" => event.code.map(DiagnosticCode::as_str),
         };
         let diagnostic = code_diagnostic(event.code, "resolve failed", &fields);
-        self.emit_record(LogRecord::new(labels, level, message, diagnostic, fields));
+        self.emit_record(labels, level, message, diagnostic, fields);
     }
 
     fn on_include_outcome(&mut self, event: &IncludeOutcomeEvent) {
@@ -284,7 +252,7 @@ impl CompositionObserver for CliObserver {
             "diagnostic_code" => event.code.map(DiagnosticCode::as_str),
         };
         let diagnostic = code_diagnostic(event.code, "include expansion failed", &fields);
-        self.emit_record(LogRecord::new(labels, level, message, diagnostic, fields));
+        self.emit_record(labels, level, message, diagnostic, fields);
     }
 
     fn on_validation_outcome(&mut self, event: &ValidationOutcomeEvent) {
@@ -297,7 +265,7 @@ impl CompositionObserver for CliObserver {
             "diagnostic_code" => first.map(|diagnostic| diagnostic.code.as_str()),
             "diagnostic_message" => first.map(|diagnostic| &diagnostic.message),
         };
-        self.emit_record(LogRecord::new(
+        self.emit_record(
             if failed {
                 &VALIDATE_FAILED
             } else {
@@ -319,7 +287,7 @@ impl CompositionObserver for CliObserver {
             },
             first.map(composer_diagnostic),
             fields,
-        ));
+        );
     }
 
     fn on_render_outcome(&mut self, event: &RenderOutcomeEvent) {
@@ -329,7 +297,7 @@ impl CompositionObserver for CliObserver {
             "diagnostic_code" => event.code.map(DiagnosticCode::as_str),
         };
         let diagnostic = code_diagnostic(event.code, "render failed", &fields);
-        self.emit_record(LogRecord::new(
+        self.emit_record(
             if failed {
                 &RENDER_FAILED
             } else {
@@ -343,7 +311,7 @@ impl CompositionObserver for CliObserver {
             },
             diagnostic,
             fields,
-        ));
+        );
     }
 }
 
@@ -353,13 +321,13 @@ impl CliObserver {
             "command" => event.command_name,
             "json_output" => event.json_output,
         };
-        self.emit_record(LogRecord::new(
+        self.emit_record(
             &COMMAND_STARTED,
             Level::Info,
             "command started",
             None,
             fields,
-        ));
+        );
     }
 
     pub(crate) fn on_command_end(&mut self, event: &CommandEndEvent) {
@@ -372,7 +340,7 @@ impl CliObserver {
             "diagnostic_code" => event.diagnostic_code.as_ref(),
             "diagnostic_message" => event.diagnostic_message.as_ref(),
         };
-        self.emit_record(LogRecord::new(
+        self.emit_record(
             if success {
                 &COMMAND_COMPLETED
             } else {
@@ -390,7 +358,7 @@ impl CliObserver {
                 _ => None,
             },
             fields,
-        ));
+        );
     }
 }
 
@@ -474,7 +442,6 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     use sc_observability::v2::{LogSink, LogSinkError, Logger};
     use sc_observability::{
@@ -489,9 +456,9 @@ mod tests {
     use super::{
         COMMAND_COMPLETED, COMMAND_FAILED, COMMAND_STARTED, CliObserver, CommandEndEvent,
         CommandStartEvent, EventLabels, INCLUDE_EXPANDED, INCLUDE_FAILED, LABEL_NORMALIZATIONS,
-        LogRecord, RENDER_COMPLETED, RENDER_FAILED, RESOLVE_ATTEMPT, RESOLVE_FAILED,
-        RESOLVE_RESOLVED, RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent,
-        VALIDATE_COMPLETED, VALIDATE_FAILED, ValidationOutcomeEvent, schema_version, service_name,
+        RENDER_COMPLETED, RENDER_FAILED, RESOLVE_ATTEMPT, RESOLVE_FAILED, RESOLVE_RESOLVED,
+        RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent, VALIDATE_COMPLETED,
+        VALIDATE_FAILED, ValidationOutcomeEvent, schema_version, service_name,
     };
     use sc_composer::{
         CompositionObserver, Diagnostic, DiagnosticCode, DiagnosticSeverity, IncludeOutcomeEvent,
@@ -513,7 +480,8 @@ mod tests {
 
     #[test]
     fn cli_observer_emits_command_and_pipeline_events_to_logger() {
-        let root = temp_root("observer-events");
+        let root_guard = temp_root("observer-events");
+        let root = root_guard.path().to_path_buf();
         let mut config = LoggerConfig::default_for(service_name(), root.clone());
         config.enable_console_sink = false;
         let logger = match Logger::builder(config) {
@@ -590,7 +558,8 @@ mod tests {
 
     #[test]
     fn cli_observer_shutdown_is_idempotent_and_suppresses_later_events() {
-        let root = temp_root("observer-stopped-events");
+        let root_guard = temp_root("observer-stopped-events");
+        let root = root_guard.path().to_path_buf();
         let mut config = LoggerConfig::default_for(service_name(), root);
         config.enable_console_sink = false;
         let logger = Logger::builder(config)
@@ -634,7 +603,8 @@ mod tests {
 
     #[test]
     fn cli_observer_shutdown_preserves_stopped_health_and_flush_durability() {
-        let root = temp_root("observer-shutdown-durability");
+        let root_guard = temp_root("observer-shutdown-durability");
+        let root = root_guard.path().to_path_buf();
         let mut config = LoggerConfig::default_for(service_name(), root.clone());
         config.enable_console_sink = false;
         let logger = match Logger::builder(config) {
@@ -659,7 +629,8 @@ mod tests {
 
     #[test]
     fn command_end_failure_records_failure_fields() {
-        let root = temp_root("observer-command-failure");
+        let root_guard = temp_root("observer-command-failure");
+        let root = root_guard.path().to_path_buf();
         let mut config = LoggerConfig::default_for(service_name(), root);
         config.enable_console_sink = false;
         let logger = match Logger::builder(config) {
@@ -693,7 +664,8 @@ mod tests {
 
     #[test]
     fn include_outcome_failure_records_failure_fields() {
-        let root = temp_root("observer-include-failure");
+        let root_guard = temp_root("observer-include-failure");
+        let root = root_guard.path().to_path_buf();
         let mut config = LoggerConfig::default_for(service_name(), root);
         config.enable_console_sink = false;
         let logger = match Logger::builder(config) {
@@ -730,7 +702,8 @@ mod tests {
 
     #[test]
     fn invalid_event_labels_degrade_to_fallback_log_values() {
-        let root = temp_root("observer-invalid-labels");
+        let root_guard = temp_root("observer-invalid-labels");
+        let root = root_guard.path().to_path_buf();
         let mut config = LoggerConfig::default_for(service_name(), root.clone());
         config.enable_console_sink = false;
         let logger = match Logger::builder(config) {
@@ -740,13 +713,7 @@ mod tests {
         let mut observer = CliObserver::new(logger);
 
         let labels = EventLabels::new("compose/invalid", "bad action", Some("bad outcome"));
-        observer.emit_record(LogRecord::new(
-            &labels,
-            Level::Info,
-            "invalid labels",
-            None,
-            Map::new(),
-        ));
+        observer.emit_record(&labels, Level::Info, "invalid labels", None, Map::new());
 
         observer.shutdown();
         let lines = read_log_lines(&observer.health().active_log_path);
@@ -796,17 +763,26 @@ mod tests {
             &*COMMAND_COMPLETED,
             &*COMMAND_FAILED,
         ];
-        for ((target_text, action_text, outcome_text), labels) in
-            cases.into_iter().zip(cached_labels)
-        {
-            let record = LogRecord::new(labels, Level::Info, "label matrix", None, Map::new());
-            let normalized_outcome = record.outcome.map(|value| value.to_string());
-
-            assert_eq!(record.target.to_string(), target_text);
-            assert_eq!(record.action.to_string(), action_text);
-            assert_eq!(normalized_outcome.as_deref(), outcome_text);
+        let root_guard = temp_root("label-matrix");
+        let mut config = LoggerConfig::default_for(service_name(), root_guard.path().to_path_buf());
+        config.enable_console_sink = false;
+        let logger = Logger::builder(config)
+            .expect("logger builder")
+            .build()
+            .expect("logger");
+        let mut observer = CliObserver::new(logger);
+        for labels in cached_labels {
+            observer.emit_record(labels, Level::Info, "label matrix", None, Map::new());
+        }
+        observer.shutdown();
+        let lines = read_log_lines(&observer.health().active_log_path);
+        assert_eq!(lines.len(), cases.len());
+        for ((target_text, action_text, outcome_text), record) in cases.into_iter().zip(lines) {
+            assert_eq!(record["target"], target_text);
+            assert_eq!(record["action"], action_text);
+            assert_eq!(record["outcome"].as_str(), outcome_text);
             assert!(
-                record.fields.is_empty(),
+                record["fields"].as_object().expect("fields").is_empty(),
                 "valid labels should not add fallback fields"
             );
         }
@@ -814,7 +790,8 @@ mod tests {
 
     #[test]
     fn observer_callbacks_emit_failure_diagnostics() {
-        let root = temp_root("observer-callback-diagnostics");
+        let root_guard = temp_root("observer-callback-diagnostics");
+        let root = root_guard.path().to_path_buf();
         let mut config = LoggerConfig::default_for(service_name(), root);
         config.enable_console_sink = false;
         let logger = match Logger::builder(config) {
@@ -892,7 +869,8 @@ mod tests {
             }
         }
 
-        let root = temp_root("observer-write-failure");
+        let root_guard = temp_root("observer-write-failure");
+        let root = root_guard.path().to_path_buf();
         let mut config = LoggerConfig::default_for(service_name(), root);
         config.enable_file_sink = false;
         let mut builder = match Logger::builder(config) {
@@ -945,7 +923,8 @@ mod tests {
             }
         }
 
-        let root = temp_root("observer-shutdown-failure");
+        let root_guard = temp_root("observer-shutdown-failure");
+        let root = root_guard.path().to_path_buf();
         let mut config = LoggerConfig::default_for(service_name(), root);
         config.enable_file_sink = false;
         let mut builder = match Logger::builder(config) {
@@ -969,17 +948,11 @@ mod tests {
         );
     }
 
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = match SystemTime::now().duration_since(UNIX_EPOCH) {
-            Ok(duration) => duration.as_nanos(),
-            Err(error) => panic!("time: {error}"),
-        };
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        if let Err(error) = fs::create_dir_all(&root) {
-            panic!("create temp root: {error}");
-        }
-        root
+    fn temp_root(label: &str) -> tempfile::TempDir {
+        tempfile::Builder::new()
+            .prefix(label)
+            .tempdir()
+            .expect("create temp root")
     }
 
     fn read_log_lines(path: &Path) -> Vec<serde_json::Value> {

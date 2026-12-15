@@ -177,8 +177,11 @@ mod write_error_tests {
         .unwrap_err();
         let error = super::CommandError::write_output(native);
         let envelope: serde_json::Value = serde_json::from_str(
-            &crate::json_output::serialize(serde_json::json!({}), error.diagnostics.clone())
-                .unwrap(),
+            &serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
+                serde_json::json!({}),
+                error.diagnostics.clone(),
+            ))
+            .unwrap(),
         )
         .unwrap();
         assert_eq!(

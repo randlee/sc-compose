@@ -20,7 +20,7 @@ fn build_logger_config_disables_console_sink_and_keeps_default_retention() {
 #[test]
 fn health_json_value_nulls_unavailable_query_state() {
     let health = sample_health();
-    let value = health_json_value(&health, &health).unwrap();
+    let value = health_json_value(&health).unwrap();
 
     assert!(value["query"].is_null());
     assert_eq!(value["active_log_path"], "logs/sc-compose.log.jsonl");
@@ -40,8 +40,7 @@ fn health_json_value_reports_serialization_failure() {
         }
     }
 
-    let health = sample_health();
-    let error = health_json_value(&FailingSerialize, &health).unwrap_err();
+    let error = health_json_value(&FailingSerialize).unwrap_err();
     assert!(error.to_string().contains("boom"));
 }
 
@@ -54,16 +53,16 @@ fn render_health_text_lines_formats_unavailable_sections_and_last_error() {
         at: Timestamp::UNIX_EPOCH,
     });
 
-    assert!(health_json_value(&health, &health).unwrap()["query"].is_null());
-    assert!(health_json_value(&health, &health).unwrap()["maintenance"].is_null());
+    assert!(health_json_value(&health).unwrap()["query"].is_null());
+    assert!(health_json_value(&health).unwrap()["maintenance"].is_null());
     assert!(
-        health_json_value(&health, &health).unwrap()["sink_statuses"]
+        health_json_value(&health).unwrap()["sink_statuses"]
             .as_array()
             .unwrap()
             .is_empty()
     );
 
-    assert!(health_json_value(&health, &health).unwrap()["last_error"]["message"].is_string());
+    assert!(health_json_value(&health).unwrap()["last_error"]["message"].is_string());
 }
 
 fn sample_health() -> LoggingHealthReport {

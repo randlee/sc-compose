@@ -1,6 +1,4 @@
 use std::fs;
-use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::anyhow;
 use sc_composer::DiagnosticCode;
@@ -24,7 +22,7 @@ fn command_events(observer: &mut CliObserver) -> Vec<serde_json::Value> {
 
 #[test]
 fn observe_command_emits_start_and_end_for_success() {
-    let mut observer = test_observer("command-success");
+    let (_root_guard, mut observer) = test_observer("command-success");
     let result = observe_command(&mut observer, "render", false, |_observer| Ok(0));
     assert_eq!(result.unwrap(), 0);
     let events = command_events(&mut observer);
@@ -39,7 +37,7 @@ fn observe_command_emits_start_and_end_for_success() {
 
 #[test]
 fn observe_command_treats_successful_nonzero_exit_as_success() {
-    let mut observer = test_observer("command-nonzero");
+    let (_root_guard, mut observer) = test_observer("command-nonzero");
     let result = observe_command(&mut observer, "validate", true, |_observer| Ok(2));
     assert_eq!(result.unwrap(), 2);
     let events = command_events(&mut observer);
@@ -52,7 +50,7 @@ fn observe_command_treats_successful_nonzero_exit_as_success() {
 
 #[test]
 fn observe_command_emits_start_and_end_for_failure() {
-    let mut observer = test_observer("command-failure");
+    let (_root_guard, mut observer) = test_observer("command-failure");
     let result = observe_command(&mut observer, "render", true, |_observer| {
         Err(CommandError::coded(
             anyhow!("boom"),
@@ -72,17 +70,18 @@ fn observe_command_emits_start_and_end_for_failure() {
 
 #[test]
 fn unavailable_health_projection_is_driven_by_explicit_shutdown() {
-    let mut observer = test_observer("health-unavailable-projection");
+    let (_root_guard, mut observer) = test_observer("health-unavailable-projection");
     observer.shutdown();
     let health = observer.health();
-    let value = crate::observability::health_json_value(&health, &health).unwrap();
+    let value = crate::observability::health_json_value(&health).unwrap();
     assert!(value["query"].is_null());
     assert_eq!(value["maintenance"]["state"], "Stopped");
 }
 
 #[test]
 fn build_logger_disables_console_sink_for_json_output() {
-    let logger = build_logger_for_root(temp_root("logger-json"), true).expect("logger");
+    let root = temp_root("logger-json");
+    let logger = build_logger_for_root(root.path().to_path_buf(), true).expect("logger");
     let health = logger.health();
     assert_eq!(health.sink_statuses.len(), 1);
     assert_eq!(health.sink_statuses[0].name.as_str(), "jsonl-file");
@@ -90,7 +89,8 @@ fn build_logger_disables_console_sink_for_json_output() {
 
 #[test]
 fn build_logger_enables_console_sink_for_text_output() {
-    let logger = build_logger_for_root(temp_root("logger-text"), false).expect("logger");
+    let root = temp_root("logger-text");
+    let logger = build_logger_for_root(root.path().to_path_buf(), false).expect("logger");
     let health = logger.health();
     assert_eq!(health.sink_statuses.len(), 2);
     assert!(
@@ -103,7 +103,8 @@ fn build_logger_enables_console_sink_for_text_output() {
 
 #[test]
 fn build_logger_enables_retained_log_maintenance_by_default() {
-    let logger = build_logger_for_root(temp_root("logger-maintenance"), false).expect("logger");
+    let root = temp_root("logger-maintenance");
+    let logger = build_logger_for_root(root.path().to_path_buf(), false).expect("logger");
     let health = logger.health();
     assert_eq!(
         health
@@ -116,7 +117,8 @@ fn build_logger_enables_retained_log_maintenance_by_default() {
 
 #[test]
 fn shutdown_marks_query_health_unavailable() {
-    let logger = build_logger_for_root(temp_root("logger-shutdown"), false).expect("logger");
+    let root = temp_root("logger-shutdown");
+    let logger = build_logger_for_root(root.path().to_path_buf(), false).expect("logger");
     let mut observer = crate::observer_impl::CliObserver::new(logger);
     assert_eq!(
         observer.health().query.expect("query health present").state,
@@ -160,7 +162,7 @@ fn cli_runner_preserves_logger_startup_failure_code() {
 fn cli_runner_reports_text_and_json_command_errors() {
     let text_cli = crate::cli::parse_cli_from(["sc-compose", "resolve", "--mode", "file"])
         .expect("test CLI arguments");
-    let text_observer = test_observer("runner-text-error");
+    let (_text_guard, text_observer) = test_observer("runner-text-error");
     let (text_code, text_observer) = super::run_cli_with_observer(&text_cli, text_observer);
     assert_eq!(text_code, exit_codes::USAGE_FAIL);
     assert_observer_is_stopped(&text_observer);
@@ -168,7 +170,7 @@ fn cli_runner_reports_text_and_json_command_errors() {
     let json_cli =
         crate::cli::parse_cli_from(["sc-compose", "resolve", "--mode", "file", "--json"])
             .expect("test CLI arguments");
-    let json_observer = test_observer("runner-json-error");
+    let (_json_guard, json_observer) = test_observer("runner-json-error");
     let (json_code, json_observer) = super::run_cli_with_observer(&json_cli, json_observer);
     assert_eq!(json_code, exit_codes::USAGE_FAIL);
     assert_observer_is_stopped(&json_observer);
@@ -181,19 +183,23 @@ fn cli_runner_shutdown_precedes_returning_success_code() {
         "sc-compose",
         "init",
         "--root",
-        root.to_str().expect("UTF-8 temp root"),
+        root.path().to_str().expect("UTF-8 temp root"),
         "--dry-run",
     ])
     .expect("test CLI arguments");
-    let observer = test_observer("runner-success");
+    let (_observer_guard, observer) = test_observer("runner-success");
     let (code, observer) = super::run_cli_with_observer(&cli, observer);
 
     assert_eq!(code, exit_codes::SUCCESS);
     assert_observer_is_stopped(&observer);
 }
 
-fn test_observer(label: &str) -> CliObserver {
-    CliObserver::new(build_logger_for_root(temp_root(label), false).expect("test logger"))
+fn test_observer(label: &str) -> (tempfile::TempDir, CliObserver) {
+    let root = temp_root(label);
+    let observer = CliObserver::new(
+        build_logger_for_root(root.path().to_path_buf(), false).expect("test logger"),
+    );
+    (root, observer)
 }
 
 fn assert_observer_is_stopped(observer: &CliObserver) {
@@ -207,13 +213,75 @@ fn assert_observer_is_stopped(observer: &CliObserver) {
     );
 }
 
-fn temp_root(label: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("time")
-        .as_nanos();
-    let root =
-        std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&root).expect("create temp root");
-    root
+fn temp_root(label: &str) -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix(label)
+        .tempdir()
+        .expect("create temp root")
+}
+
+#[cfg(test)]
+mod json_output_tests {
+    use sc_composer::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
+
+    #[test]
+    fn error_details_are_omitted_when_empty() {
+        let diagnostics = vec![Diagnostic::new(
+            DiagnosticSeverity::Error,
+            DiagnosticCode::ErrConfigParse,
+            "bad config",
+        )];
+        let standard = serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
+            serde_json::json!({}),
+            diagnostics.clone(),
+        ))
+        .unwrap();
+        let mut diagnostics = diagnostics;
+        sc_composer::DiagnosticEnvelope::<serde_json::Value>::attach_error_details(
+            &mut diagnostics,
+            &[],
+            &[],
+        );
+        let error = serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
+            serde_json::json!({}),
+            diagnostics,
+        ))
+        .unwrap();
+
+        assert_eq!(error, standard);
+    }
+
+    #[test]
+    fn error_details_attach_to_error_diagnostic_after_context_warnings() {
+        let diagnostics = vec![
+            Diagnostic::new(
+                DiagnosticSeverity::Warning,
+                DiagnosticCode::WarnConfigUnknownKey,
+                "unknown config key",
+            ),
+            Diagnostic::new(
+                DiagnosticSeverity::Error,
+                DiagnosticCode::ErrConfigParse,
+                "bad config",
+            ),
+        ];
+        let mut diagnostics = diagnostics;
+        sc_composer::DiagnosticEnvelope::<serde_json::Value>::attach_error_details(
+            &mut diagnostics,
+            &["source failure".to_owned()],
+            &["inspect config".to_owned()],
+        );
+        let value: serde_json::Value = serde_json::from_str(
+            &serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
+                serde_json::json!({}),
+                diagnostics,
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+
+        assert!(value["diagnostics"][0].get("cause").is_none());
+        assert_eq!(value["diagnostics"][1]["cause"][0], "source failure");
+        assert_eq!(value["diagnostics"][1]["hints"][0], "inspect config");
+    }
 }

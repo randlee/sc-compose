@@ -1,5 +1,7 @@
 use anyhow::anyhow;
-use sc_composer::{CompositionObserver, DiagnosticCode, RecoveryHint, RecoveryHintKind};
+use sc_composer::{
+    CompositionObserver, DiagnosticCode, RecoveryHint, RecoveryHintKind, to_forward_slash,
+};
 
 use crate::CommandError;
 use crate::cli::ExamplesArgs;
@@ -7,8 +9,6 @@ use crate::commands::compose::execute_render;
 use crate::commands::{pack_error, pack_not_found_error, store_root_error};
 use crate::render_request::{build_named_request, read_block_pair};
 use sc_compose_packs::{StoreKind, TemplateStore, load_examples, suggest};
-
-mod catalog;
 
 fn examples_store(
     context: &crate::config_context::CommandContext,
@@ -26,8 +26,35 @@ pub(crate) fn run_examples_list(
 ) -> Result<i32, CommandError> {
     let store = examples_store(context)?;
     let packs = load_examples(&store).map_err(pack_error)?;
-    catalog::print(&packs, context)?;
-    Ok(crate::exit_codes::SUCCESS)
+    let payload = serde_json::json!({ "packs": packs.iter().map(|pack| {
+        serde_json::json!({
+            "name": pack.meta.name,
+            "path": to_forward_slash(&pack.meta.path),
+            "required_variables": pack.required_variables,
+            "sample_vars": pack.sample_vars.as_deref().map(to_forward_slash),
+        })
+    }).collect::<Vec<_>>() });
+    crate::commands::emit(context, &payload, &[], crate::exit_codes::SUCCESS, || {
+        for pack in packs {
+            crate::checked_println!("{}", pack.meta.name);
+            if let Some(sample) = &pack.sample_vars {
+                crate::checked_println!("  sample vars (--var-file): {}", to_forward_slash(sample));
+            } else if let Some(required) = &pack.required_variables {
+                let names = if required.is_empty() {
+                    "none declared".into()
+                } else {
+                    required.join(", ")
+                };
+                crate::checked_println!("  required variables: {names}");
+            } else {
+                crate::checked_println!(
+                    "  required variables: inspect {}",
+                    to_forward_slash(&pack.meta.path)
+                );
+            }
+        }
+        Ok(())
+    })
 }
 
 pub(crate) fn run_examples_render(
@@ -96,7 +123,11 @@ mod injected_settings_tests {
             sc_composer::RecoveryHintKind::ReviewConfiguration { key }
                 if key == "set SC_COMPOSE_DATA_DIR"));
         let envelope: serde_json::Value = serde_json::from_str(
-            &crate::json_output::serialize(serde_json::json!({}), error.diagnostics).unwrap(),
+            &serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
+                serde_json::json!({}),
+                error.diagnostics,
+            ))
+            .unwrap(),
         )
         .unwrap();
         assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");

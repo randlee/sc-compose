@@ -51,10 +51,6 @@ impl CommandContext {
             .collect()
     }
 
-    pub(crate) fn allowed_root_paths(&self) -> Vec<std::path::PathBuf> {
-        self.settings.allowed_root_paths()
-    }
-
     pub(crate) fn apply_roots(&self, request: &mut sc_composer::ComposeRequest) {
         request.policy.allowed_roots.extend(self.confining_roots());
     }

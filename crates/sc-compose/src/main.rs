@@ -1,3 +1,7 @@
+#[cfg(test)]
+#[path = "../../test-support/bounded_command.rs"]
+mod bounded_command;
+
 mod messages;
 mod messages_tests;
 
@@ -8,7 +12,6 @@ mod commands;
 mod config_context;
 mod exit_codes;
 mod help_topics;
-mod json_output;
 #[cfg(test)]
 mod main_tests;
 mod observability;
@@ -191,8 +194,9 @@ fn write_json_to(
     payload: impl Serialize,
     diagnostics: Vec<Diagnostic>,
 ) -> Result<(), CommandError> {
-    let output = json_output::serialize(payload, diagnostics)
-        .map_err(|error| CommandError::render_write(error.into()))?;
+    let output =
+        serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(payload, diagnostics))
+            .map_err(|error| CommandError::render_write(error.into()))?;
     writeln!(writer, "{output}")
         .and_then(|()| writer.flush())
         .map_err(|error| CommandError::render_write(error.into()))

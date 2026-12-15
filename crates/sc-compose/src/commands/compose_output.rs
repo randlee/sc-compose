@@ -35,20 +35,9 @@ pub(super) fn finish_render(
         checked_context: sc_composer::context_summary(&result.variable_sources),
         diagnostics: Vec::new(),
     });
-    emit_render_output(request, args, result, &checked, report, context)
-}
-
-pub(super) fn emit_render_output(
-    request: &ComposeRequest,
-    args: &RenderBehaviorArgs,
-    result: &sc_composer::ComposeResult,
-    checked_output: &sc_composer::CheckedOutput,
-    render_check: Option<sc_composer::RenderCheckReport>,
-    context: &crate::config_context::CommandContext,
-) -> Result<i32, CommandError> {
     let warnings = &result.warnings;
     let resolved_path = &result.resolve_result.resolved_path;
-    let rendered_text = checked_output.body();
+    let rendered_text = checked.body();
     let add_stdout_newline = !(result.resolved_files.len() > 1
         && request.guidance_block.as_deref().is_none_or(str::is_empty)
         && request.user_prompt.as_deref().is_none_or(str::is_empty)
@@ -70,7 +59,7 @@ pub(super) fn emit_render_output(
                 output_path,
                 resolved_path,
                 rendered_text,
-                render_check,
+                report,
                 &output,
             )
         },
@@ -80,7 +69,7 @@ pub(super) fn emit_render_output(
             if args.dry_run {
                 emit_render_dry_run(resolved_path, rendered_text, &output, warnings)?;
             } else if output_path.is_none() {
-                emit_stdout(checked_output, add_stdout_newline)?;
+                emit_stdout(&checked, add_stdout_newline)?;
             }
             Ok(())
         },
