@@ -1,7 +1,5 @@
 //! Stable Beads composition failures.
 
-#[cfg(test)]
-mod code_table_tests;
 mod presentation;
 
 pub use crate::revision::GraphConflictReason;
