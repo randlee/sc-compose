@@ -120,7 +120,7 @@ Owner: comps. Needs W5.1.
      `path(root)? → map_err(reports_error_to_pyerr)? → X::from_native`.
    - The `discover_*` functions use `wire::wrap`.
    - The 19 `#[allow(clippy::needless_pass_by_value, reason=…)]` blocks become
-     one crate-level allow with the same reason. **[Rand]** for the lint
+     one crate-level allow with the same reason (approved by Rand 2026-12-14). Formerly pending for the lint
      change; without approval only the helper part is done.
    - Estimate −50 to −75.
 3. **`warn_all(py, warnings)`**: one helper for the three `warnings.warn`
@@ -298,7 +298,7 @@ Owner: comps.
   `path_utils.rs:45-98` and beads `paths.rs:13-41`). They behave differently,
   so merging them would change receipt paths on Windows.
 
-## W5.9 [Rand] v1.9.0 dead public items (budget about −205 if approved)
+## W5.9 v1.9.0 dead public items (budget about −205; approved by Rand 2026-12-14, CHANGELOG line each)
 
 Owner: comp.
 
