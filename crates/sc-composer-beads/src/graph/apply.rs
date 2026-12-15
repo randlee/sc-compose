@@ -219,7 +219,7 @@ impl PendingCreate {
         let mut args = vec![
             "create".into(),
             "--graph".into(),
-            plan_input.path().to_string_lossy().into_owned(),
+            crate::paths::public_path_display(plan_input.path()),
         ];
         if preview {
             args.push("--dry-run".into());

@@ -44,10 +44,9 @@ pub(crate) struct Presented {
 impl Presented {
     pub(crate) fn paths(private: &Path, public: &Path) -> Self {
         Self {
-            // Commands may expose a canonical Windows path with its verbatim
-            // prefix. Match that exact spelling before replacing it with the
-            // public source path, which is normalized separately.
-            private: private.to_string_lossy().into_owned(),
+            // Match the exact public spelling passed in command argv before
+            // replacing the private snapshot with its public source path.
+            private: public_path_display(private),
             public: public_path_display(public),
         }
     }
@@ -154,7 +153,7 @@ mod tests {
         let output = crate::ProcessOutput {
             exit_status: Some(1),
             stdout: String::new(),
-            stderr: format!("failed to read {}", private.display()),
+            stderr: format!("failed to read {}", public_path_display(private)),
             elapsed: std::time::Duration::ZERO,
         };
 
