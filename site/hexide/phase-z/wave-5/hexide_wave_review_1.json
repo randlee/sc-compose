@@ -1,0 +1,91 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "crates/sc-compose"
+ ],
+ "frozen_head": "24f017685105b341599cc5ae76dbb862412423c6",
+ "crates": [
+  {
+   "crate": "sc-compose",
+   "lines": 5368,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.95",
+   "severity": "important",
+   "location": "sc-compose/src/config_context.rs:14-16,46-59",
+   "summary": "B-1 important sc-compose/src/config_context.rs:14-16,46-59: pass_inputs Err arm is never constructed; delete the Result wrapper and its error mapping (removes 1",
+   "net_line_delta": -16,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.96",
+   "severity": "important",
+   "location": "sc-compose/src/commands/compose_render.rs:8-62",
+   "summary": "B-2 important sc-compose/src/commands/compose_render.rs:8-62: three execute_* wrappers repeat the same compose-then-finish tail; fold into the one caller (remov",
+   "net_line_delta": -18,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.97",
+   "severity": "minor",
+   "location": "sc-compose/src/main.rs:66-84,86-111,182-234",
+   "summary": "B-3 minor sc-compose/src/main.rs:66-84,86-111,182-234: duplicated stdout/diagnostic-merge/write-error handling and an unused macro arm (removes 15)",
+   "net_line_delta": -15,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.98",
+   "severity": "minor",
+   "location": "sc-compose/src/commands/reports/{mod,publish,render,scaffold}.rs",
+   "summary": "B-4 minor sc-compose/src/commands/reports/{mod,publish,render,scaffold}.rs: report_cmd lacks a warnings parameter, so render-spec/smoke repeat map_err+emit and ",
+   "net_line_delta": -16,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.99",
+   "severity": "minor",
+   "location": "sc-compose/src/commands/bead.rs:130-138,437-441",
+   "summary": "B-5 minor sc-compose/src/commands/bead.rs:130-138,437-441 and render_request/vars.rs:25-30, cli_reference.rs:50-52: empty forwarding wrappers (removes 23)",
+   "net_line_delta": -23,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.100",
+   "severity": "minor",
+   "location": "sc-compose/src/commands/help.rs:14-59,",
+   "summary": "B-6 minor sc-compose/src/commands/help.rs:14-59, examples/catalog.rs:5-44, templates.rs:44-54: json-vs-text dispatch re-written instead of using emit; match rep",
+   "net_line_delta": -14,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.101",
+   "severity": "minor",
+   "location": "sc-compose/src/commands/compose.rs:147-151,187-191,",
+   "summary": "B-7 minor sc-compose/src/commands/compose.rs:147-151,187-191, compose_output.rs:36-40, bead.rs:230-238: four sites build a JSON payload eagerly behind 'if conte",
+   "net_line_delta": -8,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.102",
+   "severity": "minor",
+   "location": "sc-compose/src/commands/workspace.rs:26,71-80",
+   "summary": "A-1 minor sc-compose/src/commands/workspace.rs:26,71-80: adapter probes the filesystem to decide which files init created; the library owns that fact (removes 1",
+   "net_line_delta": -11,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.103",
+   "severity": "minor",
+   "location": "sc-compose/src/commands/verify.rs:13",
+   "summary": "A-2 minor sc-compose/src/commands/verify.rs:13: command logic takes the concrete CliObserver adapter where CompositionObserver (dyn) suffices (removes 0)",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  }
+ ],
+ "net_line_delta": -121,
+ "summary": "Aggressive review of all of crates/sc-compose: 9 findings, net -121 lines."
+}

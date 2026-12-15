@@ -1,0 +1,91 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "bindings/python"
+ ],
+ "frozen_head": "24f017685105b341599cc5ae76dbb862412423c6",
+ "crates": [
+  {
+   "crate": "bindings/python",
+   "lines": 2731,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.117",
+   "severity": "important",
+   "location": "bindings/python/src/functions.rs:160-213",
+   "summary": "A-1 important bindings/python/src/functions.rs:160-213: validate() has no lint option; CLI validate --lint (crates/sc-compose/src/commands/compose.rs:133-146) i",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-z.118",
+   "severity": "minor",
+   "location": "bindings/python/src/functions.rs:109-117",
+   "summary": "A-2 minor bindings/python/src/functions.rs:109-117: render_all docstring sits on compose(), so help(compose) is wrong and render_all has none",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.119",
+   "severity": "important",
+   "location": "bindings/python/src/reports.rs:181",
+   "summary": "A-3 important bindings/python/src/reports.rs:181: report_render_many requires kw 'id' and discards it (let _ = id;); CLI --id is equally unused",
+   "net_line_delta": -2,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.120",
+   "severity": "important",
+   "location": "bindings/python/src/errors.rs:122-200",
+   "summary": "B-1 important bindings/python/src/errors.rs:122-200: String-by-value error helpers need four #[allow(needless_pass_by_value)] blocks and .to_owned() at call sit",
+   "net_line_delta": -25,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.121",
+   "severity": "important",
+   "location": "bindings/python/src/convert/maps.rs:10-57",
+   "summary": "B-2 important bindings/python/src/convert/maps.rs:10-57: three near-identical dict-walk loops plus duplicated variable-name and profile-name parsing",
+   "net_line_delta": -22,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.122",
+   "severity": "important",
+   "location": "bindings/python/python/sc_compose/__init__.py:3-103",
+   "summary": "B-3 important bindings/python/python/sc_compose/__init__.py:3-103: 100-line __all__ restates the names the star-import already exports",
+   "net_line_delta": -101,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-z.123",
+   "severity": "minor",
+   "location": "bindings/python/src/types/results.rs:384-386",
+   "summary": "B-4 minor bindings/python/src/types/results.rs:384-386: empty extra block; composition_sha256 body duplicated at :303 and :448",
+   "net_line_delta": -9,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.124",
+   "severity": "minor",
+   "location": "bindings/python/src/functions.rs:181-212",
+   "summary": "B-5 minor bindings/python/src/functions.rs:181-212: validate(check_render) re-derives ok/warnings/errors from the check state inside the adapter",
+   "net_line_delta": -13,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.125",
+   "severity": "minor",
+   "location": "bindings/python/src/functions.rs:57-64",
+   "summary": "B-6 minor bindings/python/src/functions.rs:57-64: confining-root + default policy + apply_config bootstrap repeated in five adapters",
+   "net_line_delta": -8,
+   "outcome": "fix"
+  }
+ ],
+ "net_line_delta": -180,
+ "summary": "Aggressive review of all of bindings/python: 9 findings, net -180 lines."
+}

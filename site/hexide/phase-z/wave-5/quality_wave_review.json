@@ -1,0 +1,142 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "bc0788f24bc4e66758dc83261d498ce8bfbdb629...24f017685105b341599cc5ae76dbb862412423c6"
+ ],
+ "frozen_head": "24f017685105b341599cc5ae76dbb862412423c6",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2731,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5368,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12750,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 7066,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 788,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.126",
+   "severity": "blocking",
+   "location": "bindings/sc-composer-beads-python/src/direct.rs:94",
+   "summary": "Test warnings_as_errors_preserve_direct_outcomes re-executes its own test binary twice with Command::output() and no deadline; a stalled child hangs the suite instead of failing with its output (rust-qa RUS-F905 reported the same; it also lists other unbounded spawns: sc-compose/src/commands/bead.rs:540, sc-composer-beads/tests/fuzz_regressions.rs:608/:631, sc-compose/tests/cli/render.rs .status() calls at 542, 558, 673, 716, 2613 - check which are in this delta).",
+   "net_line_delta": 5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.127",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/cli/templates.rs:1085",
+   "summary": "init_symlink_escape_does_not_report_unrelated_allowed_roots expects ERR_RESOLVE_ESCAPE but the sc_compose() helper does not isolate HOME/USERPROFILE/XDG_CONFIG_HOME or SC_COMPOSE__* variables, so a host whose user config allows the temp dir changes the result.",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.128",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/error/codes.rs:8",
+   "summary": "Four public constants BeadComposeError::DIRECT_REQUEST_INVALID_CODE, DIRECT_STAGING_FAILED_CODE, DIRECT_SOURCE_FAILED_CODE, DIRECT_SNAPSHOT_FAILED_CODE exist at head but not at base, while CHANGELOG.md line 82 lists them under Removed (reproduced with a scratch crate: fails against base, compiles at head).",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.129",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/error.rs:282",
+   "summary": "Display of public sc_composer::ExtractError changed from 'ERR_EXTRACT_X: message (caused by: source)' to just 'message' for every variant; invalid_request_display_has_code_prefix was rewritten to the new text. No CHANGELOG line, approved-exception or ruling names it (reproduced with a scratch crate at base and head).",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.130",
+   "severity": "important",
+   "location": "bindings/python/src/wire.rs:1",
+   "summary": "wire::enum_string serializes a library enum to serde_json::Value and calls .expect() twice on production paths (about 14 call sites incl. py_getters!, errors.rs:207, results.rs:81/:298); failure is excluded by convention only. Same pattern as closed RBP-F041, reintroduced in the wheel.",
+   "net_line_delta": -8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.131",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/exit_codes.rs:9",
+   "summary": "Adapter tables indexed by `ErrorClass as usize` with order stated only in a comment: CLASS_EXIT [i32;7], python CLASS_EXCEPTION [usize;7] (exception_table.rs:16), GRAPH_ID_FIELD_RULES (sc-composer-beads/src/error.rs:42). Reordering silently remaps; adding a variant panics out of bounds.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.132",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/extract/json.rs:103",
+   "summary": "Duplicate-key detection keeps the same fact in two interior-mutable cells: Cell<bool> duplicate and RefCell<Option<String>> duplicate_key (frontmatter/duplicates.rs), set in the same branch.",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.133",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/direct.rs:65",
+   "summary": "The comp-phase-z.77 fix discards the warning result (`let _ = warn_diagnostics`), so under `python -W error` the staging-cleanup warning (path and recovery text) is lost with no trace; the receipt carries only ephemeral_paths.",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.134",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/render_many.rs:248",
+   "summary": "A typed struct is serialized with serde_json::json!() then re-destructured into Value::Object with an unreachable!() arm (render_many.rs:248-250, templates.rs:214-216).",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.135",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/renderer.rs:407",
+   "summary": "W5.9 (approved by Rand 2026-12-14) requires a CHANGELOG line each. CHANGELOG names only with_delimiters; it does not name the removed Renderer::with_delimiters_and_json_escape_mode, with_delimiters_and_escape_mode and discover_tokens_with_delimiters, nor Diagnostic's new pub cause/hints fields (req-qa W5QA-002), and a blank line splits the '### Changed' list.",
+   "net_line_delta": 3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.136",
+   "severity": "minor",
+   "location": "bindings/python/src:1",
+   "summary": "Removed tests have no named covering test: runner process_output_limit_error_has_a_distinct_internal_marker, wheel discover_tokens_wrapper_*/discover_all_pass_tokens_wrapper_*/render_all_wrapper_*/diagnostics_and_cleanup_errors_emit_python_warnings, config non_unicode_legacy_log_root_keeps_default. Only indirect cover found.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 6,
+ "summary": "FAIL: 8 open findings (2 blocking flaky-test, 3 important, 3 minor) plus 3 ceremony closed. fmt, clippy, cargo test (0 failed), MSVC xwin --no-run, wheel suites (sc_compose 158, sc-sha 14, beads 164 on 3.11 and 3.12) and all manifest-validation steps passed; base-vs-head CLI over 180 commands and wheel API introspection found only the --json message-suffix change covered by architect rulings. Windows runtime and real bd not run; hosted CI not read. All 11 wave-4 findings and .29/.30 verified fixed. sc-composer 12750 and sc-composer-beads 7066 exceed the report limits. net_line_delta values are estimates."
+}

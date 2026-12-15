@@ -1,0 +1,43 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "crates/sc-compose-reports"
+ ],
+ "frozen_head": "24f017685105b341599cc5ae76dbb862412423c6",
+ "crates": [
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2390,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.107",
+   "severity": "important",
+   "location": "sc-compose-reports/src/reporting/{render_many,source_entry}.rs:154-200,73-87",
+   "summary": "A-1 important sc-compose-reports/src/reporting/{render_many,source_entry}.rs:154-200,73-87: stringified error causes drop the typed io/glob/serde source",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.108",
+   "severity": "minor",
+   "location": "sc-compose-reports/src/messages.rs:12,14",
+   "summary": "A-2 minor sc-compose-reports/src/messages.rs:12,14: two identical message consts for one fact",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.109",
+   "severity": "minor",
+   "location": "sc-compose-reports/src/reporting/{render_many,catalog,output/metadata}.rs",
+   "summary": "B-1 minor sc-compose-reports/src/reporting/{render_many,catalog,output/metadata}.rs: single-use wrappers",
+   "net_line_delta": -12,
+   "outcome": "fix"
+  }
+ ],
+ "net_line_delta": -12,
+ "summary": "Aggressive review of all of crates/sc-compose-reports: 3 findings, net -12 lines."
+}

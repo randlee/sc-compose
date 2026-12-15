@@ -1,0 +1,75 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "bindings/sc-composer-beads-python"
+ ],
+ "frozen_head": "24f017685105b341599cc5ae76dbb862412423c6",
+ "crates": [
+  {
+   "crate": "bindings/sc-composer-beads-python",
+   "lines": 788,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.110",
+   "severity": "minor",
+   "location": "sc-composer-beads-python/src/lib.rs:483-550",
+   "summary": "B-1 minor sc-composer-beads-python/src/lib.rs:483-550: eleven trivial PyBeadComposeRequest getters can come from one macro",
+   "net_line_delta": -18,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.111",
+   "severity": "minor",
+   "location": "sc-composer-beads-python/src/lib.rs:93-109",
+   "summary": "B-2 minor sc-composer-beads-python/src/lib.rs:93-109: output_serialization_error and receipt_deserialization_error are one-call-site-class wrappers over error()",
+   "net_line_delta": -10,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.112",
+   "severity": "minor",
+   "location": "sc-composer-beads-python/src/lib.rs:236-243",
+   "summary": "B-3 minor sc-composer-beads-python/src/lib.rs:236-243: comment block is cut off mid-sentence and sits above an unrelated class",
+   "net_line_delta": -8,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.113",
+   "severity": "minor",
+   "location": "sc-composer-beads-python/src/lib.rs:214-216",
+   "summary": "B-4 minor sc-composer-beads-python/src/lib.rs:214-216: unreachable cast error branch in parse_bead_variables",
+   "net_line_delta": -3,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.114",
+   "severity": "minor",
+   "location": "sc-composer-beads-python/src/lib.rs:597-599,642-643",
+   "summary": "B-5 minor sc-composer-beads-python/src/lib.rs:597-599,642-643 and src/direct.rs:57-72: result projection and cleanup-warning helper duplicated",
+   "net_line_delta": -6,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.115",
+   "severity": "important",
+   "location": "sc-composer-beads-python/python/sc_composer_beads/__init__.py:5-27",
+   "summary": "B-6 important sc-composer-beads-python/python/sc_composer_beads/__init__.py:5-27: __all__ restates every name _native already exports (needs Rand approval: whee",
+   "net_line_delta": -23,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.116",
+   "severity": "minor",
+   "location": "sc-composer-beads-python/src/exception.py:15-28",
+   "summary": "B-7 minor sc-composer-beads-python/src/exception.py:15-28: duplicated str type-check and message formatting",
+   "net_line_delta": -5,
+   "outcome": "fix"
+  }
+ ],
+ "net_line_delta": -73,
+ "summary": "Aggressive review of all of bindings/sc-composer-beads-python: 7 findings, net -73 lines."
+}
