@@ -229,8 +229,7 @@ impl PendingCreate {
         let output = runtime.invoke_presenting(args, Some(&presented))?;
         let command = runtime.last_argv();
         if output.exit_status != Some(0) {
-            let presented_output =
-                crate::paths::Presented::paths(plan_input.path(), &public_path).output(&output);
+            let presented_output = presented.output(&output);
             return Err(BeadComposeError::GraphApplyFailed {
                 command,
                 status: output.exit_status,

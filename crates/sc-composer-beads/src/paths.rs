@@ -44,7 +44,10 @@ pub(crate) struct Presented {
 impl Presented {
     pub(crate) fn paths(private: &Path, public: &Path) -> Self {
         Self {
-            private: public_path_display(private),
+            // Commands may expose a canonical Windows path with its verbatim
+            // prefix. Match that exact spelling before replacing it with the
+            // public source path, which is normalized separately.
+            private: private.to_string_lossy().into_owned(),
             public: public_path_display(public),
         }
     }
@@ -111,7 +114,7 @@ pub(crate) fn present_snapshot_paths(
 mod tests {
     use std::path::Path;
 
-    use super::public_path_display;
+    use super::{Presented, public_path_display};
 
     #[cfg(windows)]
     #[test]
@@ -141,5 +144,25 @@ mod tests {
             public_path_display(Path::new("plain.formula.toml")),
             "plain.formula.toml"
         );
+    }
+
+    #[test]
+    fn presented_paths_replace_raw_verbatim_private_spelling() {
+        let private = Path::new(r"\\?\UNC\server\share\snapshot.json");
+        let public = Path::new(r"\\server\share\source.json");
+        let presented = Presented::paths(private, public);
+        let output = crate::ProcessOutput {
+            exit_status: Some(1),
+            stdout: String::new(),
+            stderr: format!("failed to read {}", private.display()),
+            elapsed: std::time::Duration::ZERO,
+        };
+
+        let result = presented.output(&output);
+        assert_eq!(
+            result.stderr,
+            format!("failed to read {}", public.display())
+        );
+        assert!(!result.stderr.contains(r"\\?\UNC\"));
     }
 }

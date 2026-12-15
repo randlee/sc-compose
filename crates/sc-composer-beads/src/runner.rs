@@ -432,6 +432,7 @@ pub(crate) fn controlled_capture_failure() -> io::Error {
 mod tests {
     use std::io::Cursor;
     use std::sync::mpsc;
+    use std::{io, thread};
 
     use super::{
         CaptureEvent, CaptureTracker, CapturedStream, PROCESS_OUTPUT_LIMIT_BYTES, StreamKind,
@@ -460,6 +461,43 @@ mod tests {
         let ordinary = std::io::Error::other("ordinary failure");
         assert_eq!(super::output_limit_bytes(&limited), Some(123));
         assert_eq!(super::output_limit_bytes(&ordinary), None);
+    }
+
+    #[test]
+    fn disconnected_capture_receiver_is_directly_observable() {
+        let (sender, receiver) = mpsc::channel::<CaptureEvent>();
+        drop(sender);
+
+        assert!(matches!(
+            receiver.try_recv(),
+            Err(mpsc::TryRecvError::Disconnected)
+        ));
+    }
+
+    #[test]
+    fn actual_reader_panic_is_reported_after_both_threads_finish() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+
+        let finished = Arc::new(AtomicBool::new(false));
+        let other = Arc::clone(&finished);
+        let stdout_reader = thread::spawn(|| panic!("synthetic reader panic"));
+        let stderr_reader = thread::spawn(move || other.store(true, Ordering::SeqCst));
+
+        // Match capture_child's inline join: even when stdout panics, always
+        // join stderr before returning the capture error.
+        let stdout_join = stdout_reader.join();
+        let stderr_join = stderr_reader.join();
+        let result = if stdout_join.is_err() || stderr_join.is_err() {
+            Err(io::Error::other("child output reader panicked"))
+        } else {
+            Ok(())
+        };
+
+        assert!(result.is_err());
+        assert!(finished.load(Ordering::SeqCst));
     }
 
     #[test]

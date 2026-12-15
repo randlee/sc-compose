@@ -98,7 +98,7 @@ pub(crate) fn render_error(
     error: impl std::error::Error + Send + Sync + 'static,
 ) -> BeadComposeError {
     BeadComposeError::RenderFailed {
-        message: "formula input preparation failed".into(),
+        message: error.to_string(),
         source: Some(Box::new(error)),
     }
 }
@@ -125,13 +125,10 @@ pub(crate) fn sibling_unique(
 
 pub(crate) fn output_error(destination: &Path, error: BeadComposeError) -> BeadComposeError {
     match error {
-        BeadComposeError::RenderFailed { message, source } => {
-            let cause = source.map_or(message, |source| source.to_string());
-            BeadComposeError::OutputPathInvalid {
-                path: public_path_buf(destination),
-                rule: sc_composer::msg!(messages::PUBLISH_OUTPUT, cause),
-            }
-        }
+        BeadComposeError::RenderFailed { message, .. } => BeadComposeError::OutputPathInvalid {
+            path: public_path_buf(destination),
+            rule: sc_composer::msg!(messages::PUBLISH_OUTPUT, message),
+        },
         other => other,
     }
 }
@@ -140,24 +137,43 @@ pub(crate) fn output_error(destination: &Path, error: BeadComposeError) -> BeadC
 mod tests {
     use std::error::Error;
 
-    fn error_chain(error: &(dyn Error + 'static)) -> String {
-        let mut messages = Vec::new();
-        let mut current = Some(error);
-        while let Some(error) = current {
-            messages.push(error.to_string());
-            current = error.source();
-        }
-        messages.join(": ")
-    }
-
     #[test]
     fn render_error_retains_io_source() {
         let error = super::render_error(std::io::Error::other("controlled snapshot failure"));
         assert!(Error::source(&error).is_some());
         assert_eq!(
-            error_chain(&error)
+            error
+                .to_string()
                 .matches("controlled snapshot failure")
                 .count(),
+            1
+        );
+        assert_eq!(
+            crate::execute::error_chain(&error)
+                .matches("controlled snapshot failure")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn missing_formula_input_keeps_io_cause_once_in_message_and_chain() {
+        let root = tempfile::tempdir().unwrap();
+        let snapshot = super::InputSnapshot::write(
+            &root.path().join("rendered.formula.toml"),
+            b"formula = 1\n",
+        )
+        .unwrap();
+        std::fs::remove_file(snapshot.path()).unwrap();
+        let error = snapshot.read().expect_err("removed input snapshot");
+        let cause = Error::source(&error)
+            .expect("filesystem source")
+            .to_string();
+
+        assert!(error.to_string().contains(&cause));
+        assert_eq!(error.to_string().matches(&cause).count(), 1);
+        assert_eq!(
+            crate::execute::error_chain(&error).matches(&cause).count(),
             1
         );
     }

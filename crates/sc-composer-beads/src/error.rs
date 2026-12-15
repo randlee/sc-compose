@@ -619,7 +619,12 @@ impl BeadComposeError {
                     Self::GraphDirtyUnknown { cause, .. } => fill!(m, cause),
                     _ => m.to_owned(),
                 };
-                format!("{message}; {}", self.recovery().unwrap_or_default())
+                format!(
+                    "{message}; {}",
+                    self.recovery()
+                        .unwrap_or_default()
+                        .replacen("Run", "run", 1)
+                )
             }
             Self::GraphApplyPartial { details } => fill!(m, details),
             Self::GraphConflict { id, reason } => fill!(m, id, reason),
@@ -770,4 +775,27 @@ pub fn missing_edge_commands(edges: &[MissingEdge]) -> Vec<String> {
             )
         })
         .collect()
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::BeadComposeError;
+
+    #[test]
+    fn graph_dirty_text_uses_shared_recovery_with_sentence_case() {
+        let errors = [
+            BeadComposeError::GraphDirty,
+            BeadComposeError::GraphDirtyUnknown {
+                cause: "probe unavailable".into(),
+                cause_code: "PROBE_FAILED".into(),
+            },
+        ];
+
+        for error in errors {
+            let recovery = error.recovery().expect("recovery guidance");
+            let display = error.to_string();
+            assert!(display.to_lowercase().contains(&recovery.to_lowercase()));
+            assert!(display.contains("; run "));
+        }
+    }
 }

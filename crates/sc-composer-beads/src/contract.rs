@@ -466,7 +466,7 @@ macro_rules! graph_string {
     };
 }
 
-graph_string!(FormulaName, GraphIdField::Formula, #[doc = "A validated formula name."];
+graph_string!(FormulaName, GraphIdField::Formula, #[doc = "A portable formula name: ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots."];
 |s: &str| s
     .as_bytes()
     .first()
@@ -512,21 +512,21 @@ impl FormulaName {
     }
 }
 
-graph_string!(BeadId, GraphIdField::Bead, #[doc = "A validated Beads identifier."];
+graph_string!(BeadId, GraphIdField::Bead, #[doc = "A non-empty bead id containing no whitespace."];
 |s: &str| !s.is_empty()
     && !s.chars().any(
         |character| character.is_whitespace() || character.is_control()
     ));
-graph_string!(GraphRef, GraphIdField::Ref, #[doc = "A validated attachment reference."];
+graph_string!(GraphRef, GraphIdField::Ref, #[doc = "An attachment reference matching `[A-Za-z0-9_-]{1,32}`."];
 |s: &str| (1..=32)
     .contains(&s.len())
     && s.bytes()
         .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-'));
-graph_string!(StepId, GraphIdField::Step, #[doc = "A validated formula step identifier."];
+graph_string!(StepId, GraphIdField::Step, #[doc = "A step id matching `[A-Za-z0-9_]{1,64}`; hyphens are forbidden."];
 |s: &str| (1..=64)
     .contains(&s.len())
     && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_'));
-graph_string!(Sha256Digest, GraphIdField::Digest, #[doc = "A validated SHA-256 digest."];
+graph_string!(Sha256Digest, GraphIdField::Digest, #[doc = "A `sha256:` prefix followed by exactly 64 lowercase hexadecimal digits."];
 |s: &str| s
     .strip_prefix("sha256:")
     .is_some_and(|hex| hex.len() == 64
@@ -747,7 +747,7 @@ impl From<GraphEndpoint> for String {
     }
 }
 
-graph_string!(DependencyName, GraphIdField::DependencyType, #[doc = "A validated custom dependency type."];
+graph_string!(DependencyName, GraphIdField::DependencyType, #[doc = "A custom dependency token: an ASCII letter followed by ASCII letters, digits, underscores or hyphens."];
 |s: &str| s
     .as_bytes()
     .first()

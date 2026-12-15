@@ -419,7 +419,12 @@ fn revision_errors_map_to_repour_and_partial_recovery_matches_uncertainty() {
     }) {
         let value = serde_json::to_value(error).unwrap();
         let recovery = value["recovery"].as_str().expect("recovery guidance");
-        assert!(error.to_string().contains(recovery));
+        assert!(
+            error
+                .to_string()
+                .to_lowercase()
+                .contains(&recovery.to_lowercase())
+        );
     }
     for uncertain in [false, true] {
         let error = BeadComposeError::GraphApplyPartial {

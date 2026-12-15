@@ -423,12 +423,19 @@ fn render_stage(
     }
 }
 
-fn error_chain(error: &(dyn std::error::Error + 'static)) -> String {
+pub(crate) fn error_chain(error: &(dyn std::error::Error + 'static)) -> String {
     let mut messages = Vec::new();
-    let mut current = Some(error);
-    while let Some(error) = current {
-        messages.push(error.to_string());
-        current = error.source();
+    let mut parent = error;
+    messages.push(parent.to_string());
+    while let Some(source) = parent.source() {
+        let source_text = source.to_string();
+        if !messages
+            .iter()
+            .any(|message: &String| message.contains(&source_text))
+        {
+            messages.push(source_text);
+        }
+        parent = source;
     }
     messages.join(": ")
 }
