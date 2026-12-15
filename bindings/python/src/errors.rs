@@ -1,5 +1,6 @@
 use std::ffi::CString;
 
+use crate::exception_table::{CLASS_EXCEPTION, EXCEPTION_NAMES};
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
@@ -25,16 +26,11 @@ impl ExceptionDetails {
     }
 }
 
-/// The six exception classes, resolved together so installation is
-/// all-or-nothing: a failure while loading any class caches nothing and the
-/// next call retries from scratch.
+/// The six exception classes in `EXCEPTION_NAMES` order, resolved together so
+/// installation is all-or-nothing: a failure while loading any class caches
+/// nothing and the next call retries from scratch.
 struct ExceptionTypes {
-    compose: Py<PyType>,
-    render: Py<PyType>,
-    validation: Py<PyType>,
-    resolve: Py<PyType>,
-    include: Py<PyType>,
-    config: Py<PyType>,
+    classes: Vec<Py<PyType>>,
 }
 
 static EXCEPTION_TYPES: PyOnceLock<ExceptionTypes> = PyOnceLock::new();
@@ -57,41 +53,21 @@ impl ExceptionTypes {
             c"<sc-compose-exceptions>",
             c"sc_compose._native_exception_helpers",
         )?;
-        let class = |name: &str| -> PyResult<Py<PyType>> {
-            Ok(helpers.getattr(name)?.cast_into::<PyType>()?.unbind())
-        };
-        Ok(Self {
-            compose: class("ScComposeError")?,
-            render: class("ScRenderError")?,
-            validation: class("ScValidationError")?,
-            resolve: class("ScResolveError")?,
-            include: class("ScIncludeError")?,
-            config: class("ScConfigError")?,
-        })
+        let classes = EXCEPTION_NAMES
+            .iter()
+            .map(|name| Ok(helpers.getattr(name)?.cast_into::<PyType>()?.unbind()))
+            .collect::<PyResult<_>>()?;
+        Ok(Self { classes })
     }
 
     /// The Python class raised for an error class; `Notice` is the base.
-    const fn for_class(&self, class: ErrorClass) -> &Py<PyType> {
-        match class {
-            ErrorClass::Resolve => &self.resolve,
-            ErrorClass::Include => &self.include,
-            ErrorClass::Validation => &self.validation,
-            ErrorClass::Render => &self.render,
-            ErrorClass::Config | ErrorClass::Extract => &self.config,
-            ErrorClass::Notice => &self.compose,
-        }
+    fn for_class(&self, class: ErrorClass) -> &Py<PyType> {
+        &self.classes[CLASS_EXCEPTION[class as usize]]
     }
 
     /// Public module names paired with their classes, in registration order.
-    fn named(&self) -> [(&'static str, &Py<PyType>); 6] {
-        [
-            ("ScComposeError", &self.compose),
-            ("ScRenderError", &self.render),
-            ("ScValidationError", &self.validation),
-            ("ScResolveError", &self.resolve),
-            ("ScIncludeError", &self.include),
-            ("ScConfigError", &self.config),
-        ]
+    fn named(&self) -> impl Iterator<Item = (&'static str, &Py<PyType>)> {
+        EXCEPTION_NAMES.into_iter().zip(&self.classes)
     }
 }
 
@@ -410,7 +386,7 @@ mod tests {
             let module = PyModule::new(py, "_native").unwrap();
             register(&module).unwrap();
             let types = ExceptionTypes::get(py).unwrap();
-            let base = types.compose.bind(py);
+            let base = types.classes[0].bind(py);
             for (name, class) in types.named() {
                 let class = class.bind(py);
                 assert_eq!(class.name().unwrap(), name);

@@ -2,6 +2,7 @@ mod config;
 mod convert;
 mod enums;
 mod errors;
+mod exception_table;
 mod functions;
 mod packs;
 mod reports;
