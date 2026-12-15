@@ -82,6 +82,66 @@ mod tests {
     use super::*;
     use sc_composer_beads::{BeadComposeError, BeadDiagnostic, DirectPourOutcome};
 
+    fn success_outcome() -> DirectPourOutcome {
+        DirectPourOutcome {
+            receipt: serde_json::from_value(serde_json::json!({
+                "schema": "sc-compose/beads/v1", "operation": "pour",
+                "rendered_formula": "plan.formula.toml", "stages": [], "outcome": "succeeded"
+            }))
+            .unwrap(),
+            diagnostics: vec![BeadDiagnostic {
+                code: "WARN_BEADS_STAGING_CLEANUP".into(),
+                message: "controlled cleanup failure".into(),
+                details: None,
+                recovery: None,
+            }],
+            refusal: None,
+            ephemeral_paths: vec![],
+        }
+    }
+
+    fn cleanup_failed_error() -> BeadComposeError {
+        BeadComposeError::CleanupFailed {
+            error: Box::new(BeadComposeError::BdUnavailable {
+                executable: "missing-bd".into(),
+            }),
+            path: "staging".into(),
+            cleanup: std::io::Error::other("controlled cleanup failure"),
+        }
+    }
+
+    fn warning_recorder(
+        py: Python<'_>,
+    ) -> (
+        pyo3::Bound<'_, pyo3::types::PyAny>,
+        pyo3::Bound<'_, pyo3::types::PyAny>,
+    ) {
+        let warnings = py.import("warnings").unwrap();
+        let kwargs = pyo3::types::PyDict::new(py);
+        kwargs.set_item("record", true).unwrap();
+        let caught = warnings
+            .call_method("catch_warnings", (), Some(&kwargs))
+            .unwrap();
+        let records = caught.call_method1("__enter__", ()).unwrap();
+        warnings.call_method1("simplefilter", ("always",)).unwrap();
+        (caught, records)
+    }
+
+    fn assert_one_cleanup_warning(records: &pyo3::Bound<'_, pyo3::types::PyAny>) {
+        let emitted = records.cast::<pyo3::types::PyList>().unwrap();
+        assert_eq!(emitted.len(), 1);
+        let message: String = emitted
+            .get_item(0)
+            .unwrap()
+            .getattr("message")
+            .unwrap()
+            .str()
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert!(message.starts_with("WARN_BEADS_STAGING_CLEANUP: "));
+    }
+
     #[test]
     fn warnings_as_errors_preserve_direct_outcomes() {
         const CHILD: &str = "SC_COMPOSE_TEST_WARNING_OUTCOMES_CHILD";
@@ -115,43 +175,20 @@ mod tests {
                 .unwrap()
                 .call_method1("warn", ("warning probe",))
                 .unwrap_err();
-            let warnings = py.import("warnings").unwrap();
-            let kwargs = pyo3::types::PyDict::new(py);
-            kwargs.set_item("record", true).unwrap();
-            let caught = warnings
-                .call_method("catch_warnings", (), Some(&kwargs))
-                .unwrap();
-            let records = caught.call_method1("__enter__", ()).unwrap();
-            warnings.call_method1("simplefilter", ("always",)).unwrap();
-            let receipt = serde_json::from_value(serde_json::json!({
-                "schema": "sc-compose/beads/v1", "operation": "pour",
-                "rendered_formula": "plan.formula.toml", "stages": [], "outcome": "succeeded"
-            }))
-            .unwrap();
-            let success = DirectPourOutcome {
-                receipt,
-                diagnostics: vec![BeadDiagnostic {
-                    code: "WARN_BEADS_STAGING_CLEANUP".into(),
-                    message: "controlled cleanup failure".into(),
-                    details: None,
-                    recovery: None,
-                }],
-                refusal: None,
-                ephemeral_paths: vec![],
-            };
             if std::env::var(CHILD).unwrap() == "success" {
-                let projected = project_direct(py, Ok(success))
+                let projected = project_direct(py, Ok(success_outcome()))
                     .expect("receipt must survive warning escalation");
                 assert_eq!(projected.outcome.kind, "succeeded");
+                let (caught, records) = warning_recorder(py);
+                let projected = project_direct(py, Ok(success_outcome()))
+                    .expect("receipt must survive recorded warning");
+                assert_eq!(projected.outcome.kind, "succeeded");
+                assert_one_cleanup_warning(&records);
+                caught
+                    .call_method1("__exit__", (py.None(), py.None(), py.None()))
+                    .unwrap();
             } else {
-                let error = BeadComposeError::CleanupFailed {
-                    error: Box::new(BeadComposeError::BdUnavailable {
-                        executable: "missing-bd".into(),
-                    }),
-                    path: "staging".into(),
-                    cleanup: std::io::Error::other("controlled cleanup failure"),
-                };
-                let projected = project_direct(py, Err(error))
+                let projected = project_direct(py, Err(cleanup_failed_error()))
                     .expect_err("original error must survive warning escalation");
                 let code: String = projected
                     .value(py)
@@ -160,22 +197,21 @@ mod tests {
                     .extract()
                     .unwrap();
                 assert_eq!(code, "BEADS_BD_UNAVAILABLE");
+                let (caught, records) = warning_recorder(py);
+                let projected = project_direct(py, Err(cleanup_failed_error()))
+                    .expect_err("original error must survive recorded warning");
+                let code: String = projected
+                    .value(py)
+                    .getattr("code")
+                    .unwrap()
+                    .extract()
+                    .unwrap();
+                assert_eq!(code, "BEADS_BD_UNAVAILABLE");
+                assert_one_cleanup_warning(&records);
+                caught
+                    .call_method1("__exit__", (py.None(), py.None(), py.None()))
+                    .unwrap();
             }
-            let emitted = records.cast::<pyo3::types::PyList>().unwrap();
-            assert_eq!(emitted.len(), 1);
-            let message: String = emitted
-                .get_item(0)
-                .unwrap()
-                .getattr("message")
-                .unwrap()
-                .str()
-                .unwrap()
-                .extract()
-                .unwrap();
-            assert!(message.starts_with("WARN_BEADS_STAGING_CLEANUP: "));
-            caught
-                .call_method1("__exit__", (py.None(), py.None(), py.None()))
-                .unwrap();
         });
     }
 }
