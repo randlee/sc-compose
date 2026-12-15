@@ -9,7 +9,7 @@ use sc_composer_beads::error::shell_quote;
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadComposeRequest, BeadEdgeAction,
     BeadErrorClass, BeadExecutionOptions, BeadOperation, BeadOutcome, BeadRenderBy,
-    BeadStageOutcome, ExecuteInput, RefusedBeadComposeReceipt, RequestParseOutcome, execute,
+    BeadStageOutcome, ExecuteInput, RequestParseOutcome, execute,
 };
 
 use crate::CommandError;
@@ -62,12 +62,7 @@ pub(crate) fn run_bead(
         Ok(request) => request,
         Err(response) => return response,
     };
-    let host_roots = context
-        .settings
-        .allowed_roots
-        .iter()
-        .map(|root| root.path.clone())
-        .collect::<Vec<_>>();
+    let host_roots = context.allowed_root_paths();
     let result = execute(ExecuteInput {
         request: &request,
         options: &options,
@@ -79,9 +74,9 @@ pub(crate) fn run_bead(
     });
     match result {
         Ok(outcome) => print_outcome(
-            outcome.receipt,
+            &outcome.receipt,
             &outcome.diagnostics,
-            outcome.refusal,
+            outcome.refusal.as_ref(),
             &[],
             context,
         ),
@@ -118,18 +113,13 @@ fn run_direct_command(
         strict: options.strict,
         allow_uncommitted,
         bd_executable: context.settings.bd_executable.clone(),
-        allowed_roots: context
-            .settings
-            .allowed_roots
-            .iter()
-            .map(|value| value.path.clone())
-            .collect(),
+        allowed_roots: context.allowed_root_paths(),
     };
     match sc_composer_beads::run_direct_pour(input) {
         Ok(outcome) => print_outcome(
-            outcome.receipt,
+            &outcome.receipt,
             &outcome.diagnostics,
-            outcome.refusal,
+            outcome.refusal.as_ref(),
             &outcome.ephemeral_paths,
             context,
         ),
@@ -138,23 +128,13 @@ fn run_direct_command(
 }
 
 fn print_outcome(
-    receipt: BeadComposeReceipt,
+    receipt: &BeadComposeReceipt,
     diagnostics: &[sc_composer_beads::BeadDiagnostic],
-    refusal: Option<sc_composer_beads::BeadDiagnostic>,
+    refusal: Option<&sc_composer_beads::BeadDiagnostic>,
     ephemeral: &[&str],
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    if let Some(error) = refusal {
-        print_refused_receipt(
-            &RefusedBeadComposeReceipt { receipt, error },
-            context.json,
-            ephemeral,
-            &sc_composer_beads::cleanup_diagnostics(diagnostics),
-            context,
-        )
-    } else {
-        print_receipt(&receipt, context.json, diagnostics, ephemeral, context)
-    }
+    print_receipt_output(receipt, refusal, diagnostics, ephemeral, context)
 }
 
 pub(crate) fn revision_arguments(
@@ -202,9 +182,13 @@ fn finish_parsed_request(
 ) -> Result<BeadComposeRequest, Result<i32, CommandError>> {
     match parsed {
         Ok(RequestParseOutcome::Ready(request)) => Ok(request),
-        Ok(RequestParseOutcome::Refused(receipt)) => {
-            Err(print_refused_receipt(&receipt, json, &[], &[], context))
-        }
+        Ok(RequestParseOutcome::Refused(receipt)) => Err(print_receipt_output(
+            &receipt.receipt,
+            Some(&receipt.error),
+            &[],
+            &[],
+            context,
+        )),
         Err(error @ BeadComposeError::GraphIdInvalid { .. }) => Err(print_bead_error_with_exit(
             &error,
             operation,
@@ -214,39 +198,6 @@ fn finish_parsed_request(
         )),
         Err(error) => Err(print_bead_error(&error, operation, json, context)),
     }
-}
-
-fn print_refused_receipt(
-    receipt: &RefusedBeadComposeReceipt,
-    json: bool,
-    ephemeral: &[&str],
-    warnings: &[sc_composer::Diagnostic],
-    context: &crate::config_context::CommandContext,
-) -> Result<i32, CommandError> {
-    if json {
-        print_json(
-            Some(context),
-            serde_json::to_value(sc_composer_beads::ReceiptOutput {
-                receipt: &receipt.receipt,
-                error: Some(&receipt.error),
-                ephemeral_paths: ephemeral,
-            })
-            .map_err(|error| CommandError::usage(error.into()))?,
-            warnings.to_vec(),
-        )?;
-    } else {
-        for warning in warnings {
-            eprintln!(
-                "{}: {}",
-                warning.code.as_str(),
-                escape_human_text(&warning.message)
-            );
-        }
-        let diagnostic = serde_json::to_value(&receipt.error)
-            .map_err(|error| CommandError::usage(error.into()))?;
-        print_human_receipt(&receipt.receipt, &[diagnostic], ephemeral)?;
-    }
-    Ok(exit_codes::VALIDATION_OR_RENDER_FAIL)
 }
 
 /// Human label for a receipt path, flagged when the command removed it.
@@ -259,37 +210,50 @@ fn human_path(path: &Path, field: &str, ephemeral: &[&str]) -> String {
     }
 }
 
-fn print_receipt(
+fn to_json(value: impl serde::Serialize) -> Result<serde_json::Value, CommandError> {
+    serde_json::to_value(value).map_err(|error| CommandError::usage(error.into()))
+}
+
+fn print_receipt_output(
     receipt: &BeadComposeReceipt,
-    json: bool,
+    error: Option<&sc_composer_beads::BeadDiagnostic>,
     diagnostics: &[sc_composer_beads::BeadDiagnostic],
     ephemeral: &[&str],
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let exit_code = match &receipt.outcome {
-        BeadOutcome::Succeeded => exit_codes::SUCCESS,
-        _ => exit_codes::VALIDATION_OR_RENDER_FAIL,
-    };
-    if json {
-        print_json(
-            Some(context),
-            serde_json::to_value(sc_composer_beads::ReceiptOutput {
-                receipt,
-                error: None,
-                ephemeral_paths: ephemeral,
-            })
-            .map_err(|error| CommandError::usage(error.into()))?,
-            sc_composer_beads::cleanup_diagnostics(diagnostics),
-        )?;
+    let warnings = sc_composer_beads::cleanup_diagnostics(diagnostics);
+    let exit = if error.is_none() && matches!(receipt.outcome, BeadOutcome::Succeeded) {
+        exit_codes::SUCCESS
     } else {
-        let values = diagnostics
-            .iter()
-            .map(serde_json::to_value)
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| CommandError::usage(error.into()))?;
-        print_human_receipt(receipt, &values, ephemeral)?;
-    }
-    Ok(exit_code)
+        exit_codes::VALIDATION_OR_RENDER_FAIL
+    };
+    let payload = if context.json {
+        to_json(sc_composer_beads::ReceiptOutput {
+            receipt,
+            error,
+            ephemeral_paths: ephemeral,
+        })?
+    } else {
+        serde_json::Value::Null
+    };
+    super::emit(context, &payload, &warnings, exit, || {
+        let values = if let Some(error) = error {
+            for warning in &warnings {
+                eprintln!(
+                    "{}: {}",
+                    warning.code.as_str(),
+                    escape_human_text(&warning.message)
+                );
+            }
+            vec![to_json(error)?]
+        } else {
+            diagnostics
+                .iter()
+                .map(to_json)
+                .collect::<Result<Vec<_>, _>>()?
+        };
+        print_human_receipt(receipt, &values, ephemeral)
+    })
 }
 
 fn print_bead_error(

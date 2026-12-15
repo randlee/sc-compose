@@ -179,13 +179,6 @@ pub(crate) fn print_diagnostic_messages(diagnostics: &[Diagnostic]) -> Result<()
     Ok(())
 }
 
-pub(crate) fn forward_slashes(paths: &[std::path::PathBuf]) -> Vec<String> {
-    paths
-        .iter()
-        .map(|path| sc_composer::to_forward_slash(path))
-        .collect()
-}
-
 pub(crate) fn print_json(
     context: Option<&config_context::CommandContext>,
     payload: impl Serialize,

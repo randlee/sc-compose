@@ -229,7 +229,7 @@ fn composer_diagnostic(diagnostic: &sc_composer::Diagnostic) -> Diagnostic {
     if !diagnostic.include_chain.is_empty() {
         details.insert(
             "include_chain".to_owned(),
-            json!(crate::forward_slashes(&diagnostic.include_chain)),
+            json!(sc_composer::to_forward_slash_all(&diagnostic.include_chain)),
         );
     }
     event_diagnostic(diagnostic.code.as_str(), &diagnostic.message, &details)
@@ -260,7 +260,7 @@ impl CompositionObserver for CliObserver {
             (&*RESOLVE_RESOLVED, Level::Info, "resolve completed")
         };
         let fields = fields! {
-            "attempted_paths" => crate::forward_slashes(&event.attempted_paths),
+            "attempted_paths" => sc_composer::to_forward_slash_all(&event.attempted_paths),
             "resolved_path" => event.resolved_path.as_deref().map(to_forward_slash),
             "diagnostic_code" => event.code.map(DiagnosticCode::as_str),
         };
@@ -279,8 +279,8 @@ impl CompositionObserver for CliObserver {
             )
         };
         let fields = fields! {
-            "resolved_files" => crate::forward_slashes(&event.resolved_files),
-            "include_chain" => crate::forward_slashes(&event.include_chain),
+            "resolved_files" => sc_composer::to_forward_slash_all(&event.resolved_files),
+            "include_chain" => sc_composer::to_forward_slash_all(&event.include_chain),
             "diagnostic_code" => event.code.map(DiagnosticCode::as_str),
         };
         let diagnostic = code_diagnostic(event.code, "include expansion failed", &fields);

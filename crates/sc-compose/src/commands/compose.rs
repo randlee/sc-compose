@@ -101,7 +101,7 @@ pub(crate) fn run_resolve(
         .map_err(CommandError::compose)?;
     let payload = serde_json::json!({
         "resolved_path": to_forward_slash(&result.resolved_path),
-        "search_trace": crate::forward_slashes(&result.attempted_paths),
+        "search_trace": sc_composer::to_forward_slash_all(&result.attempted_paths),
         "found": true,
     });
     emit(context, &payload, &[], crate::exit_codes::SUCCESS, || {

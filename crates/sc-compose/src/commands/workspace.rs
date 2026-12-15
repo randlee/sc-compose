@@ -30,7 +30,7 @@ pub(crate) fn run_init(
         sc_composer::init_workspace(&args.root, args.dry_run).map_err(CommandError::compose)?;
     let payload = if args.dry_run {
         serde_json::json!({
-            "action": "init", "would_affect": crate::forward_slashes(&planned_changes),
+            "action": "init", "would_affect": sc_composer::to_forward_slash_all(&planned_changes),
             "changed": false, "would_change": !planned_changes.is_empty(),
             "skipped": planned_changes.is_empty(),
         })
