@@ -80,18 +80,12 @@ impl TemplateStore {
 
     fn ensure_templates_root(&self) -> Result<()> {
         fs::create_dir_all(&self.source_dir).map_err(|error| {
-            PackError::context(
-                error,
-                format!(
-                    "failed to create user template root {}",
-                    self.source_dir.display()
-                ),
-            )
+            PackError::context(error, msg!(FAILED_TO_CREATE, self.source_dir.display()))
         })?;
         let readme = self.source_dir.join("README.md");
         if !readme.exists() {
             fs::write(&readme, TEMPLATE_ROOT_README).map_err(|error| {
-                PackError::context(error, format!("failed to write {}", readme.display()))
+                PackError::context(error, msg!(FAILED_TO_WRITE, readme.display()))
             })?;
         }
         Ok(())
@@ -165,9 +159,7 @@ impl TemplateStore {
         self.ensure_templates_root()?;
 
         if fs::symlink_metadata(source)
-            .map_err(|error| {
-                PackError::context(error, format!("failed to inspect {}", source.display()))
-            })?
+            .map_err(|error| PackError::context(error, msg!(FAILED_TO_INSPECT, source.display())))?
             .file_type()
             .is_symlink()
             && source.is_dir()
@@ -179,10 +171,7 @@ impl TemplateStore {
         }
 
         let source = fs::canonicalize(source).map_err(|error| {
-            PackError::context(
-                error,
-                format!("failed to resolve template source {}", source.display()),
-            )
+            PackError::context(error, msg!(FAILED_TO_RESOLVE, source.display()))
         })?;
         let pack_name = if let Some(name) = requested_name {
             name.to_owned()
@@ -198,10 +187,7 @@ impl TemplateStore {
         validate_pack_name(&pack_name)?;
         let destination = self.source_dir.join(&pack_name);
         let root = fs::canonicalize(&self.source_dir).map_err(|error| {
-            PackError::context(
-                error,
-                format!("failed to resolve {}", self.source_dir.display()),
-            )
+            PackError::context(error, msg!(FAILED_TO_RESOLVE_2, self.source_dir.display()))
         })?;
         if source.is_dir() && root.join(&pack_name).starts_with(&source) {
             return Err(pack_error!(
@@ -292,18 +278,16 @@ fn optional_metadata(path: &Path) -> Result<Option<fs::Metadata>> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(PackError::context(
             error,
-            format!("failed to inspect {}", path.display()),
+            msg!(FAILED_TO_INSPECT_2, path.display()),
         )),
     }
 }
 
 fn read_directory(path: &Path) -> Result<impl Iterator<Item = Result<fs::DirEntry>> + '_> {
     let entries = fs::read_dir(path)
-        .map_err(|error| PackError::context(error, format!("failed to read {}", path.display())))?;
+        .map_err(|error| PackError::context(error, msg!(FAILED_TO_READ_2, path.display())))?;
     Ok(entries.map(|entry| {
-        entry.map_err(|error| {
-            PackError::context(error, format!("failed to enumerate {}", path.display()))
-        })
+        entry.map_err(|error| PackError::context(error, msg!(FAILED_TO_ENUMERATE, path.display())))
     }))
 }
 
@@ -369,8 +353,9 @@ fn example_name_collision_error(name: &str, mut paths: Vec<PathBuf>) -> PackErro
     paths.sort();
     PackError::Classified {
         kind: PackErrorKind::Collision,
-        message: format!(
-            "example pack name `{name}` is ambiguous between {}",
+        message: msg!(
+            EXAMPLE_PACK_NAME,
+            name,
             paths
                 .iter()
                 .map(|path| path.display().to_string())
@@ -390,16 +375,12 @@ fn load_manifest(path: &Path) -> Result<TemplateManifest> {
         Err(error) => {
             return Err(PackError::context(
                 error,
-                format!("failed to read {}", manifest_path.display()),
+                msg!(FAILED_TO_READ_3, manifest_path.display()),
             ));
         }
     };
-    serde_json::from_str::<TemplateManifest>(&contents).map_err(|error| {
-        PackError::context(
-            error,
-            format!("failed to parse {}", manifest_path.display()),
-        )
-    })
+    serde_json::from_str::<TemplateManifest>(&contents)
+        .map_err(|error| PackError::context(error, msg!(FAILED_TO_PARSE, manifest_path.display())))
 }
 
 fn validate_manifest_defaults(
@@ -410,7 +391,7 @@ fn validate_manifest_defaults(
         values.insert(
             VariableName::new(key.clone()).map_err(|error| PackError::Classified {
                 kind: PackErrorKind::Manifest,
-                message: format!("invalid template.json input_defaults key `{key}`: {error}"),
+                message: msg!(INVALID_TEMPLATE_JSON, key, error),
             })?,
             value,
         );
@@ -446,7 +427,7 @@ fn copy_import(source: &Path, destination: &Path) -> Result<()> {
                 destination: destination.to_path_buf(),
             }
         } else {
-            PackError::context(error, format!("failed to create {}", destination.display()))
+            PackError::context(error, msg!(FAILED_TO_CREATE_2, destination.display()))
         }
     })?;
     let result = if source.is_dir() {
@@ -487,10 +468,7 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
         if entry
             .file_type()
             .map_err(|error| {
-                PackError::context(
-                    error,
-                    format!("failed to inspect {}", source_path.display()),
-                )
+                PackError::context(error, msg!(FAILED_TO_INSPECT_3, source_path.display()))
             })?
             .is_symlink()
         {
@@ -501,10 +479,7 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
         }
         if source_path.is_dir() {
             fs::create_dir(&destination_path).map_err(|error| {
-                PackError::context(
-                    error,
-                    format!("failed to create {}", destination_path.display()),
-                )
+                PackError::context(error, msg!(FAILED_TO_CREATE_3, destination_path.display()))
             })?;
             copy_directory_recursive(&source_path, &destination_path)?;
         } else {
@@ -515,20 +490,15 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
 }
 
 fn copy_file(source: &Path, destination: &Path, context: &Path) -> Result<()> {
-    let metadata = fs::metadata(source).map_err(|error| {
-        PackError::context(error, format!("failed to inspect {}", source.display()))
-    })?;
+    let metadata = fs::metadata(source)
+        .map_err(|error| PackError::context(error, msg!(FAILED_TO_INSPECT_4, source.display())))?;
     if !metadata.is_file() {
         return Err(pack_error!("not a regular file: {}", source.display()));
     }
     fs::copy(source, destination).map(|_| ()).map_err(|error| {
         PackError::context(
             error,
-            format!(
-                "failed to copy {} into {}",
-                source.display(),
-                context.display()
-            ),
+            msg!(FAILED_TO_COPY, source.display(), context.display()),
         )
     })
 }

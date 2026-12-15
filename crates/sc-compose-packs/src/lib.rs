@@ -1,5 +1,14 @@
 //! Template and example pack discovery and import.
 
+/// Fill the named message template with `Display` arguments.
+macro_rules! msg {
+    ($name:ident $(, $arg:expr)*) => {
+        sc_composer::fill($crate::messages::$name, &[$(&$arg),*])
+    };
+}
+mod messages;
+mod messages_tests;
+
 mod catalog;
 mod store;
 

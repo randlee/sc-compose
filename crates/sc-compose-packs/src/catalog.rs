@@ -27,10 +27,7 @@ pub fn load_examples(store: &TemplateStore) -> Result<Vec<Example>> {
         .into_iter()
         .map(|meta| {
             let source = fs::read_to_string(&meta.path).map_err(|error| {
-                PackError::context(
-                    error,
-                    format!("failed to read example {}", meta.path.display()),
-                )
+                PackError::context(error, msg!(FAILED_TO_READ, meta.path.display()))
             })?;
             // Discovery still lists a malformed or schema-less template. Do not
             // claim that its required inputs are known to be empty.
@@ -50,9 +47,7 @@ pub fn load_examples(store: &TemplateStore) -> Result<Vec<Example>> {
                             .collect()
                     })
             });
-            let sample = store
-                .source_dir
-                .join(format!("{}.sample-vars.json", meta.name));
+            let sample = store.source_dir.join(msg!(SAMPLE_VARS_JSON, meta.name));
             let filename = meta.path.file_name().unwrap_or_default().to_string_lossy();
             let extensions = template_extensions(&format!("{filename}\n{source}"));
             Ok(Example {
