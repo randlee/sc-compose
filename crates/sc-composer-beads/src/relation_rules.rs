@@ -143,13 +143,9 @@ fn append_rules(
 ) -> RuleResult<()> {
     for rule in rules {
         let each_values = if let Some(name) = &rule.each {
-            let raw = variables.get(name).ok_or_else(|| {
-                invalid(
-                    path,
-                    Reason::VariableMissing,
-                    sc_composer::msg!(messages::VARIABLE_MISSING, name),
-                )
-            })?;
+            let raw = variables
+                .get(name)
+                .ok_or_else(|| missing_variable(path, name))?;
             let bad_list = || {
                 invalid(
                     path,
@@ -226,19 +222,23 @@ fn format_string(
                 .or_else(|| token.strip_prefix("vars."))
                 .filter(|name| !name.is_empty())
                 .ok_or_else(bad)?;
-            let value = variables.get(name).ok_or_else(|| {
-                invalid(
-                    path,
-                    Reason::VariableMissing,
-                    sc_composer::msg!(messages::VARIABLE_MISSING, name),
-                )
-            })?;
+            let value = variables
+                .get(name)
+                .ok_or_else(|| missing_variable(path, name))?;
             output.push_str(&scalar_value(value, name, path)?);
         }
         rest = &tail[end + 1..];
     }
     output.push_str(rest);
     Ok(output)
+}
+
+fn missing_variable(path: &Path, name: &str) -> BeadComposeError {
+    invalid(
+        path,
+        Reason::VariableMissing,
+        sc_composer::msg!(messages::VARIABLE_MISSING, name),
+    )
 }
 
 fn scalar_value(value: &Value, name: &str, path: &Path) -> RuleResult<String> {

@@ -177,9 +177,7 @@ fn run(
     let snapshot = public_path_display(formula_input.path());
     let source = public_path_display(&runtime.normalized.rendered_formula);
     if output.exit_status != Some(0) {
-        let mut presented = output.clone();
-        presented.stdout = presented.stdout.replace(snapshot.as_str(), &source);
-        presented.stderr = presented.stderr.replace(snapshot.as_str(), &source);
+        let presented = output.presented(&snapshot, &source);
         return Err(BeadComposeError::CookFailed {
             exit_status: output.exit_status,
             cause: process_failure_cause(&presented),
@@ -258,12 +256,7 @@ fn check_revision_preflight(
             GraphPlan::Noop(graph) => graph,
             GraphPlan::Create(pending) => &pending.graph,
         };
-        let changes: Vec<_> = graph
-            .changes
-            .iter()
-            .filter(|change| !matches!(change, crate::GraphChange::RetainExternalEdge { .. }))
-            .cloned()
-            .collect();
+        let changes = crate::revision::actionable_changes(graph);
         if !changes.is_empty() {
             return Err(BeadComposeError::GraphPlanChanged {
                 reason: crate::GraphConflictReason::PlanChanged,
@@ -471,12 +464,7 @@ fn confirm_readback(
         GraphPlan::Create(_) => Err(BeadComposeError::GraphApplyUnconfirmed {
             command: Vec::new(),
             cause: crate::error::messages::READBACK_DIFFERS.into(),
-            ids: graph
-                .parent
-                .iter()
-                .chain(graph.ids.values())
-                .cloned()
-                .collect(),
+            ids: graph.known_ids().into_iter().collect(),
         }),
     }
 }
@@ -549,9 +537,15 @@ impl Runtime<'_> {
         })?;
         // Normalize complete streams before receipt excerpts truncate them,
         // retaining the original stdout for semantic response parsing.
-        let mut presented_output = output.clone();
-        presented_output.stdout = present_text(&output.stdout);
-        presented_output.stderr = present_text(&output.stderr);
+        let presented_output = source.map_or_else(
+            || output.clone(),
+            |(private, public)| {
+                output.presented(
+                    private.to_string_lossy().as_ref(),
+                    public.to_string_lossy().as_ref(),
+                )
+            },
+        );
         self.stages.push(process_receipt(
             self.stage,
             &presented_spec,
@@ -659,22 +653,6 @@ impl Runtime<'_> {
             .collect())
     }
 
-    fn dependents(
-        &mut self,
-        id: &BeadId,
-    ) -> Result<Vec<(BeadId, GraphDependencyType)>, BeadComposeError> {
-        self.dependencies_in_direction(id, "up")
-    }
-
-    fn dependencies(
-        &mut self,
-        id: &BeadId,
-    ) -> Result<Vec<(BeadId, GraphDependencyType)>, BeadComposeError> {
-        self.dependencies_in_direction(id, "down")
-    }
-}
-
-impl Runtime<'_> {
     fn read_rows(
         &self,
         output: &ProcessOutput,

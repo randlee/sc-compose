@@ -293,12 +293,12 @@ fn check_ownership(
                         Ok(actual) => {
                             let expected = v.provenance_v2(Some(step));
                             if actual.v == 2
-                                && actual.mode == expected.mode
-                                && actual.formula == expected.formula
-                                && actual.parent == expected.parent
-                                && actual.reference == expected.reference
-                                && actual.step == expected.step
-                                && actual.node_definition == expected.node_definition
+                                && actual
+                                    == (ProvenanceV2 {
+                                        revision: actual.revision.clone(),
+                                        inputs: actual.inputs.clone(),
+                                        ..expected
+                                    })
                             {
                                 None
                             } else {
@@ -546,23 +546,16 @@ fn plan_parent_edges(
             anchor(v).map_or(GraphEndpoint::Root, |id| GraphEndpoint::Bead(id.clone())),
         ));
         let from = endpoint(&BeadEndpoint::Step(step.id.clone()), ids, missing, attach);
-        let to = if attach {
-            anchor(v).map_or_else(
-                || Endpoint::Planned {
-                    display: GraphEndpoint::Root,
-                    key: PlanKey::root(),
-                },
-                |id| Endpoint::Existing {
-                    display: GraphEndpoint::Bead(id.clone()),
-                    id: id.clone(),
-                },
-            )
-        } else {
-            Endpoint::Planned {
+        let to = anchor(v).filter(|_| attach).map_or_else(
+            || Endpoint::Planned {
                 display: GraphEndpoint::Root,
                 key: PlanKey::root(),
-            }
-        };
+            },
+            |id| Endpoint::Existing {
+                display: GraphEndpoint::Bead(id.clone()),
+                id: id.clone(),
+            },
+        );
         let existing = check_edge(
             &from,
             &to,
@@ -759,11 +752,11 @@ fn read_edges(
         sources.extend(existing.rows.keys().cloned());
     }
     for id in sources {
-        for (to, kind) in reader.dependencies(&id)? {
+        for (to, kind) in reader.dependencies_in_direction(&id, "down")? {
             existing_edges.insert((id.clone(), to), kind);
         }
         if existing.is_some() {
-            for (from, kind) in reader.dependents(&id)? {
+            for (from, kind) in reader.dependencies_in_direction(&id, "up")? {
                 existing_edges.insert((from, id.clone()), kind);
             }
         }

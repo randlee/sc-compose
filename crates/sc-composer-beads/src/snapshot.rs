@@ -100,10 +100,30 @@ impl Drop for InputSnapshot {
     }
 }
 
-fn render_error(error: impl std::fmt::Display) -> BeadComposeError {
+pub(crate) fn render_error(error: impl std::fmt::Display) -> BeadComposeError {
     BeadComposeError::RenderFailed {
         message: error.to_string(),
     }
+}
+
+pub(crate) fn sibling_unique(
+    path: &Path,
+    prefix: &str,
+    suffix: &str,
+) -> Result<PathBuf, BeadComposeError> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
+            path: public_path_buf(path),
+            source: None,
+        })?;
+    if path.file_name().is_none() {
+        return Err(BeadComposeError::TemplatePathInvalid {
+            path: public_path_buf(path),
+            source: None,
+        });
+    }
+    Ok(parent.join(unique_name(prefix, suffix)))
 }
 
 pub(crate) fn output_error(destination: &Path, error: BeadComposeError) -> BeadComposeError {

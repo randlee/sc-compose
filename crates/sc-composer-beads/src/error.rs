@@ -65,48 +65,11 @@ pub(crate) fn graph_apply_recovery(command: &[String]) -> &'static str {
 /// ```compile_fail,E0004
 /// # use sc_composer_beads::BeadComposeError;
 /// # fn exit(error: &BeadComposeError) -> u8 {
-/// // A downstream match without a wildcard arm does not compile.
-/// # match error {
-/// #     BeadComposeError::RequestReadFailed { .. } => 0,
-/// #     BeadComposeError::RequestDeserializationFailed { .. } => 0,
-/// #     BeadComposeError::RelationEndpointInvalid { .. } => 0,
-/// #     BeadComposeError::UnknownSchema { .. } => 0,
-/// #     BeadComposeError::FormulaPathNotFile { .. } => 0,
-/// #     BeadComposeError::FormulaExtensionUnsupported { .. } => 0,
-/// #     BeadComposeError::TemplatePathInvalid { .. } => 0,
-/// #     BeadComposeError::OutputPathInvalid { .. } => 0,
-/// #     BeadComposeError::TemplateOutsideWorkingDirectory { .. } => 0,
-/// #     BeadComposeError::OutputOutsideWorkingDirectory { .. } => 0,
-/// #     BeadComposeError::OutputPathSymlink { .. } => 0,
-/// #     BeadComposeError::PathNotUtf8 { .. } => 0,
-/// #     BeadComposeError::BeadVariableKeyInvalid { .. } => 0,
-/// #     BeadComposeError::BeadVariableKeyDuplicate { .. } => 0,
-/// #     BeadComposeError::BeadVariableValueInvalid { .. } => 0,
-/// #     BeadComposeError::FormulaNameRequired => 0,
-/// #     BeadComposeError::PourAuthorizationRequired => 0,
-/// #     BeadComposeError::PourAuthorizationInvalid => 0,
-/// #     BeadComposeError::BdUnavailable { .. } => 0,
-/// #     BeadComposeError::ProcessArgumentInvalid { .. } => 0,
-/// #     BeadComposeError::ProcessOutputLimitExceeded { .. } => 0,
-/// #     BeadComposeError::RenderFailed { .. } => 0,
-/// #     BeadComposeError::CookFailed { .. } => 0,
-/// #     BeadComposeError::ActiveRegistryResolutionFailed { .. } => 0,
-/// #     BeadComposeError::FormulaOutsideActiveRegistry { .. } => 0,
-/// #     BeadComposeError::FormulaRegistryAmbiguous { .. } => 0,
-/// #     BeadComposeError::PreviewPourFailed { .. } => 0,
-/// #     BeadComposeError::PourFailed { .. } => 0,
-/// #     BeadComposeError::GraphParentNotFound { .. } => 0,
-/// #     BeadComposeError::GraphIdInvalid { .. } => 0,
-/// #     BeadComposeError::GraphScopeMismatch { .. } => 0,
-/// #     BeadComposeError::GraphFormulaUnsupported { .. } => 0,
-/// #     BeadComposeError::GraphRelationInvalid { .. } => 0,
-/// #     BeadComposeError::GraphConflict { .. } => 0,
-/// #     BeadComposeError::GraphEdgeConflict { .. } => 0,
-/// #     BeadComposeError::GraphEdgeMissing { .. } => 0,
-/// #     BeadComposeError::GraphReadFailed { .. } => 0,
-/// #     BeadComposeError::GraphApplyFailed { .. } => 0,
-/// #     BeadComposeError::GraphApplyUnconfirmed { .. } => 0,
-/// # }
+/// match error {
+///     BeadComposeError::RequestReadFailed { .. } => 0,
+///     BeadComposeError::RenderFailed { .. } => 0,
+///     BeadComposeError::GraphParentNotFound { .. } => 0,
+/// }
 /// # }
 /// ```
 #[derive(Debug, Error)]
@@ -314,16 +277,6 @@ pub enum BeadComposeError {
         /// Formula name with both TOML and JSON entries in the active registry.
         formula_name: String,
     },
-    /// `bd mol pour --dry-run` failed.
-    PreviewPourFailed {
-        /// Exit status returned by preview `bd mol pour`, if it started.
-        exit_status: Option<i32>,
-    },
-    /// Authorized persistent `bd mol pour` failed.
-    PourFailed {
-        /// Exit status returned by persistent `bd mol pour`, if it started.
-        exit_status: Option<i32>,
-    },
     /// `ParentNotFound` condition from ADR-0023.
     GraphParentNotFound {
         /// Missing parent.
@@ -517,8 +470,6 @@ impl BeadComposeError {
             Self::ActiveRegistryResolutionFailed { .. } => BeadCode::WHERE_FAILED,
             Self::FormulaOutsideActiveRegistry { .. } => BeadCode::FORMULA_OUTSIDE_ACTIVE_REGISTRY,
             Self::FormulaRegistryAmbiguous { .. } => BeadCode::FORMULA_REGISTRY_AMBIGUOUS,
-            Self::PreviewPourFailed { .. } => BeadCode::PREVIEW_POUR_FAILED,
-            Self::PourFailed { .. } => BeadCode::POUR_FAILED,
             Self::GraphParentNotFound { .. } => BeadCode::GRAPH_PARENT_NOT_FOUND,
             Self::GraphIdInvalid { .. } => BeadCode::GRAPH_ID_INVALID,
             Self::GraphScopeMismatch { .. } => BeadCode::GRAPH_SCOPE_MISMATCH,

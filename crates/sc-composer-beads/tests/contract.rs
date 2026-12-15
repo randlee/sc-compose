@@ -202,18 +202,6 @@ fn every_advertised_error_has_its_stable_code() {
             "BEADS_FORMULA_REGISTRY_AMBIGUOUS",
         ),
         (
-            BeadComposeError::PreviewPourFailed {
-                exit_status: Some(1),
-            },
-            "BEADS_PREVIEW_POUR_FAILED",
-        ),
-        (
-            BeadComposeError::PourFailed {
-                exit_status: Some(1),
-            },
-            "BEADS_POUR_FAILED",
-        ),
-        (
             BeadComposeError::GraphParentNotFound {
                 parent: bead("proj-42"),
             },
@@ -376,18 +364,6 @@ fn library_owns_error_stages_and_the_pour_authorization_token() {
                 source: None,
             },
             Some(BeadStage::ResolveActiveRegistry),
-        ),
-        (
-            BeadComposeError::PreviewPourFailed {
-                exit_status: Some(1),
-            },
-            Some(BeadStage::PreviewPour),
-        ),
-        (
-            BeadComposeError::PourFailed {
-                exit_status: Some(1),
-            },
-            Some(BeadStage::Pour),
         ),
         (
             BeadComposeError::ProcessOutputLimitExceeded {

@@ -1,6 +1,6 @@
 //! Versioned public contract types for Beads composition.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use serde::de::Error as _;
@@ -695,6 +695,16 @@ pub struct BeadGraph {
     /// Detailed changes planned or applied during graph revision.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changes: Vec<crate::revision::GraphChange>,
+}
+
+impl BeadGraph {
+    pub(crate) fn known_ids(&self) -> BTreeSet<BeadId> {
+        self.parent
+            .iter()
+            .chain(self.ids.values())
+            .cloned()
+            .collect()
+    }
 }
 
 /// One planned or applied graph node.

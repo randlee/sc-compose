@@ -65,7 +65,7 @@ pub(super) struct ValidatedGraph {
     pub relations: Vec<BeadRelation>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq)]
 pub(super) struct ProvenanceV2 {
     pub v: u32,
     pub mode: BeadGraphMode,

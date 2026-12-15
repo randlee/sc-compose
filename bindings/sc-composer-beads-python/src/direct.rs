@@ -5,7 +5,7 @@ use sc_composer_beads::{BeadId, BeadOperation, BeadRenderBy, DirectPourInput, ru
 
 use super::{
     PyBeadComposeReceipt, coerce_path, load_execution_config, parse_bead_variables,
-    rust_error_to_pyerr, warn_cleanup_error, warn_diagnostics,
+    rust_error_to_pyerr, warn_diagnostics,
 };
 
 /// Execute a formula using the direct-pour Beads interface.
@@ -59,15 +59,17 @@ fn project_direct(
     result: Result<sc_composer_beads::DirectPourOutcome, sc_composer_beads::BeadComposeError>,
 ) -> PyResult<PyBeadComposeReceipt> {
     let outcome = result.map_err(|error| {
-        let _ = warn_cleanup_error(py, &error);
+        if let Some(warning) = error.cleanup_warning() {
+            let _ = warn_diagnostics(py, &[warning]);
+        }
         rust_error_to_pyerr(py, &error)
     })?;
-    let _ = warn_diagnostics(py, &outcome.diagnostics);
-    PyBeadComposeReceipt::from_rust_with_extras(
+    super::project_receipt(
         py,
         outcome.receipt,
         outcome.refusal.as_ref(),
         &outcome.ephemeral_paths,
+        &outcome.diagnostics,
     )
 }
 
@@ -81,7 +83,7 @@ mod tests {
     use sc_composer_beads::{BeadComposeError, BeadDiagnostic, DirectPourOutcome};
 
     #[test]
-    fn warnings_as_errors_preserve_direct_outcomes() {
+    fn diagnostics_and_cleanup_errors_emit_python_warnings() {
         const CHILD: &str = "SC_COMPOSE_TEST_WARNING_OUTCOMES_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let outputs: Vec<_> = ["success", "error"]
@@ -91,7 +93,7 @@ mod tests {
                         std::process::Command::new(std::env::current_exe().unwrap())
                             .args([
                                 "--exact",
-                                "direct::tests::warnings_as_errors_preserve_direct_outcomes",
+                                "direct::tests::diagnostics_and_cleanup_errors_emit_python_warnings",
                                 "--nocapture",
                             ])
                             .env(CHILD, mode)

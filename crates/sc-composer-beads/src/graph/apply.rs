@@ -16,12 +16,7 @@ struct Progress {
 
 impl Progress {
     fn new(graph: &BeadGraph, updates: &[repour::NodeUpdate], total: usize) -> Self {
-        let mut pending: Vec<_> = graph
-            .changes
-            .iter()
-            .filter(|change| !matches!(change, crate::GraphChange::RetainExternalEdge { .. }))
-            .cloned()
-            .collect();
+        let mut pending = crate::revision::actionable_changes(graph);
         pending.retain(|change| match change {
             crate::GraphChange::MarkRemovedNode { .. } => updates.iter().any(|update| {
                 update
@@ -210,13 +205,7 @@ impl PendingCreate {
         BeadComposeError::GraphApplyUnconfirmed {
             command,
             cause: short_cause(cause),
-            ids: self
-                .graph
-                .parent
-                .iter()
-                .chain(self.graph.ids.values())
-                .cloned()
-                .collect(),
+            ids: self.graph.known_ids().into_iter().collect(),
         }
     }
 
@@ -250,9 +239,10 @@ impl PendingCreate {
             cause: short_cause(&present_text(&cause)),
         };
         if output.exit_status != Some(0) {
-            let mut presented_output = output.clone();
-            presented_output.stdout = present_text(&output.stdout);
-            presented_output.stderr = present_text(&output.stderr);
+            let presented_output = output.presented(
+                plan_input.path().to_string_lossy().as_ref(),
+                public_path.to_string_lossy().as_ref(),
+            );
             return Err(failure(process_failure_cause(&presented_output)));
         }
         if preview {

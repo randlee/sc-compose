@@ -19,6 +19,7 @@ use serde_json::Value;
 const REQUEST_STAGE: &str = "request";
 const RECEIPT_STAGE: &str = "receipt";
 const OUTPUT_STAGE: &str = "output";
+const OUTPUT_CODE: &str = RustBeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE;
 
 #[cfg(test)]
 #[path = "../../../crates/test-support/fs_fixture.rs"]
@@ -86,24 +87,6 @@ fn request_error(py: Python<'_>, message: impl Into<String>) -> PyErr {
         py,
         RustBeadComposeError::REQUEST_DESERIALIZATION_FAILED_CODE,
         Some(REQUEST_STAGE),
-        message,
-    )
-}
-
-fn output_serialization_error(py: Python<'_>, message: impl Into<String>) -> PyErr {
-    error(
-        py,
-        RustBeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE,
-        Some(OUTPUT_STAGE),
-        message,
-    )
-}
-
-fn receipt_deserialization_error(py: Python<'_>, message: impl Into<String>) -> PyErr {
-    error(
-        py,
-        RustBeadComposeError::RECEIPT_DESERIALIZATION_FAILED_CODE,
-        Some(RECEIPT_STAGE),
         message,
     )
 }
@@ -178,18 +161,19 @@ fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Value> {
 }
 
 fn json_to_py(py: Python<'_>, value: &impl serde::Serialize) -> PyResult<Py<PyAny>> {
-    let serialized = serde_json::to_string(value)
-        .map_err(|error| output_serialization_error(py, error.to_string()))?;
+    let wire_error = |message: String| error(py, OUTPUT_CODE, Some(OUTPUT_STAGE), message);
+    let serialized = serde_json::to_string(value).map_err(|error| wire_error(error.to_string()))?;
     json_wire_to_py(py, &serialized)
 }
 
 fn json_wire_to_py(py: Python<'_>, serialized: &str) -> PyResult<Py<PyAny>> {
+    let wire_error = |message: String| error(py, OUTPUT_CODE, Some(OUTPUT_STAGE), message);
     let json_module = py
         .import("json")
-        .map_err(|error| output_serialization_error(py, error.to_string()))?;
+        .map_err(|error| wire_error(error.to_string()))?;
     let json = json_module
         .call_method1("loads", (serialized,))
-        .map_err(|error| output_serialization_error(py, error.to_string()))?
+        .map_err(|error| wire_error(error.to_string()))?
         .unbind();
     Ok(json)
 }
@@ -211,9 +195,6 @@ fn parse_bead_variables(
         .getattr("dict")?
         .call1((value,))
         .map_err(|_error| request_error(py, "bead_variables must be a string mapping"))?;
-    let dict = dict
-        .cast::<PyDict>()
-        .map_err(|_error| request_error(py, "bead_variables must be a string mapping"))?;
     dict.extract::<BTreeMap<String, String>>()
         .map_err(|_error| request_error(py, "bead_variables keys and values must be strings"))
 }
@@ -233,14 +214,6 @@ impl PyPourAuthorization {
 #[pyclass(name = "BeadStage")]
 struct PyBeadStage;
 
-// RBP-F005 (documented non-fix): the enum-like receipt fields below
-// (`kind`, `stage`, `operation`, `pour_mode`) are deliberately plain Python
-// `str` values. The Python `str` wire value IS the public contract; a
-// Python-side enum type would be an ABI/API redesign. `as_str()` on the Rust
-// enums (`BeadOperation`, `BeadStage`, `BeadPourMode`, `PourAuthorization`) is
-// the single source of truth for every value, the `BeadOperation` /
-// `BeadStage` constants expose the same set, `operation_from_str`
-// validates the `operation=` argument against it, and unit tests pin the wire
 #[pyclass(name = "BeadStageOutcome")]
 #[derive(Clone, Debug)]
 struct PyBeadStageOutcome {
@@ -312,10 +285,12 @@ impl PyBeadComposeReceipt {
     #[classmethod]
     fn from_json(class: &Bound<'_, PyType>, receipt_json: &str) -> PyResult<Self> {
         let receipt =
-            serde_json::from_str::<BeadComposeReceipt>(receipt_json).map_err(|error| {
-                receipt_deserialization_error(
+            serde_json::from_str::<BeadComposeReceipt>(receipt_json).map_err(|source| {
+                error(
                     class.py(),
-                    format!("failed to decode receipt: {error}"),
+                    RustBeadComposeError::RECEIPT_DESERIALIZATION_FAILED_CODE,
+                    Some(RECEIPT_STAGE),
+                    format!("failed to decode receipt: {source}"),
                 )
             })?;
         Self::from_rust_with_extras(class.py(), receipt, None, &[])
@@ -364,16 +339,19 @@ impl PyBeadComposeReceipt {
     fn from_rust_with_extras(
         py: Python<'_>,
         inner: BeadComposeReceipt,
-        error: Option<&BeadDiagnostic>,
+        diagnostic: Option<&BeadDiagnostic>,
         ephemeral_paths: &[&str],
     ) -> PyResult<Self> {
+        let wire_error = |message: String| error(py, OUTPUT_CODE, Some(OUTPUT_STAGE), message);
         let wire = serde_json::to_string(&sc_composer_beads::ReceiptOutput {
             receipt: &inner,
-            error,
+            error: diagnostic,
             ephemeral_paths,
         })
-        .map_err(|error| output_serialization_error(py, error.to_string()))?;
-        let error = error.map(|error| json_to_py(py, error)).transpose()?;
+        .map_err(|serialization| wire_error(serialization.to_string()))?;
+        let error = diagnostic
+            .map(|diagnostic| json_to_py(py, diagnostic))
+            .transpose()?;
         let graph = inner
             .graph
             .as_ref()
@@ -405,8 +383,31 @@ struct PyBeadComposeRequest {
     inner: BeadComposeRequest,
 }
 
-#[pymethods]
-impl PyBeadComposeRequest {
+macro_rules! py_request_getters {
+    ($class:ident { $($name:ident -> $return:ty : $body:expr)* } extra { $($extra:tt)* }) => {
+        #[pymethods]
+        impl $class {
+            $(#[getter] fn $name(&self) -> $return { ($body)(self) })*
+            $($extra)*
+        }
+    };
+}
+
+py_request_getters! {
+    PyBeadComposeRequest {
+        schema -> String: |this: &PyBeadComposeRequest| this.inner.schema.clone()
+        operation -> &'static str: |this: &PyBeadComposeRequest| this.inner.operation.as_str()
+        working_directory -> String: |this: &PyBeadComposeRequest| this.inner.working_directory.display().to_string()
+        template -> String: |this: &PyBeadComposeRequest| this.inner.template.display().to_string()
+        rendered_formula -> String: |this: &PyBeadComposeRequest| this.inner.rendered_formula.display().to_string()
+        formula_name -> Option<String>: |this: &PyBeadComposeRequest| this.inner.formula_name.as_ref().map(ToString::to_string)
+        bead_variables -> BTreeMap<String, String>: |this: &PyBeadComposeRequest| this.inner.bead_variables.clone()
+        bd_executable -> Option<String>: |this: &PyBeadComposeRequest| this.inner.bd_executable.as_ref().map(|path| path.display().to_string())
+        pour_authorization -> Option<&'static str>: |this: &PyBeadComposeRequest| this.inner.pour_authorization.map(PourAuthorization::as_str)
+        parent -> Option<String>: |this: &PyBeadComposeRequest| this.inner.parent.as_ref().map(ToString::to_string)
+        r#ref -> Option<String>: |this: &PyBeadComposeRequest| this.inner.ref_.as_ref().map(ToString::to_string)
+    }
+    extra {
     #[new]
     #[pyo3(signature = (working_directory, template, rendered_formula, compose_variables, *, operation=BeadOperation::Render.as_str(), formula_name=None, bead_variables=None, bd_executable=None, pour_authorization=None, parent=None, r#ref=None, relations=None, schema=BEADS_SCHEMA_V1))]
     #[allow(
@@ -481,71 +482,14 @@ impl PyBeadComposeRequest {
     }
 
     #[getter]
-    fn schema(&self) -> String {
-        self.inner.schema.clone()
-    }
-
-    #[getter]
-    fn operation(&self) -> &'static str {
-        self.inner.operation.as_str()
-    }
-
-    #[getter]
-    fn working_directory(&self) -> String {
-        self.inner.working_directory.display().to_string()
-    }
-
-    #[getter]
-    fn template(&self) -> String {
-        self.inner.template.display().to_string()
-    }
-
-    #[getter]
-    fn rendered_formula(&self) -> String {
-        self.inner.rendered_formula.display().to_string()
-    }
-
-    #[getter]
     fn compose_variables(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         json_to_py(py, &Value::Object(self.inner.compose_variables.clone()))
     }
 
     #[getter]
-    fn formula_name(&self) -> Option<String> {
-        self.inner.formula_name.as_ref().map(ToString::to_string)
-    }
-
-    #[getter]
-    fn bead_variables(&self) -> BTreeMap<String, String> {
-        self.inner.bead_variables.clone()
-    }
-
-    #[getter]
-    fn bd_executable(&self) -> Option<String> {
-        self.inner
-            .bd_executable
-            .as_ref()
-            .map(|path| path.display().to_string())
-    }
-
-    #[getter]
-    fn pour_authorization(&self) -> Option<&'static str> {
-        self.inner.pour_authorization.map(PourAuthorization::as_str)
-    }
-
-    #[getter]
-    fn parent(&self) -> Option<String> {
-        self.inner.parent.as_ref().map(ToString::to_string)
-    }
-
-    #[getter]
-    fn r#ref(&self) -> Option<String> {
-        self.inner.ref_.as_ref().map(ToString::to_string)
-    }
-
-    #[getter]
     fn relations(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         json_to_py(py, &self.inner.relations)
+    }
     }
 }
 
@@ -594,10 +538,6 @@ pub(crate) fn warn_diagnostics(py: Python<'_>, diagnostics: &[BeadDiagnostic]) -
     Ok(())
 }
 
-pub(crate) fn warn_cleanup_error(py: Python<'_>, error: &RustBeadComposeError) -> Option<PyErr> {
-    warn_diagnostics(py, &[error.cleanup_warning()?]).err()
-}
-
 #[pyfunction]
 fn load_allowed_roots(py: Python<'_>, start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
     let start = coerce_path(py, start, "start")?;
@@ -609,6 +549,17 @@ fn load_allowed_roots(py: Python<'_>, start: &Bound<'_, PyAny>) -> PyResult<PyEf
 }
 
 mod direct;
+
+fn project_receipt(
+    py: Python<'_>,
+    receipt: BeadComposeReceipt,
+    refusal: Option<&BeadDiagnostic>,
+    ephemeral_paths: &[&str],
+    diagnostics: &[BeadDiagnostic],
+) -> PyResult<PyBeadComposeReceipt> {
+    let _ = warn_diagnostics(py, diagnostics);
+    PyBeadComposeReceipt::from_rust_with_extras(py, receipt, refusal, ephemeral_paths)
+}
 
 fn execute_revision(
     py: Python<'_>,
@@ -639,8 +590,13 @@ fn execute_revision(
             sc_composer_beads::execute(input)
         })
         .map_err(|error| rust_error_to_pyerr(py, &error))?;
-    let _ = warn_diagnostics(py, &outcome.diagnostics);
-    PyBeadComposeReceipt::from_rust_with_extras(py, outcome.receipt, outcome.refusal.as_ref(), &[])
+    project_receipt(
+        py,
+        outcome.receipt,
+        outcome.refusal.as_ref(),
+        &[],
+        &outcome.diagnostics,
+    )
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
@@ -903,7 +859,7 @@ mod tests {
                 .unwrap();
             let records = caught.call_method1("__enter__", ()).unwrap();
             warnings.call_method1("simplefilter", ("always",)).unwrap();
-            assert!(warn_cleanup_error(py, &error).is_none());
+            warn_diagnostics(py, &[error.cleanup_warning().unwrap()]).unwrap();
             let emitted = records.cast::<pyo3::types::PyList>().unwrap();
             assert_eq!(emitted.len(), 1);
             let message: String = emitted

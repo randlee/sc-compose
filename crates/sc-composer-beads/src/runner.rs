@@ -71,6 +71,14 @@ impl ProcessOutput {
             &self.stderr
         }
     }
+
+    pub(crate) fn presented(&self, from: &str, to: &str) -> Self {
+        Self {
+            stdout: self.stdout.replace(from, to),
+            stderr: self.stderr.replace(from, to),
+            ..self.clone()
+        }
+    }
 }
 
 /// Executes a direct command for a Beads operation.
@@ -118,7 +126,7 @@ fn run_bounded(spec: &CommandSpec, stdout_limit: usize) -> io::Result<ProcessOut
     let started = Instant::now();
     let child = spawn_contained(spec)?;
     capture_child(child, started, stdout_limit).map_err(|error| {
-        if is_process_output_limit_error(&error) {
+        if output_limit_bytes(&error).is_some() {
             error
         } else {
             post_spawn_error(error)
@@ -432,10 +440,6 @@ pub(crate) fn classify_process_error(
     }
 }
 
-pub(crate) fn is_process_output_limit_error(error: &io::Error) -> bool {
-    output_limit_bytes(error).is_some()
-}
-
 #[cfg(test)]
 pub(crate) fn controlled_capture_failure() -> io::Error {
     post_spawn_error(io::Error::other("controlled capture failure"))
@@ -465,6 +469,14 @@ mod tests {
             receiver.try_recv(),
             Ok(CaptureEvent::ExceededLimit(PROCESS_OUTPUT_LIMIT_BYTES))
         ));
+    }
+
+    #[test]
+    fn bounded_process_output_failure_has_a_distinct_internal_marker() {
+        let limited = super::output_limit_error(123);
+        let ordinary = std::io::Error::other("ordinary failure");
+        assert_eq!(super::output_limit_bytes(&limited), Some(123));
+        assert_eq!(super::output_limit_bytes(&ordinary), None);
     }
 
     #[test]

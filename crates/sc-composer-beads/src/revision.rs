@@ -198,6 +198,15 @@ pub enum GraphChange {
     },
 }
 
+pub(crate) fn actionable_changes(graph: &crate::BeadGraph) -> Vec<GraphChange> {
+    graph
+        .changes
+        .iter()
+        .filter(|change| !matches!(change, GraphChange::RetainExternalEdge { .. }))
+        .cloned()
+        .collect()
+}
+
 /// Details of a revision interrupted after one or more writes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]

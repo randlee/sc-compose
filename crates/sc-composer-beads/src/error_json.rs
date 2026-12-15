@@ -133,10 +133,6 @@ fn error_details(error: &BeadComposeError) -> Option<Value> {
     Some(details)
 }
 
-pub(crate) fn diagnostic(error: &BeadComposeError) -> crate::BeadDiagnostic {
-    error_envelope(error)
-}
-
 impl crate::BeadDiagnostic {
     /// Convert a native error to its canonical diagnostic, including identifier rules.
     #[must_use]
@@ -144,7 +140,7 @@ impl crate::BeadDiagnostic {
         if let BeadComposeError::CleanupFailed { error, .. } = error {
             return Self::from_error(error);
         }
-        Self::graph_id_invalid(error).unwrap_or_else(|| diagnostic(error))
+        Self::graph_id_invalid(error).unwrap_or_else(|| error_envelope(error))
     }
 
     /// Retain a refused receipt's structured diagnostic when available.
@@ -152,7 +148,7 @@ impl crate::BeadDiagnostic {
     pub fn refused(error: &BeadComposeError) -> Option<Self> {
         match error {
             BeadComposeError::GraphIdInvalid { .. } => Self::graph_id_invalid(error),
-            BeadComposeError::GraphPlanPathInvalid { .. } => Some(diagnostic(error)),
+            BeadComposeError::GraphPlanPathInvalid { .. } => Some(error_envelope(error)),
             _ => None,
         }
     }

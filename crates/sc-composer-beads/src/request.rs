@@ -1,6 +1,7 @@
 //! Typed request preflight; protocol classification never parses serializer prose.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use std::marker::PhantomData;
 
 use serde::de::{IgnoredAny, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -19,35 +20,46 @@ pub(crate) struct BeadVariables {
     pub(crate) duplicate: Option<String>,
 }
 
+struct FirstDuplicateVisitor<V> {
+    expectation: &'static str,
+    value: PhantomData<V>,
+}
+
+impl<'de, V> Visitor<'de> for FirstDuplicateVisitor<V>
+where
+    V: Deserialize<'de>,
+{
+    type Value = (BTreeMap<String, V>, Option<String>);
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.expectation)
+    }
+
+    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+    where
+        A: MapAccess<'de>,
+    {
+        let mut values = BTreeMap::new();
+        let mut duplicate = None;
+        while let Some((key, value)) = map.next_entry::<String, V>()? {
+            if values.insert(key.clone(), value).is_some() && duplicate.is_none() {
+                duplicate = Some(key);
+            }
+        }
+        Ok((values, duplicate))
+    }
+}
+
 impl<'de> Deserialize<'de> for BeadVariables {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        struct VariablesVisitor;
-        impl<'de> Visitor<'de> for VariablesVisitor {
-            type Value = BeadVariables;
-
-            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                formatter.write_str(messages::EXPECT_VARIABLES)
-            }
-
-            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-            where
-                A: MapAccess<'de>,
-            {
-                let mut parsed = BeadVariables::default();
-                while let Some((key, value)) = map.next_entry::<String, String>()? {
-                    if parsed.values.insert(key.clone(), value).is_some()
-                        && parsed.duplicate.is_none()
-                    {
-                        parsed.duplicate = Some(key);
-                    }
-                }
-                Ok(parsed)
-            }
-        }
-        deserializer.deserialize_map(VariablesVisitor)
+        let (values, duplicate) = deserializer.deserialize_map(FirstDuplicateVisitor {
+            expectation: messages::EXPECT_VARIABLES,
+            value: PhantomData,
+        })?;
+        Ok(Self { values, duplicate })
     }
 }
 
@@ -72,29 +84,13 @@ fn request_error(error: &serde_json::Error) -> BeadComposeError {
 }
 
 fn duplicate_top_level_key(input: &str) -> Result<Option<String>, BeadComposeError> {
-    struct Keys;
-    impl<'de> Visitor<'de> for Keys {
-        type Value = Option<String>;
-        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            formatter.write_str(messages::EXPECT_OBJECT)
-        }
-        fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-        where
-            A: MapAccess<'de>,
-        {
-            let mut seen = BTreeSet::new();
-            let mut duplicate = None;
-            while let Some((key, _)) = map.next_entry::<String, IgnoredAny>()? {
-                if !seen.insert(key.clone()) && duplicate.is_none() {
-                    duplicate = Some(key);
-                }
-            }
-            Ok(duplicate)
-        }
-    }
     let mut deserializer = serde_json::Deserializer::from_str(input);
     deserializer
-        .deserialize_map(Keys)
+        .deserialize_map(FirstDuplicateVisitor::<IgnoredAny> {
+            expectation: messages::EXPECT_OBJECT,
+            value: PhantomData,
+        })
+        .map(|(_, duplicate)| duplicate)
         .map_err(|error| request_error(&error))
 }
 

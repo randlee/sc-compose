@@ -4,6 +4,12 @@ import copy
 import inspect
 
 
+def _require_str(value):
+    if not isinstance(value, str):
+        name = "None" if value is None else repr(type(value).__name__) + " object"
+        raise TypeError(f"{name} is not an instance of 'str'")
+
+
 class BeadComposeError(Exception):
     __module__ = "sc_composer_beads"
     __slots__ = ("_code", "_message", "_stage", "_details", "_recovery")
@@ -15,17 +21,13 @@ class BeadComposeError(Exception):
         for index, value in enumerate((code, message, stage)):
             if index == 2 and value is None:
                 continue
-            if not isinstance(value, str):
-                name = "None" if value is None else repr(type(value).__name__) + " object"
-                raise TypeError(f"{name} is not an instance of 'str'")
+            _require_str(value)
         if details is not None:
             if not isinstance(details, dict):
                 raise TypeError(f"'{type(details).__name__}' object is not an instance of 'dict'")
             for key, value in details.items():
                 for item in (key, value):
-                    if not isinstance(item, str):
-                        name = "None" if item is None else repr(type(item).__name__) + " object"
-                        raise TypeError(f"{name} is not an instance of 'str'")
+                    _require_str(item)
             details = dict(sorted(details.items()))
         self._code, self._message, self._stage, self._details = code, message, stage, details
         self._recovery = None

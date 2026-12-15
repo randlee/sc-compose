@@ -525,16 +525,7 @@ fn validate_request(
             path: public_path_buf(&rendered_formula),
         });
     }
-    if matches!(
-        request.operation,
-        BeadOperation::Render
-            | BeadOperation::Validate
-            | BeadOperation::PreviewAttach
-            | BeadOperation::Attach
-            | BeadOperation::Repour
-            | BeadOperation::PreviewRepour
-    ) && !rendered_formula.starts_with(&working_directory)
-    {
+    if !is_pour(request.operation) && !rendered_formula.starts_with(&working_directory) {
         return Err(BeadComposeError::OutputOutsideWorkingDirectory {
             path: public_path_buf(&rendered_formula),
         });

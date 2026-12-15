@@ -11,39 +11,6 @@ use crate::paths::public_path_buf;
 const OPEN_DELIMITER: &str = "{{{";
 const CLOSE_DELIMITER: &str = "}}}";
 
-/// Render one Beads formula template with triple-brace composition delimiters.
-///
-/// Beads' ordinary `{{ runtime_var }}` expressions remain literal because
-/// only `{{{ compose_value }}}` is interpreted by `sc-composer`.
-///
-/// Includes are confined to the template's parent directory. Beads requests use
-/// their working directory as the confinement root instead.
-///
-/// # Errors
-///
-/// Returns [`BeadComposeError::RenderFailed`] when the input cannot be read,
-/// rendered, or written. Final-component symbolic links are rejected before
-/// the rendered data is written.
-pub fn render_formula(
-    template: &Path,
-    rendered_formula: &Path,
-    compose_variables: &Map<String, serde_json::Value>,
-) -> Result<(), BeadComposeError> {
-    let root = template
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    render_formula_with_options(
-        template,
-        rendered_formula,
-        compose_variables,
-        root,
-        &[],
-        false,
-        false,
-    )
-}
-
 pub(crate) fn render_formula_with_options(
     template: &Path,
     rendered_formula: &Path,
@@ -145,8 +112,8 @@ fn compose_request(
     working_directory: &Path,
     allowed_roots: &[std::path::PathBuf],
 ) -> Result<sc_composer::ComposeRequest, BeadComposeError> {
-    let root =
-        sc_composer::ConfiningRoot::new(working_directory).map_err(|error| render_error(&error))?;
+    let root = sc_composer::ConfiningRoot::new(working_directory)
+        .map_err(crate::snapshot::render_error)?;
     Ok(sc_composer::ComposeRequest {
         runtime: None,
         mode: sc_composer::ComposeMode::File {
@@ -203,10 +170,20 @@ pub(crate) fn validate_output_destination(path: &Path) -> Result<(), BeadCompose
 
 pub(crate) fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), BeadComposeError> {
     validate_output_destination(path)?;
-    let temporary = temporary_output_path(path)?;
+    let name = path
+        .file_name()
+        .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
+            path: public_path_buf(path),
+            source: None,
+        })?;
+    let temporary = crate::snapshot::sibling_unique(
+        path,
+        &format!(".{}.sc-compose-", name.to_string_lossy()),
+        ".tmp",
+    )?;
     let result = (|| {
         crate::snapshot::write_new_synced(&temporary, contents)
-            .map_err(|error| render_error(&error))?;
+            .map_err(crate::snapshot::render_error)?;
         replace_output(&temporary, path)
     })();
     if result.is_err() {
@@ -215,28 +192,9 @@ pub(crate) fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), BeadCompo
     result
 }
 
-fn temporary_output_path(path: &Path) -> Result<std::path::PathBuf, BeadComposeError> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
-            path: public_path_buf(path),
-            source: None,
-        })?;
-    let name = path
-        .file_name()
-        .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
-            path: public_path_buf(path),
-            source: None,
-        })?;
-    Ok(parent.join(crate::snapshot::unique_name(
-        &format!(".{}.sc-compose-", name.to_string_lossy()),
-        ".tmp",
-    )))
-}
-
 #[cfg(unix)]
 pub(crate) fn replace_output(temporary: &Path, path: &Path) -> Result<(), BeadComposeError> {
-    fs::rename(temporary, path).map_err(|error| render_error(&error))
+    fs::rename(temporary, path).map_err(crate::snapshot::render_error)
 }
 
 #[cfg(windows)]
@@ -248,7 +206,7 @@ pub(crate) fn replace_output(temporary: &Path, path: &Path) -> Result<(), BeadCo
     // link; a racing replacement causes rename to fail instead of redirecting
     // the temporary file write.
     validate_output_destination(path)?;
-    retry_delete_pending(|| fs::rename(temporary, path)).map_err(|error| render_error(&error))
+    retry_delete_pending(|| fs::rename(temporary, path)).map_err(crate::snapshot::render_error)
 }
 
 /// `ERROR_ACCESS_DENIED`: the path's delete is pending until the last handle
@@ -310,12 +268,6 @@ fn retry_delete_pending<T>(operation: impl FnOnce() -> std::io::Result<T>) -> st
     operation()
 }
 
-fn render_error(error: &std::io::Error) -> BeadComposeError {
-    BeadComposeError::RenderFailed {
-        message: error.to_string(),
-    }
-}
-
 fn escape_mode(template: &Path, advanced: bool) -> sc_composer::TemplateEscapeMode {
     match crate::formula::source_suffix(template, advanced).map(|suffix| suffix.format) {
         Some(crate::formula::FormulaFormat::Json) => {
@@ -329,12 +281,13 @@ fn escape_mode(template: &Path, advanced: bool) -> sc_composer::TemplateEscapeMo
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::path::Path;
 
     use serde_json::{Map, json};
 
     use crate::fs_fixture::{TempRoot, temp_root};
 
-    use super::{render_formula, render_formula_with_options};
+    use super::render_formula_with_options;
 
     #[test]
     fn advanced_render_resolves_source_once_and_keeps_literal_values() {
@@ -451,8 +404,19 @@ mod tests {
             "---\nrequired_variables:\n  - title\n---\n{ \"title\": \"{{{ title }}}\" }",
         )
         .expect("write template");
-        let error = render_formula(&template, &output, &Map::new())
-            .expect_err("missing required input must be refused");
+        let error = render_formula_with_options(
+            &template,
+            &output,
+            &Map::new(),
+            template
+                .parent()
+                .filter(|path| !path.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new(".")),
+            &[],
+            false,
+            false,
+        )
+        .expect_err("missing required input must be refused");
         assert!(
             matches!(error, crate::BeadComposeError::RenderFailed { .. }),
             "{error:?}"
@@ -476,18 +440,36 @@ mod tests {
             let template = root.join(name);
             let output = root.join(name.trim_end_matches(".j2"));
             fs::write(&template, body).expect("write template");
-            let error = render_formula(&template, &output, &Map::new())
-                .expect_err("undefined variable must be refused");
+            let error = render_formula_with_options(
+                &template,
+                &output,
+                &Map::new(),
+                template
+                    .parent()
+                    .filter(|path| !path.as_os_str().is_empty())
+                    .unwrap_or_else(|| Path::new(".")),
+                &[],
+                false,
+                false,
+            )
+            .expect_err("undefined variable must be refused");
             assert!(
                 matches!(error, crate::BeadComposeError::RenderFailed { .. }),
                 "{name}: {error:?}"
             );
             assert!(!output.exists(), "{name}: nothing is written on refusal");
 
-            render_formula(
+            render_formula_with_options(
                 &template,
                 &output,
                 &Map::from_iter([(String::from("title"), json!("set"))]),
+                template
+                    .parent()
+                    .filter(|path| !path.as_os_str().is_empty())
+                    .unwrap_or_else(|| Path::new(".")),
+                &[],
+                false,
+                false,
             )
             .expect("a defined variable still renders");
             assert!(
@@ -509,7 +491,19 @@ mod tests {
             "formula = \"batch\"\n{% for i in range(1, 4) %}\n[[steps]]\nid = \"item_{{{ i }}}\"\n{% if i > 1 %}needs = [\"item_{{{ i - 1 }}}\"]\n{% endif %}{% endfor %}{% set local = 3 %}n = \"{{{ local }}}\"\n",
         )
         .expect("write template");
-        render_formula(&template, &output, &Map::new()).expect("loop locals are bound");
+        render_formula_with_options(
+            &template,
+            &output,
+            &Map::new(),
+            template
+                .parent()
+                .filter(|path| !path.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new(".")),
+            &[],
+            false,
+            false,
+        )
+        .expect("loop locals are bound");
         let rendered = fs::read_to_string(&output).expect("read output");
         assert!(rendered.contains("id = \"item_3\""), "{rendered}");
         assert!(rendered.contains("needs = [\"item_2\"]"), "{rendered}");
@@ -527,7 +521,19 @@ mod tests {
             "---\ndefaults:\n  title: fallback\n---\ntitle = \"{{{ title }}}\"\nrun = \"{{ bead_var }}\"\n",
         )
         .expect("write template");
-        render_formula(&template, &output, &Map::new()).expect("default satisfies the variable");
+        render_formula_with_options(
+            &template,
+            &output,
+            &Map::new(),
+            template
+                .parent()
+                .filter(|path| !path.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new(".")),
+            &[],
+            false,
+            false,
+        )
+        .expect("default satisfies the variable");
         let rendered = fs::read_to_string(&output).expect("read output");
         assert!(rendered.contains("title = \"fallback\""), "{rendered}");
         assert!(
@@ -547,10 +553,17 @@ mod tests {
             "---\ndefaults:\n  title: fallback\n  owner: team\n---\n{ \"title\": \"{{{ title }}}\", \"owner\": \"{{{ owner }}}\" }",
         )
         .expect("write template");
-        render_formula(
+        render_formula_with_options(
             &template,
             &output,
             &Map::from_iter([(String::from("owner"), json!("ada"))]),
+            template
+                .parent()
+                .filter(|path| !path.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new(".")),
+            &[],
+            false,
+            false,
         )
         .expect("render with defaults");
         let rendered = fs::read_to_string(&output).expect("read output");
@@ -652,10 +665,17 @@ mod tests {
             r#"{ "title": "{{{ title }}}", "runtime": "{{ bead_var }}" }"#,
         )
         .expect("write template");
-        render_formula(
+        render_formula_with_options(
             &template,
             &output,
             &Map::from_iter([(String::from("title"), json!("café\nnext"))]),
+            template
+                .parent()
+                .filter(|path| !path.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new(".")),
+            &[],
+            false,
+            false,
         )
         .expect("render JSON formula");
 
@@ -682,10 +702,17 @@ mod tests {
         )
         .expect("write template");
         let hostile = "has \"quotes\" and \\backslash\nwith a second line";
-        render_formula(
+        render_formula_with_options(
             &template,
             &output,
             &Map::from_iter([(String::from("x"), json!(hostile))]),
+            template
+                .parent()
+                .filter(|path| !path.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new(".")),
+            &[],
+            false,
+            false,
         )
         .expect("render TOML formula");
 
@@ -715,8 +742,19 @@ mod tests {
         let unterminated = root.join("unterminated.formula.toml.j2");
         fs::write(&unterminated, "hello {{{ unterminated").expect("write template");
         let out1 = root.join("unterminated.formula.toml");
-        let err1 = render_formula(&unterminated, &out1, &vars)
-            .expect_err("unterminated expression must fail");
+        let err1 = render_formula_with_options(
+            &unterminated,
+            &out1,
+            &vars,
+            unterminated
+                .parent()
+                .filter(|path| !path.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new(".")),
+            &[],
+            false,
+            false,
+        )
+        .expect_err("unterminated expression must fail");
 
         let unknown_filter = root.join("unknown_filter.formula.toml.j2");
         fs::write(
@@ -725,8 +763,19 @@ mod tests {
         )
         .expect("write template");
         let out2 = root.join("unknown_filter.formula.toml");
-        let err2 =
-            render_formula(&unknown_filter, &out2, &vars).expect_err("unknown filter must fail");
+        let err2 = render_formula_with_options(
+            &unknown_filter,
+            &out2,
+            &vars,
+            unknown_filter
+                .parent()
+                .filter(|path| !path.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new(".")),
+            &[],
+            false,
+            false,
+        )
+        .expect_err("unknown filter must fail");
 
         assert_eq!(err1.code(), "BEADS_RENDER_FAILED");
         assert_eq!(err2.code(), "BEADS_RENDER_FAILED");

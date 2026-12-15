@@ -5,13 +5,13 @@ use super::{BeadCode, BeadComposeError, BeadErrorClass, BeadStage};
 
 impl BeadComposeError {
     /// Stable invalid direct-pour request code.
-    pub const DIRECT_REQUEST_INVALID_CODE: &'static str = "BEADS_DIRECT_REQUEST_INVALID";
+    pub(crate) const DIRECT_REQUEST_INVALID_CODE: &'static str = "BEADS_DIRECT_REQUEST_INVALID";
     /// Stable direct-pour staging failure code.
-    pub const DIRECT_STAGING_FAILED_CODE: &'static str = "BEADS_DIRECT_STAGING_FAILED";
+    pub(crate) const DIRECT_STAGING_FAILED_CODE: &'static str = "BEADS_DIRECT_STAGING_FAILED";
     /// Stable direct-pour source lookup failure code.
-    pub const DIRECT_SOURCE_FAILED_CODE: &'static str = "BEADS_DIRECT_SOURCE_FAILED";
+    pub(crate) const DIRECT_SOURCE_FAILED_CODE: &'static str = "BEADS_DIRECT_SOURCE_FAILED";
     /// Stable direct-pour source snapshot failure code.
-    pub const DIRECT_SNAPSHOT_FAILED_CODE: &'static str = "BEADS_DIRECT_SNAPSHOT_FAILED";
+    pub(crate) const DIRECT_SNAPSHOT_FAILED_CODE: &'static str = "BEADS_DIRECT_SNAPSHOT_FAILED";
     /// Stable code for [`BeadComposeError::ProcessCaptureFailed`].
     const BD_CAPTURE_FAILED_CODE: &'static str = "BEADS_BD_CAPTURE_FAILED";
 
@@ -100,10 +100,10 @@ impl BeadComposeError {
     /// Stable code for [`BeadComposeError::FormulaRegistryAmbiguous`].
     pub const FORMULA_REGISTRY_AMBIGUOUS_CODE: &'static str = "BEADS_FORMULA_REGISTRY_AMBIGUOUS";
 
-    /// Stable code for [`BeadComposeError::PreviewPourFailed`].
+    /// Stable code for a failed preview pour stage.
     pub const PREVIEW_POUR_FAILED_CODE: &'static str = "BEADS_PREVIEW_POUR_FAILED";
 
-    /// Stable code for [`BeadComposeError::PourFailed`].
+    /// Stable code for a failed pour stage.
     pub const POUR_FAILED_CODE: &'static str = "BEADS_POUR_FAILED";
 
     /// Stable code for [`BeadComposeError::GraphParentNotFound`].
@@ -420,20 +420,6 @@ impl BeadCode {
         message: "active Beads registry has ambiguous formula `{0}`",
         recovery: None,
     };
-    pub(super) const PREVIEW_POUR_FAILED: Self = Self {
-        code: BeadComposeError::PREVIEW_POUR_FAILED_CODE,
-        class: BeadErrorClass::Execution,
-        stage: Some(BeadStage::PreviewPour),
-        message: "Beads pour preview failed",
-        recovery: None,
-    };
-    pub(super) const POUR_FAILED: Self = Self {
-        code: BeadComposeError::POUR_FAILED_CODE,
-        class: BeadErrorClass::Execution,
-        stage: Some(BeadStage::Pour),
-        message: "persistent Beads pour failed",
-        recovery: None,
-    };
     pub(super) const GRAPH_PARENT_NOT_FOUND: Self = Self {
         code: BeadComposeError::GRAPH_PARENT_NOT_FOUND_CODE,
         class: BeadErrorClass::Execution,
@@ -583,8 +569,20 @@ impl BeadCode {
         Self::WHERE_FAILED,
         Self::FORMULA_OUTSIDE_ACTIVE_REGISTRY,
         Self::FORMULA_REGISTRY_AMBIGUOUS,
-        Self::PREVIEW_POUR_FAILED,
-        Self::POUR_FAILED,
+        Self {
+            code: BeadComposeError::PREVIEW_POUR_FAILED_CODE,
+            class: BeadErrorClass::Execution,
+            stage: Some(BeadStage::PreviewPour),
+            message: "Beads pour preview failed",
+            recovery: None,
+        },
+        Self {
+            code: BeadComposeError::POUR_FAILED_CODE,
+            class: BeadErrorClass::Execution,
+            stage: Some(BeadStage::Pour),
+            message: "persistent Beads pour failed",
+            recovery: None,
+        },
         Self::GRAPH_PARENT_NOT_FOUND,
         Self::GRAPH_ID_INVALID,
         Self::GRAPH_SCOPE_MISMATCH,
