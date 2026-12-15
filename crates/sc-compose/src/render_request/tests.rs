@@ -1,4 +1,4 @@
-use super::blocks::{RequestBlocks, StdinSource, read_block_pair, read_optional_block_with};
+use super::blocks::{RequestBlocks, StdinSource, read_optional_block_with};
 use super::mode::{build_mode, build_root};
 use super::request::{build_named_request, build_request};
 use super::vars::{load_cli_and_file_vars, load_pass_inputs, load_prefixed_env_vars_from};
@@ -11,9 +11,7 @@ use sc_composer::{
     VariableName,
 };
 
-use crate::cli::{
-    Ai, CommonArgs, InputArgs, Kind, Mode, PassInputArgs, RenderBehaviorArgs, UnknownVarMode,
-};
+use crate::cli::{Ai, CommonArgs, InputArgs, Kind, Mode, PassInputArgs, UnknownVarMode};
 use sc_compose_packs::TemplatePack;
 
 fn temp_root(label: &str) -> PathBuf {
@@ -94,7 +92,7 @@ fn confining_root_canonicalizes_root_path() {
 }
 
 #[test]
-fn read_block_pair_rejects_conflicting_sources_and_double_stdin() {
+fn stdin_source_rejects_double_read() {
     let mut stdin = StdinSource::default();
     assert_eq!(
         stdin.read_with(|| Ok("controlled".to_owned())).unwrap(),
@@ -107,18 +105,6 @@ fn read_block_pair_rejects_conflicting_sources_and_double_stdin() {
         error.diagnostic_code,
         Some(sc_composer::DiagnosticCode::ErrRenderStdinDoubleRead)
     );
-
-    let render = RenderBehaviorArgs {
-        guidance: Some("inline".to_owned()),
-        guidance_file: Some("guidance.txt".to_owned()),
-        ..RenderBehaviorArgs::default()
-    };
-    let error = read_block_pair(&render).unwrap_err();
-    assert_eq!(
-        error.diagnostic_code,
-        Some(sc_composer::DiagnosticCode::ErrConfigParse)
-    );
-    assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
 }
 
 #[test]

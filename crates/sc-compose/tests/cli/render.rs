@@ -2781,9 +2781,26 @@ fn custom_delimiter_validation_presents_each_diagnostic_once() {
         1,
         "{stderr}"
     );
-    assert!(!stderr.contains("location="), "{stderr}");
+    assert!(stderr.contains("location="), "{stderr}");
+    assert!(stderr.contains("template.txt.j2"), "{stderr}");
     assert!(!stderr.contains("backtrace:"), "{stderr}");
     assert!(stderr.contains("missing"), "{stderr}");
+}
+
+fn assert_structured_cause_once(payload: &Value, code: &str, cause: &str) {
+    let diagnostic = &payload["diagnostics"][0];
+    assert_eq!(diagnostic["code"], code);
+    let message = diagnostic["message"].as_str().unwrap();
+    assert!(!message.contains(cause), "{message}");
+    let causes = diagnostic["cause"].as_array().unwrap();
+    assert_eq!(
+        causes
+            .iter()
+            .filter(|value| value.as_str() == Some(cause))
+            .count(),
+        1,
+        "{causes:?}"
+    );
 }
 
 #[test]
@@ -2799,8 +2816,7 @@ fn json_var_file_error_preserves_the_io_cause() {
         .run();
     assert_eq!(output.status.code(), Some(3));
     let payload = parse_stdout(&output);
-    let message = payload["diagnostics"][0]["message"].as_str().unwrap();
-    assert_eq!(message.matches(&cause).count(), 1, "{message}");
+    assert_structured_cause_once(&payload, "ERR_CONFIG_READ", &cause);
 }
 
 #[test]
@@ -2816,8 +2832,7 @@ fn json_template_init_error_preserves_the_io_cause() {
         .run();
     assert_eq!(output.status.code(), Some(3));
     let payload = parse_stdout(&output);
-    let message = payload["diagnostics"][0]["message"].as_str().unwrap();
-    assert_eq!(message.matches(&cause).count(), 1, "{message}");
+    assert_structured_cause_once(&payload, "ERR_CONFIG_PARSE", &cause);
 }
 
 #[test]
@@ -2838,15 +2853,12 @@ fn output_write_errors_preserve_one_cause_in_text_and_json() {
         }
         let output = command.run();
         assert_eq!(output.status.code(), Some(2));
-        let message = if json {
-            parse_stdout(&output)["diagnostics"][0]["message"]
-                .as_str()
-                .unwrap()
-                .to_owned()
+        if json {
+            assert_structured_cause_once(&parse_stdout(&output), "ERR_RENDER_WRITE", &cause);
         } else {
-            String::from_utf8(output.stderr).unwrap()
-        };
-        assert_eq!(message.matches(&cause).count(), 1, "{message}");
+            let message = String::from_utf8(output.stderr).unwrap();
+            assert_eq!(message.matches(&cause).count(), 1, "{message}");
+        }
     }
 }
 

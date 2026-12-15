@@ -282,11 +282,7 @@ impl fmt::Display for ExtractError {
             | Self::AmbiguousStructure { diagnostic, .. }
             | Self::FormatError { diagnostic, .. } => &diagnostic.message,
         };
-        write!(f, "{}: {message}", self.code().as_str())?;
-        if let Some(source) = self.source() {
-            write!(f, " (caused by: {source})")?;
-        }
-        Ok(())
+        f.write_str(message)
     }
 }
 
@@ -456,14 +452,20 @@ mod tests {
                 std::io::Error::other("cause"),
             ),
         ];
-        for error in &errors {
+        for (error, (message, code)) in errors.iter().zip([
+            ("unsupported", "ERR_EXTRACT_UNSUPPORTED"),
+            ("malformed", "ERR_EXTRACT_MALFORMED"),
+            ("ambiguous", "ERR_EXTRACT_AMBIGUOUS"),
+            ("unsupported source", "ERR_EXTRACT_UNSUPPORTED"),
+            ("malformed source", "ERR_EXTRACT_MALFORMED"),
+        ]) {
             assert_eq!(error.recovery_hints().len(), 1);
             assert_eq!(error.recovery_hints()[0].kind, hint);
-            assert!(error.to_string().starts_with(error.code().as_str()));
+            assert_eq!(error.to_string(), message);
+            assert_eq!(error.code().as_str(), code);
         }
         for error in &errors[3..] {
             assert_eq!(error.source().unwrap().to_string(), "cause");
-            assert!(error.to_string().contains("cause"));
         }
     }
 }

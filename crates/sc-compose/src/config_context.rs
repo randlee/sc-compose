@@ -72,11 +72,18 @@ impl CommandContext {
 }
 
 fn config_warning_code(warning: &ConfigWarning) -> DiagnosticCode {
-    DiagnosticCode::ALL
-        .iter()
-        .copied()
-        .find(|code| code.as_str() == warning.code())
-        .expect("configuration warning code is registered")
+    match warning {
+        ConfigWarning::FileUnparsable { .. } => DiagnosticCode::WarnConfigFileUnparsable,
+        ConfigWarning::FileUnreadable { .. } => DiagnosticCode::WarnConfigFileUnreadable,
+        ConfigWarning::UnknownKey { .. } => DiagnosticCode::WarnConfigUnknownKey,
+        ConfigWarning::RootMissing { .. } => DiagnosticCode::WarnConfigRootMissing,
+        ConfigWarning::RootNotFolder { .. } => DiagnosticCode::WarnConfigRootNotFolder,
+        ConfigWarning::InvalidValue { .. } => DiagnosticCode::WarnConfigInvalidValue,
+    }
+}
+
+fn builtin_settings(cwd: &Path) -> Settings {
+    Settings::builtin(cwd, &std::env::vars_os().collect::<Vec<_>>())
 }
 
 fn load_command_settings(
@@ -88,10 +95,7 @@ fn load_command_settings(
         let (request_args, operation, root, _) = crate::commands::bead::revision_arguments(args);
         if let Some(path) = &request_args.request {
             if root.is_some_and(|value| sc_composer_beads::BeadId::new(value).is_err()) {
-                return (
-                    Settings::builtin(cwd, &std::env::vars_os().collect::<Vec<_>>()),
-                    None,
-                );
+                return (builtin_settings(cwd), None);
             }
             let parsed = std::fs::read_to_string(path)
                 .map_err(
@@ -107,7 +111,7 @@ fn load_command_settings(
     let settings = command_root(command)
         .and_then(|path| sc_compose_config::load_from(path).ok())
         .or_else(|| sc_compose_config::load_from(display_cwd).ok())
-        .unwrap_or_else(|| Settings::builtin(cwd, &std::env::vars_os().collect::<Vec<_>>()));
+        .unwrap_or_else(|| builtin_settings(cwd));
     (settings, None)
 }
 
@@ -127,8 +131,7 @@ fn request_settings(mut parsed: PreparedBead, cwd: &Path) -> (Settings, Option<P
     } else {
         None
     };
-    let settings = settings
-        .unwrap_or_else(|| Settings::builtin(cwd, &std::env::vars_os().collect::<Vec<_>>()));
+    let settings = settings.unwrap_or_else(|| builtin_settings(cwd));
     (settings, Some(parsed))
 }
 

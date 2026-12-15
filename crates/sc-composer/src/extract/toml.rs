@@ -100,7 +100,11 @@ fn parse_document(source: &str, template: bool) -> Result<toml::Value, ExtractEr
     toml::from_str::<toml::Value>(source).map_err(|error| {
         let message = error.to_string();
         if is_duplicate_toml_error(&message) {
-            ERRORS.duplicate.with_source(message, error)
+            let context = crate::fill(
+                crate::messages::DUPLICATE_KEY_IN_EXTRACTED_INPUT,
+                &[&error.message()],
+            );
+            ERRORS.duplicate.with_source(context, error)
         } else if template && source.contains("{{") {
             ERRORS.value.with_source(
                 "TOML placeholders are only supported in basic or literal string values",

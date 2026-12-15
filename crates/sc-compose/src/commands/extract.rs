@@ -9,8 +9,9 @@ use sc_composer::{
     RecoveryHintKind, XmlPathSegment,
 };
 
+use crate::CommandError;
 use crate::cli::ExtractArgs;
-use crate::{CommandError, print_json};
+use crate::commands::emit;
 use sc_composer::to_forward_slash;
 
 pub(crate) fn run_extract(
@@ -28,15 +29,23 @@ pub(crate) fn run_extract(
         &include,
         &exclude,
     );
-    let report = sc_composer::extract(&request).map_err(|error| extract_error(&error))?;
+    let report = sc_composer::extract(&request).map_err(extract_error)?;
 
-    if context.json {
-        emit_json(args, &report, context).map_err(json_output_error)?;
-    } else {
-        emit_text(args, &report)?;
-    }
-
-    Ok(crate::exit_codes::SUCCESS)
+    let (payload, diagnostics) = extract_payload(args, &report);
+    emit(
+        context,
+        &payload,
+        &diagnostics,
+        crate::exit_codes::SUCCESS,
+        || emit_text(args, &report),
+    )
+    .map_err(|error| {
+        if context.json {
+            json_output_error(error)
+        } else {
+            error
+        }
+    })
 }
 
 fn read_input(path: &Path, label: &str) -> Result<String, CommandError> {
@@ -74,14 +83,10 @@ fn parse_filter(
         .collect()
 }
 
-fn extract_error(error: &ExtractError) -> CommandError {
-    let (code, message) = (error.code(), error.message());
+fn extract_error(error: ExtractError) -> CommandError {
+    let code = error.code();
     let recovery_hints = error.recovery_hints().to_vec();
-    let error = match std::error::Error::source(error).map(ToString::to_string) {
-        Some(cause) => anyhow!(cause).context(message),
-        None => anyhow!(message),
-    };
-    CommandError::coded_with_hints(error, code, recovery_hints)
+    CommandError::coded_with_hints(anyhow::Error::new(error), code, recovery_hints)
 }
 
 fn json_output_error(mut error: CommandError) -> CommandError {
@@ -94,37 +99,30 @@ fn json_output_error(mut error: CommandError) -> CommandError {
     error
 }
 
-fn emit_json(
+fn extract_payload(
     args: &ExtractArgs,
     report: &ExtractionReport<ExtractionPathSegment, ExtractionSource>,
-    context: &crate::config_context::CommandContext,
-) -> Result<(), CommandError> {
+) -> (serde_json::Value, Vec<Diagnostic>) {
     let warnings = report
         .diagnostics
         .iter()
         .map(extraction_diagnostic_json)
         .collect::<Vec<_>>();
-    print_json(
-        Some(context),
-        serde_json::json!({
-            "template": to_forward_slash(&args.template),
-            "rendered": to_forward_slash(&args.rendered),
-            "format": sc_composer::ExtractFormat::from(args.format),
-            "values": report
-                .values
-                .iter()
-                .map(|(name, value)| (name.to_string(), value.clone()))
-                .collect::<std::collections::BTreeMap<_, _>>(),
-            "occurrences": report.occurrences.iter().map(extraction_occurrence_json).collect::<Vec<_>>(),
-            "confidence": report.confidence,
-            "warnings": warnings,
-        }),
-        report
-            .diagnostics
-            .iter()
-            .map(extraction_diagnostic)
-            .collect(),
-    )
+    let payload = serde_json::json!({
+        "template": to_forward_slash(&args.template),
+        "rendered": to_forward_slash(&args.rendered),
+        "format": sc_composer::ExtractFormat::from(args.format),
+        "values": report.values.iter().map(|(name, value)| (name.to_string(), value.clone())).collect::<std::collections::BTreeMap<_, _>>(),
+        "occurrences": report.occurrences.iter().map(extraction_occurrence_json).collect::<Vec<_>>(),
+        "confidence": report.confidence,
+        "warnings": warnings,
+    });
+    let diagnostics = report
+        .diagnostics
+        .iter()
+        .map(extraction_diagnostic)
+        .collect();
+    (payload, diagnostics)
 }
 
 fn emit_text(
@@ -133,9 +131,10 @@ fn emit_text(
 ) -> Result<(), CommandError> {
     crate::checked_println!("template: {}", to_forward_slash(&args.template));
     crate::checked_println!("rendered: {}", to_forward_slash(&args.rendered));
-    let format = serde_json::to_value(sc_composer::ExtractFormat::from(args.format))
-        .expect("extract format serializes");
-    crate::checked_println!("format: {}", format.as_str().expect("format is a string"));
+    crate::checked_println!(
+        "format: {}",
+        sc_composer::ExtractFormat::from(args.format).as_str()
+    );
     crate::checked_println!("confidence: {:.4}", report.confidence);
     if report.values.is_empty() {
         crate::checked_println!("values: <none>");
@@ -312,7 +311,7 @@ mod tests {
         .unwrap_err();
         let code = error.code();
         let cause = error.source().unwrap().to_string();
-        let converted = super::extract_error(&error);
+        let converted = super::extract_error(error);
         assert_eq!(converted.diagnostic_code, Some(code));
         let chain = converted
             .error

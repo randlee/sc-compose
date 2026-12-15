@@ -2,17 +2,15 @@
 use sc_composer::{DiagnosticCode, ExtractError, ExtractFormat, ExtractRequest, extract};
 
 #[test]
-fn invalid_request_display_has_code_prefix() {
+fn invalid_request_display_and_code_are_separate() {
     let error = ExtractError::InvalidRequest {
         code: DiagnosticCode::ErrExtractInvalidRequest,
         message: "controlled invalid request".into(),
         recovery_hints: Vec::new(),
         source: None,
     };
-    assert_eq!(
-        error.to_string(),
-        "ERR_EXTRACT_INVALID_REQUEST: controlled invalid request"
-    );
+    assert_eq!(error.to_string(), "controlled invalid request");
+    assert_eq!(error.code(), DiagnosticCode::ErrExtractInvalidRequest);
 }
 
 #[test]

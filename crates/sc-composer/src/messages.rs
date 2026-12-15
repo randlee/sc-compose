@@ -152,3 +152,6 @@ pub(crate) const MISSING_REQUIRED_VARIABLE: &str = "missing required variable: {
 pub(crate) const MISSING_REQUIRED_NESTED: &str = "missing required nested field: {0}";
 pub(crate) const REQUIRED_NESTED_FIELD: &str =
     "required nested field path {0} expected an object at {1}";
+
+/// Context for duplicate keys discovered in structured extraction input.
+pub(crate) const DUPLICATE_KEY_IN_EXTRACTED_INPUT: &str = "duplicate key in extracted input: {0}";

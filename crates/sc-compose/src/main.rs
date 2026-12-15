@@ -229,7 +229,12 @@ fn print_json_error(
         .iter()
         .map(ToString::to_string)
         .collect::<Vec<_>>();
-    let output = json_output::serialize_error(serde_json::json!({}), diagnostics, &causes, &hints)
+    sc_composer::DiagnosticEnvelope::<serde_json::Value>::attach_error_details(
+        &mut diagnostics,
+        &causes,
+        &hints,
+    );
+    let output = json_output::serialize(serde_json::json!({}), diagnostics)
         .map_err(|error| CommandError::render_write(error.into()))?;
     writeln!(std::io::stdout().lock(), "{output}")
         .map_err(|error| CommandError::render_write(error.into()))
@@ -247,7 +252,7 @@ fn report_error(
             DiagnosticCode::ErrResolveEscape | DiagnosticCode::ErrIncludeEscape
         )
     };
-    let escaped = diagnostics.iter().any(is_escape);
+    let escaped = error.show_allowed_roots && diagnostics.iter().any(is_escape);
     let roots = context
         .map(|context| context.settings.root_report().join("\n"))
         .unwrap_or_default();

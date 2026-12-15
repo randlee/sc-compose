@@ -2,28 +2,28 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
 
-macro_rules! print_report_result {
-    ($result:expr, $artifacts:expr) => {
-        let result = $result;
-        crate::checked_println!("report_id: {}", result.report_id);
-        crate::checked_println!("kind: {}", result.kind);
-        crate::checked_println!("produced_at: {}", result.produced_at);
-        crate::checked_println!("status: {}", result.status);
-        crate::checked_println!(
-            "entrypoint: {}",
-            sc_composer::to_forward_slash(&result.entrypoint)
-        );
-        crate::checked_println!(
-            "metadata: {}",
-            sc_composer::to_forward_slash(&result.metadata)
-        );
-        for artifact in &$artifacts {
-            crate::checked_println!("artifact: {}", sc_composer::to_forward_slash(artifact));
-        }
-        for artifact in &result.archived_artifacts {
-            crate::checked_println!("archived: {}", sc_composer::to_forward_slash(artifact));
-        }
-    };
+fn print_report_result(
+    (report_id, kind, produced_at, status): (&str, &str, &str, &str),
+    (entrypoint, metadata, artifacts, archived): (
+        &std::path::Path,
+        &std::path::Path,
+        &[PathBuf],
+        &[PathBuf],
+    ),
+) -> Result<(), crate::CommandError> {
+    crate::checked_println!("report_id: {report_id}");
+    crate::checked_println!("kind: {kind}");
+    crate::checked_println!("produced_at: {produced_at}");
+    crate::checked_println!("status: {status}");
+    crate::checked_println!("entrypoint: {}", sc_composer::to_forward_slash(entrypoint));
+    crate::checked_println!("metadata: {}", sc_composer::to_forward_slash(metadata));
+    for artifact in artifacts {
+        crate::checked_println!("artifact: {}", sc_composer::to_forward_slash(artifact));
+    }
+    for artifact in archived {
+        crate::checked_println!("archived: {}", sc_composer::to_forward_slash(artifact));
+    }
+    Ok(())
 }
 
 pub(crate) mod publish;
@@ -120,6 +120,18 @@ pub(crate) struct ReportRenderManyArgs {
     pub(crate) template_family: Option<String>,
     #[arg(long = "output-dir")]
     pub(crate) output_dir: PathBuf,
+}
+
+/// Map a report failure, then emit the result as JSON or text.
+fn report_cmd<R: serde::Serialize>(
+    context: &crate::config_context::CommandContext,
+    result: Result<R, sc_compose_reports::ReportsError>,
+    text: impl FnOnce(&R) -> Result<(), crate::CommandError>,
+) -> Result<i32, crate::CommandError> {
+    let result = result.map_err(map_report_error)?;
+    super::emit(context, &result, &[], crate::exit_codes::SUCCESS, || {
+        text(&result)
+    })
 }
 
 fn map_report_error(error: sc_compose_reports::ReportsError) -> crate::CommandError {

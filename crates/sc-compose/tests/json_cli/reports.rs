@@ -624,3 +624,37 @@ fn reports_init_output_directory_failure_reports_render_write() {
     assert_eq!(output.status.code(), Some(2));
     crate::support::json_err(&output, 2, "ERR_RENDER_WRITE");
 }
+
+#[test]
+fn report_init_json_includes_underlying_cause_once() {
+    let root = temp_root("report-init-json-cause-once");
+    fs::write(root.join("reports"), "not a directory").unwrap();
+    let output = sc_compose()
+        .args(["reports", "init", "--root"])
+        .arg(&root)
+        .arg("--json")
+        .run();
+    assert!(!output.status.success(), "{output:?}");
+    let value = parse_stdout(&output);
+    let diagnostic = value["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|diagnostic| diagnostic["severity"] == "error")
+        .unwrap();
+    assert_eq!(diagnostic["code"], "ERR_RENDER_WRITE");
+    let causes = diagnostic["cause"]
+        .as_array()
+        .expect("I/O cause is exposed");
+    let cause = causes.last().unwrap().as_str().unwrap();
+    let displayed = format!(
+        "{} {}",
+        diagnostic["message"].as_str().unwrap(),
+        causes
+            .iter()
+            .map(|cause| cause.as_str().unwrap())
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+    assert_eq!(displayed.matches(cause).count(), 1, "{displayed}");
+}

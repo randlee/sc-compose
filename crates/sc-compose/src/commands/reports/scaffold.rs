@@ -1,10 +1,11 @@
 use crate::config_context::CommandContext;
 use sc_composer::CompositionObserver;
 
-use super::map_report_error;
+use super::{map_report_error, print_report_result, report_cmd};
+use crate::commands::emit;
 use crate::commands::reports::{ReportsSmokeArgs, RootArgs};
 use crate::exit_codes;
-use crate::{CommandError, print_diagnostic_messages, print_json};
+use crate::{CommandError, print_diagnostic_messages};
 use sc_compose_reports::{
     ReportsSmokeOptions, reports_index, reports_init, reports_smoke, reports_verify,
 };
@@ -14,10 +15,7 @@ pub(crate) fn run_reports_init(
     args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
-    let result = reports_init(&args.root).map_err(map_report_error)?;
-    if context.json {
-        print_json(Some(context), &result, Vec::new())?;
-    } else {
+    report_cmd(context, reports_init(&args.root), |result| {
         crate::checked_println!(
             "workspace_root: {}",
             to_forward_slash(&result.workspace_root)
@@ -25,8 +23,8 @@ pub(crate) fn run_reports_init(
         for path in &result.created_paths {
             crate::checked_println!("created: {path}");
         }
-    }
-    Ok(exit_codes::SUCCESS)
+        Ok(())
+    })
 }
 
 pub(crate) fn run_reports_smoke(
@@ -41,25 +39,39 @@ pub(crate) fn run_reports_smoke(
         allowed_roots: context.confining_roots(),
     };
     let result = reports_smoke(&args.root, options, observer).map_err(map_report_error)?;
-    if context.json {
-        print_json(Some(context), &result, result.warnings.clone())?;
-    } else {
-        print_report_result!(&result, result.artifacts);
-        if !result.warnings.is_empty() {
-            print_diagnostic_messages(&result.warnings)?;
-        }
-    }
-    Ok(exit_codes::SUCCESS)
+    emit(
+        context,
+        &result,
+        &result.warnings,
+        exit_codes::SUCCESS,
+        || {
+            print_report_result(
+                (
+                    &result.report_id,
+                    &result.kind,
+                    &result.produced_at,
+                    &result.status,
+                ),
+                (
+                    &result.entrypoint,
+                    &result.metadata,
+                    &result.artifacts,
+                    &result.archived_artifacts,
+                ),
+            )?;
+            if !result.warnings.is_empty() {
+                print_diagnostic_messages(&result.warnings)?;
+            }
+            Ok(())
+        },
+    )
 }
 
 pub(crate) fn run_reports_index(
     args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
-    let index = reports_index(&args.root).map_err(map_report_error)?;
-    if context.json {
-        print_json(Some(context), &index, Vec::new())?;
-    } else {
+    report_cmd(context, reports_index(&args.root), |index| {
         crate::checked_println!("reports: {}", index.entries.len());
         for entry in &index.entries {
             crate::checked_println!(
@@ -71,29 +83,24 @@ pub(crate) fn run_reports_index(
                 to_forward_slash(&entry.entrypoint),
                 to_forward_slash(&entry.metadata)
             );
-            if !entry.missing_paths.is_empty() {
-                for missing in &entry.missing_paths {
-                    crate::checked_println!("missing: {}", to_forward_slash(missing));
-                }
+            for missing in &entry.missing_paths {
+                crate::checked_println!("missing: {}", to_forward_slash(missing));
             }
         }
-    }
-    Ok(exit_codes::SUCCESS)
+        Ok(())
+    })
 }
 
 pub(crate) fn run_reports_verify(
     args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
-    let result = reports_verify(&args.root).map_err(map_report_error)?;
-    if context.json {
-        print_json(Some(context), &result, Vec::new())?;
-    } else {
+    report_cmd(context, reports_verify(&args.root), |result| {
         crate::checked_println!(
             "verified required reports: {}/{}",
             result.verified_count,
             result.required_count
         );
-    }
-    Ok(exit_codes::SUCCESS)
+        Ok(())
+    })
 }

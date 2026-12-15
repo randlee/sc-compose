@@ -38,7 +38,6 @@ impl StdinSource {
 }
 
 pub(crate) fn read_block_pair(render: &RenderBehaviorArgs) -> Result<RequestBlocks, CommandError> {
-    validate_block_sources(render)?;
     let mut blocks = RequestBlocks::default();
     blocks.guidance = read_optional_block(
         render.guidance.clone(),
@@ -51,22 +50,6 @@ pub(crate) fn read_block_pair(render: &RenderBehaviorArgs) -> Result<RequestBloc
         &mut blocks.stdin,
     )?;
     Ok(blocks)
-}
-
-fn validate_block_sources(render: &RenderBehaviorArgs) -> Result<(), CommandError> {
-    if render.guidance.is_some() && render.guidance_file.is_some() {
-        return Err(CommandError::coded(
-            anyhow!("--guidance and --guidance-file are mutually exclusive"),
-            DiagnosticCode::ErrConfigParse,
-        ));
-    }
-    if render.prompt.is_some() && render.prompt_file.is_some() {
-        return Err(CommandError::coded(
-            anyhow!("--prompt and --prompt-file are mutually exclusive"),
-            DiagnosticCode::ErrConfigParse,
-        ));
-    }
-    Ok(())
 }
 
 fn read_optional_block(

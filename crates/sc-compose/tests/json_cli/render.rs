@@ -1187,3 +1187,20 @@ fn render_check_render_rejects_malformed_json_for_uppercase_json_extension() {
     assert_first_code(&value, "ERR_RENDER_JSON_MALFORMED");
     assert!(!value.to_string().contains("hello"));
 }
+
+#[test]
+fn conflicting_inline_and_file_blocks_return_json_usage_errors() {
+    let root = temp_root("conflicting-block-sources");
+    write_file(&root.join("input.j2"), "hello");
+    for (inline, file) in [
+        ("--guidance", "--guidance-file"),
+        ("--prompt", "--prompt-file"),
+    ] {
+        let output = ScComposeCommand::render_file(&root, "input.j2")
+            .args([inline, "inline", file, "unused.txt", "--json"])
+            .run();
+        assert_eq!(output.status.code(), Some(3), "{output:?}");
+        let value = parse_stdout(&output);
+        assert_first_code(&value, "ERR_CONFIG_PARSE");
+    }
+}

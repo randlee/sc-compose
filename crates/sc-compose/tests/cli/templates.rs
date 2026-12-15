@@ -1079,3 +1079,43 @@ fn init_dry_run_text_reports_recommendations() {
             .any(|d| d["code"] == "ERR_VAL_MISSING_FRONTMATTER")
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn init_symlink_escape_does_not_report_unrelated_allowed_roots() {
+    use std::os::unix::fs::symlink;
+    let root = temp_root("init-symlink-escape");
+    let outside = temp_root("init-symlink-outside");
+    fs::create_dir_all(root.join(".sc")).unwrap();
+    fs::create_dir_all(root.join("allowed")).unwrap();
+    write_file(
+        &root.join(".sc/sc-compose.toml"),
+        "[allowed_roots]\nextra = 'allowed'\n",
+    );
+    write_file(&outside.join("target.md"), "hello\n");
+    symlink(outside.join("target.md"), root.join("link.md")).unwrap();
+    for command in ["template-init", "frontmatter-init"] {
+        for json in [false, true] {
+            let mut cli = sc_compose();
+            cli.current_dir(&root).arg(command);
+            if command == "frontmatter-init" {
+                cli.args(["--file", "link.md"]);
+            } else {
+                cli.args(["link.md", "--pass", "1", "--var", "task=hello"]);
+            }
+            cli.arg("--dry-run");
+            if json {
+                cli.arg("--json");
+            }
+            let output = cli.run();
+            assert!(!output.status.success(), "{command}: {output:?}");
+            let text = if json {
+                String::from_utf8_lossy(&output.stdout)
+            } else {
+                String::from_utf8_lossy(&output.stderr)
+            };
+            assert!(text.contains("ERR_RESOLVE_ESCAPE"), "{command}: {text}");
+            assert!(!text.contains("Allowed roots:"), "{command}: {text}");
+        }
+    }
+}

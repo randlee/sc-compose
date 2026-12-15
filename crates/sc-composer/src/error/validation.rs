@@ -1,5 +1,4 @@
 use super::core::{ErrorCore, error_accessors};
-use super::display::format_diagnostic_message;
 use super::recovery::{RecoveryHint, RecoveryHintKind};
 use crate::Diagnostic;
 use crate::diagnostics::DiagnosticCode;
@@ -30,7 +29,7 @@ impl ValidationError {
             .map_or(DiagnosticCode::ErrValEmpty, |diagnostic| diagnostic.code);
         let message = diagnostics
             .iter()
-            .map(format_diagnostic_message)
+            .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join("\n");
         let mut error = Self {

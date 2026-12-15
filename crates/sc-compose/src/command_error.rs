@@ -13,6 +13,7 @@ pub(crate) struct CommandError {
     pub(crate) diagnostics: Vec<Diagnostic>,
     pub(crate) recovery_hints: Vec<RecoveryHint>,
     pub(crate) error: Error,
+    pub(crate) show_allowed_roots: bool,
 }
 
 impl CommandError {
@@ -23,6 +24,7 @@ impl CommandError {
             diagnostics: Vec::new(),
             recovery_hints: Vec::new(),
             error,
+            show_allowed_roots: true,
         }
     }
 
@@ -46,6 +48,7 @@ impl CommandError {
             )],
             recovery_hints,
             error,
+            show_allowed_roots: true,
         }
     }
 
@@ -62,7 +65,13 @@ impl CommandError {
                 error.recovery_hints().to_vec()
             },
             error: anyhow!(error),
+            show_allowed_roots: true,
         }
+    }
+
+    pub(crate) fn without_allowed_roots(mut self) -> Self {
+        self.show_allowed_roots = false;
+        self
     }
 
     pub(crate) fn render_write(error: Error) -> Self {
@@ -80,6 +89,7 @@ impl CommandError {
             diagnostics: vec![diagnostic],
             recovery_hints,
             error,
+            show_allowed_roots: true,
         }
     }
 }
@@ -138,13 +148,7 @@ fn located_render_include_chain(error: &Error) -> Option<String> {
         return None;
     };
     let chain = &render.location()?.include_chain;
-    (chain.len() > 1).then(|| {
-        chain
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect::<Vec<_>>()
-            .join(" -> ")
-    })
+    (chain.len() > 1).then(|| sc_composer::include_chain_text(chain))
 }
 
 #[cfg(test)]

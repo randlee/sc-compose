@@ -5,7 +5,8 @@ use anyhow::anyhow;
 use sc_composer::{ComposeRequest, Diagnostic};
 
 use crate::cli::RenderBehaviorArgs;
-use crate::{CommandError, print_diagnostic_messages, print_json};
+use crate::commands::emit;
+use crate::{CommandError, print_diagnostic_messages};
 use sc_composer::to_forward_slash;
 
 pub(super) fn emit_render_output(
@@ -13,7 +14,7 @@ pub(super) fn emit_render_output(
     args: &RenderBehaviorArgs,
     result: &sc_composer::ComposeResult,
     checked_output: &sc_composer::CheckedOutput,
-    warnings: Vec<Diagnostic>,
+    warnings: &[Diagnostic],
     render_check: Option<sc_composer::RenderCheckReport>,
     context: &crate::config_context::CommandContext,
 ) -> Result<(), CommandError> {
@@ -32,23 +33,26 @@ pub(super) fn emit_render_output(
         rendered_text,
         add_stdout_newline,
     )?;
-    if context.json {
-        emit_render_json(
-            args,
-            context,
-            resolved_path,
-            rendered_text,
-            render_check,
-            &output,
-            warnings,
-        )?;
-    } else if args.dry_run {
-        emit_render_dry_run(resolved_path, rendered_text, &output, &warnings)?;
-    } else if output_path.is_none() {
-        emit_stdout(checked_output, add_stdout_newline)?;
-    }
-
-    Ok(())
+    let payload = if context.json {
+        render_json_payload(args, resolved_path, rendered_text, render_check, &output)?
+    } else {
+        serde_json::Value::Null
+    };
+    emit(
+        context,
+        &payload,
+        warnings,
+        crate::exit_codes::SUCCESS,
+        || {
+            if args.dry_run {
+                emit_render_dry_run(resolved_path, rendered_text, &output, warnings)?;
+            } else if output_path.is_none() {
+                emit_stdout(checked_output, add_stdout_newline)?;
+            }
+            Ok(())
+        },
+    )
+    .map(|_| ())
 }
 
 struct RenderOutputInfo {
@@ -95,15 +99,13 @@ fn prepare_render_output(
     })
 }
 
-fn emit_render_json(
+fn render_json_payload(
     args: &RenderBehaviorArgs,
-    context: &crate::config_context::CommandContext,
     resolved_path: &Path,
     rendered_text: &str,
     render_check: Option<sc_composer::RenderCheckReport>,
     output: &RenderOutputInfo,
-    warnings: Vec<Diagnostic>,
-) -> Result<(), CommandError> {
+) -> Result<serde_json::Value, CommandError> {
     let output_path = args.output.as_deref().or(args.append.as_deref());
     let mut payload = if args.dry_run {
         serde_json::json!({
@@ -130,7 +132,7 @@ fn emit_render_json(
         payload["appended"] = serde_json::Value::Bool(true);
     }
     add_render_check(&mut payload, render_check)?;
-    print_json(Some(context), payload, warnings)
+    Ok(payload)
 }
 
 fn emit_render_dry_run(
@@ -182,27 +184,7 @@ fn add_render_check(
 }
 
 pub(crate) fn format_diagnostic(diagnostic: &Diagnostic) -> String {
-    let severity = diagnostic.severity.to_string();
-    let location =
-        diagnostic
-            .path
-            .as_ref()
-            .map(|path| match (diagnostic.line, diagnostic.column) {
-                (Some(line), Some(column)) => format!("{}:{line}:{column}", path.display()),
-                _ => path.display().to_string(),
-            });
-    match location {
-        Some(location) => format!(
-            "[{severity}] {}: {} ({location})",
-            diagnostic.code.as_str(),
-            diagnostic.message
-        ),
-        None => format!(
-            "[{severity}] {}: {}",
-            diagnostic.code.as_str(),
-            diagnostic.message
-        ),
-    }
+    format!("[{}] {diagnostic}", diagnostic.severity)
 }
 
 fn derived_output_path(request: &ComposeRequest, explicit: Option<&Path>) -> PathBuf {
@@ -213,4 +195,23 @@ fn derived_output_path(request: &ComposeRequest, explicit: Option<&Path>) -> Pat
             String::new()
         };
     sc_composer::derived_output_path(request, explicit, &id)
+}
+
+#[cfg(test)]
+mod diagnostic_text_tests {
+    #[test]
+    fn text_includes_severity_code_message_path_and_chain() {
+        let diagnostic = sc_composer::Diagnostic::new(
+            sc_composer::DiagnosticSeverity::Error,
+            sc_composer::DiagnosticCode::ErrIncludeNotFound,
+            "missing include",
+        )
+        .with_path("child.j2")
+        .with_location(3, 7)
+        .with_include_chain(vec!["root.j2".into(), "child.j2".into()]);
+        assert_eq!(
+            super::format_diagnostic(&diagnostic),
+            "[error] ERR_INCLUDE_NOT_FOUND: missing include | location=child.j2:3:7 | include_chain=root.j2 -> child.j2"
+        );
+    }
 }

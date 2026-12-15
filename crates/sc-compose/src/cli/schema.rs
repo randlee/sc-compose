@@ -283,12 +283,17 @@ pub(crate) struct RenderBehaviorArgs {
     pub(crate) output: Option<PathBuf>,
     #[arg(long, conflicts_with_all = ["output", "dry_run"], help = "Append one rendered JSON object to a JSON Lines file")]
     pub(crate) append: Option<PathBuf>,
-    #[arg(long, help = "Append a guidance block after the rendered body")]
+    #[arg(
+        long,
+        conflicts_with = "guidance_file",
+        help = "Append a guidance block after the rendered body"
+    )]
     pub(crate) guidance: Option<String>,
     #[arg(long, help = "Read the guidance block from a file or stdin")]
     pub(crate) guidance_file: Option<String>,
     #[arg(
         long,
+        conflicts_with = "prompt_file",
         help = "Append a user prompt block after the rendered body and guidance"
     )]
     pub(crate) prompt: Option<String>,

@@ -1,6 +1,6 @@
 //! Decode YAML mappings while retaining duplicate key identity.
 use crate::messages::DUPLICATE_ENTRY_WITH;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
 
 use serde::de::{DeserializeSeed, EnumAccess, Error, MapAccess, SeqAccess, VariantAccess, Visitor};
@@ -13,9 +13,11 @@ impl CheckedValue {
     pub(crate) fn deserialize_checked<'de, D: Deserializer<'de>>(
         deserializer: D,
         duplicate: &Cell<bool>,
+        duplicate_key: &RefCell<Option<String>>,
     ) -> Result<Self, D::Error> {
         ValueSeed {
             duplicate: Some(duplicate),
+            duplicate_key: Some(duplicate_key),
             keys_only: false,
             declaration: None,
         }
@@ -27,6 +29,7 @@ impl<'de> Deserialize<'de> for CheckedValue {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         ValueSeed {
             duplicate: None,
+            duplicate_key: None,
             keys_only: false,
             declaration: None,
         }
@@ -37,6 +40,7 @@ impl<'de> Deserialize<'de> for CheckedValue {
 #[derive(Clone, Copy)]
 struct ValueSeed<'a> {
     duplicate: Option<&'a Cell<bool>>,
+    duplicate_key: Option<&'a RefCell<Option<String>>>,
     keys_only: bool,
     declaration: Option<&'a str>,
 }
@@ -48,6 +52,7 @@ pub(super) fn check_yaml(
     let duplicate = Cell::new(false);
     ValueSeed {
         duplicate: Some(&duplicate),
+        duplicate_key: None,
         keys_only: false,
         declaration,
     }
@@ -59,6 +64,7 @@ pub(super) fn check_yaml(
 pub(super) fn header_keys(input: &str) -> Option<Mapping> {
     let CheckedValue(Value::Mapping(keys)) = (ValueSeed {
         duplicate: None,
+        duplicate_key: None,
         keys_only: true,
         declaration: None,
     })
@@ -138,12 +144,13 @@ impl<'de> Visitor<'de> for ValueSeed<'_> {
                 if let Some(duplicate) = self.duplicate {
                     duplicate.set(true);
                 }
-                return Err(A::Error::custom(crate::fill(
-                    DUPLICATE_ENTRY_WITH,
-                    &[&key
-                        .as_str()
-                        .map_or_else(|| format!("{key:?}"), str::to_owned)],
-                )));
+                let key = key
+                    .as_str()
+                    .map_or_else(|| format!("{key:?}"), str::to_owned);
+                if let Some(duplicate_key) = self.duplicate_key {
+                    *duplicate_key.borrow_mut() = Some(key.clone());
+                }
+                return Err(A::Error::custom(crate::fill(DUPLICATE_ENTRY_WITH, &[&key])));
             }
             let CheckedValue(value) = map.next_value_seed(Self {
                 declaration: self

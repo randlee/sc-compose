@@ -336,3 +336,51 @@ fn extract_json_raw_format_reports_static_mismatch() {
     assert!(output.stderr.is_empty(), "JSON must remain stdout-clean");
     crate::support::json_err(&output, 2, "ERR_EXTRACT_RAW_STATIC_MISMATCH");
 }
+
+#[test]
+fn duplicate_structured_key_cause_is_present_once_in_diagnostic() {
+    let root = temp_root("duplicate-key-cause");
+    for (format, template_text, rendered_text, code) in [
+        (
+            "json",
+            r#"{"name":"{{ name }}"}"#,
+            r#"{"name":"Ada","name":"Grace"}"#,
+            "ERR_EXTRACT_JSON_DUPLICATE_KEY",
+        ),
+        (
+            "toml",
+            "name = \"{{ name }}\"",
+            "name = \"Ada\"\nname = \"Grace\"",
+            "ERR_EXTRACT_TOML_DUPLICATE_KEY",
+        ),
+    ] {
+        let template = root.join(format!("template.{format}.j2"));
+        let rendered = root.join(format!("rendered.{format}"));
+        write_file(&template, template_text);
+        write_file(&rendered, rendered_text);
+        let output = extract_run(&template, &rendered, Some(format), true);
+        assert!(!output.status.success(), "{output:?}");
+        let value = parse_stdout(&output);
+        let diagnostic = value["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["severity"] == "error")
+            .unwrap();
+        assert_eq!(diagnostic["code"], code);
+        let causes = diagnostic["cause"]
+            .as_array()
+            .expect("duplicate key source is retained");
+        let cause = causes.last().unwrap().as_str().unwrap();
+        let combined = format!(
+            "{} {}",
+            diagnostic["message"].as_str().unwrap(),
+            causes
+                .iter()
+                .map(|item| item.as_str().unwrap())
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+        assert_eq!(combined.matches(cause).count(), 1, "{combined}");
+    }
+}

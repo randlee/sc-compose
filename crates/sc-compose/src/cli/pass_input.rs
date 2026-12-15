@@ -131,7 +131,7 @@ where
     let matches =
         Cli::command().try_get_matches_from(super::filtered_args_for_clap(args.clone()))?;
     let mut cli = Cli::from_arg_matches(&matches)?;
-    cli.command_name = command_name(&matches);
+    cli.command_name = command_name(&matches)?;
     cli.pass_inputs = match &cli.command {
         super::Command::Render(input) if input.all => parse_pass_inputs(args, "render"),
         super::Command::Validate(input) if input.all => parse_pass_inputs(args, "validate"),
@@ -142,16 +142,20 @@ where
     Ok(cli)
 }
 
-fn command_name(matches: &clap::ArgMatches) -> String {
-    let (name, args) = matches.subcommand().expect("CLI requires a subcommand");
+fn command_name(matches: &clap::ArgMatches) -> Result<String, clap::Error> {
+    let (name, args) = matches.subcommand().ok_or_else(|| {
+        clap::Error::raw(ErrorKind::MissingSubcommand, "CLI requires a subcommand")
+    })?;
     if name == "reports" {
-        format!(
-            "{name}-{}",
-            args.subcommand_name()
-                .expect("reports requires a subcommand")
-        )
+        let subcommand = args.subcommand_name().ok_or_else(|| {
+            clap::Error::raw(
+                ErrorKind::MissingSubcommand,
+                "reports requires a subcommand",
+            )
+        })?;
+        Ok(format!("{name}-{subcommand}"))
     } else {
-        name.to_owned()
+        Ok(name.to_owned())
     }
 }
 

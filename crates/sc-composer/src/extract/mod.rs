@@ -156,6 +156,38 @@ pub enum ExtractFormat {
     Raw,
 }
 
+impl ExtractFormat {
+    /// Return the stable lowercase wire spelling.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Xml => "xml",
+            Self::Json => "json",
+            Self::Yaml => "yaml",
+            Self::Toml => "toml",
+            Self::Raw => "raw",
+        }
+    }
+}
+
+#[cfg(test)]
+mod format_wire_tests {
+    use super::ExtractFormat;
+
+    #[test]
+    fn format_names_match_serde_wire_names() {
+        for format in [
+            ExtractFormat::Xml,
+            ExtractFormat::Json,
+            ExtractFormat::Yaml,
+            ExtractFormat::Toml,
+            ExtractFormat::Raw,
+        ] {
+            assert_eq!(serde_json::to_value(format).unwrap(), format.as_str());
+        }
+    }
+}
+
 /// In-memory request for known-template extraction.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExtractRequest<'a> {

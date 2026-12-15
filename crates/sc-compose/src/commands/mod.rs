@@ -16,27 +16,36 @@ use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 use crate::{CommandError, print_json};
 use sc_compose_packs::TemplateMeta;
 use sc_composer::to_forward_slash;
+use serde::Serialize;
+
+/// Prints `payload` as the `--json` envelope, or runs `text` for human output, then returns `exit`.
+///
+/// `warnings` ride in the envelope only; `text` prints any human-facing warnings itself.
+pub(crate) fn emit<P: Serialize>(
+    context: &crate::config_context::CommandContext,
+    payload: &P,
+    warnings: &[sc_composer::Diagnostic],
+    exit: i32,
+    text: impl FnOnce() -> Result<(), CommandError>,
+) -> Result<i32, CommandError> {
+    if context.json {
+        print_json(Some(context), payload, warnings.to_vec())?;
+    } else {
+        text()?;
+    }
+    Ok(exit)
+}
 
 fn print_pack_list(
     packs: &[TemplateMeta],
-    json: bool,
     context: &crate::config_context::CommandContext,
-) -> Result<(), CommandError> {
-    if json {
-        print_json(
-            Some(context),
-            serde_json::json!({
-                "packs": packs
-                    .iter()
-                    .map(|pack| serde_json::json!({
-                        "name": pack.name,
-                        "path": to_forward_slash(&pack.path),
-                    }))
-                    .collect::<Vec<_>>(),
-            }),
-            Vec::new(),
-        )?;
-    } else {
+) -> Result<i32, CommandError> {
+    let payload = serde_json::json!({
+        "packs": packs.iter().map(|pack| serde_json::json!({
+            "name": pack.name, "path": to_forward_slash(&pack.path),
+        })).collect::<Vec<_>>(),
+    });
+    emit(context, &payload, &[], crate::exit_codes::SUCCESS, || {
         for pack in packs {
             match (&pack.description, &pack.version) {
                 (Some(description), Some(version)) => {
@@ -49,8 +58,8 @@ fn print_pack_list(
                 (None, None) => crate::checked_println!("{}", pack.name),
             }
         }
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 fn pack_not_found_error(kind: &str, name: &str, list_command: &str) -> CommandError {

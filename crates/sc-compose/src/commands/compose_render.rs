@@ -54,7 +54,7 @@ fn finish_render(
         args,
         result,
         &checked_output,
-        warnings,
+        &warnings,
         render_check,
         context,
     )?;

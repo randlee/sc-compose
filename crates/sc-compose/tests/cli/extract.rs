@@ -348,6 +348,17 @@ fn extract_error_text_includes_library_cause() {
         .run();
     assert_eq!(result.status.code(), Some(2));
     let value: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
-    let message = value["diagnostics"][0]["message"].as_str().unwrap();
-    assert_eq!(message.matches(&cause).count(), 1, "{message}");
+    let diagnostic = &value["diagnostics"][0];
+    assert_eq!(diagnostic["code"], error.code().as_str());
+    let message = diagnostic["message"].as_str().unwrap();
+    assert!(!message.contains(&cause), "{message}");
+    let causes = diagnostic["cause"].as_array().unwrap();
+    assert_eq!(
+        causes
+            .iter()
+            .filter(|value| value.as_str() == Some(cause.as_str()))
+            .count(),
+        1,
+        "{causes:?}"
+    );
 }

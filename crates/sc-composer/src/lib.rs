@@ -83,7 +83,7 @@ pub use custom_render::compose_with_delimiters;
 #[doc(inline)]
 pub use diagnostics::{
     DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticCode, DiagnosticEnvelope, DiagnosticSeverity,
-    ErrorClass,
+    ErrorClass, include_chain_text,
 };
 #[doc(inline)]
 pub use directive_inspection::{
