@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use clap::builder::{OsStringValueParser, TypedValueParser};
 use clap::{Args, Subcommand, ValueEnum};
 
 pub(crate) use crate::commands::reports::{
@@ -34,17 +35,21 @@ pub(crate) enum Command {
     #[command(about = "Show a feature manual, or list available manual topics")]
     Help(HelpArgs),
     #[command(about = "Render a template or resolved profile")]
+    #[command(arg(pass_arg()))]
     Render(RenderArgs),
     #[command(about = "Resolve a profile name to a concrete template path")]
     Resolve(ResolveArgs),
     #[command(about = "Validate templates without rendering output")]
+    #[command(arg(pass_arg()))]
     Validate(ValidateArgs),
     #[command(about = "Verify deployed output matches a rendered template")]
+    #[command(arg(pass_arg()))]
     Verify(VerifyArgs),
     #[command(about = "Extract variables from a known template and rendered output")]
     Extract(ExtractArgs),
     #[command(name = "template-init")]
     #[command(about = "Convert a concrete file into a template using pass-scoped replacements")]
+    #[command(arg(pass_arg()), arg(variable_arg().hide(true)), arg(variable_file_arg().hide(true)))]
     TemplateInit(TemplateInitArgs),
     #[command(name = "frontmatter-init")]
     #[command(about = "Insert minimal frontmatter for referenced variables")]
@@ -182,19 +187,11 @@ pub(crate) struct HelpArgs {
 }
 
 #[derive(Debug, Clone, Args)]
+#[command(arg(variable_arg()), arg(variable_file_arg()))]
 pub(crate) struct InputArgs {
-    #[arg(
-        long = "var",
-        value_parser = super::parse_var,
-        action = clap::ArgAction::Append,
-        help = "Provide one explicit input variable as key=value"
-    )]
+    #[arg(skip)]
     pub(crate) vars: Vec<(String, String)>,
-    #[arg(
-        long = "var-file",
-        action = clap::ArgAction::Append,
-        help = "Load input variables from a JSON or YAML object file"
-    )]
+    #[arg(skip)]
     pub(crate) var_file: Vec<String>,
     #[arg(
         long,
@@ -535,4 +532,38 @@ pub(crate) enum UnknownVarMode {
     Error,
     Warn,
     Ignore,
+}
+
+fn lossy_value_parser() -> impl TypedValueParser<Value = String> {
+    OsStringValueParser::new().map(|value| value.to_string_lossy().into_owned())
+}
+
+fn pass_arg() -> clap::Arg {
+    clap::Arg::new("pass")
+        .long("pass")
+        .action(clap::ArgAction::Append)
+        .value_parser(lossy_value_parser().try_map(|value| {
+            value.parse::<u8>().map_err(|error| {
+                sc_composer::fill(crate::messages::INVALID_PASS_NUMBER, &[&value, &error])
+            })
+        }))
+        .hide(true)
+}
+
+fn variable_arg() -> clap::Arg {
+    clap::Arg::new("vars")
+        .long("var")
+        .action(clap::ArgAction::Append)
+        .value_parser(OsStringValueParser::new())
+        .value_name("VARS")
+        .help("Provide one explicit input variable as key=value")
+}
+
+fn variable_file_arg() -> clap::Arg {
+    clap::Arg::new("var_file")
+        .long("var-file")
+        .action(clap::ArgAction::Append)
+        .value_parser(OsStringValueParser::new())
+        .value_name("VAR_FILE")
+        .help("Load input variables from a JSON or YAML object file")
 }

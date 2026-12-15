@@ -1,4 +1,3 @@
-use crate::messages::INVALID_PASS_NUMBER;
 use std::ffi::OsString;
 
 use clap::error::ErrorKind;
@@ -17,129 +16,151 @@ pub(crate) fn parse_var(input: &str) -> Result<(String, String), String> {
     sc_composer::parse_variable_entry(input).map_err(|error| error.message().to_owned())
 }
 
-pub(crate) fn parse_pass_inputs<I>(
-    args: I,
-    command_name: &str,
-) -> Result<Vec<PassInputArgs>, String>
-where
-    I: IntoIterator<Item = OsString>,
-{
-    let mut args = args.into_iter();
-    let mut found_command = false;
-    let mut current: Option<PassInputArgs> = None;
-    let mut parsed = Vec::new();
-
-    while let Some(arg) = args.next() {
-        let arg = arg.to_string_lossy();
-        if !found_command {
-            if arg == command_name {
-                found_command = true;
-            }
-            continue;
-        }
-
-        match arg.as_ref() {
-            "--pass" => {
-                let Some(value) = args.next() else {
-                    return Err("--pass requires a numeric pass number".to_owned());
-                };
-                begin_pass(&mut current, &mut parsed, &value.to_string_lossy())?;
-            }
-            _ if arg.starts_with("--pass=") => {
-                begin_pass(
-                    &mut current,
-                    &mut parsed,
-                    arg.strip_prefix("--pass=").unwrap_or(arg.as_ref()),
-                )?;
-            }
-            "--var" => {
-                let Some(value) = args.next() else {
-                    return Err("--var requires key=value".to_owned());
-                };
-                let value = value.to_string_lossy();
-                let current = current
-                    .as_mut()
-                    .ok_or_else(|| "--var must appear after --pass".to_owned())?;
-                current.vars.push(parse_var(&value)?);
-            }
-            _ if arg.starts_with("--var=") => {
-                let current = current
-                    .as_mut()
-                    .ok_or_else(|| "--var must appear after --pass".to_owned())?;
-                current.vars.push(parse_var(
-                    arg.strip_prefix("--var=").unwrap_or(arg.as_ref()),
-                )?);
-            }
-            "--var-file" => {
-                let Some(value) = args.next() else {
-                    return Err("--var-file requires a path".to_owned());
-                };
-                let current = current
-                    .as_mut()
-                    .ok_or_else(|| "--var-file must appear after --pass".to_owned())?;
-                current.var_files.push(value.to_string_lossy().into_owned());
-            }
-            _ if arg.starts_with("--var-file=") => {
-                let current = current
-                    .as_mut()
-                    .ok_or_else(|| "--var-file must appear after --pass".to_owned())?;
-                current.var_files.push(
-                    arg.strip_prefix("--var-file=")
-                        .unwrap_or(arg.as_ref())
-                        .to_owned(),
-                );
-            }
-            _ => {}
-        }
-    }
-
-    if let Some(group) = current {
-        parsed.push(group);
-    }
-
-    Ok(parsed)
-}
-
-fn begin_pass(
-    current: &mut Option<PassInputArgs>,
-    parsed: &mut Vec<PassInputArgs>,
-    value: &str,
-) -> Result<(), String> {
-    if let Some(group) = current.take() {
-        parsed.push(group);
-    }
-    let pass_number = value
-        .parse::<u8>()
-        .map_err(|error| sc_composer::fill(INVALID_PASS_NUMBER, &[&value, &error]))?;
-    *current = Some(PassInputArgs {
-        pass_number,
-        vars: Vec::new(),
-        var_files: Vec::new(),
-    });
-    Ok(())
-}
-
 pub(crate) fn parse_cli_from<I, S>(args: I) -> Result<Cli, clap::Error>
 where
     I: IntoIterator<Item = S>,
     S: Into<OsString>,
 {
-    let args = args.into_iter().map(Into::into).collect::<Vec<_>>();
-    if let Some(message) = validate_pass_input_usage(&args) {
-        return Err(clap::Error::raw(ErrorKind::ValueValidation, message));
-    }
-    let matches =
-        Cli::command().try_get_matches_from(super::filtered_args_for_clap(args.clone()))?;
+    let matches = Cli::command().try_get_matches_from(args.into_iter().map(Into::into))?;
     let mut cli = Cli::from_arg_matches(&matches)?;
     cli.command_name = command_name(&matches)?;
-    cli.pass_inputs = match &cli.command {
-        super::Command::Render(input) if input.all => parse_pass_inputs(args, "render"),
-        super::Command::Validate(input) if input.all => parse_pass_inputs(args, "validate"),
-        super::Command::Verify(input) if input.all => parse_pass_inputs(args, "verify"),
-        super::Command::TemplateInit(_) => parse_pass_inputs(args, "template-init"),
-        _ => Ok(Vec::new()),
+    let (_, inputs) = matches
+        .subcommand()
+        .ok_or_else(|| usage_error("CLI requires a subcommand"))?;
+    let grouped = match &cli.command {
+        super::Command::Render(input) => input.all,
+        super::Command::Validate(input) => input.all,
+        super::Command::Verify(input) => input.all,
+        super::Command::TemplateInit(_) => true,
+        _ => false,
     };
+    if grouped {
+        cli.pass_inputs = Ok(pass_groups(inputs)?);
+    } else {
+        if matches!(
+            cli.command,
+            super::Command::Render(_) | super::Command::Validate(_) | super::Command::Verify(_)
+        ) && inputs.contains_id("pass")
+        {
+            return Err(usage_error("pass groups require --all for this command"));
+        }
+        reject_non_unicode_global_values(&matches)?;
+        if let Some(input) = global_input_args(&mut cli.command) {
+            input.vars = indexed::<OsString>(inputs, "vars")
+                .map(|(_, value)| {
+                    parse_var(&value.to_string_lossy()).map_err(|error| usage_error(&error))
+                })
+                .collect::<Result<_, _>>()?;
+            input.var_file = indexed::<OsString>(inputs, "var_file")
+                .map(|(_, value)| value.to_string_lossy().into_owned())
+                .collect();
+        }
+    }
     Ok(cli)
+}
+
+fn global_input_args(command: &mut super::Command) -> Option<&mut super::InputArgs> {
+    match command {
+        super::Command::Render(args) => Some(&mut args.common.input),
+        super::Command::Validate(args) => Some(&mut args.common.input),
+        super::Command::Verify(args) => Some(&mut args.common.input),
+        super::Command::Resolve(args) => Some(&mut args.common.input),
+        super::Command::Examples(args) => Some(&mut args.input),
+        super::Command::Templates(args) => Some(&mut args.input),
+        _ => None,
+    }
+}
+
+fn reject_non_unicode_global_values(mut matches: &clap::ArgMatches) -> Result<(), clap::Error> {
+    while let Some((_, nested)) = matches.subcommand() {
+        matches = nested;
+    }
+    if ["vars", "var_file"]
+        .into_iter()
+        .flat_map(|id| matches.try_get_raw(id).ok().flatten().into_iter().flatten())
+        .any(|value| value.to_str().is_none())
+    {
+        return Err(clap::Error::raw(
+            ErrorKind::InvalidUtf8,
+            "invalid UTF-8 in global input",
+        ));
+    }
+    Ok(())
+}
+
+enum Input<'a> {
+    Pass(u8),
+    Var(&'a OsString),
+    File(&'a OsString),
+    Boundary,
+}
+
+pub(super) fn pass_groups(matches: &clap::ArgMatches) -> Result<Vec<PassInputArgs>, clap::Error> {
+    let mut ordered = Vec::new();
+    ordered
+        .extend(indexed::<u8>(matches, "pass").map(|(index, value)| (index, Input::Pass(*value))));
+    ordered.extend(
+        indexed::<OsString>(matches, "vars").map(|(index, value)| (index, Input::Var(value))),
+    );
+    ordered.extend(
+        indexed::<OsString>(matches, "var_file").map(|(index, value)| (index, Input::File(value))),
+    );
+    for id in matches
+        .ids()
+        .filter(|id| !matches!(id.as_str(), "pass" | "vars" | "var_file"))
+    {
+        if matches.value_source(id.as_str()) == Some(clap::parser::ValueSource::CommandLine) {
+            ordered.extend(
+                matches
+                    .indices_of(id.as_str())
+                    .into_iter()
+                    .flatten()
+                    .map(|index| (index, Input::Boundary)),
+            );
+        }
+    }
+    ordered.sort_by_key(|(index, _)| *index);
+    let mut groups: Vec<PassInputArgs> = Vec::new();
+    let mut current = None;
+    for (_, value) in ordered {
+        match value {
+            Input::Pass(pass_number) => {
+                current = Some(groups.len());
+                groups.push(PassInputArgs {
+                    pass_number,
+                    vars: Vec::new(),
+                    var_files: Vec::new(),
+                });
+            }
+            Input::Boundary => current = None,
+            Input::Var(value) => groups[current.ok_or_else(|| {
+                usage_error("--var must appear after --pass without intervening options")
+            })?]
+            .vars
+            .push(parse_var(&value.to_string_lossy()).map_err(|error| usage_error(&error))?),
+            Input::File(value) => groups[current.ok_or_else(|| {
+                usage_error("--var-file must appear after --pass without intervening options")
+            })?]
+            .var_files
+            .push(value.to_string_lossy().into_owned()),
+        }
+    }
+    Ok(groups)
+}
+
+fn indexed<'a, T: Clone + Send + Sync + 'static>(
+    matches: &'a clap::ArgMatches,
+    id: &str,
+) -> impl Iterator<Item = (usize, &'a T)> + 'a {
+    matches
+        .indices_of(id)
+        .into_iter()
+        .flatten()
+        .zip(matches.get_many::<T>(id).into_iter().flatten())
+}
+
+fn usage_error(message: &str) -> clap::Error {
+    clap::Error::raw(ErrorKind::ValueValidation, message)
 }
 
 fn command_name(matches: &clap::ArgMatches) -> Result<String, clap::Error> {
@@ -159,80 +180,6 @@ fn command_name(matches: &clap::ArgMatches) -> Result<String, clap::Error> {
     }
 }
 
-fn validate_pass_input_usage(args: &[OsString]) -> Option<String> {
-    // Preserve clap's standard eager help and version handling even when the
-    // remaining arguments would otherwise violate the pass-input contract.
-    if args
-        .iter()
-        .skip(1)
-        .take_while(|arg| arg.to_string_lossy() != "--")
-        .any(|arg| {
-            matches!(
-                arg.to_string_lossy().as_ref(),
-                "-h" | "--help" | "-V" | "--version"
-            )
-        })
-    {
-        return None;
-    }
-
-    let command_index = args.iter().enumerate().skip(1).find_map(|(index, arg)| {
-        let arg = arg.to_string_lossy();
-        (!arg.starts_with('-')).then_some(index)
-    })?;
-    let command = args[command_index].to_string_lossy();
-    if !matches!(command.as_ref(), "render" | "validate" | "verify") {
-        return None;
-    }
-
-    let mut has_all = false;
-    let mut has_pass_group = false;
-    let mut has_global_vars = false;
-    let mut in_pass_group = false;
-    let mut index = command_index + 1;
-
-    while index < args.len() {
-        let arg = args[index].to_string_lossy();
-        match arg.as_ref() {
-            "--" => break,
-            "--pass" => {
-                has_pass_group = true;
-                in_pass_group = true;
-                index += 2;
-                continue;
-            }
-            "--var" | "--var-file" => {
-                has_global_vars |= !in_pass_group;
-                index += 2;
-                continue;
-            }
-            "--all" => has_all = true,
-            _ if arg.starts_with("--pass=") => {
-                has_pass_group = true;
-                in_pass_group = true;
-                index += 1;
-                continue;
-            }
-            _ if arg.starts_with("--var=") || arg.starts_with("--var-file=") => {
-                has_global_vars |= !in_pass_group;
-                index += 1;
-                continue;
-            }
-            _ => {}
-        }
-        in_pass_group = false;
-        index += 1;
-    }
-
-    if has_all && has_global_vars {
-        return Some("global --var and --var-file inputs cannot be combined with --all".to_owned());
-    }
-    if has_pass_group && !has_all {
-        return Some("pass groups require --all for this command".to_owned());
-    }
-    None
-}
-
 pub(crate) fn raw_args_want_json<I>(args: I) -> bool
 where
     I: IntoIterator<Item = OsString>,
@@ -243,68 +190,64 @@ where
     })
 }
 
-pub(crate) fn filtered_args_for_clap<I>(args: I) -> Vec<OsString>
-where
-    I: IntoIterator<Item = OsString>,
-{
-    let mut filtered = Vec::new();
-    let mut args = args.into_iter();
-    let Some(program) = args.next() else {
-        return filtered;
-    };
-    filtered.push(program);
-
-    let mut command_name: Option<String> = None;
-    let mut in_pass_group = false;
-
-    while let Some(arg) = args.next() {
-        let arg_text = arg.to_string_lossy();
-        if command_name.is_none() {
-            if arg_text.starts_with('-') {
-                filtered.push(arg);
-                continue;
-            }
-            command_name = Some(arg_text.into_owned());
-            in_pass_group = false;
-            filtered.push(arg);
-            continue;
-        }
-
-        if !matches!(
-            command_name.as_deref(),
-            Some("render" | "validate" | "verify" | "template-init")
-        ) {
-            filtered.push(arg);
-            continue;
-        }
-
-        if matches!(arg_text.as_ref(), "--pass") {
-            in_pass_group = true;
-            let _ = args.next();
-            continue;
-        }
-        if arg_text.starts_with("--pass=") {
-            in_pass_group = true;
-            continue;
-        }
-        if in_pass_group && matches!(arg_text.as_ref(), "--var" | "--var-file") {
-            let _ = args.next();
-            continue;
-        }
-        if in_pass_group && (arg_text.starts_with("--var=") || arg_text.starts_with("--var-file="))
-        {
-            continue;
-        }
-
-        in_pass_group = false;
-        filtered.push(arg);
-    }
-
-    filtered
-}
-
 #[cfg(test)]
 mod command_name_tests {
+    #[test]
+    fn clap_pass_groups_preserve_indices_and_input_boundaries() {
+        let cli = super::parse_cli_from([
+            "sc-compose",
+            "--json",
+            "render",
+            "--all",
+            "--pass=2",
+            "--var=second=two=parts",
+            "--var-file=two.yaml",
+            "--pass",
+            "1",
+            "--var",
+            "first=one",
+            "--var-file",
+            "one.json",
+        ])
+        .unwrap();
+        assert!(cli.json);
+        assert_eq!(
+            cli.pass_inputs.unwrap(),
+            vec![
+                super::PassInputArgs {
+                    pass_number: 2,
+                    vars: vec![("second".into(), "two=parts".into())],
+                    var_files: vec!["two.yaml".into()]
+                },
+                super::PassInputArgs {
+                    pass_number: 1,
+                    vars: vec![("first".into(), "one".into())],
+                    var_files: vec!["one.json".into()]
+                },
+            ]
+        );
+        let super::super::Command::Render(render) = cli.command else {
+            panic!("render")
+        };
+        assert!(render.common.input.vars.is_empty());
+        assert!(render.common.input.var_file.is_empty());
+        let error = super::parse_cli_from([
+            "sc-compose",
+            "render",
+            "--all",
+            "--pass",
+            "1",
+            "--var",
+            "name=pass",
+            "--strict",
+            "--var",
+            "name=global",
+        ])
+        .unwrap_err();
+        assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation);
+        assert_eq!(error.exit_code(), 2);
+    }
+
     #[test]
     fn parsed_command_names_preserve_observability_names() {
         let cases: &[(&[&str], &str)] = &[
@@ -367,6 +310,64 @@ mod command_name_tests {
                 super::parse_cli_from(std::iter::once("sc-compose").chain(args.iter().copied()))
                     .unwrap_or_else(|error| panic!("{args:?}: {error}"));
             assert_eq!(&cli.command_name, expected, "{args:?}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod non_unicode_pass_tests {
+    #[cfg(unix)]
+    #[test]
+    fn scoped_non_unicode_values_keep_lossy_conversion() {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+        let mut args: Vec<OsString> = ["sc-compose", "render", "--all", "--pass", "1", "--var"]
+            .into_iter()
+            .map(Into::into)
+            .collect();
+        args.push(OsString::from_vec(b"name=\xff".to_vec()));
+        args.push("--var-file".into());
+        args.push(OsString::from_vec(b"\xff.json".to_vec()));
+        let cli = super::parse_cli_from(args).unwrap();
+        assert_eq!(
+            cli.pass_inputs.unwrap(),
+            vec![super::PassInputArgs {
+                pass_number: 1,
+                vars: vec![("name".into(), "�".into())],
+                var_files: vec!["�.json".into()]
+            }]
+        );
+        for (flag, value) in [
+            ("--var", b"name=\xff".as_slice()),
+            ("--var-file", b"\xff.json".as_slice()),
+        ] {
+            let mut args: Vec<OsString> = ["sc-compose", "render", flag]
+                .into_iter()
+                .map(Into::into)
+                .collect();
+            args.push(OsString::from_vec(value.to_vec()));
+            let error = super::parse_cli_from(args).unwrap_err();
+            assert_eq!(error.kind(), clap::error::ErrorKind::InvalidUtf8);
+        }
+    }
+}
+
+#[cfg(test)]
+mod malformed_global_non_unicode_tests {
+    #[cfg(unix)]
+    #[test]
+    fn malformed_global_non_unicode_is_invalid_utf8() {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+        for value in [b"\xff".as_slice(), b"name=\xff".as_slice()] {
+            let mut args: Vec<OsString> = ["sc-compose", "render", "--var"]
+                .into_iter()
+                .map(Into::into)
+                .collect();
+            args.push(OsString::from_vec(value.to_vec()));
+            let error = super::parse_cli_from(args).unwrap_err();
+            assert_eq!(error.kind(), clap::error::ErrorKind::InvalidUtf8);
+            assert_eq!(error.exit_code(), 2);
         }
     }
 }
