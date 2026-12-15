@@ -76,7 +76,7 @@ pub(crate) fn graph_apply_recovery(command: &[String]) -> &'static str {
 /// ```compile_fail,E0004
 /// # use sc_composer_beads::BeadComposeError;
 /// # fn exit(error: &BeadComposeError) -> u8 {
-/// // Listing every variant without a wildcard arm does not compile.
+/// // A downstream match without a wildcard arm does not compile.
 /// # match error {
 /// #     BeadComposeError::RequestReadFailed { .. } => 0,
 /// #     BeadComposeError::RequestDeserializationFailed { .. } => 0,
@@ -194,6 +194,16 @@ pub enum BeadComposeError {
     RelationEndpointInvalid {
         /// Endpoint string with an unrecognized or missing prefix.
         value: String,
+    },
+    /// A formula relation-rule sidecar could not be read or expanded.
+    #[error("invalid relation rules in `{path}` ({reason}): {detail}")]
+    RelationRuleInvalid {
+        /// Sidecar path.
+        path: PathBuf,
+        /// Stable machine-readable failure reason.
+        reason: RelationRuleInvalidReason,
+        /// Human-readable context for the refusal.
+        detail: String,
     },
     /// The request selected an unsupported protocol schema.
     #[error("unsupported Beads composition schema `{actual}`")]
@@ -533,6 +543,9 @@ impl BeadComposeError {
     /// Stable code for [`BeadComposeError::RelationEndpointInvalid`].
     pub const RELATION_ENDPOINT_INVALID_CODE: &'static str = "BEADS_RELATION_ENDPOINT_INVALID";
 
+    /// Stable code for [`BeadComposeError::RelationRuleInvalid`].
+    pub const RELATION_RULE_INVALID_CODE: &'static str = "BEADS_RELATION_RULE_INVALID";
+
     /// Stable code for [`BeadComposeError::UnknownSchema`].
     pub const UNKNOWN_SCHEMA_CODE: &'static str = "BEADS_UNKNOWN_SCHEMA";
 
@@ -716,6 +729,7 @@ impl BeadComposeError {
             | Self::GraphApplyFailed { .. }
             | Self::GraphApplyUnconfirmed { .. }
             | Self::RelationEndpointInvalid { .. }
+            | Self::RelationRuleInvalid { .. }
             | Self::RequestReadFailed { .. }
             | Self::DirectRequestInvalid { .. }
             | Self::DirectStagingFailed { .. }
@@ -750,6 +764,7 @@ impl BeadComposeError {
             | Self::DirectRequestInvalid { .. }
             | Self::RequestDeserializationFailed { .. }
             | Self::RelationEndpointInvalid { .. }
+            | Self::RelationRuleInvalid { .. }
             | Self::UnknownSchema { .. }
             | Self::FormulaPathNotFile { .. }
             | Self::FormulaExtensionUnsupported { .. }
@@ -821,6 +836,7 @@ impl BeadComposeError {
             Self::RequestReadFailed { .. } => Self::REQUEST_READ_FAILED_CODE,
             Self::RequestDeserializationFailed { .. } => Self::REQUEST_DESERIALIZATION_FAILED_CODE,
             Self::RelationEndpointInvalid { .. } => Self::RELATION_ENDPOINT_INVALID_CODE,
+            Self::RelationRuleInvalid { .. } => Self::RELATION_RULE_INVALID_CODE,
             Self::UnknownSchema { .. } => Self::UNKNOWN_SCHEMA_CODE,
             Self::FormulaPathNotFile { .. } => Self::FORMULA_NOT_FILE_CODE,
             Self::FormulaExtensionUnsupported { .. } => Self::FORMULA_EXTENSION_UNSUPPORTED_CODE,
@@ -896,6 +912,26 @@ wire_enum! {
         BeadNotFound = "bead_not_found",
         /// The `registry_pour` refusal reason.
         RegistryPour = "registry_pour",
+    }
+}
+
+wire_enum! {
+    /// Closed reason vocabulary for invalid formula relation-rule sidecars.
+    pub enum RelationRuleInvalidReason {
+        /// The sidecar could not be read or decoded.
+        SidecarInvalid = "sidecar_invalid",
+        /// An option selector is required and has no default.
+        OptionRequired = "option_required",
+        /// The selected option is not declared by the sidecar.
+        UnknownOption = "unknown_option",
+        /// A referenced variable was not supplied.
+        VariableMissing = "variable_missing",
+        /// A scalar placeholder received an array or object.
+        VariableNotScalar = "variable_not_scalar",
+        /// An `each` variable was not a list of strings.
+        EachNotList = "each_not_list",
+        /// A format placeholder is malformed or used outside its context.
+        PlaceholderInvalid = "placeholder_invalid",
     }
 }
 

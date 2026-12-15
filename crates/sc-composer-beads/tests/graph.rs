@@ -218,6 +218,87 @@ fn attach_preview_and_apply_have_only_the_authorized_argv() {
         );
     }
 }
+
+#[test]
+fn attach_preview_expands_formula_relation_sidecar() {
+    let mut w = Workspace::new();
+    let cooked = r#"{"formula":"sample","type":"workflow","steps":[{"id":"build","title":"Build"},{"id":"verify","title":"Verify"}]}"#;
+    fs::write(
+        w.root.join("sample.relations.json"),
+        r#"{"relations":[{"from":"step:{each}","to":"step:build","type":"related","each":"review_steps"}]}"#,
+    )
+    .expect("relation sidecar");
+    w.req
+        .compose_variables
+        .insert("review_steps".into(), json!(["verify"]));
+    let seed = FakeRunner::new([ok(cooked), parent(), ok("[]"), ok("[]")]);
+    assert_eq!(w.run(&seed).outcome, BeadOutcome::Succeeded);
+    let plan = w.plan();
+    let beads = json!([
+        {"id":"proj-1"},
+        {"id":"proj-1.chain-build","status":"closed","notes":"keep","metadata":plan["nodes"][0]["metadata"]},
+        {"id":"proj-1.chain-verify","status":"open","notes":"keep","metadata":plan["nodes"][1]["metadata"]}
+    ])
+    .to_string();
+    let runner = FakeRunner::new([ok(cooked), ok(&beads), ok("[]"), ok("[]")]);
+
+    let receipt = w.run(&runner);
+
+    assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
+    assert!(receipt.graph.unwrap().edges.iter().any(|edge| {
+        edge.kind == GraphDependencyType::Known(BeadDependencyType::Related)
+            && edge.from.to_string() == "proj-1.chain-verify"
+            && edge.to.to_string() == "proj-1.chain-build"
+    }));
+    let calls = runner.calls();
+    assert_eq!(calls.len(), 4);
+    assert_read_only(&runner);
+}
+
+#[test]
+fn sidecar_option_required_is_a_request_error_before_running_bd() {
+    let w = Workspace::new();
+    fs::write(
+        w.root.join("sample.relations.json"),
+        r#"{"options":{"A":{"relations":[]}}}"#,
+    )
+    .expect("relation sidecar");
+    let runner = FakeRunner::new([]);
+
+    let error =
+        execute_bead_request_with_runner(&w.req, &runner).expect_err("option selector is required");
+
+    assert_eq!(error.code(), "BEADS_RELATION_RULE_INVALID");
+    assert_eq!(error.class(), BeadErrorClass::Request);
+    assert_eq!(
+        serde_json::to_value(&error).unwrap()["details"]["reason"],
+        "option_required"
+    );
+    assert!(runner.calls().is_empty());
+}
+
+#[test]
+fn malformed_relation_sidecars_refuse_before_running_bd() {
+    for contents in [
+        "{",
+        r#"{"relations":[{"from":"step:a","to":"step:b","type":"unknown"}]}"#,
+    ] {
+        let w = Workspace::new();
+        fs::write(w.root.join("sample.relations.json"), contents).expect("relation sidecar");
+        let runner = FakeRunner::new([]);
+
+        let error = execute_bead_request_with_runner(&w.req, &runner)
+            .expect_err("malformed sidecar is a request error");
+
+        assert_eq!(error.code(), "BEADS_RELATION_RULE_INVALID");
+        assert_eq!(error.class(), BeadErrorClass::Request);
+        assert_eq!(
+            serde_json::to_value(error).unwrap()["details"]["reason"],
+            "sidecar_invalid"
+        );
+        assert!(runner.calls().is_empty());
+    }
+}
 #[test]
 fn request_shape_and_authorization_fail_before_render_or_bd() {
     for case in 0..7 {

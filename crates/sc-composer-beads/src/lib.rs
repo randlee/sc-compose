@@ -56,6 +56,7 @@ mod formula;
 mod graph;
 mod paths;
 mod pour;
+mod relation_rules;
 /// Fixed-delimiter formula rendering.
 pub mod render;
 mod request;
@@ -83,7 +84,7 @@ pub use direct::{
 #[doc(inline)]
 pub use error::{
     BeadComposeError, BeadErrorClass, GraphConflictReason, GraphFormulaUnsupportedReason,
-    GraphIdField, GraphRelationInvalidReason,
+    GraphIdField, GraphRelationInvalidReason, RelationRuleInvalidReason,
 };
 #[doc(inline)]
 pub use execute::{
@@ -108,6 +109,7 @@ mod wire_enum_tests {
     use super::{
         BeadDependencyType, BeadOperation, BeadPourMode, BeadStage, GraphConflictReason,
         GraphField, GraphFormulaUnsupportedReason, GraphIdField, GraphRelationInvalidReason,
+        RelationRuleInvalidReason,
     };
 
     fn assert_wire_names<T>(variants: &[T], as_str: fn(T) -> &'static str)
@@ -153,6 +155,14 @@ mod wire_enum_tests {
         assert_wire_names(
             GraphRelationInvalidReason::ALL,
             GraphRelationInvalidReason::as_str,
+        );
+    }
+
+    #[test]
+    fn relation_rule_invalid_reason_wire_names_match_serde() {
+        assert_wire_names(
+            RelationRuleInvalidReason::ALL,
+            RelationRuleInvalidReason::as_str,
         );
     }
 

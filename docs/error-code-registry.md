@@ -208,6 +208,7 @@ matches on `BeadComposeError` need a wildcard arm because the enum is
 | `BEADS_DIRECT_SNAPSHOT_FAILED` | execution | direct-pour source snapshot cannot be captured or written | direct pour |
 | `BEADS_REQUEST_DESERIALIZATION_FAILED` | request | the request JSON is malformed or has the wrong shape (line and column refer to the request file) | request parser |
 | `BEADS_RELATION_ENDPOINT_INVALID` | request | a relation endpoint lacks the `step:` or `bead:` prefix (a prefixed id that fails its grammar is `BEADS_GRAPH_ID_INVALID`) | request parser |
+| `BEADS_RELATION_RULE_INVALID` | request | a formula relation sidecar is unreadable or contains an invalid option, variable, or placeholder | relation-rule expansion |
 | `BEADS_UNKNOWN_SCHEMA` | request | the request `schema` is not `sc-compose/beads/v1` | request parser |
 | `BEADS_FORMULA_NOT_FILE` | request | the formula path is not a regular file | path normalization |
 | `BEADS_FORMULA_EXTENSION_UNSUPPORTED` | request | the rendered formula extension is not `.formula.toml` or `.formula.json` | path normalization |

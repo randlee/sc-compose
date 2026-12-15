@@ -88,6 +88,14 @@ fn graph_error_context(error: &BeadComposeError) -> Option<(Value, &'static str)
             json!({ "index": index, "reason": reason }),
             "Correct the relation at the reported zero-based index.",
         )),
+        BeadComposeError::RelationRuleInvalid {
+            path,
+            reason,
+            detail,
+        } => Some((
+            json!({ "path": path.to_string_lossy(), "reason": reason, "detail": detail }),
+            "Correct the named relation sidecar or supply the required Beads variables, then retry.",
+        )),
         BeadComposeError::GraphConflict { id, reason } => Some((
             json!({ "id": id, "reason": reason }),
             "Inspect the named bead ownership or use a new ref.",

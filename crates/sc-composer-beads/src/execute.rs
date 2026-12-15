@@ -298,6 +298,9 @@ fn execute_graph(
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
     let mut normalized = validate_request(request, options.render_by)?;
     normalized.advanced = options.render_by == BeadRenderBy::ScCompose;
+    let mut effective_request = request.clone();
+    crate::relation_rules::apply(&mut effective_request, &normalized)?;
+    let request = &effective_request;
     let (formula_input, stages) =
         match render_stage(request, options, &normalized, crate::snapshot::output_error) {
             Ok(rendered) => rendered,
@@ -323,6 +326,11 @@ fn execute_formula(
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
     let mut normalized = validate_request(request, options.render_by)?;
     normalized.advanced = options.render_by == BeadRenderBy::ScCompose;
+    let mut effective_request = request.clone();
+    if is_pour(request.operation) {
+        crate::relation_rules::apply(&mut effective_request, &normalized)?;
+    }
+    let request = &effective_request;
     let (formula_input, mut stages) =
         match render_stage(request, options, &normalized, |_destination, error| error) {
             Ok(rendered) => rendered,
