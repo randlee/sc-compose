@@ -12,6 +12,43 @@ use crate::{
     lint_repository_templates,
 };
 
+/// Lint result for named templates or a repository sweep.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum LintReport {
+    /// Named-template lint result.
+    Named(NamedLintReport),
+    /// Repository sweep result.
+    Repository(RepositoryLintReport),
+}
+
+impl LintReport {
+    /// Diagnostics presented alongside the result payload.
+    #[must_use]
+    pub fn diagnostics(&self) -> &[Diagnostic] {
+        match self {
+            Self::Named(report) => &report.diagnostics,
+            Self::Repository(_) => &[],
+        }
+    }
+}
+
+/// Lint the named templates, or sweep the repository when none are named.
+///
+/// # Errors
+/// Returns a resolution, configuration, or artifact-writing error.
+pub fn lint(
+    templates: &[PathBuf],
+    root: &ConfiningRoot,
+    policy: &ComposePolicy,
+) -> Result<LintReport, ComposeError> {
+    if templates.is_empty() {
+        lint_repository_report(root.as_path(), &policy.allowed_roots).map(LintReport::Repository)
+    } else {
+        lint_templates(templates, root, policy).map(LintReport::Named)
+    }
+}
+
 /// Static lint reports for the requested templates.
 #[derive(Debug, Serialize)]
 pub struct NamedLintReport {
@@ -73,7 +110,7 @@ pub enum RepositoryLintOutcome {
 }
 
 impl RepositoryLintOutcome {
-    /// Return the wire spelling used by repository lint reports.
+    /// Return the lowercase label used by repository lint reports.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {

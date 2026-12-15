@@ -141,21 +141,13 @@ pub(crate) fn revision_arguments(
         ),
         BeadSubcommand::Pour(args) => (
             &args.request,
-            if args.dry_run {
-                BeadOperation::PreviewPour
-            } else {
-                BeadOperation::Pour
-            },
+            BeadOperation::pour(args.dry_run),
             args.root.as_deref(),
             false,
         ),
         BeadSubcommand::Repour(args) => (
             &args.request,
-            if args.dry_run {
-                BeadOperation::PreviewRepour
-            } else {
-                BeadOperation::Repour
-            },
+            BeadOperation::repour(args.dry_run),
             args.root.as_deref(),
             args.allow_uncommitted,
         ),

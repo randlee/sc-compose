@@ -62,11 +62,11 @@ fn lint_templates(
     .map_err(parse_error)?;
     let mut policy = sc_composer::ComposePolicy::default();
     crate::config::apply_config(py, &root, &mut policy)?;
-    if templates.is_empty() {
-        repository_lint_report(root.as_path(), &policy.allowed_roots)
-    } else {
-        named_lint_report(&templates, &root, &policy)
-    }
+    let report = sc_composer::lint(&templates, &root, &policy).map_err(compose_error_to_pyerr)?;
+    let payload = serde_json::to_value(&report).map_err(parse_error)?;
+    Ok(PyLintReport {
+        inner: sc_composer::DiagnosticEnvelope::new(payload, report.diagnostics().to_vec()),
+    })
 }
 
 fn extract_lint_templates(templates: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<PathBuf>> {
@@ -79,31 +79,6 @@ fn extract_lint_templates(templates: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<
                 .collect()
         },
     )
-}
-
-fn repository_lint_report(
-    root: &Path,
-    allowed_roots: &[sc_composer::ConfiningRoot],
-) -> PyResult<PyLintReport> {
-    let report =
-        sc_composer::lint_repository_report(root, allowed_roots).map_err(compose_error_to_pyerr)?;
-    let payload = serde_json::to_value(report).map_err(parse_error)?;
-    Ok(PyLintReport {
-        inner: sc_composer::DiagnosticEnvelope::new(payload, Vec::new()),
-    })
-}
-
-fn named_lint_report(
-    templates: &[PathBuf],
-    root: &sc_composer::ConfiningRoot,
-    policy: &sc_composer::ComposePolicy,
-) -> PyResult<PyLintReport> {
-    let report =
-        sc_composer::lint_templates(templates, root, policy).map_err(compose_error_to_pyerr)?;
-    let payload = serde_json::to_value(&report).map_err(parse_error)?;
-    Ok(PyLintReport {
-        inner: sc_composer::DiagnosticEnvelope::new(payload, report.diagnostics),
-    })
 }
 
 #[pyfunction]

@@ -520,14 +520,7 @@ fn load_execution_config(
     for warning in &settings.warnings {
         warnings.call_method1("warn", (warning.coded_message(),))?;
     }
-    Ok((
-        settings
-            .allowed_roots
-            .into_iter()
-            .map(|root| root.path)
-            .collect(),
-        settings.bd_executable,
-    ))
+    Ok((settings.allowed_root_paths(), settings.bd_executable))
 }
 
 pub(crate) fn warn_diagnostics(py: Python<'_>, diagnostics: &[BeadDiagnostic]) -> PyResult<()> {
@@ -657,11 +650,7 @@ fn pour(
     execute_revision(
         py,
         request,
-        if dry_run {
-            BeadOperation::PreviewPour
-        } else {
-            BeadOperation::Pour
-        },
+        BeadOperation::pour(dry_run),
         render_by,
         strict,
         root,
@@ -682,11 +671,7 @@ fn repour(
     dry_run: bool,
     allow_uncommitted: bool,
 ) -> PyResult<PyBeadComposeReceipt> {
-    let operation = if dry_run {
-        BeadOperation::PreviewRepour
-    } else {
-        BeadOperation::Repour
-    };
+    let operation = BeadOperation::repour(dry_run);
     execute_revision(
         py,
         request,

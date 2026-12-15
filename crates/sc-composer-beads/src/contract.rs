@@ -69,6 +69,26 @@ sc_composer::wire_enum! {
 }
 
 impl BeadOperation {
+    /// Select a persistent or preview pour.
+    #[must_use]
+    pub const fn pour(dry_run: bool) -> Self {
+        if dry_run {
+            Self::PreviewPour
+        } else {
+            Self::Pour
+        }
+    }
+
+    /// Select a persistent or preview repour.
+    #[must_use]
+    pub const fn repour(dry_run: bool) -> Self {
+        if dry_run {
+            Self::PreviewRepour
+        } else {
+            Self::Repour
+        }
+    }
+
     pub(crate) const fn is_repour(self) -> bool {
         matches!(self, Self::Repour | Self::PreviewRepour)
     }

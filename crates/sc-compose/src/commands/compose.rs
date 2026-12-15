@@ -6,27 +6,50 @@ use anyhow::anyhow;
 use sc_composer::to_forward_slash;
 use sc_composer::{CompositionObserver, DiagnosticCode};
 
-pub(crate) fn run_named_lint(
+pub(crate) fn run_lint(
     args: &LintArgs,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let root = build_root(&args.root)?;
     let policy = sc_composer::ComposePolicy {
         allowed_roots: context.confining_roots(),
         ..sc_composer::ComposePolicy::default()
     };
-    let report = sc_composer::lint_templates(&args.templates, &root, &policy)
-        .map_err(CommandError::compose)?;
+    let root = if args.templates.is_empty() {
+        sc_composer::ConfiningRoot::from_path_buf(args.root.clone())
+    } else {
+        build_root(&args.root)?
+    };
+    let report =
+        sc_composer::lint(&args.templates, &root, &policy).map_err(CommandError::compose)?;
+    let exit = match &report {
+        sc_composer::LintReport::Named(named) => validation_exit(named.valid),
+        sc_composer::LintReport::Repository(repository) => repository.exit_status,
+    };
     emit(
         context,
         &report,
-        &report.diagnostics,
-        validation_exit(report.valid),
-        || {
-            if report.diagnostics.is_empty() {
-                print_static_valid()
-            } else {
-                print_diagnostics(&report.diagnostics)
+        report.diagnostics(),
+        exit,
+        || match &report {
+            sc_composer::LintReport::Named(named) => {
+                if named.diagnostics.is_empty() {
+                    print_static_valid()
+                } else {
+                    print_diagnostics(&named.diagnostics)
+                }
+            }
+            sc_composer::LintReport::Repository(repository) => {
+                let outcome = match repository.outcome {
+                    sc_composer::RepositoryLintOutcome::Passed => "Pass",
+                    sc_composer::RepositoryLintOutcome::Failed => "Failed",
+                    sc_composer::RepositoryLintOutcome::ConfigError => "ConfigError",
+                };
+                crate::checked_println!(
+                    "template-contracts: {outcome} ({} findings; report {})",
+                    repository.findings_count,
+                    repository.report
+                );
+                Ok(())
             }
         },
     )

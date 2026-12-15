@@ -256,6 +256,15 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// Return the paths of the effective allowed roots.
+    #[must_use]
+    pub fn allowed_root_paths(&self) -> Vec<PathBuf> {
+        self.allowed_roots
+            .iter()
+            .map(|root| root.path.clone())
+            .collect()
+    }
+
     /// Fileless settings, with the log root from a nonempty environment override or the current directory.
     #[must_use]
     pub fn builtin(current_dir: &Path, environment: &[(OsString, OsString)]) -> Self {

@@ -39,11 +39,7 @@ pub(super) fn pour_formula(
         operand,
         working_directory,
         variables: variables.into_iter().collect(),
-        operation: if dry_run {
-            BeadOperation::PreviewPour
-        } else {
-            BeadOperation::Pour
-        },
+        operation: BeadOperation::pour(dry_run),
         parent,
         render_by,
         strict,

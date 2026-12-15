@@ -339,8 +339,8 @@ pub use human_text::{escape_human_text, is_format_character};
 mod lint_operations;
 #[doc(inline)]
 pub use lint_operations::{
-    NamedLintReport, RepositoryLintOutcome, RepositoryLintReport, lint_repository_report,
-    lint_templates,
+    LintReport, NamedLintReport, RepositoryLintOutcome, RepositoryLintReport, lint,
+    lint_repository_report, lint_templates,
 };
 
 mod template_header;
