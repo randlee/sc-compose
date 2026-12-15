@@ -21,7 +21,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- Examples and template pack listings preserve `ERR_RENDER_WRITE` and exit status 2 when stdout cannot be written.
+- Examples and template pack listings report `ERR_RENDER_WRITE` and exit status 2 when stdout cannot be written; templates list exited 3 in v1.9.0.
 
 - Lint findings template paths no longer show the Windows verbatim prefix.
 
@@ -30,6 +30,13 @@ All notable changes to this project will be documented in this file.
 - `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
 
 ### Changed
+
+- The minimum supported Rust version is now 1.98.1 (previously 1.94.1).
+- CLI output write failures that previously could panic now return `ERR_RENDER_WRITE` with exit status 2.
+- `extract --json` exits 2 when stdout cannot be written; v1.9.0 exited 3.
+- Unknown top-level keys in the first frontmatter block now emit `WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY`; put custom data under `metadata`.
+- Templates can call `raise_exception(message)` to stop rendering with `ERR_RENDER_RAISED`.
+- `lint` and `lint --json` use the template analyzer or repository sweep and its diagnostic envelope instead of the former sc-lint runner output.
 
 - The unreleased `sc-compose-packs` crate removes `AddError` and `GetTemplateError`; `TemplateStore::add` and `get_template` return `PackError`.
 
@@ -52,9 +59,9 @@ All notable changes to this project will be documented in this file.
 - YAML extraction reports nested depth violations as `ERR_EXTRACT_INPUT_LIMIT` and nested duplicate keys as `ERR_EXTRACT_YAML_DUPLICATE_KEY`, replacing parser-dependent `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` or `ERR_EXTRACT_YAML_MALFORMED` fallbacks (plan Z3.3/Z1.11, FR-24.24).
 - Report output write, copy, and directory-creation failures now return `ERR_RENDER_WRITE` (CLI exit 2 and Python `ScRenderError`) instead of `ERR_CONFIG_PARSE` (exit 3 and `ScConfigError`).
 - The Rust Beads direct-pour input now requires a formula operand rather than accepting an absent one.
-- Beads template-path normalization errors retain the underlying filesystem error. The internal `TemplatePathInvalid` variant now includes an optional error source; its diagnostic code and JSON envelope remain unchanged.
+- Beads template-path normalization errors retain the underlying filesystem error. The public `BeadComposeError::TemplatePathInvalid` variant (available since v1.7.0) now includes an optional error source; its diagnostic code and JSON envelope remain unchanged.
 - Variable collection decodes process environment entries only when an environment prefix is configured.
-- Direct Beads formula discovery reports a failed `bd where` command with code `BEADS_WHERE_FAILED`; failed `bd formula list` commands retain their underlying cause. The internal `sc-composer-beads` registry failure variant now carries an optional error source.
+- Direct Beads formula discovery reports a failed `bd where` command with code `BEADS_WHERE_FAILED`; failed `bd formula list` commands retain their underlying cause. The public `BeadComposeError::ActiveRegistryResolutionFailed` variant (available since v1.7.0) now carries an optional error source.
 - The Beads Python `pour_formula` entry point now uses its native keyword signature.
 - Beads wheel staging cleanup warnings are emitted as Python warnings.
 
