@@ -31,8 +31,10 @@ fn assert_second_variable_reader_is_refused(command: &str) {
         invocation.args(["--var-file", "-", "--var-file", "-"]);
         let input = root.join("stdin.json");
         write_file(&input, r#"{"name":"from-stdin"}"#);
-        invocation.stdin(Stdio::from(fs::File::open(input).unwrap()));
-        let output = bounded_command::run_command(&mut invocation);
+        let output = bounded_command::run_command_with_stdin(
+            &mut invocation,
+            Stdio::from(fs::File::open(input).unwrap()),
+        );
         let value: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(output.status.code(), Some(2), "{command}: {output:?}");
         assert_eq!(
@@ -115,21 +117,20 @@ fn one_stdin_pass_file_supplies_both_union_and_pass_defaults() {
     let input = root.join("stdin.json");
     write_file(&input, r#"{"name":"from-stdin"}"#);
     let mut command = Command::new(env!("CARGO_BIN_EXE_sc-compose"));
-    command
-        .args(["render", "--root"])
-        .arg(&root)
-        .args([
-            "--file",
-            "template.j2",
-            "--all",
-            "--pass",
-            "1",
-            "--var-file",
-            "-",
-            "--json",
-        ])
-        .stdin(Stdio::from(fs::File::open(input).unwrap()));
-    let output = bounded_command::run_command(&mut command);
+    command.args(["render", "--root"]).arg(&root).args([
+        "--file",
+        "template.j2",
+        "--all",
+        "--pass",
+        "1",
+        "--var-file",
+        "-",
+        "--json",
+    ]);
+    let output = bounded_command::run_command_with_stdin(
+        &mut command,
+        Stdio::from(fs::File::open(input).unwrap()),
+    );
     assert!(output.status.success(), "{output:?}");
     let value: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(value["payload"]["body"], "from-stdin");

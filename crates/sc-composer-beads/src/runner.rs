@@ -178,15 +178,7 @@ fn capture_child(
         )?;
     }
 
-    // Always join both readers before propagating either panic. A panic in the
-    // first reader must not detach the other reader's thread.
-    let stdout_join = stdout_reader.join();
-    let stderr_join = stderr_reader.join();
-    if stdout_join.is_err() || stderr_join.is_err() {
-        return Err(io::Error::other("child output reader panicked"));
-    }
-
-    let (stdout, stderr) = capture.finish()?;
+    let (stdout, stderr) = capture.finish(stdout_reader, stderr_reader)?;
     debug_assert!(
         !terminated_for_limit,
         "a contained termination must have a capture failure result"
@@ -215,6 +207,7 @@ fn configure_command(command: &mut Command, spec: &CommandSpec) {
     command
         .args(&spec.args)
         .current_dir(&spec.working_directory)
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 }
@@ -302,7 +295,16 @@ impl CaptureTracker {
             || self.stderr.as_ref().is_some_and(Result::is_err)
     }
 
-    fn finish(self) -> io::Result<(CapturedStream, CapturedStream)> {
+    fn finish(
+        self,
+        stdout_reader: thread::JoinHandle<()>,
+        stderr_reader: thread::JoinHandle<()>,
+    ) -> io::Result<(CapturedStream, CapturedStream)> {
+        // Join both before propagating either panic; neither thread is detached.
+        if stdout_reader.join().is_err() | stderr_reader.join().is_err() {
+            return Err(io::Error::other("child output reader panicked"));
+        }
+
         if self.limit_exceeded {
             return Err(output_limit_error(self.limit_bytes));
         }
@@ -436,7 +438,7 @@ mod tests {
 
     use super::{
         CaptureEvent, CaptureTracker, CapturedStream, PROCESS_OUTPUT_LIMIT_BYTES, StreamKind,
-        capture_stream,
+        capture_stream, spawn_capture,
     };
 
     #[test]
@@ -480,23 +482,74 @@ mod tests {
             Arc,
             atomic::{AtomicBool, Ordering},
         };
+        struct PanickingReader;
+        impl io::Read for PanickingReader {
+            fn read(&mut self, _buffer: &mut [u8]) -> io::Result<usize> {
+                panic!("controlled capture reader panic");
+            }
+        }
 
+        struct GatedReader {
+            release: mpsc::Receiver<()>,
+            started: mpsc::Sender<()>,
+            finished: Arc<AtomicBool>,
+        }
+        impl io::Read for GatedReader {
+            fn read(&mut self, _buffer: &mut [u8]) -> io::Result<usize> {
+                self.started
+                    .send(())
+                    .expect("signal controlled reader start");
+                self.release.recv().expect("release controlled reader");
+                self.finished.store(true, Ordering::SeqCst);
+                Ok(0)
+            }
+        }
+
+        let (event_sender, _event_receiver) = mpsc::channel();
+        let stdout_reader = spawn_capture(
+            PanickingReader,
+            StreamKind::Stdout,
+            event_sender.clone(),
+            PROCESS_OUTPUT_LIMIT_BYTES,
+        );
         let finished = Arc::new(AtomicBool::new(false));
-        let other = Arc::clone(&finished);
-        let stdout_reader = thread::spawn(|| panic!("synthetic reader panic"));
-        let stderr_reader = thread::spawn(move || other.store(true, Ordering::SeqCst));
+        let (release_sender, release_receiver) = mpsc::channel();
+        let (started_sender, started_receiver) = mpsc::channel();
+        let stderr_reader = spawn_capture(
+            GatedReader {
+                release: release_receiver,
+                started: started_sender,
+                finished: Arc::clone(&finished),
+            },
+            StreamKind::Stderr,
+            event_sender,
+            PROCESS_OUTPUT_LIMIT_BYTES,
+        );
+        let (result_sender, result_receiver) = mpsc::channel();
+        let join_worker = thread::spawn(move || {
+            let result = CaptureTracker::new().finish(stdout_reader, stderr_reader);
+            result_sender.send(result).expect("send joined result");
+        });
 
-        // Match capture_child's inline join: even when stdout panics, always
-        // join stderr before returning the capture error.
-        let stdout_join = stdout_reader.join();
-        let stderr_join = stderr_reader.join();
-        let result = if stdout_join.is_err() || stderr_join.is_err() {
-            Err(io::Error::other("child output reader panicked"))
-        } else {
-            Ok(())
-        };
+        // The stderr reader stays blocked on controlled input until the test
+        // explicitly releases it, so completion cannot precede both joins.
+        started_receiver
+            .recv()
+            .expect("controlled stderr reader started");
+        assert!(matches!(
+            result_receiver.try_recv(),
+            Err(mpsc::TryRecvError::Empty)
+        ));
+        release_sender.send(()).expect("release stderr reader");
+        let result = result_receiver.recv().expect("both capture readers joined");
+        join_worker.join().expect("join coordinator");
 
-        assert!(result.is_err());
+        assert_eq!(
+            result
+                .expect_err("panicking reader must become an io error")
+                .to_string(),
+            "child output reader panicked"
+        );
         assert!(finished.load(Ordering::SeqCst));
     }
 

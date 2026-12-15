@@ -64,8 +64,16 @@ pub fn run_command_with_stdout(command: &mut Command, stdout: Stdio) -> Output {
     try_run(command, Some(stdout)).expect("bd spawn")
 }
 
+pub fn run_command_with_stdin(command: &mut Command, stdin: Stdio) -> Output {
+    try_run_with_stdin(command, None, stdin).expect("bd spawn")
+}
+
 pub fn try_run_command(command: &mut Command) -> io::Result<Output> {
     try_run(command, None)
+}
+
+pub fn try_run_command_with_stdin(command: &mut Command, stdin: Stdio) -> io::Result<Output> {
+    try_run_with_stdin(command, None, stdin)
 }
 
 #[allow(
@@ -73,12 +81,20 @@ pub fn try_run_command(command: &mut Command) -> io::Result<Output> {
     reason = "a failed kill cannot be followed by a potentially unbounded wait"
 )]
 fn try_run(command: &mut Command, stdout: Option<Stdio>) -> io::Result<Output> {
+    try_run_with_stdin(command, stdout, Stdio::null())
+}
+
+fn try_run_with_stdin(
+    command: &mut Command,
+    stdout: Option<Stdio>,
+    stdin: Stdio,
+) -> io::Result<Output> {
     let capture_stdout = stdout.is_none();
     command
+        .stdin(stdin)
         .stdout(stdout.unwrap_or_else(Stdio::piped))
         .stderr(Stdio::piped());
     let mut child = command.spawn()?;
-    // Like Command::output, send EOF when a caller configured piped stdin.
     drop(child.stdin.take());
     let stderr = child.stderr.take().expect("piped bd stderr");
     let stdout_bytes = Arc::new(Mutex::new(Vec::new()));
@@ -146,4 +162,38 @@ fn try_run(command: &mut Command, stdout: Option<Stdio>) -> io::Result<Output> {
         stdout,
         stderr,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::process::{Command, Stdio};
+
+    use super::try_run_command;
+
+    #[test]
+    fn bounded_children_receive_null_stdin() {
+        let root = tempfile::tempdir().expect("temporary root");
+        let input = root.path().join("stdin.txt");
+        fs::write(&input, b"unexpected inherited input\n").expect("write input");
+
+        #[cfg(unix)]
+        let mut command = Command::new("cat");
+        #[cfg(windows)]
+        let mut command = {
+            let mut command = Command::new("cmd.exe");
+            command.args(["/d", "/c", "more"]);
+            command
+        };
+        command.stdin(Stdio::from(
+            fs::File::open(input).expect("open controlled input"),
+        ));
+
+        let output = try_run_command(&mut command).expect("run noninteractive child");
+        assert!(output.status.success(), "{output:?}");
+        assert!(
+            output.stdout.is_empty(),
+            "child read configured input: {output:?}"
+        );
+    }
 }

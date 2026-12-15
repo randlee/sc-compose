@@ -43,8 +43,10 @@ impl TempFixture {
 
 pub struct ScComposeCommand {
     command: Command,
+    stdin: Option<Stdio>,
     log_root: TempFixture,
-    env_root: TempFixture,
+    _env_root: TempFixture,
+    env_root_path: PathBuf,
 }
 
 #[path = "../../../test-support/bounded_command.rs"]
@@ -70,7 +72,10 @@ impl ScComposeCommand {
     }
 
     pub fn run(&mut self) -> std::process::Output {
-        bounded_command::run_command(&mut self.command)
+        match self.stdin.take() {
+            Some(stdin) => bounded_command::run_command_with_stdin(&mut self.command, stdin),
+            None => bounded_command::run_command(&mut self.command),
+        }
     }
 
     pub fn log_root_path(&self) -> &Path {
@@ -106,7 +111,7 @@ impl ScComposeCommand {
     }
 
     pub fn stdin(&mut self, cfg: Stdio) -> &mut Self {
-        self.command.stdin(cfg);
+        self.stdin = Some(cfg);
         self
     }
 
@@ -116,23 +121,38 @@ impl ScComposeCommand {
     }
 
     pub fn status(&mut self) -> std::io::Result<std::process::ExitStatus> {
-        bounded_command::try_run_command(&mut self.command).map(|output| output.status)
+        match self.stdin.take() {
+            Some(stdin) => bounded_command::try_run_command_with_stdin(&mut self.command, stdin),
+            None => bounded_command::try_run_command(&mut self.command),
+        }
+        .map(|output| output.status)
     }
 }
 
 pub fn sc_compose() -> ScComposeCommand {
     let log_root = TempFixture::new("sc-compose-logs");
     let env_root = TempFixture::new("sc-compose-env");
-    let home = env_root.path.join("home");
-    let xdg_config_home = env_root.path.join("xdg-config");
-    let appdata = env_root.path.join("appdata");
-    let local_appdata = env_root.path.join("local-appdata");
-    let xdg_data_home = env_root.path.join("xdg-data");
+    let env_root_path = env_root.path.to_path_buf();
+    sc_compose_in(log_root, env_root, env_root_path)
+}
+
+fn sc_compose_in(
+    log_root: TempFixture,
+    env_root: TempFixture,
+    env_root_path: PathBuf,
+) -> ScComposeCommand {
+    fs::create_dir_all(&env_root_path).expect("create isolated environment root");
+    let home = env_root_path.join("home");
+    let xdg_config_home = env_root_path.join("xdg-config");
+    let appdata = env_root_path.join("appdata");
+    let local_appdata = env_root_path.join("local-appdata");
+    let xdg_data_home = env_root_path.join("xdg-data");
     fs::create_dir_all(&home).expect("create isolated HOME");
     fs::create_dir_all(&xdg_config_home).expect("create isolated XDG_CONFIG_HOME");
     fs::create_dir_all(&appdata).expect("create isolated APPDATA");
     fs::create_dir_all(&local_appdata).expect("create isolated LOCALAPPDATA");
     fs::create_dir_all(&xdg_data_home).expect("create isolated XDG_DATA_HOME");
+    fs::create_dir_all(env_root_path.join(".sc")).expect("create isolated project config root");
     let mut command = Command::new(env!("CARGO_BIN_EXE_sc-compose"));
     command
         .stdin(Stdio::null())
@@ -153,11 +173,13 @@ pub fn sc_compose() -> ScComposeCommand {
             command.env_remove(key);
         }
     }
-    command.current_dir(&env_root.path);
+    command.current_dir(&env_root_path);
     ScComposeCommand {
         command,
+        stdin: None,
         log_root,
-        env_root,
+        _env_root: env_root,
+        env_root_path,
     }
 }
 
@@ -484,12 +506,12 @@ pub const XML_DIRTY_PREFIX_REJECTIONS: &[(&str, &str)] = &[
 
 #[cfg(test)]
 mod tests {
-    use super::{json_ok, normalize_path_str, sc_compose};
+    use super::{TempFixture, json_ok, normalize_path_str, sc_compose, sc_compose_in};
 
     #[test]
     fn sc_compose_defaults_to_isolated_env_root() {
         let mut command = sc_compose();
-        let env_root = std::fs::canonicalize(&command.env_root.path).unwrap();
+        let env_root = std::fs::canonicalize(&command.env_root_path).unwrap();
         let output = command.args(["init", "--json"]).run();
 
         assert!(output.status.success(), "{output:?}");
@@ -498,5 +520,46 @@ mod tests {
             value["payload"]["workspace_root"],
             normalize_path_str(env_root)
         );
+    }
+
+    #[test]
+    fn sc_compose_ignores_a_host_ancestor_project_config() {
+        let host_root = TempFixture::new("sc-compose-host-config");
+        std::fs::create_dir_all(host_root.path.join(".sc"))
+            .expect("create host project config directory");
+        std::fs::write(
+            host_root.path.join(".sc/sc-compose.toml"),
+            "host_only_unknown_setting = true\n",
+        )
+        .expect("write host project config");
+        let env_root_path = host_root.path.join("isolated-env");
+        let log_root = TempFixture::new("sc-compose-host-config-logs");
+        let mut command = sc_compose_in(log_root, host_root, env_root_path.clone());
+        let output = command
+            .args(["init", "--root"])
+            .arg(env_root_path.join("new-workspace"))
+            .arg("--json")
+            .run();
+
+        assert!(!output.status.success(), "{output:?}");
+        let envelope: serde_json::Value =
+            serde_json::from_slice(&output.stdout).expect("JSON init response");
+        assert!(
+            envelope["diagnostics"]
+                .as_array()
+                .expect("diagnostics array")
+                .iter()
+                .any(|diagnostic| diagnostic["code"] == "ERR_CONFIG_PARSE"),
+            "expected the nonexistent root to fail configuration parsing: {envelope}"
+        );
+        assert!(
+            envelope["diagnostics"]
+                .as_array()
+                .expect("diagnostics array")
+                .iter()
+                .all(|diagnostic| diagnostic["code"] != "WARN_CONFIG_UNKNOWN_KEY"),
+            "the host ancestor config was loaded: {envelope}"
+        );
+        assert!(env_root_path.join(".sc").is_dir());
     }
 }

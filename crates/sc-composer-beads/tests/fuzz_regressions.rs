@@ -8,6 +8,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+#[cfg(unix)]
 use std::time::Duration;
 use support::{FakeRunner, TempRoot, ok, out, parent, temp_root};
 
@@ -844,13 +845,12 @@ fn fifo_held_fake(w: &mut Workspace, bytes: &[u8], redirect: &str) -> (fs::File,
 }
 
 #[cfg(unix)]
-fn execute_with_fifo_deadline(
+fn spawn_execute(
     request: &BeadComposeRequest,
-    mut release: fs::File,
-    captured: &Path,
-    deadline: Duration,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    use std::io::{Read, Write};
+) -> (
+    std::sync::mpsc::Receiver<Result<BeadComposeReceipt, BeadComposeError>>,
+    std::thread::JoinHandle<()>,
+) {
     let request = request.clone();
     let (sender, receiver) = std::sync::mpsc::channel();
     let worker = std::thread::spawn(move || {
@@ -863,6 +863,29 @@ fn execute_with_fifo_deadline(
             .map(|outcome| outcome.receipt),
         );
     });
+    (receiver, worker)
+}
+
+#[cfg(unix)]
+fn execute_with_fifo(
+    request: &BeadComposeRequest,
+    _release: fs::File,
+) -> Result<BeadComposeReceipt, BeadComposeError> {
+    let (receiver, worker) = spawn_execute(request);
+    let result = receiver.recv().expect("request worker disconnected");
+    worker.join().expect("request worker panicked");
+    result
+}
+
+#[cfg(unix)]
+fn execute_with_fifo_deadline(
+    request: &BeadComposeRequest,
+    mut release: fs::File,
+    captured: &Path,
+    deadline: Duration,
+) -> Result<BeadComposeReceipt, BeadComposeError> {
+    use std::io::{Read, Write};
+    let (receiver, worker) = spawn_execute(request);
     match receiver.recv_timeout(deadline) {
         Ok(result) => {
             worker.join().expect("request worker panicked");
@@ -895,10 +918,8 @@ fn graph_capture_overflow_reports_the_actual_stream_limit() {
         (PROCESS_OUTPUT_LIMIT_BYTES, " >&2"),
     ] {
         let mut w = Workspace::new();
-        let (release, captured) = fifo_held_fake(&mut w, &vec![b'x'; limit + 1], redirect);
-        let error =
-            execute_with_fifo_deadline(&w.req, release, &captured, Duration::from_secs(600))
-                .unwrap_err();
+        let (release, _captured) = fifo_held_fake(&mut w, &vec![b'x'; limit + 1], redirect);
+        let error = execute_with_fifo(&w.req, release).unwrap_err();
         assert_eq!(error.code(), "BEADS_PROCESS_OUTPUT_LIMIT");
         assert!(
             matches!(error, BeadComposeError::ProcessOutputLimitExceeded { stage: BeadStage::Validate, limit_bytes } if limit_bytes == limit)
