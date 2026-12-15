@@ -43,11 +43,6 @@ pub enum OutputError {
     TimeFormat(#[source] time::error::Format),
     #[error("invalid report output path {}: {message}", path.display())]
     InvalidPath { path: PathBuf, message: String },
-    #[error("failed to create report output dir {}", path.display())]
-    CreateDir {
-        path: PathBuf,
-        source: std::io::Error,
-    },
     #[error("failed to copy report artifact {} to {}", from.display(), to.display())]
     CopyFile {
         from: PathBuf,
@@ -62,10 +57,7 @@ pub enum OutputError {
 
 impl OutputError {
     pub(crate) fn is_write(&self) -> bool {
-        matches!(
-            self,
-            Self::CreateDir { .. } | Self::CopyFile { .. } | Self::Write(_)
-        )
+        matches!(self, Self::CopyFile { .. } | Self::Write(_))
     }
 }
 
@@ -146,10 +138,10 @@ mod tests {
     fn report_error_chain_contains_io_cause_once() {
         use std::error::Error;
         let error = crate::classify(
-            OutputError::CreateDir {
+            OutputError::Write(crate::path_utils::WriteError {
                 path: PathBuf::from("reports"),
                 source: std::io::Error::other("controlled io failure"),
-            },
+            }),
             OutputError::is_write,
             None,
         );
@@ -314,6 +306,34 @@ mod tests {
     }
 
     #[test]
+    fn archive_directory_failures_keep_write_code_path_and_io_source() {
+        use std::error::Error;
+
+        for blocked_parent in [false, true] {
+            let root = temp_root("archive-directory-failure");
+            let archive = Path::new("archive/fixed");
+            let expected = if blocked_parent {
+                fs::write(root.join("archive"), "not a directory").unwrap();
+                root.join("archive")
+            } else {
+                fs::create_dir_all(root.join(archive)).unwrap();
+                root.join(archive)
+            };
+            let error = super::materialization::archive_artifacts(&root, archive, &[]).unwrap_err();
+            let OutputError::Write(write) = &error else {
+                panic!("expected a write error: {error}");
+            };
+            assert_eq!(write.path, expected);
+            assert!(error.source().unwrap().is::<std::io::Error>());
+            let classified = crate::classify(error, OutputError::is_write, None);
+            assert_eq!(
+                classified.code(),
+                Some(sc_composer::DiagnosticCode::ErrRenderWrite)
+            );
+        }
+    }
+
+    #[test]
     fn output_error_display_covers_all_error_families() {
         let serialize_error = serde_json::from_str::<serde_json::Value>("not-json").unwrap_err();
         let format_error = time::Date::MIN
@@ -325,10 +345,10 @@ mod tests {
                 path: PathBuf::from("bad"),
                 message: "outside root".to_owned(),
             },
-            OutputError::CreateDir {
+            OutputError::Write(crate::path_utils::WriteError {
                 path: PathBuf::from("dir"),
                 source: std::io::Error::other("create"),
-            },
+            }),
             OutputError::CopyFile {
                 from: PathBuf::from("from"),
                 to: PathBuf::from("to"),

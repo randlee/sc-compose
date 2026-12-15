@@ -112,11 +112,11 @@ impl TemplateStore {
 
     fn ensure_templates_root(&self) -> Result<()> {
         fs::create_dir_all(&self.source_dir)
-            .map_err(ctx(FAILED_TO_CREATE, &self.source_dir.display()))?;
+            .map_err(ctx(FAILED_TO_CREATE, &[&self.source_dir.display()]))?;
         let readme = self.source_dir.join("README.md");
         if !readme.exists() {
             fs::write(&readme, TEMPLATE_ROOT_README)
-                .map_err(ctx(FAILED_TO_WRITE, &readme.display()))?;
+                .map_err(ctx(FAILED_TO_WRITE, &[&readme.display()]))?;
         }
         Ok(())
     }
@@ -182,7 +182,7 @@ impl TemplateStore {
         self.ensure_templates_root()?;
 
         if fs::symlink_metadata(source)
-            .map_err(ctx(FAILED_TO_INSPECT, &source.display()))?
+            .map_err(ctx(FAILED_TO_INSPECT, &[&source.display()]))?
             .file_type()
             .is_symlink()
             && source.is_dir()
@@ -193,7 +193,8 @@ impl TemplateStore {
             ));
         }
 
-        let source = fs::canonicalize(source).map_err(ctx(FAILED_TO_RESOLVE, &source.display()))?;
+        let source =
+            fs::canonicalize(source).map_err(ctx(FAILED_TO_RESOLVE, &[&source.display()]))?;
         let pack_name = if let Some(name) = requested_name {
             name.to_owned()
         } else {
@@ -208,7 +209,7 @@ impl TemplateStore {
         validate_pack_name(&pack_name)?;
         let destination = self.source_dir.join(&pack_name);
         let root = fs::canonicalize(&self.source_dir)
-            .map_err(ctx(FAILED_TO_RESOLVE_2, &self.source_dir.display()))?;
+            .map_err(ctx(FAILED_TO_RESOLVE_2, &[&self.source_dir.display()]))?;
         if source.is_dir() && root.join(&pack_name).starts_with(&source) {
             return Err(pack_error!(
                 "destination must be outside the source directory"
@@ -289,13 +290,13 @@ fn optional_metadata(path: &Path) -> Result<Option<fs::Metadata>> {
     match fs::metadata(path) {
         Ok(metadata) => Ok(Some(metadata)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(ctx(FAILED_TO_INSPECT, &path.display())(error)),
+        Err(error) => Err(ctx(FAILED_TO_INSPECT, &[&path.display()])(error)),
     }
 }
 
 fn read_directory(path: &Path) -> Result<impl Iterator<Item = Result<fs::DirEntry>> + '_> {
-    let entries = fs::read_dir(path).map_err(ctx(FAILED_TO_READ_2, &path.display()))?;
-    Ok(entries.map(|entry| entry.map_err(ctx(FAILED_TO_ENUMERATE, &path.display()))))
+    let entries = fs::read_dir(path).map_err(ctx(FAILED_TO_READ_2, &[&path.display()]))?;
+    Ok(entries.map(|entry| entry.map_err(ctx(FAILED_TO_ENUMERATE, &[&path.display()]))))
 }
 
 fn validate_pack_name(name: &str) -> Result<()> {
@@ -382,11 +383,11 @@ fn load_manifest(path: &Path) -> Result<TemplateManifest> {
             return Ok(TemplateManifest::default());
         }
         Err(error) => {
-            return Err(ctx(FAILED_TO_READ_2, &manifest_path.display())(error));
+            return Err(ctx(FAILED_TO_READ_2, &[&manifest_path.display()])(error));
         }
     };
     serde_json::from_str::<TemplateManifest>(&contents)
-        .map_err(ctx(FAILED_TO_PARSE, &manifest_path.display()))
+        .map_err(ctx(FAILED_TO_PARSE, &[&manifest_path.display()]))
 }
 
 fn validate_manifest_defaults(
@@ -433,7 +434,7 @@ fn copy_import(source: &Path, destination: &Path) -> Result<()> {
                 destination: destination.to_path_buf(),
             }
         } else {
-            ctx(FAILED_TO_CREATE_2, &destination.display())(error)
+            ctx(FAILED_TO_CREATE_2, &[&destination.display()])(error)
         }
     })?;
     let result = if source.is_dir() {
@@ -473,7 +474,7 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
         let destination_path = destination.join(entry.file_name());
         if entry
             .file_type()
-            .map_err(ctx(FAILED_TO_INSPECT, &source_path.display()))?
+            .map_err(ctx(FAILED_TO_INSPECT, &[&source_path.display()]))?
             .is_symlink()
         {
             return Err(pack_error!(
@@ -483,7 +484,7 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
         }
         if source_path.is_dir() {
             fs::create_dir(&destination_path)
-                .map_err(ctx(FAILED_TO_CREATE_2, &destination_path.display()))?;
+                .map_err(ctx(FAILED_TO_CREATE_2, &[&destination_path.display()]))?;
             copy_directory_recursive(&source_path, &destination_path)?;
         } else {
             copy_file(&source_path, &destination_path, &destination_path)?;
@@ -493,16 +494,14 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
 }
 
 fn copy_file(source: &Path, destination: &Path, context: &Path) -> Result<()> {
-    let metadata = fs::metadata(source).map_err(ctx(FAILED_TO_INSPECT, &source.display()))?;
+    let metadata = fs::metadata(source).map_err(ctx(FAILED_TO_INSPECT, &[&source.display()]))?;
     if !metadata.is_file() {
         return Err(pack_error!("not a regular file: {}", source.display()));
     }
-    fs::copy(source, destination).map(|_| ()).map_err(|error| {
-        PackError::context(
-            error,
-            sc_composer::fill(FAILED_TO_COPY, &[&source.display(), &context.display()]),
-        )
-    })
+    fs::copy(source, destination).map(|_| ()).map_err(ctx(
+        FAILED_TO_COPY,
+        &[&source.display(), &context.display()],
+    ))
 }
 
 #[cfg(test)]
@@ -525,10 +524,13 @@ mod failure_regressions {
 
     #[test]
     fn rollback_failure_retains_original_copy_cause() {
-        let original = PackError::context(
-            io::Error::new(io::ErrorKind::PermissionDenied, "copy denied"),
-            "copy operation".into(),
-        );
+        let original = PackError::Context {
+            context: "copy operation".into(),
+            source: Box::new(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "copy denied",
+            )),
+        };
         let destination = std::path::Path::new("controlled-destination");
         let error = finish_import(Err(original), destination, || {
             Err(io::Error::other("cleanup denied"))

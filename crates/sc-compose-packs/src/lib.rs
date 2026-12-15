@@ -133,20 +133,16 @@ impl PackError {
             _ => Vec::new(),
         }
     }
-
-    fn context(source: impl std::error::Error + Send + Sync + 'static, context: String) -> Self {
-        Self::Context {
-            context,
-            source: Box::new(source),
-        }
-    }
 }
 
 fn ctx<'a, E: std::error::Error + Send + Sync + 'static>(
     template: &'a str,
-    arg: &'a dyn std::fmt::Display,
+    args: &'a [&'a dyn std::fmt::Display],
 ) -> impl FnOnce(E) -> PackError + 'a {
-    move |error| PackError::context(error, sc_composer::fill(template, &[arg]))
+    move |error| PackError::Context {
+        context: sc_composer::fill(template, args),
+        source: Box::new(error),
+    }
 }
 
 #[cfg(test)]

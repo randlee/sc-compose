@@ -32,18 +32,6 @@ pub struct ReportsSmokeResult {
     pub warnings: Vec<Diagnostic>,
 }
 
-impl ReportsSmokeResult {
-    pub(crate) fn from_materialized(
-        materialized: MaterializedReport,
-        warnings: Vec<Diagnostic>,
-    ) -> Self {
-        Self {
-            report: materialized,
-            warnings,
-        }
-    }
-}
-
 pub(crate) fn finalize_with_context(
     root: &Path,
     request: &FinalizeReportRequest,
@@ -130,8 +118,8 @@ pub fn run_smoke_report(
         },
         "failed to materialize smoke report outputs",
     )?;
-    Ok(ReportsSmokeResult::from_materialized(
-        materialized,
-        result.warnings,
-    ))
+    Ok(ReportsSmokeResult {
+        report: materialized,
+        warnings: result.warnings,
+    })
 }

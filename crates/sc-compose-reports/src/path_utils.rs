@@ -10,13 +10,18 @@ pub(crate) struct WriteError {
     pub(crate) source: std::io::Error,
 }
 
-pub(crate) fn write_creating_parent(path: &Path, bytes: &[u8]) -> Result<(), WriteError> {
+pub(crate) fn create_parent(path: &Path) -> Result<(), WriteError> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|source| WriteError {
             path: parent.to_path_buf(),
             source,
         })?;
     }
+    Ok(())
+}
+
+pub(crate) fn write_creating_parent(path: &Path, bytes: &[u8]) -> Result<(), WriteError> {
+    create_parent(path)?;
     std::fs::write(path, bytes).map_err(|source| WriteError {
         path: path.to_path_buf(),
         source,

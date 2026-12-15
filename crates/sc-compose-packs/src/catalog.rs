@@ -28,7 +28,7 @@ pub fn load_examples(store: &TemplateStore) -> Result<Vec<Example>> {
         .into_iter()
         .map(|meta| {
             let source = fs::read_to_string(&meta.path)
-                .map_err(ctx(FAILED_TO_READ, &meta.path.display()))?;
+                .map_err(ctx(FAILED_TO_READ, &[&meta.path.display()]))?;
             // Discovery still lists a malformed or schema-less template. Do not
             // claim that its required inputs are known to be empty.
             let required_variables = parse_template_document(&source).ok().and_then(|parsed| {
@@ -76,37 +76,32 @@ fn template_extensions(source: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// Suggest the closest available example name.
 /// Exact extension matches win, then small edit distance; names break ties.
-#[must_use]
-pub(crate) fn nearest_example<'a>(name: &str, packs: &'a [Example]) -> Option<&'a str> {
+///
+/// # Errors
+/// Returns the same discovery or read failure as listing examples.
+pub fn suggest(store: &TemplateStore, name: &str) -> Result<Option<String>> {
+    let examples = load_examples(store)?;
     let lower = name.to_ascii_lowercase();
     let query = lower
         .trim_start_matches('.')
         .strip_suffix(".j2")
         .unwrap_or(lower.trim_start_matches('.'));
     if query.is_empty() {
-        return None;
+        return Ok(None);
     }
     let limit = if query.chars().count() < 4 { 1 } else { 2 };
-    packs
+    Ok(examples
         .iter()
         .filter_map(|pack| {
-            let score = std::iter::once(pack.meta.name.to_ascii_lowercase())
+            let distance = std::iter::once(pack.meta.name.to_ascii_lowercase())
                 .chain(pack.extensions.iter().cloned())
                 .map(|candidate| strsim::levenshtein(query, &candidate))
-                .filter(|&score| score <= limit)
+                .filter(|&distance| distance <= limit)
                 .min()?;
-            Some((score, pack.meta.name.as_str()))
+            Some((distance, pack.meta.name.as_str()))
         })
         .min()
-        .map(|(_, name)| name)
-}
-
-/// Suggest the closest available example name.
-///
-/// # Errors
-/// Returns the same discovery or read failure as listing examples.
-pub fn suggest(store: &TemplateStore, name: &str) -> Result<Option<String>> {
-    let examples = load_examples(store)?;
-    Ok(nearest_example(name, &examples).map(str::to_owned))
+        .map(|(_, name)| name.to_owned()))
 }

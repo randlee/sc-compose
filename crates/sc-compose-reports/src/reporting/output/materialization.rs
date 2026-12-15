@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::OutputError;
+use crate::path_utils::{WriteError, create_parent};
 
 pub(super) fn archive_artifacts(
     root: &Path,
@@ -9,7 +10,7 @@ pub(super) fn archive_artifacts(
 ) -> Result<Vec<PathBuf>, OutputError> {
     let absolute_archive = root.join(archive_root);
     create_parent(&absolute_archive)?;
-    std::fs::create_dir(&absolute_archive).map_err(|source| OutputError::CreateDir {
+    std::fs::create_dir(&absolute_archive).map_err(|source| WriteError {
         path: absolute_archive,
         source,
     })?;
@@ -31,15 +32,5 @@ fn copy_relative_file(root: &Path, from: &Path, to: &Path) -> Result<(), OutputE
         to: absolute_to,
         source,
     })?;
-    Ok(())
-}
-
-fn create_parent(path: &Path) -> Result<(), OutputError> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|source| OutputError::CreateDir {
-            path: parent.to_path_buf(),
-            source,
-        })?;
-    }
     Ok(())
 }

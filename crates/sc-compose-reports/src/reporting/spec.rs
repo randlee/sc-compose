@@ -170,10 +170,10 @@ pub fn run_render_spec_report(
         },
         "failed to materialize semantic spec outputs",
     )?;
-    Ok(ReportsSmokeResult::from_materialized(
-        materialized,
-        Vec::new(),
-    ))
+    Ok(ReportsSmokeResult {
+        report: materialized,
+        warnings: Vec::new(),
+    })
 }
 
 fn load_report_spec(
