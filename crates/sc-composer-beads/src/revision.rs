@@ -1,4 +1,5 @@
 //! Public graph revision options and change descriptions.
+use crate::error::messages;
 use crate::{BeadId, GraphDependencyType, GraphRef};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -235,7 +236,7 @@ impl std::fmt::Display for GraphApplyPartial {
             self.cause
         )?;
         if self.outcome_uncertain {
-            f.write_str("; write outcome uncertain, reconcile before retry")?;
+            f.write_str(messages::PARTIAL_UNCERTAIN_SUFFIX)?;
         }
         Ok(())
     }
@@ -245,13 +246,13 @@ pub(crate) fn change_summary(changes: &[GraphChange]) -> String {
     let mut counts = std::collections::BTreeMap::new();
     for change in changes {
         let kind = match change {
-            GraphChange::AddNode { .. } => "new nodes",
-            GraphChange::AddEdge { .. } => "new edges",
-            GraphChange::FieldChange { .. } => "field changes",
-            GraphChange::EdgeTypeChange { .. } => "edge type changes",
-            GraphChange::RemoveInternalEdge { .. } => "removed internal edges",
-            GraphChange::RetainExternalEdge { .. } => "retained external edges",
-            GraphChange::MarkRemovedNode { .. } => "removed nodes retained",
+            GraphChange::AddNode { .. } => messages::CHANGE_NEW_NODES,
+            GraphChange::AddEdge { .. } => messages::CHANGE_NEW_EDGES,
+            GraphChange::FieldChange { .. } => messages::CHANGE_FIELDS,
+            GraphChange::EdgeTypeChange { .. } => messages::CHANGE_EDGE_TYPE,
+            GraphChange::RemoveInternalEdge { .. } => messages::CHANGE_REMOVED_EDGES,
+            GraphChange::RetainExternalEdge { .. } => messages::CHANGE_RETAINED_EDGES,
+            GraphChange::MarkRemovedNode { .. } => messages::CHANGE_REMOVED_NODES,
         };
         *counts.entry(kind).or_insert(0) += 1;
     }

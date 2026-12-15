@@ -3,7 +3,7 @@
 use crate::contract::{
     BeadComposeReceipt, BeadComposeRequest, BeadOperation, BeadOutcome, BeadStage, BeadStageReceipt,
 };
-use crate::error::BeadComposeError;
+use crate::error::{BeadComposeError, messages};
 use crate::execute::{
     NormalizedRequest, StageFailure, append_variables, failed_last_stage_receipt, receipt,
     run_stage, run_stage_with_output,
@@ -229,7 +229,7 @@ fn refuse_registry_relations(
             BeadStage::Pour
         },
         crate::BeadStageOutcome::Failed { code: code.clone() },
-        "relations are unavailable for registry pour".into(),
+        messages::REGISTRY_POUR_RELATIONS.into(),
     ));
     let mut result = receipt(
         request,

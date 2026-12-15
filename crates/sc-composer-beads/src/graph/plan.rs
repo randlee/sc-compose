@@ -7,7 +7,7 @@ use crate::contract::{
     BeadGraphNode, BeadGraphProvenance, BeadId, BeadNodeAction, GraphDependencyType, GraphEndpoint,
     MissingEdge, PROVENANCE_KEY, StepId,
 };
-use crate::error::{BeadComposeError, GraphConflictReason, GraphRelationInvalidReason};
+use crate::error::{BeadComposeError, GraphConflictReason, GraphRelationInvalidReason, messages};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -699,7 +699,7 @@ fn validate_post_delta_cycles(
         return Err(BeadComposeError::GraphApplyFailed {
             command: Vec::new(),
             status: None,
-            cause: "graph contains a blocking dependency cycle (local plan preflight)".into(),
+            cause: messages::PLAN_CYCLE.into(),
         });
     }
     Ok(())

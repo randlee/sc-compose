@@ -10,7 +10,7 @@ use crate::contract::{
     BeadNodeAction, BeadOperation, BeadOutcome, BeadPourMode, BeadStage, BeadStageOutcome,
     BeadStageReceipt, GraphDependencyType,
 };
-use crate::error::{BeadComposeError, short_cause};
+use crate::error::{BeadComposeError, fill, messages, short_cause};
 use crate::execute::{NormalizedRequest, process_receipt, receipt};
 use crate::paths::{public_path_buf, public_path_display};
 use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner};
@@ -367,9 +367,14 @@ fn with_progress(error: BeadComposeError, applied: usize, total: usize) -> BeadC
         } if total > 1 => BeadComposeError::GraphApplyFailed {
             command,
             status,
-            cause: format!(
-                "{cause}; applied {applied} of {total} writes, {} pending; rerun the same command to finish",
-                total - applied
+            cause: fill(
+                messages::APPLY_PARTIAL_WRITES,
+                &[
+                    ("cause", &cause),
+                    ("applied", &applied),
+                    ("total", &total),
+                    ("pending", &(total - applied)),
+                ],
             ),
         },
         error => error,
@@ -487,7 +492,7 @@ fn confirm_readback(
         } => BeadComposeError::GraphApplyFailed {
             command,
             status,
-            cause: format!("read-back failed after writes: {cause}"),
+            cause: fill(messages::READBACK_FAILED, &[("cause", &cause)]),
         },
         error => error,
     })?;
@@ -495,7 +500,7 @@ fn confirm_readback(
         GraphPlan::Noop(_) => Ok(()),
         GraphPlan::Create(_) => Err(BeadComposeError::GraphApplyUnconfirmed {
             command: Vec::new(),
-            cause: "read-back still differs from the plan after apply".into(),
+            cause: messages::READBACK_DIFFERS.into(),
             ids: graph
                 .parent
                 .iter()
@@ -653,12 +658,9 @@ impl GraphReader for Runtime<'_> {
             if all_missing(&output) {
                 continue;
             }
-            for (id, row) in self.read_rows(&output, "bd show returned a row without a valid id")? {
+            for (id, row) in self.read_rows(&output, messages::SHOW_ROW_NO_ID)? {
                 if !ids.contains(&id) || found.insert(id, row).is_some() {
-                    return Err(self.read_error(
-                        output.exit_status,
-                        "bd show returned an unexpected or duplicate issue id",
-                    ));
+                    return Err(self.read_error(output.exit_status, messages::SHOW_UNEXPECTED_ID));
                 }
             }
         }
@@ -673,7 +675,7 @@ impl GraphReader for Runtime<'_> {
             root.to_string(),
         ])?;
         Ok(self
-            .read_rows(&output, "bd children returned a row without a valid id")?
+            .read_rows(&output, messages::CHILDREN_ROW_NO_ID)?
             .into_iter()
             .collect())
     }
@@ -728,17 +730,14 @@ impl Runtime<'_> {
         }
         args.extend(["--json".into(), "--".into(), id.to_string()]);
         let output = self.invoke(args)?;
-        self.read_rows(&output, "bd dep list returned an invalid id")?
+        self.read_rows(&output, messages::DEP_LIST_INVALID_ID)?
             .into_iter()
             .map(|(id, row)| {
                 let kind = row
                     .get("dependency_type")
                     .and_then(Value::as_str)
                     .ok_or_else(|| {
-                        self.read_error(
-                            output.exit_status,
-                            "bd dep list returned a row without dependency_type",
-                        )
+                        self.read_error(output.exit_status, messages::DEP_LIST_NO_TYPE)
                     })?;
                 let kind = GraphDependencyType::try_from(kind.to_owned()).map_err(|error| {
                     self.read_error(output.exit_status, &short_cause(&error.to_string()))
@@ -763,7 +762,7 @@ fn graph_plan_path(runtime: &Runtime<'_>) -> Result<(PathBuf, PathBuf), BeadComp
         .and_then(|p| fs::canonicalize(p).ok())
         .ok_or_else(|| BeadComposeError::GraphPlanPathInvalid {
             path: public_path.clone(),
-            rule: "output parent must exist and be accessible".into(),
+            rule: messages::PLAN_PARENT_MISSING.into(),
         })?;
     if !parent.starts_with(&runtime.normalized.working_directory) {
         return Err(BeadComposeError::OutputOutsideWorkingDirectory { path: public_path });
@@ -779,7 +778,7 @@ fn graph_plan_path_error(error: BeadComposeError) -> BeadComposeError {
         }
         BeadComposeError::OutputPathSymlink { path } => BeadComposeError::GraphPlanPathInvalid {
             path,
-            rule: "graph plan destination must not be a symbolic link".into(),
+            rule: messages::PLAN_SYMLINK.into(),
         },
         error => error,
     }

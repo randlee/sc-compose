@@ -6,6 +6,7 @@ use serde::de::{IgnoredAny, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use crate::error::{fill, messages};
 use crate::{
     BeadComposeError, BeadComposeRequest, BeadDiagnostic, BeadId, BeadOperation, BeadOutcome,
     BeadRelation, BeadStage, BeadStageOutcome, BeadStageReceipt, GraphRef, PourAuthorization,
@@ -28,7 +29,7 @@ impl<'de> Deserialize<'de> for BeadVariables {
             type Value = BeadVariables;
 
             fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                formatter.write_str("a JSON object of string Beads variables")
+                formatter.write_str(messages::EXPECT_VARIABLES)
             }
 
             fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
@@ -75,7 +76,7 @@ fn duplicate_top_level_key(input: &str) -> Result<Option<String>, BeadComposeErr
     impl<'de> Visitor<'de> for Keys {
         type Value = Option<String>;
         fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            formatter.write_str("a JSON object")
+            formatter.write_str(messages::EXPECT_OBJECT)
         }
         fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
         where
@@ -107,7 +108,7 @@ pub(crate) fn parse_request_as(
     // duplicate is an exact decoded key, independent of serde's display format.
     if let Some(key) = duplicate_top_level_key(input)? {
         return Err(BeadComposeError::RequestDeserializationFailed {
-            message: format!("duplicate field `{key}`"),
+            message: fill(messages::DUPLICATE_FIELD, &[("key", &key)]),
         });
     }
     let preflight: RequestPreflight =

@@ -8,7 +8,7 @@ use crate::contract::{
     BEADS_SCHEMA_V1, BeadComposeReceipt, BeadComposeRequest, BeadExecutionOptions, BeadOperation,
     BeadOutcome, BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, PourAuthorization,
 };
-use crate::error::{BeadComposeError, short_cause};
+use crate::error::{BeadComposeError, messages, short_cause};
 use crate::paths::{present_snapshot_paths, public_path_buf, public_path_display};
 use crate::render::{render_formula_with_options, validate_output_destination};
 use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner, StdProcessRunner, excerpt};
@@ -203,7 +203,7 @@ fn execute_graph_revision_with_diagnostics(
     }
     if !request.operation.is_repour() {
         return Err(BeadComposeError::RequestDeserializationFailed {
-            message: "graph revision requires pour, preview_pour, repour, or preview_repour".into(),
+            message: messages::GRAPH_REVISION_OPERATION.into(),
         });
     }
     match &options.target {

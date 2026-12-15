@@ -1,5 +1,6 @@
 //! Ordered application of a planned graph revision.
 
+use super::messages;
 use super::{
     BTreeMap, BeadComposeError, BeadEdgeAction, BeadGraph, BeadId, BeadNodeAction,
     GraphDependencyType, InputSnapshot, PendingCreate, PlanKey, Runtime, Value, graph_plan_path,
@@ -267,22 +268,15 @@ impl PendingCreate {
     /// Consume an exit-0 apply response, returning the cause it is unusable.
     fn record_created(&mut self, stdout: &str) -> Result<(), String> {
         let value: Value = serde_json::from_str(stdout).map_err(|error| error.to_string())?;
-        let assigned: BTreeMap<PlanKey, BeadId> = serde_json::from_value(
-            value
-                .get("ids")
-                .cloned()
-                .ok_or("bd create --graph response is missing ids")?,
-        )
-        .map_err(|error| error.to_string())?;
+        let assigned: BTreeMap<PlanKey, BeadId> =
+            serde_json::from_value(value.get("ids").cloned().ok_or(messages::CREATE_NO_IDS)?)
+                .map_err(|error| error.to_string())?;
         if assigned.len() != self.keys.len() || self.keys.keys().any(|k| !assigned.contains_key(k))
         {
-            return Err("bd create --graph response ids do not match the planned steps".into());
+            return Err(messages::CREATE_IDS_MISMATCH.into());
         }
         for (key, step) in &self.keys {
-            let id = assigned
-                .get(key)
-                .cloned()
-                .ok_or("bd create --graph response is missing a planned key")?;
+            let id = assigned.get(key).cloned().ok_or(messages::CREATE_NO_KEY)?;
             if let Some(step) = step {
                 if self
                     .graph
@@ -290,9 +284,7 @@ impl PendingCreate {
                     .get(step)
                     .is_some_and(|expected| *expected != id)
                 {
-                    return Err(
-                        "bd create --graph assigned an id different from the planned id".into(),
-                    );
+                    return Err(messages::CREATE_ID_DIFFERS.into());
                 }
                 self.graph.ids.insert(step.clone(), id);
             } else {
@@ -320,10 +312,10 @@ impl PendingCreate {
             .map(|(from, to)| {
                 let from = from
                     .resolve(&self.graph)
-                    .ok_or("planned edge source did not resolve")?;
+                    .ok_or(messages::EDGE_SOURCE_UNRESOLVED)?;
                 let to = to
                     .resolve(&self.graph)
-                    .ok_or("planned edge destination did not resolve")?;
+                    .ok_or(messages::EDGE_DESTINATION_UNRESOLVED)?;
                 Ok((from, to))
             })
             .collect::<Result<Vec<_>, _>>()?;
