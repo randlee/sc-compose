@@ -26,7 +26,7 @@ pub fn load_var_file(path: &Path) -> Result<BTreeMap<VariableName, InputValue>, 
     let contents = std::fs::read_to_string(path).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigRead,
-            format!("failed to read var-file {}", path.display()),
+            msg!(FAILED_TO_READ_5, path.display()),
         )
         .with_source(error)
         .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
@@ -85,13 +85,11 @@ impl VarFileDecodeError {
             .with_source(error),
             Self::OutOfRangeInteger { value } => ConfigError::new(
                 DiagnosticCode::ErrConfigVarfile,
-                format!("JSON integer {value} is outside the representable range"),
+                msg!(JSON_INTEGER_IS, value),
             ),
             Self::UnsupportedYamlMergeKey { line, column } => ConfigError::new(
                 DiagnosticCode::ErrConfigVarfile,
-                format!(
-                    "unsupported YAML merge key `<<` at line {line}, column {column}; expand the mapping explicitly to preserve inherited fields"
-                ),
+                msg!(UNSUPPORTED_YAML_MERGE, line, column),
             ),
             Self::NotAnObject => ConfigError::new(
                 DiagnosticCode::ErrConfigVarfile,

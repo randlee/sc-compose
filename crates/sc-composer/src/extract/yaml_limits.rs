@@ -26,18 +26,18 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
             }
         }
         if block_indents.len().saturating_sub(1) > MAXIMUM_NESTING_DEPTH {
-            return Err(ERRORS.input_limit.error(format!(
-                "YAML nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}"
-            )));
+            return Err(ERRORS
+                .input_limit
+                .error(msg!(YAML_NESTING_DEPTH_2, MAXIMUM_NESTING_DEPTH)));
         }
 
         if flow
             .excessive_depth(trimmed, MAXIMUM_NESTING_DEPTH, crate::nesting::Syntax::Yaml)
             .is_some()
         {
-            return Err(ERRORS.input_limit.error(format!(
-                "YAML nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}"
-            )));
+            return Err(ERRORS
+                .input_limit
+                .error(msg!(YAML_NESTING_DEPTH_3, MAXIMUM_NESTING_DEPTH)));
         }
     }
     Ok(())

@@ -51,7 +51,7 @@ impl TemplateEdit {
     }
 }
 fn io_error(error: std::io::Error, code: DiagnosticCode, path: &Path) -> ConfigError {
-    ConfigError::new(code, format!("failed to edit template: {}", path.display()))
+    ConfigError::new(code, msg!(FAILED_TO_EDIT, path.display()))
         .with_source(error)
         .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
             path: path.to_path_buf(),

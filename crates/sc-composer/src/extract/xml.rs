@@ -82,7 +82,7 @@ pub(crate) fn extract_xml(
     validate_input_size(request.rendered, "rendered XML")?;
     let parsed_template = parse_template_document(request.template).map_err(|error| {
         ExtractError::unsupported_with_source(
-            format!("template frontmatter is not supported: {error}"),
+            msg!(TEMPLATE_FRONTMATTER_IS_2, error),
             unsupported_hint(),
             error,
         )
@@ -166,9 +166,11 @@ fn dirty_prefix_diagnostic(prefix: &RemovedPrefix) -> ExtractionDiagnostic {
     ExtractionDiagnostic::new(
         DiagnosticCode::WarnExtractDirtyPrefixStripped,
         ExtractionDiagnosticKind::NotObserved,
-        format!(
-            "stripped rendered XML preamble bytes 0..{} (line {}, column {})",
-            prefix.byte_end, prefix.line, prefix.column
+        msg!(
+            STRIPPED_RENDERED_XML,
+            prefix.byte_end,
+            prefix.line,
+            prefix.column
         ),
         None,
     )
@@ -204,7 +206,7 @@ fn missing_occurrence_report(
             ExtractionDiagnostic::new(
                 DiagnosticCode::WarnExtractNotObserved,
                 ExtractionDiagnosticKind::NotObserved,
-                format!("variable occurrence was not observed in rendered XML: {variable}"),
+                msg!(VARIABLE_OCCURRENCE_WAS, variable),
                 None,
             )
         })

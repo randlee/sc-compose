@@ -62,9 +62,9 @@ fn parse_input(source: &str, template: bool) -> Result<toml::Value, ExtractError
 
 fn validate_value_limits(value: &toml::Value, depth: usize) -> Result<(), ExtractError> {
     if depth > MAXIMUM_NESTING_DEPTH {
-        return Err(ERRORS.input_limit.error(format!(
-            "TOML nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}"
-        )));
+        return Err(ERRORS
+            .input_limit
+            .error(msg!(TOML_NESTING_DEPTH, MAXIMUM_NESTING_DEPTH)));
     }
     match value {
         toml::Value::Array(values) => {
@@ -104,15 +104,13 @@ fn parse_document(source: &str, template: bool) -> Result<toml::Value, ExtractEr
                 error,
             )
         } else if template {
-            ERRORS.template.with_source(
-                format!("TOML template is not a supported known document: {message}"),
-                error,
-            )
+            ERRORS
+                .template
+                .with_source(msg!(TOML_TEMPLATE_IS, message), error)
         } else {
-            ERRORS.malformed.with_source(
-                format!("TOML parser rejected rendered input: {message}"),
-                error,
-            )
+            ERRORS
+                .malformed
+                .with_source(msg!(TOML_PARSER_REJECTED, message), error)
         }
     })
 }
@@ -122,9 +120,9 @@ fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
         .excessive_depth(source, MAXIMUM_NESTING_DEPTH, crate::nesting::Syntax::Toml)
         .is_some()
     {
-        return Err(ERRORS.input_limit.error(format!(
-            "TOML nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}"
-        )));
+        return Err(ERRORS
+            .input_limit
+            .error(msg!(TOML_NESTING_DEPTH_2, MAXIMUM_NESTING_DEPTH)));
     }
     Ok(())
 }

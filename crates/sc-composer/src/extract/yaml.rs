@@ -108,8 +108,9 @@ impl<'de> DeserializeSeed<'de> for YamlNodeSeed<'_> {
     {
         if self.depth > MAXIMUM_NESTING_DEPTH {
             self.failure.set(Some(DecodeFailure::Depth));
-            return Err(D::Error::custom(format!(
-                "YAML nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}"
+            return Err(D::Error::custom(msg!(
+                YAML_NESTING_DEPTH,
+                MAXIMUM_NESTING_DEPTH
             )));
         }
         deserializer.deserialize_any(NodeVisitor {
@@ -140,9 +141,7 @@ impl<'de> Visitor<'de> for NodeVisitor<'_> {
         while let Some(YamlKey(key)) = map.next_key::<YamlKey>()? {
             if !keys.insert(key.clone()) {
                 self.failure.set(Some(DecodeFailure::Duplicate));
-                return Err(de::Error::custom(format!(
-                    "duplicate YAML mapping key: {key}"
-                )));
+                return Err(de::Error::custom(msg!(DUPLICATE_YAML_MAPPING, key)));
             }
             entries.push((
                 key,
@@ -257,13 +256,9 @@ fn map_parse_error(
     } else if matches!(failure, Some(DecodeFailure::Duplicate)) {
         ERRORS.duplicate.error(message)
     } else if template {
-        ERRORS.template.error(format!(
-            "YAML template is not a supported known document: {message}"
-        ))
+        ERRORS.template.error(msg!(YAML_TEMPLATE_IS, message))
     } else {
-        ERRORS
-            .malformed
-            .error(format!("YAML parser rejected rendered input: {message}"))
+        ERRORS.malformed.error(msg!(YAML_PARSER_REJECTED, message))
     }
 }
 

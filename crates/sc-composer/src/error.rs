@@ -7,6 +7,7 @@ mod core;
 mod diagnostics;
 mod display;
 pub(crate) use display::append_source_chain;
+pub use display::fill;
 mod include;
 mod recovery;
 mod render;

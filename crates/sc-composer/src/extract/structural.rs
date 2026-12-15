@@ -37,10 +37,10 @@ impl Format {
     }
     pub(super) fn reject_statements(self, source: &str) -> Result<(), ExtractError> {
         if source.contains("{%") || source.contains("{#") {
-            return Err(self.errors().template.error(format!(
-                "{} extraction does not support Jinja statements or comments",
-                self.label()
-            )));
+            return Err(self
+                .errors()
+                .template
+                .error(msg!(EXTRACTION_DOES_NOT, self.label())));
         }
         Ok(())
     }
@@ -160,23 +160,14 @@ impl Matched {
                 } else {
                     "value"
                 };
-                return Err(self.shape(
-                    path,
-                    format!("{} string {kind} changed type", self.format.label()),
-                ));
+                return Err(self.shape(path, msg!(STRING_CHANGED_TYPE, self.format.label(), kind)));
             }
             (Node::Null, Node::Null) => self.compared_values += 1,
             (Node::Scalar(template), Node::Scalar(rendered)) if template == rendered => {
                 self.compared_values += 1;
             }
             _ => {
-                return Err(self.shape(
-                    path,
-                    format!(
-                        "{} value does not match the known template",
-                        self.format.label()
-                    ),
-                ));
+                return Err(self.shape(path, msg!(VALUE_DOES_NOT, self.format.label())));
             }
         }
         Ok(())
@@ -212,11 +203,7 @@ impl Matched {
         if rendered.iter().any(|(key, _)| !template_keys.contains(key)) {
             return Err(self.shape(
                 path,
-                format!(
-                    "{} {} keys do not match the known template",
-                    self.format.label(),
-                    self.format.mapping()
-                ),
+                msg!(KEYS_DO_NOT, self.format.label(), self.format.mapping()),
             ));
         }
         Ok(())
@@ -241,13 +228,7 @@ impl Matched {
                 Format::Yaml => "sequence",
                 _ => "array",
             };
-            return Err(self.shape(
-                path,
-                format!(
-                    "{} {kind} length does not match the known template",
-                    self.format.label()
-                ),
-            ));
+            return Err(self.shape(path, msg!(LENGTH_DOES_NOT, self.format.label(), kind)));
         }
         for (index, (template, rendered)) in template.iter().zip(rendered).enumerate() {
             let child = path
@@ -277,8 +258,8 @@ impl Matched {
         self.compared_values += 1;
         for capture in matched.captures {
             if self.captures.len() >= self.maximum {
-                return Err(errors.input_limit.error(format!(
-                    "{} extraction exceeded the maximum of {} occurrences",
+                return Err(errors.input_limit.error(msg!(
+                    EXTRACTION_EXCEEDED_THE,
                     self.format.label(),
                     self.maximum
                 )));
@@ -308,9 +289,7 @@ impl Matched {
                 Format::Toml => "TOML table and value keys must be static",
                 Format::Yaml => "YAML mapping keys must be static strings",
             };
-            return Err(errors.value.error(format!(
-                "{description}; placeholders in keys are unsupported"
-            )));
+            return Err(errors.value.error(msg!(PLACEHOLDERS_IN_KEYS, description)));
         }
         Ok(())
     }

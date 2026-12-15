@@ -212,8 +212,9 @@ impl<'a> ExtractRequest<'a> {
         let mut include = BTreeSet::new();
         for variable in self.include {
             if !include.insert(variable) {
-                return Err(ExtractError::invalid_request(format!(
-                    "duplicate include variable: {variable}"
+                return Err(ExtractError::invalid_request(msg!(
+                    DUPLICATE_INCLUDE_VARIABLE,
+                    variable
                 )));
             }
         }
@@ -221,13 +222,15 @@ impl<'a> ExtractRequest<'a> {
         let mut exclude = BTreeSet::new();
         for variable in self.exclude {
             if !exclude.insert(variable) {
-                return Err(ExtractError::invalid_request(format!(
-                    "duplicate exclude variable: {variable}"
+                return Err(ExtractError::invalid_request(msg!(
+                    DUPLICATE_EXCLUDE_VARIABLE,
+                    variable
                 )));
             }
             if include.contains(variable) {
-                return Err(ExtractError::invalid_request(format!(
-                    "variable appears in both include and exclude filters: {variable}"
+                return Err(ExtractError::invalid_request(msg!(
+                    VARIABLE_APPEARS_IN,
+                    variable
                 )));
             }
         }
@@ -305,10 +308,7 @@ impl<P, S> ExtractionReport<P, S> {
                 duplicate_diagnostics.push(ExtractionDiagnostic::new(
                     ambiguity_code,
                     ExtractionDiagnosticKind::Ambiguous,
-                    format!(
-                        "variable has multiple structural occurrences: {}",
-                        occurrence.variable
-                    ),
+                    msg!(VARIABLE_HAS_MULTIPLE, occurrence.variable),
                     Some(OccurrenceIndex(index)),
                 ));
             }

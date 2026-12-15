@@ -15,14 +15,11 @@ pub(super) fn validate_var_object(
         let variable_name = VariableName::new(key.clone()).map_err(|error| {
             ConfigError::new(
                 DiagnosticCode::ErrConfigVarfile,
-                format!("invalid var-file key `{key}`: {error}"),
+                msg!(INVALID_VAR_FILE, key, error),
             )
         })?;
         let value = value.map_err(|error| {
-            ConfigError::new(
-                error.code(),
-                format!("invalid var-file value for `{key}`: {error}"),
-            )
+            ConfigError::new(error.code(), msg!(INVALID_VAR_FILE_2, key, error))
         })?;
         vars.insert(variable_name, value);
     }

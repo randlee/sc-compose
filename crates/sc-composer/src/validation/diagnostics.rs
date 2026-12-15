@@ -51,7 +51,7 @@ pub(super) fn collect_policy_diagnostics(
                 DiagnosticSeverity::Warning
             },
             DiagnosticCode::ErrValUndeclaredToken,
-            format!("undeclared referenced token: {variable}"),
+            msg!(UNDECLARED_REFERENCED_TOKEN, variable),
         )
         .with_path(resolved_path.to_path_buf());
 
@@ -131,9 +131,7 @@ fn json_mode_diagnostics(
                     Diagnostic::new(
                         DiagnosticSeverity::Error,
                         DiagnosticCode::ErrJsonLegacyNonString,
-                        format!(
-                            "legacy JSON escape mode requires a string value for quoted placeholder `{name}`"
-                        ),
+                        msg!(LEGACY_JSON_ESCAPE, name),
                     )
                     .with_path(resolved_path.to_path_buf()),
                 );
@@ -172,12 +170,12 @@ fn json_mode_include_conflict_diagnostics(
                 Diagnostic::new(
                     DiagnosticSeverity::Error,
                     DiagnosticCode::ErrJsonModeIncludeConflict,
-                    format!(
-                        "included template JSON escape mode conflicts with root: root `{}` uses effective mode `{}`, but included template `{}` declares `{}`; included templates must match the root mode",
+                    msg!(
+                        INCLUDED_TEMPLATE_JSON,
                         resolved_path.display(),
                         serde_json::json!(root_mode),
                         path.display(),
-                        serde_json::json!(included_mode),
+                        serde_json::json!(included_mode)
                     ),
                 )
                 .with_path(resolved_path.to_path_buf())
@@ -230,7 +228,7 @@ fn push_unbound_variable_diagnostics(
         let diagnostic = Diagnostic::new(
             severity,
             DiagnosticCode::ErrValUnboundVariable,
-            format!("unbound variable: {variable}"),
+            msg!(UNBOUND_VARIABLE, variable),
         )
         .with_path(resolved_path.to_path_buf());
 
@@ -280,7 +278,7 @@ fn push_extra_input_diagnostics(
         let diagnostic = Diagnostic::new(
             severity,
             DiagnosticCode::ErrValExtraInput,
-            format!("extra provided variable: {variable}"),
+            msg!(EXTRA_PROVIDED_VARIABLE, variable),
         )
         .with_path(resolved_path.to_path_buf());
 
@@ -303,15 +301,9 @@ pub(super) fn missing_frontmatter_warnings_for_path(
                 return None;
             }
             let message = if path == resolved_path {
-                format!(
-                    "root template has no frontmatter; run `sc-compose frontmatter-init {}`",
-                    resolved_path.display()
-                )
+                msg!(ROOT_TEMPLATE_HAS, resolved_path.display())
             } else {
-                format!(
-                    "included file has no frontmatter; run `sc-compose frontmatter-init {}`",
-                    path.display()
-                )
+                msg!(INCLUDED_FILE_HAS, path.display())
             };
             Some(
                 Diagnostic::new(
@@ -383,7 +375,7 @@ fn default_usage_diagnostics(state: &ValidationState) -> Vec<Diagnostic> {
             let diagnostic = Diagnostic::new(
                 DiagnosticSeverity::Info,
                 DiagnosticCode::InfoValDefaultUsed,
-                format!("variable {variable} not provided, using default: {value_json}"),
+                msg!(VARIABLE_NOT_PROVIDED, variable, value_json),
             );
 
             Some(match source {

@@ -79,15 +79,13 @@ fn map_parse_error(
             error,
         )
     } else if template {
-        ERRORS.template.with_source(
-            format!("JSON template is not a supported known document: {message}"),
-            error,
-        )
+        ERRORS
+            .template
+            .with_source(msg!(JSON_TEMPLATE_IS, message), error)
     } else {
-        ERRORS.malformed.with_source(
-            format!("JSON parser rejected rendered input: {message}"),
-            error,
-        )
+        ERRORS
+            .malformed
+            .with_source(msg!(JSON_PARSER_REJECTED, message), error)
     }
 }
 
@@ -105,15 +103,13 @@ fn parse_document(source: &str, template: bool) -> Result<serde_json::Value, Ext
         })?;
     deserializer.end().map_err(|error| {
         if template {
-            ERRORS.template.with_source(
-                format!("JSON template contains trailing input: {error}"),
-                error,
-            )
+            ERRORS
+                .template
+                .with_source(msg!(JSON_TEMPLATE_CONTAINS, error), error)
         } else {
-            ERRORS.malformed.with_source(
-                format!("JSON rendered input contains trailing input: {error}"),
-                error,
-            )
+            ERRORS
+                .malformed
+                .with_source(msg!(JSON_RENDERED_INPUT, error), error)
         }
     })?;
     serde_json::to_value(value).map_err(|error| map_parse_error(error, None, template, source))

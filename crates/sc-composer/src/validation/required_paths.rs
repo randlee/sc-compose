@@ -42,7 +42,7 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
                     DiagnosticCode::ErrValMissingRequired,
                     origin,
                     variable,
-                    format!("missing required variable: {variable}"),
+                    msg!(MISSING_REQUIRED_VARIABLE, variable),
                     include_chain.clone(),
                     source,
                 ));
@@ -52,7 +52,7 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
                     DiagnosticCode::ErrValMissingNestedField,
                     origin,
                     variable,
-                    format!("missing required nested field: {missing_path}"),
+                    msg!(MISSING_REQUIRED_NESTED, missing_path),
                     include_chain.clone(),
                     source,
                 ));
@@ -62,9 +62,7 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
                     DiagnosticCode::ErrValShapeMismatch,
                     origin,
                     variable,
-                    format!(
-                        "required nested field path {variable} expected an object at {at_path}"
-                    ),
+                    msg!(REQUIRED_NESTED_FIELD, variable, at_path),
                     include_chain.clone(),
                     source,
                 ));

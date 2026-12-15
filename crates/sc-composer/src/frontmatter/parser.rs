@@ -29,7 +29,7 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
             if duplicate {
                 return Err(ConfigError::new(
                     DiagnosticCode::ErrConfigParse,
-                    format!("failed to parse YAML frontmatter block starting at line {block_line}: {error}"),
+                    msg!(FAILED_TO_PARSE_2, block_line, error),
                 )
                 .with_source(error)
                 .into());
@@ -192,11 +192,13 @@ fn unknown_key_diagnostics(content: &str) -> Vec<Diagnostic> {
             let serde_yaml::Value::String(key) = key else {
                 return None;
             };
-            (!is_recognized_key(key)).then(|| Diagnostic::new(
-            DiagnosticSeverity::Warning,
-            DiagnosticCode::WarnConfigUnknownFrontmatterKey,
-            format!("unknown frontmatter key `{key}` is ignored; put custom data under `metadata`"),
-        ))
+            (!is_recognized_key(key)).then(|| {
+                Diagnostic::new(
+                    DiagnosticSeverity::Warning,
+                    DiagnosticCode::WarnConfigUnknownFrontmatterKey,
+                    msg!(UNKNOWN_FRONTMATTER_KEY, key),
+                )
+            })
         })
         .collect()
 }

@@ -173,9 +173,9 @@ pub fn write_composed(
 
 fn write_output(rendered: &str, output: &Path) -> Result<usize, WriteError> {
     let mut file = File::create(output)
-        .map_err(|error| io_error(format!("failed to write {}", output.display()), error))?;
+        .map_err(|error| io_error(msg!(FAILED_TO_WRITE, output.display()), error))?;
     file.write_all(rendered.as_bytes())
-        .map_err(|error| io_error(format!("failed to write {}", output.display()), error))?;
+        .map_err(|error| io_error(msg!(FAILED_TO_WRITE_2, output.display()), error))?;
     Ok(rendered.len())
 }
 
@@ -200,7 +200,7 @@ fn append_json_record_with_lock(
         .create(true)
         .truncate(false)
         .open(output)
-        .map_err(|error| io_error(format!("failed to open {}", output.display()), error))?;
+        .map_err(|error| io_error(msg!(FAILED_TO_OPEN, output.display()), error))?;
     lock(&file).map_err(|error| {
         WriteError::new(
             DiagnosticCode::ErrRenderWrite,
@@ -214,7 +214,7 @@ fn append_json_record_with_lock(
         .map_err(|error| {
             WriteError::new(
                 DiagnosticCode::ErrRenderWrite,
-                format!("failed to inspect append target {}", output.display()),
+                msg!(FAILED_TO_INSPECT, output.display()),
                 Vec::new(),
             )
             .with_source(error)
@@ -262,8 +262,8 @@ fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, Wr
         serde_json::from_str(checked.body()).map_err(|error| {
             WriteError::new(
                 DiagnosticCode::ErrRenderJsonMalformed,
-                format!(
-                    "failed to parse checked JSON from template {}",
+                msg!(
+                    FAILED_TO_PARSE,
                     crate::path_utils::display_path(template_path).display()
                 ),
                 Vec::new(),
@@ -295,8 +295,9 @@ fn append_failure(
         ),
         Err(rollback_error) => WriteError::new(
             DiagnosticCode::ErrRenderWrite,
-            format!(
-                "failed to append JSON record; rollback also failed ({rollback_error}); a partial last line may remain; inspect and restore the append target {}",
+            msg!(
+                FAILED_TO_APPEND,
+                rollback_error,
                 crate::escape_human_text(&output.display().to_string())
             ),
             vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
@@ -336,7 +337,7 @@ fn render_would_change(output: &Path, rendered: &str) -> Result<bool, WriteError
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(true),
         Err(error) => Err(WriteError::new(
             DiagnosticCode::ErrRenderWrite,
-            format!("failed to read {}", output.display()),
+            msg!(FAILED_TO_READ_4, output.display()),
             Vec::new(),
         )
         .with_source(error)),

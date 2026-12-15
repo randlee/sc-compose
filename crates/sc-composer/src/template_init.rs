@@ -44,7 +44,7 @@ impl TemplateInitPass {
                     .map_err(|error| {
                         ConfigError::new(
                             DiagnosticCode::ErrConfigParse,
-                            format!("invalid template-init variable `{name}`: {error}"),
+                            msg!(INVALID_TEMPLATE_INIT, name, error),
                         )
                     })
             })
@@ -174,10 +174,7 @@ fn apply_replacements(
     if !missing.is_empty() {
         return Err(ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!(
-                "values not found in file: {}. Check for typos or differences in whitespace/encoding.",
-                missing.join(", ")
-            ),
+            msg!(VALUES_NOT_FOUND, missing.join(", ")),
         ));
     }
 
@@ -209,10 +206,7 @@ fn apply_replacements(
     if !unavailable.is_empty() {
         return Err(ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!(
-                "values could not be substituted without overlap: {}. Check for typos, duplicate literal assignments, or overlapping replacements.",
-                unavailable.join(", ")
-            ),
+            msg!(VALUES_COULD_NOT, unavailable.join(", ")),
         ));
     }
 

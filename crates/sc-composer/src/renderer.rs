@@ -511,8 +511,8 @@ impl Renderer {
                 .line()
                 .map_or_else(String::new, |line| format!(" ({template_name}:{line})"));
             let message = match expression {
-                Some(expression) => format!("undefined variable: {expression}{location}"),
-                None => format!("undefined value{location}"),
+                Some(expression) => msg!(UNDEFINED_VARIABLE, expression, location),
+                None => msg!(UNDEFINED_VALUE, location),
             };
             coded_engine_error(
                 error,

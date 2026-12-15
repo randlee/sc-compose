@@ -31,10 +31,7 @@ pub(super) fn match_element(
         return Err(ExtractError::format_error(
             DiagnosticCode::ErrExtractXmlElementMismatch,
             ExtractionDiagnosticKind::Unsupported,
-            format!(
-                "rendered XML element does not match template structure: expected {}, found {}",
-                template.name, rendered.name
-            ),
+            msg!(RENDERED_XML_ELEMENT, template.name, rendered.name),
             RecoveryHintKind::InspectInput {
                 description: "align rendered element names with the known XML template".to_owned(),
             },
@@ -65,10 +62,7 @@ fn match_attributes(
         return Err(ExtractError::format_error(
             DiagnosticCode::ErrExtractXmlAttributeMismatch,
             ExtractionDiagnosticKind::Unsupported,
-            format!(
-                "rendered XML attributes do not match template element {}",
-                template.name
-            ),
+            msg!(RENDERED_XML_ATTRIBUTES, template.name),
             RecoveryHintKind::InspectInput {
                 description: "align rendered XML attributes with the known template".to_owned(),
             },
@@ -147,10 +141,7 @@ fn match_children(
         return Err(ExtractError::format_error(
             DiagnosticCode::ErrExtractXmlChildStructureMismatch,
             ExtractionDiagnosticKind::Unsupported,
-            format!(
-                "rendered XML child structure does not match template element {}",
-                template.name
-            ),
+            msg!(RENDERED_XML_CHILD, template.name),
             RecoveryHintKind::InspectInput {
                 description: "align rendered XML child structure with the known template"
                     .to_owned(),
@@ -219,10 +210,7 @@ fn match_child_sequence(
                 return Err(ExtractError::format_error(
                     DiagnosticCode::ErrExtractXmlChildStructureMismatch,
                     ExtractionDiagnosticKind::Unsupported,
-                    format!(
-                        "rendered XML node structure does not match template element {}",
-                        template.name
-                    ),
+                    msg!(RENDERED_XML_NODE, template.name),
                     RecoveryHintKind::InspectInput {
                         description: "align rendered XML child structure with the known template"
                             .to_owned(),
@@ -314,9 +302,9 @@ fn match_value(
 
 fn check_capture_limit(captures: &[Capture]) -> Result<(), ExtractError> {
     if captures.len() >= MAX_XML_OCCURRENCES {
-        return Err(ERRORS.input_limit.error(format!(
-            "XML extraction exceeded the maximum of {MAX_XML_OCCURRENCES} occurrences"
-        )));
+        return Err(ERRORS
+            .input_limit
+            .error(msg!(XML_EXTRACTION_EXCEEDED, MAX_XML_OCCURRENCES)));
     }
     Ok(())
 }

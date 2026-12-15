@@ -408,8 +408,8 @@ fn render_all_with_observer(
     if contexts.len() != parsed.passes().len() {
         return Err(ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!(
-                "expected {} render contexts for {} passes, got {}",
+            msg!(
+                EXPECTED_RENDER_CONTEXTS,
                 parsed.passes().len(),
                 parsed.passes().len(),
                 contexts.len()
@@ -428,9 +428,7 @@ fn render_all_with_observer(
         if *context_pass_number != header_pass_number {
             return Err(ConfigError::new(
                 DiagnosticCode::ErrConfigParse,
-                format!(
-                    "render context pass {context_pass_number} does not match header pass {header_pass_number}"
-                ),
+                msg!(RENDER_CONTEXT_PASS, context_pass_number, header_pass_number),
             )
             .into());
         }

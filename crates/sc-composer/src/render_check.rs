@@ -107,7 +107,7 @@ impl RenderCheckMeta {
             let source = std::fs::read_to_string(template).map_err(|error| {
                 crate::ConfigError::new(
                     DiagnosticCode::ErrConfigRead,
-                    format!("failed to read template metadata {}", template.display()),
+                    msg!(FAILED_TO_READ_2, template.display()),
                 )
                 .with_source(error)
                 .with_recovery_hint(crate::RecoveryHint::new(
@@ -298,8 +298,7 @@ impl OutputCheckError {
     pub fn with_failing_pass(mut self, pass_number: Option<u8>) -> Self {
         if let Some(pass_number) = pass_number {
             for diagnostic in &mut self.diagnostics {
-                diagnostic.message =
-                    format!("{} (after render pass {pass_number})", diagnostic.message);
+                diagnostic.message = msg!(AFTER_RENDER_PASS, diagnostic.message, pass_number);
             }
         }
         self
@@ -395,12 +394,24 @@ pub fn check_rendered_output_with_meta(
         let line = prefix.bytes().filter(|byte| *byte == b'\n').count() + 1;
         let column = prefix.rsplit('\n').next().map_or(0, str::len) + 1;
         return Err(OutputCheckError {
-            reason: OutputCheckReason::JsonDepthLimit { limit: MAX_JSON_NESTING_DEPTH },
-            diagnostics: vec![Diagnostic::new(
-                DiagnosticSeverity::Error,
-                DiagnosticCode::ErrRenderJsonDepthLimit,
-                format!("rendered JSON exceeds the maximum nesting depth of {MAX_JSON_NESTING_DEPTH} at line {line}, column {column}, byte offset {byte_offset}"),
-            ).with_path(&meta.template).with_location(line, column)],
+            reason: OutputCheckReason::JsonDepthLimit {
+                limit: MAX_JSON_NESTING_DEPTH,
+            },
+            diagnostics: vec![
+                Diagnostic::new(
+                    DiagnosticSeverity::Error,
+                    DiagnosticCode::ErrRenderJsonDepthLimit,
+                    msg!(
+                        RENDERED_JSON_EXCEEDS,
+                        MAX_JSON_NESTING_DEPTH,
+                        line,
+                        column,
+                        byte_offset
+                    ),
+                )
+                .with_path(&meta.template)
+                .with_location(line, column),
+            ],
         });
     }
     let Some(error) = parse_error else {
@@ -416,9 +427,7 @@ pub fn check_rendered_output_with_meta(
     let diagnostic = Diagnostic::new(
         DiagnosticSeverity::Error,
         DiagnosticCode::ErrRenderJsonMalformed,
-        format!(
-            "rendered JSON is invalid at line {line}, column {column}, byte offset {byte_offset}"
-        ),
+        msg!(RENDERED_JSON_IS, line, column, byte_offset),
     )
     .with_path(&meta.template)
     .with_location(line, column);
@@ -494,8 +503,8 @@ pub fn context_summary(
         }
     }
 
-    format!(
-        "{} explicit caller values{}; {} environment values{}; {} template-pack defaults{}; {} root frontmatter defaults{}; {} included frontmatter defaults{}",
+    msg!(
+        EXPLICIT_CALLER_VALUES,
         explicit.len(),
         format_context_names(&explicit),
         environment.len(),
@@ -505,7 +514,7 @@ pub fn context_summary(
         root_defaults.len(),
         format_context_names(&root_defaults),
         included_defaults.len(),
-        format_context_names(&included_defaults),
+        format_context_names(&included_defaults)
     )
 }
 

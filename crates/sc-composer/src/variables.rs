@@ -32,7 +32,7 @@ pub fn environment_entries(
         .filter(|(name, _)| name.as_encoded_bytes().starts_with(prefix.as_bytes()))
         .map(|(name, value)| {
             let name = decode_environment_value(name, "environment variable name")?;
-            let value = decode_environment_value(value, &format!("environment variable `{name}`"))?;
+            let value = decode_environment_value(value, &msg!(ENVIRONMENT_VARIABLE, name))?;
             Ok((name, value))
         })
         .collect()
@@ -42,10 +42,7 @@ fn decode_environment_value(value: OsString, label: &str) -> Result<String, Conf
     value.into_string().map_err(|invalid| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!(
-                "{label} is not valid Unicode: `{}`",
-                invalid.to_string_lossy()
-            ),
+            msg!(IS_NOT_VALID, label, invalid.to_string_lossy()),
         )
     })
 }
@@ -78,7 +75,7 @@ pub fn collect_variables(
                 let name = VariableName::new(name).map_err(|error| {
                     ConfigError::new(
                         DiagnosticCode::ErrConfigParse,
-                        format!("invalid environment-derived variable `{suffix}`: {error}"),
+                        msg!(INVALID_ENVIRONMENT_DERIVED, suffix, error),
                     )
                 })?;
                 values.insert(name, InputValue::String(value));
@@ -92,7 +89,7 @@ pub fn collect_variables(
         let name = VariableName::new(key.clone()).map_err(|error| {
             ConfigError::new(
                 DiagnosticCode::ErrConfigParse,
-                format!("invalid `--var` name `{key}`: {error}"),
+                msg!(INVALID_VAR_NAME, key, error),
             )
             .with_recovery_hint(RecoveryHint::new(
                 RecoveryHintKind::ReviewConfiguration {

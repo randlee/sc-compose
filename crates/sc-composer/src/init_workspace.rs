@@ -15,7 +15,7 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
     let canonical_root = std::fs::canonicalize(root).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!("failed to canonicalize workspace root: {}", root.display()),
+            msg!(FAILED_TO_CANONICALIZE, root.display()),
         )
         .with_source(error)
     })?;
@@ -40,7 +40,7 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
         std::fs::create_dir_all(&prompts_dir).map_err(|error| {
             ConfigError::new(
                 DiagnosticCode::ErrConfigReadonly,
-                format!("failed to create prompts dir: {}", prompts_dir.display()),
+                msg!(FAILED_TO_CREATE, prompts_dir.display()),
             )
             .with_source(error)
         })?;
@@ -54,7 +54,7 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
         std::fs::write(&gitignore, current_gitignore).map_err(|error| {
             ConfigError::new(
                 DiagnosticCode::ErrConfigReadonly,
-                format!("failed to update gitignore: {}", gitignore.display()),
+                msg!(FAILED_TO_UPDATE, gitignore.display()),
             )
             .with_source(error)
         })?;
@@ -109,7 +109,7 @@ pub fn read_optional_text_file(path: &Path) -> Result<String, ComposeError> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
         Err(error) => Err(ConfigError::new(
             DiagnosticCode::ErrConfigRead,
-            format!("failed to read text file: {}", path.display()),
+            msg!(FAILED_TO_READ, path.display()),
         )
         .with_source(error)
         .into()),
@@ -125,7 +125,7 @@ fn scan_templates(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
     .map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!("failed to scan templates in {}", error.path.display()),
+            msg!(FAILED_TO_SCAN, error.path.display()),
         )
         .with_source(error.source)
         .into()

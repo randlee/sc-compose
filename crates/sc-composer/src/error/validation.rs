@@ -52,7 +52,7 @@ impl ValidationError {
     pub(crate) fn duplicate_variable(variable: &VariableName) -> Self {
         Self::new(
             DiagnosticCode::ErrValDuplicate,
-            format!("duplicate frontmatter variable declaration: {variable}"),
+            msg!(DUPLICATE_FRONTMATTER_VARIABLE, variable),
         )
         .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
             key: "required_variables".to_owned(),

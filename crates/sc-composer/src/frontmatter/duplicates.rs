@@ -137,8 +137,8 @@ impl<'de> Visitor<'de> for ValueSeed<'_> {
                 if let Some(duplicate) = self.duplicate {
                     duplicate.set(true);
                 }
-                return Err(A::Error::custom(format!(
-                    "duplicate entry with key {}",
+                return Err(A::Error::custom(msg!(
+                    DUPLICATE_ENTRY_WITH,
                     key.as_str()
                         .map_or_else(|| format!("{key:?}"), str::to_owned)
                 )));

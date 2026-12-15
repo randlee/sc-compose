@@ -39,9 +39,8 @@ pub type RawExtractionReport = ExtractionReport<RawPathSegment, RawExtractionSou
 pub(crate) fn extract_raw(
     request: &ExtractRequest<'_>,
 ) -> Result<RawExtractionReport, ExtractError> {
-    let parsed_template = parse_template_document(request.template).map_err(|error| {
-        template_error(format!("raw-text template frontmatter is invalid: {error}"))
-    })?;
+    let parsed_template = parse_template_document(request.template)
+        .map_err(|error| template_error(msg!(RAW_TEXT_TEMPLATE, error)))?;
     let template = parsed_template.body();
     if template.contains("{%") || template.contains("{#") {
         return Err(template_error(

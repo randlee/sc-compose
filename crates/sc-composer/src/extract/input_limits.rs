@@ -10,9 +10,12 @@ pub(super) fn validate_input_size(
     input_limit_error: &super::error::ErrorSpec,
 ) -> Result<(), ExtractError> {
     if source.len() > maximum_bytes {
-        return Err(input_limit_error.error(format!(
-            "{format} {label} input is {} bytes; maximum is {maximum_bytes} bytes",
-            source.len()
+        return Err(input_limit_error.error(msg!(
+            INPUT_IS_BYTES,
+            format,
+            label,
+            source.len(),
+            maximum_bytes
         )));
     }
     Ok(())

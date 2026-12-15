@@ -44,7 +44,7 @@ pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ExtractError> {
     let mut elements = Vec::new();
     loop {
         let event = reader.read_event().map_err(|error| {
-            super::malformed_with_source(format!("XML parser rejected input: {error}"), error)
+            super::malformed_with_source(msg!(XML_PARSER_REJECTED, error), error)
         })?;
         match event {
             Event::Start(element) => {
@@ -132,33 +132,26 @@ fn configured_reader(source: &str) -> Reader<&[u8]> {
 fn decode_reference(reference: &quick_xml::events::BytesRef<'_>) -> Result<String, ExtractError> {
     let name = reference
         .decode()
-        .map_err(|error| {
-            super::malformed_with_source(format!("invalid XML entity: {error}"), error)
-        })?
+        .map_err(|error| super::malformed_with_source(msg!(INVALID_XML_ENTITY, error), error))?
         .into_owned();
     let value = unescape(&format!("&{name};"))
-        .map_err(|error| {
-            super::malformed_with_source(format!("invalid XML entity: {error}"), error)
-        })?
+        .map_err(|error| super::malformed_with_source(msg!(INVALID_XML_ENTITY_2, error), error))?
         .into_owned();
     Ok(value)
 }
 
 fn decode_xml_text(bytes: &[u8]) -> Result<String, ExtractError> {
-    let raw = std::str::from_utf8(bytes).map_err(|error| {
-        super::malformed_with_source(format!("invalid XML text: {error}"), error)
-    })?;
+    let raw = std::str::from_utf8(bytes)
+        .map_err(|error| super::malformed_with_source(msg!(INVALID_XML_TEXT, error), error))?;
     unescape(raw)
         .map(std::borrow::Cow::into_owned)
-        .map_err(|error| {
-            super::malformed_with_source(format!("invalid XML text entity: {error}"), error)
-        })
+        .map_err(|error| super::malformed_with_source(msg!(INVALID_XML_TEXT_2, error), error))
 }
 
 fn decode_xml_cdata(bytes: &[u8]) -> Result<String, ExtractError> {
     std::str::from_utf8(bytes)
         .map(str::to_owned)
-        .map_err(|error| super::malformed_with_source(format!("invalid XML CDATA: {error}"), error))
+        .map_err(|error| super::malformed_with_source(msg!(INVALID_XML_CDATA, error), error))
 }
 
 fn reject_post_root_content(
@@ -176,9 +169,7 @@ fn reject_post_root_content(
 fn decode_name(bytes: &[u8]) -> Result<String, ExtractError> {
     std::str::from_utf8(bytes)
         .map(str::to_owned)
-        .map_err(|error| {
-            super::malformed_with_source(format!("XML name is not valid UTF-8: {error}"), error)
-        })
+        .map_err(|error| super::malformed_with_source(msg!(XML_NAME_IS, error), error))
 }
 
 fn decode_attributes(
@@ -188,13 +179,13 @@ fn decode_attributes(
     let mut attributes = BTreeMap::new();
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|error| {
-            super::malformed_with_source(format!("invalid XML attribute: {error}"), error)
+            super::malformed_with_source(msg!(INVALID_XML_ATTRIBUTE, error), error)
         })?;
         let name = decode_name(attribute.key.as_ref())?;
         let value = attribute
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
             .map_err(|error| {
-                super::malformed_with_source(format!("invalid XML attribute value: {error}"), error)
+                super::malformed_with_source(msg!(INVALID_XML_ATTRIBUTE_2, error), error)
             })?
             .into_owned();
         attributes.insert(name, value);
@@ -247,9 +238,9 @@ fn attach_text(
 
 fn validate_parse_depth(depth: usize) -> Result<(), ExtractError> {
     if depth > MAXIMUM_NESTING_DEPTH {
-        return Err(ERRORS.input_limit.error(format!(
-            "XML nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}"
-        )));
+        return Err(ERRORS
+            .input_limit
+            .error(msg!(XML_NESTING_DEPTH, MAXIMUM_NESTING_DEPTH)));
     }
     Ok(())
 }

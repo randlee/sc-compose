@@ -42,7 +42,7 @@ pub(super) fn extract<T, P, S: Clone>(
         crate::frontmatter::parse_template_document(request.template).map_err(|error| {
             errors
                 .template
-                .error(format!("{label} template frontmatter is invalid: {error}"))
+                .error(msg!(TEMPLATE_FRONTMATTER_IS, label, error))
         })?;
     let template = parse(parsed.body(), true)?;
     let rendered = parse(request.rendered, false)?;

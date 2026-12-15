@@ -375,9 +375,12 @@ impl FormatErrors {
     }
 
     pub(super) fn missing_path(&self, path: &str, key: &str) -> ExtractError {
-        self.missing_path.error(format!(
-            "{} path {path} is missing {} key {key}",
-            self.name, self.missing_key_kind
+        self.missing_path.error(msg!(
+            PATH_IS_MISSING,
+            self.name,
+            path,
+            self.missing_key_kind,
+            key
         ))
     }
 

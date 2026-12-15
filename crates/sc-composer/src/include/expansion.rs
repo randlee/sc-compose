@@ -188,7 +188,7 @@ fn expand_file(
     if stack.len() > usize::from(max_depth.get()) {
         return Err(IncludeError::new(
             DiagnosticCode::ErrIncludeDepth,
-            format!("include depth exceeded maximum of {}", max_depth.get()),
+            msg!(INCLUDE_DEPTH_EXCEEDED, max_depth.get()),
             stack.clone(),
         )
         .into());
@@ -198,7 +198,7 @@ fn expand_file(
         cycle_stack.push(path_buf.clone());
         return Err(IncludeError::new(
             DiagnosticCode::ErrIncludeCycle,
-            format!("include cycle detected at {}", path.display()),
+            msg!(INCLUDE_CYCLE_DETECTED, path.display()),
             cycle_stack,
         )
         .into());
@@ -357,7 +357,7 @@ fn read_and_hash_source(
         return state.source_texts.get(path).cloned().ok_or_else(|| {
             IncludeError::new(
                 DiagnosticCode::ErrConfigRead,
-                format!("cached include source is unavailable: {}", path.display()),
+                msg!(CACHED_INCLUDE_SOURCE, path.display()),
                 stack.to_vec(),
             )
             .into()
@@ -379,7 +379,7 @@ fn read_and_hash_source(
     .map_err(|error| {
         IncludeError::new(
             DiagnosticCode::ErrConfigRead,
-            format!("failed to hash template {}: {error}", path.display()),
+            msg!(FAILED_TO_HASH, path.display(), error),
             stack.to_vec(),
         )
     })?
@@ -389,7 +389,7 @@ fn read_and_hash_source(
     String::from_utf8(raw_bytes).map_err(|error| {
         IncludeError::new(
             DiagnosticCode::ErrConfigRead,
-            format!("template file is not valid UTF-8: {}", path.display()),
+            msg!(TEMPLATE_FILE_IS, path.display()),
             stack.to_vec(),
         )
         .with_source(error)

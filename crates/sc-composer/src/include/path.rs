@@ -47,8 +47,8 @@ pub(super) fn canonicalize_include(
         }
         Err(escape) => Err(IncludeError::new(
             DiagnosticCode::ErrIncludeEscape,
-            format!(
-                "include path escapes confinement root: {}",
+            msg!(
+                INCLUDE_PATH_ESCAPES,
                 crate::path_utils::display_path(&escape.candidate).display()
             ),
             stack.to_vec(),

@@ -101,7 +101,7 @@ pub(crate) fn canonicalize_with_roots(
     let root = ConfiningRoot::new(root_path).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!("failed to canonicalize root: {}", root_path.display()),
+            msg!(FAILED_TO_CANONICALIZE_2, root_path.display()),
         )
         .with_source(error)
     })?;
@@ -125,8 +125,8 @@ pub(crate) fn canonicalize_with_roots(
         }
         Err(ContainmentEscape { candidate }) => Err(ResolveError::new(
             DiagnosticCode::ErrResolveEscape,
-            format!(
-                "template path escapes configured roots: {}",
+            msg!(
+                TEMPLATE_PATH_ESCAPES,
                 crate::path_utils::display_path(&candidate).display()
             ),
             vec![candidate],
