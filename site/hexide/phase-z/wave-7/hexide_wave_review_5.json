@@ -1,0 +1,4 @@
+{"reviewer":"hexide-bd-reviewer","mode":"aggressive","scope":"crates/sc-compose-packs","frozen_head":"944ae8399c1a7c601409d9cf9fbc0e5a805e140e","crates":[{"crate":"crates/sc-compose-packs","lines_reviewed":910}],"findings":[
+{"id":"comp-phase-z.237","severity":"minor","location":"crates/sc-compose-packs/src/lib.rs:137-150; src/store.rs:495-506","summary":"ctx and PackError::context are two helpers for one job; copy_file hand-builds the two-argument case. Make ctx take &[&dyn Display], delete PackError::context, retarget its test","net_line_delta":-8,"outcome":"open"},
+{"id":"comp-phase-z.238","severity":"minor","location":"crates/sc-compose-packs/src/catalog.rs:79-112","summary":"nearest_example is a pub(crate) function with one caller; inline into suggest","net_line_delta":-4,"outcome":"open"}
+],"net_line_delta":-12,"summary":"All 910 production lines read; boundary respected; two minor removals; everything else already filed, declined, or controlled API."}
