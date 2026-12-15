@@ -1554,7 +1554,7 @@ Layout rules:
   - templates list and named lookup operate on subdirectories and resolve the
     single root-level `*.j2` entry file when renderable,
   - `PackError::AlreadyExists` is the structured duplicate-import path,
-  - `PackError::NotRenderable` is reserved for zero-or-many root-level
+  - `PackError::TemplateCount` (kind `PackErrorKind::NotRenderable`) is reserved for zero-or-many root-level
     `*.j2` files,
   - manifest and filesystem read failures are `PackError` read/parse
     variants (amended 2026-12-14: one error type; comp-hnh2v.127).
