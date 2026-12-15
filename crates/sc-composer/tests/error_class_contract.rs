@@ -14,6 +14,7 @@ fn every_code_keeps_its_v190_class() {
     assert_eq!(V190.len(), DiagnosticCode::ALL.len());
     for (code, (wire, class, _, _)) in DiagnosticCode::ALL.iter().zip(V190) {
         assert_eq!(code.as_str(), *wire);
+        assert_eq!(serde_json::to_string(code).unwrap(), format!("\"{wire}\""));
         assert_eq!(code.class(), *class, "{wire}");
     }
 }

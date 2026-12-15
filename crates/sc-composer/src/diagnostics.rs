@@ -1,5 +1,6 @@
 //! Structured diagnostics and stable `ERR_*` codes.
 
+mod code_table;
 mod envelope;
 mod filesystem;
 mod record;
