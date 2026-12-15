@@ -363,12 +363,14 @@ fn fallback_exception(
 pub(crate) fn reports_error_to_pyerr(error: sc_compose_reports::ReportsError) -> PyErr {
     let code = error.code().map(DiagnosticCode::as_str);
     match error {
-        sc_compose_reports::ReportsError::Usage { detail, .. } => {
-            let py_error = exception_with_attrs(|types| &types.config, &detail.to_string(), code);
-            attach_error_source(py_error, std::error::Error::source(&detail))
-        }
-        sc_compose_reports::ReportsError::RenderWrite { detail } => {
-            let py_error = exception_with_attrs(|types| &types.render, &detail.to_string(), code);
+        sc_compose_reports::ReportsError::Failed { detail } => {
+            let select: fn(&ExceptionTypes) -> &Py<PyType> =
+                if detail.code == DiagnosticCode::ErrRenderWrite {
+                    |types| &types.render
+                } else {
+                    |types| &types.config
+                };
+            let py_error = exception_with_attrs(select, &detail.to_string(), code);
             attach_error_source(py_error, std::error::Error::source(&detail))
         }
         sc_compose_reports::ReportsError::Compose(error) => compose_error_to_pyerr(*error),

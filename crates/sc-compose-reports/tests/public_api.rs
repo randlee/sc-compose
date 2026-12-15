@@ -418,10 +418,7 @@ fn reports_init_write_error_chain_names_cause_once() {
     let root = Scratch::new();
     fs::write(root.0.join("reports"), "not a directory").unwrap();
     let error = reports_init(&root.0).expect_err("write must fail");
-    assert!(matches!(
-        error,
-        sc_compose_reports::ReportsError::RenderWrite { .. }
-    ));
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
     let mut messages = vec![error.to_string()];
     let mut cause = error.source();
     let mut io_message = None;
