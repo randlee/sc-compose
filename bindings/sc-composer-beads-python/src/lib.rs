@@ -641,7 +641,7 @@ fn load_execution_config(
             .into_iter()
             .map(|root| root.path)
             .collect(),
-        settings.bd_executable.map(|path| path.value),
+        settings.bd_executable,
     ))
 }
 

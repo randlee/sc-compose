@@ -28,7 +28,7 @@ fn data_dir_default_from_exe_dir() {
     let dir = tempfile::tempdir().unwrap();
     let settings = load(&context(dir.path(), Some(dir.path())));
     assert_eq!(
-        settings.data_dir.unwrap().value,
+        settings.data_dir.unwrap(),
         dir.path().join("bin/../share/sc-compose")
     );
 }
@@ -189,10 +189,10 @@ fn explicit_environment_overrides_file_paths() {
         .push(("SC_LOG_ROOT".into(), "env-log".into()));
     let settings = load(&ctx);
     assert_eq!(
-        settings.templates_dir.unwrap().value,
+        settings.templates_dir.unwrap(),
         dir.path().canonicalize().unwrap().join("env-templates")
     );
-    assert_eq!(settings.log_root.value, Path::new("env-log").to_path_buf());
+    assert_eq!(settings.log_root, Path::new("env-log").to_path_buf());
 }
 
 #[test]
@@ -242,8 +242,14 @@ fn invalid_override_warns_and_uses_default() {
         .push(("APPDATA".into(), dir.path().as_os_str().to_owned()));
     let settings = load(&ctx);
     assert_eq!(
-        settings.templates_dir.unwrap().source,
-        SettingSource::BuiltIn
+        settings.templates_dir.unwrap(),
+        dir.path().join(if cfg!(target_os = "macos") {
+            "Library/Application Support/sc-compose/templates"
+        } else if cfg!(windows) {
+            "sc-compose/templates"
+        } else {
+            ".local/share/sc-compose/templates"
+        })
     );
     assert!(settings.warnings.iter().any(|warning| matches!(warning, ConfigWarning::InvalidValue { key, .. } if key == "templates_dir")));
 }
@@ -317,10 +323,7 @@ fn log_root_default_uses_current_dir_not_workspace_root() {
     std::fs::create_dir_all(&cwd).unwrap();
     let mut ctx = context(&work, None);
     ctx.current_dir = cwd.canonicalize().unwrap();
-    assert_eq!(
-        load(&ctx).log_root.value,
-        ctx.current_dir.join(".sc-compose")
-    );
+    assert_eq!(load(&ctx).log_root, ctx.current_dir.join(".sc-compose"));
 }
 
 #[test]
@@ -339,14 +342,11 @@ fn legacy_env_relative_paths_resolve_against_current_dir() {
     ctx.environment.push(("SC_LOG_ROOT".into(), "logs".into()));
     let settings = load(&ctx);
     assert_eq!(
-        settings.templates_dir.unwrap().value,
+        settings.templates_dir.unwrap(),
         ctx.current_dir.join("templates")
     );
-    assert_eq!(
-        settings.data_dir.unwrap().value,
-        ctx.current_dir.join("data")
-    );
-    assert_eq!(settings.log_root.value, Path::new("logs"));
+    assert_eq!(settings.data_dir.unwrap(), ctx.current_dir.join("data"));
+    assert_eq!(settings.log_root, Path::new("logs"));
 }
 
 #[test]
@@ -393,7 +393,7 @@ fn unreadable_file_warns_without_blocking_other_layers() {
     };
     #[cfg(not(windows))]
     let expected = dir.path().canonicalize().unwrap().join("logs");
-    assert_eq!(settings.log_root.value, expected);
+    assert_eq!(settings.log_root, expected);
 }
 
 #[cfg(unix)]
@@ -407,7 +407,7 @@ fn non_unicode_legacy_log_root_keeps_default() {
         std::ffi::OsString::from_vec(vec![0xff]),
     ));
     let settings = load(&ctx);
-    assert_eq!(settings.log_root.value, ctx.current_dir.join(".sc-compose"));
+    assert_eq!(settings.log_root, ctx.current_dir.join(".sc-compose"));
 }
 
 #[test]
@@ -444,7 +444,7 @@ fn non_unicode_optional_override_warns_and_uses_default() {
         std::ffi::OsString::from_vec(vec![0xff]),
     ));
     let settings = load(&ctx);
-    assert_eq!(settings.log_root.value, ctx.current_dir.join(".sc-compose"));
+    assert_eq!(settings.log_root, ctx.current_dir.join(".sc-compose"));
     assert!(settings.warnings.iter().any(
         |warning| matches!(warning, ConfigWarning::InvalidValue { key, .. } if key == "log_root")
     ));

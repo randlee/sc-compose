@@ -88,7 +88,10 @@ fn load_command_settings(
         let (request_args, operation, root, _) = crate::commands::bead::revision_arguments(args);
         if let Some(path) = &request_args.request {
             if root.is_some_and(|value| sc_composer_beads::BeadId::new(value).is_err()) {
-                return (empty_request_settings(cwd), None);
+                return (
+                    Settings::builtin(cwd, &std::env::vars_os().collect::<Vec<_>>()),
+                    None,
+                );
             }
             let parsed = std::fs::read_to_string(path)
                 .map_err(
@@ -104,7 +107,7 @@ fn load_command_settings(
     let settings = command_root(command)
         .and_then(|path| sc_compose_config::load_from(path).ok())
         .or_else(|| sc_compose_config::load_from(display_cwd).ok())
-        .unwrap_or_else(|| empty_request_settings(cwd));
+        .unwrap_or_else(|| Settings::builtin(cwd, &std::env::vars_os().collect::<Vec<_>>()));
     (settings, None)
 }
 
@@ -124,7 +127,8 @@ fn request_settings(mut parsed: PreparedBead, cwd: &Path) -> (Settings, Option<P
     } else {
         None
     };
-    let settings = settings.unwrap_or_else(|| empty_request_settings(cwd));
+    let settings = settings
+        .unwrap_or_else(|| Settings::builtin(cwd, &std::env::vars_os().collect::<Vec<_>>()));
     (settings, Some(parsed))
 }
 
@@ -136,26 +140,6 @@ fn request_workspace_settings(path: &Path) -> std::io::Result<Settings> {
             std::io::ErrorKind::NotADirectory,
             "working directory is not a directory",
         ))
-    }
-}
-
-fn empty_request_settings(cwd: &Path) -> Settings {
-    let override_path = std::env::var_os("SC_LOG_ROOT").filter(|value| !value.is_empty());
-    let source = if override_path.is_some() {
-        sc_compose_config::SettingSource::Env("SC_LOG_ROOT".into())
-    } else {
-        sc_compose_config::SettingSource::BuiltIn
-    };
-    Settings {
-        allowed_roots: Vec::new(),
-        templates_dir: None,
-        data_dir: None,
-        log_root: sc_compose_config::Resolved {
-            value: override_path.map_or_else(|| cwd.join(".sc-compose"), PathBuf::from),
-            source,
-        },
-        bd_executable: None,
-        warnings: Vec::new(),
     }
 }
 
@@ -181,12 +165,9 @@ fn command_root(command: &Command) -> Option<&Path> {
     }
 }
 
-pub(crate) fn setting_path(
-    value: Option<&sc_compose_config::Resolved<PathBuf>>,
-    name: &str,
-) -> Result<PathBuf> {
+pub(crate) fn setting_path(value: Option<&PathBuf>, name: &str) -> Result<PathBuf> {
     value
-        .map(|path| path.value.clone())
+        .cloned()
         .with_context(|| format!("failed to determine {name}"))
 }
 

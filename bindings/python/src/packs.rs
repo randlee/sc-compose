@@ -106,7 +106,7 @@ fn store(
     let root = if examples {
         settings.examples_dir()
     } else {
-        settings.templates_dir.map(|root| root.value)
+        settings.templates_dir
     };
     let root = root.ok_or_else(|| pack_error("pack directory is unavailable".to_owned()))?;
     Ok(if examples {

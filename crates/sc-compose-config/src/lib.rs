@@ -111,15 +111,6 @@ impl fmt::Display for SettingSource {
     }
 }
 
-/// Value and the layer that supplied it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Resolved<T> {
-    /// Effective value.
-    pub value: T,
-    /// Origin of the value.
-    pub source: SettingSource,
-}
-
 /// Named canonical directory available for confined reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AllowedRoot {
@@ -247,24 +238,47 @@ pub struct Settings {
     /// Effective named roots.
     pub allowed_roots: Vec<AllowedRoot>,
     /// Template store directory.
-    pub templates_dir: Option<Resolved<PathBuf>>,
+    pub templates_dir: Option<PathBuf>,
     /// Bundled data directory, if discoverable.
-    pub data_dir: Option<Resolved<PathBuf>>,
+    pub data_dir: Option<PathBuf>,
     /// Log directory.
-    pub log_root: Resolved<PathBuf>,
+    pub log_root: PathBuf,
     /// Optional executable override.
-    pub bd_executable: Option<Resolved<PathBuf>>,
+    pub bd_executable: Option<PathBuf>,
     /// Nonfatal configuration problems.
     pub warnings: Vec<ConfigWarning>,
 }
 
 impl Settings {
+    /// Fileless settings, with the log root from a nonempty environment override or the current directory.
+    #[must_use]
+    pub fn builtin(current_dir: &Path, environment: &[(OsString, OsString)]) -> Self {
+        let log_root = environment
+            .iter()
+            .find(|(key, _)| {
+                key == LOG_ROOT_ENV
+                    || (cfg!(windows)
+                        && key
+                            .to_str()
+                            .is_some_and(|key| key.eq_ignore_ascii_case(LOG_ROOT_ENV)))
+            })
+            .map(|(_, value)| PathBuf::from(value))
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or_else(|| current_dir.join(".sc-compose"));
+        Self {
+            allowed_roots: Vec::new(),
+            templates_dir: None,
+            data_dir: None,
+            log_root,
+            bd_executable: None,
+            warnings: Vec::new(),
+        }
+    }
+
     /// Return the bundled examples directory, if the data directory is known.
     #[must_use]
     pub fn examples_dir(&self) -> Option<PathBuf> {
-        self.data_dir
-            .as_ref()
-            .map(|path| path.value.join("examples"))
+        self.data_dir.as_ref().map(|path| path.join("examples"))
     }
 }
 
@@ -309,6 +323,38 @@ mod projection_tests {
                 ("path".to_owned(), "display".to_owned()),
                 ("source".to_owned(), "built_in".to_owned()),
             ])
+        );
+    }
+}
+
+#[cfg(test)]
+mod builtin_tests {
+    use super::*;
+
+    #[test]
+    fn builtin_uses_only_nonempty_log_override() {
+        let cwd = Path::new("work");
+        for (environment, expected) in [
+            (vec![], cwd.join(".sc-compose")),
+            (
+                vec![(LOG_ROOT_ENV.into(), "override".into())],
+                PathBuf::from("override"),
+            ),
+            (
+                vec![(LOG_ROOT_ENV.into(), "".into())],
+                cwd.join(".sc-compose"),
+            ),
+        ] {
+            let settings = Settings::builtin(cwd, &environment);
+            assert_eq!(settings.log_root, expected);
+            assert!(settings.allowed_roots.is_empty());
+            assert!(settings.templates_dir.is_none() && settings.data_dir.is_none());
+            assert!(settings.bd_executable.is_none() && settings.warnings.is_empty());
+        }
+        #[cfg(windows)]
+        assert_eq!(
+            Settings::builtin(cwd, &[("sc_log_root".into(), "override".into())]).log_root,
+            PathBuf::from("override")
         );
     }
 }

@@ -6,13 +6,13 @@ use std::path::{Path, PathBuf};
 use sc_config::{ConfigError, FileSource, Layers};
 use serde_json::Value;
 
-use crate::{AllowedRoot, ConfigWarning, LoadContext, Resolved, SettingSource, Settings};
+use crate::{AllowedRoot, ConfigWarning, LoadContext, SettingSource, Settings};
 
 struct Loader<'a> {
     ctx: &'a LoadContext,
     warnings: Vec<ConfigWarning>,
     roots: BTreeMap<String, Option<Root>>,
-    paths: BTreeMap<String, Resolved<PathBuf>>,
+    paths: BTreeMap<String, PathBuf>,
 }
 
 struct Root {
@@ -71,13 +71,6 @@ fn canonical_display(path: &Path) -> PathBuf {
     #[cfg(not(windows))]
     {
         path.to_path_buf()
-    }
-}
-
-fn builtin(value: PathBuf) -> Resolved<PathBuf> {
-    Resolved {
-        value,
-        source: SettingSource::BuiltIn,
     }
 }
 
@@ -291,14 +284,10 @@ impl Loader<'_> {
             self.set_path(key, None);
             return;
         };
-        let resolved = Resolved {
-            value: path,
-            source: source.clone(),
-        };
-        self.set_path(key, Some(resolved));
+        self.set_path(key, Some(path));
     }
 
-    fn set_path(&mut self, key: &str, value: Option<Resolved<PathBuf>>) {
+    fn set_path(&mut self, key: &str, value: Option<PathBuf>) {
         if let Some(value) = value {
             self.paths.insert(key.to_owned(), value);
         } else {
@@ -331,38 +320,32 @@ impl Loader<'_> {
             );
             return;
         };
-        match path.canonicalize() {
-            Ok(canonical) if canonical.is_dir() => {
-                self.roots.insert(
-                    name.into(),
-                    Some(Root {
-                        path: canonical,
-                        display: display_path(&path),
-                        source: source.clone(),
-                    }),
-                );
-            }
-            Ok(_) => {
-                self.roots.insert(name.into(), None);
-                self.warnings.push(ConfigWarning::RootNotFolder {
-                    name: name.into(),
-                    path,
-                    source: source.clone(),
-                });
-            }
+        let outcome = match path.canonicalize() {
+            Ok(canonical) if canonical.is_dir() => Ok(Root {
+                path: canonical,
+                display: display_path(&path),
+                source: source.clone(),
+            }),
+            Ok(_) => Err(ConfigWarning::RootNotFolder {
+                name: name.into(),
+                path,
+                source: source.clone(),
+            }),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                self.roots.insert(name.into(), None);
-                self.warnings.push(ConfigWarning::RootMissing {
+                Err(ConfigWarning::RootMissing {
                     name: name.into(),
                     path,
                     source: source.clone(),
-                });
+                })
             }
-            Err(error) => {
-                self.roots.insert(name.into(), None);
-                self.invalid(&format!("allowed_roots.{name}"), source, &error.to_string());
-            }
-        }
+            Err(error) => Err(ConfigWarning::InvalidValue {
+                key: format!("allowed_roots.{name}"),
+                source: source.clone(),
+                message: error.to_string(),
+            }),
+        };
+        let root = outcome.map_err(|warning| self.warnings.push(warning)).ok();
+        self.roots.insert(name.into(), root);
     }
 
     fn environment(&mut self) {
@@ -415,29 +398,26 @@ impl Loader<'_> {
                 } else {
                     self.ctx.current_dir.as_path().join(path)
                 };
-                let resolved = Resolved {
-                    value,
-                    source: SettingSource::Env(env.into()),
-                };
-                self.set_path(key, Some(resolved));
+                self.set_path(key, Some(value));
             }
         }
     }
 
     fn finish(mut self) -> Settings {
-        let templates_dir = self.paths.remove("templates_dir").or_else(|| {
-            platform_data(self.ctx).map(|path| builtin(path.join("sc-compose/templates")))
-        });
+        let templates_dir = self
+            .paths
+            .remove("templates_dir")
+            .or_else(|| platform_data(self.ctx).map(|path| path.join("sc-compose/templates")));
         let data_dir = self.paths.remove("data_dir").or_else(|| {
             self.ctx
                 .exe_dir
                 .as_ref()
-                .map(|path| builtin(path.join("../share/sc-compose")))
+                .map(|path| path.join("../share/sc-compose"))
         });
         let log_root = self
             .paths
             .remove("log_root")
-            .unwrap_or_else(|| builtin(self.ctx.current_dir.join(".sc-compose")));
+            .unwrap_or_else(|| self.ctx.current_dir.join(".sc-compose"));
         let bd_executable = self.paths.remove("bd_executable");
         let mut settings = Settings {
             allowed_roots: Vec::new(),
@@ -449,13 +429,7 @@ impl Loader<'_> {
         };
         let mut defaults = BTreeMap::new();
         for (name, path) in [
-            (
-                "sc-compose-templates",
-                settings
-                    .templates_dir
-                    .as_ref()
-                    .map(|path| path.value.clone()),
-            ),
+            ("sc-compose-templates", settings.templates_dir.clone()),
             ("sc-compose-examples", settings.examples_dir()),
         ] {
             if let Some(path) = path
@@ -509,18 +483,12 @@ impl Settings {
             })
             .collect::<Vec<_>>();
         for warning in &self.warnings {
-            if let ConfigWarning::RootMissing { name, path, source }
-            | ConfigWarning::RootNotFolder { name, path, source } = warning
+            if matches!(
+                warning,
+                ConfigWarning::RootMissing { .. } | ConfigWarning::RootNotFolder { .. }
+            ) || matches!(warning, ConfigWarning::InvalidValue { key, .. } if key.starts_with("allowed_roots."))
             {
-                lines.push(format!("{name}: {} ({source}, skipped)", path.display()));
-            } else if let ConfigWarning::InvalidValue {
-                key,
-                source,
-                message,
-            } = warning
-                && key.starts_with("allowed_roots.")
-            {
-                lines.push(format!("{key}: {message} ({source}, skipped)"));
+                lines.push(format!("{warning}, skipped"));
             }
         }
         lines

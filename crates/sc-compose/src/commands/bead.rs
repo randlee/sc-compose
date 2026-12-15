@@ -73,11 +73,7 @@ pub(crate) fn run_bead(
         root,
         allow_uncommitted,
         host_roots: &host_roots,
-        bd: context
-            .settings
-            .bd_executable
-            .as_ref()
-            .map(|path| path.value.as_path()),
+        bd: context.settings.bd_executable.as_deref(),
         runner: &sc_composer_beads::StdProcessRunner,
     });
     match result {
@@ -120,11 +116,7 @@ fn run_direct_command(
         render_by: options.render_by,
         strict: options.strict,
         allow_uncommitted,
-        bd_executable: context
-            .settings
-            .bd_executable
-            .as_ref()
-            .map(|value| value.value.clone()),
+        bd_executable: context.settings.bd_executable.clone(),
         allowed_roots: context
             .settings
             .allowed_roots

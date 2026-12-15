@@ -130,7 +130,7 @@ where
             eprintln!("{}", warning.coded_message());
         }
     }
-    let logger = match build_logger(context.settings.log_root.value.clone(), wants_json) {
+    let logger = match build_logger(context.settings.log_root.clone(), wants_json) {
         Ok(logger) => logger,
         Err(error) => {
             return report_error(&error, wants_json, Some(&context));
