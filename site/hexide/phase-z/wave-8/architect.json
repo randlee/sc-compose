@@ -1,0 +1,122 @@
+{
+  "reviewer": "arch-comp",
+  "mode": "triage",
+  "scope": [
+    "bindings/python",
+    "crates/sc-compose",
+    "crates/sc-compose-config",
+    "crates/sc-compose-packs",
+    "crates/sc-compose-reports",
+    "crates/sc-composer",
+    "crates/sc-composer-beads",
+    "bindings/sc-composer-beads-python"
+  ],
+  "frozen_head": "d9c4cc8b298489cb51a1beb32b71f281decfb4c8",
+  "crates": [
+    {
+      "crate": "bindings/python",
+      "lines": 2615,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-compose",
+      "lines": 5120,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-compose-config",
+      "lines": 672,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-compose-packs",
+      "lines": 632,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-compose-reports",
+      "lines": 2320,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-composer",
+      "lines": 12434,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-composer-beads",
+      "lines": 6887,
+      "limit": 0
+    },
+    {
+      "crate": "bindings/sc-composer-beads-python",
+      "lines": 733,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-z.252",
+      "severity": "blocking",
+      "location": "crates/sc-composer-beads/tests/fuzz_regressions.rs:870",
+      "summary": "graph_capture_overflow_reports_the_actual_stream_limit now calls execute_with_fifo(), which does receiver.recv() and worker.join() with no deadline (the 600 s failure deadline was removed in the .205 fix). The fake bd ends with `read _ < hold` and the test never writes the FIFO, so it can finish onl",
+      "net_line_delta": 4,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.253",
+      "severity": "blocking",
+      "location": "crates/sc-composer-beads/src/runner.rs:538",
+      "summary": "The reader-panic join test waits with started_receiver.recv(), result_receiver.recv() and join_worker.join() and no deadline; a regression in CaptureTracker::finish or spawn_capture hangs it instead of failing. The handshake itself is deterministic (channels, gated reader).",
+      "net_line_delta": 3,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.254",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/execute.rs:688",
+      "summary": "normalize_output builds OutputPathInvalid rule text with chained .replace(\"{0}\").replace(\"{1}\") over OUTPUT_PARENT_MISSING (and one .replace for OUTPUT_PARENT_NOT_DIRECTORY, ~line 703). Each replace rescans inserted text: a parent directory name containing the literal `{1}` is overwritten by the out",
+      "net_line_delta": -1,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.255",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/runner.rs:206",
+      "summary": "The .224 defect fix (bd child no longer inherits the caller's stdin, configure_command sets stdin(Stdio::null())) has no test in sc-composer-beads; bounded_children_receive_null_stdin covers only test-support. Removing the line would pass every test.",
+      "net_line_delta": 8,
+      "outcome": "accepted"
+    }
+  ],
+  "net_line_delta": 14,
+  "triage": [
+    {
+      "finding": "comp-phase-z.252",
+      "call": "fix",
+      "fix_bead": "comp-05olk",
+      "reason": "bug or missing test for a bug fix; bugs-only triage"
+    },
+    {
+      "finding": "comp-phase-z.253",
+      "call": "fix",
+      "fix_bead": "comp-05olk",
+      "reason": "bug or missing test for a bug fix; bugs-only triage"
+    },
+    {
+      "finding": "comp-phase-z.254",
+      "call": "fix",
+      "fix_bead": "comp-05olk",
+      "reason": "bug or missing test for a bug fix; bugs-only triage"
+    },
+    {
+      "finding": "comp-phase-z.255",
+      "call": "fix",
+      "fix_bead": "comp-05olk",
+      "reason": "bug or missing test for a bug fix; bugs-only triage"
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "removal_accounting": "Bugs-only triage: no removal findings this wave.",
+  "summary": "Wave 8 removed 398 production lines (31,811 at 944ae839 to 31,413 at d9c4cc8b, sc-lint 0.8.9). Per Rand's directive this wave-end ran conservative with bugs-only triage. The conservative review was a null result (no regression, contract break, flaky test or uncovered test deletion). QA's four findings are all accepted: two tests that would hang instead of fail if production regressed (.252/.253, which correct my .205 ruling: a failure-only backstop is compatible with the no-flaky rule), one real message bug (.254, chained replace), and a missing test for the .224 stdin fix (.255). They form one bugs-only bead, W9.1 comp-05olk (wave comp-mr7xx). No consolidation was poured; after wave 9 and its conservative wave-end, phase z goes to phase end and lands on develop."
+}

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-z wave 8 hexide-review report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-z wave 8 hexide-review report</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-8 arch-comp</a></th><td>4</td><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>14</td><td>bindings/python, crates/sc-compose, crates/sc-compose-config, crates/sc-compose-packs, crates/sc-compose-reports, crates/sc-composer, crates/sc-composer-beads, bindings/sc-composer-beads-python</td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-8 hexide-bd-reviewer</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-8 quality-mgr</a></th><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>4</td><td></td><td>14</td><td>sc-composer, sc-composer-beads</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;bindings/python&quot;,&quot;crates/sc-compose&quot;,&quot;crates/sc-compose-config&quot;,&quot;crates/sc-compose-packs&quot;,&quot;crates/sc-compose-reports&quot;,&quot;crates/sc-composer&quot;,&quot;crates/sc-composer-beads&quot;,&quot;bindings/sc-composer-beads-python&quot;],&quot;frozen_head&quot;:&quot;d9c4cc8b298489cb51a1beb32b71f281decfb4c8&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;bindings/python&quot;,&quot;lines&quot;:2615,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;crates/sc-compose&quot;,&quot;lines&quot;:5120,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;crates/sc-compose-config&quot;,&quot;lines&quot;:672,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;crates/sc-compose-packs&quot;,&quot;lines&quot;:632,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;crates/sc-compose-reports&quot;,&quot;lines&quot;:2320,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;crates/sc-composer&quot;,&quot;lines&quot;:12434,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;crates/sc-composer-beads&quot;,&quot;lines&quot;:6887,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;bindings/sc-composer-beads-python&quot;,&quot;lines&quot;:733,&quot;limit&quot;:0}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-z.252&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/tests/fuzz_regressions.rs:870&quot;,&quot;summary&quot;:&quot;graph_capture_overflow_reports_the_actual_stream_limit now calls execute_with_fifo(), which does receiver.recv() and worker.join() with no deadline (the 600 s failure deadline was removed in the .205 fix). The fake bd ends with `read _ &lt; hold` and the test never writes the FIFO, so it can finish onl&quot;,&quot;net_line_delta&quot;:4,&quot;outcome&quot;:&quot;accepted&quot;},{&quot;id&quot;:&quot;comp-phase-z.253&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/src/runner.rs:538&quot;,&quot;summary&quot;:&quot;The reader-panic join test waits with started_receiver.recv(), result_receiver.recv() and join_worker.join() and no deadline; a regression in CaptureTracker::finish or spawn_capture hangs it instead of failing. The handshake itself is deterministic (channels, gated reader).&quot;,&quot;net_line_delta&quot;:3,&quot;outcome&quot;:&quot;accepted&quot;},{&quot;id&quot;:&quot;comp-phase-z.254&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/src/execute.rs:688&quot;,&quot;summary&quot;:&quot;normalize_output builds OutputPathInvalid rule text with chained .replace(\&quot;{0}\&quot;).replace(\&quot;{1}\&quot;) over OUTPUT_PARENT_MISSING (and one .replace for OUTPUT_PARENT_NOT_DIRECTORY, ~line 703). Each replace rescans inserted text: a parent directory name containing the literal `{1}` is overwritten by the out&quot;,&quot;net_line_delta&quot;:-1,&quot;outcome&quot;:&quot;accepted&quot;},{&quot;id&quot;:&quot;comp-phase-z.255&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/src/runner.rs:206&quot;,&quot;summary&quot;:&quot;The .224 defect fix (bd child no longer inherits the caller&#x27;s stdin, configure_command sets stdin(Stdio::null())) has no test in sc-composer-beads; bounded_children_receive_null_stdin covers only test-support. Removing the line would pass every test.&quot;,&quot;net_line_delta&quot;:8,&quot;outcome&quot;:&quot;accepted&quot;}],&quot;net_line_delta&quot;:14,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-z.252&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-05olk&quot;,&quot;reason&quot;:&quot;bug or missing test for a bug fix; bugs-only triage&quot;},{&quot;finding&quot;:&quot;comp-phase-z.253&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-05olk&quot;,&quot;reason&quot;:&quot;bug or missing test for a bug fix; bugs-only triage&quot;},{&quot;finding&quot;:&quot;comp-phase-z.254&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-05olk&quot;,&quot;reason&quot;:&quot;bug or missing test for a bug fix; bugs-only triage&quot;},{&quot;finding&quot;:&quot;comp-phase-z.255&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-05olk&quot;,&quot;reason&quot;:&quot;bug or missing test for a bug fix; bugs-only triage&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;removal_accounting&quot;:&quot;Bugs-only triage: no removal findings this wave.&quot;,&quot;summary&quot;:&quot;Wave 8 removed 398 production lines (31,811 at 944ae839 to 31,413 at d9c4cc8b, sc-lint 0.8.9). Per Rand&#x27;s directive this wave-end ran conservative with bugs-only triage. The conservative review was a null result (no regression, contract break, flaky test or uncovered test deletion). QA&#x27;s four findings are all accepted: two tests that would hang instead of fail if production regressed (.252/.253, which correct my .205 ruling: a failure-only backstop is compatible with the no-flaky rule), one real message bug (.254, chained replace), and a missing test for the .224 stdin fix (.255). They form one bugs-only bead, W9.1 comp-05olk (wave comp-mr7xx). No consolidation was poured; after wave 9 and its conservative wave-end, phase z goes to phase end and lands on develop.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>d9c4cc8b298489cb51a1beb32b71f281decfb4c8</code> · scope bindings/python, crates/sc-compose, crates/sc-compose-config, crates/sc-compose-packs, crates/sc-compose-reports, crates/sc-composer, crates/sc-composer-beads, bindings/sc-composer-beads-python · net line delta 14</p>
+  <p class="section-summary">Wave 8 removed 398 production lines (31,811 at 944ae839 to 31,413 at d9c4cc8b, sc-lint 0.8.9). Per Rand&#x27;s directive this wave-end ran conservative with bugs-only triage. The conservative review was a null result (no regression, contract break, flaky test or uncovered test deletion). QA&#x27;s four findings are all accepted: two tests that would hang instead of fail if production regressed (.252/.253, which correct my .205 ruling: a failure-only backstop is compatible with the no-flaky rule), one real message bug (.254, chained replace), and a missing test for the .224 stdin fix (.255). They form one bugs-only bead, W9.1 comp-05olk (wave comp-mr7xx). No consolidation was poured; after wave 9 and its conservative wave-end, phase z goes to phase end and lands on develop.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">bindings/python</th><td>2615</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">crates/sc-compose</th><td>5120</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">crates/sc-compose-config</th><td>672</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">crates/sc-compose-packs</th><td>632</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">crates/sc-compose-reports</th><td>2320</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">crates/sc-composer</th><td>12434</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">crates/sc-composer-beads</th><td>6887</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">bindings/sc-composer-beads-python</th><td>733</td><td><span class="status status-fail">0</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-z.252</th><td>blocking</td><td><code>crates/sc-composer-beads/tests/fuzz_regressions.rs:870</code></td><td>graph_capture_overflow_reports_the_actual_stream_limit now calls execute_with_fifo(), which does receiver.recv() and worker.join() with no deadline (the 600 s failure deadline was removed in the .205 fix). The fake bd ends with `read _ &lt; hold` and the test never writes the FIFO, so it can finish onl</td><td>4</td><td>accepted</td></tr>
+      <tr><th scope="row">comp-phase-z.253</th><td>blocking</td><td><code>crates/sc-composer-beads/src/runner.rs:538</code></td><td>The reader-panic join test waits with started_receiver.recv(), result_receiver.recv() and join_worker.join() and no deadline; a regression in CaptureTracker::finish or spawn_capture hangs it instead of failing. The handshake itself is deterministic (channels, gated reader).</td><td>3</td><td>accepted</td></tr>
+      <tr><th scope="row">comp-phase-z.254</th><td>minor</td><td><code>crates/sc-composer-beads/src/execute.rs:688</code></td><td>normalize_output builds OutputPathInvalid rule text with chained .replace(&quot;{0}&quot;).replace(&quot;{1}&quot;) over OUTPUT_PARENT_MISSING (and one .replace for OUTPUT_PARENT_NOT_DIRECTORY, ~line 703). Each replace rescans inserted text: a parent directory name containing the literal `{1}` is overwritten by the out</td><td>-1</td><td>accepted</td></tr>
+      <tr><th scope="row">comp-phase-z.255</th><td>important</td><td><code>crates/sc-composer-beads/src/runner.rs:206</code></td><td>The .224 defect fix (bd child no longer inherits the caller&#x27;s stdin, configure_command sets stdin(Stdio::null())) has no test in sc-composer-beads; bounded_children_receive_null_stdin covers only test-support. Removing the line would pass every test.</td><td>8</td><td>accepted</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-z.252</th><td>fix</td><td>comp-05olk</td><td>bug or missing test for a bug fix; bugs-only triage</td></tr>
+      <tr><th scope="row">comp-phase-z.253</th><td>fix</td><td>comp-05olk</td><td>bug or missing test for a bug fix; bugs-only triage</td></tr>
+      <tr><th scope="row">comp-phase-z.254</th><td>fix</td><td>comp-05olk</td><td>bug or missing test for a bug fix; bugs-only triage</td></tr>
+      <tr><th scope="row">comp-phase-z.255</th><td>fix</td><td>comp-05olk</td><td>bug or missing test for a bug fix; bugs-only triage</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;scope&quot;:&quot;wave-8 diff, 8 modules&quot;,&quot;frozen_head&quot;:&quot;d9c4cc8b298489cb51a1beb32b71f281decfb4c8&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;crates/sc-compose&quot;,&quot;lines_reviewed&quot;:1426},{&quot;crate&quot;:&quot;crates/sc-composer&quot;,&quot;lines_reviewed&quot;:1743},{&quot;crate&quot;:&quot;crates/sc-composer-beads&quot;,&quot;lines_reviewed&quot;:1000},{&quot;crate&quot;:&quot;crates/sc-compose-config&quot;,&quot;lines_reviewed&quot;:0},{&quot;crate&quot;:&quot;crates/sc-compose-packs&quot;,&quot;lines_reviewed&quot;:220},{&quot;crate&quot;:&quot;crates/sc-compose-reports&quot;,&quot;lines_reviewed&quot;:260},{&quot;crate&quot;:&quot;bindings/python&quot;,&quot;lines_reviewed&quot;:500},{&quot;crate&quot;:&quot;bindings/sc-composer-beads-python&quot;,&quot;lines_reviewed&quot;:220}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0,&quot;summary&quot;:&quot;Null result: all 81 changed files read as diff hunks (944ae839..d9c4cc8b). No behaviour regression, v1.9.0 contract break, flaky test or uncovered test deletion; cross-commit interactions and CHANGELOG accuracy checked against v1.4.1/v1.9.0. Not built or run; unchanged context around some test and Python-binding hunks not read.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>d9c4cc8b298489cb51a1beb32b71f281decfb4c8</code> · scope w, a, v, e, -, 8,  , d, i, f, f, ,,  , 8,  , m, o, d, u, l, e, s · net line delta 0</p>
+  <p class="section-summary">Null result: all 81 changed files read as diff hunks (944ae839..d9c4cc8b). No behaviour regression, v1.9.0 contract break, flaky test or uncovered test deletion; cross-commit interactions and CHANGELOG accuracy checked against v1.4.1/v1.9.0. Not built or run; unchanged context around some test and Python-binding hunks not read.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">crates/sc-compose</th><td></td><td></td></tr>
+      <tr><th scope="row">crates/sc-composer</th><td></td><td></td></tr>
+      <tr><th scope="row">crates/sc-composer-beads</th><td></td><td></td></tr>
+      <tr><th scope="row">crates/sc-compose-config</th><td></td><td></td></tr>
+      <tr><th scope="row">crates/sc-compose-packs</th><td></td><td></td></tr>
+      <tr><th scope="row">crates/sc-compose-reports</th><td></td><td></td></tr>
+      <tr><th scope="row">bindings/python</th><td></td><td></td></tr>
+      <tr><th scope="row">bindings/sc-composer-beads-python</th><td></td><td></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>quality-mgr <span class="status status-info">quality</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr&quot;,&quot;mode&quot;:&quot;quality&quot;,&quot;scope&quot;:[&quot;944ae8399c1a7c601409d9cf9fbc0e5a805e140e...d9c4cc8b298489cb51a1beb32b71f281decfb4c8&quot;],&quot;frozen_head&quot;:&quot;d9c4cc8b298489cb51a1beb32b71f281decfb4c8&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2615,&quot;limit&quot;:2778},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5120,&quot;limit&quot;:11977},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12434,&quot;limit&quot;:12076},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6887,&quot;limit&quot;:6688},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:733,&quot;limit&quot;:866},{&quot;crate&quot;:&quot;sc-sha&quot;,&quot;lines&quot;:340,&quot;limit&quot;:340},{&quot;crate&quot;:&quot;sc-sha-go&quot;,&quot;lines&quot;:267,&quot;limit&quot;:267},{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;lines&quot;:312,&quot;limit&quot;:312}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-z.252&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/tests/fuzz_regressions.rs:870&quot;,&quot;summary&quot;:&quot;graph_capture_overflow_reports_the_actual_stream_limit now calls execute_with_fifo(), which does receiver.recv() and worker.join() with no deadline (the 600 s failure deadline was removed in the .205 fix). The fake bd ends with `read _ &lt; hold` and the test never writes the FIFO, so it can finish only if the runner kills it on overflow; if cap termination regresses the test hangs with no output. Rust QA noted the same.&quot;,&quot;net_line_delta&quot;:4,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-z.253&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/src/runner.rs:538&quot;,&quot;summary&quot;:&quot;The reader-panic join test waits with started_receiver.recv(), result_receiver.recv() and join_worker.join() and no deadline; a regression in CaptureTracker::finish or spawn_capture hangs it instead of failing. The handshake itself is deterministic (channels, gated reader).&quot;,&quot;net_line_delta&quot;:3,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-z.254&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/src/execute.rs:688&quot;,&quot;summary&quot;:&quot;normalize_output builds OutputPathInvalid rule text with chained .replace(\&quot;{0}\&quot;).replace(\&quot;{1}\&quot;) over OUTPUT_PARENT_MISSING (and one .replace for OUTPUT_PARENT_NOT_DIRECTORY, ~line 703). Each replace rescans inserted text: a parent directory name containing the literal `{1}` is overwritten by the output path, so the message names the wrong path. Other message consts use sc_composer::fill, which substitutes each placeholder once.&quot;,&quot;net_line_delta&quot;:-1,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-z.255&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/src/runner.rs:206&quot;,&quot;summary&quot;:&quot;The .224 defect fix (bd child no longer inherits the caller&#x27;s stdin, configure_command sets stdin(Stdio::null())) has no test in sc-composer-beads; bounded_children_receive_null_stdin covers only test-support. Removing the line would pass every test.&quot;,&quot;net_line_delta&quot;:8,&quot;outcome&quot;:&quot;open&quot;}],&quot;net_line_delta&quot;:14,&quot;summary&quot;:&quot;FAIL: 4 open findings (2 blocking test-code, 1 important, 1 minor). Reviews were read-only: cargo fmt --check passed; clippy, cargo test, xwin, wheel builds/pytest and CLI/wheel comparison were NOT run (machine-load limit). All 11 wave-7 findings checked against the head: 8 fixed, 3 closed with recorded declines (.206, .211, .208 part); .148/.149 closed as partial landings. Not filed: req-qa W8QA-002/003/004/005 (items declined or applied per bead close reasons). Ceremony screen not run. net_line_delta values are estimates.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>d9c4cc8b298489cb51a1beb32b71f281decfb4c8</code> · scope 944ae8399c1a7c601409d9cf9fbc0e5a805e140e...d9c4cc8b298489cb51a1beb32b71f281decfb4c8 · net line delta 14</p>
+  <p class="section-summary">FAIL: 4 open findings (2 blocking test-code, 1 important, 1 minor). Reviews were read-only: cargo fmt --check passed; clippy, cargo test, xwin, wheel builds/pytest and CLI/wheel comparison were NOT run (machine-load limit). All 11 wave-7 findings checked against the head: 8 fixed, 3 closed with recorded declines (.206, .211, .208 part); .148/.149 closed as partial landings. Not filed: req-qa W8QA-002/003/004/005 (items declined or applied per bead close reasons). Ceremony screen not run. net_line_delta values are estimates.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">python</th><td>2615</td><td>2778</td></tr>
+      <tr><th scope="row">sc-compose</th><td>5120</td><td>11977</td></tr>
+      <tr><th scope="row">sc-composer</th><td>12434</td><td><span class="status status-fail">12076</span></td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6887</td><td><span class="status status-fail">6688</span></td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>733</td><td>866</td></tr>
+      <tr><th scope="row">sc-sha</th><td>340</td><td>340</td></tr>
+      <tr><th scope="row">sc-sha-go</th><td>267</td><td>267</td></tr>
+      <tr><th scope="row">sc-sha-python</th><td>312</td><td>312</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-z.252</th><td>blocking</td><td><code>crates/sc-composer-beads/tests/fuzz_regressions.rs:870</code></td><td>graph_capture_overflow_reports_the_actual_stream_limit now calls execute_with_fifo(), which does receiver.recv() and worker.join() with no deadline (the 600 s failure deadline was removed in the .205 fix). The fake bd ends with `read _ &lt; hold` and the test never writes the FIFO, so it can finish only if the runner kills it on overflow; if cap termination regresses the test hangs with no output. Rust QA noted the same.</td><td>4</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-z.253</th><td>blocking</td><td><code>crates/sc-composer-beads/src/runner.rs:538</code></td><td>The reader-panic join test waits with started_receiver.recv(), result_receiver.recv() and join_worker.join() and no deadline; a regression in CaptureTracker::finish or spawn_capture hangs it instead of failing. The handshake itself is deterministic (channels, gated reader).</td><td>3</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-z.254</th><td>minor</td><td><code>crates/sc-composer-beads/src/execute.rs:688</code></td><td>normalize_output builds OutputPathInvalid rule text with chained .replace(&quot;{0}&quot;).replace(&quot;{1}&quot;) over OUTPUT_PARENT_MISSING (and one .replace for OUTPUT_PARENT_NOT_DIRECTORY, ~line 703). Each replace rescans inserted text: a parent directory name containing the literal `{1}` is overwritten by the output path, so the message names the wrong path. Other message consts use sc_composer::fill, which substitutes each placeholder once.</td><td>-1</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-z.255</th><td>important</td><td><code>crates/sc-composer-beads/src/runner.rs:206</code></td><td>The .224 defect fix (bd child no longer inherits the caller&#x27;s stdin, configure_command sets stdin(Stdio::null())) has no test in sc-composer-beads; bounded_children_receive_null_stdin covers only test-support. Removing the line would pass every test.</td><td>8</td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>
