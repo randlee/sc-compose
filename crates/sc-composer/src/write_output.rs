@@ -359,21 +359,15 @@ mod tests {
     use std::error::Error as _;
     use std::io::{Error, ErrorKind};
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::{append_failure, write_composed};
+    use crate::fs_fixture::{TempRoot, temp_root};
     use crate::{ComposeResult, ResolveResult};
 
-    static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
-
-    fn temp_output(name: &str) -> PathBuf {
-        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "sc-composer-write-output-{}-{id}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&root).unwrap();
-        root.join(name)
+    fn temp_output(name: &str) -> (TempRoot, PathBuf) {
+        let root = temp_root("write-output");
+        let output = root.join(name);
+        (root, output)
     }
 
     fn result(rendered_text: &str, template_path: &str) -> ComposeResult {
@@ -389,8 +383,8 @@ mod tests {
 
     #[test]
     fn append_waits_for_held_lock_then_appends_whole_record() {
-        let directory = tempfile::tempdir().unwrap();
-        let output = directory.path().join("records.jsonl");
+        let directory = crate::fs_fixture::temp_root("append-lock");
+        let output = directory.join("records.jsonl");
         let previous = "{\"old\":true}\n";
         std::fs::write(&output, previous).unwrap();
         let owner = std::fs::OpenOptions::new()
@@ -437,12 +431,11 @@ mod tests {
 
     #[test]
     fn write_context_does_not_repeat_the_io_cause() {
-        let output = temp_output("missing/record.txt");
+        let (_root, output) = temp_output("missing/record.txt");
         let error = super::write_output("record", &output).unwrap_err();
         let cause = error.source().unwrap().to_string();
         assert!(!error.to_string().contains(&cause));
         assert!(error.to_string().contains("record.txt"));
-        std::fs::remove_dir_all(output.parent().unwrap().parent().unwrap()).unwrap();
     }
 
     #[test]
@@ -461,7 +454,7 @@ mod tests {
 
     #[test]
     fn dry_run_reports_file_change_without_writing() {
-        let output = temp_output("rendered.json");
+        let (_root, output) = temp_output("rendered.json");
         let result = result("{\"ready\": true}", "template.json.j2");
 
         let written = write_composed(
@@ -477,12 +470,11 @@ mod tests {
         assert_eq!(written.would_change, Some(true));
         assert_eq!(written.bytes_written, None);
         assert!(!output.exists());
-        std::fs::remove_dir_all(output.parent().unwrap()).unwrap();
     }
 
     #[test]
     fn append_writes_a_compact_json_line_and_reports_actual_bytes() {
-        let output = temp_output("records.jsonl");
+        let (_root, output) = temp_output("records.jsonl");
         std::fs::write(&output, "{\"old\":1}\n").unwrap();
         let result = result("{ \"text\": \"a  b\", \"count\": 2 }", "template.json.j2");
 
@@ -502,12 +494,11 @@ mod tests {
         );
         assert_eq!(written.bytes_written, Some(26));
         assert!(written.appended);
-        std::fs::remove_dir_all(output.parent().unwrap()).unwrap();
     }
 
     #[test]
     fn append_rejects_non_object_and_preserves_existing_contents() {
-        let output = temp_output("records.jsonl");
+        let (_root, output) = temp_output("records.jsonl");
         std::fs::write(&output, "{\"old\":1}\n").unwrap();
         let result = result("[1, 2]", "template.json.j2");
 
@@ -531,12 +522,11 @@ mod tests {
             &error.recovery_hints()[0].kind,
             crate::RecoveryHintKind::InspectInput { .. }
         ));
-        std::fs::remove_dir_all(output.parent().unwrap()).unwrap();
     }
 
     #[test]
     fn write_rejects_malformed_json_before_creating_output() {
-        let output = temp_output("malformed.json");
+        let (_root, output) = temp_output("malformed.json");
         let result = result("{\"value\":1,}", "template.json.j2");
 
         let error = write_composed(
@@ -558,12 +548,11 @@ mod tests {
             Some(Path::new("template.json.j2"))
         );
         assert!(!output.exists());
-        std::fs::remove_dir_all(output.parent().unwrap()).unwrap();
     }
 
     #[test]
     fn append_rejects_missing_final_newline_with_path_hint() {
-        let output = temp_output("records.jsonl");
+        let (_root, output) = temp_output("records.jsonl");
         std::fs::write(&output, "{\"old\":1}").unwrap();
         let result = result("{\"new\":2}", "template.json.j2");
 
@@ -591,7 +580,6 @@ mod tests {
             )]
         );
         assert_eq!(std::fs::read_to_string(&output).unwrap(), "{\"old\":1}");
-        std::fs::remove_dir_all(output.parent().unwrap()).unwrap();
     }
 
     #[test]
@@ -666,7 +654,7 @@ mod tests {
 
     #[test]
     fn dry_run_detects_missing_same_and_different_files() {
-        let output = temp_output("rendered.txt");
+        let (_root, output) = temp_output("rendered.txt");
         let composed = result("body", "template.txt.j2");
 
         assert_eq!(
@@ -710,12 +698,11 @@ mod tests {
             .would_change,
             Some(true)
         );
-        std::fs::remove_dir_all(output.parent().unwrap()).unwrap();
     }
 
     #[test]
     fn dry_run_surfaces_read_errors_and_preserves_io_source() {
-        let output = temp_output("directory");
+        let (_root, output) = temp_output("directory");
         std::fs::create_dir(&output).unwrap();
         let composed = result("body", "template.txt.j2");
 
@@ -737,6 +724,5 @@ mod tests {
         let source = error.source().unwrap().downcast_ref::<Error>().unwrap();
         assert_eq!(source.kind(), expected.kind());
         assert_eq!(source.raw_os_error(), expected.raw_os_error());
-        std::fs::remove_dir_all(output.parent().unwrap()).unwrap();
     }
 }

@@ -581,6 +581,7 @@ mod import_name_tests {
 #[cfg(test)]
 mod failure_regressions {
     use super::{PackError, copy_import, finish_import, validate_manifest_defaults};
+    use crate::fs_fixture::temp_root;
     use std::collections::BTreeMap;
     use std::{error::Error, io};
 
@@ -603,9 +604,9 @@ mod failure_regressions {
 
     #[test]
     fn atomic_create_existing_destination_is_already_exists() {
-        let root = tempfile::tempdir().unwrap();
-        let source = root.path().join("source.j2");
-        let destination = root.path().join("existing");
+        let root = temp_root("existing-pack-destination");
+        let source = root.join("source.j2");
+        let destination = root.join("existing");
         std::fs::write(&source, "hello").unwrap();
         std::fs::create_dir(&destination).unwrap();
         let error = copy_import(&source, &destination).unwrap_err();

@@ -310,15 +310,11 @@ fn attach_error_source(
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::path::PathBuf;
 
+    use crate::fs_fixture::temp_root;
     use sc_composer::{ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot};
 
     use super::*;
-
-    fn unique_missing_template() -> PathBuf {
-        std::env::temp_dir().join(format!("sc-compose-missing-{}.md.j2", std::process::id()))
-    }
 
     /// Every code raises the v1.9.0 exception class (warnings raise none).
     #[test]
@@ -431,11 +427,11 @@ mod tests {
                     .unwrap(),
                 Some("ERR_CONFIG_PARSE".to_owned())
             );
-            let root_path = std::env::temp_dir();
+            let root_path = temp_root("python-error-fallback");
             let request = ComposeRequest {
                 runtime: None,
                 mode: ComposeMode::File {
-                    template_path: unique_missing_template(),
+                    template_path: root_path.join("missing.md.j2"),
                 },
                 root: ConfiningRoot::new(&root_path).unwrap(),
                 vars_input: BTreeMap::new(),

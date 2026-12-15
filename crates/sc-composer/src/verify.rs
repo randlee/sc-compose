@@ -154,9 +154,9 @@ pub fn apply_builtin_overrides(
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::fs;
     use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use crate::fs_fixture::{temp_root, write_bytes, write_file};
 
     use crate::observer::{CompositionObserver, VerifyEndEvent, VerifyStartEvent};
     use crate::types::{
@@ -433,32 +433,5 @@ mod tests {
 
         assert!(result.clean);
         assert!(result.diff.is_none());
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!(
-            "sc-composer-{label}-{}-{nanos}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &std::path::Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
-    }
-
-    fn write_bytes(path: &std::path::Path, contents: &[u8]) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 }

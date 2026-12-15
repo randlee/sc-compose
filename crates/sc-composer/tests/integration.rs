@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
+use fs_fixture::{temp_root, write_file};
 
 use serde_json::json;
 
@@ -538,24 +540,4 @@ fn catalog_admission_metadata_survives_checked_render_for_atm_core() {
     assert_eq!(checked.meta(), &meta);
     assert_eq!(checked.meta().output_format(), OutputFormat::Json);
     assert_eq!(checked.meta().template(), Path::new("catalog-entry.md.j2"));
-}
-
-fn temp_root(label: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = std::env::temp_dir().join(format!(
-        "sc-composer-d2-{label}-{}-{nanos}",
-        std::process::id()
-    ));
-    fs::create_dir_all(&root).unwrap();
-    root
-}
-
-fn write_file(path: &Path, contents: &str) {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).unwrap();
-    }
-    fs::write(path, contents).unwrap();
 }

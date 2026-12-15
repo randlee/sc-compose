@@ -48,26 +48,16 @@ pub(super) fn latest_archive_root(
 
 #[cfg(all(test, unix))]
 mod tests {
+    use crate::fs_fixture::temp_root;
+
     #[test]
     fn archive_root_file_reports_read_error() {
-        let mut sequence = 0_u64;
-        let root = loop {
-            let path = std::env::temp_dir().join(format!(
-                "sc-compose-archive-test-{}-{sequence}",
-                std::process::id()
-            ));
-            match std::fs::create_dir(&path) {
-                Ok(()) => break path,
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => sequence += 1,
-                Err(error) => panic!("create archive test root: {error}"),
-            }
-        };
+        let root = temp_root("archive-root-file");
         std::fs::create_dir(root.join("reports")).unwrap();
         std::fs::write(root.join("reports/archive"), "file").unwrap();
         assert!(matches!(
             super::latest_archive_root(&root, "test"),
             Err(super::PublishManifestError::ReadArchiveRoot { .. })
         ));
-        std::fs::remove_dir_all(root).unwrap();
     }
 }

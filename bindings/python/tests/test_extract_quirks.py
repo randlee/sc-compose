@@ -1,13 +1,8 @@
 """Phase-Z extraction diagnostics retain CLI/wheel code parity."""
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
 import sc_compose
-
-from _cli import cli_run
 
 
 @pytest.mark.parametrize(
@@ -21,18 +16,10 @@ from _cli import cli_run
     ],
 )
 def test_extraction_refusal_code_matches_cli(
-    tmp_path: Path, sc_compose_cli: Path,
+    assert_extract_error,
     format: str, template: str, rendered: str, code: str,
 ) -> None:
-    source = tmp_path / "template"
-    result = tmp_path / "rendered"
-    source.write_text(template, encoding="utf-8")
-    result.write_text(rendered, encoding="utf-8")
-    cli = cli_run(sc_compose_cli, "extract", str(source), str(result), "--format", format, "--json")
-    assert cli.returncode == 2, cli.stdout + cli.stderr
-    with pytest.raises(sc_compose.ScConfigError) as caught:
-        sc_compose.extract_variables(template, rendered, format=format)
-    assert caught.value.code == json.loads(cli.stdout)["diagnostics"][0]["code"] == code
+    assert_extract_error(template, rendered, format, code)
 
 
 def test_registered_raw_static_code_is_exposed() -> None:

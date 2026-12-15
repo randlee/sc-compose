@@ -176,9 +176,8 @@ pub fn planned_init_changes(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
 
+    use crate::fs_fixture::{temp_root, write_file};
     use crate::init_workspace;
     use crate::{ComposeError, DiagnosticCode};
 
@@ -240,23 +239,5 @@ mod tests {
             }
             other => panic!("unexpected error: {other}"),
         }
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 }

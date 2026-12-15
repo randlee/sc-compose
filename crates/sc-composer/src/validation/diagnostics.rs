@@ -481,15 +481,15 @@ fn top_level_boundary_names(variables: BTreeSet<VariableName>) -> BTreeSet<Varia
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::path::Path;
 
     use serde_json::json;
 
-    use crate::types::{
-        ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, UnknownVariablePolicy,
+    use crate::fs_fixture::{temp_root, write_file};
+    use crate::test_helpers::{
+        assert_has_code, file_request, file_request_with_policy, validate_template,
     };
+    use crate::types::{ComposePolicy, UnknownVariablePolicy};
     use crate::{DiagnosticCode, DiagnosticSeverity, ExpandedTemplate, OutputFormat, validate};
 
     use super::{missing_frontmatter_warnings_for_path, quoted_json_placeholder_expressions};
@@ -524,12 +524,8 @@ mod tests {
                 "checked-render format for {file}"
             );
 
-            let report = validate(&request_for_file(
-                &fixture_root,
-                file,
-                ComposePolicy::default(),
-            ))
-            .unwrap_or_else(|error| panic!("validation failed for {file}: {error}"));
+            let report = validate(&file_request(&fixture_root, file))
+                .unwrap_or_else(|error| panic!("validation failed for {file}: {error}"));
             assert!(
                 !report.errors.iter().any(|diagnostic| {
                     diagnostic.code == DiagnosticCode::ErrJsonEscapeModeNonJson
@@ -544,12 +540,7 @@ mod tests {
         let root = temp_root("diagnostics_default_undeclared");
         write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert!(report.ok);
         assert!(report.errors.is_empty());
@@ -562,112 +553,115 @@ mod tests {
     }
 
     #[test]
-    fn unknown_error_policy_rejects_referenced_but_unbound_variables() {
-        let root = temp_root("diagnostics_unbound_error");
-        write_file(
-            &root.join("template.md.j2"),
-            "Task: {{ bound }}\nMissing: {{ missing }}\n",
-        );
+    fn unknown_variable_policy_error_and_warn_pairs_preserve_outcomes() {
+        for (label, template, policy, expect_ok) in [
+            (
+                "error",
+                "Task: {{ bound }}\nMissing: {{ missing }}\n",
+                UnknownVariablePolicy::Error,
+                false,
+            ),
+            (
+                "warn",
+                "Missing: {{ missing }}\n",
+                UnknownVariablePolicy::Warn,
+                true,
+            ),
+        ] {
+            let root = temp_root(&format!("diagnostics_unbound_{label}"));
+            write_file(&root.join("template.md.j2"), template);
+            let mut request = file_request_with_policy(
+                &root,
+                "template.md.j2",
+                ComposePolicy {
+                    unknown_variable_policy: policy,
+                    ..ComposePolicy::default()
+                },
+            );
+            if label == "error" {
+                request
+                    .vars_input
+                    .insert(crate::VariableName::new("bound").unwrap(), json!("hello"));
+            }
 
-        let mut request = request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy {
-                unknown_variable_policy: UnknownVariablePolicy::Error,
-                ..ComposePolicy::default()
-            },
-        );
-        request
-            .vars_input
-            .insert(crate::VariableName::new("bound").unwrap(), json!("hello"));
-
-        let report = validate(&request).unwrap();
-
-        assert!(!report.ok, "unbound reference was accepted: {report:?}");
-        assert_eq!(
-            report
-                .errors
-                .iter()
-                .filter(|diagnostic| diagnostic.code == DiagnosticCode::ErrValUnboundVariable)
-                .count(),
-            1
-        );
-    }
-
-    #[test]
-    fn unknown_warn_policy_distinguishes_referenced_but_unbound_variables() {
-        let root = temp_root("diagnostics_unbound_warn");
-        write_file(&root.join("template.md.j2"), "Missing: {{ missing }}\n");
-
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy {
-                unknown_variable_policy: UnknownVariablePolicy::Warn,
-                ..ComposePolicy::default()
-            },
-        ))
-        .unwrap();
-
-        assert!(
-            report.ok,
-            "warn policy should remain renderable: {report:?}"
-        );
-        assert!(
-            report
-                .warnings
-                .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUnboundVariable })
-        );
+            let report = validate(&request).unwrap();
+            assert_eq!(report.ok, expect_ok, "{label}: {report:?}");
+            if expect_ok {
+                assert!(
+                    report
+                        .warnings
+                        .iter()
+                        .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValUnboundVariable),
+                    "{label}: {report:?}"
+                );
+            } else {
+                assert_eq!(
+                    report
+                        .errors
+                        .iter()
+                        .filter(
+                            |diagnostic| diagnostic.code == DiagnosticCode::ErrValUnboundVariable
+                        )
+                        .count(),
+                    1,
+                    "{label}: {report:?}"
+                );
+            }
+        }
     }
 
     #[test]
     fn explicit_unbound_policy_is_independent_of_extra_input_policy() {
         let root = temp_root("diagnostics_unbound_policy_independent");
         write_file(&root.join("template.md.j2"), "Missing: {{ missing }}\n");
+        let cases = [
+            (
+                "error ignores extra-input policy",
+                ComposePolicy {
+                    unknown_variable_policy: UnknownVariablePolicy::Ignore,
+                    unbound_variable_policy: Some(UnknownVariablePolicy::Error),
+                    ..ComposePolicy::default()
+                },
+                true,
+                true,
+            ),
+            (
+                "ignore overrides unknown-variable error policy",
+                ComposePolicy {
+                    unknown_variable_policy: UnknownVariablePolicy::Error,
+                    unbound_variable_policy: Some(UnknownVariablePolicy::Ignore),
+                    ..ComposePolicy::default()
+                },
+                false,
+                false,
+            ),
+        ];
 
-        let mut error_request = request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy {
-                unknown_variable_policy: UnknownVariablePolicy::Ignore,
-                unbound_variable_policy: Some(UnknownVariablePolicy::Error),
-                ..ComposePolicy::default()
-            },
-        );
-        error_request
-            .vars_input
-            .insert(crate::VariableName::new("extra").unwrap(), json!("value"));
-        let error_report = validate(&error_request).unwrap();
-        assert!(
-            error_report
+        for (label, policy, expect_unbound_error, expect_extra_input_error) in cases {
+            let mut request = file_request_with_policy(&root, "template.md.j2", policy);
+            if expect_extra_input_error {
+                request
+                    .vars_input
+                    .insert(crate::VariableName::new("extra").unwrap(), json!("value"));
+            }
+            let report = validate(&request).unwrap();
+            let has_unbound_error = report
                 .errors
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUnboundVariable })
-        );
-        assert!(
-            !error_report
+                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValUnboundVariable);
+            let has_extra_input_error = report
                 .errors
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValExtraInput)
-        );
-
-        let ignore_report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy {
-                unknown_variable_policy: UnknownVariablePolicy::Error,
-                unbound_variable_policy: Some(UnknownVariablePolicy::Ignore),
-                ..ComposePolicy::default()
-            },
-        ))
-        .unwrap();
-        assert!(
-            !ignore_report
-                .errors
-                .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValUnboundVariable)
-        );
+                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValExtraInput);
+            assert_eq!(
+                has_unbound_error, expect_unbound_error,
+                "{label}: {report:?}"
+            );
+            assert!(
+                !has_extra_input_error,
+                "extra-input policy changed unbound diagnostics in {label}: {report:?}"
+            );
+        }
     }
 
     #[test]
@@ -678,7 +672,7 @@ mod tests {
             "---\ndefaults:\n  fallback: default\nrequired_variables:\n  - items\n---\n{% for item in items %}{{ item.name }}{% endfor %}{% set local = fallback %}{{ local }}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -710,7 +704,7 @@ mod tests {
             "---\nrequired_variables:\n  - declared_missing\n---\n{{ declared_missing }} {{ supplied_undeclared }}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -745,7 +739,7 @@ mod tests {
         let root = temp_root("diagnostics_strict_undeclared");
         write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
 
-        let report = validate(&request_for_file(
+        let report = validate(&file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -761,22 +755,13 @@ mod tests {
 
     #[test]
     fn missing_root_frontmatter_emits_fixup_warning() {
-        let root = temp_root("diagnostics_missing_frontmatter");
-        write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
-
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
+        let report = validate_template(
+            "hello {{ name }}\n",
             ComposePolicy::default(),
-        ))
-        .unwrap();
-
-        assert!(
-            report
-                .warnings
-                .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter)
+            BTreeMap::new(),
         );
+
+        assert_has_code(&report.warnings, DiagnosticCode::ErrValMissingFrontmatter);
     }
 
     #[test]
@@ -792,7 +777,7 @@ mod tests {
         write_file(&leaf_path, "hello {{ name }}\n");
         let leaf = leaf_path.canonicalize().unwrap();
 
-        let request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let request = file_request(&root, "template.md.j2");
         let resolved = crate::resolve_template_path(&request).unwrap();
         let expanded =
             crate::expand_includes(&resolved.resolved_path, &request.root, &request.policy)
@@ -832,12 +817,7 @@ mod tests {
         write_file(&root.join("template.md.j2"), "---\n---\n@<leaf.md.j2>\n");
         write_file(&root.join("leaf.md.j2"), "hello {{ name }}\n");
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert_eq!(
             report
@@ -912,7 +892,7 @@ mod tests {
         );
         write_file(&included, "hello {{ name }}\n");
 
-        let request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let request = file_request(&root, "template.md.j2");
         let resolved = crate::resolve_template_path(&request).unwrap();
         let expanded =
             crate::expand_includes(&resolved.resolved_path, &request.root, &request.policy)
@@ -939,7 +919,7 @@ mod tests {
             "---\nrequired_variables:\n  - name\n---\nhello {{ name }}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -972,7 +952,7 @@ mod tests {
             "---\nrequired_variables:\n  - name\n---\nhello {{ name }}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -1004,7 +984,7 @@ mod tests {
             "---\nrequired_variables:\n  - task_id\ninput_defaults:\n  assignee: teammate\n---\nhello {{ task_id }} {{ assignee }}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -1038,12 +1018,7 @@ mod tests {
             "---\ninput_defaults:\n  assignee: teammate\n---\nhello {{ assignee }}\n",
         );
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert!(report.ok, "{report:?}");
         assert!(report.errors.is_empty());
@@ -1064,7 +1039,7 @@ mod tests {
             "---\nrequired_variables:\n  - pr.number\n---\nhello {{ pr.number }}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -1092,12 +1067,7 @@ mod tests {
         let root = temp_root("diagnostics_empty_body");
         write_file(&root.join("template.md.j2"), "   \n");
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert!(!report.ok);
         assert!(
@@ -1116,12 +1086,7 @@ mod tests {
             "---\ndefaults:\n  known: fallback\n---\n{{ known }} {{ missing }}\n",
         );
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert_eq!(report.warnings[0].code, DiagnosticCode::InfoValDefaultUsed);
         assert_eq!(
@@ -1137,7 +1102,7 @@ mod tests {
             &root.join("template.md.j2"),
             "---\nrequired_variables: []\n---\nhello {{ missing }}\n",
         );
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -1155,39 +1120,5 @@ mod tests {
             DiagnosticCode::ErrValUndeclaredToken
         );
         assert_eq!(report.warnings[1].code, DiagnosticCode::ErrValExtraInput);
-    }
-
-    fn request_for_file(root: &Path, file: &str, policy: ComposePolicy) -> ComposeRequest {
-        ComposeRequest {
-            runtime: None,
-            mode: ComposeMode::File {
-                template_path: PathBuf::from(file),
-            },
-            root: ConfiningRoot::new(root).unwrap(),
-            vars_input: BTreeMap::new(),
-            vars_env: BTreeMap::new(),
-            vars_defaults: BTreeMap::new(),
-            guidance_block: None,
-            user_prompt: None,
-            policy,
-        }
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 }

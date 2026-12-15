@@ -4,6 +4,9 @@ mod messages;
 mod messages_tests;
 
 mod error;
+#[cfg(test)]
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
 mod path_utils;
 mod reporting;
 pub use error::{ErrorDetail, ReportsError};

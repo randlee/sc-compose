@@ -140,10 +140,9 @@ pub fn validate_expanded_with_context(
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::path::PathBuf;
 
+    use crate::fs_fixture::{temp_root, write_file};
     use crate::observer::{
         CompositionObserver, IncludeOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent,
         ValidationOutcomeEvent,
@@ -215,23 +214,5 @@ mod tests {
             observer.validation[0].errors[0].code,
             DiagnosticCode::ErrValMissingRequired
         );
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 }

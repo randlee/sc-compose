@@ -4,6 +4,9 @@ mod messages;
 mod messages_tests;
 
 mod catalog;
+#[cfg(test)]
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
 mod store;
 
 pub use catalog::{Example, load_examples, suggest};

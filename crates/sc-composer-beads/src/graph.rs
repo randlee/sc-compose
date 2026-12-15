@@ -769,6 +769,7 @@ fn graph_plan_path_error(error: BeadComposeError) -> BeadComposeError {
 #[cfg(test)]
 mod presentation_tests {
     use super::*;
+    use crate::fs_fixture::temp_root;
     use std::io;
 
     #[test]
@@ -946,15 +947,7 @@ mod presentation_tests {
     fn graph_plan_symlink_error_has_plan_path_diagnostic() {
         use std::os::unix::fs::symlink;
 
-        let root = std::env::temp_dir().join(format!(
-            "sc-graph-plan-symlink-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir_all(&root).unwrap();
+        let root = temp_root("graph-plan-symlink");
         let target = root.join("target");
         let path = root.join("formula.formula.toml.graph.json");
         fs::write(&target, "untouched").unwrap();
@@ -968,7 +961,6 @@ mod presentation_tests {
         assert_eq!(wire["code"], "BEADS_OUTPUT_PATH_INVALID");
         assert_eq!(wire["details"]["field"], "graph_plan");
         assert_eq!(fs::read_to_string(&target).unwrap(), "untouched");
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

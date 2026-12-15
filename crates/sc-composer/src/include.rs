@@ -205,11 +205,9 @@ mod d12_binary_target_test;
 mod tests {
 
     use std::fs;
-    use std::ops::Deref;
-    use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::path::Path;
 
+    use crate::fs_fixture::{temp_root, write_bytes, write_file};
     use crate::types::{ComposePolicy, ConfiningRoot, IncludeDepth};
     use crate::{ComposeError, DiagnosticCode};
 
@@ -1158,66 +1156,6 @@ mod tests {
             }
             other => panic!("unexpected error: {other}"),
         }
-    }
-
-    struct TempFixture {
-        path: PathBuf,
-    }
-
-    impl TempFixture {
-        fn new(label: &str) -> Self {
-            static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
-
-            let nanos = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
-            let sequence = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "sc-compose-{label}-{}-{nanos}-{sequence}",
-                std::process::id()
-            ));
-            fs::create_dir_all(&path).unwrap();
-            Self { path }
-        }
-    }
-
-    impl AsRef<Path> for TempFixture {
-        fn as_ref(&self) -> &Path {
-            &self.path
-        }
-    }
-
-    impl Deref for TempFixture {
-        type Target = Path;
-
-        fn deref(&self) -> &Self::Target {
-            &self.path
-        }
-    }
-
-    impl Drop for TempFixture {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.path);
-        }
-    }
-
-    fn temp_root(label: &str) -> TempFixture {
-        TempFixture::new(label)
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
-    }
-
-    fn write_bytes(path: &Path, contents: &[u8]) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 
     fn write_linear_chain(root: &Path, depth: usize) {

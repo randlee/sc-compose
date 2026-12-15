@@ -5,11 +5,11 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{
-    Mutex,
-    atomic::{AtomicU64, Ordering},
-};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::Mutex;
+
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
+use fs_fixture::{TempRoot, temp_root};
 
 #[path = "../../test-support/bounded_command.rs"]
 mod bounded_command;
@@ -26,7 +26,6 @@ use sc_composer_beads::{
 use serde_json::{Map, json};
 
 const FIXTURES: &str = "tests/fixtures/beads";
-static WORKSPACE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 // The pinned `bd` executable is a single mutable external tool installation.
 // Run its real integration scenarios serially so concurrent `bd init` calls
 // cannot contend with the executable or its shared tool state in CI.
@@ -589,7 +588,7 @@ fn private_command_configuration_and_spawn_errors_are_preserved() {
         .run(&CommandSpec {
             executable: missing,
             args: Vec::new(),
-            working_directory: root.clone(),
+            working_directory: root.to_path_buf(),
         })
         .unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::NotFound);
@@ -622,18 +621,8 @@ fn copy_fixture(name: &str, destination: &Path) {
     fs::copy(source, destination).expect("copy fixture");
 }
 
-fn temporary_workspace() -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock")
-        .as_nanos();
-    let sequence = WORKSPACE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let root = std::env::temp_dir().join(format!(
-        "sc-composer-beads-integration-{}-{unique}-{sequence}",
-        std::process::id(),
-    ));
-    fs::create_dir_all(&root).expect("create temporary Beads workspace");
-    root
+fn temporary_workspace() -> TempRoot {
+    temp_root("beads-integration")
 }
 
 #[cfg(unix)]

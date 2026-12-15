@@ -213,21 +213,14 @@ pub(crate) fn normalize_path(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::{Canonicalization, canonicalize_within_roots};
+    use crate::fs_fixture::temp_root;
     use crate::types::ConfiningRoot;
 
     #[test]
     fn missing_paths_accept_native_and_canonical_root_spellings_without_traversal() {
-        let base = std::env::temp_dir().join(format!(
-            "ci1020-roots-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let base = temp_root("ci1020-roots");
         let real = base.join("root");
         let sibling = base.join("root-sibling");
         let allowed = base.join("allowed");
@@ -279,14 +272,7 @@ mod tests {
     #[test]
     fn windows_outward_existing_and_dangling_symlinks_are_rejected() {
         use std::os::windows::fs::symlink_file;
-        let base = std::env::temp_dir().join(format!(
-            "ci1020-symlinks-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let base = temp_root("ci1020-symlinks");
         let root_path = base.join("root");
         fs::create_dir_all(&root_path).unwrap();
         let outside = base.join("outside.txt");
@@ -309,14 +295,7 @@ mod tests {
     #[test]
     fn missing_root_alias_is_allowed_but_escape_is_rejected() {
         use std::os::unix::fs::symlink;
-        let base = std::env::temp_dir().join(format!(
-            "ci1016-alias-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let base = temp_root("ci1016-alias");
         let real = base.join("real");
         let alias = base.join("alias");
         fs::create_dir_all(&real).unwrap();
@@ -354,14 +333,7 @@ mod tests {
 
     #[test]
     fn missing_paths_compare_normalized_approved_roots() {
-        let base = std::env::temp_dir().join(format!(
-            "sc-compose-path-containment-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let base = temp_root("path-containment");
         let primary = base.join("primary");
         let allowed = base.join("allowed");
         fs::create_dir_all(&primary).unwrap();

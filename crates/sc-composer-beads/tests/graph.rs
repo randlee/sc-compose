@@ -1,16 +1,14 @@
 //! Graph protocol and fail-closed behavior with an injectable bd runner.
 use sc_composer_beads::*;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{
-    Mutex,
-    atomic::{AtomicU64, Ordering},
-};
-use std::time::Duration;
-static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+use std::sync::Mutex;
+
+pub mod support;
+use support::{FakeRunner, FnRunner, TempRoot, TestProcessOutput, ok, out, parent, temp_root};
 const COOKED: &str =
     r#"{"formula":"sample","type":"workflow","steps":[{"id":"build","title":"Build"}]}"#;
 
@@ -26,33 +24,24 @@ fn public_path(path: &Path) -> PathBuf {
 }
 
 struct Workspace {
+    _root: TempRoot,
     root: PathBuf,
     req: BeadComposeRequest,
 }
-impl Drop for Workspace {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
-}
 impl Workspace {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "sc-graph-fake-{}-{}",
-            std::process::id(),
-            SEQUENCE.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&root).expect("root");
-        let root = fs::canonicalize(root).expect("canonical root");
-        let template = root.join("sample.formula.toml.j2");
+        let root = temp_root("sc-graph-fake");
+        let root_path = fs::canonicalize(&root).expect("canonical workspace root");
+        let template = root_path.join("sample.formula.toml.j2");
         fs::write(&template, "formula = \"sample\"\n").expect("template");
         Self {
             req: BeadComposeRequest {
                 allowed_roots: Vec::new(),
                 schema: BEADS_SCHEMA_V1.into(),
                 operation: BeadOperation::PreviewAttach,
-                working_directory: root.clone(),
+                working_directory: root_path.clone(),
                 template,
-                rendered_formula: root.join("sample.formula.toml"),
+                rendered_formula: root_path.join("sample.formula.toml"),
                 compose_variables: serde_json::Map::new(),
                 formula_name: Some(
                     sc_composer_beads::FormulaName::new("sample").expect("formula name"),
@@ -64,10 +53,11 @@ impl Workspace {
                 ref_: Some(GraphRef::new("chain").expect("ref")),
                 relations: Vec::new(),
             },
-            root,
+            _root: root,
+            root: root_path,
         }
     }
-    fn run(&self, runner: &FakeRunner) -> BeadComposeReceipt {
+    fn run(&self, runner: &dyn ProcessRunner) -> BeadComposeReceipt {
         sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
             &self.req,
             &sc_composer_beads::BeadExecutionOptions::default(),
@@ -83,52 +73,6 @@ impl Workspace {
         )
         .expect("plan JSON")
     }
-}
-struct FakeRunner {
-    outputs: Mutex<VecDeque<io::Result<ProcessOutput>>>,
-    calls: Mutex<Vec<CommandSpec>>,
-}
-impl FakeRunner {
-    fn new(outputs: impl IntoIterator<Item = ProcessOutput>) -> Self {
-        Self {
-            outputs: Mutex::new(outputs.into_iter().map(Ok).collect()),
-            calls: Mutex::new(Vec::new()),
-        }
-    }
-    fn calls(&self) -> Vec<CommandSpec> {
-        self.calls.lock().expect("calls").clone()
-    }
-
-    fn with_results(outputs: impl IntoIterator<Item = io::Result<ProcessOutput>>) -> Self {
-        Self {
-            outputs: Mutex::new(outputs.into_iter().collect()),
-            calls: Mutex::new(Vec::new()),
-        }
-    }
-}
-impl ProcessRunner for FakeRunner {
-    fn run(&self, spec: &CommandSpec) -> io::Result<ProcessOutput> {
-        self.calls.lock().expect("calls").push(spec.clone());
-        self.outputs
-            .lock()
-            .expect("outputs")
-            .pop_front()
-            .expect("unexpected bd call")
-    }
-}
-fn out(status: Option<i32>, stdout: &str) -> ProcessOutput {
-    ProcessOutput {
-        exit_status: status,
-        stdout: stdout.into(),
-        stderr: String::new(),
-        elapsed: Duration::ZERO,
-    }
-}
-fn ok(s: &str) -> ProcessOutput {
-    out(Some(0), s)
-}
-fn parent() -> ProcessOutput {
-    ok(r#"[{"id":"proj-1"}]"#)
 }
 fn refused(r: &BeadComposeReceipt, code: &str, stage: BeadStage) {
     assert_eq!(
@@ -320,8 +264,8 @@ fn malformed_relation_sidecars_refuse_before_running_bd() {
 #[test]
 fn out_of_root_relation_sidecar_uses_template_path_refusal_before_bd() {
     let w = Workspace::new();
-    let outside = tempfile::tempdir().expect("outside root");
-    let target = outside.path().join("external.relations.json");
+    let outside = temp_root("outside-graph-root");
+    let target = outside.join("external.relations.json");
     fs::write(&target, r#"{"relations":[]}"#).expect("external sidecar");
     let canonical_target = fs::canonicalize(&target).expect("canonical sidecar");
     std::os::unix::fs::symlink(&target, w.root.join("sample.relations.json")).expect("symlink");
@@ -411,7 +355,10 @@ fn request_shape_and_authorization_fail_before_render_or_bd() {
 #[test]
 fn cook_parse_failure_keeps_the_parser_cause() {
     let w = Workspace::new();
-    let runner = FakeRunner::new([ok("not-json")]);
+    let runner = FnRunner(|spec: &CommandSpec| {
+        assert_eq!(spec.args[0], "cook");
+        Ok(ProcessOutput::test_ok("not-json"))
+    });
 
     let receipt = w.run(&runner);
 
@@ -796,8 +743,10 @@ fn apply_failure_is_failed_at_the_apply_stage() {
 #[test]
 fn unavailable_bd_on_attach_returns_the_phase_r_error() {
     let w = Workspace::new();
-    let runner =
-        FakeRunner::with_results([Err(io::Error::new(io::ErrorKind::NotFound, "bd not found"))]);
+    let runner = FakeRunner::with_results([Err(ProcessOutput::test_spawn_err(
+        io::ErrorKind::NotFound,
+        "bd not found",
+    ))]);
 
     let error = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
         &w.req,

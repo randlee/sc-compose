@@ -65,22 +65,17 @@ def test_pass_inputs_use_released_variable_map_contract(tmp_path: Path) -> None:
         sc_compose.compose_multi_pass(request(tmp_path, "single.j2"), passes=({"": object()},))
 
 
-def run_cli_60(executable: Path, *args: str):
-    import subprocess
-    return subprocess.run([str(executable), *args], capture_output=True, text=True, timeout=60, check=False)
-
-
 def test_validate_all_and_checked_render_match_cli(tmp_path: Path, sc_compose_cli: Path) -> None:
     (tmp_path / "stacked.j2").write_text("---\npass: 2\nrequired_variables: [value]\n---\n---\npass: 1\nrequired_variables: [value]\n---\n{{{ value }}}/{{ value }}", encoding="utf-8")
     args = ("validate", "--all", "--mode", "file", "--root", str(tmp_path), "--file", "stacked.j2", "--pass", "2", "--var", "value=first", "--pass", "1", "--var", "value=second", "--json")
-    cli = run_cli_60(sc_compose_cli, *args)
+    cli = cli_run(sc_compose_cli, *args)
     assert cli.returncode == 0, cli.stderr + cli.stdout
     wheel = sc_compose.validate(request(tmp_path, "stacked.j2"), passes=({"value": "first"}, {"value": "second"}))
     envelope = json.loads(cli.stdout)
     assert wheel.ok == envelope["payload"]["valid"] is True
     assert [d.code for d in wheel.errors] == [d["code"] for d in envelope["diagnostics"] if d["severity"] == "error"]
     checked = sc_compose.validate(request(tmp_path, "stacked.j2"), passes=({"value": "first"}, {"value": "second"}), check_render=True)
-    checked_cli = run_cli_60(sc_compose_cli, *args, "--check-render")
+    checked_cli = cli_run(sc_compose_cli, *args, "--check-render")
     assert checked.ok == json.loads(checked_cli.stdout)["payload"]["valid"] is True
 
 
@@ -88,7 +83,7 @@ def test_verify_all_matches_cli(tmp_path: Path, sc_compose_cli: Path) -> None:
     (tmp_path / "stacked.j2").write_text("---\npass: 2\nrequired_variables: [value]\n---\n---\npass: 1\nrequired_variables: [value]\n---\n{{{ value }}}/{{ value }}", encoding="utf-8")
     deployed = tmp_path / "deployed.txt"
     deployed.write_text("first/second", encoding="utf-8")
-    cli = run_cli_60(sc_compose_cli, "verify", "--all", "--mode", "file", "--root", str(tmp_path), "--against", "stacked.j2", "--pass", "2", "--var", "value=first", "--pass", "1", "--var", "value=second", "--json", str(deployed))
+    cli = cli_run(sc_compose_cli, "verify", "--all", "--mode", "file", "--root", str(tmp_path), "--against", "stacked.j2", "--pass", "2", "--var", "value=first", "--pass", "1", "--var", "value=second", "--json", str(deployed))
     assert cli.returncode == 0, cli.stderr + cli.stdout
     wheel = sc_compose.verify(request(tmp_path, "stacked.j2"), deployed, passes=({"value": "first"}, {"value": "second"}))
     assert wheel.clean == json.loads(cli.stdout)["payload"]["clean"] is True
@@ -102,7 +97,7 @@ def test_verify_builtin_override_and_unknown_name(tmp_path: Path, sc_compose_cli
     req = request(tmp_path, "date.j2")
     assert not sc_compose.verify(req, deployed).clean
     assert sc_compose.verify(req, deployed, builtin_vars=[("RENDER_DATE", "2000-01-01")]).clean
-    cli = run_cli_60(sc_compose_cli, "verify", "--mode", "file", "--root", str(tmp_path), "--against", "date.j2", "--builtin-var", "INVALID_BUILTIN=x", "--json", str(deployed))
+    cli = cli_run(sc_compose_cli, "verify", "--mode", "file", "--root", str(tmp_path), "--against", "date.j2", "--builtin-var", "INVALID_BUILTIN=x", "--json", str(deployed))
     with pytest.raises(sc_compose.ScConfigError) as caught:
         sc_compose.verify(req, deployed, builtin_vars=[("INVALID_BUILTIN", "x")])
     assert caught.value.code == json.loads(cli.stdout)["diagnostics"][0]["code"]
@@ -110,7 +105,7 @@ def test_verify_builtin_override_and_unknown_name(tmp_path: Path, sc_compose_cli
 
 def test_validate_all_reports_missing_values_like_cli(tmp_path: Path, sc_compose_cli: Path) -> None:
     (tmp_path / "single.j2").write_text("---\nrequired_variables: [name]\n---\nhello {{ name }}", encoding="utf-8")
-    cli = run_cli_60(sc_compose_cli, "validate", "--all", "--mode", "file", "--root", str(tmp_path), "--file", "single.j2", "--json")
+    cli = cli_run(sc_compose_cli, "validate", "--all", "--mode", "file", "--root", str(tmp_path), "--file", "single.j2", "--json")
     envelope = json.loads(cli.stdout)
     wheel = sc_compose.validate(request(tmp_path, "single.j2"), passes=())
     assert wheel.ok == envelope["payload"]["valid"] is False

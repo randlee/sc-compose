@@ -115,11 +115,12 @@ pub(crate) fn lexical_display(path: &Path) -> PathBuf {
 #[cfg(all(test, windows))]
 mod display_tests {
     use super::*;
+    use crate::fs_fixture::temp_root;
 
     #[test]
     fn canonical_disk_path_round_trips() {
-        let temp = tempfile::tempdir().unwrap();
-        let file = temp.path().join("outside.md");
+        let temp = temp_root("display-canonical-path");
+        let file = temp.join("outside.md");
         std::fs::write(&file, "outside").unwrap();
         let canonical = file.canonicalize().unwrap();
         let displayed = display_path(&canonical);
@@ -129,8 +130,8 @@ mod display_tests {
 
     #[test]
     fn missing_disk_path_shortens_only_the_verbatim_prefix() {
-        let root = tempfile::tempdir().unwrap();
-        let canonical = root.path().canonicalize().unwrap();
+        let root = temp_root("display-missing-path");
+        let canonical = root.canonicalize().unwrap();
         let missing = canonical.join("missing").join("leaf.md");
         assert!(!missing.exists());
         assert_eq!(

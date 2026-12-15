@@ -28,6 +28,9 @@ pub mod runner;
 mod snapshot;
 
 #[cfg(test)]
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
+#[cfg(test)]
 mod repour_tests;
 
 #[doc(inline)]

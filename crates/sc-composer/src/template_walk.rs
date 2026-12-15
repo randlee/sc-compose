@@ -98,13 +98,14 @@ fn visit(
 #[cfg(test)]
 mod tests {
     use super::{Scope, discover_with};
+    use crate::fs_fixture::temp_root;
 
     #[test]
     fn scan_failure_names_the_failing_nested_directory() {
-        let root = tempfile::tempdir().unwrap();
-        let nested = root.path().join("nested");
+        let root = temp_root("walk-scan-failure");
+        let nested = root.join("nested");
         std::fs::create_dir(&nested).unwrap();
-        let error = discover_with(root.path(), &|_| true, Scope::Init, |directory| {
+        let error = discover_with(&root, &|_| true, Scope::Init, |directory| {
             if directory.ends_with("nested") {
                 Err(std::io::Error::new(
                     std::io::ErrorKind::PermissionDenied,
@@ -128,13 +129,13 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn lexically_first_alias_supplies_the_reported_file_path() {
-        let root = tempfile::tempdir().unwrap();
-        let real = root.path().join("z-real");
+        let root = temp_root("walk-symlink-order");
+        let real = root.join("z-real");
         std::fs::create_dir(&real).unwrap();
         std::fs::write(real.join("main.j2"), "hello").unwrap();
-        let alias = root.path().join("a-alias");
+        let alias = root.join("a-alias");
         std::os::unix::fs::symlink(&real, &alias).unwrap();
-        let files = super::discover(root.path(), &crate::is_j2_template, Scope::Init).unwrap();
+        let files = super::discover(&root, &crate::is_j2_template, Scope::Init).unwrap();
         assert_eq!(files, [alias.join("main.j2")]);
     }
 }

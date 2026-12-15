@@ -330,6 +330,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use super::{resolve_profile_impl, runtime_chain};
+    use crate::fs_fixture::{temp_root, write_file};
     use crate::observer::{CompositionObserver, ResolveAttemptEvent, ResolveOutcomeEvent};
     use crate::types::{
         ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, ProfileKind, ProfileName,
@@ -699,7 +700,7 @@ mod tests {
         let candidate = allowed.join("example.md");
         write_file(&candidate, "hello");
         let policy = crate::types::ResolverPolicy {
-            candidate_directories: vec![allowed.clone()],
+            candidate_directories: vec![allowed.to_path_buf()],
             filename_probes: vec!["example.md".to_owned()],
         };
         let resolved = resolve_profile_impl(
@@ -723,7 +724,7 @@ mod tests {
         let candidate = allowed.join("example.md");
         write_file(&candidate, "allowed");
         let policy = crate::types::ResolverPolicy {
-            candidate_directories: vec![denied, allowed.clone()],
+            candidate_directories: vec![denied.to_path_buf(), allowed.to_path_buf()],
             filename_probes: vec!["example.md".to_owned()],
         };
         let resolved = resolve_profile_impl(
@@ -814,22 +815,6 @@ mod tests {
             Some(DiagnosticCode::ErrResolveNotFound)
         );
         assert!(observer.resolve[0].resolved_path.is_none());
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let prefix = format!("sc-compose-{label}-");
-        tempfile::Builder::new()
-            .prefix(&prefix)
-            .tempdir()
-            .unwrap()
-            .keep()
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 
     #[cfg(unix)]

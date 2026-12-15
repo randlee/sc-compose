@@ -329,10 +329,10 @@ fn escape_mode(template: &Path, advanced: bool) -> sc_composer::TemplateEscapeMo
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     use serde_json::{Map, json};
+
+    use crate::fs_fixture::{TempRoot, temp_root};
 
     use super::{render_formula, render_formula_with_options};
 
@@ -796,20 +796,7 @@ mod tests {
         fs::remove_dir_all(root).expect("cleanup");
     }
 
-    fn temporary_directory() -> PathBuf {
-        static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock")
-            .as_nanos();
-        // Parallel tests can read the same clock value; the sequence keeps
-        // their directories distinct.
-        let sequence = SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "sc-composer-beads-render-test-{}-{unique}-{sequence}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&root).expect("create test directory");
-        root
+    fn temporary_directory() -> TempRoot {
+        temp_root("beads-render")
     }
 }

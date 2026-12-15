@@ -131,11 +131,12 @@ fn is_filesystem_loop(error: &std::io::Error) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{FilesystemErrorClass, classify_filesystem_error};
+    use crate::fs_fixture::temp_root;
 
     #[test]
     fn classifies_stable_io_error_categories() {
-        let directory = tempfile::tempdir().unwrap();
-        let missing = directory.path().join("missing");
+        let directory = temp_root("filesystem-error-class");
+        let missing = directory.join("missing");
         assert_eq!(
             classify_filesystem_error(
                 &missing,

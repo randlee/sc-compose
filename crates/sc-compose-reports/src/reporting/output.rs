@@ -124,21 +124,9 @@ pub fn finalize_report_outputs(
 mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicU64, Ordering};
 
     use super::{FinalizeReportRequest, OutputError, finalize_report_outputs};
-
-    static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
-
-    fn temp_root(label: &str) -> PathBuf {
-        let sequence = NEXT_ROOT.fetch_add(1, Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "sc-compose-report-output-{label}-{}-{sequence}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
+    use crate::fs_fixture::{temp_root, write_file as fixture_write_file};
 
     fn latest_request(archive: bool) -> FinalizeReportRequest {
         FinalizeReportRequest {
@@ -179,9 +167,7 @@ mod tests {
     }
 
     fn write_file(root: &Path, relative: &Path, contents: &str) {
-        let path = root.join(relative);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, contents).unwrap();
+        fixture_write_file(&root.join(relative), contents);
     }
 
     #[test]
@@ -360,16 +346,7 @@ mod tests {
     }
     #[test]
     fn archive_collision_preserves_existing_evidence() {
-        let root = loop {
-            let id = NEXT_ROOT.fetch_add(1, Ordering::Relaxed);
-            let candidate =
-                std::env::temp_dir().join(format!("dawcr-archive-{}-{id}", std::process::id()));
-            match fs::create_dir(&candidate) {
-                Ok(()) => break candidate,
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
-                Err(error) => panic!("create scratch: {error}"),
-            }
-        };
+        let root = temp_root("archive-collision");
         let latest = Path::new("reports/latest/demo");
         let archive = Path::new("reports/archive/fixed/demo");
         fs::create_dir_all(root.join(latest)).unwrap();
@@ -387,6 +364,5 @@ mod tests {
             fs::read_to_string(root.join(archive).join("index.html")).unwrap(),
             "original"
         );
-        fs::remove_dir_all(root).unwrap();
     }
 }

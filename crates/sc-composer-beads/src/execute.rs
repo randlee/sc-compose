@@ -893,21 +893,19 @@ pub(crate) mod tests {
     use std::io;
     use std::path::{Path, PathBuf};
     use std::sync::Mutex;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    use std::time::Duration;
 
     use serde_json::{Map, json};
 
     use super::BEADS_SCHEMA_V1;
     #[cfg(unix)]
     use crate::StdProcessRunner;
+    use crate::fs_fixture::{TempRoot, temp_root};
     use crate::paths::public_path_display;
     use crate::{
         BeadComposeError, BeadComposeRequest, BeadOperation, BeadOutcome, CommandSpec,
         ProcessOutput, ProcessRunner,
     };
-
-    static WORKSPACE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
     pub(crate) fn bd_options() -> crate::BeadExecutionOptions {
         crate::BeadExecutionOptions {
@@ -1062,18 +1060,8 @@ pub(crate) mod tests {
         ));
     }
 
-    pub(crate) fn workspace() -> PathBuf {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock")
-            .as_nanos();
-        let sequence = WORKSPACE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "sc-composer-beads-test-{}-{unique}-{sequence}",
-            std::process::id(),
-        ));
-        fs::create_dir_all(&root).expect("create test workspace");
-        root
+    pub(crate) fn workspace() -> TempRoot {
+        temp_root("sc-composer-beads-execute")
     }
 
     pub(crate) fn request(root: &Path, operation: BeadOperation) -> BeadComposeRequest {
@@ -1117,7 +1105,8 @@ pub(crate) mod tests {
                 Ok(output)
             }
         }
-        let root = fs::canonicalize(workspace()).unwrap();
+        let root_guard = workspace();
+        let root = fs::canonicalize(&root_guard).unwrap();
         let mut request = request(&root, BeadOperation::PreviewAttach);
         request.parent = Some(crate::BeadId::new("proj-1").unwrap());
         request.ref_ = Some(crate::GraphRef::new("chain").unwrap());
@@ -1161,7 +1150,8 @@ pub(crate) mod tests {
             }
         }
         for operation in [BeadOperation::PreviewAttach, BeadOperation::Attach] {
-            let root = fs::canonicalize(workspace()).unwrap();
+            let root_guard = workspace();
+            let root = fs::canonicalize(&root_guard).unwrap();
             let mut request = request(&root, operation);
             request.parent = Some(crate::BeadId::new("proj-1").unwrap());
             request.ref_ = Some(crate::GraphRef::new("chain").unwrap());
@@ -1204,7 +1194,8 @@ pub(crate) mod tests {
 
     #[test]
     fn exit_zero_apply_with_unusable_response_retains_unconfirmed_diagnostic() {
-        let root = fs::canonicalize(workspace()).unwrap();
+        let root_guard = workspace();
+        let root = fs::canonicalize(&root_guard).unwrap();
         let mut request = request(&root, BeadOperation::Attach);
         request.parent = Some(crate::BeadId::new("proj-1").unwrap());
         request.ref_ = Some(crate::GraphRef::new("chain").unwrap());
@@ -1237,7 +1228,8 @@ pub(crate) mod tests {
     #[test]
     fn attach_output_refusal_retains_exact_path_in_typed_diagnostic() {
         for operation in [BeadOperation::PreviewAttach, BeadOperation::Attach] {
-            let root = fs::canonicalize(workspace()).unwrap();
+            let root_guard = workspace();
+            let root = fs::canonicalize(&root_guard).unwrap();
             let mut request = request(&root, operation);
             request.parent = Some(crate::BeadId::new("proj-1").unwrap());
             request.ref_ = Some(crate::GraphRef::new("chain").unwrap());

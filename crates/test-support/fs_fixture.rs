@@ -30,6 +30,11 @@ impl AsRef<OsStr> for TempRoot {
     }
 }
 
+/// Creates an owned temporary root for filesystem tests.
+///
+/// # Panics
+///
+/// Panics if the operating system cannot create the temporary directory.
 pub fn temp_root(label: &str) -> TempRoot {
     let sequence = NEXT_ROOT.fetch_add(1, Ordering::Relaxed);
     TempRoot(

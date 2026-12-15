@@ -79,15 +79,14 @@ pub(crate) fn validate_expanded_with_delimiters(
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-    use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::path::Path;
 
     use serde_json::json;
 
     use super::{collect_validation_state, inject_builtin_vars};
-    use crate::types::{ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot};
+    use crate::fs_fixture::{temp_root, write_file};
+    use crate::test_helpers::{file_request, file_request_with_policy};
+    use crate::types::ComposePolicy;
     use crate::{DiagnosticCode, parse_template_document, validate};
 
     #[test]
@@ -98,7 +97,7 @@ mod tests {
             "---\nrequired_variables:\n  - items\n---\n{% for item in items %}{{ loop }} {{ loop.index }} {{ loop.index0 }} {{ loop.revindex }} {{ loop.revindex0 }} {{ loop.first }} {{ loop.last }} {{ loop.length }} {{ loop.depth }} {{ loop.depth0 }} {{ loop.cycle(\"odd\", \"even\") }}:{{ item }}{% endfor %}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -124,7 +123,7 @@ mod tests {
             "---\nrequired_variables:\n  - groups\n---\n{% for group in groups %}{{ group.name }}{% for item in group.items %}{{ group.name }}={{ item.name }}:{{ loop.depth }}:{{ loop.last }}{% endfor %}{% endfor %}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -151,7 +150,7 @@ mod tests {
             "---\nrequired_variables:\n  - items\n---\noutside={{ loop.last }}\n{% for item in items %}inside={{ loop.anything }}{% endfor %}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -188,12 +187,7 @@ mod tests {
             "---\npass: 2\ndefaults:\n  team: wyvern\n---\n---\npass: 1\ndefaults:\n  task: smoke\n---\nouter={{{ missing_team }}}\ninner={{ task }}\n",
         );
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert!(report.ok, "{report:?}");
         assert!(report.errors.is_empty(), "{report:?}");
@@ -222,7 +216,7 @@ mod tests {
             "---\npass: 2\n---\n---\npass: 1\n---\nouter={{{ missing_team }}}\ninner={{ task }}\n",
         );
 
-        let report = validate(&request_for_file(
+        let report = validate(&file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -253,7 +247,7 @@ mod tests {
             "---\nrequired_variables:\n  - name\ndefaults:\n  child_only: present\n---\nhello {{ name }}\n",
         );
 
-        let request = request_for_file(&root, "root.md.j2", ComposePolicy::default());
+        let request = file_request(&root, "root.md.j2");
         let resolve_result = crate::resolve_template_path(&request).unwrap();
         let expanded = crate::expand_includes(
             &resolve_result.resolved_path,
@@ -291,7 +285,7 @@ mod tests {
             "---\ndefaults:\n  name: default\n---\nhello {{ name }}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request
             .vars_env
             .insert(crate::VariableName::new("name").unwrap(), json!("env"));
@@ -331,7 +325,7 @@ mod tests {
             "{{ TEMPLATE_NAME }} {{ HOSTNAME }} {{ USERNAME }} {{ RENDER_DATE }} {{ RENDER_TIMESTAMP }}\n",
         );
 
-        let request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let request = file_request(&root, "template.md.j2");
         let report = validate(&request).unwrap();
         assert!(
             !report
@@ -381,7 +375,7 @@ mod tests {
             "---\ndefaults:\n  HOSTNAME: default-host\n  USERNAME: default-user\n  RENDER_DATE: 2000-01-01\n---\n{{ HOSTNAME }} {{ USERNAME }} {{ RENDER_DATE }}\n",
         );
 
-        let mut request = request_for_file(&root, "report.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "report.md.j2");
         request.vars_env.insert(
             crate::VariableName::new("HOSTNAME").unwrap(),
             json!("env-host"),
@@ -604,7 +598,7 @@ mod tests {
             "{{ TEMPLATE_NAME }} {{ HOSTNAME }} {{ USERNAME }} {{ RENDER_DATE }} {{ RENDER_TIMESTAMP }}\n",
         );
 
-        let report = validate(&request_for_file(
+        let report = validate(&file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -626,12 +620,7 @@ mod tests {
             "---\npass: 2\ndefaults:\n  team: wyvern\n---\n---\npass: 1\ndefaults:\n  task: smoke\n---\nouter={{{ missing_team }}}\ninner={{ task }}\n",
         );
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert!(report.ok, "{report:?}");
         assert!(report.errors.is_empty(), "{report:?}");
@@ -651,7 +640,7 @@ mod tests {
             "---\ndefaults:\n  pr:\n    number: 7\n    url: https://example.test/pr/7\n---\nhello {{ pr.number }}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("pr").unwrap(),
             json!({
@@ -684,7 +673,7 @@ mod tests {
             let root = temp_root(label);
             write_file(&root.join("template.md.j2"), body);
             for strict in [false, true] {
-                let report = validate(&request_for_file(
+                let report = validate(&file_request_with_policy(
                     &root,
                     "template.md.j2",
                     ComposePolicy {
@@ -715,7 +704,7 @@ mod tests {
         crate::ExpandedTemplate,
         crate::ComposeRequest,
     ) {
-        let request = request_for_file(root, "template.md.j2", policy);
+        let request = file_request_with_policy(root, "template.md.j2", policy);
         let (report, expanded) = crate::validate_with_observer_and_delimiters_with_expansion(
             &request,
             &mut crate::NoopObserver,
@@ -790,39 +779,5 @@ mod tests {
         assert_eq!(context.get("greeting"), Some(&json!("hello")));
         assert!(reported.ok, "{reported:?}");
         assert!(reported.errors.is_empty());
-    }
-
-    fn request_for_file(root: &Path, file: &str, policy: ComposePolicy) -> ComposeRequest {
-        ComposeRequest {
-            runtime: None,
-            mode: ComposeMode::File {
-                template_path: PathBuf::from(file),
-            },
-            root: ConfiningRoot::new(root).unwrap(),
-            vars_input: BTreeMap::default(),
-            vars_env: BTreeMap::default(),
-            vars_defaults: BTreeMap::default(),
-            guidance_block: None,
-            user_prompt: None,
-            policy,
-        }
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 }

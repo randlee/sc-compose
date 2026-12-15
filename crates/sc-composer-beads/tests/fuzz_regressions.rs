@@ -3,15 +3,15 @@
 use sc_composer_beads::*;
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{
-    Mutex,
-    atomic::{AtomicU64, Ordering},
-};
+use std::sync::Mutex;
 use std::time::Duration;
+use support::{FakeRunner, TempRoot, ok, out, parent, temp_root};
+
+pub mod support;
 
 #[cfg(unix)]
 #[path = "../../test-support/fake_exec.rs"]
@@ -21,7 +21,6 @@ mod fake_exec;
 #[path = "../../test-support/bounded_command.rs"]
 mod bounded_command;
 
-static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 const COOKED: &str =
     r#"{"formula":"sample","type":"workflow","steps":[{"id":"build","title":"Build"}]}"#;
 
@@ -43,35 +42,25 @@ fn public_path(path: &Path) -> String {
 }
 
 struct Workspace {
+    _root: TempRoot,
     root: PathBuf,
     req: BeadComposeRequest,
 }
 
-impl Drop for Workspace {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
-}
-
 impl Workspace {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "sc-graph-fake-{}-{}",
-            std::process::id(),
-            SEQUENCE.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&root).expect("root");
-        let root = fs::canonicalize(root).expect("canonical root");
-        let template = root.join("sample.formula.toml.j2");
+        let root = temp_root("sc-graph-fake");
+        let root_path = fs::canonicalize(&root).expect("canonical workspace root");
+        let template = root_path.join("sample.formula.toml.j2");
         fs::write(&template, "formula = \"sample\"\n").expect("template");
         Self {
             req: BeadComposeRequest {
                 allowed_roots: Vec::new(),
                 schema: BEADS_SCHEMA_V1.into(),
                 operation: BeadOperation::PreviewAttach,
-                working_directory: root.clone(),
+                working_directory: root_path.clone(),
                 template,
-                rendered_formula: root.join("sample.formula.toml"),
+                rendered_formula: root_path.join("sample.formula.toml"),
                 compose_variables: serde_json::Map::new(),
                 formula_name: Some(FormulaName::new("sample").expect("formula name")),
                 bead_variables: BTreeMap::new(),
@@ -81,7 +70,8 @@ impl Workspace {
                 ref_: Some(GraphRef::new("chain").expect("ref")),
                 relations: Vec::new(),
             },
-            root,
+            _root: root,
+            root: root_path,
         }
     }
 
@@ -103,53 +93,6 @@ impl Workspace {
         )
         .expect("plan JSON")
     }
-}
-
-// Mutexes provide interior mutability for this shared `&self` test double.
-struct FakeRunner {
-    outputs: Mutex<VecDeque<io::Result<ProcessOutput>>>,
-    calls: Mutex<Vec<CommandSpec>>,
-}
-
-impl FakeRunner {
-    fn new(outputs: impl IntoIterator<Item = ProcessOutput>) -> Self {
-        Self {
-            outputs: Mutex::new(outputs.into_iter().map(Ok).collect()),
-            calls: Mutex::new(Vec::new()),
-        }
-    }
-
-    fn calls(&self) -> Vec<CommandSpec> {
-        self.calls.lock().expect("calls").clone()
-    }
-}
-
-impl ProcessRunner for FakeRunner {
-    fn run(&self, spec: &CommandSpec) -> io::Result<ProcessOutput> {
-        self.calls.lock().expect("calls").push(spec.clone());
-        self.outputs
-            .lock()
-            .expect("outputs")
-            .pop_front()
-            .expect("unexpected bd call")
-    }
-}
-
-fn out(status: Option<i32>, stdout: &str) -> ProcessOutput {
-    ProcessOutput {
-        exit_status: status,
-        stdout: stdout.into(),
-        stderr: String::new(),
-        elapsed: Duration::ZERO,
-    }
-}
-
-fn ok(stdout: &str) -> ProcessOutput {
-    out(Some(0), stdout)
-}
-
-fn parent() -> ProcessOutput {
-    ok(r#"[{"id":"proj-1"}]"#)
 }
 
 fn failed(receipt: &BeadComposeReceipt, code: &str, stage: BeadStage) {
@@ -1263,19 +1206,16 @@ fn fuzz_014_concurrent_attaches_keep_complete_inputs_and_receipts() {
 fn graph_private_inputs_are_cleaned_after_failed_reads_and_apply() {
     for failure in ["cook", "apply", "spawn"] {
         let w = Workspace::new();
-        let runner = if failure == "cook" {
-            FakeRunner::new([out(Some(1), "invalid formula")])
-        } else {
-            FakeRunner::new([ok(COOKED), parent(), out(Some(1), "apply refused")])
+        let runner = match failure {
+            "cook" => FakeRunner::new([out(Some(1), "invalid formula")]),
+            "apply" => FakeRunner::new([ok(COOKED), parent(), out(Some(1), "apply refused")]),
+            "spawn" => FakeRunner::with_results([
+                Ok(ok(COOKED)),
+                Ok(parent()),
+                Err(io::Error::new(io::ErrorKind::NotFound, "bd unavailable")),
+            ]),
+            _ => unreachable!("failure table is exhaustive"),
         };
-        if failure == "spawn" {
-            *runner
-                .outputs
-                .lock()
-                .expect("outputs")
-                .back_mut()
-                .expect("apply") = Err(io::Error::new(io::ErrorKind::NotFound, "bd unavailable"));
-        }
         let result = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
             &w.req,
             &sc_composer_beads::BeadExecutionOptions::default(),

@@ -2,6 +2,10 @@
 
 use std::path::PathBuf;
 
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
+use fs_fixture::{TempRoot, temp_root};
+
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadDependencyType, BeadEdgeAction,
     BeadEndpoint, BeadErrorClass, BeadGraph, BeadGraphMode, BeadGraphProvenance, BeadId,
@@ -1183,21 +1187,13 @@ fn malformed_endpoint_prefixes_have_a_stable_request_code() {
 }
 
 struct AdvancedFixture {
-    root: std::path::PathBuf,
+    root: TempRoot,
     request: sc_composer_beads::BeadComposeRequest,
 }
 
 impl AdvancedFixture {
     fn new(body: &str, operation: BeadOperation) -> Self {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let root = std::env::temp_dir().join(format!(
-            "bead-contract-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::create_dir_all(&root).unwrap();
-        let root = std::fs::canonicalize(root).unwrap();
+        let root = temp_root("bead-contract");
         let template = root.join("sample.formula.toml.j2");
         std::fs::write(&template, body).unwrap();
         let attach = matches!(
@@ -1208,7 +1204,7 @@ impl AdvancedFixture {
             allowed_roots: Vec::new(),
             schema: BEADS_SCHEMA_V1.into(),
             operation,
-            working_directory: root.clone(),
+            working_directory: root.to_path_buf(),
             template,
             rendered_formula: root.join("sample.formula.toml"),
             compose_variables: serde_json::Map::new(),
@@ -1221,11 +1217,6 @@ impl AdvancedFixture {
             relations: Vec::new(),
         };
         Self { root, request }
-    }
-}
-impl Drop for AdvancedFixture {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.root);
     }
 }
 

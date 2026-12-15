@@ -30,6 +30,9 @@ pub mod extract;
 pub mod frontmatter;
 /// Frontmatter initialization helper.
 pub mod frontmatter_init;
+#[cfg(test)]
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
 /// Recursive include expansion and confinement enforcement.
 pub mod include;
 /// Workspace bootstrap helper.
@@ -51,6 +54,8 @@ pub mod renderer;
 pub mod resolver;
 /// Template filename extension helpers.
 pub mod template_ext;
+#[cfg(test)]
+mod test_helpers;
 mod wire_enum;
 pub use template_ext::is_j2_template;
 mod template_edit;

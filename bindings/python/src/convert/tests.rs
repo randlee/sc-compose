@@ -1,29 +1,15 @@
 #![cfg(test)]
 
-use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyTuple};
 use sc_composer::ConfiningRoot;
+use std::path::PathBuf;
 
 use super::{
     extract_allowed_roots, extract_string_map, extract_var_map, json_to_py, py_to_json_value,
 };
+use crate::fs_fixture::temp_root;
 use crate::types::PyConfiningRoot;
-
-fn temp_root(label: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = std::env::temp_dir().join(format!(
-        "sc-compose-py-convert-{label}-{}-{nanos}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&root).unwrap();
-    root
-}
 
 fn py_error_details(py: Python<'_>, err: &PyErr) -> (String, String, Option<String>) {
     let exc = err.value(py);
@@ -99,13 +85,8 @@ fn extract_allowed_roots_accepts_pathlike_and_wrapper_instances() {
 fn extract_allowed_roots_rejects_unconfinable_paths() {
     Python::initialize();
     Python::attach(|py| {
-        let missing = std::env::temp_dir().join(format!(
-            "sc-compose-py-missing-{}",
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let root = temp_root("missing");
+        let missing = root.join("not-created");
         let roots = PyList::empty(py);
         roots.append(missing.display().to_string()).unwrap();
 

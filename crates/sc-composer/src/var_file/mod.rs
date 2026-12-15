@@ -102,6 +102,8 @@ impl VarFileDecodeError {
 
 #[cfg(test)]
 mod tests {
+    use crate::fs_fixture::temp_root;
+
     use super::decode::decode_var_file;
     use super::validate::validate_var_object;
     use super::*;
@@ -116,14 +118,10 @@ mod tests {
         );
     }
 
-    fn temp_path(label: &str) -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("sc-compose-fix-252-{label}-{}", std::process::id()))
-    }
-
     #[test]
     fn missing_var_file_reports_config_read() {
-        let path = temp_path("missing");
-        let _ = std::fs::remove_file(&path);
+        let root = temp_root("missing-var-file");
+        let path = root.join("missing.json");
 
         let error = load_var_file(&path).unwrap_err();
 
@@ -132,12 +130,11 @@ mod tests {
 
     #[test]
     fn directory_var_file_reports_config_read_with_inspect_hint() {
-        let path = temp_path("directory");
-        let _ = std::fs::remove_dir_all(&path);
+        let root = temp_root("directory-var-file");
+        let path = root.join("directory");
         std::fs::create_dir(&path).unwrap();
 
         let error = load_var_file(&path).unwrap_err();
-        std::fs::remove_dir(&path).unwrap();
 
         assert_eq!(error.code(), DiagnosticCode::ErrConfigRead);
         assert_eq!(

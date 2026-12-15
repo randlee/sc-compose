@@ -20,6 +20,10 @@ const REQUEST_STAGE: &str = "request";
 const RECEIPT_STAGE: &str = "receipt";
 const OUTPUT_STAGE: &str = "output";
 
+#[cfg(test)]
+#[path = "../../../crates/test-support/fs_fixture.rs"]
+mod fs_fixture;
+
 #[pyclass(name = "EffectiveRoots")]
 #[derive(Clone, Debug)]
 struct PyEffectiveRoots {
@@ -803,6 +807,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
 mod tests {
     use std::fs;
 
+    use crate::fs_fixture::temp_root;
+
     use super::*;
     use serde_json::json;
 
@@ -918,8 +924,7 @@ mod tests {
 
     #[test]
     fn adapter_matches_the_in_process_rust_render_receipt() {
-        let temp_root = tempfile::tempdir().expect("create adapter test root");
-        let root = temp_root.path().to_path_buf();
+        let root = temp_root("adapter-test");
         let templates = root.join("templates");
         let template = templates.join("toml-workflow.formula.toml.j2");
         let rendered_formula = root.join(".beads/formulas/toml-workflow.formula.toml");
@@ -943,7 +948,7 @@ mod tests {
             allowed_roots: Vec::new(),
             schema: BEADS_SCHEMA_V1.to_owned(),
             operation: BeadOperation::Render,
-            working_directory: root.clone(),
+            working_directory: root.to_path_buf(),
             template,
             rendered_formula,
             compose_variables: json!({

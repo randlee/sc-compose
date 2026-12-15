@@ -391,6 +391,7 @@ mod tests {
         lint_source,
     };
     use crate::DiagnosticCode;
+    use crate::fs_fixture::temp_root;
     use serde_json::json;
     use std::path::Path;
 
@@ -425,12 +426,12 @@ mod tests {
 
     #[test]
     fn named_lint_retains_the_resolved_template_path() {
-        let root = tempfile::tempdir().unwrap();
-        let path = root.path().join("source.md.j2");
+        let root = temp_root("named-lint-resolved-path");
+        let path = root.join("source.md.j2");
         std::fs::write(&path, "plain template").unwrap();
         let report = crate::lint_templates(
             &[std::path::PathBuf::from("source.md.j2")],
-            &crate::ConfiningRoot::new(root.path()).unwrap(),
+            &crate::ConfiningRoot::new(&root).unwrap(),
             &crate::ComposePolicy::default(),
         )
         .unwrap();

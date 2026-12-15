@@ -14,6 +14,10 @@ mod reports;
 mod types;
 mod wire;
 
+#[cfg(test)]
+#[path = "../../../crates/test-support/fs_fixture.rs"]
+mod fs_fixture;
+
 use pyo3::prelude::*;
 use pyo3::types::PyList;
 use sc_composer::BUILTIN_VARIABLE_NAMES;

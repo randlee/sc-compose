@@ -28,9 +28,9 @@ pub fn resolve_relative_path(workspace_root: &Path, path: &Path) -> Result<PathB
 mod tests {
     use std::fs;
     use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::resolve_relative_path;
+    use crate::fs_fixture::temp_root;
 
     #[test]
     fn resolve_relative_path_handles_relative_inputs() {
@@ -56,15 +56,5 @@ mod tests {
         let resolved = resolve_relative_path(&root, &absolute).expect("resolve absolute path");
 
         assert_eq!(resolved, absolute);
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("time")
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!("sc-compose-reporting-path-{label}-{nanos}"));
-        fs::create_dir_all(&root).expect("create temp root");
-        root
     }
 }

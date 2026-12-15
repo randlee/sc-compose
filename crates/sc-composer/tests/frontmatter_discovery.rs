@@ -3,7 +3,10 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
+use fs_fixture::{TempRoot, write_file};
 
 use sc_composer::{
     ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, DiagnosticCode,
@@ -11,7 +14,6 @@ use sc_composer::{
 };
 use serde_json::json;
 
-static NEXT: AtomicU64 = AtomicU64::new(0);
 const HEADER: &str = "---\nrequired_variables: [x]\n---\n";
 const CASES: [(&str, &str, &[&str]); 3] = [
     (
@@ -31,17 +33,12 @@ const CASES: [(&str, &str, &[&str]); 3] = [
     ),
 ];
 
-struct Fixture(PathBuf);
+struct Fixture(TempRoot);
 
 impl Fixture {
     fn new(text: &str) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "sc-compose-1043-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&root).unwrap();
-        fs::write(root.join("template.md.j2"), text).unwrap();
+        let root = fs_fixture::temp_root("frontmatter-discovery");
+        write_file(&root.join("template.md.j2"), text);
         Self(root)
     }
 
@@ -64,12 +61,6 @@ impl Fixture {
                 ..ComposePolicy::default()
             },
         }
-    }
-}
-
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        fs::remove_dir_all(&self.0).unwrap();
     }
 }
 

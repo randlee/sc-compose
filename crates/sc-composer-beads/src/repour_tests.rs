@@ -15,13 +15,10 @@ mod tests {
     use std::fs;
     use std::io;
     use std::path::PathBuf;
-    use std::sync::{
-        Mutex,
-        atomic::{AtomicU64, Ordering},
-    };
+    use std::sync::Mutex;
     use std::time::Duration;
 
-    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+    use crate::fs_fixture::{TempRoot, temp_root, write_file};
 
     fn execute_request_with_runner(
         request: &BeadComposeRequest,
@@ -55,6 +52,37 @@ mod tests {
         runner: &dyn ProcessRunner,
     ) -> Result<BeadComposeReceipt, BeadComposeError> {
         execute_graph_revision_with_diagnostics(request, revision, options, runner, &mut |_| {})
+    }
+
+    fn pour_input(root: &std::path::Path, template: PathBuf) -> BeadComposeRequest {
+        BeadComposeRequest {
+            allowed_roots: Vec::new(),
+            schema: BEADS_SCHEMA_V1.into(),
+            operation: BeadOperation::Pour,
+            working_directory: root.to_path_buf(),
+            rendered_formula: root.join("plan.formula.toml"),
+            template,
+            compose_variables: serde_json::Map::new(),
+            formula_name: Some(FormulaName::new("plan").unwrap()),
+            bead_variables: BTreeMap::new(),
+            bd_executable: Some(PathBuf::from("fake-bd")),
+            pour_authorization: Some(PourAuthorization::CreatePersistentBeads),
+            parent: None,
+            ref_: None,
+            relations: Vec::new(),
+        }
+    }
+
+    fn runtime(status: &str, notes: &str, assignee: &str) -> Value {
+        json!({"status": status, "notes": notes, "assignee": assignee})
+    }
+
+    fn normalized(mut row: Value, id: &str, runtime_state: &Value) -> Value {
+        row["id"] = json!(id);
+        for (field, value) in runtime_state.as_object().expect("runtime object") {
+            row[field] = value.clone();
+        }
+        row
     }
 
     #[derive(Clone, Debug, Default, PartialEq)]
@@ -117,9 +145,12 @@ mod tests {
         fn set_runtime(&self, id: &str, status: &str, notes: &str, assignee: &str) {
             let mut store = self.store.lock().unwrap();
             let row = store.rows.get_mut(id).unwrap();
-            row["status"] = json!(status);
-            row["notes"] = json!(notes);
-            row["assignee"] = json!(assignee);
+            for (field, value) in runtime(status, notes, assignee)
+                .as_object()
+                .expect("runtime object")
+            {
+                row[field] = value.clone();
+            }
         }
 
         fn edit_row(&self, id: &str, edit: impl FnOnce(&mut Value)) {
@@ -171,11 +202,7 @@ mod tests {
                     format!("bd-{}", store.next)
                 };
                 keys.insert(node["key"].as_str().unwrap().to_owned(), id.clone());
-                let mut row = node.clone();
-                row["id"] = json!(id);
-                row["status"] = json!("open");
-                row["notes"] = json!("");
-                row["assignee"] = json!("");
+                let row = normalized(node.clone(), &id, &runtime("open", "", ""));
                 store.rows.insert(id, row);
             }
             for node in plan["nodes"].as_array().unwrap() {
@@ -359,45 +386,23 @@ mod tests {
     }
 
     struct Workspace {
+        _temp_root: TempRoot,
         root: PathBuf,
         request: BeadComposeRequest,
     }
 
-    impl Drop for Workspace {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.root);
-        }
-    }
-
     impl Workspace {
         fn new() -> Self {
-            let root = std::env::temp_dir().join(format!(
-                "sc-repour-{}-{}",
-                std::process::id(),
-                SEQUENCE.fetch_add(1, Ordering::Relaxed)
-            ));
+            let temp_root = temp_root("repour");
+            let root = temp_root.to_path_buf();
             fs::create_dir_all(root.join(".beads")).unwrap();
-            let root = fs::canonicalize(root).unwrap();
             let template = root.join("plan.formula.toml.j2");
-            fs::write(&template, "formula = \"plan\"\n").unwrap();
+            write_file(&template, "formula = \"plan\"\n");
+            let request = pour_input(&root, template);
             Self {
-                request: BeadComposeRequest {
-                    allowed_roots: Vec::new(),
-                    schema: BEADS_SCHEMA_V1.into(),
-                    operation: BeadOperation::Pour,
-                    working_directory: root.clone(),
-                    template,
-                    rendered_formula: root.join("plan.formula.toml"),
-                    compose_variables: serde_json::Map::new(),
-                    formula_name: Some(FormulaName::new("plan").unwrap()),
-                    bead_variables: BTreeMap::new(),
-                    bd_executable: Some(PathBuf::from("fake-bd")),
-                    pour_authorization: Some(PourAuthorization::CreatePersistentBeads),
-                    parent: None,
-                    ref_: None,
-                    relations: Vec::new(),
-                },
+                _temp_root: temp_root,
                 root,
+                request,
             }
         }
 

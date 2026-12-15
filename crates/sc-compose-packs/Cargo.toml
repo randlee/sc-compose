@@ -12,6 +12,10 @@ readme = "../../README.md"
 keywords = ["template", "compose", "packs"]
 categories = ["development-tools", "template-engine"]
 
+# cargo-shear does not follow the shared #[path] test fixture module.
+[package.metadata.cargo-shear]
+ignored = ["tempfile"]
+
 [dependencies]
 sc-compose-config.workspace = true
 sc-composer.workspace = true

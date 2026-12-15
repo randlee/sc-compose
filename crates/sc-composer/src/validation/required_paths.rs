@@ -194,14 +194,10 @@ fn validate_required_value(
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-    use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
-
     use serde_json::json;
 
-    use crate::types::{ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot};
+    use crate::fs_fixture::{temp_root, write_file};
+    use crate::test_helpers::{assert_has_code, assert_lacks_code, file_request};
     use crate::{DiagnosticCode, DiagnosticSeverity, validate};
 
     #[test]
@@ -212,12 +208,7 @@ mod tests {
             "---\nrequired_variables:\n  - name\ninput_defaults:\n  name: world\n---\nhello {{ name }}\n",
         );
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert!(report.ok, "{report:?}");
         assert!(report.errors.is_empty());
@@ -238,7 +229,7 @@ mod tests {
             "---\nrequired_variables:\n  - pr.number\n---\nhello {{ pr.number }}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("pr").unwrap(),
             json!({"number": 43, "url": "https://example.test/pr/43"}),
@@ -257,7 +248,7 @@ mod tests {
             "---\nrequired_variables:\n  - pr.number\n---\nhello {{ pr.number }}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("pr").unwrap(),
             json!({"url": "https://example.test/pr/43"}),
@@ -265,12 +256,7 @@ mod tests {
 
         let report = validate(&request).unwrap();
         assert!(!report.ok);
-        assert!(
-            report
-                .errors
-                .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValMissingNestedField })
-        );
+        assert_has_code(&report.errors, DiagnosticCode::ErrValMissingNestedField);
     }
 
     #[test]
@@ -281,7 +267,7 @@ mod tests {
             "---\nrequired_variables:\n  - pr.number\n---\nhello {{ pr.number }}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("pr").unwrap(),
             json!("not-an-object"),
@@ -298,29 +284,21 @@ mod tests {
     }
 
     #[test]
-    fn bare_for_loop_rejects_string_required_value() {
-        let report = validate_bare_loop_value("bare_loop_string", json!("ab"));
+    fn bare_for_loop_rejects_non_array_required_values() {
+        for (label, value) in [
+            ("bare_loop_string", json!("ab")),
+            ("bare_loop_object", json!({"key": "value"})),
+        ] {
+            let report = validate_bare_loop_value(label, value);
 
-        assert!(!report.ok);
-        assert!(
-            report
-                .errors
-                .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValArrayShapeMismatch })
-        );
-    }
-
-    #[test]
-    fn bare_for_loop_rejects_object_required_value() {
-        let report = validate_bare_loop_value("bare_loop_object", json!({"key": "value"}));
-
-        assert!(!report.ok);
-        assert!(
-            report
-                .errors
-                .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValArrayShapeMismatch })
-        );
+            assert!(!report.ok, "{label}: {report:?}");
+            assert!(
+                report.errors.iter().any(|diagnostic| {
+                    diagnostic.code == DiagnosticCode::ErrValArrayShapeMismatch
+                }),
+                "{label}: {report:?}"
+            );
+        }
     }
 
     #[test]
@@ -338,7 +316,7 @@ mod tests {
             &root.join("template.md.j2"),
             "---\nrequired_variables:\n  - items\n---\nvalue={{ items }}\n",
         );
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request
             .vars_input
             .insert(crate::VariableName::new("items").unwrap(), json!("ab"));
@@ -356,7 +334,7 @@ mod tests {
             &root.join("template.md.j2"),
             "---\nrequired_variables:\n  - items\n  - items.id\n---\n{% for item in items %}{{ item.id }}{% endfor %}\n",
         );
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("items").unwrap(),
             json!([{"name": "missing-id"}]),
@@ -371,12 +349,7 @@ mod tests {
                 .iter()
                 .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValMissingNestedField })
         );
-        assert!(
-            !report
-                .errors
-                .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValArrayShapeMismatch)
-        );
+        assert_lacks_code(&report.errors, DiagnosticCode::ErrValArrayShapeMismatch);
     }
 
     #[test]
@@ -389,7 +362,7 @@ mod tests {
                     "---\nrequired_variables:\n  - items\n---\n{{% for item in {iterable} %}}{{{{ item }}}}{{% endfor %}}\n"
                 ),
             );
-            let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+            let mut request = file_request(&root, "template.md.j2");
             request
                 .vars_input
                 .insert(crate::VariableName::new("items").unwrap(), json!("ab"));
@@ -414,7 +387,7 @@ mod tests {
             "---\nrequired_variables:\n  - sprints.id\n---\n{% for sprint in sprints %}{{ sprint.id }}{% endfor %}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("sprints").unwrap(),
             json!([{"id": "S1", "stage": "qa"}, {"id": "S2", "stage": "merged"}]),
@@ -433,7 +406,7 @@ mod tests {
             "---\nrequired_variables:\n  - sprints.id\n---\n{% for sprint in sprints %}{{ sprint.id }}{% endfor %}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("sprints").unwrap(),
             json!([{"id": "S1", "stage": "qa"}, {"stage": "merged"}]),
@@ -457,7 +430,7 @@ mod tests {
             "---\nrequired_variables:\n  - sprints.id\n---\n{% for sprint in sprints %}{{ sprint.id }}{% endfor %}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("sprints").unwrap(),
             json!([{"id": "S1", "stage": "qa"}, "bad-member"]),
@@ -480,7 +453,7 @@ mod tests {
             &root.join("template.md.j2"),
             "---\nrequired_variables:\n  - groups.members.id\n---\n{{ groups }}\n",
         );
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("groups").unwrap(),
             json!([{"members": [{"id": "ok"}]}, {"members": [{}]}]),
@@ -494,51 +467,17 @@ mod tests {
         );
     }
 
-    fn request_for_file(root: &Path, file: &str, policy: ComposePolicy) -> ComposeRequest {
-        ComposeRequest {
-            runtime: None,
-            mode: ComposeMode::File {
-                template_path: PathBuf::from(file),
-            },
-            root: ConfiningRoot::new(root).unwrap(),
-            vars_input: BTreeMap::new(),
-            vars_env: BTreeMap::new(),
-            vars_defaults: BTreeMap::new(),
-            guidance_block: None,
-            user_prompt: None,
-            policy,
-        }
-    }
-
     fn validate_bare_loop_value(label: &str, value: serde_json::Value) -> crate::ValidationReport {
         let root = temp_root(label);
         write_file(
             &root.join("template.md.j2"),
             "---\nrequired_variables:\n  - items\n---\n{% for item in items %}{{ item }}{% endfor %}\n",
         );
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request
             .vars_input
             .insert(crate::VariableName::new("items").unwrap(), value);
 
         validate(&request).unwrap()
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 }
