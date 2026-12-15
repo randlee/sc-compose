@@ -1,0 +1,53 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "510fc1422aac4a5c6090fb91d73776d4c2b94c4c...73a97aee8972a1b755e1fda3e5a833f79f253ba6"
+ ],
+ "frozen_head": "73a97aee8972a1b755e1fda3e5a833f79f253ba6",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2615,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5120,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12434,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6890,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 733,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "summary": "No findings. Delta is one line in crates/test-support/bounded_command.rs: the null-stdin test asserts the child did not echo the controlled input marker instead of asserting empty stdout (Windows 'more' prints CRLF). Read by quality-mgr directly; no reviewer agents run. cargo fmt --check passed; clippy, tests, xwin, Windows runtime NOT run; Windows runtime is pending hosted CI."
+}
