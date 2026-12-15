@@ -288,6 +288,7 @@ py_getters! {
         resolved_files => paths,
         resolve_result => wrap_one(PyResolveResult),
         warnings => wrap(PyDiagnostic),
+        composition_sha256 => composition_sha,
     }
     extra {
         #[getter]
@@ -297,14 +298,6 @@ py_getters! {
                 .iter()
                 .map(|(key, value)| (key.to_string(), crate::wire::enum_string(value)))
                 .collect()
-        }
-
-        #[getter]
-        fn composition_sha256(&self) -> Option<String> {
-            self.inner
-                .composition_fingerprint
-                .as_ref()
-                .map(|fingerprint| fingerprint.source_sha.to_hex())
         }
     }
 }
@@ -381,9 +374,6 @@ py_getters! {
         passes => method(wrap(PyFrontmatter)),
         body: String => method(body, owned),
     }
-    extra {
-
-    }
 }
 
 #[pyclass(name = "ExpandedTemplate")]
@@ -396,6 +386,7 @@ py_getters! {
     PyExpandedTemplate {
         text: String => clone,
         resolved_files => paths,
+        composition_sha256 => composition_sha,
     }
     extra {
         /// Return the legacy single-frontmatter view for each expanded file.
@@ -442,14 +433,6 @@ py_getters! {
                 .iter()
                 .map(|(path, chain)| (path.display().to_string(), display_paths(chain)))
                 .collect()
-        }
-
-        #[getter]
-        fn composition_sha256(&self) -> Option<String> {
-            self.inner
-                .composition_fingerprint
-                .as_ref()
-                .map(|fingerprint| fingerprint.source_sha.to_hex())
         }
     }
 }

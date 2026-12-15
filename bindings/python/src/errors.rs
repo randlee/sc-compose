@@ -1,6 +1,6 @@
 use std::ffi::CString;
 
-use crate::exception_table::{CLASS_EXCEPTION, EXCEPTION_NAMES};
+use crate::exception_table::EXCEPTION_NAMES;
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
@@ -62,7 +62,14 @@ impl ExceptionTypes {
 
     /// The Python class raised for an error class; `Notice` is the base.
     fn for_class(&self, class: ErrorClass) -> &Py<PyType> {
-        &self.classes[CLASS_EXCEPTION[class as usize]]
+        &self.classes[match class {
+            ErrorClass::Resolve => 3,
+            ErrorClass::Include => 4,
+            ErrorClass::Validation => 2,
+            ErrorClass::Render => 1,
+            ErrorClass::Config | ErrorClass::Extract => 5,
+            ErrorClass::Notice => 0,
+        }]
     }
 
     /// Public module names paired with their classes, in registration order.
@@ -111,7 +118,7 @@ pub(crate) fn checked_compose_error_to_pyerr(error: ComposeError) -> PyErr {
     if let Some(check) = std::error::Error::source(&error)
         .and_then(|source| source.downcast_ref::<OutputCheckError>())
     {
-        output_check_error_to_pyerr(check.clone())
+        output_check_error_to_pyerr(check)
     } else {
         compose_error_to_pyerr(error)
     }
@@ -119,11 +126,7 @@ pub(crate) fn checked_compose_error_to_pyerr(error: ComposeError) -> PyErr {
 
 /// Raise a checked-render rejection with the CLI's diagnostic code
 /// (`ERR_RENDER_JSON_MALFORMED`, ...) and its redacted location message.
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn output_check_error_to_pyerr(error: OutputCheckError) -> PyErr {
+pub(crate) fn output_check_error_to_pyerr(error: &OutputCheckError) -> PyErr {
     let diagnostic = error.diagnostics.first();
     let message = diagnostic.map_or_else(
         || error.to_string(),
@@ -154,38 +157,26 @@ pub(crate) fn write_error_to_pyerr(error: &WriteError) -> PyErr {
     attach_error_source(py_error, source)
 }
 
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."
-)]
-pub(crate) fn validation_error(message: String, code: Option<&str>) -> PyErr {
-    exception_with_attrs(ErrorClass::Validation, &message, code)
+pub(crate) fn validation_error(message: impl Into<String>, code: Option<&str>) -> PyErr {
+    exception_with_attrs(ErrorClass::Validation, &message.into(), code)
 }
 
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."
-)]
-pub(crate) fn coded_error(message: String, code: DiagnosticCode) -> PyErr {
-    exception_with_attrs(code.class(), &message, Some(code.as_str()))
+pub(crate) fn coded_error(message: impl Into<String>, code: DiagnosticCode) -> PyErr {
+    exception_with_attrs(code.class(), &message.into(), Some(code.as_str()))
 }
 
 pub(crate) fn parse_error(error: impl std::fmt::Display) -> PyErr {
     coded_error(error.to_string(), DiagnosticCode::ErrConfigParse)
 }
 
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."
-)]
 pub(crate) fn coded_error_with_hints(
-    message: String,
+    message: impl Into<String>,
     code: DiagnosticCode,
     recovery_hints: Vec<String>,
 ) -> PyErr {
     exception_with_details(
         code.class(),
-        &message,
+        &message.into(),
         Some(code.as_str()),
         ExceptionDetails {
             recovery_hints,
@@ -197,11 +188,7 @@ pub(crate) fn coded_error_with_hints(
 /// Map the pure extraction contract onto the adapter's existing configuration
 /// error family. Extraction is an in-memory input operation, and its stable
 /// Rust diagnostic code remains available through the Python exception.
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "This helper accepts the owned error produced by map_err."
-)]
-pub(crate) fn extract_error_to_pyerr(error: ExtractError) -> PyErr {
+pub(crate) fn extract_error_to_pyerr(error: &ExtractError) -> PyErr {
     let diagnostic = error.diagnostic();
     let details = ExceptionDetails {
         diagnostic_kind: diagnostic.map(|diagnostic| crate::wire::enum_string(diagnostic.kind)),
@@ -402,7 +389,7 @@ mod tests {
         Python::attach(|py| {
             let module = PyModule::new(py, "_native").unwrap();
             register(&module).unwrap();
-            let err = validation_error("bad input".to_owned(), Some("ERR_VAL_EMPTY"));
+            let err = validation_error("bad input", Some("ERR_VAL_EMPTY"));
             let exc = err.value(py);
             assert_eq!(exc.get_type().name().unwrap(), "ScValidationError");
             assert_eq!(
@@ -417,7 +404,7 @@ mod tests {
                 Some("ERR_VAL_EMPTY".to_owned())
             );
 
-            let err = coded_error("bad config".to_owned(), DiagnosticCode::ErrConfigParse);
+            let err = coded_error("bad config", DiagnosticCode::ErrConfigParse);
             let exc = err.value(py);
             assert_eq!(exc.get_type().name().unwrap(), "ScConfigError");
             assert_eq!(

@@ -9,13 +9,13 @@ pub(super) fn expect_dict<'py>(
 ) -> PyResult<&'py Bound<'py, PyDict>> {
     value
         .cast::<PyDict>()
-        .map_err(|_error| validation_error(message.to_owned(), None))
+        .map_err(|_error| validation_error(message, None))
 }
 
 pub(super) fn extract_string_key(value: &Bound<'_, PyAny>, message: &str) -> PyResult<String> {
     value
         .extract::<String>()
-        .map_err(|_error| validation_error(message.to_owned(), None))
+        .map_err(|_error| validation_error(message, None))
 }
 
 /// Convert an optional iterable without restricting its Python iterable protocol.

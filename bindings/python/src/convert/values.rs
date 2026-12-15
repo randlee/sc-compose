@@ -39,14 +39,13 @@ fn py_to_json_value_at_depth(
             return Ok(serde_json::Value::Number(value.into()));
         }
         return Err(validation_error(
-            "integer values must fit in the JSON signed or unsigned 64-bit range".to_owned(),
+            "integer values must fit in the JSON signed or unsigned 64-bit range",
             None,
         ));
     }
     if let Ok(value) = value.extract::<f64>() {
-        let number = serde_json::Number::from_f64(value).ok_or_else(|| {
-            validation_error("floating-point values must be finite".to_owned(), None)
-        })?;
+        let number = serde_json::Number::from_f64(value)
+            .ok_or_else(|| validation_error("floating-point values must be finite", None))?;
         return Ok(serde_json::Value::Number(number));
     }
     if let Ok(value) = value.extract::<String>() {
@@ -61,9 +60,9 @@ fn py_to_json_value_at_depth(
             let item = item?;
             let key = item.get_item(0)?;
             let value = item.get_item(1)?;
-            let key = key.extract::<String>().map_err(|_error| {
-                validation_error("object keys must be strings".to_owned(), None)
-            })?;
+            let key = key
+                .extract::<String>()
+                .map_err(|_error| validation_error("object keys must be strings", None))?;
             object.insert(key, py_to_json_value_at_depth(&value, depth + 1)?);
         }
         return Ok(serde_json::Value::Object(object));

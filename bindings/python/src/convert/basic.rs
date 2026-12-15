@@ -59,12 +59,7 @@ pub(crate) fn extract_pass_configs(
     collect_optional(value, |item| {
         item.extract::<PyRef<'_, PyPassConfig>>()
             .map(|pass| pass.inner.clone())
-            .map_err(|_error| {
-                validation_error(
-                    "passes entries must be PassConfig instances".to_owned(),
-                    None,
-                )
-            })
+            .map_err(|_error| validation_error("passes entries must be PassConfig instances", None))
     })
 }
 
@@ -76,19 +71,20 @@ pub(crate) fn extract_pass_contexts(
         let item = item?;
         let pair = item.cast::<pyo3::types::PyTuple>().map_err(|_error| {
             validation_error(
-                "contexts entries must be (pass_number, variables) tuples".to_owned(),
+                "contexts entries must be (pass_number, variables) tuples",
                 None,
             )
         })?;
         if pair.len() != 2 {
             return Err(validation_error(
-                "contexts entries must contain exactly two items".to_owned(),
+                "contexts entries must contain exactly two items",
                 None,
             ));
         }
-        let pass_number = pair.get_item(0)?.extract::<u8>().map_err(|_error| {
-            validation_error("context pass numbers must be integers".to_owned(), None)
-        })?;
+        let pass_number = pair
+            .get_item(0)?
+            .extract::<u8>()
+            .map_err(|_error| validation_error("context pass numbers must be integers", None))?;
         let variables = extract_var_map(Some(&pair.get_item(1)?))?;
         contexts.push((pass_number, variables));
     }

@@ -1,9 +1,8 @@
 pub(crate) fn enum_string<T: serde::Serialize>(value: T) -> String {
     serde_json::to_value(value)
-        .expect("library enum serialization cannot fail")
-        .as_str()
-        .expect("library enum serializes as a string")
-        .to_owned()
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default()
 }
 
 pub(crate) fn wrap<'a, T: Clone + 'a, U>(
@@ -33,6 +32,9 @@ pub(crate) fn display_paths(paths: &[std::path::PathBuf]) -> Vec<String> {
 macro_rules! py_getters {
     ($class:ident { $($rows:tt)* } $(extra { $($extra:tt)* })?) => {
         py_getters!(@acc $class [$($($extra)*)?] [] $($rows)*);
+    };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident => composition_sha, $($r:tt)*) => {
+        py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> Option<String> { self.inner.composition_fingerprint.as_ref().map(|fingerprint| fingerprint.source_sha.to_hex()) }] $($r)*);
     };
     (@acc $c:ident [$($e:tt)*] [$($o:tt)*]) => {
         #[pymethods]
@@ -82,3 +84,22 @@ macro_rules! py_getters {
     };
 }
 pub(crate) use py_getters;
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn enum_string_retains_wire_values_and_handles_unexpected_serialization() {
+        struct Failure;
+        impl serde::Serialize for Failure {
+            fn serialize<S: serde::Serializer>(&self, _serializer: S) -> Result<S::Ok, S::Error> {
+                Err(serde::ser::Error::custom("controlled failure"))
+            }
+        }
+        assert_eq!(
+            super::enum_string(sc_composer::JsonEscapeMode::Auto),
+            "auto"
+        );
+        assert_eq!(super::enum_string(42), "");
+        assert_eq!(super::enum_string(Failure), "");
+    }
+}

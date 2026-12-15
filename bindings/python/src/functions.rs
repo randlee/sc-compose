@@ -106,13 +106,6 @@ fn named_lint_report(
     })
 }
 
-/// Render a parsed multi-pass template from fully resolved per-pass contexts.
-///
-/// This low-level helper still applies each pass header's frontmatter defaults
-/// beneath the caller-supplied per-pass context, matching the native
-/// `sc_composer::render_all()` behavior. Callers that want request/policy
-/// resolution, validation, and variable-source tracking should use
-/// `compose()` instead.
 #[pyfunction]
 fn compose(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
     let inner = sc_composer::compose(&request.inner).map_err(roots_err(&request.root_report))?;
@@ -258,7 +251,7 @@ fn extract_variables(
     let request = sc_composer::ExtractRequest::new(template, rendered, format, &include, &exclude);
     sc_composer::extract(&request)
         .map(|inner| PyExtractionReport { inner })
-        .map_err(extract_error_to_pyerr)
+        .map_err(|error| extract_error_to_pyerr(&error))
 }
 
 #[pyfunction]
@@ -269,7 +262,7 @@ fn render_loaded_template(
         .map_err(compose_error_to_pyerr)?;
     let format = sc_composer::OutputFormat::from_template_path(Path::new(&inner.template_name));
     sc_composer::check_rendered_output(format, Path::new(&inner.template_name), &inner.rendered)
-        .map_err(output_check_error_to_pyerr)?;
+        .map_err(|error| output_check_error_to_pyerr(&error))?;
     Ok(PyRenderedArtifact { inner })
 }
 
@@ -280,6 +273,13 @@ fn parse_template_document(input: &str) -> PyResult<PyParsedTemplate> {
         .map_err(compose_error_to_pyerr)
 }
 
+/// Render a parsed multi-pass template from fully resolved per-pass contexts.
+///
+/// This low-level helper still applies each pass header's frontmatter defaults
+/// beneath the caller-supplied per-pass context, matching the native
+/// `sc_composer::render_all()` behavior. Callers that want request/policy
+/// resolution, validation, and variable-source tracking should use
+/// `compose()` instead.
 #[pyfunction]
 fn render_all(
     parsed: PyRef<'_, PyParsedTemplate>,
