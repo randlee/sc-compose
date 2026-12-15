@@ -6,6 +6,7 @@ use crate::CommandError;
 use crate::cli::{Cli, Command, ExamplesSubcommand, TemplatesSubcommand};
 use crate::commands::bead::run_bead;
 use crate::commands::compose::{run_named_lint, run_render, run_resolve, run_validate};
+use crate::commands::emit;
 use crate::commands::examples::{run_examples_list, run_examples_render};
 use crate::commands::extract::run_extract;
 use crate::commands::help::run_help;
@@ -87,9 +88,7 @@ fn run_repository_lint(
     let roots = context.confining_roots();
     let result =
         sc_composer::lint_repository_report(&args.root, &roots).map_err(CommandError::compose)?;
-    if context.json {
-        crate::print_json(Some(context), &result, Vec::new())?;
-    } else {
+    emit(context, &result, &[], result.exit_status, || {
         let outcome = match result.outcome {
             sc_composer::RepositoryLintOutcome::Passed => "Pass",
             sc_composer::RepositoryLintOutcome::Failed => "Failed",
@@ -100,8 +99,8 @@ fn run_repository_lint(
             result.findings_count,
             result.report
         );
-    }
-    Ok(result.exit_status)
+        Ok(())
+    })
 }
 
 pub(crate) fn observe_command(

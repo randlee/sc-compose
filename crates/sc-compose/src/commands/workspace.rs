@@ -1,6 +1,7 @@
 use crate::cli::InitArgs;
+use crate::commands::emit;
 use crate::observer_impl::CliObserver;
-use crate::{CommandError, observability, print_diagnostic_messages, print_json};
+use crate::{CommandError, observability, print_diagnostic_messages};
 use anyhow::{Result, anyhow};
 use sc_composer::to_forward_slash;
 use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
@@ -26,38 +27,37 @@ pub(crate) fn run_init(
         sc_composer::planned_init_changes(&canonical_root).map_err(CommandError::compose)?;
     let result =
         sc_composer::init_workspace(&args.root, args.dry_run).map_err(CommandError::compose)?;
-    if context.json {
-        let payload = if args.dry_run {
-            serde_json::json!({
-                "action": "init",
-                "would_affect": crate::forward_slashes(&planned_changes),
-                "changed": false,
-                "would_change": !planned_changes.is_empty(),
-                "skipped": planned_changes.is_empty(),
-            })
-        } else {
-            serde_json::json!({
-                "workspace_root": to_forward_slash(&canonical_root),
-                "created_files": actual_init_created_files(
-                    prompts_dir_missing,
-                    result.gitignore_updated,
-                ),
-            })
-        };
-        print_json(Some(context), payload, result.recommendations)?;
-    } else if args.dry_run {
-        for path in &planned_changes {
-            crate::checked_println!("would_affect: {}", path.display());
-        }
-        print_diagnostic_messages(&result.recommendations)?;
+    let payload = if args.dry_run {
+        serde_json::json!({
+            "action": "init",
+            "would_affect": crate::forward_slashes(&planned_changes),
+            "changed": false,
+            "would_change": !planned_changes.is_empty(),
+            "skipped": planned_changes.is_empty(),
+        })
     } else {
-        crate::checked_println!("workspace_root: {}", canonical_root.display());
-        print_diagnostic_messages(&result.recommendations)?;
-    }
-    Ok(if result.validation_passed {
+        serde_json::json!({
+            "workspace_root": to_forward_slash(&canonical_root),
+            "created_files": actual_init_created_files(
+                prompts_dir_missing,
+                result.gitignore_updated,
+            ),
+        })
+    };
+    let exit = if result.validation_passed {
         crate::exit_codes::SUCCESS
     } else {
         crate::exit_codes::VALIDATION_OR_RENDER_FAIL
+    };
+    emit(context, &payload, &result.recommendations, exit, || {
+        if args.dry_run {
+            for path in &planned_changes {
+                crate::checked_println!("would_affect: {}", path.display());
+            }
+        } else {
+            crate::checked_println!("workspace_root: {}", canonical_root.display());
+        }
+        print_diagnostic_messages(&result.recommendations)
     })
 }
 
@@ -66,16 +66,10 @@ pub(crate) fn run_observability_health(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let health = observer.health();
-    if context.json {
-        print_json(
-            Some(context),
-            serde_json::json!({ "logging": observability::health_json_value(&health) }),
-            Vec::new(),
-        )?;
-    } else {
-        observability::print_observability_health(&health)?;
-    }
-    Ok(crate::exit_codes::SUCCESS)
+    let payload = serde_json::json!({ "logging": observability::health_json_value(&health) });
+    emit(context, &payload, &[], crate::exit_codes::SUCCESS, || {
+        observability::print_observability_health(&health)
+    })
 }
 
 fn actual_init_created_files(prompts_dir_missing: bool, gitignore_updated: bool) -> Vec<String> {

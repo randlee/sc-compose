@@ -1,9 +1,10 @@
 use crate::config_context::CommandContext;
 
-use super::map_report_error;
+use super::{map_report_error, report_cmd};
+use crate::CommandError;
+use crate::commands::emit;
 use crate::commands::reports::{ReportRenderManyArgs, ReportsRenderSpecArgs, RootArgs};
 use crate::exit_codes;
-use crate::{CommandError, print_json};
 use sc_compose_reports::{
     ReportsRenderSpecOptions, SourceSetDefinition, TemplateChoice, report_catalog,
     report_render_many, reports_render_spec,
@@ -22,23 +23,23 @@ pub(crate) fn run_reports_render_spec(
         },
     )
     .map_err(map_report_error)?;
-    if context.json {
-        print_json(Some(context), &result, result.warnings.clone())?;
-    } else {
-        print_report_result!(&result, result.artifacts);
-    }
-    Ok(exit_codes::SUCCESS)
+    emit(
+        context,
+        &result,
+        &result.warnings,
+        exit_codes::SUCCESS,
+        || {
+            print_report_result!(&result, result.artifacts);
+            Ok(())
+        },
+    )
 }
 
 pub(crate) fn run_report_catalog(
     args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
-    let catalog = report_catalog(&args.root).map_err(map_report_error)?;
-
-    if context.json {
-        print_json(Some(context), &catalog, Vec::new())?;
-    } else {
+    report_cmd(context, report_catalog(&args.root), |catalog| {
         crate::checked_println!("catalog: {}", to_forward_slash(&catalog.catalog_path));
         crate::checked_println!("reports: {}", catalog.reports.len());
         for report in &catalog.reports {
@@ -52,9 +53,8 @@ pub(crate) fn run_report_catalog(
                 to_forward_slash(&report.metadata)
             );
         }
-    }
-
-    Ok(exit_codes::SUCCESS)
+        Ok(())
+    })
 }
 
 pub(crate) fn run_report_render_many(
@@ -71,17 +71,16 @@ pub(crate) fn run_report_render_many(
         template,
         output_dir: args.output_dir.clone(),
     };
-    let result = report_render_many(&args.root, &request).map_err(map_report_error)?;
-
-    if context.json {
-        print_json(Some(context), &result, Vec::new())?;
-    } else {
-        crate::checked_println!("manifest: {}", to_forward_slash(&result.manifest_path));
-        crate::checked_println!("outputs: {}", result.generated_outputs.len());
-        for output in &result.generated_outputs {
-            crate::checked_println!("generated: {}", to_forward_slash(output));
-        }
-    }
-
-    Ok(exit_codes::SUCCESS)
+    report_cmd(
+        context,
+        report_render_many(&args.root, &request),
+        |result| {
+            crate::checked_println!("manifest: {}", to_forward_slash(&result.manifest_path));
+            crate::checked_println!("outputs: {}", result.generated_outputs.len());
+            for output in &result.generated_outputs {
+                crate::checked_println!("generated: {}", to_forward_slash(output));
+            }
+            Ok(())
+        },
+    )
 }

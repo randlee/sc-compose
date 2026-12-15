@@ -1,11 +1,11 @@
 use anyhow::anyhow;
 use sc_composer::CompositionObserver;
 
+use crate::CommandError;
 use crate::cli::{TemplatesAddArgs, TemplatesArgs};
 use crate::commands::compose::execute_render;
-use crate::commands::{pack_error, pack_not_found_error, print_pack_list, store_root_error};
+use crate::commands::{emit, pack_error, pack_not_found_error, print_pack_list, store_root_error};
 use crate::render_request::{build_named_request, read_block_pair};
-use crate::{CommandError, print_json};
 use sc_compose_packs::TemplateStore;
 use sc_composer::to_forward_slash;
 
@@ -63,21 +63,16 @@ pub(crate) fn run_templates_add(
     let result = store
         .add(&args.src, args.name.as_deref())
         .map_err(pack_error)?;
-    if context.json {
-        print_json(
-            Some(context),
-            serde_json::json!({
-                "name": result.name,
-                "source": to_forward_slash(&result.source),
-                "destination": to_forward_slash(&result.destination),
-                "changed": result.changed,
-            }),
-            Vec::new(),
-        )?;
-    } else {
+    let payload = serde_json::json!({
+        "name": result.name,
+        "source": to_forward_slash(&result.source),
+        "destination": to_forward_slash(&result.destination),
+        "changed": result.changed,
+    });
+    emit(context, &payload, &[], crate::exit_codes::SUCCESS, || {
         crate::checked_println!("{}", result.destination.display());
-    }
-    Ok(crate::exit_codes::SUCCESS)
+        Ok(())
+    })
 }
 
 #[cfg(test)]

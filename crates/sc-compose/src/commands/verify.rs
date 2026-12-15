@@ -1,10 +1,11 @@
 use anyhow::anyhow;
 use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 
+use crate::CommandError;
 use crate::cli::{CommonArgs, VerifyArgs};
+use crate::commands::emit;
 use crate::observer_impl::CliObserver;
 use crate::render_request::{RequestBlocks, build_request};
-use crate::{CommandError, print_json};
 use sc_composer::to_forward_slash;
 
 pub(crate) fn run_verify(
@@ -26,38 +27,35 @@ pub(crate) fn run_verify(
     let result = sc_composer::verify_with_observer(&request, &args.deployed, observer)
         .map_err(CommandError::compose)?;
 
-    if context.json {
-        print_json(
-            Some(context),
-            serde_json::json!({
-                "clean": result.clean,
-                "deployed_path": to_forward_slash(&result.deployed_path),
-                "resolved_template_path": to_forward_slash(&result.resolved_template_path),
-                "diff": result.diff,
-            }),
-            result.warnings,
-        )?;
-    } else if result.clean {
-        crate::checked_println!(
-            "OK  {} -> {}",
-            result.resolved_template_path.display(),
-            result.deployed_path.display()
-        );
-    } else {
-        eprintln!(
-            "DRIFT detected: {} != {}",
-            result.resolved_template_path.display(),
-            result.deployed_path.display()
-        );
-        if let Some(diff) = result.diff.as_deref().filter(|_| !args.quiet) {
-            eprintln!("{diff}");
-        }
-    }
-
-    Ok(if result.clean {
+    let exit = if result.clean {
         crate::exit_codes::SUCCESS
     } else {
         crate::exit_codes::DRIFT
+    };
+    let payload = serde_json::json!({
+        "clean": result.clean,
+        "deployed_path": to_forward_slash(&result.deployed_path),
+        "resolved_template_path": to_forward_slash(&result.resolved_template_path),
+        "diff": result.diff,
+    });
+    emit(context, &payload, &result.warnings, exit, || {
+        if result.clean {
+            crate::checked_println!(
+                "OK  {} -> {}",
+                result.resolved_template_path.display(),
+                result.deployed_path.display()
+            );
+        } else {
+            eprintln!(
+                "DRIFT detected: {} != {}",
+                result.resolved_template_path.display(),
+                result.deployed_path.display()
+            );
+            if let Some(diff) = result.diff.as_deref().filter(|_| !args.quiet) {
+                eprintln!("{diff}");
+            }
+        }
+        Ok(())
     })
 }
 

@@ -1,7 +1,8 @@
 use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 
+use crate::CommandError;
 use crate::cli::{FrontmatterInitArgs, TemplateInitArgs};
-use crate::{CommandError, print_json};
+use crate::commands::emit;
 use sc_composer::to_forward_slash;
 
 pub(crate) fn run_frontmatter_init(
@@ -73,22 +74,22 @@ fn present_init(
     dry_run: bool,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    if context.json {
-        let payload = if dry_run {
-            serde_json::json!({
-                "action": action, "would_affect": [to_forward_slash(target)],
-                "changed": changed, "would_change": would_change,
-                "skipped": !would_change, "vars": vars,
-            })
-        } else {
-            serde_json::json!({
-                "template_path": to_forward_slash(target), (added_key): changed,
-                "would_change": would_change, "vars": vars,
-            })
-        };
-        print_json(Some(context), payload, Vec::new())?;
-    } else if dry_run {
-        crate::checked_println!("{text}");
-    }
-    Ok(crate::exit_codes::SUCCESS)
+    let payload = if dry_run {
+        serde_json::json!({
+            "action": action, "would_affect": [to_forward_slash(target)],
+            "changed": changed, "would_change": would_change,
+            "skipped": !would_change, "vars": vars,
+        })
+    } else {
+        serde_json::json!({
+            "template_path": to_forward_slash(target), (added_key): changed,
+            "would_change": would_change, "vars": vars,
+        })
+    };
+    emit(context, &payload, &[], crate::exit_codes::SUCCESS, || {
+        if dry_run {
+            crate::checked_println!("{text}");
+        }
+        Ok(())
+    })
 }

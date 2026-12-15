@@ -16,6 +16,25 @@ use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 use crate::{CommandError, print_json};
 use sc_compose_packs::TemplateMeta;
 use sc_composer::to_forward_slash;
+use serde::Serialize;
+
+/// Prints `payload` as the `--json` envelope, or runs `text` for human output, then returns `exit`.
+///
+/// `warnings` ride in the envelope only; `text` prints any human-facing warnings itself.
+pub(crate) fn emit<P: Serialize>(
+    context: &crate::config_context::CommandContext,
+    payload: &P,
+    warnings: &[sc_composer::Diagnostic],
+    exit: i32,
+    text: impl FnOnce() -> Result<(), CommandError>,
+) -> Result<i32, CommandError> {
+    if context.json {
+        print_json(Some(context), payload, warnings.to_vec())?;
+    } else {
+        text()?;
+    }
+    Ok(exit)
+}
 
 fn print_pack_list(
     packs: &[TemplateMeta],

@@ -122,6 +122,18 @@ pub(crate) struct ReportRenderManyArgs {
     pub(crate) output_dir: PathBuf,
 }
 
+/// Runs one report command: maps a library failure, then emits its result as JSON or text.
+fn report_cmd<R: serde::Serialize>(
+    context: &crate::config_context::CommandContext,
+    result: Result<R, sc_compose_reports::ReportsError>,
+    text: impl FnOnce(&R) -> Result<(), crate::CommandError>,
+) -> Result<i32, crate::CommandError> {
+    let result = result.map_err(map_report_error)?;
+    super::emit(context, &result, &[], crate::exit_codes::SUCCESS, || {
+        text(&result)
+    })
+}
+
 fn map_report_error(error: sc_compose_reports::ReportsError) -> crate::CommandError {
     match error {
         sc_compose_reports::ReportsError::Usage { detail } => crate::CommandError::usage_with_code(
