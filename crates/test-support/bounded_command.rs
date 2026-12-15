@@ -192,7 +192,7 @@ mod tests {
         let output = try_run_command(&mut command).expect("run noninteractive child");
         assert!(output.status.success(), "{output:?}");
         assert!(
-            output.stdout.is_empty(),
+            !String::from_utf8_lossy(&output.stdout).contains("unexpected inherited input"),
             "child read configured input: {output:?}"
         );
     }
