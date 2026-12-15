@@ -230,6 +230,18 @@ pub enum RenderCheckReport {
 }
 
 impl RenderCheckReport {
+    /// Return the stable state name used by the JSON and adapter surfaces.
+    #[must_use]
+    pub const fn state(&self) -> &'static str {
+        match self {
+            Self::StaticOnly { .. } => "static_only",
+            Self::ContractInvalid { .. } => "contract_invalid",
+            Self::ContextRequired { .. } => "context_required",
+            Self::RenderInvalid { .. } => "render_invalid",
+            Self::RenderChecked { .. } => "render_checked",
+        }
+    }
+
     /// Return the report diagnostics without exposing a mutable internal state.
     #[must_use]
     pub fn diagnostics(&self) -> &[Diagnostic] {

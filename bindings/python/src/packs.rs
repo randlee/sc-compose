@@ -103,17 +103,13 @@ fn store(
         py.import("warnings")?
             .call_method1("warn", (warning.coded_message(),))?;
     }
-    let root = if examples {
-        settings.examples_dir()
+    let kind = if examples {
+        sc_compose_packs::StoreKind::Examples
     } else {
-        settings.templates_dir
+        sc_compose_packs::StoreKind::Templates
     };
-    let root = root.ok_or_else(|| pack_error("pack directory is unavailable".to_owned()))?;
-    Ok(if examples {
-        TemplateStore::examples(root)
-    } else {
-        TemplateStore::templates(root)
-    })
+    TemplateStore::from_settings(&settings, kind)
+        .ok_or_else(|| pack_error("pack directory is unavailable".to_owned()))
 }
 
 fn pack_error(message: String) -> PyErr {

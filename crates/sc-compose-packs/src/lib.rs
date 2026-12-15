@@ -7,7 +7,7 @@ mod catalog;
 mod store;
 
 pub use catalog::{Example, load_examples, suggest};
-pub use store::{TemplateAddResult, TemplateMeta, TemplatePack, TemplateStore};
+pub use store::{StoreKind, TemplateAddResult, TemplateMeta, TemplatePack, TemplateStore};
 
 use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
 

@@ -196,3 +196,25 @@ fn store_operations_preserve_specific_error_classifications() {
         PackErrorKind::Manifest
     );
 }
+
+#[test]
+fn settings_select_template_and_example_store_roots() {
+    use sc_compose_packs::{StoreKind, TemplateStore};
+    let mut settings = sc_compose_config::Settings::builtin(std::path::Path::new("."), &[]);
+    assert!(TemplateStore::from_settings(&settings, StoreKind::Templates).is_none());
+    assert!(TemplateStore::from_settings(&settings, StoreKind::Examples).is_none());
+    settings.templates_dir = Some("templates-root".into());
+    settings.data_dir = Some("data-root".into());
+    assert_eq!(
+        TemplateStore::from_settings(&settings, StoreKind::Templates)
+            .unwrap()
+            .source_dir,
+        std::path::Path::new("templates-root")
+    );
+    assert_eq!(
+        TemplateStore::from_settings(&settings, StoreKind::Examples)
+            .unwrap()
+            .source_dir,
+        std::path::Path::new("data-root/examples")
+    );
+}

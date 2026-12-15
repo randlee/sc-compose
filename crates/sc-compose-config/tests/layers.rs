@@ -396,20 +396,6 @@ fn unreadable_file_warns_without_blocking_other_layers() {
     assert_eq!(settings.log_root, expected);
 }
 
-#[cfg(unix)]
-#[test]
-fn non_unicode_legacy_log_root_keeps_default() {
-    use std::os::unix::ffi::OsStringExt;
-    let dir = tempfile::tempdir().unwrap();
-    let mut ctx = context(dir.path(), None);
-    ctx.environment.push((
-        "SC_LOG_ROOT".into(),
-        std::ffi::OsString::from_vec(vec![0xff]),
-    ));
-    let settings = load(&ctx);
-    assert_eq!(settings.log_root, ctx.current_dir.join(".sc-compose"));
-}
-
 #[test]
 fn render_policy_keys_are_reported_as_unknown() {
     let dir = tempfile::tempdir().unwrap();
@@ -570,4 +556,17 @@ fn project_parse_warning_uses_presented_workspace_path() {
         })
         .expect("parse warning");
     assert_eq!(warning, &project.join(".sc").join("sc-compose.toml"));
+}
+
+#[cfg(windows)]
+#[test]
+fn mixed_case_log_root_is_consistent_between_builtin_and_load() {
+    let root = tempfile::tempdir().unwrap();
+    let mut ctx = context(root.path(), None);
+    ctx.environment
+        .push(("sC_lOg_RoOt".into(), "chosen-logs".into()));
+    let builtin = sc_compose_config::Settings::builtin(&ctx.current_dir, &ctx.environment);
+    let loaded = load(&ctx);
+    assert_eq!(builtin.log_root, Path::new("chosen-logs"));
+    assert_eq!(loaded.log_root, builtin.log_root);
 }

@@ -6,18 +6,21 @@ use crate::commands::compose::execute_render;
 use crate::commands::{pack_error, pack_not_found_error, print_pack_list, store_root_error};
 use crate::render_request::{build_named_request, read_block_pair};
 use crate::{CommandError, print_json};
-use sc_compose_packs::TemplateStore;
+use sc_compose_packs::{StoreKind, TemplateStore};
 use sc_composer::to_forward_slash;
 
 fn templates_store(
     context: &crate::config_context::CommandContext,
 ) -> Result<TemplateStore, CommandError> {
-    let root = crate::config_context::setting_path(
-        context.settings.templates_dir.as_ref(),
-        "platform user-data directory",
-    )
-    .map_err(|error| store_root_error(error, sc_compose_config::TEMPLATE_DIR_ENV))?;
-    Ok(TemplateStore::templates(root))
+    TemplateStore::from_settings(&context.settings, StoreKind::Templates).ok_or_else(|| {
+        store_root_error(
+            anyhow!(sc_composer::fill(
+                crate::messages::FAILED_TO_DETERMINE,
+                &[&"platform user-data directory"],
+            )),
+            sc_compose_config::TEMPLATE_DIR_ENV,
+        )
+    })
 }
 
 pub(crate) fn run_templates_list(

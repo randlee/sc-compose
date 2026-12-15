@@ -240,20 +240,21 @@ impl Loader<'_> {
                         .find(|candidate| candidate.canonicalize().ok().as_deref() == Some(project))
                 })
                 .map_or_else(|| canonical_display(project), Path::to_path_buf);
-            let path = project.join(".sc/sc-compose.toml");
-            self.file(
-                &path,
-                &display.join(".sc").join("sc-compose.toml"),
-                &display,
-                &SettingSource::Project(display.join(".sc").join("sc-compose.toml")),
-            );
-            let path = project.join(".sc/sc-compose.local.toml");
-            self.file(
-                &path,
-                &display.join(".sc").join("sc-compose.local.toml"),
-                &display,
-                &SettingSource::Local(display.join(".sc").join("sc-compose.local.toml")),
-            );
+            for (name, source) in [
+                (
+                    "sc-compose.toml",
+                    SettingSource::Project as fn(PathBuf) -> SettingSource,
+                ),
+                ("sc-compose.local.toml", SettingSource::Local),
+            ] {
+                let shown = display.join(".sc").join(name);
+                self.file(
+                    &project.join(".sc").join(name),
+                    &shown,
+                    &display,
+                    &source(shown.clone()),
+                );
+            }
         }
     }
 
@@ -281,18 +282,10 @@ impl Loader<'_> {
             .and_then(|value| resolve_path(self.ctx, base, value))
         else {
             self.invalid(key, source, "expected a usable path");
-            self.set_path(key, None);
+            self.paths.remove(key);
             return;
         };
-        self.set_path(key, Some(path));
-    }
-
-    fn set_path(&mut self, key: &str, value: Option<PathBuf>) {
-        if let Some(value) = value {
-            self.paths.insert(key.to_owned(), value);
-        } else {
-            self.paths.remove(key);
-        }
+        self.paths.insert(key.to_owned(), path);
     }
 
     fn invalid(&mut self, key: &str, source: &SettingSource, message: &str) {
@@ -390,7 +383,7 @@ impl Loader<'_> {
                         &SettingSource::Env(env.into()),
                         "expected a usable path",
                     );
-                    self.set_path(key, None);
+                    self.paths.remove(key);
                     continue;
                 }
                 let value = if key == "log_root" || path.is_absolute() {
@@ -398,7 +391,7 @@ impl Loader<'_> {
                 } else {
                     self.ctx.current_dir.as_path().join(path)
                 };
-                self.set_path(key, Some(value));
+                self.paths.insert(key.to_owned(), value);
             }
         }
     }

@@ -77,7 +77,13 @@ pub fn load_from(start: &Path) -> std::io::Result<Settings> {
 fn env_path(environment: &[(OsString, OsString)], name: &str) -> Option<PathBuf> {
     environment
         .iter()
-        .find(|(key, _)| key == name)
+        .find(|(key, _)| {
+            key == name
+                || (cfg!(windows)
+                    && key
+                        .to_str()
+                        .is_some_and(|key| key.eq_ignore_ascii_case(name)))
+        })
         .map(|(_, value)| PathBuf::from(value))
 }
 
@@ -253,16 +259,7 @@ impl Settings {
     /// Fileless settings, with the log root from a nonempty environment override or the current directory.
     #[must_use]
     pub fn builtin(current_dir: &Path, environment: &[(OsString, OsString)]) -> Self {
-        let log_root = environment
-            .iter()
-            .find(|(key, _)| {
-                key == LOG_ROOT_ENV
-                    || (cfg!(windows)
-                        && key
-                            .to_str()
-                            .is_some_and(|key| key.eq_ignore_ascii_case(LOG_ROOT_ENV)))
-            })
-            .map(|(_, value)| PathBuf::from(value))
+        let log_root = env_path(environment, LOG_ROOT_ENV)
             .filter(|path| !path.as_os_str().is_empty())
             .unwrap_or_else(|| current_dir.join(".sc-compose"));
         Self {

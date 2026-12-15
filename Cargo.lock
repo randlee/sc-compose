@@ -754,6 +754,7 @@ dependencies = [
 name = "sc-compose-packs"
 version = "1.9.0"
 dependencies = [
+ "sc-compose-config",
  "sc-composer",
  "serde",
  "serde_json",

@@ -6,19 +6,19 @@ use crate::cli::ExamplesArgs;
 use crate::commands::compose::execute_render;
 use crate::commands::{pack_error, pack_not_found_error, store_root_error};
 use crate::render_request::{build_named_request, read_block_pair};
-use sc_compose_packs::{TemplateStore, load_examples, suggest};
+use sc_compose_packs::{StoreKind, TemplateStore, load_examples, suggest};
 
 mod catalog;
 
 fn examples_store(
     context: &crate::config_context::CommandContext,
 ) -> Result<TemplateStore, CommandError> {
-    let root = context
-        .settings
-        .examples_dir()
-        .ok_or_else(|| anyhow!("failed to determine executable directory"))
-        .map_err(|error| store_root_error(error, sc_compose_config::DATA_DIR_ENV))?;
-    Ok(TemplateStore::examples(root))
+    TemplateStore::from_settings(&context.settings, StoreKind::Examples).ok_or_else(|| {
+        store_root_error(
+            anyhow!("failed to determine executable directory"),
+            sc_compose_config::DATA_DIR_ENV,
+        )
+    })
 }
 
 pub(crate) fn run_examples_list(

@@ -215,7 +215,7 @@ fn report_payload(
 }
 
 fn checked_validation_text_output(report: &sc_composer::RenderCheckReport) -> String {
-    let mut output = format!("state: {}\n", report_state(report));
+    let mut output = format!("state: {}\n", report.state());
     for diagnostic in report.diagnostics() {
         output.push_str(&format_diagnostic(diagnostic));
         output.push('\n');
@@ -223,19 +223,9 @@ fn checked_validation_text_output(report: &sc_composer::RenderCheckReport) -> St
     output
 }
 
-fn report_state(report: &sc_composer::RenderCheckReport) -> &'static str {
-    match report {
-        sc_composer::RenderCheckReport::StaticOnly { .. } => "static_only",
-        sc_composer::RenderCheckReport::ContractInvalid { .. } => "contract_invalid",
-        sc_composer::RenderCheckReport::ContextRequired { .. } => "context_required",
-        sc_composer::RenderCheckReport::RenderInvalid { .. } => "render_invalid",
-        sc_composer::RenderCheckReport::RenderChecked { .. } => "render_checked",
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{report_payload, report_state, validation_exit};
+    use super::{report_payload, validation_exit};
     use serde_json::json;
 
     #[cfg(unix)]
@@ -295,7 +285,7 @@ mod tests {
         ];
 
         for (report, expected_state, expected_valid) in cases {
-            assert_eq!(report_state(&report), expected_state);
+            assert_eq!(report.state(), expected_state);
             let payload = report_payload(&report, report.permits_emission()).unwrap();
             let mut expected_payload = json!({
                 "state": expected_state,

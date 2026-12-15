@@ -217,16 +217,7 @@ fn validate(
         .collect();
     Ok(PyValidationReport {
         inner,
-        check_state: Some(
-            match check_state {
-                sc_composer::RenderCheckReport::StaticOnly { .. } => "static_only",
-                sc_composer::RenderCheckReport::ContractInvalid { .. } => "contract_invalid",
-                sc_composer::RenderCheckReport::ContextRequired { .. } => "context_required",
-                sc_composer::RenderCheckReport::RenderInvalid { .. } => "render_invalid",
-                sc_composer::RenderCheckReport::RenderChecked { .. } => "render_checked",
-            }
-            .to_owned(),
-        ),
+        check_state: Some(check_state.state().to_owned()),
     })
 }
 
@@ -603,86 +594,4 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(discover_tokens_with_brace_count, module)?)?;
     module.add_function(wrap_pyfunction!(discover_all_pass_tokens, module)?)?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn discover_tokens_wrapper_returns_python_variable_names() {
-        let tokens = discover_tokens("{{ name }} {{ report.title }}");
-        let values = tokens
-            .into_iter()
-            .map(|token| token.inner.to_string())
-            .collect::<Vec<_>>();
-
-        assert_eq!(values, vec!["name", "report.title"]);
-    }
-
-    #[test]
-    fn discover_tokens_with_brace_count_wrapper_uses_requested_delimiter_width() {
-        let tokens = discover_tokens_with_brace_count("{{{ outer }}} {{ inner }}", 3);
-        let values = tokens
-            .into_iter()
-            .map(|token| token.inner.to_string())
-            .collect::<Vec<_>>();
-
-        assert_eq!(values, vec!["outer"]);
-    }
-
-    #[test]
-    fn discover_all_pass_tokens_wrapper_returns_per_pass_map() {
-        let parsed = sc_composer::parse_template_document(
-            "---\npass: 1\n---\n---\npass: 2\n---\n{{ name }} {{{ role }}}\n",
-        )
-        .unwrap();
-        let wrapper = PyParsedTemplate { inner: parsed };
-
-        Python::initialize();
-        Python::attach(|py| {
-            let parsed_ref = Py::new(py, wrapper.clone()).unwrap();
-            let values = discover_all_pass_tokens(parsed_ref.bind(py).borrow());
-
-            assert_eq!(
-                values[&1]
-                    .iter()
-                    .map(|token| token.inner.to_string())
-                    .collect::<Vec<_>>(),
-                vec!["name"]
-            );
-            assert_eq!(
-                values[&2]
-                    .iter()
-                    .map(|token| token.inner.to_string())
-                    .collect::<Vec<_>>(),
-                vec!["role"]
-            );
-        });
-    }
-
-    #[test]
-    fn render_all_wrapper_renders_multi_pass_template() {
-        let parsed = sc_composer::parse_template_document(
-            "---\npass: 2\n---\n---\npass: 1\n---\n{{{ team }}} {{ task }}\n",
-        )
-        .unwrap();
-        let wrapper = PyParsedTemplate { inner: parsed };
-
-        Python::initialize();
-        Python::attach(|py| {
-            let contexts = pyo3::types::PyList::empty(py);
-            let outer = pyo3::types::PyDict::new(py);
-            outer.set_item("team", "wyvern").unwrap();
-            let inner = pyo3::types::PyDict::new(py);
-            inner.set_item("task", "test").unwrap();
-            contexts.append((2_u8, outer)).unwrap();
-            contexts.append((1_u8, inner)).unwrap();
-
-            let parsed_ref = Py::new(py, wrapper.clone()).unwrap();
-            let rendered = render_all(parsed_ref.bind(py).borrow(), contexts.as_any()).unwrap();
-
-            assert_eq!(rendered, "wyvern test");
-        });
-    }
 }

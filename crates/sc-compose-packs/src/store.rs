@@ -22,9 +22,12 @@ Add one directory per user template under this root.\n\
 - `sc-compose templates <name>` renders the single root-level `*.j2` file in the pack.\n\
 - `sc-compose templates add <src> [name]` imports a file or directory as one pack.\n";
 
+/// Select the settings-backed pack store.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum StoreKind {
+pub enum StoreKind {
+    /// Bundled examples.
     Examples,
+    /// User templates.
     Templates,
 }
 
@@ -66,6 +69,16 @@ struct TemplateManifest {
 }
 
 impl TemplateStore {
+    /// Select the store directory from a settings snapshot, if available.
+    #[must_use]
+    pub fn from_settings(settings: &sc_compose_config::Settings, kind: StoreKind) -> Option<Self> {
+        let source_dir = match kind {
+            StoreKind::Examples => settings.examples_dir(),
+            StoreKind::Templates => settings.templates_dir.clone(),
+        }?;
+        Some(Self { source_dir, kind })
+    }
+
     /// Create an example store at the resolved examples directory.
     #[must_use]
     pub fn examples(source_dir: PathBuf) -> Self {
@@ -81,6 +94,20 @@ impl TemplateStore {
         Self {
             source_dir,
             kind: StoreKind::Templates,
+        }
+    }
+
+    fn require(&self, kind: StoreKind, operation: &str) -> Result<()> {
+        if self.kind == kind {
+            Ok(())
+        } else {
+            let noun = match kind {
+                StoreKind::Examples => "an examples",
+                StoreKind::Templates => "a templates",
+            };
+            Err(pack_error!(
+                "TemplateStore::{operation} requires {noun} store"
+            ))
         }
     }
 
@@ -125,11 +152,7 @@ impl TemplateStore {
     /// # Errors
     /// Returns an error for the wrong store kind, a collision, or a read failure.
     pub fn get_example(&self, name: &str) -> Result<Option<TemplatePack>> {
-        if self.kind != StoreKind::Examples {
-            return Err(pack_error!(
-                "TemplateStore::get_example requires an examples store"
-            ));
-        }
+        self.require(StoreKind::Examples, "get_example")?;
         if optional_metadata(&self.source_dir)?.is_none() {
             return Ok(None);
         }
@@ -149,15 +172,14 @@ impl TemplateStore {
     /// # Errors
     /// Returns a parse error or a not-renderable error when the pack is invalid.
     pub fn get_template(&self, name: &str) -> Result<Option<TemplatePack>> {
-        if self.kind != StoreKind::Templates {
-            return Err(pack_error!(
-                "TemplateStore::get_template requires a templates store"
-            ));
-        }
+        self.require(StoreKind::Templates, "get_template")?;
         validate_pack_name(name)?;
-        self.find_template_dir(name)?
-            .map(|path| load_template_pack(&path))
-            .transpose()
+        let path = self.source_dir.join(name);
+        if optional_metadata(&path)?.is_some_and(|metadata| metadata.is_dir()) {
+            load_template_pack(&path).map(Some)
+        } else {
+            Ok(None)
+        }
     }
 
     /// Import a template pack from a file or directory.
@@ -165,9 +187,7 @@ impl TemplateStore {
     /// # Errors
     /// Returns an error for an existing destination or a failed import.
     pub fn add(&self, source: &Path, requested_name: Option<&str>) -> Result<TemplateAddResult> {
-        if self.kind != StoreKind::Templates {
-            return Err(pack_error!("TemplateStore::add requires a templates store"));
-        }
+        self.require(StoreKind::Templates, "add")?;
         self.ensure_templates_root()?;
 
         if fs::symlink_metadata(source)
@@ -285,13 +305,6 @@ impl TemplateStore {
             });
         }
         Ok(packs)
-    }
-
-    fn find_template_dir(&self, name: &str) -> Result<Option<PathBuf>> {
-        let candidate = self.source_dir.join(name);
-        Ok(optional_metadata(&candidate)?
-            .is_some_and(|metadata| metadata.is_dir())
-            .then_some(candidate))
     }
 }
 
@@ -424,17 +437,17 @@ fn load_manifest(path: &Path) -> Result<TemplateManifest> {
 fn validate_manifest_defaults(
     input_defaults: BTreeMap<String, serde_json::Value>,
 ) -> Result<BTreeMap<VariableName, InputValue>> {
-    let mut values = BTreeMap::default();
-    for (key, value) in input_defaults {
-        values.insert(
-            VariableName::new(key.clone()).map_err(|error| PackError::Classified {
-                kind: PackErrorKind::Manifest,
-                message: sc_composer::fill(INVALID_TEMPLATE_JSON, &[&key, &error]),
-            })?,
-            value,
-        );
-    }
-    Ok(values)
+    input_defaults
+        .into_iter()
+        .map(|(key, value)| {
+            VariableName::new(key.clone())
+                .map(|name| (name, value))
+                .map_err(|error| PackError::Classified {
+                    kind: PackErrorKind::Manifest,
+                    message: sc_composer::fill(INVALID_TEMPLATE_JSON, &[&key, &error]),
+                })
+        })
+        .collect()
 }
 
 fn resolve_template_entrypoint(path: &Path) -> Result<PathBuf> {

@@ -1,7 +1,6 @@
 //! One explicit configuration snapshot for a CLI invocation.
 
-use crate::messages::FAILED_TO_DETERMINE;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::{Context, Result};
 use sc_compose_config::{ConfigWarning, Settings};
@@ -164,12 +163,6 @@ fn command_root(command: &Command) -> Option<&Path> {
         Command::ReportCatalog(args) => Some(&args.root),
         _ => None,
     }
-}
-
-pub(crate) fn setting_path(value: Option<&PathBuf>, name: &str) -> Result<PathBuf> {
-    value
-        .cloned()
-        .with_context(|| sc_composer::fill(FAILED_TO_DETERMINE, &[&name]))
 }
 
 #[cfg(test)]

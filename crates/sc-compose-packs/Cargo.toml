@@ -13,6 +13,7 @@ keywords = ["template", "compose", "packs"]
 categories = ["development-tools", "template-engine"]
 
 [dependencies]
+sc-compose-config.workspace = true
 sc-composer.workspace = true
 serde.workspace = true
 serde_json.workspace = true

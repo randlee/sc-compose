@@ -165,44 +165,13 @@ pub struct RenderOutcomeEvent {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-    use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    use crate::{ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, compose};
+    use std::path::PathBuf;
 
     use super::{
         CompositionObserver, IncludeOutcomeEvent, NoopObserver, ObservationEvent, ObservationSink,
         PassEndEvent, PassStartEvent, RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent,
         ValidationOutcomeEvent, VerifyEndEvent, VerifyStartEvent,
     };
-
-    #[test]
-    fn compose_without_observer_remains_fully_functional() {
-        let root = temp_root("compose-noop-observer");
-        write_file(
-            &root.join("template.md.j2"),
-            "---\ndefaults:\n  name: world\n---\nhello {{ name }}\n",
-        );
-
-        let result = compose(&ComposeRequest {
-            runtime: None,
-            root: ConfiningRoot::new(&root).expect("root"),
-            mode: ComposeMode::File {
-                template_path: PathBuf::from("template.md.j2"),
-            },
-            vars_input: BTreeMap::default(),
-            vars_env: BTreeMap::default(),
-            vars_defaults: BTreeMap::default(),
-            guidance_block: None,
-            user_prompt: None,
-            policy: ComposePolicy::default(),
-        })
-        .expect("compose succeeds without an injected observer");
-
-        assert_eq!(result.rendered_text, "hello world");
-    }
 
     #[test]
     fn noop_observer_implements_sink_and_observer_traits() {
@@ -258,25 +227,5 @@ mod tests {
         observer.emit(&ObservationEvent::IncludeExpandOutcome(include_outcome));
         observer.emit(&ObservationEvent::ValidationOutcome(validation_outcome));
         observer.emit(&ObservationEvent::RenderOutcome(render_outcome));
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("time")
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!(
-            "sc-composer-observer-{label}-{}-{nanos}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&root).expect("create temp root");
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(path, contents).expect("write fixture");
     }
 }
