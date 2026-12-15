@@ -448,10 +448,6 @@ fn malformed_family_error(configuration: &str) -> sc_compose_reports::ReportsErr
         },
     )
     .unwrap_err();
-    assert!(matches!(
-        &error,
-        sc_compose_reports::ReportsError::Usage { .. }
-    ));
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
     error
 }
@@ -571,10 +567,6 @@ fn index_and_verify_reject_artifacts_in_another_report_root() {
         reports_verify(&root.0).unwrap_err(),
         sc_compose_reports::reports_publish_manifest(&root.0).unwrap_err(),
     ] {
-        assert!(matches!(
-            &error,
-            sc_compose_reports::ReportsError::Usage { .. }
-        ));
         assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
     }
 }

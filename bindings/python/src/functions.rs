@@ -343,7 +343,7 @@ fn verify(
             .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
     }
     sc_composer::apply_builtin_overrides(&mut inner, &builtin_vars)
-        .map_err(config_error_to_pyerr)?;
+        .map_err(compose_error_to_pyerr)?;
     sc_composer::verify(&inner, deployed_path)
         .map(|inner| PyVerifyResult { inner })
         .map_err(|error| compose_error_with_roots(error, &request.root_report))
