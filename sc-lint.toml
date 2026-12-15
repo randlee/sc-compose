@@ -7,6 +7,7 @@ max_production_lines = 1000
 "crates/sc-compose-reports/src/reporting/template_constants.rs" = "data-only constants: report template families"
 "crates/sc-compose-reports/src/reporting/scaffold_constants.rs" = "data-only constants: starter scaffold assets and paths"
 "crates/sc-composer/src/diagnostics/code_table.rs" = "data-only constants: diagnostic code order, wire spellings and error classes"
+"crates/sc-composer/src/extract/error/rows.rs" = "data-only constants: extraction error codes, kinds, recovery kinds and hint text per format"
 "crates/sc-compose/src/exit_codes.rs" = "data-only constants: CLI exit statuses"
 
 [identities]
