@@ -729,6 +729,17 @@ pub enum BeadErrorClass {
     Adapter,
 }
 
+impl BeadErrorClass {
+    /// CLI exit status for this class.
+    #[must_use]
+    pub const fn exit_status(self) -> i32 {
+        match self {
+            Self::Request => 3,
+            Self::Execution | Self::Adapter => 2,
+        }
+    }
+}
+
 wire_enum! {
     /// Closed wire vocabulary for `GraphRelationInvalidReason` (ADR-0023).
     #[non_exhaustive]

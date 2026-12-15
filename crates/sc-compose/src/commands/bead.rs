@@ -7,8 +7,8 @@ use sc_composer_beads::error::escape_human_text;
 use sc_composer_beads::error::shell_quote;
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadComposeRequest, BeadEdgeAction,
-    BeadErrorClass, BeadExecutionOptions, BeadOperation, BeadOutcome, BeadRenderBy,
-    BeadStageOutcome, ExecuteInput, RefusedBeadComposeReceipt, RequestParseOutcome, execute,
+    BeadExecutionOptions, BeadOperation, BeadOutcome, BeadRenderBy, BeadStageOutcome, ExecuteInput,
+    RefusedBeadComposeReceipt, RequestParseOutcome, execute,
 };
 
 use crate::CommandError;
@@ -315,16 +315,8 @@ fn print_bead_error(
     json: bool,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let exit_code = bead_error_exit_code(error);
+    let exit_code = error.class().exit_status();
     print_bead_error_with_exit(error, operation, json, exit_code, context)
-}
-
-fn bead_error_exit_code(error: &BeadComposeError) -> i32 {
-    match error.class() {
-        BeadErrorClass::Request => exit_codes::USAGE_FAIL,
-        // An execution failure, or a class added by a newer library.
-        _ => exit_codes::VALIDATION_OR_RENDER_FAIL,
-    }
 }
 
 fn print_bead_error_with_exit(
@@ -518,8 +510,8 @@ mod tests {
             path: "missing".into(),
             source: Box::new(io::Error::other("failure")),
         };
-        assert_eq!(super::bead_error_exit_code(&staging), 2);
-        assert_eq!(super::bead_error_exit_code(&snapshot), 2);
+        assert_eq!(staging.class().exit_status(), 2);
+        assert_eq!(snapshot.class().exit_status(), 2);
     }
 
     #[test]
@@ -608,7 +600,7 @@ mod tests {
             executable: "bd".into(),
         };
         let original_code = original.code();
-        let original_exit = super::bead_error_exit_code(&original);
+        let original_exit = original.class().exit_status();
         let error = BeadComposeError::CleanupFailed {
             error: Box::new(original),
             path: "staging".into(),
@@ -624,7 +616,7 @@ mod tests {
             crate::json_output::serialize(serde_json::json!({"error": &error}), warnings).unwrap();
         let envelope: serde_json::Value = serde_json::from_str(&serialized).unwrap();
         assert_eq!(envelope["payload"]["error"]["code"], original_code);
-        assert_eq!(super::bead_error_exit_code(&error), original_exit);
+        assert_eq!(error.class().exit_status(), original_exit);
         assert_eq!(
             envelope["diagnostics"][0]["code"],
             "WARN_BEADS_STAGING_CLEANUP"
