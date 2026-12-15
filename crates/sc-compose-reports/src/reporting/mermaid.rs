@@ -75,7 +75,7 @@ fn render_state_machine(spec: &StateMachineSpec) -> Result<String, MermaidRender
 }
 
 fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
-    if spec.tables_read.is_empty() && spec.tables_written.is_empty() {
+    if spec.query.tables_read.is_empty() && spec.query.tables_written.is_empty() {
         return Err(MermaidRenderError {
             message: "sql_query specs must define at least one read or write table".to_owned(),
         });
@@ -89,7 +89,10 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
         escape_label(&spec.spec.title)
     ));
 
-    for (role, tables) in [("read", &spec.tables_read), ("write", &spec.tables_written)] {
+    for (role, tables) in [
+        ("read", &spec.query.tables_read),
+        ("write", &spec.query.tables_written),
+    ] {
         for table in tables {
             let node = check_node_id(&mut seen, &format!("{role}-{table}"), role)?;
             lines.push(format!("  {node}[\"{role}: {}\"]", escape_label(table)));
@@ -97,9 +100,9 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
         }
     }
     for (role, items) in [
-        ("filters", &spec.filters),
-        ("ordering", &spec.ordering),
-        ("tx", &spec.transactional_assumptions),
+        ("filters", &spec.query.filters),
+        ("ordering", &spec.query.ordering),
+        ("tx", &spec.query.transactional_assumptions),
     ] {
         if !items.is_empty() {
             let node = check_node_id(
@@ -121,7 +124,7 @@ fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
     )?;
     lines.push(format!(
         "  {cardinality}[\"cardinality: {}\"]",
-        escape_label(&spec.cardinality)
+        escape_label(&spec.query.cardinality)
     ));
     lines.push(format!("  {query_id} -.-> {cardinality}"));
     Ok(lines.join("\n"))
@@ -191,13 +194,15 @@ mod tests {
     fn sql_query_specs_require_at_least_one_table() {
         render_mermaid(&ReportSpec::SqlQuery(SqlQuerySpec {
             spec: spec_header("sql_query", "sql-empty", "SQL Empty"),
-            purpose: "test".to_owned(),
-            tables_read: Vec::new(),
-            tables_written: Vec::new(),
-            filters: Vec::new(),
-            ordering: Vec::new(),
-            cardinality: "1 row".to_owned(),
-            transactional_assumptions: Vec::new(),
+            query: crate::reporting::spec::SqlQueryFields {
+                purpose: "test".to_owned(),
+                tables_read: Vec::new(),
+                tables_written: Vec::new(),
+                filters: Vec::new(),
+                ordering: Vec::new(),
+                cardinality: "1 row".to_owned(),
+                transactional_assumptions: Vec::new(),
+            },
             metadata: ReportSpecMetadata::default(),
         }))
         .unwrap_err();
@@ -242,13 +247,15 @@ mod tests {
     fn colliding_sql_table_ids_are_rejected() {
         let spec = ReportSpec::SqlQuery(SqlQuerySpec {
             spec: spec_header("sql_query", "query", "Query"),
-            purpose: "test".into(),
-            tables_read: vec!["table:x".into(), "table/x".into()],
-            tables_written: Vec::new(),
-            filters: Vec::new(),
-            ordering: Vec::new(),
-            cardinality: "one".into(),
-            transactional_assumptions: Vec::new(),
+            query: crate::reporting::spec::SqlQueryFields {
+                purpose: "test".into(),
+                tables_read: vec!["table:x".into(), "table/x".into()],
+                tables_written: Vec::new(),
+                filters: Vec::new(),
+                ordering: Vec::new(),
+                cardinality: "one".into(),
+                transactional_assumptions: Vec::new(),
+            },
             metadata: ReportSpecMetadata::default(),
         });
         render_mermaid(&spec).expect_err("sanitized table IDs must be unique");
@@ -258,13 +265,15 @@ mod tests {
     fn query_and_table_with_same_raw_node_name_are_rejected() {
         let spec = ReportSpec::SqlQuery(SqlQuerySpec {
             spec: spec_header("sql_query", "read-users", "Query"),
-            purpose: "test".into(),
-            tables_read: vec!["users".into()],
-            tables_written: Vec::new(),
-            filters: Vec::new(),
-            ordering: Vec::new(),
-            cardinality: "one".into(),
-            transactional_assumptions: Vec::new(),
+            query: crate::reporting::spec::SqlQueryFields {
+                purpose: "test".into(),
+                tables_read: vec!["users".into()],
+                tables_written: Vec::new(),
+                filters: Vec::new(),
+                ordering: Vec::new(),
+                cardinality: "one".into(),
+                transactional_assumptions: Vec::new(),
+            },
             metadata: ReportSpecMetadata::default(),
         });
         render_mermaid(&spec).expect_err("different node roles must not collapse");

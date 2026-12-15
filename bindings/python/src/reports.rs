@@ -120,8 +120,7 @@ fn path(value: &Bound<'_, PyAny>) -> PyResult<PathBuf> {
 
 #[pyfunction]
 fn reports_init(root: &Bound<'_, PyAny>) -> PyResult<PyReportsInitResult> {
-    let value = reports::reports_init(&path(root)?, reports::ReportsInitOptions)
-        .map_err(reports_error_to_pyerr)?;
+    let value = reports::reports_init(&path(root)?).map_err(reports_error_to_pyerr)?;
     PyReportsInitResult::from_native(&value)
 }
 
@@ -153,15 +152,13 @@ fn reports_smoke(
 
 #[pyfunction]
 fn reports_index(root: &Bound<'_, PyAny>) -> PyResult<PyReportIndex> {
-    let value = reports::reports_index(&path(root)?, reports::ReportsIndexOptions)
-        .map_err(reports_error_to_pyerr)?;
+    let value = reports::reports_index(&path(root)?).map_err(reports_error_to_pyerr)?;
     PyReportIndex::from_native(&value)
 }
 
 #[pyfunction]
 fn reports_verify(root: &Bound<'_, PyAny>) -> PyResult<PyReportVerifyResult> {
-    let value = reports::reports_verify(&path(root)?, reports::ReportsVerifyOptions)
-        .map_err(reports_error_to_pyerr)?;
+    let value = reports::reports_verify(&path(root)?).map_err(reports_error_to_pyerr)?;
     PyReportVerifyResult::from_native(&value)
 }
 
@@ -181,6 +178,7 @@ fn report_render_many(
     template: Option<&str>,
     family: Option<&str>,
 ) -> PyResult<PyRenderManyResult> {
+    let _ = id;
     if template.is_some() && family.is_some() {
         return Err(config_error(
             "template and family are mutually exclusive".to_owned(),
@@ -192,13 +190,10 @@ fn report_render_many(
         .or_else(|| family.map(|value| reports::TemplateChoice::Family(value.to_owned())));
     let value = reports::report_render_many(
         &path(root)?,
-        reports::ReportRenderManyOptions {
-            source_set: reports::SourceSetDefinition {
-                id: id.to_owned(),
-                glob: glob.to_owned(),
-                template,
-                output_dir: path(output_dir)?,
-            },
+        &reports::SourceSetDefinition {
+            glob: glob.to_owned(),
+            template,
+            output_dir: path(output_dir)?,
         },
     )
     .map_err(reports_error_to_pyerr)?;
@@ -255,9 +250,7 @@ fn reports_render_spec(
 
 #[pyfunction]
 fn reports_publish_manifest(root: &Bound<'_, PyAny>) -> PyResult<PyPublishManifestResult> {
-    let value =
-        reports::reports_publish_manifest(&path(root)?, reports::ReportsPublishManifestOptions)
-            .map_err(reports_error_to_pyerr)?;
+    let value = reports::reports_publish_manifest(&path(root)?).map_err(reports_error_to_pyerr)?;
     PyPublishManifestResult::from_native(&value)
 }
 

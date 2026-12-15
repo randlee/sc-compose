@@ -16,7 +16,6 @@ use crate::reporting::templates::{
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceSetDefinition {
-    pub id: String,
     pub glob: String,
     pub template: Option<TemplateChoice>,
     pub output_dir: PathBuf,
@@ -29,21 +28,7 @@ pub enum TemplateChoice {
     Family(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RenderManyRequest {
-    pub root: PathBuf,
-    pub source_set: SourceSetDefinition,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct RenderManyManifestEntry {
-    #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub source_path: PathBuf,
-    #[serde(serialize_with = "crate::path_utils::serialize_path")]
-    pub output_path: PathBuf,
-    pub metadata: BTreeMap<String, Value>,
-    pub sets: Option<Vec<String>>,
-}
+pub use crate::reporting::source_entry::SourceEntryRecord as RenderManyManifestEntry;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderManyResult {
@@ -84,16 +69,8 @@ pub enum RenderManyError {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("failed to write render-many output {}", path.display())]
-    WriteOutput {
-        path: PathBuf,
-        source: std::io::Error,
-    },
-    #[error("failed to write render-many manifest {}", path.display())]
-    WriteManifest {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    #[error(transparent)]
+    Write(#[from] crate::path_utils::WriteError),
     #[error("failed to serialize render-many manifest")]
     SerializeManifest { source: serde_json::Error },
     #[error("failed to render source entry {}", to_forward_slash(source_path))]
@@ -109,43 +86,42 @@ pub enum RenderManyError {
 
 impl RenderManyError {
     pub(crate) fn is_write(&self) -> bool {
-        matches!(
-            self,
-            Self::CreateOutputDir { .. } | Self::WriteOutput { .. } | Self::WriteManifest { .. }
-        )
+        matches!(self, Self::CreateOutputDir { .. } | Self::Write(_))
     }
 }
 
-impl RenderManyRequest {
-    fn resolve_template(&self) -> Result<ResolvedTemplate, RenderManyError> {
-        let result = match &self.source_set.template {
-            Some(TemplateChoice::Selector(selector)) => {
-                resolve_template_selector(&self.root, selector)
-            }
-            Some(TemplateChoice::Family(family)) => resolve_template_family(&self.root, family),
-            None => Err(TemplateError::InvalidSelector(
-                "template selector must not be empty".to_owned(),
-            )),
-        };
-        result.map_err(Box::new).map_err(RenderManyError::Template)
-    }
+fn resolve_template(
+    root: &Path,
+    template: Option<&TemplateChoice>,
+) -> Result<ResolvedTemplate, RenderManyError> {
+    let result = match template {
+        Some(TemplateChoice::Selector(selector)) => resolve_template_selector(root, selector),
+        Some(TemplateChoice::Family(family)) => resolve_template_family(root, family),
+        None => Err(TemplateError::InvalidSelector(
+            "template selector must not be empty".to_owned(),
+        )),
+    };
+    result.map_err(Box::new).map_err(RenderManyError::Template)
 }
 
 // This source-collection and render-many path is generic across text inputs.
 // It is not Mermaid-specific and is intended to support Mermaid, SVG, Markdown,
 // SQL, and other text assets that carry embedded metadata.
-pub fn render_many(request: &RenderManyRequest) -> Result<RenderManyResult, RenderManyError> {
-    if !is_normalized_relative_path(&request.source_set.output_dir) {
+pub fn render_many(
+    root: &Path,
+    source_set: &SourceSetDefinition,
+) -> Result<RenderManyResult, RenderManyError> {
+    if !is_normalized_relative_path(&source_set.output_dir) {
         return Err(RenderManyError::InvalidTemplatePath {
-            path: request.source_set.output_dir.clone(),
+            path: source_set.output_dir.clone(),
             message: "output directory must be a normalized relative path".to_owned(),
         });
     }
-    let resolved_template = request.resolve_template()?;
-    let mut discovered = discover_sources(request, &resolved_template.output_extension)?;
+    let resolved_template = resolve_template(root, source_set.template.as_ref())?;
+    let mut discovered = discover_sources(root, source_set, &resolved_template.output_extension)?;
     discovered.sort_by(|left, right| left.record.source_path.cmp(&right.record.source_path));
     let mut outputs = BTreeSet::new();
-    outputs.insert(request.source_set.output_dir.join("manifest.json"));
+    outputs.insert(source_set.output_dir.join("manifest.json"));
     for entry in &discovered {
         if !outputs.insert(entry.record.output_path.clone()) {
             return Err(RenderManyError::DuplicateOutput {
@@ -153,7 +129,7 @@ pub fn render_many(request: &RenderManyRequest) -> Result<RenderManyResult, Rend
             });
         }
     }
-    let output_root = request.root.join(&request.source_set.output_dir);
+    let output_root = root.join(&source_set.output_dir);
     std::fs::create_dir_all(&output_root).map_err(|source| RenderManyError::CreateOutputDir {
         path: output_root.clone(),
         source,
@@ -169,12 +145,12 @@ pub fn render_many(request: &RenderManyRequest) -> Result<RenderManyResult, Rend
                 source: Box::new(source),
             }
         })?;
-        write_rendered_entry(&request.root, &source_entry, &rendered)?;
+        write_rendered_entry(root, &source_entry, &rendered)?;
         generated_outputs.push(source_entry.record.output_path.clone());
-        entries.push(manifest_entry_from_source(&source_entry));
+        entries.push(source_entry.record.clone());
     }
 
-    let manifest_path = write_manifest(&request.root, &request.source_set.output_dir, &entries)?;
+    let manifest_path = write_manifest(root, &source_set.output_dir, &entries)?;
     generated_outputs.push(manifest_path.clone());
 
     Ok(RenderManyResult {
@@ -185,24 +161,23 @@ pub fn render_many(request: &RenderManyRequest) -> Result<RenderManyResult, Rend
 }
 
 fn discover_sources(
-    request: &RenderManyRequest,
+    root: &Path,
+    source_set: &SourceSetDefinition,
     output_extension: &str,
 ) -> Result<Vec<SourceEntry>, RenderManyError> {
     let canonical_root =
-        request
-            .root
-            .canonicalize()
+        root.canonicalize()
             .map_err(|error| RenderManyError::InvalidTemplatePath {
-                path: request.root.clone(),
+                path: root.to_path_buf(),
                 message: error.to_string(),
             })?;
-    let requested_glob = Path::new(&request.source_set.glob);
+    let requested_glob = Path::new(&source_set.glob);
     let relative_glob = if requested_glob.is_absolute() {
         requested_glob
             .strip_prefix(&canonical_root)
-            .or_else(|_| requested_glob.strip_prefix(&request.root))
+            .or_else(|_| requested_glob.strip_prefix(root))
             .map_err(|error| RenderManyError::InvalidGlob {
-                glob: request.source_set.glob.clone(),
+                glob: source_set.glob.clone(),
                 message: error.to_string(),
             })?
     } else {
@@ -214,23 +189,31 @@ fn discover_sources(
         to_forward_slash(relative_glob)
     );
     let paths = glob(&pattern).map_err(|error| RenderManyError::InvalidGlob {
-        glob: request.source_set.glob.clone(),
+        glob: source_set.glob.clone(),
         message: error.to_string(),
     })?;
 
     let mut entries = Vec::new();
     for path in paths {
         let source_path = path.map_err(|error| RenderManyError::GlobWalk {
-            glob: request.source_set.glob.clone(),
+            glob: source_set.glob.clone(),
             message: error.to_string(),
         })?;
-        let absolute_source = canonical_source_path(&canonical_root, &source_path)?;
-        let relative_source = relative_source_path(&canonical_root, &absolute_source)?;
-        let output_path = derive_output_path(
-            &request.source_set.output_dir,
-            relative_source,
-            output_extension,
-        );
+        let absolute_source =
+            source_path
+                .canonicalize()
+                .map_err(|error| RenderManyError::InvalidTemplatePath {
+                    path: source_path.clone(),
+                    message: error.to_string(),
+                })?;
+        let relative_source = absolute_source
+            .strip_prefix(&canonical_root)
+            .map_err(|error| RenderManyError::InvalidTemplatePath {
+                path: absolute_source.clone(),
+                message: error.to_string(),
+            })?;
+        let output_path =
+            derive_output_path(&source_set.output_dir, relative_source, output_extension);
         entries.push(
             SourceEntry::load(&absolute_source, relative_source, output_path)
                 .map_err(RenderManyError::SourceEntry)?,
@@ -244,28 +227,11 @@ fn write_rendered_entry(
     entry: &SourceEntry,
     rendered: &RenderedArtifact,
 ) -> Result<(), RenderManyError> {
-    let absolute_output = root.join(&entry.record.output_path);
-    if let Some(parent) = absolute_output.parent() {
-        std::fs::create_dir_all(parent).map_err(|source| RenderManyError::CreateOutputDir {
-            path: parent.to_path_buf(),
-            source,
-        })?;
-    }
-    std::fs::write(&absolute_output, &rendered.rendered).map_err(|source| {
-        RenderManyError::WriteOutput {
-            path: absolute_output,
-            source,
-        }
-    })
-}
-
-fn manifest_entry_from_source(source_entry: &SourceEntry) -> RenderManyManifestEntry {
-    RenderManyManifestEntry {
-        source_path: source_entry.record.source_path.clone(),
-        output_path: source_entry.record.output_path.clone(),
-        metadata: source_entry.record.metadata.clone(),
-        sets: source_entry.record.sets.clone(),
-    }
+    crate::path_utils::write_creating_parent(
+        &root.join(&entry.record.output_path),
+        rendered.rendered.as_bytes(),
+    )
+    .map_err(RenderManyError::Write)
 }
 
 fn write_manifest(
@@ -276,12 +242,7 @@ fn write_manifest(
     let manifest_path = output_dir.join("manifest.json");
     let manifest_bytes = serde_json::to_vec_pretty(entries)
         .map_err(|source| RenderManyError::SerializeManifest { source })?;
-    std::fs::write(root.join(&manifest_path), manifest_bytes).map_err(|source| {
-        RenderManyError::WriteManifest {
-            path: root.join(&manifest_path),
-            source,
-        }
-    })?;
+    crate::path_utils::write_creating_parent(&root.join(&manifest_path), &manifest_bytes)?;
     Ok(manifest_path)
 }
 
@@ -289,35 +250,6 @@ fn derive_output_path(output_dir: &Path, source_path: &Path, extension: &str) ->
     let mut output_path = output_dir.join(source_path);
     output_path.set_extension(extension);
     output_path
-}
-
-fn canonical_source_path(
-    canonical_root: &Path,
-    source_path: &Path,
-) -> Result<PathBuf, RenderManyError> {
-    let absolute_source = if source_path.is_absolute() {
-        source_path.to_path_buf()
-    } else {
-        canonical_root.join(source_path)
-    };
-    absolute_source
-        .canonicalize()
-        .map_err(|error| RenderManyError::InvalidTemplatePath {
-            path: source_path.to_path_buf(),
-            message: error.to_string(),
-        })
-}
-
-fn relative_source_path<'a>(
-    canonical_root: &'a Path,
-    absolute_source: &'a Path,
-) -> Result<&'a Path, RenderManyError> {
-    absolute_source
-        .strip_prefix(canonical_root)
-        .map_err(|error| RenderManyError::InvalidTemplatePath {
-            path: absolute_source.to_path_buf(),
-            message: error.to_string(),
-        })
 }
 
 fn render_entry(
@@ -352,7 +284,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use super::{RenderManyRequest, SourceSetDefinition, render_many};
+    use super::{SourceSetDefinition, render_many};
 
     fn temp_root(label: &str) -> PathBuf {
         let nanos = SystemTime::now()
@@ -374,17 +306,13 @@ mod tests {
         fs::write(path, contents).unwrap();
     }
 
-    fn request(root: &Path, template_selector: &str) -> RenderManyRequest {
-        RenderManyRequest {
-            root: root.to_path_buf(),
-            source_set: SourceSetDefinition {
-                id: "panels".to_owned(),
-                glob: "docs/*.txt".to_owned(),
-                template: Some(super::TemplateChoice::Selector(
-                    template_selector.to_owned(),
-                )),
-                output_dir: PathBuf::from("reports/latest/panels"),
-            },
+    fn request(template_selector: &str) -> SourceSetDefinition {
+        SourceSetDefinition {
+            glob: "docs/*.txt".to_owned(),
+            template: Some(super::TemplateChoice::Selector(
+                template_selector.to_owned(),
+            )),
+            output_dir: PathBuf::from("reports/latest/panels"),
         }
     }
 
@@ -396,7 +324,7 @@ mod tests {
             "# title: Alpha\nalpha body\n",
         );
 
-        let error = render_many(&request(&root, "reports/templates/missing.html.j2")).unwrap_err();
+        let error = render_many(&root, &request("reports/templates/missing.html.j2")).unwrap_err();
 
         assert!(matches!(error, super::RenderManyError::Template(_)));
         assert!(!root.join("reports").join("latest").join("panels").exists());
@@ -418,7 +346,7 @@ mod tests {
             "# title: Bravo\n# partial: missing/report.html.j2\nbravo body\n",
         );
 
-        let error = render_many(&request(&root, "reports/templates/panel.html.j2")).unwrap_err();
+        let error = render_many(&root, &request("reports/templates/panel.html.j2")).unwrap_err();
 
         assert!(matches!(error, super::RenderManyError::Render { .. }));
         let first_output = fs::read_to_string(
@@ -475,17 +403,17 @@ mod tests {
             "create output dir failed",
         );
         assert_source_contains(
-            &super::RenderManyError::WriteOutput {
+            &super::RenderManyError::Write(crate::path_utils::WriteError {
                 path: PathBuf::from("reports/panel.html"),
                 source: io::Error::other("write output failed"),
-            },
+            }),
             "write output failed",
         );
         assert_source_contains(
-            &super::RenderManyError::WriteManifest {
+            &super::RenderManyError::Write(crate::path_utils::WriteError {
                 path: PathBuf::from("reports/manifest.json"),
                 source: io::Error::other("write manifest failed"),
-            },
+            }),
             "write manifest failed",
         );
         assert_source_contains(

@@ -97,19 +97,9 @@ fn write_if_missing(
     created_paths: &mut Vec<String>,
 ) -> Result<(), CommandError> {
     let path = workspace_root.join(relative);
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            CommandError::render_write(
-                ErrorDetail::new(error).context(format!("failed to create {}", parent.display())),
-            )
-        })?;
-    }
     if !path.exists() {
-        fs::write(&path, contents).map_err(|error| {
-            CommandError::render_write(
-                ErrorDetail::new(error).context(format!("failed to write {}", path.display())),
-            )
-        })?;
+        crate::path_utils::write_creating_parent(&path, contents.as_bytes())
+            .map_err(|error| CommandError::render_write(ErrorDetail::new(error)))?;
         created_paths.push(relative.to_owned());
     }
     Ok(())

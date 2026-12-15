@@ -6,7 +6,7 @@ use time::macros::format_description;
 
 use crate::path_utils::to_forward_slash;
 
-use super::{OutputError, ReportOutputRequest};
+use super::{FinalizeReportRequest, OutputError};
 
 const ARCHIVE_TIMESTAMP_FORMAT: &[FormatItem<'static>] =
     format_description!("[year]-[month]-[day]T[hour]-[minute]-[second]Z");
@@ -31,7 +31,7 @@ pub(super) fn timestamp_pair() -> Result<(String, String), OutputError> {
 }
 
 pub(super) fn build(
-    request: &ReportOutputRequest,
+    request: &FinalizeReportRequest,
     produced_at: String,
     artifacts: &[std::path::PathBuf],
 ) -> ReportMetadata {

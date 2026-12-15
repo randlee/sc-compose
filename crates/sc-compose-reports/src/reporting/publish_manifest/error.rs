@@ -20,23 +20,15 @@ pub enum PublishManifestError {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("failed to create publish-manifest dir {}", path.display())]
-    CreateDir {
-        path: PathBuf,
-        source: std::io::Error,
-    },
     #[error("failed to serialize publish manifest")]
     Serialize(#[source] serde_json::Error),
-    #[error("failed to write publish manifest {}", path.display())]
-    Write {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    #[error(transparent)]
+    Write(#[from] crate::path_utils::WriteError),
 }
 
 impl PublishManifestError {
     pub(crate) fn is_write(&self) -> bool {
-        matches!(self, Self::CreateDir { .. } | Self::Write { .. })
+        matches!(self, Self::Write(_))
     }
 }
 

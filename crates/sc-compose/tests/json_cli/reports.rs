@@ -115,6 +115,35 @@ fn reports_init_json_uses_diagnostic_envelope() {
 }
 
 #[test]
+fn reports_smoke_creates_missing_output_dir() {
+    let fixture = TempFixture::new("reports-smoke-missing-dir");
+    let root = &fixture.path;
+    let initialized = sc_compose()
+        .args(["reports", "init", "--root"])
+        .arg(root)
+        .bounded_output()
+        .unwrap();
+    assert!(initialized.status.success(), "{initialized:?}");
+    write_smoke_fixture(root);
+    fs::remove_dir_all(root.join("reports/latest/smoke")).unwrap();
+    let output = sc_compose()
+        .args(["reports", "smoke", "--root"])
+        .arg(root)
+        .args([
+            "--fixture",
+            "reports/smoke/reference-template.html.j2",
+            "--vars",
+            "reports/smoke/sample-vars.json",
+            "--json",
+        ])
+        .bounded_output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert!(root.join("reports/latest/smoke/index.html").is_file());
+    assert!(root.join("reports/latest/smoke/report.json").is_file());
+}
+
+#[test]
 fn reports_smoke_json_uses_diagnostic_envelope() {
     let root = temp_root("reports-smoke-json");
     let init_output = sc_compose()

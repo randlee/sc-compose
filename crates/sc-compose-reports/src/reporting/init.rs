@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::error::ErrorDetail;
@@ -131,11 +130,8 @@ pub fn run_smoke_report(
         .extend_from_slice(allowed_roots);
     let result = compose_with_observer(&request, observer).map_err(ReportsError::compose)?;
     let entrypoint = workspace_root.join(SMOKE_ENTRYPOINT_RELATIVE_PATH);
-    fs::write(&entrypoint, &result.rendered_text).map_err(|error| {
-        ReportsError::render_write(
-            ErrorDetail::new(error).context(format!("failed to write {}", entrypoint.display())),
-        )
-    })?;
+    crate::path_utils::write_creating_parent(&entrypoint, result.rendered_text.as_bytes())
+        .map_err(|error| ReportsError::render_write(ErrorDetail::new(error)))?;
 
     let artifacts = vec![PathBuf::from(SMOKE_ENTRYPOINT_RELATIVE_PATH)];
     let materialized = finalize_with_context(

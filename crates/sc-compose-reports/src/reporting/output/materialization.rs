@@ -5,26 +5,16 @@ use super::OutputError;
 pub(super) fn write_metadata(
     root: &Path,
     relative_path: &Path,
-    contents: Vec<u8>,
+    contents: &[u8],
 ) -> Result<(), OutputError> {
-    let absolute_path = root.join(relative_path);
-    if let Some(parent) = absolute_path.parent() {
-        std::fs::create_dir_all(parent).map_err(|source| OutputError::CreateDir {
-            path: parent.to_path_buf(),
-            source,
-        })?;
-    }
-    std::fs::write(&absolute_path, contents).map_err(|source| OutputError::WriteMetadata {
-        path: absolute_path,
-        source,
-    })
+    crate::path_utils::write_creating_parent(&root.join(relative_path), contents)
+        .map_err(OutputError::Write)
 }
 
-pub(super) fn archive_artifacts<'a>(
+pub(super) fn archive_artifacts(
     root: &Path,
-    latest_report_root: &Path,
     archive_root: &Path,
-    artifacts: impl Iterator<Item = &'a Path>,
+    artifacts: &[(PathBuf, PathBuf)],
 ) -> Result<Vec<PathBuf>, OutputError> {
     let absolute_archive = root.join(archive_root);
     if let Some(parent) = absolute_archive.parent() {
@@ -38,8 +28,7 @@ pub(super) fn archive_artifacts<'a>(
         source,
     })?;
     let mut archived_artifacts = Vec::new();
-    for artifact in artifacts {
-        let relative_artifact = super::layout::relative_artifact(artifact, latest_report_root)?;
+    for (artifact, relative_artifact) in artifacts {
         let archive_path = archive_root.join(relative_artifact);
         copy_relative_file(root, artifact, &archive_path)?;
         archived_artifacts.push(archive_path);

@@ -6,8 +6,7 @@ use crate::commands::reports::{ReportsSmokeArgs, RootArgs};
 use crate::exit_codes;
 use crate::{CommandError, print_diagnostic_messages, print_json};
 use sc_compose_reports::{
-    ReportsIndexOptions, ReportsInitOptions, ReportsSmokeOptions, ReportsVerifyOptions,
-    reports_index, reports_init, reports_smoke, reports_verify,
+    ReportsSmokeOptions, reports_index, reports_init, reports_smoke, reports_verify,
 };
 use sc_composer::to_forward_slash;
 
@@ -15,7 +14,7 @@ pub(crate) fn run_reports_init(
     args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
-    let result = reports_init(&args.root, ReportsInitOptions).map_err(map_report_error)?;
+    let result = reports_init(&args.root).map_err(map_report_error)?;
     if context.json {
         print_json(Some(context), &result, Vec::new())?;
     } else {
@@ -57,7 +56,7 @@ pub(crate) fn run_reports_index(
     args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
-    let index = reports_index(&args.root, ReportsIndexOptions).map_err(map_report_error)?;
+    let index = reports_index(&args.root).map_err(map_report_error)?;
     if context.json {
         print_json(Some(context), &index, Vec::new())?;
     } else {
@@ -86,7 +85,7 @@ pub(crate) fn run_reports_verify(
     args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
-    let result = reports_verify(&args.root, ReportsVerifyOptions).map_err(map_report_error)?;
+    let result = reports_verify(&args.root).map_err(map_report_error)?;
     if context.json {
         print_json(Some(context), &result, Vec::new())?;
     } else {

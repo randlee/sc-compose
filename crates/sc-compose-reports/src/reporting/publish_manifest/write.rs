@@ -33,17 +33,8 @@ pub fn write_publish_manifest(root: &Path) -> Result<PublishManifestResult, Publ
     };
     let manifest_path = PathBuf::from(PUBLISH_MANIFEST_RELATIVE_PATH);
     let manifest_absolute = root.join(&manifest_path);
-    if let Some(parent) = manifest_absolute.parent() {
-        std::fs::create_dir_all(parent).map_err(|source| PublishManifestError::CreateDir {
-            path: parent.to_path_buf(),
-            source,
-        })?;
-    }
     let bytes = serde_json::to_vec_pretty(&manifest).map_err(PublishManifestError::Serialize)?;
-    std::fs::write(&manifest_absolute, bytes).map_err(|source| PublishManifestError::Write {
-        path: manifest_absolute.clone(),
-        source,
-    })?;
+    crate::path_utils::write_creating_parent(&manifest_absolute, &bytes)?;
 
     Ok(PublishManifestResult {
         manifest_path,

@@ -21,18 +21,6 @@ use reporting::{
 use sc_composer::{CompositionObserver, ConfiningRoot};
 use std::path::{Path, PathBuf};
 
-/// Options for report scaffold initialization.
-#[derive(Debug, Default)]
-pub struct ReportsInitOptions;
-/// Options for report index generation.
-#[derive(Debug, Default)]
-pub struct ReportsIndexOptions;
-/// Options for required evidence verification.
-#[derive(Debug, Default)]
-pub struct ReportsVerifyOptions;
-/// Options for publishing the manifest.
-#[derive(Debug, Default)]
-pub struct ReportsPublishManifestOptions;
 /// Options for composing the smoke report.
 #[derive(Debug, Clone)]
 pub struct ReportsSmokeOptions {
@@ -47,16 +35,11 @@ pub struct ReportsRenderSpecOptions {
     pub spec_path: PathBuf,
     pub archive: bool,
 }
-/// Options for rendering a source set.
-#[derive(Debug, Clone)]
-pub struct ReportRenderManyOptions {
-    pub source_set: SourceSetDefinition,
-}
 
 /// Initialize the report scaffold.
 /// # Errors
 /// Returns an error when the root or scaffold cannot be created.
-pub fn reports_init(root: &Path, _: ReportsInitOptions) -> Result<ReportsInitResult, ReportsError> {
+pub fn reports_init(root: &Path) -> Result<ReportsInitResult, ReportsError> {
     reporting::init::init_report_scaffold(root)
 }
 /// Compose and publish the smoke report.
@@ -84,16 +67,13 @@ pub fn report_catalog(root: &Path) -> Result<ReportCatalog, ReportsError> {
 /// Build the report index.
 /// # Errors
 /// Returns an error if the index cannot be built.
-pub fn reports_index(root: &Path, _: ReportsIndexOptions) -> Result<ReportIndex, ReportsError> {
+pub fn reports_index(root: &Path) -> Result<ReportIndex, ReportsError> {
     reporting::index::build_report_index(root).map_err(config_error)
 }
 /// Verify required report evidence.
 /// # Errors
 /// Returns an error if verification fails.
-pub fn reports_verify(
-    root: &Path,
-    _: ReportsVerifyOptions,
-) -> Result<ReportVerifyResult, ReportsError> {
+pub fn reports_verify(root: &Path) -> Result<ReportVerifyResult, ReportsError> {
     reporting::index::verify_required_reports(root).map_err(config_error)
 }
 /// Finalize report artifacts.
@@ -125,21 +105,15 @@ pub fn reports_render_spec(
 /// Returns an error when a source or template fails.
 pub fn report_render_many(
     root: &Path,
-    options: ReportRenderManyOptions,
+    source_set: &SourceSetDefinition,
 ) -> Result<RenderManyResult, ReportsError> {
-    reporting::render_many::render_many(&reporting::render_many::RenderManyRequest {
-        root: root.to_owned(),
-        source_set: options.source_set,
-    })
-    .map_err(|error| classify(error, RenderManyError::is_write, None))
+    reporting::render_many::render_many(root, source_set)
+        .map_err(|error| classify(error, RenderManyError::is_write, None))
 }
 /// Publish a report manifest.
 /// # Errors
 /// Returns an error when the manifest cannot be built or written.
-pub fn reports_publish_manifest(
-    root: &Path,
-    _: ReportsPublishManifestOptions,
-) -> Result<PublishManifestResult, ReportsError> {
+pub fn reports_publish_manifest(root: &Path) -> Result<PublishManifestResult, ReportsError> {
     reporting::publish_manifest::write_publish_manifest(root)
         .map_err(|error| classify(error, PublishManifestError::is_write, None))
 }

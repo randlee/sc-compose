@@ -63,13 +63,8 @@ pub struct StateMachineSpec {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SqlQuerySpec {
     pub spec: SpecHeader,
-    pub purpose: String,
-    pub tables_read: Vec<String>,
-    pub tables_written: Vec<String>,
-    pub filters: Vec<String>,
-    pub ordering: Vec<String>,
-    pub cardinality: String,
-    pub transactional_assumptions: Vec<String>,
+    #[serde(flatten)]
+    pub(crate) query: SqlQueryFields,
     #[serde(default)]
     pub metadata: ReportSpecMetadata,
 }
@@ -82,20 +77,20 @@ struct RawSqlQuerySpec {
     metadata: ReportSpecMetadata,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-struct SqlQueryFields {
-    purpose: String,
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct SqlQueryFields {
+    pub(crate) purpose: String,
     #[serde(default)]
-    tables_read: Vec<String>,
+    pub(crate) tables_read: Vec<String>,
     #[serde(default)]
-    tables_written: Vec<String>,
+    pub(crate) tables_written: Vec<String>,
     #[serde(default)]
-    filters: Vec<String>,
+    pub(crate) filters: Vec<String>,
     #[serde(default)]
-    ordering: Vec<String>,
-    cardinality: String,
+    pub(crate) ordering: Vec<String>,
+    pub(crate) cardinality: String,
     #[serde(default)]
-    transactional_assumptions: Vec<String>,
+    pub(crate) transactional_assumptions: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -133,13 +128,7 @@ pub fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, ReportS
             .map(|raw| {
                 ReportSpec::SqlQuery(SqlQuerySpec {
                     spec: raw.spec,
-                    purpose: raw.sql_query.purpose,
-                    tables_read: raw.sql_query.tables_read,
-                    tables_written: raw.sql_query.tables_written,
-                    filters: raw.sql_query.filters,
-                    ordering: raw.sql_query.ordering,
-                    cardinality: raw.sql_query.cardinality,
-                    transactional_assumptions: raw.sql_query.transactional_assumptions,
+                    query: raw.sql_query,
                     metadata: raw.metadata,
                 })
             })
@@ -167,20 +156,8 @@ pub fn run_render_spec_report(
         .join(spec.report_id())
         .join("index.mmd");
     let absolute_output = workspace_root.join(&entrypoint);
-    if let Some(parent) = absolute_output.parent() {
-        std::fs::create_dir_all(parent).map_err(|error| {
-            ReportsError::render_write(ErrorDetail::new(error).context(format!(
-                "failed to create semantic spec output dir {}",
-                parent.display()
-            )))
-        })?;
-    }
-    std::fs::write(&absolute_output, &mermaid).map_err(|error| {
-        ReportsError::render_write(
-            ErrorDetail::new(error)
-                .context(format!("failed to write {}", absolute_output.display())),
-        )
-    })?;
+    crate::path_utils::write_creating_parent(&absolute_output, mermaid.as_bytes())
+        .map_err(|error| ReportsError::render_write(ErrorDetail::new(error)))?;
 
     let materialized = crate::reporting::init::finalize_with_context(
         &workspace_root,

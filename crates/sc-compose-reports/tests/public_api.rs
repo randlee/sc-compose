@@ -1,7 +1,4 @@
-use sc_compose_reports::{
-    ReportsIndexOptions, ReportsInitOptions, ReportsVerifyOptions, report_catalog, reports_index,
-    reports_init, reports_verify,
-};
+use sc_compose_reports::{report_catalog, reports_index, reports_init, reports_verify};
 use sc_composer::DiagnosticCode;
 use std::{
     fs,
@@ -34,7 +31,7 @@ impl Drop for Scratch {
 #[test]
 fn scaffold_catalog_and_missing_evidence_are_available_from_library() {
     let root = Scratch::new();
-    let init = reports_init(&root.0, ReportsInitOptions).expect("initialize reports");
+    let init = reports_init(&root.0).expect("initialize reports");
     assert!(!init.created_paths.is_empty());
     let catalog = report_catalog(&root.0).expect("read generated catalog");
     assert_eq!(catalog.reports.len(), 1);
@@ -42,28 +39,24 @@ fn scaffold_catalog_and_missing_evidence_are_available_from_library() {
     let catalog_json = serde_json::to_value(&catalog).expect("serialize catalog");
     assert_eq!(catalog_json["report_count"], 1);
     assert_eq!(catalog_json["reports"][0]["id"], "smoke");
-    let index = reports_index(&root.0, ReportsIndexOptions).expect("build index");
+    let index = reports_index(&root.0).expect("build index");
     let index_json = serde_json::to_value(index).expect("serialize index");
     assert_eq!(index_json["report_count"], 1);
     assert_eq!(index_json["entries"][0]["report_id"], "smoke");
-    let error =
-        reports_verify(&root.0, ReportsVerifyOptions).expect_err("smoke evidence is absent");
+    let error = reports_verify(&root.0).expect_err("smoke evidence is absent");
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
 }
 
 #[test]
 fn missing_template_is_rejected_before_creating_output() {
-    use sc_compose_reports::{ReportRenderManyOptions, SourceSetDefinition, report_render_many};
+    use sc_compose_reports::{SourceSetDefinition, report_render_many};
     let root = Scratch::new();
-    let options = ReportRenderManyOptions {
-        source_set: SourceSetDefinition {
-            id: "sample".into(),
-            glob: "input/*.txt".into(),
-            template: None,
-            output_dir: "out".into(),
-        },
+    let options = SourceSetDefinition {
+        glob: "input/*.txt".into(),
+        template: None,
+        output_dir: "out".into(),
     };
-    let error = report_render_many(&root.0, options).expect_err("missing template must fail");
+    let error = report_render_many(&root.0, &options).expect_err("missing template must fail");
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
     assert!(!root.0.join("out").exists());
 }
@@ -121,47 +114,37 @@ fn finalize_rejects_escaping_artifacts_even_without_archive() {
 
 #[test]
 fn duplicate_render_outputs_are_rejected_before_creating_output() {
-    use sc_compose_reports::{
-        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
-    };
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
     let root = Scratch::new();
     fs::create_dir(root.0.join("docs")).unwrap();
     fs::write(root.0.join("docs/a.md"), "first").unwrap();
     fs::write(root.0.join("docs/a.txt"), "second").unwrap();
     fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
-    let options = ReportRenderManyOptions {
-        source_set: SourceSetDefinition {
-            id: "test".into(),
-            glob: "docs/*".into(),
-            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
-            output_dir: "out".into(),
-        },
+    let options = SourceSetDefinition {
+        glob: "docs/*".into(),
+        template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+        output_dir: "out".into(),
     };
-    let error = report_render_many(&root.0, options).expect_err("duplicate output must fail");
+    let error = report_render_many(&root.0, &options).expect_err("duplicate output must fail");
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
     assert!(!root.0.join("out").exists());
 }
 
 #[test]
 fn glob_treats_metacharacters_in_workspace_as_literal() {
-    use sc_compose_reports::{
-        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
-    };
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
     let scratch = Scratch::new();
     let root = scratch.0.join("repo[1]");
     fs::create_dir(&root).unwrap();
     fs::create_dir(root.join("docs")).unwrap();
     fs::write(root.join("docs/a.txt"), "hello").unwrap();
     fs::write(root.join("panel.html.j2"), "{{ body }}").unwrap();
-    let options = ReportRenderManyOptions {
-        source_set: SourceSetDefinition {
-            id: "test".into(),
-            glob: "docs/*.txt".into(),
-            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
-            output_dir: "out".into(),
-        },
+    let options = SourceSetDefinition {
+        glob: "docs/*.txt".into(),
+        template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+        output_dir: "out".into(),
     };
-    let result = report_render_many(&root, options).unwrap();
+    let result = report_render_many(&root, &options).unwrap();
     assert_eq!(result.entries.len(), 1);
     assert_eq!(
         fs::read_to_string(root.join("out/docs/a.html")).unwrap(),
@@ -171,21 +154,16 @@ fn glob_treats_metacharacters_in_workspace_as_literal() {
 
 #[test]
 fn render_many_rejects_escaping_output_directory() {
-    use sc_compose_reports::{
-        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
-    };
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
     let root = Scratch::new();
     fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
     for output_dir in [PathBuf::from("nested/../escape"), root.0.join("absolute")] {
-        let options = ReportRenderManyOptions {
-            source_set: SourceSetDefinition {
-                id: "test".into(),
-                glob: "*.txt".into(),
-                template: Some(TemplateChoice::Selector("panel.html.j2".into())),
-                output_dir,
-            },
+        let options = SourceSetDefinition {
+            glob: "*.txt".into(),
+            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+            output_dir,
         };
-        report_render_many(&root.0, options).expect_err("unsafe output directory must fail");
+        report_render_many(&root.0, &options).expect_err("unsafe output directory must fail");
     }
 }
 
@@ -208,22 +186,17 @@ fn render_spec_rejects_traversal_before_writing() {
 
 #[test]
 fn repo_html_template_escapes_source_body() {
-    use sc_compose_reports::{
-        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
-    };
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
     let root = Scratch::new();
     fs::create_dir(root.0.join("docs")).unwrap();
     fs::write(root.0.join("docs/a.txt"), "<script>alert(1)</script>").unwrap();
     fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
     report_render_many(
         &root.0,
-        ReportRenderManyOptions {
-            source_set: SourceSetDefinition {
-                id: "test".into(),
-                glob: "docs/*.txt".into(),
-                template: Some(TemplateChoice::Selector("panel.html.j2".into())),
-                output_dir: "out".into(),
-            },
+        &SourceSetDefinition {
+            glob: "docs/*.txt".into(),
+            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+            output_dir: "out".into(),
         },
     )
     .unwrap();
@@ -235,9 +208,7 @@ fn repo_html_template_escapes_source_body() {
 
 #[test]
 fn repo_template_can_extend_builtin_with_same_relative_path() {
-    use sc_compose_reports::{
-        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
-    };
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
     let root = Scratch::new();
     fs::create_dir(root.0.join("docs")).unwrap();
     fs::create_dir(root.0.join("base")).unwrap();
@@ -249,13 +220,10 @@ fn repo_template_can_extend_builtin_with_same_relative_path() {
     .unwrap();
     report_render_many(
         &root.0,
-        ReportRenderManyOptions {
-            source_set: SourceSetDefinition {
-                id: "test".into(),
-                glob: "docs/*.txt".into(),
-                template: Some(TemplateChoice::Selector("base/report.html.j2".into())),
-                output_dir: "out".into(),
-            },
+        &SourceSetDefinition {
+            glob: "docs/*.txt".into(),
+            template: Some(TemplateChoice::Selector("base/report.html.j2".into())),
+            output_dir: "out".into(),
         },
     )
     .unwrap();
@@ -267,7 +235,7 @@ fn repo_template_can_extend_builtin_with_same_relative_path() {
 #[test]
 fn catalog_rejects_report_id_traversal() {
     let root = Scratch::new();
-    reports_init(&root.0, ReportsInitOptions).unwrap();
+    reports_init(&root.0).unwrap();
     let path = root.0.join("reports/catalog/reports.toml");
     let text = fs::read_to_string(&path)
         .unwrap()
@@ -279,7 +247,7 @@ fn catalog_rejects_report_id_traversal() {
 
 fn verify_invalid_metadata(report_id: &str, absolute: bool) {
     let root = Scratch::new();
-    reports_init(&root.0, ReportsInitOptions).unwrap();
+    reports_init(&root.0).unwrap();
     let latest = root.0.join("reports/latest/smoke");
     fs::create_dir_all(&latest).unwrap();
     fs::write(latest.join("index.html"), "ok").unwrap();
@@ -294,8 +262,7 @@ fn verify_invalid_metadata(report_id: &str, absolute: bool) {
         serde_json::to_vec(&metadata).unwrap(),
     )
     .unwrap();
-    let error = reports_verify(&root.0, ReportsVerifyOptions)
-        .expect_err("invalid metadata must be rejected");
+    let error = reports_verify(&root.0).expect_err("invalid metadata must be rejected");
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
 }
 
@@ -324,12 +291,11 @@ fn report_error_displays_the_underlying_cause() {
 fn verify_reports_evidence_lookup_errors() {
     use std::os::unix::fs::symlink;
     let root = Scratch::new();
-    reports_init(&root.0, ReportsInitOptions).unwrap();
+    reports_init(&root.0).unwrap();
     let latest = root.0.join("reports/latest/smoke");
     fs::create_dir_all(&latest).unwrap();
     symlink("index.html", latest.join("index.html")).unwrap();
-    let error = reports_index(&root.0, ReportsIndexOptions)
-        .expect_err("symlink loop must be reported as I/O error");
+    let error = reports_index(&root.0).expect_err("symlink loop must be reported as I/O error");
     assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
     assert!(
         error
@@ -355,7 +321,7 @@ fn report_compose_error_displays_the_original_message() {
 fn scaffold_output_directory_failure_is_render_write() {
     let root = Scratch::new();
     fs::write(root.0.join("reports"), "not a directory").unwrap();
-    let error = reports_init(&root.0, ReportsInitOptions).unwrap_err();
+    let error = reports_init(&root.0).unwrap_err();
     assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
 }
 
@@ -400,9 +366,7 @@ fn finalize_copy_failure_is_render_write() {
 
 #[test]
 fn render_many_output_directory_failure_is_render_write() {
-    use sc_compose_reports::{
-        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
-    };
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
     let root = Scratch::new();
     fs::create_dir(root.0.join("input")).unwrap();
     fs::write(root.0.join("input/a.txt"), "data").unwrap();
@@ -410,13 +374,10 @@ fn render_many_output_directory_failure_is_render_write() {
     fs::write(root.0.join("out"), "not a directory").unwrap();
     let error = report_render_many(
         &root.0,
-        ReportRenderManyOptions {
-            source_set: SourceSetDefinition {
-                id: "test".into(),
-                glob: "input/*.txt".into(),
-                template: Some(TemplateChoice::Selector("panel.html.j2".into())),
-                output_dir: "out".into(),
-            },
+        &SourceSetDefinition {
+            glob: "input/*.txt".into(),
+            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+            output_dir: "out".into(),
         },
     )
     .unwrap_err();
@@ -425,31 +386,26 @@ fn render_many_output_directory_failure_is_render_write() {
 
 #[test]
 fn publish_manifest_output_directory_failure_is_render_write() {
-    use sc_compose_reports::{ReportsPublishManifestOptions, reports_publish_manifest};
+    use sc_compose_reports::reports_publish_manifest;
     let root = Scratch::new();
     fs::create_dir_all(root.0.join("reports/catalog")).unwrap();
     fs::write(root.0.join("reports/catalog/reports.toml"), "report = []\n").unwrap();
     fs::write(root.0.join("reports/latest"), "not a directory").unwrap();
-    let error = reports_publish_manifest(&root.0, ReportsPublishManifestOptions).unwrap_err();
+    let error = reports_publish_manifest(&root.0).unwrap_err();
     assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
 }
 
 #[test]
 fn render_many_invalid_glob_is_config_error() {
-    use sc_compose_reports::{
-        ReportRenderManyOptions, SourceSetDefinition, TemplateChoice, report_render_many,
-    };
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
     let root = Scratch::new();
     fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
     let error = report_render_many(
         &root.0,
-        ReportRenderManyOptions {
-            source_set: SourceSetDefinition {
-                id: "test".into(),
-                glob: "[".into(),
-                template: Some(TemplateChoice::Selector("panel.html.j2".into())),
-                output_dir: "out".into(),
-            },
+        &SourceSetDefinition {
+            glob: "[".into(),
+            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+            output_dir: "out".into(),
         },
     )
     .unwrap_err();
@@ -461,7 +417,7 @@ fn reports_init_write_error_chain_names_cause_once() {
     use std::error::Error;
     let root = Scratch::new();
     fs::write(root.0.join("reports"), "not a directory").unwrap();
-    let error = reports_init(&root.0, ReportsInitOptions).expect_err("write must fail");
+    let error = reports_init(&root.0).expect_err("write must fail");
     assert!(matches!(
         error,
         sc_compose_reports::ReportsError::RenderWrite { .. }

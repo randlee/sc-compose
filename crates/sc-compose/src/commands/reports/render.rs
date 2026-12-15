@@ -5,8 +5,8 @@ use crate::commands::reports::{ReportRenderManyArgs, ReportsRenderSpecArgs, Root
 use crate::exit_codes;
 use crate::{CommandError, print_json};
 use sc_compose_reports::{
-    ReportRenderManyOptions, ReportsRenderSpecOptions, SourceSetDefinition, TemplateChoice,
-    report_catalog, report_render_many, reports_render_spec,
+    ReportsRenderSpecOptions, SourceSetDefinition, TemplateChoice, report_catalog,
+    report_render_many, reports_render_spec,
 };
 use sc_composer::to_forward_slash;
 
@@ -66,15 +66,12 @@ pub(crate) fn run_report_render_many(
         .clone()
         .map(TemplateChoice::Family)
         .or_else(|| args.template.clone().map(TemplateChoice::Selector));
-    let request = ReportRenderManyOptions {
-        source_set: SourceSetDefinition {
-            id: args.id.clone(),
-            glob: args.glob.clone(),
-            template,
-            output_dir: args.output_dir.clone(),
-        },
+    let request = SourceSetDefinition {
+        glob: args.glob.clone(),
+        template,
+        output_dir: args.output_dir.clone(),
     };
-    let result = report_render_many(&args.root, request).map_err(map_report_error)?;
+    let result = report_render_many(&args.root, &request).map_err(map_report_error)?;
 
     if context.json {
         print_json(Some(context), &result, Vec::new())?;

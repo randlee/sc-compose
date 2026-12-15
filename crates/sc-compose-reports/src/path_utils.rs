@@ -2,6 +2,27 @@ use std::path::{Path, PathBuf};
 
 pub(crate) use sc_composer::to_forward_slash;
 
+#[derive(Debug, thiserror::Error)]
+#[error("failed to write {}", path.display())]
+pub(crate) struct WriteError {
+    pub(crate) path: PathBuf,
+    #[source]
+    pub(crate) source: std::io::Error,
+}
+
+pub(crate) fn write_creating_parent(path: &Path, bytes: &[u8]) -> Result<(), WriteError> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|source| WriteError {
+            path: parent.to_path_buf(),
+            source,
+        })?;
+    }
+    std::fs::write(path, bytes).map_err(|source| WriteError {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
 pub(crate) fn serialize_path<T: AsRef<Path>, S: serde::Serializer>(
     path: &T,
     serializer: S,

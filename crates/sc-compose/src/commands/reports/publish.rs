@@ -4,10 +4,7 @@ use super::map_report_error;
 use crate::commands::reports::{ReportsFinalizeArgs, RootArgs};
 use crate::exit_codes;
 use crate::{CommandError, print_json};
-use sc_compose_reports::{
-    ReportsFinalizeOptions, ReportsPublishManifestOptions, reports_finalize,
-    reports_publish_manifest,
-};
+use sc_compose_reports::{ReportsFinalizeOptions, reports_finalize, reports_publish_manifest};
 use sc_composer::to_forward_slash;
 
 pub(crate) fn run_reports_finalize(
@@ -39,8 +36,7 @@ pub(crate) fn run_reports_publish_manifest(
     args: &RootArgs,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
-    let result = reports_publish_manifest(&args.root, ReportsPublishManifestOptions)
-        .map_err(map_report_error)?;
+    let result = reports_publish_manifest(&args.root).map_err(map_report_error)?;
     if context.json {
         print_json(Some(context), &result, Vec::new())?;
     } else {

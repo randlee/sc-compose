@@ -23,6 +23,9 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Reports smoke creates its output directory when missing.
+- The render-many source-set identifier is accepted and ignored by the CLI and Python wheel.
+
 - Reports publish-manifest now fails with `ERR_CONFIG_PARSE` when the archive root cannot be read, instead of writing `archive_root: null`.
 
 - The unreleased `sc-compose-packs` crate removes the catch-all `PackError::Message` variant.

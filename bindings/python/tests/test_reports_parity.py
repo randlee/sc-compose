@@ -139,9 +139,19 @@ def test_reports_smoke_uses_configured_allowed_roots(
 
 
 
+def test_reports_smoke_creates_missing_output_directory(tmp_path: Path) -> None:
+    _write(tmp_path, "main.j2", "plain body")
+    _write(tmp_path, "vars.json", "{}")
+    assert not (tmp_path / "reports/latest/smoke").exists()
+    result = sc_compose.reports_smoke(tmp_path, fixture="main.j2", vars="vars.json")
+    assert (tmp_path / result.entrypoint).read_bytes() == b"plain body"
+    assert (tmp_path / result.metadata).is_file()
+
+
 def test_reports_write_failure_keeps_render_error(tmp_path: Path, sc_compose_cli: Path) -> None:
     _write(tmp_path, "main.j2", "plain body")
     _write(tmp_path, "vars.json", "{}")
+    _write(tmp_path, "reports/latest/smoke", "blocking output directory")
     with pytest.raises(sc_compose.ScRenderError) as caught:
         sc_compose.reports_smoke(tmp_path, fixture="main.j2", vars="vars.json")
     output = _cli_run(sc_compose_cli, "reports", "smoke", "--root", str(tmp_path), "--fixture", "main.j2", "--vars", "vars.json", "--json")

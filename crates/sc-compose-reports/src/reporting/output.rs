@@ -10,17 +10,6 @@ pub(super) use layout::validate_report_id;
 pub use layout::{ARCHIVE_ROOT_RELATIVE_PATH, LATEST_ROOT_RELATIVE_PATH};
 pub use metadata::ReportMetadata;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReportOutputRequest {
-    pub report_id: String,
-    pub kind: String,
-    pub status: String,
-    pub entrypoint: PathBuf,
-    pub metadata_path: PathBuf,
-    pub latest_artifacts: Vec<PathBuf>,
-    pub archive: bool,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct MaterializedReport {
     pub report_id: String,
@@ -65,11 +54,8 @@ pub enum OutputError {
         to: PathBuf,
         source: std::io::Error,
     },
-    #[error("failed to write report metadata {}", path.display())]
-    WriteMetadata {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    #[error(transparent)]
+    Write(#[from] crate::path_utils::WriteError),
     #[error("failed to serialize report metadata")]
     SerializeMetadata(#[source] serde_json::Error),
 }
@@ -78,53 +64,9 @@ impl OutputError {
     pub(crate) fn is_write(&self) -> bool {
         matches!(
             self,
-            Self::CreateDir { .. } | Self::CopyFile { .. } | Self::WriteMetadata { .. }
+            Self::CreateDir { .. } | Self::CopyFile { .. } | Self::Write(_)
         )
     }
-}
-
-pub fn write_report_metadata_and_archive(
-    root: &Path,
-    request: &ReportOutputRequest,
-) -> Result<MaterializedReport, OutputError> {
-    let (produced_at, archive_label) = metadata::timestamp_pair()?;
-    let latest_report_root = layout::latest_report_root(&request.entrypoint, &request.report_id)?;
-    let latest_artifacts: Vec<_> = request
-        .latest_artifacts
-        .iter()
-        .cloned()
-        .chain(std::iter::once(request.metadata_path.clone()))
-        .collect();
-    for artifact in &latest_artifacts {
-        layout::relative_artifact(artifact, &latest_report_root)?;
-    }
-    let metadata = metadata::build(request, produced_at.clone(), &latest_artifacts);
-    materialization::write_metadata(
-        root,
-        &request.metadata_path,
-        metadata::serialize(&metadata)?,
-    )?;
-    let archived_artifacts = if request.archive {
-        materialization::archive_artifacts(
-            root,
-            &latest_report_root,
-            &layout::archive_root(&archive_label, &request.report_id),
-            latest_artifacts.iter().map(PathBuf::as_path),
-        )?
-    } else {
-        Vec::new()
-    };
-
-    Ok(MaterializedReport {
-        report_id: request.report_id.clone(),
-        kind: request.kind.clone(),
-        produced_at,
-        status: request.status.clone(),
-        entrypoint: request.entrypoint.clone(),
-        metadata: request.metadata_path.clone(),
-        latest_artifacts,
-        archived_artifacts,
-    })
 }
 
 pub fn finalize_report_outputs(
@@ -132,28 +74,46 @@ pub fn finalize_report_outputs(
     request: &FinalizeReportRequest,
 ) -> Result<MaterializedReport, OutputError> {
     let latest_report_root = layout::latest_report_root(&request.entrypoint, &request.report_id)?;
-    let mut latest_artifacts = Vec::new();
-    latest_artifacts.push(request.entrypoint.clone());
-    for artifact in &request.artifacts {
-        if artifact == &request.entrypoint {
-            continue;
-        }
-        layout::relative_artifact(artifact, &latest_report_root)?;
-        latest_artifacts.push(artifact.clone());
-    }
-
-    write_report_metadata_and_archive(
-        root,
-        &ReportOutputRequest {
-            report_id: request.report_id.clone(),
-            kind: request.kind.clone(),
-            status: request.status.clone(),
-            entrypoint: request.entrypoint.clone(),
-            metadata_path: latest_report_root.join("report.json"),
-            latest_artifacts,
-            archive: request.archive,
-        },
-    )
+    let metadata_path = latest_report_root.join("report.json");
+    let latest_artifacts: Vec<_> = std::iter::once(request.entrypoint.clone())
+        .chain(
+            request
+                .artifacts
+                .iter()
+                .filter(|artifact| *artifact != &request.entrypoint)
+                .cloned(),
+        )
+        .chain(std::iter::once(metadata_path.clone()))
+        .collect();
+    let relative_artifacts = latest_artifacts
+        .iter()
+        .map(|artifact| {
+            layout::relative_artifact(artifact, &latest_report_root)
+                .map(|relative| (artifact.clone(), relative))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let (produced_at, archive_label) = metadata::timestamp_pair()?;
+    let metadata = metadata::build(request, produced_at.clone(), &latest_artifacts);
+    materialization::write_metadata(root, &metadata_path, &metadata::serialize(&metadata)?)?;
+    let archived_artifacts = if request.archive {
+        materialization::archive_artifacts(
+            root,
+            &layout::archive_root(&archive_label, &request.report_id),
+            &relative_artifacts,
+        )?
+    } else {
+        Vec::new()
+    };
+    Ok(MaterializedReport {
+        report_id: request.report_id.clone(),
+        kind: request.kind.clone(),
+        produced_at,
+        status: request.status.clone(),
+        entrypoint: request.entrypoint.clone(),
+        metadata: metadata_path,
+        latest_artifacts,
+        archived_artifacts,
+    })
 }
 
 #[cfg(test)]
@@ -162,9 +122,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    use super::{
-        FinalizeReportRequest, OutputError, ReportOutputRequest, write_report_metadata_and_archive,
-    };
+    use super::{FinalizeReportRequest, OutputError, finalize_report_outputs};
 
     static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
 
@@ -178,14 +136,13 @@ mod tests {
         root
     }
 
-    fn latest_request(archive: bool) -> ReportOutputRequest {
-        ReportOutputRequest {
+    fn latest_request(archive: bool) -> FinalizeReportRequest {
+        FinalizeReportRequest {
             report_id: "demo".to_owned(),
             kind: "smoke".to_owned(),
             status: "complete".to_owned(),
             entrypoint: PathBuf::from("reports/latest/demo/index.html"),
-            metadata_path: PathBuf::from("reports/latest/demo/report.json"),
-            latest_artifacts: vec![
+            artifacts: vec![
                 PathBuf::from("reports/latest/demo/index.html"),
                 PathBuf::from("reports/latest/demo/assets/style.css"),
             ],
@@ -217,15 +174,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn metadata_path_is_checked_even_without_archiving() {
-        let root = temp_root("unsafe-metadata");
-        let mut request = latest_request(false);
-        request.metadata_path = PathBuf::from("reports/latest/demo/../../escape.json");
-        write_report_metadata_and_archive(&root, &request).expect_err("unsafe metadata path");
-        assert!(!root.join("reports/escape.json").exists());
-    }
-
     fn write_file(root: &Path, relative: &Path, contents: &str) {
         let path = root.join(relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -236,10 +184,10 @@ mod tests {
     fn latest_and_archive_materialization_preserves_layout_and_order() {
         let root = temp_root("layout");
         let request = latest_request(true);
-        write_file(&root, &request.latest_artifacts[0], "<html>report</html>");
-        write_file(&root, &request.latest_artifacts[1], "body{}");
+        write_file(&root, &request.artifacts[0], "<html>report</html>");
+        write_file(&root, &request.artifacts[1], "body{}");
 
-        let materialized = write_report_metadata_and_archive(&root, &request).unwrap();
+        let materialized = finalize_report_outputs(&root, &request).unwrap();
 
         assert_eq!(
             materialized.latest_artifacts,
@@ -324,16 +272,18 @@ mod tests {
     fn metadata_write_overwrites_previous_status_and_content() {
         let root = temp_root("overwrite");
         let mut request = latest_request(false);
-        write_file(&root, &request.latest_artifacts[0], "v1");
-        write_file(&root, &request.latest_artifacts[1], "style-v1");
-        write_report_metadata_and_archive(&root, &request).unwrap();
+        write_file(&root, &request.artifacts[0], "v1");
+        write_file(&root, &request.artifacts[1], "style-v1");
+        finalize_report_outputs(&root, &request).unwrap();
 
         request.status = "replaced".to_owned();
-        fs::write(root.join(&request.latest_artifacts[0]), "v2").unwrap();
-        write_report_metadata_and_archive(&root, &request).unwrap();
+        fs::write(root.join(&request.artifacts[0]), "v2").unwrap();
+        finalize_report_outputs(&root, &request).unwrap();
 
-        let metadata: serde_json::Value =
-            serde_json::from_slice(&fs::read(root.join(&request.metadata_path)).unwrap()).unwrap();
+        let metadata: serde_json::Value = serde_json::from_slice(
+            &fs::read(root.join("reports/latest/demo/report.json")).unwrap(),
+        )
+        .unwrap();
         assert_eq!(metadata["status"], "replaced");
         assert_eq!(metadata["artifacts"][0], "reports/latest/demo/index.html");
     }
@@ -342,34 +292,35 @@ mod tests {
     fn filesystem_failures_preserve_output_error_categories() {
         let missing_root = temp_root("copy-error");
         let mut missing = latest_request(true);
-        missing.latest_artifacts[1] = PathBuf::from("reports/latest/demo/missing.css");
-        write_file(&missing_root, &missing.latest_artifacts[0], "entrypoint");
+        missing.artifacts[1] = PathBuf::from("reports/latest/demo/missing.css");
+        write_file(&missing_root, &missing.artifacts[0], "entrypoint");
         assert!(matches!(
-            write_report_metadata_and_archive(&missing_root, &missing),
+            finalize_report_outputs(&missing_root, &missing),
             Err(OutputError::CopyFile { .. })
         ));
 
         let create_root = temp_root("create-error");
         fs::write(create_root.join("reports"), "not-a-directory").unwrap();
         let create_request = latest_request(false);
-        assert!(matches!(
-            write_report_metadata_and_archive(&create_root, &create_request),
-            Err(OutputError::CreateDir { .. })
-        ));
+        let create_error = finalize_report_outputs(&create_root, &create_request).unwrap_err();
+        assert!(matches!(&create_error, OutputError::Write(_)));
+        if let OutputError::Write(error) = create_error {
+            assert_eq!(error.path, create_root.join("reports/latest/demo"));
+        }
 
         let write_root = temp_root("write-error");
         let write_request = latest_request(false);
-        write_file(
-            &write_root,
-            &write_request.latest_artifacts[0],
-            "entrypoint",
-        );
-        write_file(&write_root, &write_request.latest_artifacts[1], "style");
+        write_file(&write_root, &write_request.artifacts[0], "entrypoint");
+        write_file(&write_root, &write_request.artifacts[1], "style");
         fs::create_dir_all(write_root.join("reports/latest/demo/report.json")).unwrap();
-        assert!(matches!(
-            write_report_metadata_and_archive(&write_root, &write_request),
-            Err(OutputError::WriteMetadata { .. })
-        ));
+        let write_error = finalize_report_outputs(&write_root, &write_request).unwrap_err();
+        assert!(matches!(&write_error, OutputError::Write(_)));
+        if let OutputError::Write(error) = write_error {
+            assert_eq!(
+                error.path,
+                write_root.join("reports/latest/demo/report.json")
+            );
+        }
     }
 
     #[test]
@@ -393,10 +344,10 @@ mod tests {
                 to: PathBuf::from("to"),
                 source: std::io::Error::other("copy"),
             },
-            OutputError::WriteMetadata {
+            OutputError::Write(crate::path_utils::WriteError {
                 path: PathBuf::from("metadata"),
                 source: std::io::Error::other("write"),
-            },
+            }),
             OutputError::SerializeMetadata(serialize_error),
         ];
         for error in errors {
@@ -424,9 +375,8 @@ mod tests {
         let artifact = latest.join("index.html");
         let result = super::materialization::archive_artifacts(
             &root,
-            latest,
             archive,
-            std::iter::once(artifact.as_path()),
+            &[(artifact, PathBuf::from("index.html"))],
         );
         assert!(result.is_err(), "existing archive must not be overwritten");
         assert_eq!(
