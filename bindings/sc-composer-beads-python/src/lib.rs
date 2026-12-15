@@ -11,7 +11,7 @@ use sc_compose_config::{AllowedRoot, ConfigWarning};
 #[cfg(test)]
 use sc_composer_beads::execute_bead_request;
 use sc_composer_beads::{
-    BEADS_SCHEMA_V1, BeadCode, BeadComposeError as RustBeadComposeError, BeadComposeReceipt,
+    BEADS_SCHEMA_V1, BeadComposeError as RustBeadComposeError, BeadComposeReceipt,
     BeadComposeRequest, BeadDiagnostic, BeadExecutionOptions, BeadId, BeadOperation, BeadOutcome,
     BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, ExecuteInput, PourAuthorization,
     StdProcessRunner,
@@ -82,7 +82,7 @@ fn error(
 fn request_error(py: Python<'_>, message: impl Into<String>) -> PyErr {
     error(
         py,
-        BeadCode::REQUEST_DESERIALIZATION_FAILED.code,
+        RustBeadComposeError::REQUEST_DESERIALIZATION_FAILED_CODE,
         Some(REQUEST_STAGE),
         message,
     )
@@ -91,7 +91,7 @@ fn request_error(py: Python<'_>, message: impl Into<String>) -> PyErr {
 fn output_serialization_error(py: Python<'_>, message: impl Into<String>) -> PyErr {
     error(
         py,
-        BeadCode::OUTPUT_SERIALIZATION_FAILED.code,
+        RustBeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE,
         Some(OUTPUT_STAGE),
         message,
     )
@@ -100,7 +100,7 @@ fn output_serialization_error(py: Python<'_>, message: impl Into<String>) -> PyE
 fn receipt_deserialization_error(py: Python<'_>, message: impl Into<String>) -> PyErr {
     error(
         py,
-        BeadCode::RECEIPT_DESERIALIZATION_FAILED.code,
+        RustBeadComposeError::RECEIPT_DESERIALIZATION_FAILED_CODE,
         Some(RECEIPT_STAGE),
         message,
     )
@@ -770,11 +770,8 @@ fn preview_repour(
 #[pyo3(name = "_native")]
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("BEADS_SCHEMA_V1", BEADS_SCHEMA_V1)?;
-    for row in BeadCode::ALL
-        .iter()
-        .filter(|row| row.code.starts_with("BEADS_GRAPH_"))
-    {
-        module.add(row.code, row.code)?;
+    for &code in RustBeadComposeError::GRAPH_CODES {
+        module.add(code, code)?;
     }
     module.add("BeadComposeError", bead_error_type(module.py())?)?;
     module.add_class::<PyBeadOperation>()?;
@@ -897,7 +894,7 @@ mod tests {
     fn output_serialization_code_is_registered() {
         assert!(
             include_str!("../../../docs/error-code-registry.md")
-                .contains(BeadCode::OUTPUT_SERIALIZATION_FAILED.code)
+                .contains(RustBeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE)
         );
         assert_eq!(OUTPUT_STAGE, "output");
     }

@@ -11,6 +11,13 @@ fn library_exposes_all_graph_codes_and_render_mode_parser() {
         BeadRenderBy::try_from("other").unwrap_err(),
         "render_by must be sc-compose or bd"
     );
+    for code in [
+        BeadComposeError::GRAPH_DIRTY_CODE,
+        BeadComposeError::GRAPH_DIRTY_UNKNOWN_CODE,
+        BeadComposeError::GRAPH_APPLY_PARTIAL_CODE,
+    ] {
+        assert!(BeadComposeError::GRAPH_CODES.contains(&code));
+    }
 }
 
 #[test]

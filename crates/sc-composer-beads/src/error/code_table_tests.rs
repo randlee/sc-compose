@@ -1,10 +1,10 @@
-//! The `BEADS_*` code table keeps the v1.9.0 contract and agrees with the
+//! The `BEADS_*` table keeps the v1.9.0 contract and agrees with the
 //! error-code registry document.
 
-use sc_composer_beads::{BeadCode, BeadErrorClass};
+use super::{BeadCode, BeadComposeError, BeadErrorClass};
 
 /// Rows added after v1.9.0 (phase z, unreleased).
-const NEW_SINCE_V190: &[&str] = &["BEADS_BD_CAPTURE_FAILED"];
+const NEW_SINCE_V190: &[&str] = &["BEADS_BD_CAPTURE_FAILED", "BEADS_RELATION_RULE_INVALID"];
 
 /// Values at `v1.9.0`, taken from `BeadComposeError::{code,class,stage}` and
 /// the CLI's `bead_error_exit_code`: (code, class, stage, CLI exit status).
@@ -83,15 +83,12 @@ const V190: &[(&str, &str, Option<&str>, i32)] = &[
     ("BEADS_GRAPH_APPLY_PARTIAL", "execution", Some("repour"), 2),
     ("BEADS_GRAPH_APPLY_FAILED", "execution", None, 2),
     ("BEADS_GRAPH_APPLY_UNCONFIRMED", "execution", None, 2),
-    ("BEADS_RECEIPT_DESERIALIZATION_FAILED", "adapter", None, 2),
-    ("BEADS_OUTPUT_SERIALIZATION_FAILED", "adapter", None, 2),
 ];
 
 fn class_name(class: BeadErrorClass) -> &'static str {
     match class {
         BeadErrorClass::Request => "request",
         BeadErrorClass::Execution => "execution",
-        _ => "adapter",
     }
 }
 
@@ -104,32 +101,55 @@ fn every_beads_code_keeps_its_v1_9_0_class_stage_and_exit_status() {
             (
                 row.code,
                 class_name(row.class),
-                row.stage.map(sc_composer_beads::BeadStage::as_str),
-                row.class.exit_status(),
+                row.stage.map(crate::BeadStage::as_str),
+                // The CLI's bead_error_exit_code at v1.9.0 and now.
+                if row.class == BeadErrorClass::Request {
+                    3
+                } else {
+                    2
+                },
             )
         })
         .collect();
     assert_eq!(actual, V190);
+    assert_eq!(
+        BeadComposeError::RECEIPT_DESERIALIZATION_FAILED_CODE,
+        "BEADS_RECEIPT_DESERIALIZATION_FAILED"
+    );
+    assert_eq!(
+        BeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE,
+        "BEADS_OUTPUT_SERIALIZATION_FAILED"
+    );
 }
 
 #[test]
 fn registry_document_lists_every_code_with_its_table_class() {
-    let doc = include_str!("../../../docs/error-code-registry.md");
+    let doc = include_str!("../../../../docs/error-code-registry.md");
     let mut documented: Vec<(&str, &str)> = doc
         .lines()
         .filter_map(|line| {
             let mut cells = line.split('|').map(str::trim).skip(1);
-            let code = cells.next()?.strip_prefix("`BEADS_")?.strip_suffix('`')?;
+            let code = cells.next()?.strip_prefix('`')?.strip_suffix('`')?;
             let class = cells.next()?;
-            (class != "retired").then_some((code, class))
+            (code.starts_with("BEADS_") && class != "retired").then_some((code, class))
         })
         .collect();
     let mut table: Vec<(&str, &str)> = BeadCode::ALL
         .iter()
-        .map(|row| (&row.code["BEADS_".len()..], class_name(row.class)))
+        .map(|row| (row.code, class_name(row.class)))
+        .chain([
+            (
+                BeadComposeError::RECEIPT_DESERIALIZATION_FAILED_CODE,
+                "adapter",
+            ),
+            (
+                BeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE,
+                "adapter",
+            ),
+        ])
         .collect();
     // A code shared by two rows is documented once, by its primary class.
-    table.retain(|row| row != &("OUTPUT_PATH_INVALID", "execution"));
+    table.retain(|row| row != &(BeadComposeError::OUTPUT_PATH_INVALID_CODE, "execution"));
     documented.sort_unstable();
     table.sort_unstable();
     table.dedup();

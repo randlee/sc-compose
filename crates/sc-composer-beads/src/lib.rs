@@ -83,7 +83,7 @@ pub use direct::{
 };
 #[doc(inline)]
 pub use error::{
-    BeadCode, BeadComposeError, BeadErrorClass, GraphConflictReason, GraphFormulaUnsupportedReason,
+    BeadComposeError, BeadErrorClass, GraphConflictReason, GraphFormulaUnsupportedReason,
     GraphIdField, GraphRelationInvalidReason, RelationRuleInvalidReason,
 };
 #[doc(inline)]

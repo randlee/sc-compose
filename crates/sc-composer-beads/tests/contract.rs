@@ -389,6 +389,7 @@ fn every_advertised_error_has_its_stable_code() {
         "BEADS_POUR_AUTH_REQUIRED",
         "BEADS_POUR_AUTH_INVALID",
     ];
+    let mut graph_codes = Vec::new();
     for (error, expected_code) in examples {
         assert_eq!(error.code(), expected_code);
         let expected_class = if request_codes.contains(&expected_code) {
@@ -400,7 +401,22 @@ fn every_advertised_error_has_its_stable_code() {
         if error.class() == BeadErrorClass::Request {
             assert_eq!(error.stage(), None, "{expected_code}");
         }
+        if expected_code.starts_with("BEADS_GRAPH_") {
+            graph_codes.push(expected_code);
+        }
     }
+    graph_codes.extend([
+        "BEADS_GRAPH_DIRTY",
+        "BEADS_GRAPH_DIRTY_UNKNOWN",
+        "BEADS_GRAPH_APPLY_PARTIAL",
+    ]);
+    assert_eq!(BeadComposeError::GRAPH_CODES, graph_codes.as_slice());
+    // Phase W retired the atomic-update refusal: no error, code or constant
+    // reports it any more, so a mixed update is applied, never refused.
+    assert!(
+        !BeadComposeError::GRAPH_CODES.contains(&"BEADS_GRAPH_ATOMIC_UPDATE_UNAVAILABLE"),
+        "the retired atomic-update code must not be reported"
+    );
 }
 
 #[test]
