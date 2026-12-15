@@ -6,6 +6,7 @@ max_production_lines = 1000
 [line_counts.exclusions]
 "crates/sc-compose-reports/src/reporting/template_constants.rs" = "data-only constants: report template families"
 "crates/sc-compose-reports/src/reporting/scaffold_constants.rs" = "data-only constants: starter scaffold assets and paths"
+"crates/sc-compose/src/exit_codes.rs" = "data-only constants: CLI exit statuses"
 
 [identities]
 forbidden_literals = ["randlee", "team-lead", "arch-comp", "arch-ccomp", "comp", "comps", "team-lead@example.invalid", "ATM_HOME"]

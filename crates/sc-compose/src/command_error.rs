@@ -37,7 +37,7 @@ impl CommandError {
         recovery_hints: Vec<RecoveryHint>,
     ) -> Self {
         Self {
-            exit_code: crate::exit_codes::for_class(diagnostic_code.class()),
+            exit_code: crate::command_error::exit_for_class(diagnostic_code.class()),
             diagnostic_code: Some(diagnostic_code),
             diagnostics: vec![Diagnostic::new(
                 DiagnosticSeverity::Error,
@@ -53,7 +53,7 @@ impl CommandError {
         let checked = std::error::Error::source(&error)
             .is_some_and(<dyn std::error::Error>::is::<sc_composer::OutputCheckError>);
         Self {
-            exit_code: crate::exit_codes::for_class(error.class()),
+            exit_code: crate::command_error::exit_for_class(error.class()),
             diagnostic_code: error.code(),
             diagnostics: error.diagnostics(),
             recovery_hints: if checked {
@@ -75,7 +75,7 @@ impl CommandError {
         let error = anyhow!(error);
         diagnostic.message = format!("{error:#}");
         Self {
-            exit_code: crate::exit_codes::for_class(diagnostic.code.class()),
+            exit_code: crate::command_error::exit_for_class(diagnostic.code.class()),
             diagnostic_code: Some(diagnostic.code),
             diagnostics: vec![diagnostic],
             recovery_hints,
@@ -195,5 +195,32 @@ mod write_error_tests {
             .unwrap();
         assert!(hint.ends_with("records\\u{202E}.jsonl"), "{hint}");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "{}");
+    }
+}
+
+/// Exit status for a failure of the given class.
+pub(crate) const fn exit_for_class(class: sc_composer::ErrorClass) -> i32 {
+    use sc_composer::ErrorClass::{Config, Extract, Include, Notice, Render, Resolve, Validation};
+    match class {
+        Resolve | Config => crate::exit_codes::USAGE_FAIL,
+        Include | Validation | Render | Extract => crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
+        Notice => crate::exit_codes::SUCCESS,
+    }
+}
+
+#[cfg(test)]
+mod exit_class_tests {
+    use sc_composer::{DiagnosticCode, ErrorClass, ErrorClass::*};
+
+    const V190: &[(&str, ErrorClass, i32, Option<&str>)] =
+        include!("../../sc-composer/tests/data/error_class_v190.in");
+
+    #[test]
+    fn every_code_keeps_its_v190_exit_status() {
+        assert_eq!(V190.len(), DiagnosticCode::ALL.len());
+        for (code, (wire, _, exit, _)) in DiagnosticCode::ALL.iter().zip(V190) {
+            assert_eq!(code.as_str(), *wire);
+            assert_eq!(super::exit_for_class(code.class()), *exit, "{wire}");
+        }
     }
 }
