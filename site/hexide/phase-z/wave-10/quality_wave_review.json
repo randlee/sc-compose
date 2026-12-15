@@ -1,0 +1,53 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "b062beeecf03b3f4f0c9b59b11a12080d0ef4822...510fc1422aac4a5c6090fb91d73776d4c2b94c4c"
+ ],
+ "frozen_head": "510fc1422aac4a5c6090fb91d73776d4c2b94c4c",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2615,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5120,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12434,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6890,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 733,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "summary": "No findings. Delta is 6 files (+160/-69): PublishManifestError boxes OutputError in Artifact (manual Display/Error impls keep messages and sources, with a new test of every variant), Bd-mode real-bd integration tests restored to render_by Bd through the bounded runner, and cfg(unix) import fixes. Read by quality-mgr directly; no reviewer agents run. cargo fmt --check passed; clippy, tests, wheels, xwin, real bd NOT run; hosted CI at the head showed 1 success and 4 not yet complete when read. Wave-9 finding .256 closed declined by triage."
+}
