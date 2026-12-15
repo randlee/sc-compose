@@ -59,11 +59,9 @@ pub(crate) fn apply(
         .chain(normalized.allowed_roots.iter())
         .any(|root| canonical.starts_with(root))
     {
-        return Err(invalid(
-            &path,
-            Reason::SidecarInvalid,
-            "sidecar resolves outside the allowed formula roots",
-        ));
+        return Err(BeadComposeError::TemplateOutsideWorkingDirectory {
+            path: public_path_buf(&canonical),
+        });
     }
     let contents = fs::read_to_string(&canonical)
         .map_err(|error| invalid(&canonical, Reason::SidecarInvalid, error))?;
@@ -108,13 +106,20 @@ fn expand(
     let selected = if sidecar.options.is_empty() {
         None
     } else {
-        let option = variables
-            .get("option")
-            .map(|value| scalar_value(value, "option", path))
-            .transpose()?
-            .or_else(|| sidecar.default_option.clone())
-            .ok_or_else(|| invalid(path, Reason::OptionRequired, "missing variable `option`"))?;
-        Some(sidecar.options.get(&option).ok_or_else(|| {
+        let option = match variables.get("option") {
+            Some(Value::String(option)) => option,
+            Some(_) => {
+                return Err(invalid(
+                    path,
+                    Reason::VariableNotScalar,
+                    "variable `option` must be a string",
+                ));
+            }
+            None => sidecar.default_option.as_deref().ok_or_else(|| {
+                invalid(path, Reason::OptionRequired, "missing variable `option`")
+            })?,
+        };
+        Some(sidecar.options.get(option).ok_or_else(|| {
             invalid(
                 path,
                 Reason::UnknownOption,
@@ -167,23 +172,15 @@ fn append_rules(
             vec![None]
         };
         for each in each_values {
+            let each = each.as_deref();
             relations.push(BeadRelation {
-                from: format_endpoint(&rule.from, variables, each.as_deref(), path)?,
-                to: format_endpoint(&rule.to, variables, each.as_deref(), path)?,
+                from: BeadEndpoint::try_from(format_string(&rule.from, variables, each, path)?)?,
+                to: BeadEndpoint::try_from(format_string(&rule.to, variables, each, path)?)?,
                 kind: rule.kind,
             });
         }
     }
     Ok(())
-}
-
-fn format_endpoint(
-    source: &str,
-    variables: &BTreeMap<String, Value>,
-    each: Option<&str>,
-    path: &Path,
-) -> RuleResult<BeadEndpoint> {
-    BeadEndpoint::try_from(format_string(source, variables, each, path)?)
 }
 
 fn format_string(
@@ -308,6 +305,16 @@ mod tests {
             .unwrap(),
             "step:42"
         );
+        assert_eq!(
+            format_string(
+                "{vars.enabled}",
+                &BTreeMap::from([("enabled".into(), json!(true))]),
+                None,
+                &path()
+            )
+            .unwrap(),
+            "true"
+        );
     }
 
     #[test]
@@ -342,6 +349,16 @@ mod tests {
                 ..
             })
         ));
+        for option in [json!(1), json!(true)] {
+            let vars = BTreeMap::from([("option".into(), option)]);
+            assert!(matches!(
+                expand(&sidecar, &vars, &path()),
+                Err(BeadComposeError::RelationRuleInvalid {
+                    reason: Reason::VariableNotScalar,
+                    ..
+                })
+            ));
+        }
         vars.insert("option".into(), json!("A"));
         let sidecar = parse(
             json!({"relations":[{"from":"step:{vars.missing}","to":"step:b","type":"blocks"}]}),

@@ -483,7 +483,6 @@ Refused or failed receipts (exit `2`):
 
 | Code | Meaning | What to do |
 |---|---|---|
-| `BEADS_RELATION_RULE_INVALID` | a formula relation sidecar is unreadable or cannot be expanded | correct its JSON, option, variables, or placeholders |
 | `BEADS_GRAPH_PARENT_NOT_FOUND` | `parent` does not exist | create it or name an existing bead |
 | `BEADS_GRAPH_ID_INVALID` | invalid parent/bead id, `ref`, or step id; request parsing preserves the typed field and value | fix the identifier according to the rule in the message |
 | `BEADS_GRAPH_SCOPE_MISMATCH` | `compose_variables` disagrees with `parent`/`ref` | make them equal, or drop them |

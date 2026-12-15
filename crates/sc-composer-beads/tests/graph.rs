@@ -299,6 +299,32 @@ fn malformed_relation_sidecars_refuse_before_running_bd() {
         assert!(runner.calls().is_empty());
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn out_of_root_relation_sidecar_uses_template_path_refusal_before_bd() {
+    let w = Workspace::new();
+    let outside = tempfile::tempdir().expect("outside root");
+    let target = outside.path().join("external.relations.json");
+    fs::write(&target, r#"{"relations":[]}"#).expect("external sidecar");
+    let canonical_target = fs::canonicalize(&target).expect("canonical sidecar");
+    std::os::unix::fs::symlink(&target, w.root.join("sample.relations.json")).expect("symlink");
+    let runner = FakeRunner::new([]);
+
+    let error = execute_bead_request_with_runner(&w.req, &runner)
+        .expect_err("out-of-root sidecar is a path refusal");
+
+    assert_eq!(
+        error.code(),
+        BeadComposeError::TEMPLATE_OUTSIDE_WORKING_DIR_CODE
+    );
+    assert_eq!(error.class(), BeadErrorClass::Request);
+    assert!(runner.calls().is_empty());
+    assert!(matches!(
+        error,
+        BeadComposeError::TemplateOutsideWorkingDirectory { path } if path == canonical_target
+    ));
+}
 #[test]
 fn request_shape_and_authorization_fail_before_render_or_bd() {
     for case in 0..7 {
