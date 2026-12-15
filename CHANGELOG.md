@@ -7,6 +7,9 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Rust `ExtractFormat` and Beads `PourAuthorization` expose `ALL` and `Display` for their wire names.
+- Rust `Settings::allowed_root_paths`, `BeadOperation::{pour, repour}`, and composer `lint` with `LintReport` share adapter operations.
+
 - `sc-composer-beads` provides `ReceiptOutput`, the printed receipt envelope shared by the CLI and the wheel.
 
 - Bundled benchmark summary and run report examples render standalone HTML charts.
@@ -21,6 +24,10 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Directive inspection recognizes directives after an `endraw` inside a literal `{# #}` in a raw block, matching the renderer.
+- Beads `BeadComposeError::RenderFailed` retains its underlying error source.
+- Report error messages no longer repeat their causes; causes remain available through error sources and the `cause` field.
+
 - Examples and template pack listings report `ERR_RENDER_WRITE` and exit status 2 when stdout cannot be written; templates list exited 3 in v1.9.0.
 
 - Lint findings template paths no longer show the Windows verbatim prefix.
@@ -31,7 +38,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- `sc_composer::ExtractError` displays its message without the diagnostic code or source; use `code()` for the code and `Error::source()` for the cause (architect ruling, 2026-12-14).
+- Rust repository lint uses `RepositoryLintOutcome` in place of the unreleased `TemplateContractsOutcome`.
+- Rust `resolve_json_escape_mode` is no longer a `const fn`.
+
+- `sc_composer::ExtractError` displays its message without the diagnostic code or source; use `code()` for the code and `Error::source()` for the cause (architect ruling recorded in `comp-phase-z.129`).
 - Removed Rust `Renderer::with_delimiters_and_json_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
 - Removed Rust `Renderer::with_delimiters_and_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
 - Removed Rust `discover_tokens_with_delimiters`; use `discover_tokens_with` and `Delimiters`.
@@ -80,6 +90,8 @@ All notable changes to this project will be documented in this file.
 - Beads wheel staging cleanup warnings are emitted as Python warnings.
 
 ### Removed
+
+- Removed the unused Rust `OutputCheckReason::{ContractViolation, RenderFailure}` variants, introduced in v1.9.0.
 
 - `sc-composer-beads` removes `BeadComposeError::{DIRECT_REQUEST_INVALID_CODE, DIRECT_STAGING_FAILED_CODE, DIRECT_SOURCE_FAILED_CODE, DIRECT_SNAPSHOT_FAILED_CODE}` (v1.9.0) and `BD_CAPTURE_FAILED_CODE`; use `BeadComposeError::code()`.
 
