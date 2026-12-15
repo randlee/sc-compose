@@ -1,0 +1,142 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "35d32fcd5f8ab4ff53c34d8c2c17d194386c9714...944ae8399c1a7c601409d9cf9fbc0e5a805e140e"
+ ],
+ "frozen_head": "944ae8399c1a7c601409d9cf9fbc0e5a805e140e",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2680,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5199,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12633,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6897,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 747,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.201",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/support/mod.rs:156",
+   "summary": "sc_compose() cwd is a fresh temp dir, but the config loader (sc-compose-config load.rs:215-227) still walks every ancestor for the nearest `.sc` dir and skips only the sandbox HOME. If the host temp dir sits under a real profile with a `.sc` (Windows %TEMP% under C:\\Users\\<u>, TMPDIR under home, stray /tmp/.sc), that real `.sc/sc-compose.toml` is loaded as project config. The new test only asserts workspace_root, so it passes with a host `.sc` present.",
+   "net_line_delta": 4,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.202",
+   "severity": "blocking",
+   "location": "crates/sc-compose/src/commands/bead.rs:502",
+   "summary": "missing_edge_commands_round_trip_through_posix_sh spawns /bin/sh with Command::output() and no deadline; a hung shell blocks the test forever (same class as FTQ-015/016/018; the fuzz_regressions spawns were fixed this wave, this one was not).",
+   "net_line_delta": 3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.203",
+   "severity": "blocking",
+   "location": "crates/sc-compose/src/main_tests.rs:210",
+   "summary": "Local temp_root builds temp_dir()/sc-compose-{label}-{pid}-{nanos}; uniqueness rests on the wall clock (can repeat at coarse resolution) and the directory is never removed, so every run leaves a log root.",
+   "net_line_delta": -4,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.204",
+   "severity": "blocking",
+   "location": "crates/test-support/bounded_command.rs:75",
+   "summary": "try_run spawns without setting stdin. Command::output() defaulted to null stdin; spawn() inherits the runner's stdin. The python/sh spawns in fuzz_regressions.rs moved to this helper this wave, so a child that reads stdin now depends on how cargo test was launched (blocks until the 600 s kill).",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.205",
+   "severity": "blocking",
+   "location": "crates/sc-composer-beads/tests/fuzz_regressions.rs:875",
+   "summary": "fifo_deadline_releases_and_reaps_a_blocked_fake_with_captured_output waits for the worker with a hard-coded 60 s recv_timeout on the expected path; a correct run slower than 60 s on a loaded host fails, while the sibling test uses a 600 s failure-only guard.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.206",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/render.rs:101",
+   "summary": "BeadComposeError::RenderFailed { message, source } keeps the cause text in both fields (compose_failure render.rs:101-112, render_failure :114-119, snapshot::render_error snapshot.rs:97-104). The execute.rs error_chain substring heuristic hides the double in the render-stage excerpt, but a raw std::error::Error::source() walk or anyhow {:#} still prints it twice, and the heuristic can drop a distinct cause. Cause-once tests cover only the io path (req-qa W7QA-004): compose_failure/render_failure sources (ComposeError, RenderError) have none. Check against the W7.7 ruling (c) before changing.",
+   "net_line_delta": -6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.207",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/workspace.rs:64",
+   "summary": "health_json_value takes the same report twice in production (health_json_value(&health, &health)); the generic second parameter exists only to inject a failing Serialize in a test (also req-qa W7QA-003). A serialization failure of a derived struct is classified ERR_RENDER_WRITE with no context.",
+   "net_line_delta": -3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.208",
+   "severity": "important",
+   "location": "crates/sc-composer/src/render_check.rs:335",
+   "summary": "Public OutputCheckReason::{ContractViolation, RenderFailure} were removed and public resolve_json_escape_mode lost `const fn`; both are v1.7.0-v1.9.0 items (git grep at the tags; ADR-0019:189 lists the variants). The CHANGELOG line 94 says the variants were 'introduced in v1.9.0', which is false (they shipped in v1.7.0). No ruling in docs/plans/phase-z or approved-exceptions.json covers either.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.209",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/runner.rs:478",
+   "summary": "join_capture_readers was deleted and actual_reader_panic_is_reported_after_both_threads_finish now re-implements the join inline, so it exercises only std::thread; capture_child's join and panic-to-error path (lines 166-190) has no test (req-qa W7QA-002 agrees). The disconnected-receiver branch now falls through to CaptureTracker::finish()'s expect, and its only test checks std::sync::mpsc.",
+   "net_line_delta": 3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.210",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/execute.rs:599",
+   "summary": "validate_request_preamble now checks key and value per entry; a request with a bad value in an earlier entry and a bad key in a later entry now returns BEADS_BEAD_VARIABLE_VALUE_INVALID where v1.9.0 returned BEADS_BEAD_VARIABLE_KEY_INVALID (all keys were checked first). No test pins the order.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.211",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/examples.rs:18",
+   "summary": "Bead .141 (comp-hyaws) requires pack-store and pack-not-found errors built one way with the examples_store literal moved to messages.rs. The delta does not touch examples.rs, templates.rs or mod.rs: examples.rs:18 still holds anyhow!(\"failed to determine executable directory\") and example_not_found (examples.rs:49-63) hand-builds a second not-found CommandError beside pack_not_found_error (mod.rs:80). The bead closed fixed with no recorded decline.",
+   "net_line_delta": -3,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": -4,
+ "summary": "FAIL: 11 open findings (5 blocking test-code, 4 important, 2 minor). Reviews read-only: cargo fmt --check passed; clippy, cargo test, xwin, wheel builds/pytest and CLI/wheel base-vs-head comparison were NOT run (machine-load limit), so compile and test state is unverified. Wave-6 findings .180-.182 verified fixed; hexide .148 and .149 still partly open. Ceremony screen not run. net_line_delta values are estimates."
+}
