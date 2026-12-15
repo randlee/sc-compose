@@ -1,0 +1,43 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "aggressive",
+  "scope": [
+    "bindings/sc-composer-beads-python"
+  ],
+  "frozen_head": "bc0788f24bc4e66758dc83261d498ce8bfbdb629",
+  "crates": [
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 797,
+      "limit": 866
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-z.65",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/exception.py:15",
+      "summary": "Hand-built pyo3-style arity/kwarg TypeError text; use positional-only signature.",
+      "net_line_delta": -14,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.66",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:758",
+      "summary": "Constants registration builds a tuple-of-Vec table; use two direct loops.",
+      "net_line_delta": -9,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.67",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:369",
+      "summary": "Receipt wire serialized twice (to_value then to_string); serialize once.",
+      "net_line_delta": -3,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -26,
+  "summary": "Aggressive review of all of sc-composer-beads-python (797 prod lines): 3 findings, net -26 lines."
+}

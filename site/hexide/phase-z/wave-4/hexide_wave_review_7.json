@@ -1,0 +1,67 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "aggressive",
+  "scope": [
+    "bindings/python"
+  ],
+  "frozen_head": "bc0788f24bc4e66758dc83261d498ce8bfbdb629",
+  "crates": [
+    {
+      "crate": "python",
+      "lines": 3009,
+      "limit": 2778
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-z.68",
+      "severity": "important",
+      "location": "bindings/python/src/types/results.rs:54",
+      "summary": "23 hand-written one-line clone/copy getters; wrap impls in one getter macro.",
+      "net_line_delta": -90,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.69",
+      "severity": "important",
+      "location": "bindings/python/src/errors.rs:127",
+      "summary": "Five *_error_to_pyerr fns and 7 repeated allow blocks; one macro/shared fn.",
+      "net_line_delta": -50,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.70",
+      "severity": "minor",
+      "location": "bindings/python/src/functions.rs:221",
+      "summary": "RenderCheckReport state-name match duplicated with CLI; add RenderCheckReport::state() in sc-composer.",
+      "net_line_delta": -9,
+      "outcome": "duplicate"
+    },
+    {
+      "id": "comp-phase-z.71",
+      "severity": "minor",
+      "location": "bindings/python/src/convert/helpers.rs:8",
+      "summary": "Three empty wrappers: coerce_path_like, extract_runtime_kind, reports::path.",
+      "net_line_delta": -8,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.72",
+      "severity": "minor",
+      "location": "bindings/python/python/sc_compose/__init__.py:1",
+      "summary": "Import list duplicates __all__; star import (python source, not in sc-lint count).",
+      "net_line_delta": -98,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.73",
+      "severity": "minor",
+      "location": "bindings/python/src/reports.rs:172",
+      "summary": "report_render_many takes a required id that is discarded.",
+      "net_line_delta": -2,
+      "outcome": "declined"
+    }
+  ],
+  "net_line_delta": -257,
+  "summary": "Aggressive review of all of bindings/python (3009 prod lines, limit 2778): 6 findings, net -257 lines (-159 counted Rust, -98 Python source not in sc-lint count)."
+}

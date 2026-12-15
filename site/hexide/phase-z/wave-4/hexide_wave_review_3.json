@@ -1,0 +1,66 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-composer-beads"
+  ],
+  "frozen_head": "bc0788f24bc4e66758dc83261d498ce8bfbdb629",
+  "crates": [
+    {
+      "crate": "sc-composer-beads",
+      "lines": 7307,
+      "limit": 6688
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-z.53",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/execute.rs:119",
+      "summary": "execute_bead_request_with_diagnostics has zero callers; remove it and its re-export",
+      "net_line_delta": -12,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.54",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/graph/apply.rs:8",
+      "summary": "Collapse the repeated write/partial_error/take_changes/count sequence into one Progress helper",
+      "net_line_delta": -22,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.55",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph.rs:313",
+      "summary": "partition in take_changes, last_argv helper, read_error in check_dirty",
+      "net_line_delta": -15,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.57",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph.rs:189",
+      "summary": "One path-presentation helper instead of three replace-private-with-public copies",
+      "net_line_delta": -10,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.59",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/execute.rs:590",
+      "summary": "Remove shape_result wrapper and merge the two bead_variables loops",
+      "net_line_delta": -10,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.61",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/error_json.rs:7",
+      "summary": "Remove ErrorEnvelope, a field-for-field duplicate of BeadDiagnostic",
+      "net_line_delta": -12,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -81
+}
