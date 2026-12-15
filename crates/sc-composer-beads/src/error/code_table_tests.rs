@@ -1,5 +1,6 @@
 //! The `BEADS_*` table keeps the v1.9.0 contract and agrees with the
 //! error-code registry document.
+#![cfg(test)]
 
 use super::{BeadCode, BeadComposeError, BeadErrorClass};
 
