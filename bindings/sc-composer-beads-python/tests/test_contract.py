@@ -299,6 +299,35 @@ def test_import_surface_exposes_versioned_beads_contract() -> None:
     }
 
 
+def _stub_string_constants(class_name: str) -> dict[str, str]:
+    stub = Path(beads.__file__).with_name("_native.pyi").read_text(encoding="utf-8")
+    lines = stub.splitlines()
+    class_header = f"class {class_name}:"
+    start = lines.index(class_header) + 1
+    constants: dict[str, str] = {}
+    for line in lines[start:]:
+        if line and not line.startswith(" "):
+            break
+        declaration = line.strip()
+        if ": str" not in declaration:
+            continue
+        name = declaration.split(":", maxsplit=1)[0]
+        if name.isupper():
+            constants[name] = name.lower()
+    return constants
+
+
+@pytest.mark.parametrize("class_name", ["BeadOperation", "BeadStage"])
+def test_wire_constants_match_stub_names_and_values(class_name: str) -> None:
+    native_class = getattr(beads, class_name)
+    actual = {
+        name: getattr(native_class, name)
+        for name in dir(native_class)
+        if name.isupper()
+    }
+    assert actual == _stub_string_constants(class_name)
+
+
 def test_bead_exception_constructor_preserves_native_contract() -> None:
     error = beads.BeadComposeError("CODE", "message", "render", {"b": "2", "a": "1"})
     assert isinstance(error, Exception)

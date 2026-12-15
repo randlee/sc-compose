@@ -11,47 +11,24 @@ use std::path::PathBuf;
 use thiserror::Error;
 
 use crate::contract::{BeadId, BeadStage, GraphDependencyType, MissingEdge};
-use serde::{Deserialize, Serialize};
 
-/// Closed wire vocabulary for graph identifier and scope fields (ADR-0023).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum GraphIdField {
-    /// A bead identifier.
-    Bead,
-    /// An attachment reference.
-    Ref,
-    /// A formula step identifier.
-    Step,
-    /// A content digest.
-    Digest,
-    /// A formula name.
-    Formula,
-    /// A dependency type token.
-    DependencyType,
-    /// The top-level attachment parent.
-    Parent,
-}
-
-impl GraphIdField {
-    /// Return the field's stable serde wire name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Bead => "bead",
-            Self::Ref => "ref",
-            Self::Step => "step",
-            Self::Digest => "digest",
-            Self::Formula => "formula",
-            Self::DependencyType => "dependency_type",
-            Self::Parent => "parent",
-        }
-    }
-}
-
-impl std::fmt::Display for GraphIdField {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.as_str())
+wire_enum! {
+    /// Closed wire vocabulary for graph identifier and scope fields (ADR-0023).
+    pub enum GraphIdField {
+        /// A bead identifier.
+        Bead = "bead",
+        /// An attachment reference.
+        Ref = "ref",
+        /// A formula step identifier.
+        Step = "step",
+        /// A content digest.
+        Digest = "digest",
+        /// A formula name.
+        Formula = "formula",
+        /// A dependency type token.
+        DependencyType = "dependency_type",
+        /// The top-level attachment parent.
+        Parent = "parent",
     }
 }
 
@@ -901,79 +878,49 @@ pub enum BeadErrorClass {
     Execution,
 }
 
-/// Closed wire vocabulary for `GraphRelationInvalidReason` (ADR-0023).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[serde(rename_all = "snake_case")]
-pub enum GraphRelationInvalidReason {
-    /// The `unknown_step` refusal reason.
-    UnknownStep,
-    /// The `self_edge` refusal reason.
-    SelfEdge,
-    /// The `no_step` refusal reason.
-    NoStep,
-    /// The `duplicate` refusal reason.
-    Duplicate,
-    /// The `parent_pair` refusal reason.
-    ParentPair,
-    /// The `bead_not_found` refusal reason.
-    BeadNotFound,
-    /// The `registry_pour` refusal reason.
-    RegistryPour,
-}
-
-impl std::fmt::Display for GraphRelationInvalidReason {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::UnknownStep => "unknown_step",
-            Self::SelfEdge => "self_edge",
-            Self::NoStep => "no_step",
-            Self::Duplicate => "duplicate",
-            Self::ParentPair => "parent_pair",
-            Self::BeadNotFound => "bead_not_found",
-            Self::RegistryPour => "registry_pour",
-        })
+wire_enum! {
+    /// Closed wire vocabulary for `GraphRelationInvalidReason` (ADR-0023).
+    #[non_exhaustive]
+    pub enum GraphRelationInvalidReason {
+        /// The `unknown_step` refusal reason.
+        UnknownStep = "unknown_step",
+        /// The `self_edge` refusal reason.
+        SelfEdge = "self_edge",
+        /// The `no_step` refusal reason.
+        NoStep = "no_step",
+        /// The `duplicate` refusal reason.
+        Duplicate = "duplicate",
+        /// The `parent_pair` refusal reason.
+        ParentPair = "parent_pair",
+        /// The `bead_not_found` refusal reason.
+        BeadNotFound = "bead_not_found",
+        /// The `registry_pour` refusal reason.
+        RegistryPour = "registry_pour",
     }
 }
 
-/// Closed wire vocabulary for `GraphFormulaUnsupportedReason` (ADR-0023).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[serde(rename_all = "snake_case")]
-pub enum GraphFormulaUnsupportedReason {
-    /// The `not_utf8` refusal reason.
-    NotUtf8,
-    /// The `vars_declared` refusal reason.
-    VarsDeclared,
-    /// The `bead_variables_set` refusal reason.
-    BeadVariablesSet,
-    /// The `composition` refusal reason.
-    Composition,
-    /// The `unknown_key` refusal reason.
-    UnknownKey,
-    /// The `step_construct` refusal reason.
-    StepConstruct,
-    /// The `reserved_metadata` refusal reason.
-    ReservedMetadata,
-    /// The `label_comma` refusal reason.
-    LabelComma,
-    /// The `step_graph` refusal reason.
-    StepGraph,
-}
-
-impl std::fmt::Display for GraphFormulaUnsupportedReason {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::NotUtf8 => "not_utf8",
-            Self::VarsDeclared => "vars_declared",
-            Self::BeadVariablesSet => "bead_variables_set",
-            Self::Composition => "composition",
-            Self::UnknownKey => "unknown_key",
-            Self::StepConstruct => "step_construct",
-            Self::ReservedMetadata => "reserved_metadata",
-            Self::LabelComma => "label_comma",
-            Self::StepGraph => "step_graph",
-        })
+wire_enum! {
+    /// Closed wire vocabulary for `GraphFormulaUnsupportedReason` (ADR-0023).
+    #[non_exhaustive]
+    pub enum GraphFormulaUnsupportedReason {
+        /// The `not_utf8` refusal reason.
+        NotUtf8 = "not_utf8",
+        /// The `vars_declared` refusal reason.
+        VarsDeclared = "vars_declared",
+        /// The `bead_variables_set` refusal reason.
+        BeadVariablesSet = "bead_variables_set",
+        /// The `composition` refusal reason.
+        Composition = "composition",
+        /// The `unknown_key` refusal reason.
+        UnknownKey = "unknown_key",
+        /// The `step_construct` refusal reason.
+        StepConstruct = "step_construct",
+        /// The `reserved_metadata` refusal reason.
+        ReservedMetadata = "reserved_metadata",
+        /// The `label_comma` refusal reason.
+        LabelComma = "label_comma",
+        /// The `step_graph` refusal reason.
+        StepGraph = "step_graph",
     }
 }
 
