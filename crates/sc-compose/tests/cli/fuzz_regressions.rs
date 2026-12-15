@@ -434,10 +434,7 @@ fn fuzz_038_non_utf8_request_paths_are_typed_errors_in_json_and_human_modes() {
                 let error = &envelope["payload"]["error"];
                 assert_eq!(error["code"], "BEADS_REQUEST_READ_FAILED");
                 assert_eq!(error["details"]["path"], request.to_string_lossy().as_ref());
-                assert_eq!(
-                    error["details"]["kind"],
-                    std::io::ErrorKind::NotFound.to_string()
-                );
+                assert_eq!(error["details"]["kind"], "NotFound");
                 assert!(!error["recovery"].as_str().expect("recovery").is_empty());
             } else {
                 assert!(output.stdout.is_empty());
