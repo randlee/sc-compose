@@ -273,10 +273,13 @@ fn benchmark_examples_are_listed_with_samples() {
     for name in ["benchmark-summary", "benchmark-run-report"] {
         let entry = packs.iter().find(|entry| entry["name"] == name).unwrap();
         assert_eq!(
-            std::path::Path::new(entry["sample_vars"].as_str().unwrap()),
-            repo_root()
-                .join("examples")
-                .join(format!("{name}.sample-vars.json"))
+            std::fs::canonicalize(entry["sample_vars"].as_str().unwrap()).unwrap(),
+            std::fs::canonicalize(
+                repo_root()
+                    .join("examples")
+                    .join(format!("{name}.sample-vars.json"))
+            )
+            .unwrap()
         );
     }
 }
