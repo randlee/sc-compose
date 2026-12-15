@@ -17,7 +17,6 @@ pub mod support;
 #[path = "../../test-support/fake_exec.rs"]
 mod fake_exec;
 
-#[cfg(unix)]
 #[path = "../../test-support/bounded_command.rs"]
 mod bounded_command;
 
@@ -599,14 +598,13 @@ fn literal_round_trip(quoted: &str, expected: &str) -> bool {
     let decoded = ["python3", "python"]
         .into_iter()
         .find_map(|python| {
-            let output = std::process::Command::new(python)
-                .args([
-                    "-c",
-                    "import json, shlex, sys; print(json.dumps(shlex.split(sys.argv[1])))",
-                    quoted,
-                ])
-                .output()
-                .ok()?;
+            let mut command = std::process::Command::new(python);
+            command.args([
+                "-c",
+                "import json, shlex, sys; print(json.dumps(shlex.split(sys.argv[1])))",
+                quoted,
+            ]);
+            let output = bounded_command::try_run_command(&mut command).ok()?;
             if !output.status.success() {
                 return None;
             }
@@ -625,11 +623,11 @@ fn assert_sh_round_trip(arguments: &str, expected: &[u8]) {
         if !Path::new(shell).exists() {
             continue;
         }
-        let output = std::process::Command::new(shell)
+        let mut command = std::process::Command::new(shell);
+        command
             .args(["-c", &format!("printf '%s\\0' {arguments}")])
-            .env("LC_ALL", "C.UTF-8")
-            .output()
-            .expect("shell starts");
+            .env("LC_ALL", "C.UTF-8");
+        let output = bounded_command::try_run_command(&mut command).expect("shell starts");
         tested_shell = true;
         assert!(output.status.success(), "{shell}: {output:?}");
         assert_eq!(output.stdout, expected, "{shell}");

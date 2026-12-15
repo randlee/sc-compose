@@ -44,7 +44,7 @@ impl TempFixture {
 pub struct ScComposeCommand {
     command: Command,
     log_root: TempFixture,
-    _env_root: TempFixture,
+    env_root: TempFixture,
 }
 
 #[path = "../../../test-support/bounded_command.rs"]
@@ -153,10 +153,11 @@ pub fn sc_compose() -> ScComposeCommand {
             command.env_remove(key);
         }
     }
+    command.current_dir(&env_root.path);
     ScComposeCommand {
         command,
         log_root,
-        _env_root: env_root,
+        env_root,
     }
 }
 
@@ -480,3 +481,22 @@ pub const XML_DIRTY_PREFIX_REJECTIONS: &[(&str, &str)] = &[
     ("xml-dirty-prefix-post-root", "ERR_EXTRACT_MALFORMED"),
     ("xml-dirty-prefix-doctype", "ERR_EXTRACT_UNSUPPORTED"),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::{json_ok, normalize_path_str, sc_compose};
+
+    #[test]
+    fn sc_compose_defaults_to_isolated_env_root() {
+        let mut command = sc_compose();
+        let env_root = std::fs::canonicalize(&command.env_root.path).unwrap();
+        let output = command.args(["init", "--json"]).run();
+
+        assert!(output.status.success(), "{output:?}");
+        let value = json_ok(&output);
+        assert_eq!(
+            value["payload"]["workspace_root"],
+            normalize_path_str(env_root)
+        );
+    }
+}
