@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - Bundled benchmark summary and run report examples render standalone HTML charts.
+- Python `validate` and `verify` accept multi-pass inputs; `verify` also accepts built-in overrides. The Rust `MultiPassPolicy::bind_resolved` binds ordered inputs to template headers.
 
 - The unreleased `sc-compose-config` crate provides `Settings::builtin` for fileless settings.
 - `sc-composer-beads` exposes `ALL`, `as_str`, and `Display` for its wire-named enums.

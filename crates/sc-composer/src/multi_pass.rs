@@ -36,6 +36,25 @@ pub(crate) fn check(
 }
 
 impl crate::MultiPassPolicy {
+    /// Resolve root headers and bind rows in their declared order.
+    ///
+    /// # Errors
+    /// Returns an error if the template cannot be resolved, expanded, or bound.
+    pub fn bind_resolved(
+        &self,
+        request: &ComposeRequest,
+        observer: &mut dyn crate::CompositionObserver,
+    ) -> Result<ComposeRequest, ComposeError> {
+        if self.0.iter().all(|(number, _)| number.is_some()) {
+            return self.bind(request, &[]);
+        }
+        let (resolved, expanded) = crate::preflight::resolve_and_expand(request, observer, None)?;
+        self.bind(
+            request,
+            expanded.template.root_passes(&[&resolved.resolved_path]),
+        )
+    }
+
     /// Bind ordered rows without emitting all-pass warnings.
     /// Rows without an explicit number use the matching expanded header.
     /// # Errors

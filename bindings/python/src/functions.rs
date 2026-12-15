@@ -136,6 +136,16 @@ fn compose_multi_pass(
     passes: Vec<Bound<'_, PyAny>>,
 ) -> PyResult<PyComposeResult> {
     let request = request.borrow();
+    let policy = multi_pass_policy(passes)?;
+    let inner =
+        sc_composer::compose_multi_pass(&request.inner, &policy, &mut sc_composer::NoopObserver)
+            .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    sc_composer::check_composed_output(&request.inner, &inner, true)
+        .map_err(checked_compose_error_to_pyerr)?;
+    Ok(PyComposeResult { inner })
+}
+
+fn multi_pass_policy(passes: Vec<Bound<'_, PyAny>>) -> PyResult<sc_composer::MultiPassPolicy> {
     let groups = passes
         .into_iter()
         .map(|pass| {
@@ -149,17 +159,11 @@ fn compose_multi_pass(
             ))
         })
         .collect::<PyResult<Vec<_>>>()?;
-    let policy = sc_composer::MultiPassPolicy(groups);
-    let inner =
-        sc_composer::compose_multi_pass(&request.inner, &policy, &mut sc_composer::NoopObserver)
-            .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
-    sc_composer::check_composed_output(&request.inner, &inner, true)
-        .map_err(checked_compose_error_to_pyerr)?;
-    Ok(PyComposeResult { inner })
+    Ok(sc_composer::MultiPassPolicy(groups))
 }
 
 #[pyfunction]
-#[pyo3(signature = (request, *, check_render=false))]
+#[pyo3(signature = (request, *, check_render=false, passes=None), text_signature = "(request, *, check_render=False, passes=None)")]
 #[allow(
     clippy::needless_pass_by_value,
     reason = "PyO3 extracted arguments use owned PyRef values."
@@ -167,19 +171,37 @@ fn compose_multi_pass(
 fn validate(
     request: PyRef<'_, PyComposeRequest>,
     check_render: bool,
+    passes: Option<Vec<Bound<'_, PyAny>>>,
 ) -> PyResult<PyValidationReport> {
     let mut observer = sc_composer::NoopObserver;
-    let mut inner = sc_composer::validate_with_observer(&request.inner, &mut observer)
-        .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    let policy = passes.map(multi_pass_policy).transpose()?;
+    let mut inner = if let Some(policy) = &policy {
+        sc_composer::validate_multi_pass(&request.inner, policy, &mut observer)
+    } else {
+        sc_composer::validate_with_observer(&request.inner, &mut observer)
+    }
+    .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
     if !check_render {
         return Ok(PyValidationReport {
             inner,
             check_state: None,
         });
     }
-    let check_state =
-        sc_composer::checked_validate_report(&request.inner, &inner, &mut observer, Vec::new())
-            .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    let bound = policy
+        .as_ref()
+        .map(|policy| {
+            policy
+                .bind_resolved(&request.inner, &mut sc_composer::NoopObserver)
+                .map_err(|error| compose_error_with_roots(error, &request.root_report))
+        })
+        .transpose()?;
+    let check_state = sc_composer::checked_validate_report(
+        bound.as_ref().unwrap_or(&request.inner),
+        &inner,
+        &mut observer,
+        Vec::new(),
+    )
+    .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
     inner.ok = check_state.permits_emission();
     inner.warnings = check_state
         .diagnostics()
@@ -302,6 +324,7 @@ fn render_all(
 }
 
 #[pyfunction]
+#[pyo3(signature = (request, deployed_path, *, passes=None, builtin_vars=Vec::new()), text_signature = "(request, deployed_path, *, passes=None, builtin_vars=())")]
 #[allow(
     clippy::needless_pass_by_value,
     reason = "PyO3 extracted arguments use owned PyRef values."
@@ -309,9 +332,19 @@ fn render_all(
 fn verify(
     request: PyRef<'_, PyComposeRequest>,
     deployed_path: &Bound<'_, PyAny>,
+    passes: Option<Vec<Bound<'_, PyAny>>>,
+    builtin_vars: Vec<(String, String)>,
 ) -> PyResult<PyVerifyResult> {
     let deployed_path = coerce_path_like(deployed_path)?;
-    sc_composer::verify(&request.inner, deployed_path)
+    let mut inner = request.inner.clone();
+    if let Some(passes) = passes {
+        inner = multi_pass_policy(passes)?
+            .bind_resolved(&inner, &mut sc_composer::NoopObserver)
+            .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    }
+    sc_composer::apply_builtin_overrides(&mut inner, &builtin_vars)
+        .map_err(config_error_to_pyerr)?;
+    sc_composer::verify(&inner, deployed_path)
         .map(|inner| PyVerifyResult { inner })
         .map_err(|error| compose_error_with_roots(error, &request.root_report))
 }

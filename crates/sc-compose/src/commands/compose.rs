@@ -133,7 +133,9 @@ pub(crate) fn run_validate(
         .any(|diagnostic| diagnostic.severity == sc_composer::DiagnosticSeverity::Error);
     if args.check_render {
         if args.all {
-            request = policy.bind(&request, &[]).map_err(CommandError::compose)?;
+            request = policy
+                .bind_resolved(&request, observer)
+                .map_err(CommandError::compose)?;
         }
         let checked =
             sc_composer::checked_validate_report(&request, &report, observer, lint_diagnostics)

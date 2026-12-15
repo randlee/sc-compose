@@ -16,7 +16,9 @@ pub(crate) fn run_verify(
     let passes = args.all.then(|| context.pass_inputs()).transpose()?;
     let (mut request, policy) = build_request(&common, RequestBlocks::default(), passes)?;
     if args.all {
-        request = policy.bind(&request, &[]).map_err(CommandError::compose)?;
+        request = policy
+            .bind_resolved(&request, observer)
+            .map_err(CommandError::compose)?;
     }
     context.apply_roots(&mut request);
     sc_composer::apply_builtin_overrides(&mut request, &args.builtin_vars)
