@@ -12,7 +12,7 @@ use sc_composer::{
 };
 
 use crate::convert::{json_to_py, py_to_json_value};
-use crate::errors::render_error_to_pyerr;
+use crate::errors::compose_error_to_pyerr;
 use crate::types::PyVariableName;
 use crate::types::policy::python_bool_repr;
 
@@ -775,13 +775,13 @@ impl PyRenderer {
     fn with_delimiters(_cls: &Bound<'_, PyType>, open: &str, close: &str) -> PyResult<Self> {
         Renderer::with_delimiters(open, close)
             .map(|inner| Self { inner })
-            .map_err(render_error_to_pyerr)
+            .map_err(compose_error_to_pyerr)
     }
 
     fn render(&self, template: &str, context: &Bound<'_, PyAny>) -> PyResult<String> {
         self.inner
             .render(template, py_to_json_value(context)?)
-            .map_err(render_error_to_pyerr)
+            .map_err(compose_error_to_pyerr)
     }
 
     fn render_named(
@@ -792,6 +792,6 @@ impl PyRenderer {
     ) -> PyResult<String> {
         self.inner
             .render_named(name, template, py_to_json_value(context)?)
-            .map_err(render_error_to_pyerr)
+            .map_err(compose_error_to_pyerr)
     }
 }

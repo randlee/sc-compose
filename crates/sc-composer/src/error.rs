@@ -53,6 +53,28 @@ impl ComposeError {
         }
     }
 
+    /// Return the failing family's human-readable message.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        match self {
+            Self::Resolve(error) => error.message(),
+            Self::Include(error) => error.message(),
+            Self::Validation(error) => error.message(),
+            Self::Render(error) => error.message(),
+            Self::Config(error) => error.message(),
+        }
+    }
+
+    /// Return the recovery hints of families that carry them.
+    #[must_use]
+    pub fn recovery_hints(&self) -> &[RecoveryHint] {
+        match self {
+            Self::Validation(error) => error.recovery_hints(),
+            Self::Config(error) => error.recovery_hints(),
+            Self::Resolve(_) | Self::Include(_) | Self::Render(_) => &[],
+        }
+    }
+
     /// Return the class of the failing family. It equals `code().class()`
     /// except for codes some families reuse (for example `ERR_CONFIG_READ`
     /// raised by include expansion keeps the include class).

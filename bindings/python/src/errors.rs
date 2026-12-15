@@ -5,8 +5,7 @@ use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::PyType;
 use sc_composer::{
-    ComposeError, ConfigError, DiagnosticCode, ExtractError, IncludeError, OutputCheckError,
-    RenderError, ResolveError, ValidationError, WriteError,
+    ComposeError, DiagnosticCode, ErrorClass, ExtractError, OutputCheckError, WriteError,
 };
 
 #[derive(Default)]
@@ -71,6 +70,15 @@ impl ExceptionTypes {
         })
     }
 
+    /// The class the table names for `class`; `Notice` falls back to the base.
+    fn for_class(&self, class: ErrorClass) -> &Py<PyType> {
+        let name = class.python_exception().unwrap_or("ScComposeError");
+        self.named()
+            .into_iter()
+            .find_map(|(candidate, py_type)| (candidate == name).then_some(py_type))
+            .unwrap_or(&self.compose)
+    }
+
     /// Public module names paired with their classes, in registration order.
     fn named(&self) -> [(&'static str, &Py<PyType>); 6] {
         [
@@ -96,69 +104,23 @@ pub(crate) fn compose_error_with_roots(error: ComposeError, roots: &[String]) ->
     match error {
         ComposeError::Resolve(error) if error.code() == DiagnosticCode::ErrResolveEscape => {
             let message = format!("{}\n{}", error.message(), roots.join("\n"));
-            exception_with_attrs(
-                |types| &types.resolve,
-                &message,
-                Some(error.code().as_str()),
-            )
+            exception_with_attrs(ErrorClass::Resolve, &message, Some(error.code().as_str()))
         }
         ComposeError::Include(error) if error.code() == DiagnosticCode::ErrIncludeEscape => {
             let message = format!("{}\n{}", error.message(), roots.join("\n"));
-            exception_with_attrs(
-                |types| &types.include,
-                &message,
-                Some(error.code().as_str()),
-            )
+            exception_with_attrs(ErrorClass::Include, &message, Some(error.code().as_str()))
         }
         error => compose_error_to_pyerr(error),
     }
 }
 
-pub(crate) fn compose_error_to_pyerr(error: ComposeError) -> PyErr {
-    match error {
-        ComposeError::Resolve(error) => resolve_error_to_pyerr(error),
-        ComposeError::Include(error) => include_error_to_pyerr(error),
-        ComposeError::Validation(error) => validation_error_to_pyerr(*error),
-        ComposeError::Render(error) => render_error_to_pyerr(error),
-        ComposeError::Config(error) => config_error_to_pyerr(error),
-    }
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn resolve_error_to_pyerr(error: ResolveError) -> PyErr {
-    let py_error = exception_with_attrs(
-        |types| &types.resolve,
-        error.message(),
-        Some(error.code().as_str()),
-    );
-    attach_error_source(py_error, std::error::Error::source(&error))
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn include_error_to_pyerr(error: IncludeError) -> PyErr {
-    let py_error = exception_with_attrs(
-        |types| &types.include,
-        error.message(),
-        Some(error.code().as_str()),
-    );
-    attach_error_source(py_error, std::error::Error::source(&error))
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn validation_error_to_pyerr(error: ValidationError) -> PyErr {
+/// Raise any composition failure as the Python class of its family.
+pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
+    let error = error.into();
     let py_error = exception_with_details(
-        |types| &types.validation,
+        error.class(),
         error.message(),
-        Some(error.code().as_str()),
+        error.code().map(DiagnosticCode::as_str),
         ExceptionDetails::with_hints(error.recovery_hints()),
     );
     attach_error_source(py_error, std::error::Error::source(&error))
@@ -186,10 +148,11 @@ pub(crate) fn output_check_error_to_pyerr(error: OutputCheckError) -> PyErr {
         || error.to_string(),
         |diagnostic| format!("{error}: {}", diagnostic.message),
     );
+    let code = diagnostic.map(|diagnostic| diagnostic.code);
     exception_with_attrs(
-        |types| &types.render,
+        code.map_or(ErrorClass::Render, DiagnosticCode::class),
         &message,
-        diagnostic.map(|diagnostic| diagnostic.code.as_str()),
+        code.map(DiagnosticCode::as_str),
     )
 }
 
@@ -202,7 +165,7 @@ pub(crate) fn write_error_to_pyerr(error: &WriteError) -> PyErr {
         |source| format!("{}: {source}", diagnostic.message),
     );
     let py_error = exception_with_details(
-        |types| &types.render,
+        diagnostic.code.class(),
         &message,
         Some(diagnostic.code.as_str()),
         details,
@@ -212,37 +175,10 @@ pub(crate) fn write_error_to_pyerr(error: &WriteError) -> PyErr {
 
 #[allow(
     clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn render_error_to_pyerr(error: RenderError) -> PyErr {
-    let py_error = exception_with_attrs(
-        |types| &types.render,
-        error.message(),
-        error.code().map(DiagnosticCode::as_str),
-    );
-    attach_error_source(py_error, std::error::Error::source(&error))
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn config_error_to_pyerr(error: ConfigError) -> PyErr {
-    let py_error = exception_with_details(
-        |types| &types.config,
-        error.message(),
-        Some(error.code().as_str()),
-        ExceptionDetails::with_hints(error.recovery_hints()),
-    );
-    attach_error_source(py_error, std::error::Error::source(&error))
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
     reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."
 )]
 pub(crate) fn validation_error(message: String, code: Option<&str>) -> PyErr {
-    exception_with_attrs(|types| &types.validation, &message, code)
+    exception_with_attrs(ErrorClass::Validation, &message, code)
 }
 
 #[allow(
@@ -250,7 +186,7 @@ pub(crate) fn validation_error(message: String, code: Option<&str>) -> PyErr {
     reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."
 )]
 pub(crate) fn config_error(message: String, code: Option<&str>) -> PyErr {
-    exception_with_attrs(|types| &types.config, &message, code)
+    exception_with_attrs(ErrorClass::Config, &message, code)
 }
 
 pub(crate) fn parse_error(error: impl std::fmt::Display) -> PyErr {
@@ -270,7 +206,7 @@ pub(crate) fn config_error_with_recovery_hints(
     recovery_hints: Vec<String>,
 ) -> PyErr {
     exception_with_details(
-        |types| &types.config,
+        ErrorClass::Config,
         &message,
         code,
         ExceptionDetails {
@@ -297,23 +233,19 @@ pub(crate) fn extract_error_to_pyerr(error: ExtractError) -> PyErr {
         ..ExceptionDetails::with_hints(error.recovery_hints())
     };
     exception_with_details(
-        |types| &types.config,
+        error.code().class(),
         &error.message(),
         Some(error.code().as_str()),
         details,
     )
 }
 
-fn exception_with_attrs(
-    select: fn(&ExceptionTypes) -> &Py<PyType>,
-    message: &str,
-    code: Option<&str>,
-) -> PyErr {
-    exception_with_details(select, message, code, ExceptionDetails::default())
+fn exception_with_attrs(class: ErrorClass, message: &str, code: Option<&str>) -> PyErr {
+    exception_with_details(class, message, code, ExceptionDetails::default())
 }
 
 fn exception_with_details(
-    select: fn(&ExceptionTypes) -> &Py<PyType>,
+    class: ErrorClass,
     message: &str,
     code: Option<&str>,
     details: ExceptionDetails,
@@ -321,7 +253,7 @@ fn exception_with_details(
     Python::attach(|py| {
         ExceptionTypes::get(py)
             .and_then(|types| {
-                select(types).bind(py).call1((
+                types.for_class(class).bind(py).call1((
                     message,
                     code.map(str::to_owned),
                     details.recovery_hints,
@@ -364,13 +296,7 @@ pub(crate) fn reports_error_to_pyerr(error: sc_compose_reports::ReportsError) ->
     let code = error.code().map(DiagnosticCode::as_str);
     match error {
         sc_compose_reports::ReportsError::Failed { detail } => {
-            let select: fn(&ExceptionTypes) -> &Py<PyType> =
-                if detail.code == DiagnosticCode::ErrRenderWrite {
-                    |types| &types.render
-                } else {
-                    |types| &types.config
-                };
-            let py_error = exception_with_attrs(select, &detail.to_string(), code);
+            let py_error = exception_with_attrs(detail.code.class(), &detail.to_string(), code);
             attach_error_source(py_error, std::error::Error::source(&detail))
         }
         sc_compose_reports::ReportsError::Compose(error) => compose_error_to_pyerr(*error),

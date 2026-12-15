@@ -59,7 +59,7 @@ impl CommandError {
             recovery_hints: if checked {
                 Vec::new()
             } else {
-                compose_error_recovery_hints(&error)
+                error.recovery_hints().to_vec()
             },
             error: anyhow!(error),
         }
@@ -145,14 +145,6 @@ fn located_render_include_chain(error: &Error) -> Option<String> {
             .collect::<Vec<_>>()
             .join(" -> ")
     })
-}
-
-fn compose_error_recovery_hints(error: &ComposeError) -> Vec<RecoveryHint> {
-    match error {
-        ComposeError::Validation(error) => error.recovery_hints().to_vec(),
-        ComposeError::Config(error) => error.recovery_hints().to_vec(),
-        ComposeError::Resolve(_) | ComposeError::Include(_) | ComposeError::Render(_) => Vec::new(),
-    }
 }
 
 #[cfg(test)]

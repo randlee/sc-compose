@@ -9,8 +9,8 @@ use crate::convert::{coerce_path_like, extract_pass_contexts, json_to_py, py_to_
 use crate::enums::parse_extract_format;
 use crate::errors::{
     checked_compose_error_to_pyerr, compose_error_to_pyerr, compose_error_with_roots, config_error,
-    config_error_to_pyerr, config_error_with_recovery_hints, extract_error_to_pyerr,
-    output_check_error_to_pyerr, parse_error, render_error_to_pyerr, write_error_to_pyerr,
+    config_error_with_recovery_hints, extract_error_to_pyerr, output_check_error_to_pyerr,
+    parse_error, write_error_to_pyerr,
 };
 use crate::types::{
     PyComposePolicy, PyComposeRequest, PyComposeResult, PyEffectiveRoots, PyExpandedTemplate,
@@ -255,7 +255,7 @@ fn resolve_profile(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyResolveRe
 #[pyfunction]
 fn render_template(template: &str, context: &Bound<'_, PyAny>) -> PyResult<String> {
     sc_composer::render_template(template, py_to_json_value(context)?)
-        .map_err(render_error_to_pyerr)
+        .map_err(compose_error_to_pyerr)
 }
 
 /// Recover string values and format-specific provenance from a known template
@@ -296,7 +296,7 @@ fn render_loaded_template(
     request: PyRef<'_, PyLoadedTemplateRequest>,
 ) -> PyResult<PyRenderedArtifact> {
     let inner = sc_composer::render_loaded_template(request.inner.clone())
-        .map_err(render_error_to_pyerr)?;
+        .map_err(compose_error_to_pyerr)?;
     let format = sc_composer::OutputFormat::from_template_path(Path::new(&inner.template_name));
     sc_composer::check_rendered_output(format, Path::new(&inner.template_name), &inner.rendered)
         .map_err(output_check_error_to_pyerr)?;
@@ -421,7 +421,7 @@ fn collect_variables(
     );
     let variables =
         sc_composer::collect_variables(std::iter::empty(), &entries, env_prefix, environment)
-            .map_err(config_error_to_pyerr)?;
+            .map_err(compose_error_to_pyerr)?;
     json_to_py(py, &variables)
 }
 
@@ -430,7 +430,7 @@ fn collect_variables(
 fn load_var_file(path: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     let py = path.py();
     let path = coerce_path_like(path)?;
-    let variables = sc_composer::load_var_file(Path::new(&path)).map_err(config_error_to_pyerr)?;
+    let variables = sc_composer::load_var_file(Path::new(&path)).map_err(compose_error_to_pyerr)?;
     json_to_py(py, &variables)
 }
 
@@ -469,7 +469,7 @@ fn extract_template_init_passes(
         .into_iter()
         .map(|(pass_number, variables)| {
             sc_composer::TemplateInitPass::try_new(pass_number, variables)
-                .map_err(config_error_to_pyerr)
+                .map_err(compose_error_to_pyerr)
         })
         .collect()
 }
