@@ -25,6 +25,10 @@ this plan and ADR-0028.
   `proto/errtable-composer` (head `57aff52c`) and `proto/errtable-beads` (head
   `2503b54e`). Cherry-pick these commits; do not rewrite their code.
 
+## Macro and helper definitions
+
+Every macro and helper is defined, converted at real sites and gated (lint 0, test 0, pytest 159) on `proto/w5-macros` head `80d971c8`, one commit per item. Beads copy the definition text from that branch. Limits found: `py_getters!` emits the whole `#[pymethods]` block with an `extra {}` section (no `multiple-pymethods`); `py_fn!` was rejected for a plain `roots_err(roots)` function; `wire_enum!` callers need a direct serde dependency and the converted enums gain `as_str()` and `Display`.
+
 ## Order
 
 1. W5.1
@@ -333,12 +337,13 @@ lines it removes. Triage designs deletions, or the smallest defect fix.
 | Source | Production (real) |
 |---|---|
 | W5.1 + W5.2 error tables | −385 |
-| W5.3 wheel macros | −230 to −295 |
-| W5.4 CLI shape | −150 to −220 |
+| W5.3 wheel macros (measured on proto/w5-macros 80d971c8: py_getters! −124 at 13 classes, roots_err −1, crate allow about −34) | about −175 to −185 |
+| W5.4 CLI shape (measured: fields!/normalize_label −40 all sites; emit 0 net at 14 sites, about −15 to −20 total, kept for one output shape; receipt printers −22) | about −80 to −85 |
+| wire_enum! moved to sc-composer (measured −28 at 5 enums) | about −45 |
 | W5.5 beads execute | −137 |
 | W5.7 + W5.8 | −125 to −135 |
 | W5.9 [Rand] | about −205 |
-| **Total** | **about −1,230 to −1,380** |
+| **Total** | **about −1,150 to −1,170** |
 
 Tests: about −2,000 from scaffolding consolidation (W5.6) and the redundant
 tests in W5.7. Data files: about 1,000 lines of messages and codes move into
