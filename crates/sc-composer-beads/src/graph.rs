@@ -367,10 +367,7 @@ fn with_progress(error: BeadComposeError, applied: usize, total: usize) -> BeadC
         } if total > 1 => BeadComposeError::GraphApplyFailed {
             command,
             status,
-            cause: format!(
-                "{cause}; applied {applied} of {total} writes, {} pending; rerun the same command to finish",
-                total - applied
-            ),
+            cause: msg!(APPLIED_OF_WRITES, cause, applied, total, total - applied),
         },
         error => error,
     }
@@ -487,7 +484,7 @@ fn confirm_readback(
         } => BeadComposeError::GraphApplyFailed {
             command,
             status,
-            cause: format!("read-back failed after writes: {cause}"),
+            cause: msg!(READ_BACK_FAILED, cause),
         },
         error => error,
     })?;

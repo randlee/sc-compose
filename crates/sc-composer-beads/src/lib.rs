@@ -44,6 +44,15 @@ macro_rules! wire_enum {
 }
 
 /// Versioned Beads request and receipt contract types.
+/// Fill the named message template with `Display` arguments.
+macro_rules! msg {
+    ($name:ident $(, $arg:expr)*) => {
+        sc_composer::fill($crate::messages::$name, &[$(&$arg),*])
+    };
+}
+mod messages;
+mod messages_tests;
+
 pub mod contract;
 mod direct;
 /// Stable Beads composition error types and codes.

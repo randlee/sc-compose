@@ -50,8 +50,9 @@ fn error_envelope(error: &BeadComposeError) -> ErrorEnvelope<'static> {
     let (details, recovery) = match (error, context) {
         (BeadComposeError::GraphPlanChanged { reason, changes }, _) => (
             Some(json!({ "reason": reason, "changes": changes })),
-            Some(format!(
-                "The existing graph conflicts because {reason}: {}. Run sc-compose bead repour FORMULA --root ROOT (or sc-compose bead repour --request REQUEST for an attachment) with the original target to apply the intended revision.",
+            Some(msg!(
+                THE_EXISTING_GRAPH,
+                reason,
                 crate::revision::change_summary(changes)
             )),
         ),

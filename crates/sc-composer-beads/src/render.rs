@@ -196,7 +196,7 @@ pub(crate) fn validate_output_destination(path: &Path) -> Result<(), BeadCompose
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(BeadComposeError::OutputPathInvalid {
             path: public_path_buf(path),
-            rule: format!("cannot inspect output destination: {error}"),
+            rule: msg!(CANNOT_INSPECT_OUTPUT, error),
         }),
     }
 }
@@ -229,7 +229,7 @@ fn temporary_output_path(path: &Path) -> Result<std::path::PathBuf, BeadComposeE
             source: None,
         })?;
     Ok(parent.join(crate::snapshot::unique_name(
-        &format!(".{}.sc-compose-", name.to_string_lossy()),
+        &msg!(SC_COMPOSE, name.to_string_lossy()),
         ".tmp",
     )))
 }

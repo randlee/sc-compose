@@ -969,7 +969,7 @@ fn unconfirmed_apply_reconcile(ids: &[BeadId]) -> String {
         .map(|id| shell_quote(id.as_str()))
         .collect::<Vec<_>>()
         .join(" ");
-    format!("reconcile with bd show {ids} before pouring again")
+    msg!(RECONCILE_WITH_BD, ids)
 }
 
 /// Return shell-safe repair commands in the same order as the missing edges.
@@ -978,8 +978,8 @@ pub fn missing_edge_commands(edges: &[MissingEdge]) -> Vec<String> {
     edges
         .iter()
         .map(|edge| {
-            format!(
-                "bd dep add {} {} --type {}",
+            msg!(
+                BD_DEP_ADD,
                 shell_quote(edge.from.as_str()),
                 shell_quote(edge.to.as_str()),
                 shell_quote(&edge.kind.to_string())

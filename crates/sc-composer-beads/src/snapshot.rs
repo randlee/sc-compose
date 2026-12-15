@@ -110,7 +110,7 @@ pub(crate) fn output_error(destination: &Path, error: BeadComposeError) -> BeadC
     match error {
         BeadComposeError::RenderFailed { message } => BeadComposeError::OutputPathInvalid {
             path: public_path_buf(destination),
-            rule: format!("cannot publish output: {message}"),
+            rule: msg!(CANNOT_PUBLISH_OUTPUT, message),
         },
         other => other,
     }

@@ -4,6 +4,7 @@ version = "0.8.9"
 max_production_lines = 1000
 
 [line_counts.exclusions]
+"crates/sc-composer-beads/src/messages.rs" = "data-only constants: error and diagnostic message templates"
 "crates/sc-compose-packs/src/messages.rs" = "data-only constants: error and diagnostic message templates"
 "crates/sc-compose/src/messages.rs" = "data-only constants: error and diagnostic message templates"
 "crates/sc-compose-reports/src/messages.rs" = "data-only constants: error and diagnostic message templates"

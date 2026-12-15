@@ -107,7 +107,7 @@ pub(crate) fn parse_request_as(
     // duplicate is an exact decoded key, independent of serde's display format.
     if let Some(key) = duplicate_top_level_key(input)? {
         return Err(BeadComposeError::RequestDeserializationFailed {
-            message: format!("duplicate field `{key}`"),
+            message: msg!(DUPLICATE_FIELD, key),
         });
     }
     let preflight: RequestPreflight =
@@ -277,7 +277,7 @@ fn deserialize_request(
             let formula_name = value.get("formula_name");
             if formula_name.is_some_and(|name| !name.is_string()) {
                 return Err(BeadComposeError::RequestDeserializationFailed {
-                    message: format!("formula_name: {error}"),
+                    message: msg!(FORMULA_NAME, error),
                 });
             }
             let legacy_name = formula_name.and_then(Value::as_str).map(str::to_owned);

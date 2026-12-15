@@ -95,7 +95,7 @@ fn sidecar_path(template: &Path) -> Option<PathBuf> {
     let stem = name
         .strip_suffix(".formula.toml.j2")
         .or_else(|| name.strip_suffix(".formula.json.j2"))?;
-    Some(template.with_file_name(format!("{stem}.relations.json")))
+    Some(template.with_file_name(msg!(RELATIONS_JSON, stem)))
 }
 
 fn expand(
@@ -103,30 +103,27 @@ fn expand(
     variables: &BTreeMap<String, Value>,
     path: &Path,
 ) -> RuleResult<Vec<BeadRelation>> {
-    let selected = if sidecar.options.is_empty() {
-        None
-    } else {
-        let option = match variables.get("option") {
-            Some(Value::String(option)) => option,
-            Some(_) => {
-                return Err(invalid(
-                    path,
-                    Reason::VariableNotScalar,
-                    "variable `option` must be a string",
-                ));
-            }
-            None => sidecar.default_option.as_deref().ok_or_else(|| {
-                invalid(path, Reason::OptionRequired, "missing variable `option`")
-            })?,
+    let selected =
+        if sidecar.options.is_empty() {
+            None
+        } else {
+            let option = match variables.get("option") {
+                Some(Value::String(option)) => option,
+                Some(_) => {
+                    return Err(invalid(
+                        path,
+                        Reason::VariableNotScalar,
+                        "variable `option` must be a string",
+                    ));
+                }
+                None => sidecar.default_option.as_deref().ok_or_else(|| {
+                    invalid(path, Reason::OptionRequired, "missing variable `option`")
+                })?,
+            };
+            Some(sidecar.options.get(option).ok_or_else(|| {
+                invalid(path, Reason::UnknownOption, msg!(UNKNOWN_OPTION, option))
+            })?)
         };
-        Some(sidecar.options.get(option).ok_or_else(|| {
-            invalid(
-                path,
-                Reason::UnknownOption,
-                format!("unknown option `{option}`"),
-            )
-        })?)
-    };
     let mut relations = Vec::new();
     if let Some(option) = selected {
         append_rules(&mut relations, &option.relations, variables, path)?;
@@ -144,19 +141,9 @@ fn append_rules(
     for rule in rules {
         let each_values = if let Some(name) = &rule.each {
             let raw = variables.get(name).ok_or_else(|| {
-                invalid(
-                    path,
-                    Reason::VariableMissing,
-                    format!("missing variable `{name}`"),
-                )
+                invalid(path, Reason::VariableMissing, msg!(MISSING_VARIABLE, name))
             })?;
-            let bad_list = || {
-                invalid(
-                    path,
-                    Reason::EachNotList,
-                    format!("variable `{name}` must be a list of strings"),
-                )
-            };
+            let bad_list = || invalid(path, Reason::EachNotList, msg!(VARIABLE_MUST_BE, name));
             raw.as_array()
                 .cloned()
                 .ok_or_else(bad_list)?
@@ -193,7 +180,7 @@ fn format_string(
         invalid(
             path,
             Reason::PlaceholderInvalid,
-            format!("invalid placeholder in `{source}`"),
+            msg!(INVALID_PLACEHOLDER_IN, source),
         )
     };
     let mut output = String::with_capacity(source.len());
@@ -230,7 +217,7 @@ fn format_string(
                 invalid(
                     path,
                     Reason::VariableMissing,
-                    format!("missing variable `{name}`"),
+                    msg!(MISSING_VARIABLE_2, name),
                 )
             })?;
             output.push_str(&scalar_value(value, name, path)?);
@@ -248,7 +235,7 @@ fn scalar_value(value: &Value, name: &str, path: &Path) -> RuleResult<String> {
         Value::Null | Value::Array(_) | Value::Object(_) => Err(invalid(
             path,
             Reason::VariableNotScalar,
-            format!("variable `{name}` must be a string, number, or boolean"),
+            msg!(VARIABLE_MUST_BE_2, name),
         )),
     }
 }

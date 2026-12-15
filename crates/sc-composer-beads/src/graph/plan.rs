@@ -267,7 +267,7 @@ fn mark_repour(v: &ValidatedGraph, existing: &Existing, pending: &mut PendingCre
         let change = crate::GraphChange::MarkRemovedNode {
             bead: id.clone(),
             status,
-            remove_command: format!("bd delete -- {}", crate::error::shell_quote(id.as_str())),
+            remove_command: msg!(BD_DELETE, crate::error::shell_quote(id.as_str())),
         };
         pending.graph.changes.push(change.clone());
         if !super::repour::has_removed_label(row) {

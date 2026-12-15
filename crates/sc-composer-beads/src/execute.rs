@@ -703,8 +703,9 @@ fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
             } else {
                 public_path_display(parent)
             };
-            format!(
-                "parent directory `{parent_display}` for `{}` must exist",
+            msg!(
+                PARENT_DIRECTORY_FOR,
+                parent_display,
                 public_path_display(path)
             )
         } else {
@@ -718,10 +719,7 @@ fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
     if !parent.is_dir() {
         return Err(BeadComposeError::OutputPathInvalid {
             path: public_path.clone(),
-            rule: format!(
-                "parent `{}` must be a directory",
-                public_path_display(&parent)
-            ),
+            rule: msg!(PARENT_MUST_BE, public_path_display(&parent)),
         });
     }
     let name = path
