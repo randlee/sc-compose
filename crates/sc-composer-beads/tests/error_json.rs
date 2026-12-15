@@ -132,7 +132,7 @@ fn request_read_errors_preserve_native_sources_and_recovery() {
         assert_eq!(document["code"], "BEADS_REQUEST_READ_FAILED");
         assert_eq!(
             document["details"],
-            json!({"path": "requests/input.json", "kind": format!("{kind:?}")})
+            json!({"path": "requests/input.json", "kind": kind.to_string()})
         );
         let source = std::error::Error::source(&error)
             .unwrap()

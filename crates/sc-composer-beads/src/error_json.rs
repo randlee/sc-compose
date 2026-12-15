@@ -46,9 +46,6 @@ fn error_envelope(error: &BeadComposeError) -> crate::BeadDiagnostic {
         BeadComposeError::GraphPlanChanged { reason, changes } => {
             Some(json!({ "reason": reason, "changes": changes }))
         }
-        BeadComposeError::GraphApplyPartial { details } if details.outcome_uncertain => {
-            Some(json!(details))
-        }
         _ => error_details(error),
     };
     crate::BeadDiagnostic {
@@ -62,7 +59,7 @@ fn error_envelope(error: &BeadComposeError) -> crate::BeadDiagnostic {
 fn error_details(error: &BeadComposeError) -> Option<Value> {
     let details = match error {
         BeadComposeError::RequestReadFailed { path, source } => {
-            json!({ "path": path.to_string_lossy(), "kind": format!("{:?}", source.kind()) })
+            json!({ "path": path.to_string_lossy(), "kind": source.kind().to_string() })
         }
         BeadComposeError::DirectStagingFailed { path, source }
         | BeadComposeError::DirectSourceFailed { path, source }
@@ -156,5 +153,21 @@ impl crate::BeadDiagnostic {
             .as_object_mut()?
             .insert("rule".into(), Value::String(field.rule().into()));
         Some(envelope)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn request_read_kind_uses_its_display_text() {
+        let error = BeadComposeError::RequestReadFailed {
+            path: "request.json".into(),
+            source: std::io::Error::from(std::io::ErrorKind::NotFound),
+        };
+        let diagnostic = crate::BeadDiagnostic::from_error(&error);
+        let details = diagnostic.details.expect("request read details");
+        assert_eq!(details["kind"], std::io::ErrorKind::NotFound.to_string());
     }
 }

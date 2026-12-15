@@ -374,7 +374,10 @@ fn unreadable_request_preserves_path_and_io_kind() {
         envelope["payload"]["error"]["details"]["path"],
         request.to_str().unwrap()
     );
-    assert_eq!(envelope["payload"]["error"]["details"]["kind"], "NotFound");
+    assert_eq!(
+        envelope["payload"]["error"]["details"]["kind"],
+        std::io::ErrorKind::NotFound.to_string()
+    );
 }
 
 #[test]
@@ -395,7 +398,7 @@ fn invalid_utf8_request_is_a_read_failure() {
     );
     assert_eq!(
         envelope["payload"]["error"]["details"]["kind"],
-        "InvalidData"
+        std::io::ErrorKind::InvalidData.to_string()
     );
 }
 

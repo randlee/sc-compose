@@ -17,6 +17,41 @@ pub(crate) const RECONCILE_IDS: &str = "reconcile with bd show {0} before pourin
 /// Recovery for a partial apply whose last write outcome is uncertain.
 pub(crate) const PARTIAL_UNCERTAIN_RECOVERY: &str =
     "Reconcile the uncertain operation and rerun repour.";
+/// Fallback label when a partial create failed before a command was recorded.
+pub(crate) const APPLY_CREATE_STEP: &str = "create graph";
+/// Shape rule for attach requests without a parent.
+pub(crate) const ATTACH_PARENT_REQUIRED: &str = "attach requires parent";
+/// Shape rule for attach requests without a reference.
+pub(crate) const ATTACH_REF_REQUIRED: &str = "attach requires ref";
+/// Shape rule for bd-owned attach variable substitution.
+pub(crate) const ATTACH_VARIABLES_FORBIDDEN: &str = "attach forbids bead_variables";
+/// Shape rule for repour requests without their root.
+pub(crate) const REPOUR_PARENT_REQUIRED: &str =
+    "repour requires parent (the pour root, or the attach parent with ref)";
+/// Shape rule for bd-owned repour variable substitution.
+pub(crate) const REPOUR_VARIABLES_FORBIDDEN: &str = "repour forbids bead_variables";
+/// Shape rule for non-attach requests carrying a parent.
+pub(crate) const NON_ATTACH_PARENT_FORBIDDEN: &str = "non-attach operations forbid parent";
+/// Shape rule for non-attach requests carrying a ref.
+pub(crate) const NON_ATTACH_REF_FORBIDDEN: &str = "non-attach operations forbid ref";
+/// Shape rule for render and validate requests carrying relations.
+pub(crate) const RENDER_RELATIONS_FORBIDDEN: &str = "render and validate forbid relations";
+/// Output path must have a parent and file name.
+pub(crate) const OUTPUT_PARENT_AND_NAME_REQUIRED: &str =
+    "an existing parent directory and file name are required";
+/// Output parent could not be resolved.
+pub(crate) const OUTPUT_PARENT_UNRESOLVABLE: &str = "parent directory must be resolvable";
+/// Output parent is absent; formatter placeholders are parent then output.
+pub(crate) const OUTPUT_PARENT_MISSING: &str = "parent directory `{0}` for `{1}` must exist";
+/// Output parent exists but is not a directory.
+pub(crate) const OUTPUT_PARENT_NOT_DIRECTORY: &str = "parent `{0}` must be a directory";
+/// Output path must include a file name.
+pub(crate) const OUTPUT_NAME_REQUIRED: &str = "path must include a file name";
+/// Direct formula operations supported by this adapter.
+pub(crate) const DIRECT_OPERATION_UNSUPPORTED: &str =
+    "a direct formula is supported only by bead pour and bead repour";
+/// Direct repour requires a root.
+pub(crate) const DIRECT_REPOUR_ROOT_REQUIRED: &str = "repour requires --root";
 /// Cause text when a process produced no diagnostic line.
 pub(crate) const NO_DIAGNOSTIC: &str = "no diagnostic provided";
 /// Identifier grammar rule of each `GraphIdField`, in declaration order.

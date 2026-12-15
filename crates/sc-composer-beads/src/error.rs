@@ -588,7 +588,7 @@ impl Display for BeadComposeError {
                 fill!(m, executable = executable.display(), message)
             }
             Self::ProcessOutputLimitExceeded { stage, limit_bytes } => {
-                fill!(m, stage = format!("{stage:?}"), limit_bytes)
+                fill!(m, stage, limit_bytes)
             }
             Self::CookFailed { cause, .. } => fill!(m, cause),
             _ => self.graph_text(m),
@@ -651,7 +651,7 @@ impl BeadComposeError {
             } => fill!(
                 m,
                 command = format!("{command:?}"),
-                status = format!("{status:?}"),
+                status = status.map_or_else(|| "none".to_owned(), |status| status.to_string()),
                 cause,
                 recovery = graph_apply_recovery(command)
             ),
@@ -780,6 +780,7 @@ pub fn missing_edge_commands(edges: &[MissingEdge]) -> Vec<String> {
 #[cfg(test)]
 mod recovery_tests {
     use super::BeadComposeError;
+    use crate::contract::BeadStage;
 
     #[test]
     fn graph_dirty_text_uses_shared_recovery_with_sentence_case() {
@@ -797,5 +798,26 @@ mod recovery_tests {
             assert!(display.to_lowercase().contains(&recovery.to_lowercase()));
             assert!(display.contains("; run "));
         }
+    }
+
+    #[test]
+    fn displayed_stage_and_graph_status_are_not_debug_wrapped() {
+        let output_limit = BeadComposeError::ProcessOutputLimitExceeded {
+            stage: BeadStage::Repour,
+            limit_bytes: 64,
+        }
+        .to_string();
+        assert!(output_limit.contains("repour"), "{output_limit}");
+        assert!(!output_limit.contains("Repour"), "{output_limit}");
+
+        let graph_failure = |status| BeadComposeError::GraphReadFailed {
+            command: vec!["bd".into(), "show".into()],
+            status,
+            cause: "controlled failure".into(),
+        };
+        assert!(graph_failure(Some(7)).to_string().contains('7'));
+        let signaled = graph_failure(None).to_string();
+        assert!(signaled.contains("none"), "{signaled}");
+        assert!(!signaled.contains("None"), "{signaled}");
     }
 }

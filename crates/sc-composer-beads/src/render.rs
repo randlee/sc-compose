@@ -91,7 +91,7 @@ fn validation_failure(errors: &[sc_composer::Diagnostic]) -> BeadComposeError {
     BeadComposeError::RenderFailed {
         message: errors
             .iter()
-            .map(|diagnostic| format!("{:?}: {}", diagnostic.code, diagnostic.message))
+            .map(|diagnostic| format!("{}: {}", diagnostic.code.as_str(), diagnostic.message))
             .collect::<Vec<_>>()
             .join("; "),
         source: None,

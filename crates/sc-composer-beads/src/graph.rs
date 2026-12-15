@@ -10,7 +10,7 @@ use crate::contract::{
     BeadNodeAction, BeadOperation, BeadOutcome, BeadPourMode, BeadStage, BeadStageOutcome,
     BeadStageReceipt, GraphDependencyType,
 };
-use crate::error::{BeadComposeError, short_cause};
+use crate::error::{BeadComposeError, messages, short_cause};
 use crate::execute::{NormalizedRequest, ReceiptDraft, process_receipt};
 use crate::paths::{Presented, public_path_buf, public_path_display};
 use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner};
@@ -387,13 +387,7 @@ fn partial_error(
         details: Box::new(crate::GraphApplyPartial {
             applied: applied.to_vec(),
             pending: pending.to_vec(),
-            failed_operation: prior_stages
-                .map_or_else(|| runtime.stages.last(), |index| runtime.stages.get(index))
-                .into_iter()
-                .flat_map(|stage| &stage.argv)
-                .map(|arg| crate::error::shell_quote(arg))
-                .collect::<Vec<_>>()
-                .join(" "),
+            failed_operation: failed_operation(runtime, prior_stages),
             outcome_uncertain,
             cause_code: error.code().into(),
             cause: match &error {
@@ -403,6 +397,22 @@ fn partial_error(
             },
         }),
     }
+}
+
+fn failed_operation(runtime: &Runtime<'_>, prior_stages: Option<usize>) -> String {
+    let stage =
+        prior_stages.map_or_else(|| runtime.stages.last(), |index| runtime.stages.get(index));
+    stage.map_or_else(
+        || messages::APPLY_CREATE_STEP.to_owned(),
+        |stage| {
+            stage
+                .argv
+                .iter()
+                .map(|arg| crate::error::shell_quote(arg))
+                .collect::<Vec<_>>()
+                .join(" ")
+        },
+    )
 }
 
 /// Run one bd write, reporting a non-zero exit as an apply failure.
@@ -727,7 +737,6 @@ fn graph_plan_path_error(error: BeadComposeError) -> BeadComposeError {
 #[cfg(test)]
 mod presentation_tests {
     use super::*;
-    use crate::fs_fixture::temp_root;
     use std::io;
     use std::path::Path;
 
@@ -849,6 +858,58 @@ mod presentation_tests {
     }
 
     #[test]
+    fn partial_create_failure_names_create_when_no_stage_was_recorded() {
+        struct NeverRun;
+        impl ProcessRunner for NeverRun {
+            fn run(&self, _: &CommandSpec) -> io::Result<ProcessOutput> {
+                unreachable!()
+            }
+        }
+        let normalized = NormalizedRequest {
+            allowed_roots: Vec::new(),
+            working_directory: "workspace".into(),
+            template: "workspace/plan.j2".into(),
+            rendered_formula: "workspace/plan.toml".into(),
+            advanced: true,
+        };
+        let mut removal = BeadStageReceipt::no_process(
+            BeadStage::Repour,
+            BeadStageOutcome::Succeeded,
+            String::new(),
+        );
+        removal.argv = vec!["bd".into(), "dep".into(), "remove".into()];
+        let runtime = Runtime {
+            runner: &NeverRun,
+            normalized: &normalized,
+            bd: "bd".into(),
+            stage: BeadStage::Repour,
+            stages: vec![removal],
+            policy: None,
+            compare_only: false,
+            applied_changes: Vec::new(),
+        };
+        let applied = [crate::GraphChange::RemoveInternalEdge {
+            from: BeadId::new("proj-1").unwrap(),
+            to: BeadId::new("proj-2").unwrap(),
+            kind: GraphDependencyType::ParentChild,
+        }];
+        let pending = [crate::GraphChange::AddNode {
+            step: crate::StepId::new("new").unwrap(),
+        }];
+        let error = BeadComposeError::ProcessCaptureFailed {
+            executable: "bd".into(),
+            source: Box::new(crate::runner::controlled_capture_failure()),
+        };
+
+        let BeadComposeError::GraphApplyPartial { details } =
+            partial_error(error, &applied, &pending, Some(1), 1, 2, &runtime)
+        else {
+            panic!("expected partial create failure")
+        };
+        assert_eq!(details.failed_operation, messages::APPLY_CREATE_STEP);
+    }
+
+    #[test]
     fn dirty_probe_preserves_spawn_argument_and_output_limit_error_types() {
         struct Failure(u8);
         impl ProcessRunner for Failure {
@@ -904,6 +965,7 @@ mod presentation_tests {
     #[cfg(unix)]
     #[test]
     fn graph_plan_symlink_error_has_plan_path_diagnostic() {
+        use crate::fs_fixture::temp_root;
         use std::os::unix::fs::symlink;
 
         let root = temp_root("graph-plan-symlink");

@@ -236,7 +236,7 @@ fn resolve_direct_source(
     let source = resolve_direct_formula(root, operand, executable, runner, active_cache)?
         .ok_or_else(|| BeadComposeError::DirectSourceFailed {
             path: PathBuf::from(operand),
-            source: Box::new(std::io::Error::other("formula source not found")),
+            source: String::from("formula source not found").into(),
         })?;
     let original_source =
         fs::canonicalize(&source).map_err(|error| BeadComposeError::DirectSourceFailed {
@@ -393,7 +393,7 @@ fn direct_parent(
             | BeadOperation::PreviewRepour
     ) {
         return Err(bad(
-            "a direct formula is supported only by bead pour and bead repour".into(),
+            crate::error::messages::DIRECT_OPERATION_UNSUPPORTED.into()
         ));
     }
     if matches!(
@@ -401,7 +401,9 @@ fn direct_parent(
         BeadOperation::Repour | BeadOperation::PreviewRepour
     ) && root.is_none()
     {
-        return Err(bad("repour requires --root".into()));
+        return Err(bad(
+            crate::error::messages::DIRECT_REPOUR_ROOT_REQUIRED.into()
+        ));
     }
     Ok(root.cloned())
 }
@@ -410,11 +412,11 @@ type SourceSnapshot = (PathBuf, std::collections::BTreeMap<PathBuf, String>);
 
 fn snapshot_failure(
     path: &Path,
-    error: Box<dyn std::error::Error + Send + Sync>,
+    error: impl Into<Box<dyn std::error::Error + Send + Sync>>,
 ) -> BeadComposeError {
     BeadComposeError::DirectSnapshotFailed {
         path: path.to_path_buf(),
-        source: error,
+        source: error.into(),
     }
 }
 
@@ -428,18 +430,13 @@ fn capture_external_source(
     }
     let root = source
         .parent()
-        .ok_or_else(|| {
-            snapshot_failure(
-                source,
-                Box::new(std::io::Error::other("formula source has no parent")),
-            )
-        })?
+        .ok_or_else(|| snapshot_failure(source, String::from("formula source has no parent")))?
         .to_path_buf();
-    let confined = sc_composer::ConfiningRoot::new(&root)
-        .map_err(|error| snapshot_failure(&root, Box::new(error)))?;
+    let confined =
+        sc_composer::ConfiningRoot::new(&root).map_err(|error| snapshot_failure(&root, error))?;
     let expanded =
         sc_composer::expand_includes(source, &confined, &sc_composer::ComposePolicy::default())
-            .map_err(|error| snapshot_failure(source, Box::new(error)))?;
+            .map_err(|error| snapshot_failure(source, error))?;
     Ok(Some((root, expanded.source_texts)))
 }
 
@@ -470,21 +467,18 @@ fn write_source_snapshot(
     for (path, contents) in files {
         let relative = path
             .strip_prefix(source_root)
-            .map_err(|error| snapshot_failure(&path, Box::new(error)))?;
+            .map_err(|error| snapshot_failure(&path, error))?;
         let destination = snapshot_root.join(relative);
         let parent = destination.parent().ok_or_else(|| {
-            snapshot_failure(
-                &destination,
-                Box::new(std::io::Error::other("formula snapshot has no parent")),
-            )
+            snapshot_failure(&destination, String::from("formula snapshot has no parent"))
         })?;
         fs::create_dir_all(parent)
             .and_then(|()| fs::write(&destination, contents))
-            .map_err(|error| snapshot_failure(&destination, Box::new(error)))?;
+            .map_err(|error| snapshot_failure(&destination, error))?;
     }
     let relative = source
         .strip_prefix(source_root)
-        .map_err(|error| snapshot_failure(source, Box::new(error)))?;
+        .map_err(|error| snapshot_failure(source, error))?;
     Ok(snapshot_root.join(relative))
 }
 
@@ -523,15 +517,13 @@ fn active_formulas_with_runner(
     if output.exit_status != Some(0) {
         return Err(BeadComposeError::ActiveRegistryResolutionFailed {
             exit_status: output.exit_status,
-            source: Some(Box::new(std::io::Error::other(output.stderr))),
+            source: Some(crate::error::short_cause(output.diagnostic()).into()),
         });
     }
     let path = crate::pour::parse_active_beads_dir(&output.stdout).ok_or_else(|| {
         BeadComposeError::ActiveRegistryResolutionFailed {
             exit_status: output.exit_status,
-            source: Some(Box::new(std::io::Error::other(
-                "bd where returned no usable registry path",
-            ))),
+            source: Some(String::from("bd where returned no usable registry path").into()),
         }
     })?;
     Ok(path.join("formulas"))
@@ -604,18 +596,16 @@ fn native_formula_source_with_runner(
         })
         .map_err(|source| fail(Box::new(source)))?;
     if output.exit_status != Some(0) {
-        return Err(fail(Box::new(std::io::Error::other(output.stderr))));
+        return Err(fail(crate::error::short_cause(output.diagnostic()).into()));
     }
     let values: serde_json::Value =
         serde_json::from_str(&output.stdout).map_err(|source| fail(Box::new(source)))?;
     if values.is_null() {
         return Ok(None);
     }
-    let entries = values.as_array().ok_or_else(|| {
-        fail(Box::new(std::io::Error::other(
-            "bd formula list returned a non-array",
-        )))
-    })?;
+    let entries = values
+        .as_array()
+        .ok_or_else(|| fail(String::from("bd formula list returned a non-array").into()))?;
     Ok(entries
         .iter()
         .find(|entry| entry.get("name").and_then(serde_json::Value::as_str) == Some(operand))
@@ -910,6 +900,46 @@ mod tests {
     #[test]
     fn formula_list_failure_preserves_cause() {
         assert_discovery_snapshot_failure(false);
+    }
+
+    #[test]
+    fn formula_discovery_failures_keep_a_bounded_first_line_diagnostic() {
+        use crate::{CommandSpec, ProcessOutput, ProcessRunner};
+        use std::{error::Error, io, time::Duration};
+
+        struct DiagnosticOutput;
+        impl ProcessRunner for DiagnosticOutput {
+            fn run(&self, spec: &CommandSpec) -> io::Result<ProcessOutput> {
+                let where_query = spec.args.first().is_some_and(|arg| arg == "where");
+                Ok(ProcessOutput {
+                    exit_status: Some(7),
+                    stdout: if where_query {
+                        "stdout fallback\nignored second line".into()
+                    } else {
+                        String::new()
+                    },
+                    stderr: if where_query {
+                        String::new()
+                    } else {
+                        format!("first diagnostic {}\nignored second line", "x".repeat(300))
+                    },
+                    elapsed: Duration::ZERO,
+                })
+            }
+        }
+
+        let root = tempfile::tempdir().unwrap();
+        let runner = DiagnosticOutput;
+        let where_error =
+            super::active_formulas_with_runner(root.path(), Path::new("bd"), &runner).unwrap_err();
+        assert_eq!(where_error.source().unwrap().to_string(), "stdout fallback");
+
+        let formula_error =
+            super::native_formula_source_with_runner(root.path(), "demo", Path::new("bd"), &runner)
+                .unwrap_err();
+        let cause = formula_error.source().unwrap().to_string();
+        assert!(cause.starts_with("first diagnostic "));
+        assert_eq!(cause.len(), 256);
     }
 
     #[test]

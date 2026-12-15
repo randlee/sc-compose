@@ -64,10 +64,7 @@ impl GraphEndpoint {
 }
 
 enum Endpoint {
-    Existing {
-        display: GraphEndpoint,
-        id: BeadId,
-    },
+    Existing(BeadId),
     Planned {
         display: GraphEndpoint,
         key: PlanKey,
@@ -75,9 +72,10 @@ enum Endpoint {
 }
 
 impl Endpoint {
-    fn display(&self) -> &GraphEndpoint {
+    fn display(&self) -> GraphEndpoint {
         match self {
-            Self::Existing { display, .. } | Self::Planned { display, .. } => display,
+            Self::Existing(id) => GraphEndpoint::Bead(id.clone()),
+            Self::Planned { display, .. } => display.clone(),
         }
     }
 }
@@ -89,15 +87,9 @@ fn endpoint(
     attach: bool,
 ) -> Endpoint {
     match ep {
-        BeadEndpoint::Bead(id) => Endpoint::Existing {
-            display: GraphEndpoint::Bead(id.clone()),
-            id: id.clone(),
-        },
+        BeadEndpoint::Bead(id) => Endpoint::Existing(id.clone()),
         BeadEndpoint::Step(step) => match (missing.contains(step), ids.get(step)) {
-            (false, Some(id)) => Endpoint::Existing {
-                display: GraphEndpoint::Bead(id.clone()),
-                id: id.clone(),
-            },
+            (false, Some(id)) => Endpoint::Existing(id.clone()),
             _ => Endpoint::Planned {
                 display: ids.get(step).map_or_else(
                     || GraphEndpoint::Step(step.clone()),
@@ -284,13 +276,12 @@ fn check_ownership(
                     match serde_json::from_value::<ProvenanceV2>(raw.clone()) {
                         Ok(actual) => {
                             let expected = v.provenance_v2(Some(step));
-                            if actual.v == 2
-                                && actual
-                                    == (ProvenanceV2 {
-                                        revision: actual.revision.clone(),
-                                        inputs: actual.inputs.clone(),
-                                        ..expected
-                                    })
+                            if actual
+                                == (ProvenanceV2 {
+                                    revision: actual.revision.clone(),
+                                    inputs: actual.inputs.clone(),
+                                    ..expected
+                                })
                             {
                                 None
                             } else {
@@ -450,11 +441,14 @@ fn plan_edges(
         let from = endpoint(&from, ids, missing, attach);
         let to = endpoint(&to, ids, missing, attach);
         let existing = check_edge(&from, &to, &kind, &existing_edges, &mut absent)?;
-        note_edge(&from, &to, &kind, existing, pending, &mut declared);
+        if let (Endpoint::Existing(from), Endpoint::Existing(to)) = (&from, &to) {
+            declared.insert((from.clone(), to.clone()));
+        }
+        note_edge(&from, &to, &kind, existing, pending);
         if !existing && repoured.is_some() {
             pending.graph.changes.push(crate::GraphChange::AddEdge {
-                from: from.display().clone(),
-                to: to.display().clone(),
+                from: from.display(),
+                to: to.display(),
                 kind: kind.clone(),
             });
         }
@@ -535,10 +529,7 @@ fn plan_parent_edges(
                 display: GraphEndpoint::Root,
                 key: PlanKey::root(),
             },
-            |id| Endpoint::Existing {
-                display: GraphEndpoint::Bead(id.clone()),
-                id: id.clone(),
-            },
+            |id| Endpoint::Existing(id.clone()),
         );
         let existing = check_edge(
             &from,
@@ -547,14 +538,12 @@ fn plan_parent_edges(
             existing_edges,
             absent,
         )?;
-        let mut declared = BTreeSet::new();
         note_edge(
             &from,
             &to,
             &GraphDependencyType::ParentChild,
             existing,
             pending,
-            &mut declared,
         );
     }
     Ok(())
@@ -568,19 +557,17 @@ fn note_edge(
     kind: &GraphDependencyType,
     existing: bool,
     pending: &mut PendingCreate,
-    declared: &mut BTreeSet<(BeadId, BeadId)>,
 ) {
-    if let (Endpoint::Existing { id: from, .. }, Endpoint::Existing { id: to, .. }) = (from, to) {
-        declared.insert((from.clone(), to.clone()));
-        if !existing {
-            pending
-                .dep_adds
-                .push((from.clone(), to.clone(), kind.clone()));
-        }
+    if let (Endpoint::Existing(from), Endpoint::Existing(to)) = (from, to)
+        && !existing
+    {
+        pending
+            .dep_adds
+            .push((from.clone(), to.clone(), kind.clone()));
     }
     pending.graph.edges.push(BeadGraphEdge {
-        from: from.display().clone(),
-        to: to.display().clone(),
+        from: from.display(),
+        to: to.display(),
         kind: kind.clone(),
         action: if existing {
             BeadEdgeAction::Existing
@@ -608,7 +595,7 @@ fn planned_edge_json(from: Endpoint, to: Endpoint, kind: &GraphDependencyType) -
             Endpoint::Planned { key, .. } => {
                 edge.insert(format!("{prefix}_key"), json!(key.as_str()));
             }
-            Endpoint::Existing { id, .. } => {
+            Endpoint::Existing(id) => {
                 edge.insert(format!("{prefix}_id"), json!(id));
             }
         }
@@ -721,7 +708,7 @@ fn read_edges(
     let mut sources = BTreeSet::new();
     for (from, _, _) in &planned_edges {
         let ep = endpoint(from, ids, missing, attach);
-        if let Endpoint::Existing { id, .. } = ep {
+        if let Endpoint::Existing(id) = ep {
             sources.insert(id);
         }
     }
@@ -755,8 +742,7 @@ fn check_edge(
     existing: &BTreeMap<(BeadId, BeadId), GraphDependencyType>,
     absent: &mut Vec<MissingEdge>,
 ) -> Result<bool, BeadComposeError> {
-    let (Endpoint::Existing { id: from, .. }, Endpoint::Existing { id: to, .. }) = (from, to)
-    else {
+    let (Endpoint::Existing(from), Endpoint::Existing(to)) = (from, to) else {
         return Ok(false);
     };
     match existing.get(&(from.clone(), to.clone())) {
@@ -872,10 +858,7 @@ mod tests {
             key: PlanKey::step(&StepId::new("build").unwrap(), false),
         };
         let id = BeadId::new("proj-1").unwrap();
-        let to = Endpoint::Existing {
-            display: GraphEndpoint::Bead(id.clone()),
-            id,
-        };
+        let to = Endpoint::Existing(id);
         let mut absent = Vec::new();
 
         let result = check_edge(

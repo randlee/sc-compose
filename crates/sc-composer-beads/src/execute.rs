@@ -475,11 +475,14 @@ fn normalize_allowed_roots(
             let path = working_directory.join(root);
             let canonical =
                 fs::canonicalize(&path).map_err(|error| BeadComposeError::TemplatePathInvalid {
-                    path: path.clone(),
+                    path: public_path_buf(&path),
                     source: Some(Box::new(error)),
                 })?;
             if !canonical.is_dir() {
-                return Err(BeadComposeError::TemplatePathInvalid { path, source: None });
+                return Err(BeadComposeError::TemplatePathInvalid {
+                    path: public_path_buf(&path),
+                    source: None,
+                });
             }
             Ok(canonical)
         })
@@ -596,15 +599,19 @@ fn validate_request_preamble(
         return Err(BeadComposeError::PourAuthorizationRequired);
     }
     validate_shape(request, render_by)?;
-    for (key, value) in &request.bead_variables {
+    for key in request.bead_variables.keys() {
         if !valid_bead_key(key) {
             return Err(BeadComposeError::BeadVariableKeyInvalid { key: key.clone() });
         }
-        if values_passed_to_bd && value.contains('\0') {
-            return Err(BeadComposeError::BeadVariableValueInvalid {
-                key: key.clone(),
-                value: value.clone(),
-            });
+    }
+    if values_passed_to_bd {
+        for (key, value) in &request.bead_variables {
+            if value.contains('\0') {
+                return Err(BeadComposeError::BeadVariableValueInvalid {
+                    key: key.clone(),
+                    value: value.clone(),
+                });
+            }
         }
     }
     Ok(())
@@ -616,32 +623,32 @@ fn validate_shape(
 ) -> Result<(), BeadComposeError> {
     let message = if crate::graph::is_attach(request.operation) {
         if request.parent.is_none() {
-            Some("attach requires parent")
+            Some(crate::error::messages::ATTACH_PARENT_REQUIRED)
         } else if request.ref_.is_none() {
-            Some("attach requires ref")
+            Some(crate::error::messages::ATTACH_REF_REQUIRED)
         } else if render_by == BeadRenderBy::Bd && !request.bead_variables.is_empty() {
-            Some("attach forbids bead_variables")
+            Some(crate::error::messages::ATTACH_VARIABLES_FORBIDDEN)
         } else {
             None
         }
     } else if request.operation.is_repour() {
         if request.parent.is_none() {
-            Some("repour requires parent (the pour root, or the attach parent with ref)")
+            Some(crate::error::messages::REPOUR_PARENT_REQUIRED)
         } else if render_by == BeadRenderBy::Bd && !request.bead_variables.is_empty() {
-            Some("repour forbids bead_variables")
+            Some(crate::error::messages::REPOUR_VARIABLES_FORBIDDEN)
         } else {
             None
         }
     } else if request.parent.is_some() {
-        Some("non-attach operations forbid parent")
+        Some(crate::error::messages::NON_ATTACH_PARENT_FORBIDDEN)
     } else if request.ref_.is_some() {
-        Some("non-attach operations forbid ref")
+        Some(crate::error::messages::NON_ATTACH_REF_FORBIDDEN)
     } else if matches!(
         request.operation,
         BeadOperation::Render | BeadOperation::Validate
     ) && !request.relations.is_empty()
     {
-        Some("render and validate forbid relations")
+        Some(crate::error::messages::RENDER_RELATIONS_FORBIDDEN)
     } else {
         None
     };
@@ -669,7 +676,7 @@ fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
         .parent()
         .ok_or_else(|| BeadComposeError::OutputPathInvalid {
             path: public_path.clone(),
-            rule: String::from("an existing parent directory and file name are required"),
+            rule: crate::error::messages::OUTPUT_PARENT_AND_NAME_REQUIRED.into(),
         })?;
     let parent = fs::canonicalize(parent).map_err(|error| {
         let rule = if error.kind() == std::io::ErrorKind::NotFound {
@@ -678,12 +685,11 @@ fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
             } else {
                 public_path_display(parent)
             };
-            format!(
-                "parent directory `{parent_display}` for `{}` must exist",
-                public_path_display(path)
-            )
+            crate::error::messages::OUTPUT_PARENT_MISSING
+                .replace("{0}", &parent_display)
+                .replace("{1}", &public_path_display(path))
         } else {
-            String::from("parent directory must be resolvable")
+            crate::error::messages::OUTPUT_PARENT_UNRESOLVABLE.to_owned()
         };
         BeadComposeError::OutputPathInvalid {
             path: public_path.clone(),
@@ -693,17 +699,15 @@ fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
     if !parent.is_dir() {
         return Err(BeadComposeError::OutputPathInvalid {
             path: public_path.clone(),
-            rule: format!(
-                "parent `{}` must be a directory",
-                public_path_display(&parent)
-            ),
+            rule: crate::error::messages::OUTPUT_PARENT_NOT_DIRECTORY
+                .replace("{0}", &public_path_display(&parent)),
         });
     }
     let name = path
         .file_name()
         .ok_or_else(|| BeadComposeError::OutputPathInvalid {
             path: public_path.clone(),
-            rule: String::from("path must include a file name"),
+            rule: crate::error::messages::OUTPUT_NAME_REQUIRED.into(),
         })?;
     Ok(parent.join(name))
 }
@@ -1023,27 +1027,36 @@ pub(crate) mod tests {
                 .unwrap()
                 .contains("peer content")
         );
+        let canonical_work = fs::canonicalize(&work).unwrap();
         request.allowed_roots = vec!["../missing".into()];
-        assert!(matches!(
-            crate::execute::execute(crate::execute::ExecuteInput::new(
-                &request,
-                &bd_options(),
-                &runner
-            ))
-            .map(|outcome| outcome.receipt),
-            Err(BeadComposeError::TemplatePathInvalid { .. })
-        ));
+        let error = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .expect_err("a missing allowed root is invalid");
+        let BeadComposeError::TemplatePathInvalid { path, .. } = error else {
+            panic!("expected invalid allowed-root path, got {error}");
+        };
+        assert_eq!(
+            path,
+            crate::paths::public_path_buf(&canonical_work.join("../missing"))
+        );
         fs::write(dir.path().join("not-a-directory"), "file").unwrap();
         request.allowed_roots = vec!["../not-a-directory".into()];
-        assert!(matches!(
-            crate::execute::execute(crate::execute::ExecuteInput::new(
-                &request,
-                &bd_options(),
-                &runner
-            ))
-            .map(|outcome| outcome.receipt),
-            Err(BeadComposeError::TemplatePathInvalid { .. })
-        ));
+        let error = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .expect_err("a file cannot be an allowed root");
+        let BeadComposeError::TemplatePathInvalid { path, .. } = error else {
+            panic!("expected invalid allowed-root path, got {error}");
+        };
+        assert_eq!(
+            path,
+            crate::paths::public_path_buf(&canonical_work.join("../not-a-directory"))
+        );
         request.allowed_roots = vec!["../peer".into()];
         request.rendered_formula = peer.join("outside.formula.toml");
         assert!(matches!(
@@ -1600,6 +1613,28 @@ pub(crate) mod tests {
         .expect_err("authorization must retain precedence");
         assert_eq!(error.code(), "BEADS_POUR_AUTH_REQUIRED");
         assert!(runner.calls.lock().expect("calls lock").is_empty());
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn invalid_bead_keys_precede_invalid_values_in_later_keys() {
+        let root = workspace();
+        let mut request = request(&root, BeadOperation::Render);
+        request
+            .bead_variables
+            .insert(String::from("z_valid"), String::from("invalid\0value"));
+        request
+            .bead_variables
+            .insert(String::from("é-invalid"), String::from("value"));
+
+        let error = super::validate_request_preamble(&request, crate::BeadRenderBy::Bd, true)
+            .expect_err("all keys must be checked before any value");
+
+        assert_eq!(
+            error.code(),
+            "BEADS_VARIABLE_KEY_INVALID",
+            "the bad key follows the NUL value in BTreeMap order"
+        );
         fs::remove_dir_all(root).expect("cleanup");
     }
 
