@@ -225,13 +225,12 @@ impl PendingCreate {
             args.push("--dry-run".into());
         }
         args.push("--json".into());
-        let output = runtime.invoke_presenting(args, Some((plan_input.path(), &public_path)))?;
+        let presented = crate::paths::Presented::paths(plan_input.path(), &public_path);
+        let output = runtime.invoke_presenting(args, Some(&presented))?;
         let command = runtime.last_argv();
         if output.exit_status != Some(0) {
-            let presented_output = output.presented(
-                plan_input.path().to_string_lossy().as_ref(),
-                public_path.to_string_lossy().as_ref(),
-            );
+            let presented_output =
+                crate::paths::Presented::paths(plan_input.path(), &public_path).output(&output);
             return Err(BeadComposeError::GraphApplyFailed {
                 command,
                 status: output.exit_status,
@@ -288,20 +287,23 @@ impl PendingCreate {
                     .or_else(|| self.graph.parent.clone());
             }
         }
-        let endpoints: Vec<_> = self
-            .endpoints
+        let resolved = self
+            .graph
+            .edges
             .iter()
-            .map(|(from, to)| {
-                let from = from
+            .map(|edge| {
+                let from = edge
+                    .from
                     .resolve(&self.graph)
                     .ok_or(messages::EDGE_SOURCE_UNRESOLVED)?;
-                let to = to
+                let to = edge
+                    .to
                     .resolve(&self.graph)
                     .ok_or(messages::EDGE_DESTINATION_UNRESOLVED)?;
                 Ok((from, to))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        for (edge, (from, to)) in self.graph.edges.iter_mut().zip(endpoints) {
+        for (edge, (from, to)) in self.graph.edges.iter_mut().zip(resolved) {
             edge.from = from;
             edge.to = to;
             if edge.action == BeadEdgeAction::Add {

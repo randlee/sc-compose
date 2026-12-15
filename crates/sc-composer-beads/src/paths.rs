@@ -35,6 +35,29 @@ pub(crate) fn public_path_buf(path: &Path) -> PathBuf {
     PathBuf::from(public_path_display(path))
 }
 
+/// Rewrites a private snapshot path to the corresponding user-visible path.
+pub(crate) struct Presented {
+    private: String,
+    public: String,
+}
+
+impl Presented {
+    pub(crate) fn paths(private: &Path, public: &Path) -> Self {
+        Self {
+            private: public_path_display(private),
+            public: public_path_display(public),
+        }
+    }
+
+    pub(crate) fn text(&self, text: &str) -> String {
+        text.replace(&self.private, &self.public)
+    }
+
+    pub(crate) fn output(&self, output: &crate::ProcessOutput) -> crate::ProcessOutput {
+        output.presented(&self.private, &self.public)
+    }
+}
+
 #[cfg(all(not(windows), not(test)))]
 pub(crate) fn public_path_display(path: &Path) -> String {
     path.to_string_lossy().into_owned()

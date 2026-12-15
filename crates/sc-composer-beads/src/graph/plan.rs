@@ -23,7 +23,6 @@ pub(super) struct PendingCreate {
     pub(super) graph: BeadGraph,
     pub(super) payload: Value,
     pub(super) keys: BTreeMap<PlanKey, Option<StepId>>,
-    pub(super) endpoints: Vec<(GraphEndpoint, GraphEndpoint)>,
     /// Missing edges between two existing beads; `bd create --graph` cannot add them.
     pub(super) dep_adds: Vec<(BeadId, BeadId, GraphDependencyType)>,
     pub(super) dep_removes: Vec<(BeadId, BeadId)>,
@@ -61,13 +60,6 @@ impl GraphEndpoint {
             Self::Step(step) => graph.ids.get(step).cloned().map(Self::Bead),
             Self::Root => graph.parent.clone().map(Self::Bead),
         }
-    }
-}
-
-fn planned_endpoint(endpoint: &BeadEndpoint) -> GraphEndpoint {
-    match endpoint {
-        BeadEndpoint::Bead(id) => GraphEndpoint::Bead(id.clone()),
-        BeadEndpoint::Step(id) => GraphEndpoint::Step(id.clone()),
     }
 }
 
@@ -392,7 +384,6 @@ fn create_nodes(
     PendingCreate {
         graph,
         payload: json!({"nodes": nodes}),
-        endpoints: Vec::new(),
         dep_adds: Vec::new(),
         dep_removes: Vec::new(),
         updates: Vec::new(),
@@ -456,9 +447,6 @@ fn plan_edges(
     let mut edges = Vec::new();
     let mut declared = BTreeSet::new();
     for (from, to, kind) in planned_edges {
-        pending
-            .endpoints
-            .push((planned_endpoint(&from), planned_endpoint(&to)));
         let from = endpoint(&from, ids, missing, attach);
         let to = endpoint(&to, ids, missing, attach);
         let existing = check_edge(&from, &to, &kind, &existing_edges, &mut absent)?;
@@ -541,10 +529,6 @@ fn plan_parent_edges(
     absent: &mut Vec<MissingEdge>,
 ) -> Result<(), BeadComposeError> {
     for step in &v.steps {
-        pending.endpoints.push((
-            GraphEndpoint::Step(step.id.clone()),
-            anchor(v).map_or(GraphEndpoint::Root, |id| GraphEndpoint::Bead(id.clone())),
-        ));
         let from = endpoint(&BeadEndpoint::Step(step.id.clone()), ids, missing, attach);
         let to = anchor(v).filter(|_| attach).map_or_else(
             || Endpoint::Planned {

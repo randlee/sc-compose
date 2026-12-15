@@ -99,22 +99,15 @@ fn validation_failure(errors: &[sc_composer::Diagnostic]) -> BeadComposeError {
 }
 
 fn compose_failure(error: sc_composer::ComposeError) -> BeadComposeError {
-    let message = error
-        .diagnostics()
-        .into_iter()
-        .map(|diagnostic| diagnostic.message)
-        .collect::<Vec<_>>()
-        .join("; ");
     BeadComposeError::RenderFailed {
-        message,
+        message: "formula composition failed".into(),
         source: Some(Box::new(error)),
     }
 }
 
 fn render_failure(error: sc_composer::RenderError) -> BeadComposeError {
-    let message = error.message().to_owned();
     BeadComposeError::RenderFailed {
-        message,
+        message: "formula rendering failed".into(),
         source: Some(Box::new(error)),
     }
 }

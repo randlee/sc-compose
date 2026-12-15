@@ -12,14 +12,14 @@ use crate::contract::{
 };
 use crate::error::{BeadComposeError, short_cause};
 use crate::execute::{NormalizedRequest, ReceiptDraft, process_receipt};
-use crate::paths::{public_path_buf, public_path_display};
+use crate::paths::{Presented, public_path_buf, public_path_display};
 use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner};
 use crate::snapshot::InputSnapshot;
 use plan::{GraphPlan, PendingCreate, PlanKey};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 pub(crate) fn is_attach(operation: BeadOperation) -> bool {
@@ -172,12 +172,11 @@ fn run(
         "--json".into(),
     ];
     let output = runtime.invoke(args)?;
+    let paths = Presented::paths(formula_input.path(), &runtime.normalized.rendered_formula);
     // Map the private snapshot path to its public source before the typed
     // cause exists; the raw output is only parsed, never reported.
-    let snapshot = public_path_display(formula_input.path());
-    let source = public_path_display(&runtime.normalized.rendered_formula);
     if output.exit_status != Some(0) {
-        let presented = output.presented(&snapshot, &source);
+        let presented = paths.output(&output);
         return Err(BeadComposeError::CookFailed {
             exit_status: output.exit_status,
             cause: process_failure_cause(&presented),
@@ -186,7 +185,7 @@ fn run(
     let cooked =
         serde_json::from_str(&output.stdout).map_err(|error| BeadComposeError::CookFailed {
             exit_status: output.exit_status,
-            cause: short_cause(&error.to_string().replace(snapshot.as_str(), &source)),
+            cause: short_cause(&paths.text(&error.to_string())),
         })?;
     let mode = if graph_mode_is_pour(request) {
         BeadGraphMode::Pour
@@ -486,19 +485,10 @@ impl Runtime<'_> {
     fn invoke_presenting(
         &mut self,
         args: Vec<String>,
-        source: Option<(&Path, &Path)>,
+        source: Option<&Presented>,
     ) -> Result<ProcessOutput, BeadComposeError> {
-        let present_text = |text: &str| {
-            source.map_or_else(
-                || text.to_owned(),
-                |(private, public)| {
-                    text.replace(
-                        private.to_string_lossy().as_ref(),
-                        public.to_string_lossy().as_ref(),
-                    )
-                },
-            )
-        };
+        let present_text =
+            |text: &str| source.map_or_else(|| text.to_owned(), |paths| paths.text(text));
         let spec = CommandSpec {
             executable: self.bd.clone(),
             args,
@@ -535,15 +525,7 @@ impl Runtime<'_> {
         })?;
         // Normalize complete streams before receipt excerpts truncate them,
         // retaining the original stdout for semantic response parsing.
-        let presented_output = source.map_or_else(
-            || output.clone(),
-            |(private, public)| {
-                output.presented(
-                    private.to_string_lossy().as_ref(),
-                    public.to_string_lossy().as_ref(),
-                )
-            },
-        );
+        let presented_output = source.map_or_else(|| output.clone(), |paths| paths.output(&output));
         self.stages.push(process_receipt(
             self.stage,
             &presented_spec,
@@ -747,6 +729,7 @@ mod presentation_tests {
     use super::*;
     use crate::fs_fixture::temp_root;
     use std::io;
+    use std::path::Path;
 
     #[test]
     fn capture_failure_after_spawn_is_not_bd_unavailable() {
@@ -971,6 +954,7 @@ mod presentation_tests {
             compare_only: false,
             applied_changes: Vec::new(),
         };
+        let paths = Presented::paths(private, public);
         let output = runtime
             .invoke_presenting(
                 vec![
@@ -978,7 +962,7 @@ mod presentation_tests {
                     "--graph".into(),
                     private.to_string_lossy().into_owned(),
                 ],
-                Some((private, public)),
+                Some(&paths),
             )
             .unwrap();
         assert_eq!(
@@ -1022,6 +1006,7 @@ mod presentation_tests {
             compare_only: false,
             applied_changes: Vec::new(),
         };
+        let paths = Presented::paths(private, public);
         let error = runtime
             .invoke_presenting(
                 vec![
@@ -1029,7 +1014,7 @@ mod presentation_tests {
                     "--graph".into(),
                     private.to_string_lossy().into_owned(),
                 ],
-                Some((private, public)),
+                Some(&paths),
             )
             .unwrap_err();
         assert!(matches!(

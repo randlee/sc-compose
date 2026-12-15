@@ -500,14 +500,14 @@ impl BeadCode {
         code: BeadComposeError::GRAPH_DIRTY_CODE,
         class: BeadErrorClass::Execution,
         stage: Some(BeadStage::Repour),
-        message: "database has uncommitted changes; run bd dolt commit or use --allow-uncommitted",
+        message: "database has uncommitted changes",
         recovery: Some("Run bd dolt commit or use --allow-uncommitted."),
     };
     pub(super) const GRAPH_DIRTY_UNKNOWN: Self = Self {
         code: BeadComposeError::GRAPH_DIRTY_UNKNOWN_CODE,
         class: BeadErrorClass::Execution,
         stage: Some(BeadStage::Repour),
-        message: "database cleanliness is unknown: {0}; run bd dolt commit or use --allow-uncommitted",
+        message: "database cleanliness is unknown: {0}",
         recovery: Some("Run bd dolt commit or use --allow-uncommitted."),
     };
     pub(super) const GRAPH_APPLY_PARTIAL: Self = Self {

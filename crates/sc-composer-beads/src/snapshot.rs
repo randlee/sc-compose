@@ -98,7 +98,7 @@ pub(crate) fn render_error(
     error: impl std::error::Error + Send + Sync + 'static,
 ) -> BeadComposeError {
     BeadComposeError::RenderFailed {
-        message: error.to_string(),
+        message: "formula input preparation failed".into(),
         source: Some(Box::new(error)),
     }
 }
@@ -125,10 +125,13 @@ pub(crate) fn sibling_unique(
 
 pub(crate) fn output_error(destination: &Path, error: BeadComposeError) -> BeadComposeError {
     match error {
-        BeadComposeError::RenderFailed { message, .. } => BeadComposeError::OutputPathInvalid {
-            path: public_path_buf(destination),
-            rule: sc_composer::msg!(messages::PUBLISH_OUTPUT, message),
-        },
+        BeadComposeError::RenderFailed { message, source } => {
+            let cause = source.map_or(message, |source| source.to_string());
+            BeadComposeError::OutputPathInvalid {
+                path: public_path_buf(destination),
+                rule: sc_composer::msg!(messages::PUBLISH_OUTPUT, cause),
+            }
+        }
         other => other,
     }
 }
@@ -137,9 +140,40 @@ pub(crate) fn output_error(destination: &Path, error: BeadComposeError) -> BeadC
 mod tests {
     use std::error::Error;
 
+    fn error_chain(error: &(dyn Error + 'static)) -> String {
+        let mut messages = Vec::new();
+        let mut current = Some(error);
+        while let Some(error) = current {
+            messages.push(error.to_string());
+            current = error.source();
+        }
+        messages.join(": ")
+    }
+
     #[test]
     fn render_error_retains_io_source() {
         let error = super::render_error(std::io::Error::other("controlled snapshot failure"));
         assert!(Error::source(&error).is_some());
+        assert_eq!(
+            error_chain(&error)
+                .matches("controlled snapshot failure")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn output_error_keeps_render_source_text_once() {
+        let error = super::output_error(
+            std::path::Path::new("out.formula.json"),
+            super::render_error(std::io::Error::other("controlled snapshot failure")),
+        );
+        assert_eq!(
+            error
+                .to_string()
+                .matches("controlled snapshot failure")
+                .count(),
+            1
+        );
     }
 }

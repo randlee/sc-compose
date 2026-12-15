@@ -5,7 +5,6 @@ use serde::{Serialize, Serializer};
 use serde_json::{Value, json};
 
 use crate::BeadComposeError;
-use crate::error::{graph_apply_recovery, messages};
 
 /// Project staging-cleanup warnings into the shared diagnostic envelope.
 #[must_use]
@@ -43,30 +42,20 @@ fn error_envelope(error: &BeadComposeError) -> crate::BeadDiagnostic {
     if let BeadComposeError::CleanupFailed { error, .. } = error {
         return error_envelope(error);
     }
-    let template = error.spec().recovery;
-    let (details, recovery) = match error {
-        BeadComposeError::GraphPlanChanged { reason, changes } => (
-            Some(json!({ "reason": reason, "changes": changes })),
-            template.map(|text| {
-                let changes = crate::revision::change_summary(changes);
-                sc_composer::msg!(text, reason, changes)
-            }),
-        ),
-        BeadComposeError::GraphApplyFailed { command, .. } => (
-            error_details(error),
-            Some(graph_apply_recovery(command).to_owned()),
-        ),
-        BeadComposeError::GraphApplyPartial { details } if details.outcome_uncertain => (
-            Some(json!(details)),
-            Some(messages::PARTIAL_UNCERTAIN_RECOVERY.to_owned()),
-        ),
-        _ => (error_details(error), template.map(str::to_owned)),
+    let details = match error {
+        BeadComposeError::GraphPlanChanged { reason, changes } => {
+            Some(json!({ "reason": reason, "changes": changes }))
+        }
+        BeadComposeError::GraphApplyPartial { details } if details.outcome_uncertain => {
+            Some(json!(details))
+        }
+        _ => error_details(error),
     };
     crate::BeadDiagnostic {
         code: error.code().to_owned(),
         message: error.to_string(),
         details,
-        recovery,
+        recovery: error.recovery(),
     }
 }
 

@@ -408,8 +408,18 @@ fn revision_errors_map_to_repour_and_partial_recovery_matches_uncertainty() {
             cause_code: "PROBE_FAILED".into(),
         },
     ];
-    for error in errors {
+    for error in &errors {
         assert_eq!(error.stage(), Some(BeadStage::Repour), "{}", error.code());
+    }
+    for error in errors.iter().filter(|error| {
+        matches!(
+            error,
+            BeadComposeError::GraphDirty | BeadComposeError::GraphDirtyUnknown { .. }
+        )
+    }) {
+        let value = serde_json::to_value(error).unwrap();
+        let recovery = value["recovery"].as_str().expect("recovery guidance");
+        assert!(error.to_string().contains(recovery));
     }
     for uncertain in [false, true] {
         let error = BeadComposeError::GraphApplyPartial {

@@ -178,7 +178,13 @@ fn capture_child(
         )?;
     }
 
-    join_capture_readers(stdout_reader, stderr_reader)?;
+    // Always join both readers before propagating either panic. A panic in the
+    // first reader must not detach the other reader's thread.
+    let stdout_join = stdout_reader.join();
+    let stderr_join = stderr_reader.join();
+    if stdout_join.is_err() || stderr_join.is_err() {
+        return Err(io::Error::other("child output reader panicked"));
+    }
 
     let (stdout, stderr) = capture.finish()?;
     debug_assert!(
@@ -352,16 +358,6 @@ where
     }
 }
 
-fn join_capture_readers(
-    stdout: thread::JoinHandle<()>,
-    stderr: thread::JoinHandle<()>,
-) -> io::Result<()> {
-    let panicked = |_payload| io::Error::other("child output reader panicked");
-    let stdout = stdout.join().map_err(panicked);
-    let stderr = stderr.join().map_err(panicked);
-    stdout.and(stderr)
-}
-
 #[derive(Debug)]
 struct OutputLimitError(usize);
 
@@ -467,17 +463,6 @@ mod tests {
     }
 
     #[test]
-    fn disconnected_capture_receiver_is_directly_observable() {
-        let (sender, receiver) = mpsc::channel::<CaptureEvent>();
-        drop(sender);
-
-        assert!(matches!(
-            receiver.try_recv(),
-            Err(mpsc::TryRecvError::Disconnected)
-        ));
-    }
-
-    #[test]
     fn output_completion_waits_for_both_streams() {
         let mut capture = CaptureTracker::new();
         capture.observe(CaptureEvent::Completed(
@@ -517,18 +502,6 @@ mod tests {
         ));
         assert!(!reader_failure.limit_exceeded);
         assert!(reader_failure.requires_contained_termination());
-    }
-
-    #[test]
-    fn actual_reader_panic_is_reported_after_both_threads_finish() {
-        let finished = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let other = std::sync::Arc::clone(&finished);
-        let first = std::thread::spawn(|| panic!("synthetic reader panic"));
-        let second =
-            std::thread::spawn(move || other.store(true, std::sync::atomic::Ordering::SeqCst));
-        let error = super::join_capture_readers(first, second).expect_err("reader panic");
-        assert!(finished.load(std::sync::atomic::Ordering::SeqCst));
-        assert_eq!(error.kind(), std::io::ErrorKind::Other);
     }
 
     #[test]

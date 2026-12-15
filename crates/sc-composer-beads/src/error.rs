@@ -250,7 +250,7 @@ pub enum BeadComposeError {
     },
     /// Formula rendering failed before Beads validation.
     RenderFailed {
-        /// Rendering failure details retained for diagnostics.
+        /// Context for the rendering failure, separate from its source text.
         message: String,
         /// Underlying rendering or filesystem failure, when one is available.
         #[source]
@@ -436,6 +436,23 @@ impl BeadComposeError {
         self.spec().code
     }
 
+    /// Return recovery guidance from the same source used by text and JSON.
+    pub(crate) fn recovery(&self) -> Option<String> {
+        match self {
+            Self::CleanupFailed { error, .. } => error.recovery(),
+            Self::GraphPlanChanged { reason, changes } => {
+                let template = self.spec().recovery?;
+                let changes = crate::revision::change_summary(changes);
+                Some(sc_composer::msg!(template, reason, changes))
+            }
+            Self::GraphApplyFailed { command, .. } => Some(graph_apply_recovery(command).into()),
+            Self::GraphApplyPartial { details } if details.outcome_uncertain => {
+                Some(messages::PARTIAL_UNCERTAIN_RECOVERY.into())
+            }
+            _ => self.spec().recovery.map(str::to_owned),
+        }
+    }
+
     /// Return this condition's row of the [`BeadCode`] table.
     pub(crate) const fn spec(&self) -> BeadCode {
         match self {
@@ -573,9 +590,7 @@ impl Display for BeadComposeError {
             Self::ProcessOutputLimitExceeded { stage, limit_bytes } => {
                 fill!(m, stage = format!("{stage:?}"), limit_bytes)
             }
-            Self::CookFailed { cause, .. } | Self::GraphDirtyUnknown { cause, .. } => {
-                fill!(m, cause)
-            }
+            Self::CookFailed { cause, .. } => fill!(m, cause),
             _ => self.graph_text(m),
         };
         f.write_str(&text)
@@ -598,6 +613,13 @@ impl BeadComposeError {
                     reason,
                     changes = crate::revision::change_summary(changes)
                 )
+            }
+            Self::GraphDirty | Self::GraphDirtyUnknown { .. } => {
+                let message = match self {
+                    Self::GraphDirtyUnknown { cause, .. } => fill!(m, cause),
+                    _ => m.to_owned(),
+                };
+                format!("{message}; {}", self.recovery().unwrap_or_default())
             }
             Self::GraphApplyPartial { details } => fill!(m, details),
             Self::GraphConflict { id, reason } => fill!(m, id, reason),
