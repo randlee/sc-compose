@@ -8,7 +8,6 @@
 //! and every field the plan does not mention are never read as drift and never
 //! written.
 
-use super::plan::GraphReader;
 use super::validate::ValidatedGraph;
 use crate::GraphField;
 use crate::contract::{BeadGraphMode, BeadId, GraphRef, PROVENANCE_KEY, StepId};
@@ -56,7 +55,7 @@ fn conflict(id: &BeadId, reason: GraphConflictReason) -> BeadComposeError {
 pub(super) fn discover(
     v: &ValidatedGraph,
     root: &BeadId,
-    reader: &mut impl GraphReader,
+    reader: &mut super::Runtime<'_>,
 ) -> Result<Existing, BeadComposeError> {
     let mut rows = reader.issues(std::slice::from_ref(root))?;
     let root_row = rows
@@ -115,7 +114,7 @@ pub(super) fn discover_attach(
     v: &ValidatedGraph,
     ids: &BTreeMap<StepId, BeadId>,
     found: &BTreeMap<BeadId, Value>,
-    reader: &mut impl GraphReader,
+    reader: &mut super::Runtime<'_>,
 ) -> Result<Existing, BeadComposeError> {
     let mut existing = Existing {
         ids: BTreeMap::new(),

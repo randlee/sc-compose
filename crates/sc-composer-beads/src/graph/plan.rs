@@ -12,20 +12,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(super) trait GraphReader {
-    fn issues(&mut self, ids: &[BeadId]) -> Result<BTreeMap<BeadId, Value>, BeadComposeError>;
-    fn dependencies(
-        &mut self,
-        id: &BeadId,
-    ) -> Result<Vec<(BeadId, GraphDependencyType)>, BeadComposeError>;
-    fn dependents(
-        &mut self,
-        id: &BeadId,
-    ) -> Result<Vec<(BeadId, GraphDependencyType)>, BeadComposeError>;
-    /// The stored rows of the direct children of `root`, keyed by bead id.
-    fn children(&mut self, root: &BeadId) -> Result<BTreeMap<BeadId, Value>, BeadComposeError>;
-}
-
 pub(super) enum GraphPlan {
     Noop(BeadGraph),
     Create(PendingCreate),
@@ -40,7 +26,7 @@ pub(super) struct PendingCreate {
     pub(super) endpoints: Vec<(GraphEndpoint, GraphEndpoint)>,
     /// Missing edges between two existing beads; `bd create --graph` cannot add them.
     pub(super) dep_adds: Vec<(BeadId, BeadId, GraphDependencyType)>,
-    pub(super) dep_removes: Vec<(BeadId, BeadId, GraphDependencyType)>,
+    pub(super) dep_removes: Vec<(BeadId, BeadId)>,
     /// Field updates of existing beads (repour only).
     pub(super) updates: Vec<NodeUpdate>,
 }
@@ -134,7 +120,7 @@ fn endpoint(
 pub(super) fn plan(
     v: &ValidatedGraph,
     advanced: bool,
-    reader: &mut impl GraphReader,
+    reader: &mut super::Runtime<'_>,
 ) -> Result<GraphPlan, BeadComposeError> {
     // A repour anchors new nodes under the pour root exactly as attach does
     // under its parent: no root node is created and step keys are bare.
@@ -462,7 +448,7 @@ fn plan_edges(
     attach: bool,
     advanced: bool,
     repoured: Option<&Existing>,
-    reader: &mut impl GraphReader,
+    reader: &mut super::Runtime<'_>,
     pending: &mut PendingCreate,
 ) -> Result<Vec<Value>, BeadComposeError> {
     let (planned_edges, existing_edges) = read_edges(v, ids, missing, attach, repoured, reader)?;
@@ -522,9 +508,7 @@ fn note_revision_edges(
         let inside_from = owned.contains(from);
         let inside_to = owned.contains(to);
         if inside_from && inside_to && !declared.contains(&(from.clone(), to.clone())) {
-            pending
-                .dep_removes
-                .push((from.clone(), to.clone(), kind.clone()));
+            pending.dep_removes.push((from.clone(), to.clone()));
             pending
                 .graph
                 .changes
@@ -676,7 +660,7 @@ fn validate_post_delta_cycles(
     let removed: BTreeSet<_> = pending
         .dep_removes
         .iter()
-        .map(|(from, to, _)| (from.clone(), to.clone()))
+        .map(|(from, to)| (from.clone(), to.clone()))
         .collect();
     let mut edges: BTreeMap<GraphEndpoint, BTreeSet<GraphEndpoint>> = BTreeMap::new();
     for ((from, to), kind) in existing {
@@ -739,7 +723,7 @@ fn read_edges(
     missing: &BTreeSet<StepId>,
     attach: bool,
     existing: Option<&Existing>,
-    reader: &mut impl GraphReader,
+    reader: &mut super::Runtime<'_>,
 ) -> Result<(PlannedEdges, ExistingEdges), BeadComposeError> {
     let mut planned_edges = Vec::new();
     for step in &v.steps {

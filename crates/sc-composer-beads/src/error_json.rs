@@ -1,28 +1,27 @@
 //! Shared adapter serialization for stable errors and graph recovery details.
 
+use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use serde_json::{Value, json};
 
 use crate::BeadComposeError;
-
-#[derive(Serialize)]
-struct ErrorEnvelope<'a> {
-    code: &'a str,
-    message: String,
-    details: Option<Value>,
-    recovery: Option<String>,
-}
 
 impl Serialize for BeadComposeError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        error_envelope(self).serialize(serializer)
+        let envelope = error_envelope(self);
+        let mut map = serializer.serialize_map(Some(4))?;
+        map.serialize_entry("code", &envelope.code)?;
+        map.serialize_entry("message", &envelope.message)?;
+        map.serialize_entry("details", &envelope.details)?;
+        map.serialize_entry("recovery", &envelope.recovery)?;
+        map.end()
     }
 }
 
-fn error_envelope(error: &BeadComposeError) -> ErrorEnvelope<'static> {
+fn error_envelope(error: &BeadComposeError) -> crate::BeadDiagnostic {
     if let BeadComposeError::CleanupFailed { error, .. } = error {
         return error_envelope(error);
     }
@@ -58,8 +57,8 @@ fn error_envelope(error: &BeadComposeError) -> ErrorEnvelope<'static> {
         (_, Some((details, recovery))) => (Some(details), Some(recovery.to_owned())),
         (_, None) => (None, None),
     };
-    ErrorEnvelope {
-        code: error.code(),
+    crate::BeadDiagnostic {
+        code: error.code().to_owned(),
         message: error.to_string(),
         details,
         recovery,
@@ -163,17 +162,8 @@ fn revision_error_context(error: &BeadComposeError) -> Option<(Value, &'static s
     }
 }
 
-fn diagnostic_from_envelope(envelope: ErrorEnvelope<'_>) -> crate::BeadDiagnostic {
-    crate::BeadDiagnostic {
-        code: envelope.code.into(),
-        message: envelope.message,
-        details: envelope.details,
-        recovery: envelope.recovery,
-    }
-}
-
 pub(crate) fn diagnostic(error: &BeadComposeError) -> crate::BeadDiagnostic {
-    diagnostic_from_envelope(error_envelope(error))
+    error_envelope(error)
 }
 
 impl crate::BeadDiagnostic {
@@ -209,6 +199,6 @@ impl crate::BeadDiagnostic {
             .as_mut()?
             .as_object_mut()?
             .insert("rule".into(), Value::String(field.rule().into()));
-        Some(diagnostic_from_envelope(envelope))
+        Some(envelope)
     }
 }

@@ -74,16 +74,12 @@ fn run_direct_pour_with_cleanup(
         render_by: input.render_by,
         strict: input.strict,
     };
-    let outcome = crate::execute(crate::ExecuteInput {
-        request: &request,
-        options: &options,
-        root: input.parent.take(),
-        allow_uncommitted: input.allow_uncommitted,
-        host_roots: &input.allowed_roots,
-        bd: input.bd_executable.as_deref(),
-        runner,
-    })
-    .map(|outcome| DirectPourOutcome {
+    let mut execution = crate::ExecuteInput::new(&request, &options, runner);
+    execution.root = input.parent.take();
+    execution.allow_uncommitted = input.allow_uncommitted;
+    execution.host_roots = &input.allowed_roots;
+    execution.bd = input.bd_executable.as_deref();
+    let outcome = crate::execute(execution).map(|outcome| DirectPourOutcome {
         ephemeral_paths: staging.ephemeral_fields(&outcome.receipt),
         receipt: outcome.receipt,
         diagnostics: outcome.diagnostics,
@@ -276,16 +272,16 @@ fn direct_rendered_formula(
         .bd_executable
         .as_deref()
         .unwrap_or(Path::new(crate::runner::DEFAULT_BD));
-    Ok(
-        cached_active_formulas(root, executable, runner, active_cache)?
-            .filter(|registry| {
-                original_source
-                    .parent()
-                    .and_then(|parent| fs::canonicalize(parent).ok())
-                    == fs::canonicalize(registry).ok()
-            })
-            .map_or(staged_output, |registry| registry.join(registry_file)),
-    )
+    let registry = cached_active_formulas(root, executable, runner, active_cache)?;
+    if original_source
+        .parent()
+        .and_then(|parent| fs::canonicalize(parent).ok())
+        == fs::canonicalize(&registry).ok()
+    {
+        Ok(registry.join(registry_file))
+    } else {
+        Ok(staged_output)
+    }
 }
 
 fn direct_pour_request(
@@ -499,25 +495,27 @@ fn write_source_snapshot(
     Ok(snapshot_root.join(relative))
 }
 
-type RegistryCache = Option<Option<PathBuf>>;
+type RegistryCache = Option<PathBuf>;
 
 fn cached_active_formulas(
     root: &Path,
     executable: &Path,
     runner: &dyn ProcessRunner,
     cache: &mut RegistryCache,
-) -> Result<Option<PathBuf>, BeadComposeError> {
-    if cache.is_none() {
-        *cache = Some(active_formulas_with_runner(root, executable, runner)?);
+) -> Result<PathBuf, BeadComposeError> {
+    if let Some(active) = cache {
+        return Ok(active.clone());
     }
-    Ok(cache.clone().flatten())
+    let active = active_formulas_with_runner(root, executable, runner)?;
+    *cache = Some(active.clone());
+    Ok(active)
 }
 
 fn active_formulas_with_runner(
     root: &Path,
     executable: &Path,
     runner: &dyn ProcessRunner,
-) -> Result<Option<PathBuf>, BeadComposeError> {
+) -> Result<PathBuf, BeadComposeError> {
     let output = runner
         .run(&crate::pour::registry_where_spec(executable, root))
         .map_err(|source| {
@@ -544,7 +542,7 @@ fn active_formulas_with_runner(
             ))),
         }
     })?;
-    Ok(Some(path.join("formulas")))
+    Ok(path.join("formulas"))
 }
 
 fn resolve_direct_formula(
@@ -567,10 +565,7 @@ fn resolve_direct_formula(
         return Ok(None);
     }
     let active = cached_active_formulas(root, executable, runner, active_cache)?;
-    let mut directories = Vec::new();
-    if let Some(active) = active {
-        directories.push(active);
-    }
+    let mut directories = vec![active];
     directories.push(root.join(".beads/formulas"));
     if let Some(home) = std::env::home_dir() {
         directories.push(home.join(".beads/formulas"));
@@ -1054,7 +1049,7 @@ mod tests {
                     &mut cache
                 )
                 .unwrap(),
-                Some(PathBuf::from("/registry/formulas"))
+                PathBuf::from("/registry/formulas")
             );
         }
         let calls = fake.0.lock().unwrap();
@@ -1093,7 +1088,7 @@ mod tests {
         let executable = Path::new("/chosen/bd");
         assert_eq!(
             super::active_formulas_with_runner(root, executable, &fake).unwrap(),
-            Some(PathBuf::from("/registry/formulas"))
+            PathBuf::from("/registry/formulas")
         );
         assert_eq!(
             super::native_formula_source_with_runner(root, "found", executable, &fake).unwrap(),

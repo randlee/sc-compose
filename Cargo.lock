@@ -829,6 +829,7 @@ dependencies = [
  "sc-composer-beads",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

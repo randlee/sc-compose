@@ -38,6 +38,7 @@ All notable changes to this project will be documented in this file.
 - Removed the unused Rust `ParsedTemplate::from_parts_validated` constructor.
 - Rust custom-delimiter discovery uses `discover_tokens_with` and `Delimiters`.
 
+- `sc-composer-beads` removes the unused `execute_bead_request*` and `execute_graph_revision_with_runner` Rust wrapper APIs; use `execute(ExecuteInput)` instead.
 - Report index and verification reject sibling-report artifacts outside `reports/latest/<id>` with `ERR_CONFIG_PARSE` (exit 3), using the same artifact rule as publish-manifest.
 - Report family lookup rejects malformed `[[report]]` data with `ERR_CONFIG_PARSE` instead of ignoring it.
 

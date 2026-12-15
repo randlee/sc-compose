@@ -5,8 +5,8 @@ use crate::contract::{
 };
 use crate::error::BeadComposeError;
 use crate::execute::{
-    NormalizedRequest, StageFailure, append_variables, failed_last_stage_receipt, receipt,
-    run_stage, run_stage_with_output,
+    NormalizedRequest, ReceiptDraft, StageFailure, append_variables, run_stage,
+    run_stage_with_output,
 };
 use crate::paths::public_path_buf;
 use crate::runner::{CommandSpec, ProcessRunner};
@@ -37,12 +37,9 @@ pub(crate) fn execute_pour(
     )? {
         Ok(output) => output,
         Err(outcome) => {
-            return Ok(receipt(
-                request,
-                normalized.rendered_formula,
-                stages,
-                outcome,
-            ));
+            return Ok(
+                ReceiptDraft::new(request, normalized.rendered_formula, stages).finish(outcome),
+            );
         }
     };
     let active_beads_dir = match active_registry(&where_output.stdout) {
@@ -84,10 +81,11 @@ pub(crate) fn execute_pour(
         &active_beads_dir,
     ) {
         // Registry mode is selected by now, so the failure receipt names it.
-        let mut result =
-            failed_last_stage_receipt(request, normalized.rendered_formula, stages, &error);
-        result.pour_mode = Some(crate::BeadPourMode::Registry);
-        return Ok(result);
+        return Ok(
+            ReceiptDraft::new(request, normalized.rendered_formula, stages)
+                .pour_mode(crate::BeadPourMode::Registry)
+                .fail_last(&error),
+        );
     }
     // `bd mol pour` reads the formula by name from the registry.
     if normalized.defers_publish(request.operation) {
@@ -135,7 +133,7 @@ fn registry_error_receipt(
     if had_source {
         diagnostics(&error);
     }
-    failed_last_stage_receipt(request, rendered_formula, stages, &error)
+    ReceiptDraft::new(request, rendered_formula, stages).fail_last(&error)
 }
 
 fn run_registry_pour(
@@ -158,9 +156,11 @@ fn run_registry_pour(
         StageFailure::Pour
     };
     let outcome = run_stage(runner, failure, &pour, &mut stages)?.unwrap_or(BeadOutcome::Succeeded);
-    let mut result = receipt(request, normalized.rendered_formula, stages, outcome);
-    result.pour_mode = Some(crate::BeadPourMode::Registry);
-    Ok(result)
+    Ok(
+        ReceiptDraft::new(request, normalized.rendered_formula, stages)
+            .pour_mode(crate::BeadPourMode::Registry)
+            .finish(outcome),
+    )
 }
 
 fn pour_args(
@@ -231,20 +231,15 @@ fn refuse_registry_relations(
         crate::BeadStageOutcome::Failed { code: code.clone() },
         "relations are unavailable for registry pour".into(),
     ));
-    let mut result = receipt(
-        request,
-        normalized.rendered_formula,
-        stages,
-        BeadOutcome::Refused { code },
-    );
-    result.pour_mode = Some(crate::BeadPourMode::Registry);
-    result
+    ReceiptDraft::new(request, normalized.rendered_formula, stages)
+        .pour_mode(crate::BeadPourMode::Registry)
+        .finish(BeadOutcome::Refused { code })
 }
 
 #[cfg(test)]
 mod tests {
     use crate::execute::tests::{
-        FakeRunner, execute_bead_request_with_runner, request, success, where_output, workspace,
+        FakeRunner, bd_options, request, success, where_output, workspace,
     };
     use crate::paths::public_path_display;
     use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner};
@@ -263,7 +258,13 @@ mod tests {
         let mut req = request(root.path(), BeadOperation::PreviewPour);
         req.bead_variables.clear();
         let runner = FakeRunner::with_outputs([success("{}"), where_output(&invalid)]);
-        let receipt = execute_bead_request_with_runner(&req, &runner).unwrap();
+        let receipt = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &req,
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .unwrap();
         assert_eq!(
             receipt.outcome,
             BeadOutcome::Failed {
@@ -320,8 +321,13 @@ mod tests {
             request.pour_authorization = Some(PourAuthorization::CreatePersistentBeads);
             let runner = FakeRunner::with_outputs([success("{}"), where_output(&active_beads_dir)]);
 
-            let error = execute_bead_request_with_runner(&request, &runner)
-                .expect_err("outside output is a request error");
+            let error = crate::execute::execute(crate::execute::ExecuteInput::new(
+                &request,
+                &bd_options(),
+                &runner,
+            ))
+            .map(|outcome| outcome.receipt)
+            .expect_err("outside output is a request error");
             assert!(
                 matches!(
                     error,
@@ -367,7 +373,13 @@ mod tests {
             },
         };
 
-        let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let receipt = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("receipt");
         assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
         assert_eq!(receipt.pour_mode, Some(crate::BeadPourMode::Registry));
         assert!(destination.is_file());
@@ -393,7 +405,13 @@ mod tests {
             failed.exit_status = Some(1);
             let runner =
                 FakeRunner::with_outputs([success("{}"), where_output(&active_beads_dir), failed]);
-            let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+            let receipt = crate::execute::execute(crate::execute::ExecuteInput::new(
+                &request,
+                &bd_options(),
+                &runner,
+            ))
+            .map(|outcome| outcome.receipt)
+            .expect("receipt");
             assert!(
                 matches!(receipt.outcome, BeadOutcome::Failed { .. }),
                 "{operation:?}: {:?}",
@@ -420,7 +438,13 @@ mod tests {
         let mut failed = success("{}");
         failed.exit_status = Some(1);
         let runner = FakeRunner::with_outputs([success("{}"), failed]);
-        let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let receipt = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("receipt");
         assert!(matches!(receipt.outcome, BeadOutcome::Failed { .. }));
         assert_eq!(receipt.pour_mode, None);
         fs::remove_dir_all(root).expect("cleanup");
@@ -452,7 +476,13 @@ mod tests {
             },
         };
 
-        let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let receipt = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("receipt");
         assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
         assert_eq!(
             receipt.stages.last().map(|s| s.stage),
@@ -474,7 +504,13 @@ mod tests {
         request.rendered_formula = active_registry.join("example.formula.toml");
         let runner = FakeRunner::with_outputs([success("{}"), success("{\"not_path\":true}")]);
 
-        let result = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let result = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("receipt");
         assert_eq!(
             result.outcome,
             BeadOutcome::Failed {
@@ -506,7 +542,13 @@ mod tests {
             success("{}"),
         ]);
 
-        let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let receipt = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("receipt");
         assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
         assert_eq!(receipt.stages.len(), 4);
         let calls = runner.calls.lock().expect("calls lock");
@@ -583,7 +625,13 @@ mod tests {
         request.rendered_formula = toml;
         let runner = FakeRunner::with_outputs([success("{}"), where_output(&active_beads_dir)]);
 
-        let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let receipt = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("receipt");
         assert_eq!(
             receipt.outcome,
             BeadOutcome::Failed {
@@ -610,7 +658,13 @@ mod tests {
         ]);
         let mut request = request(&root, BeadOperation::PreviewPour);
         request.bead_variables.clear();
-        let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+        let receipt = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("receipt");
         assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
         assert_eq!(receipt.pour_mode, Some(crate::BeadPourMode::Graph));
         let calls = runner.calls.lock().expect("calls lock");

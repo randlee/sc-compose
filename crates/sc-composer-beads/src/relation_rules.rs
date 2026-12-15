@@ -92,9 +92,8 @@ fn append_unique(relations: &mut Vec<BeadRelation>, expanded: Vec<BeadRelation>)
 
 fn sidecar_path(template: &Path) -> Option<PathBuf> {
     let name = template.file_name()?.to_str()?;
-    let stem = name
-        .strip_suffix(".formula.toml.j2")
-        .or_else(|| name.strip_suffix(".formula.json.j2"))?;
+    let suffix = crate::formula::source_suffix(template, false)?;
+    let stem = name.strip_suffix(suffix.template)?;
     Some(template.with_file_name(format!("{stem}.relations.json")))
 }
 

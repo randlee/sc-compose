@@ -11,11 +11,11 @@ use crate::contract::{
     BeadStageReceipt, GraphDependencyType,
 };
 use crate::error::{BeadComposeError, short_cause};
-use crate::execute::{NormalizedRequest, process_receipt, receipt};
+use crate::execute::{NormalizedRequest, ReceiptDraft, process_receipt};
 use crate::paths::{public_path_buf, public_path_display};
 use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner};
 use crate::snapshot::InputSnapshot;
-use plan::{GraphPlan, GraphReader, PendingCreate, PlanKey};
+use plan::{GraphPlan, PendingCreate, PlanKey};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
@@ -95,16 +95,17 @@ pub(crate) fn execute(
             (None, classify(&error))
         }
     };
-    let mut result = receipt(
-        request,
-        normalized.rendered_formula.clone(),
-        runtime.stages,
-        outcome,
-    );
+    let mut result =
+        ReceiptDraft::new(request, normalized.rendered_formula.clone(), runtime.stages)
+            .finish(outcome);
     result.graph = graph;
     result.missing_edges = missing_edges;
     result.pour_mode = (graph_mode_is_pour(request)).then_some(BeadPourMode::Graph);
-    restore_public_formula_paths(&mut result, formula_input, normalized);
+    crate::paths::present_snapshot_paths(
+        &mut result.stages,
+        formula_input.path(),
+        &normalized.rendered_formula,
+    );
     Ok(result)
 }
 
@@ -134,18 +135,6 @@ fn classify(error: &BeadComposeError) -> BeadOutcome {
     } else {
         BeadOutcome::Refused { code }
     }
-}
-
-fn restore_public_formula_paths(
-    result: &mut BeadComposeReceipt,
-    formula_input: &InputSnapshot,
-    normalized: &NormalizedRequest,
-) {
-    crate::paths::present_snapshot_paths(
-        &mut result.stages,
-        formula_input.path(),
-        &normalized.rendered_formula,
-    );
 }
 
 fn graph_mode_is_pour(request: &BeadComposeRequest) -> bool {
@@ -304,15 +293,7 @@ fn check_dirty(runtime: &mut Runtime<'_>) -> Result<(), BeadComposeError> {
         "--json".into(),
     ])?;
     if output.exit_status != Some(0) {
-        let cause = output.diagnostic().to_owned();
-        let error = BeadComposeError::GraphReadFailed {
-            command: runtime
-                .stages
-                .last()
-                .map_or_else(Vec::new, |stage| stage.argv.clone()),
-            status: output.exit_status,
-            cause,
-        };
+        let error = runtime.read_error(output.exit_status, output.diagnostic());
         return Err(BeadComposeError::GraphDirtyUnknown {
             cause_code: error.code().into(),
             cause: error.to_string(),
@@ -381,15 +362,9 @@ fn take_changes(
     applied: &mut Vec<crate::GraphChange>,
     predicate: impl Fn(&crate::GraphChange) -> bool,
 ) {
-    let mut remaining = Vec::new();
-    for change in pending.drain(..) {
-        if predicate(&change) {
-            applied.push(change);
-        } else {
-            remaining.push(change);
-        }
-    }
-    *pending = remaining;
+    let (taken, rest): (Vec<_>, Vec<_>) = std::mem::take(pending).into_iter().partition(predicate);
+    applied.extend(taken);
+    *pending = rest;
 }
 
 fn partial_error(
@@ -444,10 +419,7 @@ fn write(runtime: &mut Runtime<'_>, args: Vec<String>) -> Result<(), BeadCompose
         return Ok(());
     }
     Err(BeadComposeError::GraphApplyFailed {
-        command: runtime
-            .stages
-            .last()
-            .map_or_else(Vec::new, |s| s.argv.clone()),
+        command: runtime.last_argv(),
         status: output.exit_status,
         cause: short_cause(&process_failure_cause(&output)),
     })
@@ -527,7 +499,7 @@ impl Runtime<'_> {
         args: Vec<String>,
         source: Option<(&Path, &Path)>,
     ) -> Result<ProcessOutput, BeadComposeError> {
-        let present = |text: &str| {
+        let present_text = |text: &str| {
             source.map_or_else(
                 || text.to_owned(),
                 |(private, public)| {
@@ -546,10 +518,10 @@ impl Runtime<'_> {
         let attempted = self.runner.run_graph(&spec);
         let mut presented_spec = spec.clone();
         for argument in &mut presented_spec.args {
-            *argument = present(argument);
+            *argument = present_text(argument);
         }
         let output = attempted.map_err(|error| {
-            let stderr = present(&error.to_string());
+            let stderr = present_text(&error.to_string());
             let failure = crate::runner::classify_process_error(
                 error,
                 self.stage,
@@ -575,8 +547,8 @@ impl Runtime<'_> {
         // Normalize complete streams before receipt excerpts truncate them,
         // retaining the original stdout for semantic response parsing.
         let mut presented_output = output.clone();
-        presented_output.stdout = present(&output.stdout);
-        presented_output.stderr = present(&output.stderr);
+        presented_output.stdout = present_text(&output.stdout);
+        presented_output.stderr = present_text(&output.stderr);
         self.stages.push(process_receipt(
             self.stage,
             &presented_spec,
@@ -588,10 +560,16 @@ impl Runtime<'_> {
 
     fn read_error(&self, status: Option<i32>, cause: &str) -> BeadComposeError {
         BeadComposeError::GraphReadFailed {
-            command: self.stages.last().map_or_else(Vec::new, |s| s.argv.clone()),
+            command: self.last_argv(),
             status,
             cause: short_cause(cause),
         }
+    }
+
+    fn last_argv(&self) -> Vec<String> {
+        self.stages
+            .last()
+            .map_or_else(Vec::new, |stage| stage.argv.clone())
     }
 
     fn record_error(&mut self, error: &BeadComposeError) {
@@ -639,7 +617,7 @@ fn process_failure_cause(output: &ProcessOutput) -> String {
     short_cause(diagnostic)
 }
 
-impl GraphReader for Runtime<'_> {
+impl Runtime<'_> {
     fn issues(&mut self, ids: &[BeadId]) -> Result<BTreeMap<BeadId, Value>, BeadComposeError> {
         // bd prints a not-found diagnostic for each absent id. Keep every
         // show invocation bounded while retaining the existing stream caps.

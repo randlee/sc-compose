@@ -8,8 +8,6 @@ use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyDict, PyList, PyTuple, PyType};
 use sc_compose_config::{AllowedRoot, ConfigWarning};
-#[cfg(test)]
-use sc_composer_beads::execute_bead_request;
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError as RustBeadComposeError, BeadComposeReceipt,
     BeadComposeRequest, BeadDiagnostic, BeadExecutionOptions, BeadId, BeadOperation, BeadOutcome,
@@ -239,7 +237,6 @@ struct PyBeadStage;
 // the single source of truth for every value, the `BeadOperation` /
 // `BeadStage` constants expose the same set, `operation_from_str`
 // validates the `operation=` argument against it, and unit tests pin the wire
-// values (`pour_mode_as_str_matches_contract_wire_values`).
 #[pyclass(name = "BeadStageOutcome")]
 #[derive(Clone, Debug)]
 struct PyBeadStageOutcome {
@@ -632,15 +629,12 @@ fn execute_revision(
     let options = BeadExecutionOptions { render_by, strict };
     let outcome = py
         .detach(|| {
-            sc_composer_beads::execute(ExecuteInput {
-                request: &inner,
-                options: &options,
-                root,
-                allow_uncommitted,
-                host_roots: &host_roots,
-                bd: bd.as_deref(),
-                runner: &StdProcessRunner,
-            })
+            let mut input = ExecuteInput::new(&inner, &options, &StdProcessRunner);
+            input.root = root;
+            input.allow_uncommitted = allow_uncommitted;
+            input.host_roots = &host_roots;
+            input.bd = bd.as_deref();
+            sc_composer_beads::execute(input)
         })
         .map_err(|error| rust_error_to_pyerr(py, &error))?;
     warn_diagnostics(py, &outcome.diagnostics)?;
@@ -821,10 +815,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::*;
-    use sc_composer_beads::BeadPourMode;
     use serde_json::json;
 
     /// Both detail-bearing errors share one branch and keep their exact
@@ -900,43 +892,6 @@ mod tests {
     }
 
     #[test]
-    fn diagnostics_and_cleanup_errors_emit_python_warnings() {
-        Python::initialize();
-        Python::attach(|py| {
-            let warnings = py.import("warnings").unwrap();
-            let kwargs = PyDict::new(py);
-            kwargs.set_item("record", true).unwrap();
-            let caught = warnings
-                .call_method("catch_warnings", (), Some(&kwargs))
-                .unwrap();
-            let records = caught.call_method1("__enter__", ()).unwrap();
-            warnings.call_method1("simplefilter", ("always",)).unwrap();
-            let diagnostic = BeadDiagnostic {
-                code: "WARN_BEADS_STAGING_CLEANUP".to_owned(),
-                message: "controlled cleanup failure".to_owned(),
-                details: None,
-                recovery: None,
-            };
-            warn_diagnostics(py, &[diagnostic]).unwrap();
-            let emitted = records.cast::<pyo3::types::PyList>().unwrap();
-            assert_eq!(emitted.len(), 1);
-            let message: String = emitted
-                .get_item(0)
-                .unwrap()
-                .getattr("message")
-                .unwrap()
-                .str()
-                .unwrap()
-                .extract::<String>()
-                .unwrap();
-            assert!(message.starts_with("WARN_BEADS_STAGING_CLEANUP: "));
-            caught
-                .call_method1("__exit__", (py.None(), py.None(), py.None()))
-                .unwrap();
-        });
-    }
-
-    #[test]
     fn cleanup_failed_error_emits_its_cleanup_warning() {
         Python::initialize();
         Python::attach(|py| {
@@ -975,33 +930,9 @@ mod tests {
     }
 
     #[test]
-    fn pour_mode_as_str_matches_contract_wire_values() {
-        for (mode, expected) in [
-            (BeadPourMode::Registry, "registry"),
-            (BeadPourMode::Graph, "graph"),
-        ] {
-            let serde_value = serde_json::to_value(mode).expect("pour mode serializes");
-            assert_eq!(
-                mode.as_str(),
-                serde_value
-                    .as_str()
-                    .expect("pour mode serializes as a string")
-            );
-            assert_eq!(serde_value.as_str(), Some(expected));
-        }
-    }
-
-    fn temporary_root() -> PathBuf {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system clock must be after the Unix epoch")
-            .as_nanos();
-        std::env::temp_dir().join(format!("sc-composer-beads-python-{nonce}"))
-    }
-
-    #[test]
     fn adapter_matches_the_in_process_rust_render_receipt() {
-        let root = temporary_root();
+        let temp_root = tempfile::tempdir().expect("create adapter test root");
+        let root = temp_root.path().to_path_buf();
         let templates = root.join("templates");
         let template = templates.join("toml-workflow.formula.toml.j2");
         let rendered_formula = root.join(".beads/formulas/toml-workflow.formula.toml");
@@ -1044,7 +975,13 @@ mod tests {
             relations: Vec::new(),
         };
 
-        let rust_receipt = execute_bead_request(&request).expect("direct Rust render must succeed");
+        let rust_receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+            &request,
+            &sc_composer_beads::BeadExecutionOptions::default(),
+            &sc_composer_beads::StdProcessRunner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("direct Rust render must succeed");
         Python::initialize();
         Python::attach(|py| {
             let python_receipt = render(

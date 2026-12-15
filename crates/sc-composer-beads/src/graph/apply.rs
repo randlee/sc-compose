@@ -6,15 +6,67 @@ use super::{
     partial_error, process_failure_cause, repour, short_cause, take_changes, write,
 };
 
+struct Progress {
+    done: Vec<crate::GraphChange>,
+    pending: Vec<crate::GraphChange>,
+    applied: usize,
+    total: usize,
+}
+
+impl Progress {
+    fn new(graph: &BeadGraph, updates: &[repour::NodeUpdate], total: usize) -> Self {
+        let mut pending: Vec<_> = graph
+            .changes
+            .iter()
+            .filter(|change| !matches!(change, crate::GraphChange::RetainExternalEdge { .. }))
+            .cloned()
+            .collect();
+        pending.retain(|change| match change {
+            crate::GraphChange::MarkRemovedNode { .. } => updates.iter().any(|update| {
+                update
+                    .calls
+                    .iter()
+                    .any(|call| call.changes.contains(change))
+            }),
+            _ => true,
+        });
+        Self {
+            done: Vec::new(),
+            pending,
+            applied: 0,
+            total,
+        }
+    }
+
+    fn step(
+        &mut self,
+        runtime: &mut Runtime<'_>,
+        args: Vec<String>,
+        matches: impl Fn(&crate::GraphChange) -> bool,
+    ) -> Result<(), BeadComposeError> {
+        write(runtime, args).map_err(|error| {
+            partial_error(
+                error,
+                &self.done,
+                &self.pending,
+                None,
+                self.applied,
+                self.total,
+                runtime,
+            )
+        })?;
+        take_changes(&mut self.pending, &mut self.done, matches);
+        self.applied += 1;
+        Ok(())
+    }
+}
+
 fn apply_removals(
     runtime: &mut Runtime<'_>,
-    removals: Vec<(BeadId, BeadId, GraphDependencyType)>,
-    done: &mut Vec<crate::GraphChange>,
-    pending: &mut Vec<crate::GraphChange>,
-    applied_count: &mut usize,
-    total: usize,
+    removals: Vec<(BeadId, BeadId)>,
+    progress: &mut Progress,
 ) -> Result<(), BeadComposeError> {
-    for (from, to, _) in removals {
+    for (from, to) in removals {
         let args = vec![
             "dep".into(),
             "remove".into(),
@@ -22,15 +74,9 @@ fn apply_removals(
             from.to_string(),
             to.to_string(),
         ];
-        write(runtime, args).map_err(|error| {
-            partial_error(error, done, pending, None, *applied_count, total, runtime)
+        progress.step(runtime, args, |change| {
+            matches!(change, crate::GraphChange::RemoveInternalEdge { from: f, to: t, .. } if f == &from && t == &to)
         })?;
-        take_changes(
-            pending,
-            done,
-            |change| matches!(change, crate::GraphChange::RemoveInternalEdge { from: f, to: t, .. } if f == &from && t == &to),
-        );
-        *applied_count += 1;
     }
     Ok(())
 }
@@ -39,21 +85,15 @@ fn apply_updates_and_edges(
     runtime: &mut Runtime<'_>,
     updates: Vec<repour::NodeUpdate>,
     dep_adds: Vec<(BeadId, BeadId, GraphDependencyType)>,
-    done: &mut Vec<crate::GraphChange>,
-    pending: &mut Vec<crate::GraphChange>,
-    applied_count: &mut usize,
-    total: usize,
+    progress: &mut Progress,
 ) -> Result<(), BeadComposeError> {
     for update in updates {
         for call in update.calls {
             let mut args = vec!["update".into()];
             args.extend(call.args);
             args.extend(["--".into(), update.id.to_string()]);
-            write(runtime, args).map_err(|error| {
-                partial_error(error, done, pending, None, *applied_count, total, runtime)
-            })?;
-            take_changes(pending, done, |change| call.changes.contains(change));
-            *applied_count += 1;
+            let changes = call.changes;
+            progress.step(runtime, args, |change| changes.contains(change))?;
         }
     }
     for (from, to, kind) in dep_adds {
@@ -66,15 +106,9 @@ fn apply_updates_and_edges(
             from.to_string(),
             to.to_string(),
         ];
-        write(runtime, args).map_err(|error| {
-            partial_error(error, done, pending, None, *applied_count, total, runtime)
+        progress.step(runtime, args, |change| {
+            matches!(change, crate::GraphChange::AddEdge { from: crate::GraphEndpoint::Bead(f), to: crate::GraphEndpoint::Bead(t), .. } if f == &from && t == &to)
         })?;
-        take_changes(
-            pending,
-            done,
-            |change| matches!(change, crate::GraphChange::AddEdge { from: crate::GraphEndpoint::Bead(f), to: crate::GraphEndpoint::Bead(t), .. } if f == &from && t == &to),
-        );
-        *applied_count += 1;
     }
     Ok(())
 }
@@ -110,44 +144,11 @@ impl PendingCreate {
                 .sum::<usize>()
             + dep_adds.len()
             + dep_removes.len();
-        let mut applied_count = 0;
-        let mut done = Vec::new();
-        let mut pending: Vec<_> = self
-            .graph
-            .changes
-            .iter()
-            .filter(|change| !matches!(change, crate::GraphChange::RetainExternalEdge { .. }))
-            .cloned()
-            .collect();
-        // Already-marked removed nodes are reports, not outstanding writes.
-        pending.retain(|change| match change {
-            crate::GraphChange::MarkRemovedNode { .. } => updates.iter().any(|update| {
-                update
-                    .calls
-                    .iter()
-                    .any(|call| call.changes.contains(change))
-            }),
-            _ => true,
-        });
-        apply_removals(
-            runtime,
-            dep_removes,
-            &mut done,
-            &mut pending,
-            &mut applied_count,
-            total,
-        )?;
-        self.apply_creation(runtime, &mut done, &mut pending, &mut applied_count, total)?;
-        apply_updates_and_edges(
-            runtime,
-            updates,
-            dep_adds,
-            &mut done,
-            &mut pending,
-            &mut applied_count,
-            total,
-        )?;
-        runtime.applied_changes = done;
+        let mut progress = Progress::new(&self.graph, &updates, total);
+        apply_removals(runtime, dep_removes, &mut progress)?;
+        self.apply_creation(runtime, &mut progress)?;
+        apply_updates_and_edges(runtime, updates, dep_adds, &mut progress)?;
+        runtime.applied_changes = progress.done;
         for node in &mut self.graph.nodes {
             if node.action == BeadNodeAction::Update {
                 node.action = BeadNodeAction::Updated;
@@ -159,10 +160,7 @@ impl PendingCreate {
     fn apply_creation(
         &mut self,
         runtime: &mut Runtime<'_>,
-        done: &mut Vec<crate::GraphChange>,
-        pending: &mut Vec<crate::GraphChange>,
-        applied_count: &mut usize,
-        total: usize,
+        progress: &mut Progress,
     ) -> Result<(), BeadComposeError> {
         if self.keys.is_empty() {
             self.mark_created()
@@ -179,26 +177,30 @@ impl PendingCreate {
             if let Err(error) = self.create(runtime, false) {
                 return Err(partial_error(
                     error,
-                    done,
-                    pending,
+                    &progress.done,
+                    &progress.pending,
                     Some(prior_stages),
-                    *applied_count,
-                    total,
+                    progress.applied,
+                    progress.total,
                     runtime,
                 ));
             }
-            take_changes(pending, done, |change| match change {
-                crate::GraphChange::AddNode { .. } => true,
-                crate::GraphChange::AddEdge { from, to, .. } => created.iter().any(|node| {
-                    [from, to].iter().any(|endpoint| match endpoint {
-                        crate::GraphEndpoint::Step(step) => node.step.as_ref() == Some(step),
-                        crate::GraphEndpoint::Bead(id) => node.id.as_ref() == Some(id),
-                        _ => false,
-                    })
-                }),
-                _ => false,
-            });
-            *applied_count += 1;
+            take_changes(
+                &mut progress.pending,
+                &mut progress.done,
+                |change| match change {
+                    crate::GraphChange::AddNode { .. } => true,
+                    crate::GraphChange::AddEdge { from, to, .. } => created.iter().any(|node| {
+                        [from, to].iter().any(|endpoint| match endpoint {
+                            crate::GraphEndpoint::Step(step) => node.step.as_ref() == Some(step),
+                            crate::GraphEndpoint::Bead(id) => node.id.as_ref() == Some(id),
+                            _ => false,
+                        })
+                    }),
+                    _ => false,
+                },
+            );
+            progress.applied += 1;
         }
         Ok(())
     }
@@ -234,11 +236,8 @@ impl PendingCreate {
         }
         args.push("--json".into());
         let output = runtime.invoke_presenting(args, Some((plan_input.path(), &public_path)))?;
-        let command = runtime
-            .stages
-            .last()
-            .map_or_else(Vec::new, |stage| stage.argv.clone());
-        let present = |text: &str| {
+        let command = runtime.last_argv();
+        let present_text = |text: &str| {
             text.replace(
                 plan_input.path().to_string_lossy().as_ref(),
                 public_path.to_string_lossy().as_ref(),
@@ -247,12 +246,12 @@ impl PendingCreate {
         let failure = |cause: String| BeadComposeError::GraphApplyFailed {
             command: command.clone(),
             status: output.exit_status,
-            cause: short_cause(&present(&cause)),
+            cause: short_cause(&present_text(&cause)),
         };
         if output.exit_status != Some(0) {
             let mut presented_output = output.clone();
-            presented_output.stdout = present(&output.stdout);
-            presented_output.stderr = present(&output.stderr);
+            presented_output.stdout = present_text(&output.stdout);
+            presented_output.stderr = present_text(&output.stderr);
             return Err(failure(process_failure_cause(&presented_output)));
         }
         if preview {
@@ -261,7 +260,7 @@ impl PendingCreate {
         // bd exited 0: its transaction may have committed, so from here on a
         // failure must not claim that nothing was written.
         self.record_created(&output.stdout)
-            .map_err(|cause| self.unconfirmed(command, &present(&cause)))
+            .map_err(|cause| self.unconfirmed(command, &present_text(&cause)))
     }
 
     /// Consume an exit-0 apply response, returning the cause it is unusable.

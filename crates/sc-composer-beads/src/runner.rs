@@ -448,7 +448,7 @@ mod tests {
 
     use super::{
         CaptureEvent, CaptureTracker, CapturedStream, PROCESS_OUTPUT_LIMIT_BYTES, StreamKind,
-        capture_stream, is_process_output_limit_error, process_output_limit_error,
+        capture_stream,
     };
 
     #[test]
@@ -468,8 +468,14 @@ mod tests {
     }
 
     #[test]
-    fn process_output_limit_error_has_a_distinct_internal_marker() {
-        assert!(is_process_output_limit_error(&process_output_limit_error()));
+    fn disconnected_capture_receiver_is_directly_observable() {
+        let (sender, receiver) = mpsc::channel::<CaptureEvent>();
+        drop(sender);
+
+        assert!(matches!(
+            receiver.try_recv(),
+            Err(mpsc::TryRecvError::Disconnected)
+        ));
     }
 
     #[test]
@@ -512,17 +518,6 @@ mod tests {
         ));
         assert!(!reader_failure.limit_exceeded);
         assert!(reader_failure.requires_contained_termination());
-    }
-
-    #[test]
-    fn disconnected_capture_receiver_is_directly_observable() {
-        let (sender, receiver) = mpsc::channel::<CaptureEvent>();
-        drop(sender);
-
-        assert!(matches!(
-            receiver.try_recv(),
-            Err(mpsc::TryRecvError::Disconnected)
-        ));
     }
 
     #[test]

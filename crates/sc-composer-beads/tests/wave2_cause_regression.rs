@@ -1,4 +1,4 @@
-use sc_composer_beads::{BeadComposeError, execute_bead_request, parse_request};
+use sc_composer_beads::{BeadComposeError, parse_request};
 use std::error::Error;
 
 #[test]
@@ -27,7 +27,13 @@ fn failed_path_canonicalization_preserves_io_source() {
             "template" => request.template = invalid,
             _ => request.allowed_roots.push(invalid),
         }
-        let error = execute_bead_request(&request).unwrap_err();
+        let error = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+            &request,
+            &sc_composer_beads::BeadExecutionOptions::default(),
+            &sc_composer_beads::StdProcessRunner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .unwrap_err();
         assert_eq!(
             error.code(),
             BeadComposeError::TEMPLATE_PATH_INVALID_CODE,
@@ -63,7 +69,13 @@ fn missing_working_directory_preserves_the_io_cause() {
         "rendered_formula": "sample.formula.toml", "compose_variables": {}, "bead_variables": {}
     });
     let request = parse_request(&json.to_string()).unwrap();
-    let error = execute_bead_request(&request).unwrap_err();
+    let error = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &request,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &sc_composer_beads::StdProcessRunner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .unwrap_err();
     assert_eq!(error.code(), BeadComposeError::TEMPLATE_PATH_INVALID_CODE);
     let source = error.source().expect("missing workspace retains I/O cause");
     assert_eq!(

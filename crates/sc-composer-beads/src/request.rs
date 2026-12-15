@@ -195,7 +195,7 @@ pub(crate) fn parse_request_with_outcome(
                 return Err(error);
             }
             let rendered_formula = refused_formula_path(&shape)?;
-            let receipt = crate::execute::receipt(
+            let receipt = crate::execute::ReceiptDraft::new(
                 &shape,
                 rendered_formula,
                 vec![BeadStageReceipt::no_process(
@@ -205,10 +205,10 @@ pub(crate) fn parse_request_with_outcome(
                     },
                     crate::runner::excerpt(&error.to_string()),
                 )],
-                BeadOutcome::Refused {
-                    code: error.code().into(),
-                },
-            );
+            )
+            .finish(BeadOutcome::Refused {
+                code: error.code().into(),
+            });
             Ok(RequestParseOutcome::Refused(RefusedBeadComposeReceipt {
                 receipt,
                 error: diagnostic,

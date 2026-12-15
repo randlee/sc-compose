@@ -86,7 +86,13 @@ impl Workspace {
     }
 
     fn run(&self, runner: &FakeRunner) -> BeadComposeReceipt {
-        execute_bead_request_with_runner(&self.req, runner).expect("request")
+        sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+            &self.req,
+            &sc_composer_beads::BeadExecutionOptions::default(),
+            runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("request")
     }
 
     #[cfg(unix)]
@@ -317,13 +323,15 @@ fn fuzz_014_graph_is_built_from_this_requests_rendered_text() {
     let w = Workspace::new();
     let clean = w.run(&FakeRunner::new([ok(COOKED), parent(), ok("{}")]));
     assert_eq!(clean.outcome, BeadOutcome::Succeeded, "{clean:#?}");
-    let raced = execute_bead_request_with_runner(
+    let raced = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
         &w.req,
+        &sc_composer_beads::BeadExecutionOptions::default(),
         &RewritingRunner {
             inner: FakeRunner::new([parent(), ok("{}")]),
             rendered_formula: w.req.rendered_formula.clone(),
         },
-    )
+    ))
+    .map(|outcome| outcome.receipt)
     .expect("request");
     let ids = |receipt: &BeadComposeReceipt| receipt.graph.as_ref().map(|graph| graph.ids.clone());
     assert_eq!(ids(&raced), ids(&clean), "{raced:#?}");
@@ -374,8 +382,13 @@ fn fuzz_014_graph_create_reads_this_requests_plan() {
         shared_plan: w.req.rendered_formula.with_extension("toml.graph.json"),
         plans: Mutex::new(None),
     };
-    let receipt =
-        execute_bead_request_with_runner(&w.req, &runner).expect("request must yield receipt");
+    let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &w.req,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &runner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .expect("request must yield receipt");
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
     let plans = runner.plans.lock().expect("plans");
     let (expected, consumed) = plans.as_ref().expect("bd create must read a graph plan");
@@ -467,7 +480,13 @@ fn scalable_attach_roundtrip(count: usize, apply: bool) {
     let bd = w.root.join("fake-bd");
     write_scalable_fake_bd(&bd, &cooked, &created, &shown);
     w.req.bd_executable = Some(bd);
-    let first = execute_bead_request(&w.req).expect("first preview");
+    let first = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &w.req,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &sc_composer_beads::StdProcessRunner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .expect("first preview");
     assert_eq!(first.outcome, BeadOutcome::Succeeded, "{first:#?}");
     assert_eq!(first.graph.as_ref().unwrap().nodes.len(), count);
     if apply {
@@ -496,7 +515,13 @@ fn scalable_attach_roundtrip(count: usize, apply: bool) {
     let shown_bytes = fs::metadata(&shown).unwrap().len();
     assert!(shown_bytes > 64 * 1024);
     assert!(shown_bytes < sc_composer_beads::runner::GRAPH_OUTPUT_LIMIT_BYTES as u64);
-    let rerun = execute_bead_request(&w.req).expect("re-run must yield a receipt");
+    let rerun = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &w.req,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &sc_composer_beads::StdProcessRunner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .expect("re-run must yield a receipt");
     assert_eq!(rerun.outcome, BeadOutcome::Succeeded, "{rerun:#?}");
     let graph = rerun.graph.expect("graph");
     assert_eq!(graph.nodes.len(), count);
@@ -737,8 +762,13 @@ fn fuzz_016_option_like_bead_ids_are_never_parsed_as_bd_options() {
                 r#"{"error":"no issues found matching the provided IDs"}"#,
             ),
         ]);
-        let receipt = execute_bead_request_with_runner(&w.req, &runner)
-            .expect("option-like parent must yield a receipt");
+        let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+            &w.req,
+            &sc_composer_beads::BeadExecutionOptions::default(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("option-like parent must yield a receipt");
         assert_eq!(
             receipt.outcome,
             BeadOutcome::Refused {
@@ -772,8 +802,13 @@ fn fuzz_016_option_like_relation_sources_are_not_dep_list_options() {
             ok("[]"),
             ok("{}"),
         ]);
-        let receipt = execute_bead_request_with_runner(&w.req, &runner)
-            .expect("option-like source must yield a receipt");
+        let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+            &w.req,
+            &sc_composer_beads::BeadExecutionOptions::default(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("option-like source must yield a receipt");
         assert_eq!(
             receipt.outcome,
             BeadOutcome::Succeeded,
@@ -878,7 +913,14 @@ fn execute_with_fifo_deadline(
     let request = request.clone();
     let (sender, receiver) = std::sync::mpsc::channel();
     let worker = std::thread::spawn(move || {
-        let _ = sender.send(execute_bead_request(&request));
+        let _ = sender.send(
+            sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+                &request,
+                &sc_composer_beads::BeadExecutionOptions::default(),
+                &sc_composer_beads::StdProcessRunner,
+            ))
+            .map(|outcome| outcome.receipt),
+        );
     });
     match receiver.recv_timeout(deadline) {
         Ok(result) => {
@@ -1108,13 +1150,23 @@ fn fuzz_014_concurrent_attaches_keep_complete_inputs_and_receipts() {
                 occurrence: Cell::new(0),
                 before: RefCell::new(Some(Box::new(|| {
                     *peer_receipt.borrow_mut() = Some(
-                        execute_bead_request_with_runner(&requests[1], &runners[1])
-                            .expect("peer request"),
+                        sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+                            &requests[1],
+                            &sc_composer_beads::BeadExecutionOptions::default(),
+                            &runners[1],
+                        ))
+                        .map(|outcome| outcome.receipt)
+                        .expect("peer request"),
                     );
                 }))),
             };
-            let first = execute_bead_request_with_runner(&requests[0], &interleaved)
-                .expect("first request");
+            let first = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+                &requests[0],
+                &sc_composer_beads::BeadExecutionOptions::default(),
+                &interleaved,
+            ))
+            .map(|outcome| outcome.receipt)
+            .expect("first request");
             let receipts = [
                 first,
                 peer_receipt.borrow_mut().take().expect("scripted peer ran"),
@@ -1224,7 +1276,12 @@ fn graph_private_inputs_are_cleaned_after_failed_reads_and_apply() {
                 .back_mut()
                 .expect("apply") = Err(io::Error::new(io::ErrorKind::NotFound, "bd unavailable"));
         }
-        let result = execute_bead_request_with_runner(&w.req, &runner);
+        let result = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+            &w.req,
+            &sc_composer_beads::BeadExecutionOptions::default(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt);
         if failure == "spawn" {
             assert!(matches!(
                 result,
@@ -1406,13 +1463,23 @@ fn fuzz_014b_concurrent_bypath_pours_validate_their_own_initial_cook_inputs() {
                     occurrence: Cell::new(cook_index),
                     before: RefCell::new(Some(Box::new(|| {
                         *peer_receipt.borrow_mut() = Some(
-                            execute_bead_request_with_runner(&requests[1], &runners[1])
-                                .expect("peer request"),
+                            sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+                                &requests[1],
+                                &sc_composer_beads::BeadExecutionOptions::default(),
+                                &runners[1],
+                            ))
+                            .map(|outcome| outcome.receipt)
+                            .expect("peer request"),
                         );
                     }))),
                 };
-                let first = execute_bead_request_with_runner(&requests[0], &interleaved)
-                    .expect("first request");
+                let first = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+                    &requests[0],
+                    &sc_composer_beads::BeadExecutionOptions::default(),
+                    &interleaved,
+                ))
+                .map(|outcome| outcome.receipt)
+                .expect("first request");
                 let receipts = [
                     first,
                     peer_receipt.borrow_mut().take().expect("scripted peer ran"),
@@ -1500,8 +1567,13 @@ fn fuzz_042_missing_rendered_formula_directory_is_typed() {
     w.req.rendered_formula = missing_directory.join("m.formula.toml");
     let runner = FakeRunner::new([]);
 
-    let error = execute_bead_request_with_runner(&w.req, &runner)
-        .expect_err("missing output directory must be rejected");
+    let error = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &w.req,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &runner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .expect_err("missing output directory must be rejected");
     assert_eq!(error.code(), "BEADS_OUTPUT_PATH_INVALID");
     assert!(error.to_string().contains("m.formula.toml"));
     assert!(error.to_string().contains("missing_dir"));
@@ -1535,7 +1607,12 @@ fn fuzz_050_directory_outputs_refuse_attach_before_bd_create() {
                     "{}"
                 }),
             ]);
-            let result = execute_bead_request_with_runner(&w.req, &runner);
+            let result = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+                &w.req,
+                &sc_composer_beads::BeadExecutionOptions::default(),
+                &runner,
+            ))
+            .map(|outcome| outcome.receipt);
             let calls = runner.calls();
             assert!(
                 !calls
@@ -1631,7 +1708,13 @@ fn fuzz_050_attach_publishes_all_outputs_before_create_and_never_after() {
             formula: w.req.rendered_formula.clone(),
             plan: w.req.rendered_formula.with_extension("toml.graph.json"),
         };
-        let receipt = execute_bead_request_with_runner(&w.req, &runner).expect("request");
+        let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+            &w.req,
+            &sc_composer_beads::BeadExecutionOptions::default(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("request");
         assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
         assert!(receipt.graph.is_some());
         assert!(runner.formula.is_dir());
@@ -1756,8 +1839,13 @@ fn fuzz_042_parent_file_and_relative_output_are_typed() {
     let parent_file = w.root.join("not-a-directory");
     fs::write(&parent_file, "file").expect("parent file");
     w.req.rendered_formula = parent_file.join("out.formula.toml");
-    let error = execute_bead_request_with_runner(&w.req, &FakeRunner::new([]))
-        .expect_err("file parent must be rejected as an output path");
+    let error = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &w.req,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &FakeRunner::new([]),
+    ))
+    .map(|outcome| outcome.receipt)
+    .expect_err("file parent must be rejected as an output path");
     assert_eq!(error.code(), "BEADS_OUTPUT_PATH_INVALID");
     assert!(
         error
@@ -1768,8 +1856,13 @@ fn fuzz_042_parent_file_and_relative_output_are_typed() {
 
     let mut w = Workspace::new();
     w.req.rendered_formula = PathBuf::from("missing-dir/out.formula.toml");
-    let error = execute_bead_request_with_runner(&w.req, &FakeRunner::new([]))
-        .expect_err("relative output with no parent must be rejected");
+    let error = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &w.req,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &FakeRunner::new([]),
+    ))
+    .map(|outcome| outcome.receipt)
+    .expect_err("relative output with no parent must be rejected");
     assert_eq!(error.code(), "BEADS_OUTPUT_PATH_INVALID");
     assert!(
         error.to_string().contains(&public_path(
@@ -1894,7 +1987,13 @@ fn assert_fuzz_055_cook_failure(
     stage: BeadStage,
     cook_count: usize,
 ) {
-    let receipt = execute_bead_request_with_runner(&w.req, runner).expect("actual execute receipt");
+    let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &w.req,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        runner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .expect("actual execute receipt");
     failed(&receipt, "BEADS_COOK_FAILED", stage);
     assert_eq!(
         receipt.rendered_formula,
@@ -2003,8 +2102,13 @@ fn fuzz_055_r3_create_failures_and_preview_receipts_name_public_graph_plan() {
                 inner: FakeRunner::new(outputs),
                 fail_create,
             };
-            let receipt =
-                execute_bead_request_with_runner(&w.req, &runner).expect("actual execution");
+            let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+                &w.req,
+                &sc_composer_beads::BeadExecutionOptions::default(),
+                &runner,
+            ))
+            .map(|outcome| outcome.receipt)
+            .expect("actual execution");
             if fail_create {
                 assert_eq!(
                     receipt.outcome,

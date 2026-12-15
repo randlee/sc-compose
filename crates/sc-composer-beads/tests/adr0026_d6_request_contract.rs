@@ -1,8 +1,6 @@
 use std::fs;
 
-use sc_composer_beads::{
-    BeadOperation, StdProcessRunner, execute_bead_request_with_runner, parse_request,
-};
+use sc_composer_beads::{BeadOperation, StdProcessRunner, parse_request};
 use serde_json::json;
 
 fn temp_root(label: &str) -> std::path::PathBuf {
@@ -74,8 +72,13 @@ fn request_template_suffix_is_not_enforced_when_rendered_extension_is_supported(
     let parsed =
         parse_request(&request.to_string()).expect("request with unconventional template suffix");
 
-    let receipt = execute_bead_request_with_runner(&parsed, &StdProcessRunner)
-        .expect("render with a caller-selected template suffix");
+    let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &parsed,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &StdProcessRunner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .expect("render with a caller-selected template suffix");
 
     assert_eq!(receipt.outcome, sc_composer_beads::BeadOutcome::Succeeded);
     assert_eq!(
