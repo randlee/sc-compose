@@ -70,13 +70,16 @@ impl ExceptionTypes {
         })
     }
 
-    /// The class the table names for `class`; `Notice` falls back to the base.
-    fn for_class(&self, class: ErrorClass) -> &Py<PyType> {
-        let name = class.python_exception().unwrap_or("ScComposeError");
-        self.named()
-            .into_iter()
-            .find_map(|(candidate, py_type)| (candidate == name).then_some(py_type))
-            .unwrap_or(&self.compose)
+    /// The Python class raised for an error class; `Notice` is the base.
+    const fn for_class(&self, class: ErrorClass) -> &Py<PyType> {
+        match class {
+            ErrorClass::Resolve => &self.resolve,
+            ErrorClass::Include => &self.include,
+            ErrorClass::Validation => &self.validation,
+            ErrorClass::Render => &self.render,
+            ErrorClass::Config | ErrorClass::Extract => &self.config,
+            ErrorClass::Notice => &self.compose,
+        }
     }
 
     /// Public module names paired with their classes, in registration order.
@@ -337,6 +340,28 @@ mod tests {
 
     fn unique_missing_template() -> PathBuf {
         std::env::temp_dir().join(format!("sc-compose-missing-{}.md.j2", std::process::id()))
+    }
+
+    /// Every code raises the v1.9.0 exception class (warnings raise none).
+    #[test]
+    fn every_code_keeps_its_v190_python_exception() {
+        use ErrorClass::*;
+        const V190: &[(&str, ErrorClass, i32, Option<&str>)] =
+            include!("../../../crates/sc-composer/tests/data/error_class_v190.in");
+        Python::initialize();
+        Python::attach(|py| {
+            let types = ExceptionTypes::get(py).unwrap();
+            assert_eq!(V190.len(), DiagnosticCode::ALL.len());
+            for (code, (wire, _, _, python)) in DiagnosticCode::ALL.iter().zip(V190) {
+                assert_eq!(code.as_str(), *wire);
+                let raised = types.for_class(code.class()).bind(py).name().unwrap();
+                assert_eq!(
+                    Some(raised.to_string()).filter(|name| name != "ScComposeError"),
+                    python.map(str::to_owned),
+                    "{wire}"
+                );
+            }
+        });
     }
 
     /// A class that cannot be loaded is simulated with a controlled

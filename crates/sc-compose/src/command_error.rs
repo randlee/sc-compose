@@ -37,7 +37,7 @@ impl CommandError {
         recovery_hints: Vec<RecoveryHint>,
     ) -> Self {
         Self {
-            exit_code: diagnostic_code.class().exit_status(),
+            exit_code: crate::exit_codes::for_class(diagnostic_code.class()),
             diagnostic_code: Some(diagnostic_code),
             diagnostics: vec![Diagnostic::new(
                 DiagnosticSeverity::Error,
@@ -53,7 +53,7 @@ impl CommandError {
         let checked = std::error::Error::source(&error)
             .is_some_and(<dyn std::error::Error>::is::<sc_composer::OutputCheckError>);
         Self {
-            exit_code: error.class().exit_status(),
+            exit_code: crate::exit_codes::for_class(error.class()),
             diagnostic_code: error.code(),
             diagnostics: error.diagnostics(),
             recovery_hints: if checked {
@@ -75,7 +75,7 @@ impl CommandError {
         let error = anyhow!(error);
         diagnostic.message = format!("{error:#}");
         Self {
-            exit_code: diagnostic.code.class().exit_status(),
+            exit_code: crate::exit_codes::for_class(diagnostic.code.class()),
             diagnostic_code: Some(diagnostic.code),
             diagnostics: vec![diagnostic],
             recovery_hints,

@@ -30,8 +30,9 @@ impl fmt::Display for DiagnosticSeverity {
     }
 }
 
-/// Error class owning a diagnostic code; it fixes the CLI exit status and the
-/// Python exception class. `Notice` is for warnings and informational codes.
+/// Error class owning a diagnostic code. Adapters map it to their own outcome
+/// (CLI exit status, Python exception class). `Notice` is for warnings and
+/// informational codes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ErrorClass {
     /// Template or profile resolution.
@@ -48,31 +49,6 @@ pub enum ErrorClass {
     Extract,
     /// Non-fatal warning or information.
     Notice,
-}
-
-impl ErrorClass {
-    /// CLI exit status for a failure of this class (0 for `Notice`).
-    #[must_use]
-    pub const fn exit_status(self) -> i32 {
-        match self {
-            Self::Resolve | Self::Config => 3,
-            Self::Include | Self::Validation | Self::Render | Self::Extract => 2,
-            Self::Notice => 0,
-        }
-    }
-
-    /// Python exception class name raised for this class, if any.
-    #[must_use]
-    pub const fn python_exception(self) -> Option<&'static str> {
-        match self {
-            Self::Resolve => Some("ScResolveError"),
-            Self::Include => Some("ScIncludeError"),
-            Self::Validation => Some("ScValidationError"),
-            Self::Render => Some("ScRenderError"),
-            Self::Config | Self::Extract => Some("ScConfigError"),
-            Self::Notice => None,
-        }
-    }
 }
 
 macro_rules! diagnostic_codes {
