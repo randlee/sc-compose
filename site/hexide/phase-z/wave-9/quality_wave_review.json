@@ -1,0 +1,62 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "d9c4cc8b298489cb51a1beb32b71f281decfb4c8...b062beeecf03b3f4f0c9b59b11a12080d0ef4822"
+ ],
+ "frozen_head": "b062beeecf03b3f4f0c9b59b11a12080d0ef4822",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2615,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5120,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12434,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6890,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 733,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.256",
+   "severity": "blocking",
+   "location": "crates/sc-composer-beads/src/runner.rs:492",
+   "summary": "The new test production_runner_gives_bd_null_stdin spawns its own test binary and waits with child.wait_with_output() and no deadline (same class as FTQ-015/016/018/022). The child runs the production runner, which spawns the fake bd; if the nested runner or fake bd stalls, the parent blocks forever with no captured output. The stdin handshake itself is deterministic (payload written and pipe closed before the wait).",
+   "net_line_delta": 3,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 3,
+ "summary": "FAIL: 1 open blocking finding (test code). Delta is 2 files (+97/-6) and was read by quality-mgr directly; no reviewer agents were run. cargo fmt --check run; clippy, tests, wheels, xwin NOT run (machine-load limit). Wave-8 findings: .254 and .255 fixed and tested in the head; .252/.253 closed declined by triage. net_line_delta is an estimate."
+}

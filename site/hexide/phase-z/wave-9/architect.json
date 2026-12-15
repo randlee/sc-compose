@@ -1,0 +1,43 @@
+{
+  "reviewer": "arch-comp",
+  "mode": "triage",
+  "scope": [
+    "crates/sc-composer-beads"
+  ],
+  "frozen_head": "b062beeecf03b3f4f0c9b59b11a12080d0ef4822",
+  "crates": [
+    {
+      "crate": "crates/sc-composer-beads",
+      "lines": 6890,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-composer",
+      "lines": 12434,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-z.256",
+      "severity": "blocking",
+      "location": "crates/sc-composer-beads/tests (.255 test)",
+      "summary": "the .255 test calls wait_with_output() without a deadline",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    }
+  ],
+  "net_line_delta": 0,
+  "triage": [
+    {
+      "finding": "comp-phase-z.256",
+      "call": "decline",
+      "fix_bead": null,
+      "reason": "bugs-only: no observed defect; EOF is guaranteed by construction; a regression fails CI by timeout (same as .252/.253)"
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "removal_accounting": "Bugs-only triage: no removal findings this wave.",
+  "summary": "Wave 9 was the bugs-only fix wave (W9.1: .254 message fill fix and .255 null-stdin test). The conservative review was a null result; QA's single finding (.256) is declined like .252/.253. Nothing accepted, so no further wave: phase z proceeds to phase end (full lint, test, wheels and xwin at b062beee, then landing on develop). Line counts are measured by QA: sc-composer-beads 6,890 and sc-composer 12,434 remain over their limits, accepted for this merge per Rand."
+}
