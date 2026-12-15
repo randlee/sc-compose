@@ -1,0 +1,43 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-compose-reports"
+  ],
+  "frozen_head": "bc0788f24bc4e66758dc83261d498ce8bfbdb629",
+  "crates": [
+    {
+      "crate": "sc-compose-reports",
+      "lines": 2410,
+      "limit": 2410
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-z.62",
+      "severity": "important",
+      "location": "crates/sc-compose-reports/src/reporting/render_many.rs:132",
+      "summary": "Redundant output-dir create plus CreateOutputDir variant; write_creating_parent already creates parents.",
+      "net_line_delta": -11,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.63",
+      "severity": "minor",
+      "location": "crates/sc-compose-reports/src/reporting/output/materialization.rs:5",
+      "summary": "write_metadata is an empty wrapper over write_creating_parent.",
+      "net_line_delta": -8,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.64",
+      "severity": "minor",
+      "location": "crates/sc-compose-reports/src/reporting/catalog.rs:10",
+      "summary": "Catalog kind list duplicates template FAMILIES; derive from one source.",
+      "net_line_delta": -7,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -26,
+  "summary": "Aggressive review of all of sc-compose-reports (2410 prod lines): 3 findings, net -26 lines."
+}

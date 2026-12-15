@@ -1,0 +1,106 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-compose"
+  ],
+  "frozen_head": "bc0788f24bc4e66758dc83261d498ce8bfbdb629",
+  "crates": [
+    {
+      "crate": "sc-compose",
+      "lines": 5626,
+      "limit": 11977
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-z.83",
+      "severity": "important",
+      "location": "crates/sc-compose/src/cli/pass_input.rs:19",
+      "summary": "Three hand-written argv scanners duplicate clap's --pass/--var recognition.",
+      "net_line_delta": -130,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.84",
+      "severity": "important",
+      "location": "crates/sc-compose/src/observer_impl.rs:477",
+      "summary": "Runtime label fallback machinery guards same-file literals.",
+      "net_line_delta": -75,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.85",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/observability/json.rs:34",
+      "summary": "Health serialization fallback hand-copies every field.",
+      "net_line_delta": -30,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.86",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/config_context.rs:82",
+      "summary": "Beads request parsing in CLI via RefCell; Settings::builtin x3.",
+      "net_line_delta": -10,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.87",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/json_output.rs:48",
+      "summary": "Second error envelope duplicates DiagnosticEnvelope.",
+      "net_line_delta": -15,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.88",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/bead.rs:307",
+      "summary": "Staging-cleanup warning mapped by string-literal filter.",
+      "net_line_delta": -7,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.89",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/compose_output.rs:184",
+      "summary": "Diagnostic text rendering written in three places.",
+      "net_line_delta": -16,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.90",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/render_request/blocks.rs:53",
+      "summary": "Hand-written conflicts clap provides.",
+      "net_line_delta": -9,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.91",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/compose.rs:226",
+      "summary": "report_state restates serde tag names.",
+      "net_line_delta": -8,
+      "outcome": "duplicate"
+    },
+    {
+      "id": "comp-phase-z.92",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/extract.rs:134",
+      "summary": "Production-path expect on enum serialization.",
+      "net_line_delta": -4,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.93",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/bead.rs:64",
+      "summary": "Allowed-roots projection and to_value map_err repeated.",
+      "net_line_delta": -14,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -318
+}

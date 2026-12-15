@@ -1,0 +1,43 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-compose-config"
+  ],
+  "frozen_head": "bc0788f24bc4e66758dc83261d498ce8bfbdb629",
+  "crates": [
+    {
+      "crate": "sc-compose-config",
+      "lines": 681,
+      "limit": 681
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-z.48",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/load.rs:243",
+      "summary": "Project and local file loads are two copied blocks; loop over names.",
+      "net_line_delta": -6,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.49",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/load.rs:290",
+      "summary": "set_path is an empty wrapper over BTreeMap insert/remove.",
+      "net_line_delta": -7,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.50",
+      "severity": "important",
+      "location": "crates/sc-compose-config/src/lib.rs:258",
+      "summary": "Log-root env lookup duplicated with different Windows case rules; fold into env_path.",
+      "net_line_delta": -4,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -17,
+  "summary": "Aggressive review of all of sc-compose-config (681 prod lines): 3 findings, net -17 lines."
+}

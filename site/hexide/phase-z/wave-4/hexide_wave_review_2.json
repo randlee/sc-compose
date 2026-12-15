@@ -1,0 +1,34 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-composer"
+  ],
+  "frozen_head": "bc0788f24bc4e66758dc83261d498ce8bfbdb629",
+  "crates": [
+    {
+      "crate": "sc-composer",
+      "lines": 12801,
+      "limit": 12076
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-z.51",
+      "severity": "important",
+      "location": "crates/sc-composer/src/discovery/scanner.rs:146",
+      "summary": "find_endraw duplicates template_scanner::raw_block_end; delete it and reuse.",
+      "net_line_delta": -14,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.52",
+      "severity": "important",
+      "location": "crates/sc-composer/src/extract/xml_reject.rs:1",
+      "summary": "Five rejection fns repeat one visit/error shape; collapse to one walker plus one error helper.",
+      "net_line_delta": -28,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -42
+}
