@@ -7,7 +7,6 @@ use crate::diagnostics::DiagnosticCode;
 use crate::error::RecoveryHintKind;
 use crate::frontmatter::parse_template_document;
 
-use super::raw_text::RawTextMatchError;
 use super::{
     ExtractError, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind, ExtractionReport,
     raw_text,
@@ -49,12 +48,28 @@ pub(crate) fn extract_raw(
         ));
     }
 
-    let segments = raw_text::parse_raw_text_segments(template).map_err(raw_error)?;
+    let segments = raw_text::parse_raw_text_segments(template).map_err(|error| {
+        super::error::map_raw_text(
+            error,
+            &super::error::RAW_TEMPLATE,
+            &super::error::RAW_SHAPE,
+            None,
+            None,
+        )
+    })?;
     let matched = raw_text::match_raw_text(&raw_text::RawTextMatchInput {
         segments: &segments,
         rendered_candidate: request.rendered,
     })
-    .map_err(raw_error)?;
+    .map_err(|error| {
+        super::error::map_raw_text(
+            error,
+            &super::error::RAW_TEMPLATE,
+            &super::error::RAW_SHAPE,
+            None,
+            None,
+        )
+    })?;
 
     let (values, occurrences) = super::collect_captures(
         request,
@@ -114,32 +129,6 @@ fn template_error(message: impl Into<String>) -> ExtractError {
             description: "use static text and double-brace scalar placeholders".to_owned(),
         },
     )
-}
-
-fn raw_error(error: RawTextMatchError) -> ExtractError {
-    match error {
-        RawTextMatchError::InvalidTemplate { span, message } => ExtractError::format_error(
-            DiagnosticCode::ErrExtractTemplateUnsupported,
-            ExtractionDiagnosticKind::Unsupported,
-            raw_text::format_diagnostic_message(&message, span),
-            RecoveryHintKind::UnsupportedConstruct {
-                description:
-                    "use static text and double-brace scalar placeholders in the known template"
-                        .to_owned(),
-            },
-        ),
-        RawTextMatchError::StaticMismatch { span, message } => ExtractError::format_error(
-            DiagnosticCode::ErrExtractRawStaticMismatch,
-            ExtractionDiagnosticKind::Unsupported,
-            raw_text::format_diagnostic_message(&message, span),
-            RecoveryHintKind::InspectInput {
-                description: "align rendered static text with the known template".to_owned(),
-            },
-        ),
-        RawTextMatchError::AmbiguousDelimiter { span, message } => {
-            ExtractError::ambiguous_delimiter(raw_text::format_diagnostic_message(&message, span))
-        }
-    }
 }
 
 #[cfg(test)]

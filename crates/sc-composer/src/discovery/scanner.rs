@@ -6,20 +6,6 @@ pub(super) enum Delimiter {
     Statement,
 }
 
-pub(super) struct ExpressionDelimiters {
-    pub(super) open: String,
-    pub(super) close: String,
-}
-
-impl ExpressionDelimiters {
-    pub(super) fn with_delimiters(open_delimiter: &str, close_delimiter: &str) -> Self {
-        Self {
-            open: open_delimiter.to_owned(),
-            close: close_delimiter.to_owned(),
-        }
-    }
-}
-
 /// Walk the tags of `text`, calling `visit` for each expression or statement.
 ///
 /// `skip_nonrendering` skips Jinja comments and literal raw-block bodies. The
@@ -27,7 +13,7 @@ impl ExpressionDelimiters {
 /// behavior of reporting tokens inside them (FR-24.2).
 pub(super) fn walk_template<F>(
     text: &str,
-    expression_delimiters: &ExpressionDelimiters,
+    expression_delimiters: &(&str, &str),
     skip_nonrendering: bool,
     mut visit: F,
 ) where
@@ -47,11 +33,11 @@ pub(super) fn walk_template<F>(
             continue;
         }
         let start_delimiter = match delimiter {
-            Delimiter::Expression => expression_delimiters.open.as_str(),
+            Delimiter::Expression => expression_delimiters.0,
             Delimiter::Statement => "{%",
         };
         let end_delimiter = match delimiter {
-            Delimiter::Expression => expression_delimiters.close.as_str(),
+            Delimiter::Expression => expression_delimiters.1,
             Delimiter::Statement => "%}",
         };
         let after_start = &cursor[start + start_delimiter.len()..];
@@ -86,12 +72,9 @@ pub(super) fn walk_template<F>(
     }
 }
 
-fn next_delimiter(
-    text: &str,
-    expression_delimiters: &ExpressionDelimiters,
-) -> Option<(Delimiter, usize)> {
+fn next_delimiter(text: &str, expression_delimiters: &(&str, &str)) -> Option<(Delimiter, usize)> {
     match (
-        find_exact_delimiter(text, expression_delimiters.open.as_str()),
+        find_exact_delimiter(text, expression_delimiters.0),
         text.find("{%"),
     ) {
         (Some(expression), Some(statement)) if expression <= statement => {

@@ -564,6 +564,7 @@ pub struct InitResult {
     /// Whether `.gitignore` was updated.
     pub gitignore_updated: bool,
     /// Relative paths created or updated during initialization.
+    #[serde(default)]
     pub created: Vec<String>,
     /// Templates scanned during initialization.
     pub scanned_templates: Vec<PathBuf>,
@@ -645,6 +646,19 @@ mod tests {
         PassConfig, ProfileKind, ProfileName, RuntimeKind, UnknownVariablePolicy, VariableName,
         default_pass_number, input_value_from_yaml, validate_input_value,
     };
+
+    #[test]
+    fn init_result_deserializes_legacy_data_without_created() {
+        let value = json!({
+            "prompts_dir": ".prompts",
+            "gitignore_updated": false,
+            "scanned_templates": [],
+            "recommendations": [],
+            "validation_passed": true
+        });
+        let result: super::InitResult = serde_json::from_value(value).unwrap();
+        assert!(result.created.is_empty());
+    }
 
     #[test]
     fn runtime_kind_hermes_serializes_in_lowercase() {

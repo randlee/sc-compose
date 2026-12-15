@@ -23,7 +23,7 @@ pub(super) fn extract<T, P, S: Clone>(
     map_path: fn(structural::Segment) -> P,
     source: S,
 ) -> Result<ExtractionReport<P, S>, ExtractError> {
-    let label = spec.format.label();
+    let label = spec.format.errors().name;
     let errors = spec.format.errors();
     input_limits::validate_input_size(
         request.template,

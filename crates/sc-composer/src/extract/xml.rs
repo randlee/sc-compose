@@ -236,27 +236,13 @@ fn parse_value_segments<'a>(
 }
 
 fn map_raw_text_error(error: raw_text::RawTextMatchError, path: &[XmlPathSegment]) -> ExtractError {
-    match error {
-        raw_text::RawTextMatchError::InvalidTemplate { span, message } => ERRORS
-            .template
-            .error(raw_text::format_diagnostic_message(&message, span)),
-        raw_text::RawTextMatchError::StaticMismatch { span, message } => {
-            let message = raw_text::format_diagnostic_message(&message, span);
-            ERRORS
-                .shape
-                .error(format!("{message} at {}", format_path(path)))
-        }
-        raw_text::RawTextMatchError::AmbiguousDelimiter { span, message } => {
-            ExtractError::ambiguous(
-                raw_text::format_diagnostic_message(&message, span),
-                None,
-                RecoveryHintKind::DisambiguateOccurrences {
-                    description: "select one XML occurrence path or rename the repeated variable"
-                        .to_owned(),
-                },
-            )
-        }
-    }
+    super::error::map_raw_text(
+        error,
+        &ERRORS.template,
+        &ERRORS.shape,
+        Some(&format_path(path)),
+        Some("select one XML occurrence path or rename the repeated variable"),
+    )
 }
 
 fn format_path(path: &[XmlPathSegment]) -> String {

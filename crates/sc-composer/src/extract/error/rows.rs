@@ -52,4 +52,33 @@ pub(in crate::extract) const XML: XmlErrors = XmlErrors {
     template: ErrorSpec { code: DiagnosticCode::ErrExtractTemplateUnsupported, kind: Unsupported, recovery: UnsupportedConstruct, description: "use supported scalar XML placeholders" },
     shape: ErrorSpec { code: DiagnosticCode::ErrExtractXmlStaticMismatch, kind: Unsupported, recovery: InspectInput, description: "align rendered XML static content with the known template" },
     input_limit: ErrorSpec { code: DiagnosticCode::ErrExtractInputLimit, kind: Malformed, recovery: InspectInput, description: "reduce XML input size, nesting depth, or occurrence count" },
+    element: ErrorSpec { code: DiagnosticCode::ErrExtractXmlElementMismatch, kind: Unsupported, recovery: InspectInput, description: "align rendered element names with the known XML template" },
+    attribute: ErrorSpec { code: DiagnosticCode::ErrExtractXmlAttributeMismatch, kind: Unsupported, recovery: InspectInput, description: "align rendered XML attributes with the known template" },
+    child: ErrorSpec { code: DiagnosticCode::ErrExtractXmlChildStructureMismatch, kind: Unsupported, recovery: InspectInput, description: "align rendered XML child structure with the known template" },
+};
+
+pub(in crate::extract) const YAML_ALIAS: ErrorSpec = ErrorSpec {
+    code: DiagnosticCode::ErrExtractYamlAliasUnsupported,
+    kind: Unsupported,
+    recovery: UnsupportedConstruct,
+    description: "expand YAML anchors and aliases into explicit content",
+};
+pub(in crate::extract) const YAML_STREAM: ErrorSpec = ErrorSpec {
+    code: DiagnosticCode::ErrExtractYamlDocumentStream,
+    kind: Unsupported,
+    recovery: InspectInput,
+    description: "remove additional YAML documents from the rendered input",
+};
+
+pub(in crate::extract) const RAW_TEMPLATE: ErrorSpec = ErrorSpec {
+    code: DiagnosticCode::ErrExtractTemplateUnsupported,
+    kind: Unsupported,
+    recovery: UnsupportedConstruct,
+    description: "use static text and double-brace scalar placeholders in the known template",
+};
+pub(in crate::extract) const RAW_SHAPE: ErrorSpec = ErrorSpec {
+    code: DiagnosticCode::ErrExtractRawStaticMismatch,
+    kind: Unsupported,
+    recovery: InspectInput,
+    description: "align rendered static text with the known template",
 };

@@ -11,14 +11,11 @@ use std::fmt;
 use serde::Deserialize;
 use serde::de::{self, DeserializeSeed, Deserializer, Error as _, MapAccess, SeqAccess, Visitor};
 
-use crate::diagnostics::DiagnosticCode;
-use crate::error::RecoveryHintKind;
-
 use super::error::{DecodeFailure, YAML as ERRORS};
 
 #[path = "yaml_limits.rs"]
 mod limits;
-use super::{ExtractError, ExtractRequest, ExtractionDiagnosticKind, ExtractionReport, structural};
+use super::{ExtractError, ExtractRequest, ExtractionReport, structural};
 
 use super::pipeline::MAXIMUM_NESTING_DEPTH;
 
@@ -366,25 +363,12 @@ fn is_yaml_comment_boundary(bytes: &[u8], index: usize) -> bool {
 }
 
 fn alias_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractYamlAliasUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "expand YAML anchors and aliases into explicit content".to_owned(),
-        },
-    )
+    super::error::YAML_ALIAS.error(message)
 }
 
 fn document_stream_error() -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractYamlDocumentStream,
-        ExtractionDiagnosticKind::Unsupported,
-        "YAML document streams are unsupported; provide exactly one document",
-        RecoveryHintKind::InspectInput {
-            description: "remove additional YAML documents from the rendered input".to_owned(),
-        },
-    )
+    super::error::YAML_STREAM
+        .error("YAML document streams are unsupported; provide exactly one document")
 }
 
 #[cfg(test)]

@@ -36,38 +36,30 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
                         .is_some_and(|source| has_bare_for_loop_over(source, variable.as_str()))
             });
 
-        match status {
-            RequiredPathStatus::Satisfied => {}
-            RequiredPathStatus::MissingTopLevel => {
-                diagnostics.push(required_path_diagnostic(
-                    DiagnosticCode::ErrValMissingRequired,
-                    origin,
-                    variable,
-                    crate::fill(MISSING_REQUIRED_VARIABLE, &[&variable]),
-                    include_chain.clone(),
-                    source,
-                ));
-            }
-            RequiredPathStatus::MissingNested { missing_path } => {
-                diagnostics.push(required_path_diagnostic(
-                    DiagnosticCode::ErrValMissingNestedField,
-                    origin,
-                    variable,
-                    crate::fill(MISSING_REQUIRED_NESTED, &[&missing_path]),
-                    include_chain.clone(),
-                    source,
-                ));
-            }
-            RequiredPathStatus::ShapeMismatch { at_path } => {
-                diagnostics.push(required_path_diagnostic(
-                    DiagnosticCode::ErrValShapeMismatch,
-                    origin,
-                    variable,
-                    crate::fill(REQUIRED_NESTED_FIELD, &[&variable, &at_path]),
-                    include_chain.clone(),
-                    source,
-                ));
-            }
+        let diagnostic = match status {
+            RequiredPathStatus::Satisfied => None,
+            RequiredPathStatus::MissingTopLevel => Some((
+                DiagnosticCode::ErrValMissingRequired,
+                crate::fill(MISSING_REQUIRED_VARIABLE, &[&variable]),
+            )),
+            RequiredPathStatus::MissingNested { missing_path } => Some((
+                DiagnosticCode::ErrValMissingNestedField,
+                crate::fill(MISSING_REQUIRED_NESTED, &[&missing_path]),
+            )),
+            RequiredPathStatus::ShapeMismatch { at_path } => Some((
+                DiagnosticCode::ErrValShapeMismatch,
+                crate::fill(REQUIRED_NESTED_FIELD, &[&variable, &at_path]),
+            )),
+        };
+        if let Some((code, message)) = diagnostic {
+            diagnostics.push(required_path_diagnostic(
+                code,
+                origin,
+                variable,
+                message,
+                include_chain.clone(),
+                source,
+            ));
         }
 
         if should_report_array_shape {
@@ -135,9 +127,7 @@ fn validate_required_path(
 ) -> RequiredPathStatus {
     let path = variable.as_str();
     let mut segments = path.split('.');
-    let Some(first) = segments.next() else {
-        return RequiredPathStatus::MissingTopLevel;
-    };
+    let first = segments.next().unwrap_or(path);
     let Ok(top_level) = VariableName::new(first) else {
         return RequiredPathStatus::MissingTopLevel;
     };

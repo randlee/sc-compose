@@ -10,7 +10,7 @@ mod scanner;
 mod scope;
 
 use identifiers::collect_identifiers;
-use scanner::{Delimiter, ExpressionDelimiters, walk_template};
+use scanner::{Delimiter, walk_template};
 use scope::{
     LoopScope, parse_bare_for_loop_over, parse_for_loop_scope, parse_macro_scope, parse_set_scope,
     parse_with_scope,
@@ -102,8 +102,7 @@ pub(crate) fn discover_delimited_tokens(
     let mut tokens = BTreeSet::new();
     let mut scopes = vec![LoopScope::default()];
     let mut scope_kinds = vec![ScopeKind::Root];
-    let expression_delimiters =
-        ExpressionDelimiters::with_delimiters(open_delimiter, close_delimiter);
+    let expression_delimiters = (open_delimiter, close_delimiter);
     walk_template(
         text,
         &expression_delimiters,
@@ -225,7 +224,7 @@ fn mask_leading_identifier(arguments: &str) -> String {
 
 /// Return whether `text` contains a bare-identifier loop over `variable`.
 pub(crate) fn has_bare_for_loop_over(text: &str, variable: &str) -> bool {
-    let expression_delimiters = ExpressionDelimiters::with_delimiters("{{", "}}");
+    let expression_delimiters = ("{{", "}}");
     let mut found = false;
     walk_template(
         text,

@@ -56,10 +56,6 @@ macro_rules! error_accessors {
         error_accessors!($family);
         error_accessors!(@recovery $family);
     };
-    ($family:ty, validation) => {
-        error_accessors!(@common $family);
-        error_accessors!(@recovery $family);
-    };
     (@common $family:ty) => {
         impl $family {
             /// Return the stable diagnostic code when one is available.

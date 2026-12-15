@@ -2,7 +2,7 @@
 
 use crate::messages::{
     FAILED_TO_APPEND, FAILED_TO_INSPECT, FAILED_TO_OPEN, FAILED_TO_PARSE, FAILED_TO_READ_4,
-    FAILED_TO_WRITE, FAILED_TO_WRITE_2,
+    FAILED_TO_WRITE,
 };
 use std::error::Error as StdError;
 use std::fmt;
@@ -179,7 +179,7 @@ fn write_output(rendered: &str, output: &Path) -> Result<usize, WriteError> {
     let mut file = File::create(output)
         .map_err(|error| io_error(crate::fill(FAILED_TO_WRITE, &[&output.display()]), error))?;
     file.write_all(rendered.as_bytes())
-        .map_err(|error| io_error(crate::fill(FAILED_TO_WRITE_2, &[&output.display()]), error))?;
+        .map_err(|error| io_error(crate::fill(FAILED_TO_WRITE, &[&output.display()]), error))?;
     Ok(rendered.len())
 }
 

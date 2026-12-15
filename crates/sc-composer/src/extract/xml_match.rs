@@ -6,12 +6,10 @@ use crate::messages::{
 };
 use std::collections::BTreeMap;
 
-use crate::error::RecoveryHintKind;
-
 use super::{
-    Capture, DiagnosticCode, ERRORS, Evidence, ExtractError, ExtractionDiagnosticKind,
-    MAX_XML_OCCURRENCES, XmlDocument, XmlElementId, XmlExtractionSource, XmlNode, XmlPathSegment,
-    is_single_variable, map_raw_text_error, parse_value_segments,
+    Capture, ERRORS, Evidence, ExtractError, MAX_XML_OCCURRENCES, XmlDocument, XmlElementId,
+    XmlExtractionSource, XmlNode, XmlPathSegment, is_single_variable, map_raw_text_error,
+    parse_value_segments,
 };
 use super::{raw_text, xml_serialize};
 
@@ -32,14 +30,10 @@ pub(super) fn match_element(
     let template = template_document.element(template_id);
     let rendered = rendered_document.element(rendered_id);
     if template.name != rendered.name {
-        return Err(ExtractError::format_error(
-            DiagnosticCode::ErrExtractXmlElementMismatch,
-            ExtractionDiagnosticKind::Unsupported,
-            crate::fill(RENDERED_XML_ELEMENT, &[&template.name, &rendered.name]),
-            RecoveryHintKind::InspectInput {
-                description: "align rendered element names with the known XML template".to_owned(),
-            },
-        ));
+        return Err(ERRORS.element.error(crate::fill(
+            RENDERED_XML_ELEMENT,
+            &[&template.name, &rendered.name],
+        )));
     }
     evidence.structural_matches += 1;
     let documents = MatchDocuments {
@@ -63,14 +57,9 @@ fn match_attributes(
             .keys()
             .any(|name| !rendered.attributes.contains_key(name))
     {
-        return Err(ExtractError::format_error(
-            DiagnosticCode::ErrExtractXmlAttributeMismatch,
-            ExtractionDiagnosticKind::Unsupported,
-            crate::fill(RENDERED_XML_ATTRIBUTES, &[&template.name]),
-            RecoveryHintKind::InspectInput {
-                description: "align rendered XML attributes with the known template".to_owned(),
-            },
-        ));
+        return Err(ERRORS
+            .attribute
+            .error(crate::fill(RENDERED_XML_ATTRIBUTES, &[&template.name])));
     }
     for (name, template_value) in &template.attributes {
         let rendered_value = rendered
@@ -142,15 +131,9 @@ fn match_children(
     }
 
     if template_children.len() != rendered_children.len() {
-        return Err(ExtractError::format_error(
-            DiagnosticCode::ErrExtractXmlChildStructureMismatch,
-            ExtractionDiagnosticKind::Unsupported,
-            crate::fill(RENDERED_XML_CHILD, &[&template.name]),
-            RecoveryHintKind::InspectInput {
-                description: "align rendered XML child structure with the known template"
-                    .to_owned(),
-            },
-        ));
+        return Err(ERRORS
+            .child
+            .error(crate::fill(RENDERED_XML_CHILD, &[&template.name])));
     }
 
     match_child_sequence(
@@ -211,15 +194,9 @@ fn match_child_sequence(
                 )?;
             }
             _ => {
-                return Err(ExtractError::format_error(
-                    DiagnosticCode::ErrExtractXmlChildStructureMismatch,
-                    ExtractionDiagnosticKind::Unsupported,
-                    crate::fill(RENDERED_XML_NODE, &[&template.name]),
-                    RecoveryHintKind::InspectInput {
-                        description: "align rendered XML child structure with the known template"
-                            .to_owned(),
-                    },
-                ));
+                return Err(ERRORS
+                    .child
+                    .error(crate::fill(RENDERED_XML_NODE, &[&template.name])));
             }
         }
     }

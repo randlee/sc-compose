@@ -4,7 +4,7 @@
 
 use super::super::pipeline::MAXIMUM_NESTING_DEPTH;
 use super::{ERRORS, ExtractError};
-use crate::messages::{YAML_NESTING_DEPTH_2, YAML_NESTING_DEPTH_3};
+use crate::messages::YAML_NESTING_DEPTH;
 
 pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
     let mut block_indents = Vec::new();
@@ -29,7 +29,7 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
         if block_indents.len().saturating_sub(1) > MAXIMUM_NESTING_DEPTH {
             return Err(ERRORS
                 .input_limit
-                .error(crate::fill(YAML_NESTING_DEPTH_2, &[&MAXIMUM_NESTING_DEPTH])));
+                .error(crate::fill(YAML_NESTING_DEPTH, &[&MAXIMUM_NESTING_DEPTH])));
         }
 
         if flow
@@ -38,7 +38,7 @@ pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
         {
             return Err(ERRORS
                 .input_limit
-                .error(crate::fill(YAML_NESTING_DEPTH_3, &[&MAXIMUM_NESTING_DEPTH])));
+                .error(crate::fill(YAML_NESTING_DEPTH, &[&MAXIMUM_NESTING_DEPTH])));
         }
     }
     Ok(())

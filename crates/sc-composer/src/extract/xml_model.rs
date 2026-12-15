@@ -2,8 +2,7 @@
 
 use crate::messages::{
     INVALID_XML_ATTRIBUTE, INVALID_XML_ATTRIBUTE_2, INVALID_XML_CDATA, INVALID_XML_ENTITY,
-    INVALID_XML_ENTITY_2, INVALID_XML_TEXT, INVALID_XML_TEXT_2, XML_NAME_IS, XML_NESTING_DEPTH,
-    XML_PARSER_REJECTED,
+    INVALID_XML_TEXT, INVALID_XML_TEXT_2, XML_NAME_IS, XML_NESTING_DEPTH, XML_PARSER_REJECTED,
 };
 use quick_xml::escape::unescape;
 use quick_xml::events::Event;
@@ -143,7 +142,7 @@ fn decode_reference(reference: &quick_xml::events::BytesRef<'_>) -> Result<Strin
         .into_owned();
     let value = unescape(&format!("&{name};"))
         .map_err(|error| {
-            super::malformed_with_source(crate::fill(INVALID_XML_ENTITY_2, &[&error]), error)
+            super::malformed_with_source(crate::fill(INVALID_XML_ENTITY, &[&error]), error)
         })?
         .into_owned();
     Ok(value)

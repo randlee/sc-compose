@@ -1,6 +1,6 @@
 //! Template source linting and repository contract scans.
 
-use crate::messages::{FAILED_TO_SCAN_2, QUOTED_JSON_PLACEHOLDER, QUOTED_JSON_PLACEHOLDER_2};
+use crate::messages::{FAILED_TO_SCAN, QUOTED_JSON_PLACEHOLDER, QUOTED_JSON_PLACEHOLDER_2};
 use std::path::{Path, PathBuf};
 
 use crate::{
@@ -251,7 +251,7 @@ pub fn lint_repository_templates(
     let templates = discover_repository_json_templates(root).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigRead,
-            crate::fill(FAILED_TO_SCAN_2, &[&error.path.display()]),
+            crate::fill(FAILED_TO_SCAN, &[&error.path.display()]),
         )
         .with_source(error.source)
     })?;

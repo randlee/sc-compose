@@ -18,13 +18,6 @@ pub(super) enum Format {
 }
 
 impl Format {
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::Json => "JSON",
-            Self::Toml => "TOML",
-            Self::Yaml => "YAML",
-        }
-    }
     pub(super) fn errors(self) -> &'static error::FormatErrors {
         match self {
             Self::Json => &error::JSON,
@@ -32,19 +25,12 @@ impl Format {
             Self::Yaml => &error::YAML,
         }
     }
-    fn mapping(self) -> &'static str {
-        match self {
-            Self::Json => "object",
-            Self::Toml => "table",
-            Self::Yaml => "mapping",
-        }
-    }
     pub(super) fn reject_statements(self, source: &str) -> Result<(), ExtractError> {
         if source.contains("{%") || source.contains("{#") {
             return Err(self
                 .errors()
                 .template
-                .error(crate::fill(EXTRACTION_DOES_NOT, &[&self.label()])));
+                .error(crate::fill(EXTRACTION_DOES_NOT, &[&self.errors().name])));
         }
         Ok(())
     }
@@ -166,7 +152,7 @@ impl Matched {
                 };
                 return Err(self.shape(
                     path,
-                    crate::fill(STRING_CHANGED_TYPE, &[&self.format.label(), &kind]),
+                    crate::fill(STRING_CHANGED_TYPE, &[&self.format.errors().name, &kind]),
                 ));
             }
             (Node::Null, Node::Null) => self.compared_values += 1,
@@ -174,7 +160,10 @@ impl Matched {
                 self.compared_values += 1;
             }
             _ => {
-                return Err(self.shape(path, crate::fill(VALUE_DOES_NOT, &[&self.format.label()])));
+                return Err(self.shape(
+                    path,
+                    crate::fill(VALUE_DOES_NOT, &[&self.format.errors().name]),
+                ));
             }
         }
         Ok(())
@@ -210,7 +199,13 @@ impl Matched {
         if rendered.iter().any(|(key, _)| !template_keys.contains(key)) {
             return Err(self.shape(
                 path,
-                crate::fill(KEYS_DO_NOT, &[&self.format.label(), &self.format.mapping()]),
+                crate::fill(
+                    KEYS_DO_NOT,
+                    &[
+                        &self.format.errors().name,
+                        &self.format.errors().missing_key_kind,
+                    ],
+                ),
             ));
         }
         Ok(())
@@ -237,7 +232,7 @@ impl Matched {
             };
             return Err(self.shape(
                 path,
-                crate::fill(LENGTH_DOES_NOT, &[&self.format.label(), &kind]),
+                crate::fill(LENGTH_DOES_NOT, &[&self.format.errors().name, &kind]),
             ));
         }
         for (index, (template, rendered)) in template.iter().zip(rendered).enumerate() {
@@ -270,7 +265,7 @@ impl Matched {
             if self.captures.len() >= self.maximum {
                 return Err(errors.input_limit.error(crate::fill(
                     EXTRACTION_EXCEEDED_THE,
-                    &[&self.format.label(), &self.maximum],
+                    &[&self.format.errors().name, &self.maximum],
                 )));
             }
             if matches!(self.format, Format::Json) {

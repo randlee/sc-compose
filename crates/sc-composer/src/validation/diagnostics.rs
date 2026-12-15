@@ -108,7 +108,6 @@ fn json_mode_diagnostics(
     ));
 
     let legacy_mode = matches!(effective_mode, crate::JsonEscapeMode::Legacy);
-    let quoted_expressions = quoted_json_placeholder_expressions(&expanded.text);
     if legacy_mode {
         warnings.push(
             Diagnostic::new(
@@ -118,12 +117,8 @@ fn json_mode_diagnostics(
             )
             .with_path(resolved_path.to_path_buf()),
         );
-    }
-
-    if legacy_mode {
-        for expression in quoted_expressions {
-            let name = expression;
-            let Ok(name) = VariableName::new(&name) else {
+        for expression in quoted_json_placeholder_expressions(&expanded.text) {
+            let Ok(name) = VariableName::new(&expression) else {
                 continue;
             };
             if state

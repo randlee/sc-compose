@@ -2,9 +2,7 @@
 
 use super::error::TOML as ERRORS;
 use super::{ExtractError, ExtractRequest, ExtractionReport, structural};
-use crate::messages::{
-    TOML_NESTING_DEPTH, TOML_NESTING_DEPTH_2, TOML_PARSER_REJECTED, TOML_TEMPLATE_IS,
-};
+use crate::messages::{TOML_NESTING_DEPTH, TOML_PARSER_REJECTED, TOML_TEMPLATE_IS};
 
 use super::pipeline::MAXIMUM_NESTING_DEPTH;
 
@@ -129,7 +127,7 @@ fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
     {
         return Err(ERRORS
             .input_limit
-            .error(crate::fill(TOML_NESTING_DEPTH_2, &[&MAXIMUM_NESTING_DEPTH])));
+            .error(crate::fill(TOML_NESTING_DEPTH, &[&MAXIMUM_NESTING_DEPTH])));
     }
     Ok(())
 }

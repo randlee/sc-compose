@@ -59,14 +59,6 @@ impl ValidationError {
         }))
     }
 
-    pub(crate) fn with_source(
-        mut self,
-        source: impl std::error::Error + Send + Sync + 'static,
-    ) -> Self {
-        self.core.source = Some(Box::new(source));
-        self
-    }
-
     /// Return the diagnostics preserved for this validation failure.
     #[must_use]
     pub fn diagnostics(&self) -> &[Diagnostic] {
@@ -74,4 +66,4 @@ impl ValidationError {
     }
 }
 
-error_accessors!(ValidationError, validation);
+error_accessors!(ValidationError, recovery);

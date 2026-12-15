@@ -362,8 +362,8 @@ pub(super) struct FormatErrors {
     missing_path: ErrorSpec,
     pub(super) ambiguity: ErrorSpec,
     pub(super) input_limit: ErrorSpec,
-    name: &'static str,
-    missing_key_kind: &'static str,
+    pub(super) name: &'static str,
+    pub(super) missing_key_kind: &'static str,
 }
 
 impl FormatErrors {
@@ -383,16 +383,41 @@ impl FormatErrors {
         error: super::raw_text::RawTextMatchError,
         path: &str,
     ) -> ExtractError {
-        use super::raw_text::{RawTextMatchError, format_diagnostic_message};
-        match error {
-            RawTextMatchError::InvalidTemplate { span, message } => self
-                .template
-                .error(format_diagnostic_message(&message, span)),
-            RawTextMatchError::StaticMismatch { span, message } => {
-                self.shape(path, format_diagnostic_message(&message, span))
-            }
-            RawTextMatchError::AmbiguousDelimiter { span, message } => {
-                ExtractError::ambiguous_delimiter(format_diagnostic_message(&message, span))
+        map_raw_text(error, &self.template, &self.shape, Some(path), None)
+    }
+}
+
+pub(super) fn map_raw_text(
+    error: super::raw_text::RawTextMatchError,
+    template: &ErrorSpec,
+    shape: &ErrorSpec,
+    path: Option<&str>,
+    ambiguity_hint: Option<&str>,
+) -> ExtractError {
+    use super::raw_text::{RawTextMatchError, format_diagnostic_message};
+    match error {
+        RawTextMatchError::InvalidTemplate { span, message } => {
+            template.error(format_diagnostic_message(&message, span))
+        }
+        RawTextMatchError::StaticMismatch { span, message } => {
+            let message = format_diagnostic_message(&message, span);
+            shape.error(match path {
+                Some(path) => format!("{message} at {path}"),
+                None => message,
+            })
+        }
+        RawTextMatchError::AmbiguousDelimiter { span, message } => {
+            let message = format_diagnostic_message(&message, span);
+            if let Some(description) = ambiguity_hint {
+                ExtractError::ambiguous(
+                    message,
+                    None,
+                    RecoveryHintKind::DisambiguateOccurrences {
+                        description: description.to_owned(),
+                    },
+                )
+            } else {
+                ExtractError::ambiguous_delimiter(message)
             }
         }
     }
@@ -402,15 +427,58 @@ pub(super) struct XmlErrors {
     pub(super) template: ErrorSpec,
     pub(super) shape: ErrorSpec,
     pub(super) input_limit: ErrorSpec,
+    pub(super) element: ErrorSpec,
+    pub(super) attribute: ErrorSpec,
+    pub(super) child: ErrorSpec,
 }
 
 mod rows;
-pub(in crate::extract) use rows::{JSON, TOML, XML, YAML};
+pub(in crate::extract) use rows::{
+    JSON, RAW_SHAPE, RAW_TEMPLATE, TOML, XML, YAML, YAML_ALIAS, YAML_STREAM,
+};
 
 #[cfg(test)]
 mod tests {
     use super::{ExtractError, RecoveryHintKind};
     use std::error::Error as _;
+
+    #[test]
+    fn shared_raw_mapping_preserves_raw_and_xml_contracts() {
+        use super::super::raw_text::RawTextMatchError;
+        let raw = super::map_raw_text(
+            RawTextMatchError::StaticMismatch {
+                span: None,
+                message: "different".into(),
+            },
+            &super::RAW_TEMPLATE,
+            &super::RAW_SHAPE,
+            None,
+            None,
+        );
+        assert_eq!(raw.message(), "different");
+        assert_eq!(
+            raw.code(),
+            crate::DiagnosticCode::ErrExtractRawStaticMismatch
+        );
+        let xml = super::map_raw_text(
+            RawTextMatchError::AmbiguousDelimiter {
+                span: None,
+                message: "ambiguous".into(),
+            },
+            &super::XML.template,
+            &super::XML.shape,
+            Some("$.item[0]"),
+            Some("select one XML occurrence path or rename the repeated variable"),
+        );
+        assert_eq!(xml.code(), crate::DiagnosticCode::ErrExtractAmbiguous);
+        assert_eq!(
+            xml.recovery_hints()[0].kind,
+            RecoveryHintKind::DisambiguateOccurrences {
+                description: "select one XML occurrence path or rename the repeated variable"
+                    .into(),
+            }
+        );
+    }
 
     #[test]
     fn adapter_message_keeps_native_wording_without_code_prefix() {
