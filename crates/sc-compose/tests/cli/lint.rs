@@ -96,3 +96,54 @@ fn lint_without_template_runs_repository_sweep() {
             .is_file()
     );
 }
+
+#[test]
+fn repository_sweep_reports_auto_and_legacy_contract_findings() {
+    let fixture = TempFixture::new("repository-lint-contract-findings");
+    write_file(
+        &fixture.path.join("auto.json.j2"),
+        "{\"value\": \"{{ value }}\"}\n",
+    );
+    write_file(
+        &fixture.path.join("legacy.json.j2"),
+        "---\njson_escape_mode: legacy\n---\n{\"value\": \"{{ value }}\"}\n",
+    );
+    let output = sc_compose()
+        .args(["lint", "--root"])
+        .arg(&fixture.path)
+        .arg("--json")
+        .bounded_output()
+        .expect("run repository template lint");
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let envelope = parse_stdout(&output);
+    let findings = envelope["payload"]["raw_payload"]["data"]["findings"]
+        .as_array()
+        .unwrap();
+    assert!(findings.iter().any(|finding| finding["mode"] == "auto"
+        && finding["diagnostic_code"] == "ERR_JSON_MODE_CONTRACT"));
+    let legacy = findings
+        .iter()
+        .find(|finding| {
+            finding["mode"] == "legacy"
+                && finding["diagnostic_code"] == "WARN_JSON_LEGACY_ESCAPE_MODE"
+        })
+        .expect("legacy finding");
+    assert!(legacy.get("migration_recommendation").is_some());
+}
+
+#[test]
+fn fixture_cleanup_survives_a_panicking_assertion() {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    let mut fixture_path = None;
+    let mut log_root = None;
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let fixture = TempFixture::new("panic-cleanup");
+        fixture_path = Some(fixture.path.clone());
+        let command = sc_compose();
+        log_root = Some(command.log_root_path().to_path_buf());
+        assert!(std::hint::black_box(false), "controlled panic");
+    }));
+    assert!(result.is_err());
+    assert!(!fixture_path.unwrap().exists());
+    assert!(!log_root.unwrap().exists());
+}

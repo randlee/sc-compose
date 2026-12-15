@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -265,4 +266,25 @@ fn legacy_compatibility_fixture_is_valid_and_warns_once() {
             .count(),
         1
     );
+}
+
+#[test]
+fn template_contract_lint_passes_for_a_clean_o4_corpus() {
+    let fixture = TempFixture::new("o4-template-contract-lint");
+    for path in TEMPLATES {
+        let destination = fixture.path.join(path);
+        fs::create_dir_all(destination.parent().unwrap()).unwrap();
+        fs::copy(template_root().join(path), destination).unwrap();
+    }
+    let output = sc_compose()
+        .args(["lint", "--root"])
+        .arg(&fixture.path)
+        .arg("--json")
+        .bounded_output()
+        .expect("run repository template lint");
+    assert!(output.status.success(), "{output:?}");
+    let envelope = parse_stdout(&output);
+    let data = &envelope["payload"]["raw_payload"]["data"];
+    assert_eq!(data["status"], "pass");
+    assert_eq!(data["templates_scanned"], 6);
 }
