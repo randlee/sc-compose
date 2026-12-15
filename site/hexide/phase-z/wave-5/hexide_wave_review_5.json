@@ -1,0 +1,43 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "crates/sc-compose-packs"
+ ],
+ "frozen_head": "24f017685105b341599cc5ae76dbb862412423c6",
+ "crates": [
+  {
+   "crate": "sc-compose-packs",
+   "lines": 700,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.104",
+   "severity": "important",
+   "location": "sc-compose-packs/src/store.rs:14-568",
+   "summary": "B-1 important sc-compose-packs/src/store.rs:14-568: 15 repeated map_err(PackError::context(e, fill(T,&[&x.display()]))) sites collapse into one helper",
+   "net_line_delta": -40,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.105",
+   "severity": "minor",
+   "location": "sc-compose-packs/src/messages.rs:3-21",
+   "summary": "B-2 minor sc-compose-packs/src/messages.rs:3-21 + store.rs:1-6: 6 duplicate message consts (identical text) imported separately",
+   "net_line_delta": -3,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-phase-z.106",
+   "severity": "minor",
+   "location": "sc-compose-packs/src/lib.rs:129-131",
+   "summary": "B-3 minor sc-compose-packs/src/lib.rs:129-131: unreachable NotRenderable hint arm (TemplateCount handled above; no production site builds Classified/Rollback No",
+   "net_line_delta": -3,
+   "outcome": "declined"
+  }
+ ],
+ "net_line_delta": -46,
+ "summary": "Aggressive review of all of crates/sc-compose-packs: 3 findings, net -46 lines."
+}

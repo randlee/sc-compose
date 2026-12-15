@@ -1,0 +1,27 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "crates/sc-compose-config"
+ ],
+ "frozen_head": "24f017685105b341599cc5ae76dbb862412423c6",
+ "crates": [
+  {
+   "crate": "sc-compose-config",
+   "lines": 672,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-wudqm.wave_end-hexide_wave_review_4.1",
+   "severity": "important",
+   "location": "sc-compose-config/src/lib.rs:133-143,185-193",
+   "summary": "B-1 important sc-compose-config/src/lib.rs:133-143,185-193: AllowedRoot::fields and ConfigWarning::fields have no production caller",
+   "net_line_delta": -22,
+   "outcome": "fix"
+  }
+ ],
+ "net_line_delta": -22,
+ "summary": "Aggressive review of all of crates/sc-compose-config: 1 findings, net -22 lines."
+}
