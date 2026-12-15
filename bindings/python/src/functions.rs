@@ -8,9 +8,9 @@ use serde_json::Value;
 use crate::convert::{coerce_path_like, extract_pass_contexts, json_to_py, py_to_json_value};
 use crate::enums::parse_extract_format;
 use crate::errors::{
-    checked_compose_error_to_pyerr, compose_error_to_pyerr, compose_error_with_roots, config_error,
-    config_error_to_pyerr, config_error_with_recovery_hints, extract_error_to_pyerr,
-    output_check_error_to_pyerr, parse_error, render_error_to_pyerr, write_error_to_pyerr,
+    checked_compose_error_to_pyerr, compose_error_to_pyerr, config_error, config_error_to_pyerr,
+    config_error_with_recovery_hints, extract_error_to_pyerr, output_check_error_to_pyerr,
+    parse_error, render_error_to_pyerr, roots_err, write_error_to_pyerr,
 };
 use crate::types::{
     PyComposePolicy, PyComposeRequest, PyComposeResult, PyEffectiveRoots, PyExpandedTemplate,
@@ -119,8 +119,7 @@ fn named_lint_report(
     reason = "PyO3 extracted arguments use owned PyRef values."
 )]
 fn compose(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
-    let inner = sc_composer::compose(&request.inner)
-        .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    let inner = sc_composer::compose(&request.inner).map_err(roots_err(&request.root_report))?;
     // Same checked-render contract as `sc-compose render`: a JSON output that
     // is not one complete JSON document is an error, never a returned body.
     sc_composer::check_composed_output(&request.inner, &inner, true)
@@ -139,7 +138,7 @@ fn compose_multi_pass(
     let policy = multi_pass_policy(passes)?;
     let inner =
         sc_composer::compose_multi_pass(&request.inner, &policy, &mut sc_composer::NoopObserver)
-            .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+            .map_err(roots_err(&request.root_report))?;
     sc_composer::check_composed_output(&request.inner, &inner, true)
         .map_err(checked_compose_error_to_pyerr)?;
     Ok(PyComposeResult { inner })
@@ -180,7 +179,7 @@ fn validate(
     } else {
         sc_composer::validate_with_observer(&request.inner, &mut observer)
     }
-    .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    .map_err(roots_err(&request.root_report))?;
     if !check_render {
         return Ok(PyValidationReport {
             inner,
@@ -192,7 +191,7 @@ fn validate(
         .map(|policy| {
             policy
                 .bind_resolved(&request.inner, &mut sc_composer::NoopObserver)
-                .map_err(|error| compose_error_with_roots(error, &request.root_report))
+                .map_err(roots_err(&request.root_report))
         })
         .transpose()?;
     let check_state = sc_composer::checked_validate_report(
@@ -201,7 +200,7 @@ fn validate(
         &mut observer,
         Vec::new(),
     )
-    .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+    .map_err(roots_err(&request.root_report))?;
     inner.ok = check_state.permits_emission();
     inner.warnings = check_state
         .diagnostics()
@@ -238,7 +237,7 @@ fn validate(
 fn resolve_template_path(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyResolveResult> {
     sc_composer::resolve_template_path(&request.inner)
         .map(|inner| PyResolveResult { inner })
-        .map_err(|error| compose_error_with_roots(error, &request.root_report))
+        .map_err(roots_err(&request.root_report))
 }
 
 #[pyfunction]
@@ -249,7 +248,7 @@ fn resolve_template_path(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyRes
 fn resolve_profile(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyResolveResult> {
     sc_composer::resolve_profile(&request.inner)
         .map(|inner| PyResolveResult { inner })
-        .map_err(|error| compose_error_with_roots(error, &request.root_report))
+        .map_err(roots_err(&request.root_report))
 }
 
 #[pyfunction]
@@ -340,13 +339,13 @@ fn verify(
     if let Some(passes) = passes {
         inner = multi_pass_policy(passes)?
             .bind_resolved(&inner, &mut sc_composer::NoopObserver)
-            .map_err(|error| compose_error_with_roots(error, &request.root_report))?;
+            .map_err(roots_err(&request.root_report))?;
     }
     sc_composer::apply_builtin_overrides(&mut inner, &builtin_vars)
         .map_err(config_error_to_pyerr)?;
     sc_composer::verify(&inner, deployed_path)
         .map(|inner| PyVerifyResult { inner })
-        .map_err(|error| compose_error_with_roots(error, &request.root_report))
+        .map_err(roots_err(&request.root_report))
 }
 
 #[pyfunction]
@@ -371,7 +370,7 @@ fn expand_includes(
     let root_report = crate::config::apply_config(py, &root, &mut policy)?;
     sc_composer::expand_includes(Path::new(&template_path), &root, &policy)
         .map(|inner| PyExpandedTemplate { inner })
-        .map_err(|error| compose_error_with_roots(error, &root_report))
+        .map_err(roots_err(&root_report))
 }
 
 /// Load configured allowed roots and their non-fatal warnings for a workspace.

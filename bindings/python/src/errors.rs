@@ -92,8 +92,9 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     Ok(())
 }
 
-pub(crate) fn compose_error_with_roots(error: ComposeError, roots: &[String]) -> PyErr {
-    match error {
+/// Returns a `map_err` adapter that appends the configured roots to path-escape errors.
+pub(crate) fn roots_err(roots: &[String]) -> impl Fn(ComposeError) -> PyErr + '_ {
+    move |error| match error {
         ComposeError::Resolve(error) if error.code() == DiagnosticCode::ErrResolveEscape => {
             let message = format!("{}\n{}", error.message(), roots.join("\n"));
             exception_with_attrs(
