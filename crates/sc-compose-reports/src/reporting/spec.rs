@@ -193,7 +193,7 @@ fn load_report_spec(
         )))
     })?
     else {
-        return Err(ReportsError::config(ErrorDetail::message(
+        return Err(ReportsError::config(ErrorDetail::new(
             "semantic spec must define [spec] with supported kind",
         )));
     };

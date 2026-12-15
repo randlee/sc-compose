@@ -40,20 +40,13 @@ impl std::error::Error for ErrorDetail {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-struct MessageError(String);
-
 impl ErrorDetail {
-    pub(crate) fn new(source: impl std::error::Error + Send + Sync + 'static) -> Self {
+    pub(crate) fn new(source: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
         Self {
             code: DiagnosticCode::ErrConfigParse,
             context: None,
-            source: Box::new(source),
+            source: source.into(),
         }
-    }
-    pub(crate) fn message(message: &str) -> Self {
-        Self::new(MessageError(message.to_owned()))
     }
     pub(crate) fn context(mut self, context: impl Into<String>) -> Self {
         self.context = Some(context.into());
@@ -69,15 +62,12 @@ impl ReportsError {
             Self::Compose(error) => error.code(),
         }
     }
-    pub(crate) fn coded(code: DiagnosticCode, mut detail: ErrorDetail) -> Self {
-        detail.code = code;
+    pub(crate) fn config(detail: ErrorDetail) -> Self {
         Self::Failed { detail }
     }
-    pub(crate) fn config(detail: ErrorDetail) -> Self {
-        Self::coded(DiagnosticCode::ErrConfigParse, detail)
-    }
-    pub(crate) fn render_write(detail: ErrorDetail) -> Self {
-        Self::coded(DiagnosticCode::ErrRenderWrite, detail)
+    pub(crate) fn render_write(mut detail: ErrorDetail) -> Self {
+        detail.code = DiagnosticCode::ErrRenderWrite;
+        Self::Failed { detail }
     }
     pub(crate) fn compose(error: ComposeError) -> Self {
         Self::Compose(Box::new(error))
