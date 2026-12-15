@@ -1431,9 +1431,9 @@ family. Library function names below are targets the library beads define.
 | PT-005 | render `--guidance` / `--prompt` | `sc-composer::composer` | `sc_compose` | existing `compose(request)`; the wheel's `ComposeRequest` exposes `guidance_block` and `user_prompt` | `sc_composer::compose` (request fields) |
 | PT-006 | render `--var` / `--env-prefix` | `sc-composer::variables` | `sc_compose` | to add `collect_variables(*, var: Sequence[str] = (), env_prefix: str \| None = None, env: Mapping[str, str] \| None = None) -> dict[str, InputValue]` | `sc_composer::collect_variables` |
 | PT-007 | render `--var-file` | `sc-composer::var_file` | `sc_compose` | to add `load_var_file(path: str \| PathLike) -> dict[str, InputValue]` | `sc_composer::load_var_file` |
-| PT-008 | render `--pass` / `--all` | `sc-composer::renderer` | `sc_compose` | existing `render_all` | `sc_composer::render_all` |
+| PT-008 | render `--pass` / `--all` | `sc-composer::renderer`, `sc-composer::composer` | `sc_compose` | existing `render_all`; to add `compose_multi_pass(request: ComposeRequest, *, passes: Sequence[Mapping[str, InputValue]] = ()) -> ComposeResult` (the CLI `--all` contract: expansion, pass-count refusal, single-pass fallback warning) | `sc_composer::render_all`, `sc_composer::compose_multi_pass` |
 | PT-009 | resolve | `sc-composer::resolver` | `sc_compose` | existing `resolve_profile`, `resolve_template_path` | `sc_composer::resolve_profile` |
-| PT-010 | validate (`--check-render`, `--lint`) | `sc-composer::validate` | `sc_compose` | existing `validate(request)` | `sc_composer::validate` |
+| PT-010 | validate (`--check-render`, `--lint`) | `sc-composer::validate` | `sc_compose` | existing `validate(request)`; to add keyword `check_render: bool = False` (the CLI `--check-render` path) | `sc_composer::validate`, `sc_composer::checked_validate` |
 | PT-031 | lint `[<template>...]` (FR-8b) | `sc-composer` analyzer (Z1.3); repo sweep stays where it is | `sc_compose` | to add `lint_templates(templates: Sequence[str \| PathLike] = (), *, root: str \| PathLike = ".") -> LintReport` | existing analyzer / `lint_repository_templates` (moved to the library with Z1.3) |
 | PT-011 | RETIRED (Rand ruling 2026-12-13): lint `--target template-contracts` | `sc-compose-reports::template_contracts` | `sc_compose` | to add `lint_template_contracts(root: str \| PathLike, *, templates: Sequence[str] = ()) -> LintReport` | `sc_compose_reports::lint_template_contracts` |
 | PT-012 | RETIRED (Rand ruling 2026-12-13): lint (sc-lint runner) | `sc-compose-reports::sc_lint` | `sc_compose` | to add `run_sc_lint(root: str \| PathLike, *, target: str \| None = None, config: str \| PathLike \| None = None) -> LintReport` | `sc_compose_reports::run_sc_lint` |
@@ -1442,7 +1442,7 @@ family. Library function names below are targets the library beads define.
 | PT-015 | template-init | `sc-composer::template_init` | `sc_compose` | to add `template_init(path: str \| PathLike, passes: Sequence[TemplateInitPass], *, force: bool = False, dry_run: bool = False) -> FrontmatterInitResult` | `sc_composer::template_init` |
 | PT-016 | frontmatter-init | `sc-composer::frontmatter_init` | `sc_compose` | existing `frontmatter_init(path, force=False, dry_run=False)` | `sc_composer::frontmatter_init` |
 | PT-017 | init | `sc-composer::init_workspace` | `sc_compose` | existing `init_workspace(root, dry_run=False)` | `sc_composer::init_workspace` |
-| PT-018 | examples | `sc-compose-packs::store` | `sc_compose` | to add `list_examples(*, data_dir: str \| PathLike \| None = None) -> list[TemplateMeta]`, `get_example(name: str, *, data_dir: str \| PathLike \| None = None) -> TemplatePack \| None` | `sc_compose_packs::TemplateStore::list`, `get_example` |
+| PT-018 | examples | `sc-compose-packs::store` | `sc_compose` | to add `list_examples(*, data_dir: str \| PathLike \| None = None) -> list[Example]` (the fields `load_examples` returns), `get_example(name: str, *, data_dir: str \| PathLike \| None = None) -> TemplatePack \| None`, `suggest_example(name: str, *, data_dir: str \| PathLike \| None = None) -> str \| None` (the CLI not-found suggestion) | `sc_compose_packs::TemplateStore::list`, `get_example`, `sc_compose_packs::suggest` |
 | PT-019 | templates list | `sc-compose-packs::store` | `sc_compose` | to add `list_templates(*, templates_dir: str \| PathLike \| None = None) -> list[TemplateMeta]` | `sc_compose_packs::TemplateStore::list` |
 | PT-020 | templates add | `sc-compose-packs::store` | `sc_compose` | to add `add_template(source: str \| PathLike, *, name: str \| None = None, templates_dir: str \| PathLike \| None = None) -> TemplateAddResult` | `sc_compose_packs::TemplateStore::add` |
 | PT-021 | reports init | `sc-compose-reports::reports` | `sc_compose` | to add `reports_init(root: str \| PathLike) -> ReportsInitResult` | `sc_compose_reports::reports_init` |
@@ -1456,7 +1456,7 @@ family. Library function names below are targets the library beads define.
 | PT-034 | reports publish-manifest | `sc-compose-reports::reports` | `sc_compose` | to add `reports_publish_manifest(root: str \| PathLike) -> PublishManifestResult` | `sc_compose_reports::reports_publish_manifest` |
 | PT-027 | bead render / validate / preview-pour / pour / preview-attach / attach | `sc-composer-beads` | `sc_composer_beads` | existing `render`, `validate`, `preview_pour`, `pour`, `preview_attach`, `attach` | `sc_composer_beads::execute_bead_request_with_options` |
 | PT-028 | bead repour | `sc-composer-beads` | `sc_composer_beads` | existing `repour`, `preview_repour` | `sc_composer_beads::execute_bead_request_with_options` |
-| PT-029 | bead pour `<formula>` direct form | `sc-composer-beads` | `sc_composer_beads` | to add `pour_formula(formula: str \| PathLike, *, variables: Mapping[str, str] \| None = None, root: str \| PathLike \| None = None, dry_run: bool = False) -> BeadComposeReceipt` | `sc_composer_beads::run_direct_pour(DirectPourInput) -> DirectPourOutcome` (Python `pour_formula` maps onto it) |
+| PT-029 | bead pour `<formula>` direct form | `sc-composer-beads` | `sc_composer_beads` | to add `pour_formula(formula: str \| PathLike, *, variables: Mapping[str, str] \| None = None, root: str \| PathLike \| None = None, dry_run: bool = False, render_by: str \| None = None, strict: bool = False, allow_uncommitted: bool = False) -> BeadComposeReceipt` (CLI direct-form options) | `sc_composer_beads::run_direct_pour(DirectPourInput) -> DirectPourOutcome` (Python `pour_formula` maps onto it) |
 | PT-030 | config file allowed roots (all commands) | `sc-compose-config` | `sc_compose`, `sc_composer_beads` | to add `load_allowed_roots(start: str \| PathLike) -> EffectiveRoots` in both modules | `sc_compose_config::load` (Python projects `Settings.allowed_roots` and warnings) |
 | none | help / reference | `sc-compose` (CLI-only) | none | CLI-only | none |
 | none | observability-health | `sc-compose` (CLI-only) | none | CLI-only | none |
@@ -1547,16 +1547,17 @@ Layout rules:
 - required methods:
   - `list() -> Result<Vec<TemplateMeta>>`
   - `get_example(name: &str) -> Result<Option<TemplatePack>>`
-  - `get_template(name: &str) -> Result<Option<TemplatePack>, GetTemplateError>`
-  - `add(source: &Path, requested_name: Option<&str>) -> Result<TemplateAddResult, AddError>`
+  - `get_template(name: &str) -> Result<Option<TemplatePack>, PackError>`
+  - `add(source: &Path, requested_name: Option<&str>) -> Result<TemplateAddResult, PackError>`
 - examples and templates use the same abstraction with different layout rules:
   - examples list and named lookup operate on flat `*.j2` files,
   - templates list and named lookup operate on subdirectories and resolve the
     single root-level `*.j2` entry file when renderable,
-  - `AddError::AlreadyExists` is the structured duplicate-import path,
-  - `GetTemplateError::NotRenderable` is reserved for zero-or-many root-level
+  - `PackError::AlreadyExists` is the structured duplicate-import path,
+  - `PackError::TemplateCount` (kind `PackErrorKind::NotRenderable`) is reserved for zero-or-many root-level
     `*.j2` files,
-  - `GetTemplateError::Parse` covers manifest and filesystem read failures.
+  - manifest and filesystem read failures are `PackError` read/parse
+    variants (amended 2026-12-14: one error type; comp-hnh2v.127).
 
 Command extraction:
 
