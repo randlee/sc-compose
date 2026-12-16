@@ -59,7 +59,7 @@
       "id": "comp-phase-z.252",
       "severity": "blocking",
       "location": "crates/sc-composer-beads/tests/fuzz_regressions.rs:870",
-      "summary": "graph_capture_overflow_reports_the_actual_stream_limit now calls execute_with_fifo(), which does receiver.recv() and worker.join() with no deadline (the 600 s failure deadline was removed in the .205 fix). The fake bd ends with `read _ < hold` and the test never writes the FIFO, so it can finish onl",
+      "summary": "FTQ-026: graph_capture_overflow_reports_the_actual_stream_limit now calls execute_with_fifo(), which does receiver.recv() and wor",
       "net_line_delta": 4,
       "outcome": "accepted"
     },
@@ -75,7 +75,7 @@
       "id": "comp-phase-z.254",
       "severity": "minor",
       "location": "crates/sc-composer-beads/src/execute.rs:688",
-      "summary": "normalize_output builds OutputPathInvalid rule text with chained .replace(\"{0}\").replace(\"{1}\") over OUTPUT_PARENT_MISSING (and one .replace for OUTPUT_PARENT_NOT_DIRECTORY, ~line 703). Each replace rescans inserted text: a parent directory name containing the literal `{1}` is overwritten by the out",
+      "summary": "RBP-F070: normalize_output builds OutputPathInvalid rule text with chained .replace(\"{0}\").replace(\"{1}\") over OUTPUT_PARENT_MISSI",
       "net_line_delta": -1,
       "outcome": "accepted"
     },

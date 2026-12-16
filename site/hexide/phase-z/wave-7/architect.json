@@ -523,7 +523,7 @@
       "id": "comp-phase-z.201",
       "severity": "blocking",
       "location": "crates/sc-compose/tests/support/mod.rs:156",
-      "summary": "sc_compose() cwd is a fresh temp dir, but the config loader (sc-compose-config load.rs:215-227) still walks every ancestor for the nearest `.sc` dir and skips only the sandbox HOME. If the host temp dir sits under a real profile with a `.sc` (Windows %TEMP% under C:\\Users\\<u>, TMPDIR under home, str",
+      "summary": "FTQ-021: sc_compose() cwd is a fresh temp dir, but the config loader (sc-compose-config load.rs:215-227) still walks every ancest",
       "net_line_delta": 4,
       "outcome": "accepted"
     },
@@ -563,7 +563,7 @@
       "id": "comp-phase-z.206",
       "severity": "important",
       "location": "crates/sc-composer-beads/src/render.rs:101",
-      "summary": "BeadComposeError::RenderFailed { message, source } keeps the cause text in both fields (compose_failure render.rs:101-112, render_failure :114-119, snapshot::render_error snapshot.rs:97-104). The execute.rs error_chain substring heuristic hides the double in the render-stage excerpt, but a raw std::",
+      "summary": "RBP-F060: BeadComposeError::RenderFailed { message, source } keeps the cause text in both fields (compose_failure render.rs:101-11",
       "net_line_delta": -6,
       "outcome": "declined"
     },
@@ -579,7 +579,7 @@
       "id": "comp-phase-z.208",
       "severity": "important",
       "location": "crates/sc-composer/src/render_check.rs:335",
-      "summary": "Public OutputCheckReason::{ContractViolation, RenderFailure} were removed and public resolve_json_escape_mode lost `const fn`; both are v1.7.0-v1.9.0 items (git grep at the tags; ADR-0019:189 lists the variants). The CHANGELOG line 94 says the variants were 'introduced in v1.9.0', which is false (th",
+      "summary": "RUS-F920: Public OutputCheckReason::{ContractViolation, RenderFailure} were removed and public resolve_json_escape_mode lost `cons",
       "net_line_delta": 0,
       "outcome": "accepted"
     },
@@ -587,7 +587,7 @@
       "id": "comp-phase-z.209",
       "severity": "important",
       "location": "crates/sc-composer-beads/src/runner.rs:478",
-      "summary": "join_capture_readers was deleted and actual_reader_panic_is_reported_after_both_threads_finish now re-implements the join inline, so it exercises only std::thread; capture_child's join and panic-to-error path (lines 166-190) has no test (req-qa W7QA-002 agrees). The disconnected-receiver branch now ",
+      "summary": "RUS-F922: join_capture_readers was deleted and actual_reader_panic_is_reported_after_both_threads_finish now re-implements the joi",
       "net_line_delta": 3,
       "outcome": "accepted"
     },
@@ -603,7 +603,7 @@
       "id": "comp-phase-z.211",
       "severity": "important",
       "location": "crates/sc-compose/src/commands/examples.rs:18",
-      "summary": "Bead .141 (comp-hyaws) requires pack-store and pack-not-found errors built one way with the examples_store literal moved to messages.rs. The delta does not touch examples.rs, templates.rs or mod.rs: examples.rs:18 still holds anyhow!(\"failed to determine executable directory\") and example_not_found ",
+      "summary": "W7QA-001: Bead .141 (comp-hyaws) requires pack-store and pack-not-found errors built one way with the examples_store literal moved",
       "net_line_delta": -3,
       "outcome": "declined"
     }

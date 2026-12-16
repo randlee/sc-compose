@@ -395,7 +395,7 @@
       "id": "comp-phase-z.180",
       "severity": "blocking",
       "location": "crates/sc-compose/tests/support/mod.rs:123",
-      "summary": "sc_compose() now points HOME/USERPROFILE at a temp dir but leaves the child's cwd in the checkout; config_context.rs uses the cwd as workspace root and sc-compose-config load.rs:219-231 walks ancestors for the nearest `.sc` dir, skipping only the configured home. With HOME overridden, a real ~/.sc a",
+      "summary": "FTQ-020: sc_compose() now points HOME/USERPROFILE at a temp dir but leaves the child's cwd in the checkout; config_context.rs use",
       "net_line_delta": 4,
       "outcome": "accepted"
     },
@@ -411,7 +411,7 @@
       "id": "comp-phase-z.182",
       "severity": "minor",
       "location": "crates/sc-composer-beads/src/snapshot.rs:103",
-      "summary": "snapshot::render_error(impl Display) turns io::Error/ConfiningRoot errors into BeadComposeError::RenderFailed { message: String } with no source, so source() is None; this wave routes more sites through it (render.rs:115,177,181,193). DirectSnapshotFailed/DirectSourceFailed already keep boxed source",
+      "summary": "RBP-F050: snapshot::render_error(impl Display) turns io::Error/ConfiningRoot errors into BeadComposeError::RenderFailed { message:",
       "net_line_delta": 3,
       "outcome": "accepted"
     }

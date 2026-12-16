@@ -265,7 +265,7 @@ comp-hnh2v.155 | rejected | duplicate: comp-fts9d (was comp-arn6g) The CLI half 
 comp-hnh2v.156 | rejected | triaged: fix in comp-59p38
 comp-hnh2v.157 | rejected | declined: Net about -4 (saves 18, adds 14) at the cost of two new public entry points in a v1.7.0-public crate
 comp-hnh2v.158 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same work as comp-fts9d (was comp-arn6g) items comp-1j2mn.39/.167 (kind
-comp-hnh2v.159 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same work as comp-fts9d (was comp-arn6g) item comp-1j2mn.168 (ExtractEr
+comp-hnh2v.159 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same work as comp-fts9d (was comp-arn6g) item comp-1j2mn.168 …
 comp-hnh2v.160 | rejected | declined: Prior ruling stands: comp-lcmeq kept comp-1j2mn.172 (same escape root-report rule) because the CLI f
 comp-hnh2v.161 | rejected | declined: Net positive (saves 9, adds 10 in sc-compose-reports). Exclusivity is already enforced on both surfa
 comp-hnh2v.162 | rejected | declined: Prior ruling stands: comp-lcmeq kept comp-1j2mn.175 (same packs env rewrite) because the change drop
@@ -370,9 +370,9 @@ comp-hnh2v.80 | rejected | duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (wa
 comp-hnh2v.81 | rejected | duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .97 removes execute_graph_revision and
 comp-hnh2v.82 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
 comp-hnh2v.83 | rejected | ceremony: Prior ruling stands: comp-1j2mn.108 (same retry_transient sleep) closed as ceremony (comment-only re
-comp-hnh2v.84 | rejected | declined: Not a defect: the filter_map drop ships in v1.7.0 (v1.7.0 render.rs:60-67). A key that fails Variabl
+comp-hnh2v.84 | rejected | declined: Not a defect: the filter_map drop ships in v1.7.0 (v1.7.0 render.rs:60-67). A key that fails …
 comp-hnh2v.85 | rejected | duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .103 makes graph.rs use present_snapsh
-comp-hnh2v.86 | rejected | duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .104 makes direct.rs use pour::registr
+comp-hnh2v.86 | rejected | duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .104 makes direct.rs use pour …
 comp-hnh2v.87 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
 comp-hnh2v.88 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
 comp-hnh2v.89 | rejected | declined: architect: declined for wave 4 (low confidence; parse order keeps ADR-0026 D6 error precedence); may
@@ -775,7 +775,7 @@ comp-u4f6v.231 | no SHA | addressed in comp-bmd7u; removal not separately measur
 comp-u4f6v.232 | rejected | triaged: fix in comp-vyjgq
 comp-u4f6v.233 | rejected | declined: the request stage label is shipped wheel behaviour; changing it is a contract change with no record
 comp-u4f6v.234 | rejected | decision ruled by Rand (comp-phase-z.13); fix in comp-phase-z.4.9
-comp-u4f6v.235 | rejected | declined: no record requires the wheel constructor to defer validation; raising early is shipped wheel behavio
+comp-u4f6v.235 | rejected | declined: no record requires the wheel constructor to defer validation; raising early is shipped wheel …
 comp-u4f6v.236 | rejected | declined: touches release scripts for all bindings; blast radius beyond the defect-free saving
 comp-u4f6v.24 | rejected | triaged: fix in comp-a7ro9
 comp-u4f6v.25 | rejected | triaged: fix in comp-cin10
