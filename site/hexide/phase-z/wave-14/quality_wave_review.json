@@ -1,0 +1,53 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "2f9fcaedba2de1927293452473414654c7c8db86...5a03d84b9bc292d89a824826967a664daf457c78"
+ ],
+ "frozen_head": "5a03d84b9bc292d89a824826967a664daf457c78",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2615,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5120,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12440,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6890,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 733,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "summary": "No findings. Delta is 7 files (+123/-9): normalizer.rs skips invalid optional variable names again while required names (required_variables, required: true) still error via parse_variable_name; template_edit.rs and init_workspace.rs report read/scan I/O failures as ERR_CONFIG_READ (InvalidData stays ERR_CONFIG_PARSE); CHANGELOG line; new CLI and unit tests for each. Read by quality-mgr directly; no reviewer agents. cargo fmt --check passed; clippy, tests, wheels, real bd NOT run."
+}
