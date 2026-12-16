@@ -31,6 +31,8 @@ SUITES = (
     ("sc-composer-beads/bd_integration", ["-p", "sc-composer-beads", "--test", "bd_integration"], None),
     ("sc-compose/cli bead", ["-p", "sc-compose", "--test", "cli"], "bead"),
 )
+EMBEDDED_ONLY_TEST = "repour_unknown_database_refuses_until_explicit_override"
+SERVER_ONLY_TEST = "repour_clean_dirty_database_mode"
 RESULT = re.compile(
     r"test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored"
 )
@@ -207,11 +209,11 @@ def build_diagnostics(output: str) -> str:
 
 
 def prepare_suites(
-    env: dict[str, str], database_mode: bool = False
+    env: dict[str, str], database_mode_only: bool = False
 ) -> list[tuple[str, str, list[str]]]:
     """Build every target, then discover ignored tests before running any."""
     binaries = []
-    for label, args, test_filter in selected_suites(database_mode):
+    for label, args, test_filter in selected_suites(database_mode_only):
         target_name = args[args.index("--test") + 1]
         command = ["cargo", "test", "--no-run", "--message-format=json", "-j2", *args]
         if test_filter:
@@ -255,8 +257,15 @@ def prepare_suites(
             print(f"real-bd suite {label} discovery FAILED: --list --ignored exit {listed.returncode}; found {len(names)} tests", file=sys.stderr)
             prepared.append((label, executable, []))
             continue
-        if not database_mode and label == "sc-composer-beads/graph_bd":
-            names = [name for name in names if name != "repour_clean_dirty_database_mode"]
+        if label == "sc-composer-beads/graph_bd":
+            mode = database_mode(env)
+            excluded_test = SERVER_ONLY_TEST if mode == "embedded" else EMBEDDED_ONLY_TEST
+            if excluded_test in names:
+                names = [name for name in names if name != excluded_test]
+                print(
+                    f"real-bd suite {label}: excluding {excluded_test} in {mode} mode",
+                    file=sys.stderr,
+                )
         prepared.append((label, executable, names))
     return prepared
 
@@ -297,7 +306,7 @@ def main() -> int:
 
 def run_suites(env: dict[str, str], provenance: dict[str, str], database_mode: bool = False) -> int:
     status = 0
-    suites = prepare_suites(env, database_mode)
+    suites = prepare_suites(env, database_mode_only=database_mode)
     for label, executable, tests in suites:
         passed = failed = ignored = 0
         suite_exit = 0

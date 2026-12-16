@@ -87,6 +87,36 @@ class RealBdQualification(unittest.TestCase):
         self.assertEqual(calls[1].kwargs["timeout"], MODULE.BUILD_TIMEOUT_SECONDS)
         self.assertTrue(all(call.kwargs["timeout"] == MODULE.LIST_TIMEOUT_SECONDS for call in calls[2:]))
 
+    def test_prepare_suites_excludes_tests_for_the_opposite_database_mode(self) -> None:
+        suites = (("sc-composer-beads/graph_bd", ["-p", "sc-composer-beads", "--test", "graph_bd"], None),)
+        listed_names = (
+            "shared_test: test\n"
+            f"{MODULE.EMBEDDED_ONLY_TEST}: test\n"
+            f"{MODULE.SERVER_ONLY_TEST}: test\n"
+        )
+        cases = (
+            ({}, ["shared_test", MODULE.EMBEDDED_ONLY_TEST], MODULE.SERVER_ONLY_TEST, "embedded"),
+            (
+                {"SC_COMPOSE_TEST_DOLT_PORT": "62058"},
+                ["shared_test", MODULE.SERVER_ONLY_TEST],
+                MODULE.EMBEDDED_ONLY_TEST,
+                "server",
+            ),
+        )
+        for env, expected, excluded, mode in cases:
+            with self.subTest(mode=mode):
+                stderr = StringIO()
+                results = [
+                    subprocess.CompletedProcess([], 0, artifact("graph_bd", "graph-bin"), ""),
+                    subprocess.CompletedProcess([], 0, listed_names, ""),
+                ]
+                with patch.object(MODULE, "selected_suites", return_value=suites), \
+                     patch.object(MODULE.subprocess, "run", side_effect=results), \
+                     redirect_stderr(stderr):
+                    prepared = MODULE.prepare_suites(env)
+                self.assertEqual(prepared, [("sc-composer-beads/graph_bd", "graph-bin", expected)])
+                self.assertIn(f"excluding {excluded} in {mode} mode", stderr.getvalue())
+
     def test_build_timeout_is_a_suite_failure(self) -> None:
         suites = (("graph", ["-p", "sc-composer-beads", "--test", "graph_bd"], None),)
         timeout = subprocess.TimeoutExpired(["cargo", "test"], MODULE.BUILD_TIMEOUT_SECONDS, output="partial")
