@@ -1,0 +1,302 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "f9e0c64291c175e695bf46bcdfc881a9aaf6c277...c9be707644a8219fd7df3c7c7fad89d688a123e0"
+ ],
+ "frozen_head": "c9be707644a8219fd7df3c7c7fad89d688a123e0",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 3406,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5802,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 13254,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 7114,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 843,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-1j2mn.1",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/t1t9y_regressions.rs:45",
+   "summary": "All eight tests in this new file wait on the CLI with no deadline (lines 45, 76, 149).",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.2",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/cli/render.rs:47",
+   "summary": "Five new tests (lines 47, 89, 136, 155, 669) wait with .output() and no deadline; one takes the append lock. Same pattern as comp-u4f6v.5.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.3",
+   "severity": "blocking",
+   "location": "bindings/python/tests/test_smoke.py:222",
+   "summary": "New test starts two Python children with subprocess.run and no timeout.",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.4",
+   "severity": "blocking",
+   "location": "crates/sc-compose-packs/tests/import_safety.rs:22",
+   "summary": "Sandbox path is PID plus counter, cleaned only on success; a reused PID panics an unrelated test.",
+   "net_line_delta": -5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.5",
+   "severity": "blocking",
+   "location": "crates/sc-compose/docs/reference/cli-reference.md:236",
+   "summary": "Generated CLI reference and site/cli/index.html are stale: scripts/generate_cli_reference.py --check exits 1 at head (passes at base), failing CI manifest-validation on which tests and wheel jobs depend.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.6",
+   "severity": "blocking",
+   "location": "bindings/sc-composer-beads-python/src/direct.rs:50",
+   "summary": "comp-vyjgq is closed but comp-u4f6v.30, .215, .216, .217, .218 and .232 are not fixed: pour_formula lacks the PT-029 parameters and drops refusal, diagnostics and ephemeral_paths (also execute_revision, lib.rs:687); exception __module__ is 'builtins' so pickling fails; operation list omits preview_repour. Only .226 landed.",
+   "net_line_delta": 90,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.7",
+   "severity": "blocking",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:596",
+   "summary": "A missing working_directory now raises BEADS_REQUEST_DESERIALIZATION_FAILED instead of BEADS_TEMPLATE_PATH_INVALID; plan Q10 keeps the old code and no exception covers it.",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.8",
+   "severity": "blocking",
+   "location": "crates/sc-composer/src/template_walk.rs:27",
+   "summary": "Shared walker no longer follows symlinked directories, so init and template-contracts silently skip linked templates and can pass with a broken one. No ruling or release note.",
+   "net_line_delta": 20,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.9",
+   "severity": "important",
+   "location": "crates/sc-composer/src/template_walk.rs:5",
+   "summary": "init now shares the lint skip list and skips reports, .sc, target and .git at any depth; base init exited 2 on a bad template there, head exits 0 (reproduced). Symlink half is ATM-QA-021.",
+   "net_line_delta": 15,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.10",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/error.rs:69",
+   "summary": "Report errors without context now display as 'report operation failed'; wheel str(e) and CLI/--json messages lose or prefix the real cause (reproduced). Regression from a removal-only change; also reported by best-practices and req-qa.",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.11",
+   "severity": "important",
+   "location": "crates/sc-composer/src/init_workspace.rs:105",
+   "summary": "Sites that use error.to_string() now lose the cause: init diagnostics and Beads Render stage (sc-composer-beads/src/render.rs:76). Broken frontmatter reports no line or reason (reproduced).",
+   "net_line_delta": 20,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.12",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/contract.rs:730",
+   "summary": "BeadGraph::new and GraphApplyPartial::new, public in released v1.9.0, were removed with no CHANGELOG entry; the removal reasoning only considered v1.7.0.",
+   "net_line_delta": 12,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.13",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/frontmatter/duplicates.rs:127",
+   "summary": "JSON duplicate-key message now shows Debug output: 'duplicate entry with key String(\"name\")' (reproduced).",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.14",
+   "severity": "important",
+   "location": "bindings/python/src/errors.rs:191",
+   "summary": "Python write_composed errors no longer carry the OS/parser cause: messages dropped {error} and source() is not attached.",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.15",
+   "severity": "important",
+   "location": "crates/sc-compose-packs/src/store.rs:526",
+   "summary": "When pack copy and rollback both fail, the original copy cause is lost.",
+   "net_line_delta": 5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.16",
+   "severity": "important",
+   "location": "crates/sc-composer/src/init_workspace.rs:136",
+   "summary": "Workspace scan failure now names only the root, not the failing directory.",
+   "net_line_delta": 15,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.17",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/lint_operations.rs:224",
+   "summary": "Dead fallbacks in the report renderer; typed report is re-read through Value with impossible defaults.",
+   "net_line_delta": -15,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.18",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/lint_operations.rs:216",
+   "summary": "Artifact write errors omit the failing path and hint (predates wave, moved from CLI).",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.19",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/frontmatter_init.rs:17",
+   "summary": "frontmatter_init takes adjacent positional bools (predates wave).",
+   "net_line_delta": 20,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.20",
+   "severity": "important",
+   "location": "crates/sc-compose/src/cli/pass_input.rs:1",
+   "summary": "Exit 0 became 3 for --pass groups without --all and for global vars mixed with --all; the Z2.1-PASS-INPUTS exception covers only global --var before --pass.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.21",
+   "severity": "minor",
+   "location": "CHANGELOG.md:18",
+   "summary": "Release note says codes are unchanged for failed bd where, but Z2.2 changes it to BEADS_WHERE_FAILED.",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.22",
+   "severity": "minor",
+   "location": ".sc-lint/install.json:221",
+   "summary": "comp-u4f6v.20 (ATM-QA-014), routed to comp-t1t9y, is not fixed: still pins two deleted files (installer refused).",
+   "net_line_delta": -6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-1j2mn.23",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/error.rs:65",
+   "summary": "Same as RUS-F012.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-1j2mn.24",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/error.rs:69",
+   "summary": "Same as RUS-F012.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-1j2mn.25",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/direct.rs:50",
+   "summary": "Same as ATM-QA-019.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-1j2mn.26",
+   "severity": "minor",
+   "location": "crates/sc-compose/tests/t1t9y_regressions.rs:45",
+   "summary": "Same as FTQ-006.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-1j2mn.27",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/lib.rs:156",
+   "summary": "config_error still maps all failures to ERR_CONFIG_PARSE (ruled: comp-phase-z.12 / Z3.8).",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-1j2mn.28",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/direct.rs:169",
+   "summary": "Cleanup still uses eprintln! (ruled: duplicate of Z3.3, comp-phase-z.4.3).",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-1j2mn.29",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/files.rs:14",
+   "summary": "Rc<RefCell> rationale missing (comp-u4f6v.32 declined: no defect).",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-1j2mn.30",
+   "severity": "important",
+   "location": "docs/project-plan.md:1",
+   "summary": "No Phase Z entry (comp-u4f6v.17 closed ceremony).",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-1j2mn.31",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/cli/bead.rs:1204",
+   "summary": "CI sc-lint (windows-latest) fails: test bead::missing_direct_formula_reports_typed_source_failure (crates/sc-compose/tests/cli/bead.rs:1204) gets BEADS_WHERE_FAILED, expected BEADS_DIRECT_SOURCE_FAILED. Likely exposed by comp-gp29s (where failures no longer swallowed) with the Windows fake bd.cmd; cause not verified, not reproduced locally. Cargo stops at this binary, so later Windows tests did not run.",
+   "net_line_delta": 5,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 218,
+ "summary": "FAIL: 23 open findings (9 blocking, 8 important, 6 minor). fmt, clippy, cargo test (1490 passed, 0 failed, 39 ignored), MSVC xwin --no-run and wheel suites (sc_compose 121, sc-sha 14, beads 157 on 3.11 and 3.12 with bd 1.3.1) passed; CLI reference check failed. Of the wave-1 findings routed to fix beads, comp-u4f6v.20 and .30 are not fixed. net_line_delta values are quality-mgr estimates, not measurements. CI at head: manifest-validation and sc-lint (windows-latest) fail; test and wheel jobs skipped."
+}

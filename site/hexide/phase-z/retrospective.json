@@ -1,0 +1,103 @@
+{
+  "reviewer": "arch-comp",
+  "mode": "retrospective",
+  "scope": [
+    "bindings/python",
+    "crates/sc-compose",
+    "crates/sc-compose-config",
+    "crates/sc-compose-packs",
+    "crates/sc-compose-reports",
+    "crates/sc-composer",
+    "crates/sc-composer-beads",
+    "bindings/sc-composer-beads-python"
+  ],
+  "frozen_head": "5a03d84b9bc292d89a824826967a664daf457c78",
+  "crates": [
+    {
+      "crate": "bindings/python",
+      "lines": 2615,
+      "limit": 2778
+    },
+    {
+      "crate": "crates/sc-compose",
+      "lines": 5120,
+      "limit": 11977
+    },
+    {
+      "crate": "crates/sc-compose-config",
+      "lines": 672,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-compose-packs",
+      "lines": 632,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-compose-reports",
+      "lines": 2352,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-composer",
+      "lines": 12440,
+      "limit": 12076
+    },
+    {
+      "crate": "crates/sc-composer-beads",
+      "lines": 6890,
+      "limit": 6688
+    },
+    {
+      "crate": "bindings/sc-composer-beads-python",
+      "lines": 733,
+      "limit": 866
+    }
+  ],
+  "findings": [],
+  "net_line_delta": -2931,
+  "summary": "Phase z delivered the target architecture: a thin CLI (11,977 to 5,120 lines), new sc-compose-config, -packs and -reports libraries, and a wheel near CLI parity, at 31,454 production lines vs develop's 34,385 (-2,931; crate 'limit' = develop size). sc-composer (+364) and sc-composer-beads (+202) grew because they absorbed CLI logic. The first half worked; the reduction waves (4-8) were churn, and the endgame (waves 9-14) spent most of its effort on failures local gates could not see. Open for Rand: .117 (wheel validate lint) and comp-0dfs. Landing waits for #1221 green at 5a03d84b and Rand's OK.",
+  "retrospective": {
+    "went_sideways": [
+      "Waves 4-8 pursued line reduction through local dedupe (helpers, macros, merged error variants) instead of a more efficient architecture; hours of churn for a few hundred lines per wave, stopped by Rand on 2026-12-15.",
+      "Local gates were not the real gate: host-scope just lint skipped both xwin steps (13/15) and the real-bd suite skips without BD_EXECUTABLE, so waves 10-12 were spent on failures first seen on landing PR #1221.",
+      "A W5.5 test rewrite silently changed the real-bd tests from Bd render mode to the default ScCompose, changing their meaning; nobody ran them for five waves.",
+      "The phase-end formula was not attached until Rand asked; 402 findings were open at phase end, most of them stale phase-y reduction findings never dispositioned.",
+      "Architect rulings reversed: .205 backstop removal then .252/.253 re-adding it; RBP/test-rule mistakes on .149/.151.",
+      "hexide-phase-collect.py crashed on an empty bead set, so this report has no phase.json summary (comp-gy4re)."
+    ],
+    "helped": [
+      "Renderer-oracle method: MiniJinja decided every scanner disagreement (.137, .144), avoiding opinion fights.",
+      "Bugs-only endgame with ceremony screening: .252/.253/.256 declined fast; fix waves stayed one or two beads.",
+      "Exact-SHA review by team-lead plus dev-run full lint before landing each fix bead.",
+      "Code-verified bulk screen of the 402 open findings found the one real v1.9.0 regression (comp-r52d.25) that reviews had missed."
+    ],
+    "real_issues": [
+      "comp-r52d.25: invalid optional variable names failed ERR_CONFIG_PARSE (v1.9.0 regression) - fixed 08c773d0.",
+      "comp-7ddcd/iu9g: read and scan failures reported ERR_CONFIG_PARSE - fixed 5a03d84b.",
+      "W12.1: Windows leaked the private .sc-compose-input- snapshot path in bd diagnostics (argv vs redaction spelling) - fixed ec1e6860.",
+      ".254: chained replace misnamed paths containing {1} - fixed in wave 9.",
+      "W10.2: result_large_err on msvc from boxing-free OutputError - fixed."
+    ],
+    "recommendations": [
+      "Reduce code only through a design-first architecture change (ADR plus a measured prototype), never through waves of local dedupe.",
+      "Make the landing gate explicit and local-equivalent: just lint \"\" windows (15/15) plus one pinned-bd real-bd run, before the landing PR (comp-ciq8l, comp-p2i9j).",
+      "Disposition findings every wave; do not let phase-old findings accumulate to phase end.",
+      "Attach the phase-end formula when the last planned wave is poured, not after."
+    ],
+    "beads": [
+      {
+        "repo": ".",
+        "id": "comp-ciq8l"
+      },
+      {
+        "repo": ".",
+        "id": "comp-p2i9j"
+      },
+      {
+        "repo": ".",
+        "id": "comp-gy4re"
+      }
+    ]
+  }
+}
