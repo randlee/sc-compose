@@ -552,8 +552,7 @@
     },
     {
       "finding": "comp-phase-z.164",
-      "call": "decline",
-      "fix_bead": null,
+      "call": "declined",
       "reason": "parent re-check guards the validate-to-write race"
     },
     {
@@ -636,14 +635,12 @@
     },
     {
       "finding": "comp-phase-z.174",
-      "call": "decline",
-      "fix_bead": null,
+      "call": "declined",
       "reason": "ComposePolicy constructor is public and used by atm"
     },
     {
       "finding": "comp-phase-z.175",
-      "call": "decline",
-      "fix_bead": null,
+      "call": "declined",
       "reason": "changes Windows path output; no record requires it"
     },
     {
@@ -666,8 +663,7 @@
     },
     {
       "finding": "comp-phase-z.179",
-      "call": "decline",
-      "fix_bead": null,
+      "call": "declined",
       "reason": "changes the beads wheel pour_formula accepted types for -5"
     },
     {

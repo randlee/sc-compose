@@ -967,61 +967,51 @@
     {
       "finding": "comp-phase-z.106",
       "call": "declined",
-      "fix_bead": null,
       "reason": "same guard as .47.31: reachable via public PackError construction, pinned by test"
     },
     {
       "finding": "comp-phase-z.119",
       "call": "declined",
-      "fix_bead": null,
       "reason": "superseded by W5.10 (optional --id with warning), pending Rand confirmation"
     },
     {
       "finding": "comp-phase-z.115",
       "call": "declined",
-      "fix_bead": null,
       "reason": "Rand decision: __all__ removal changes the wheel surface; .py lines are outside the budget, so no line gain. Recommend keep"
     },
     {
       "finding": "comp-wudqm.wave_end-hexide_wave_review_3.1",
       "call": "declined",
-      "fix_bead": null,
       "reason": "move of about 170 lines, net 0; churn without reduction"
     },
     {
       "finding": "comp-wudqm.wave_end-hexide_wave_review_3.2",
       "call": "declined",
-      "fix_bead": null,
       "reason": "layering move, net 0; churn without reduction"
     },
     {
       "finding": "comp-wudqm.wave_end-hexide_wave_review_2.5",
       "call": "declined",
-      "fix_bead": null,
       "reason": "shared escaper would change the lint HTML entity (&#39; to &#x27;) and the renderer escaper is byte-exact contract; 8 lines not worth an output change"
     },
     {
       "finding": "comp-wudqm.wave_end-hexide_wave_review_2.8",
       "call": "declined",
-      "fix_bead": null,
       "reason": "boundary move of about 190 lines, net 0, touches the v1.9.0 lint_repository_report API; no reduction"
     },
     {
       "finding": "comp-phase-z.132",
       "call": "declined",
-      "fix_bead": null,
       "reason": "already closed by QA"
     },
     {
       "finding": "comp-phase-z.133",
       "call": "declined",
-      "fix_bead": null,
       "reason": "already closed by QA"
     },
     {
       "finding": "comp-phase-z.134",
       "call": "declined",
-      "fix_bead": null,
       "reason": "already closed by QA"
     }
   ],

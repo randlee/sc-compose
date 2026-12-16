@@ -840,8 +840,7 @@
     },
     {
       "finding": "comp-phase-z.229",
-      "call": "decline",
-      "fix_bead": null,
+      "call": "declined",
       "reason": "wording only"
     },
     {
@@ -864,8 +863,7 @@
     },
     {
       "finding": "comp-phase-z.236",
-      "call": "decline",
-      "fix_bead": null,
+      "call": "declined",
       "reason": "tested only by its own tests"
     },
     {
@@ -894,8 +892,7 @@
     },
     {
       "finding": "comp-phase-z.241",
-      "call": "decline",
-      "fix_bead": null,
+      "call": "declined",
       "reason": "performance only, no measured cost"
     },
     {
@@ -990,8 +987,7 @@
     },
     {
       "finding": "comp-phase-z.206",
-      "call": "decline",
-      "fix_bead": null,
+      "call": "declined",
       "reason": "architect option c stands"
     },
     {
@@ -1020,8 +1016,7 @@
     },
     {
       "finding": "comp-phase-z.211",
-      "call": "decline",
-      "fix_bead": null,
+      "call": "declined",
       "reason": ".141 declined in W7.2, measured +20"
     }
   ],

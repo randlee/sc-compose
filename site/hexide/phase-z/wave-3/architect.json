@@ -1,0 +1,3005 @@
+{
+ "reviewer": "hexide-bd-architect arch-comp",
+ "mode": "triage",
+ "scope": [
+  "crates/sc-compose",
+  "crates/sc-composer",
+  "crates/sc-composer-beads",
+  "crates/sc-compose-config",
+  "crates/sc-compose-packs",
+  "crates/sc-compose-reports",
+  "bindings/python",
+  "bindings/sc-composer-beads-python (Rust)",
+  "bindings/sc-composer-beads-python (Python runtime: exception.py, __init__.py)"
+ ],
+ "frozen_head": "040d2d93a362a73468e9e9e317e15d421350dd89",
+ "crates": [
+  {
+   "crate": "crates/sc-compose",
+   "lines": 5178,
+   "limit": 0
+  },
+  {
+   "crate": "crates/sc-composer",
+   "lines": 12490,
+   "limit": 0
+  },
+  {
+   "crate": "crates/sc-composer-beads",
+   "lines": 7260,
+   "limit": 0
+  },
+  {
+   "crate": "crates/sc-compose-config",
+   "lines": 764,
+   "limit": 0
+  },
+  {
+   "crate": "crates/sc-compose-packs",
+   "lines": 727,
+   "limit": 0
+  },
+  {
+   "crate": "crates/sc-compose-reports",
+   "lines": 2727,
+   "limit": 0
+  },
+  {
+   "crate": "bindings/python",
+   "lines": 3247,
+   "limit": 0
+  },
+  {
+   "crate": "bindings/sc-composer-beads-python (Rust)",
+   "lines": 905,
+   "limit": 0
+  },
+  {
+   "crate": "bindings/sc-composer-beads-python (Python runtime: exception.py, __init__.py)",
+   "lines": 82,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-hnh2v.199",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:715",
+   "summary": "W3HXR8-F14: The blocking `bd` run releases the GIL but takes no cancellation, so KeyboardInterrupt is not turned into a ",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.198",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:390",
+   "summary": "W3HXR8-F13: Lines 295-476 keep four hand-copied mirrors of the core receipt types and their converters; the stub restate",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.197",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:195",
+   "summary": "W3HXR8-F12: This wheel converts Python to JSON by `json.dumps`, a second key-checking walk (lines 165-183) and a reparse",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.196",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/python/sc_composer_beads/__init__.py:5",
+   "summary": "W3HXR8-F11: `__all__` transcribes the names that `module.add*` already registers in `_native.__all__`, including a third",
+   "net_line_delta": -22,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.194",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/direct.rs:60",
+   "summary": "W3HXR8-F9: `run_direct_pour` returns `WARN_BEADS_STAGING_CLEANUP` in `outcome.diagnostics` and clears `ephemeral_paths` ",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-lcv4k)"
+  },
+  {
+   "id": "comp-hnh2v.195",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:243",
+   "summary": "W3HXR8-F10: Lines 240-293 restate every `BeadOperation` and `BeadStage` variant by hand, one attribute per variant. A ne",
+   "net_line_delta": -10,
+   "outcome": "open (fix comp-5vhjt)"
+  },
+  {
+   "id": "comp-hnh2v.193",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:517",
+   "summary": "W3HXR8-F8: The constructor (lines 507-556) rebuilds request construction in the surface: authorization token, operation,",
+   "net_line_delta": 7,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.192",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:449",
+   "summary": "W3HXR8-F7: The additive receipt wire shape (`error`, `ephemeral_paths` omitted when empty) is a `--json` and `to_json` c",
+   "net_line_delta": -6,
+   "outcome": "open (fix comp-s9h2a)"
+  },
+  {
+   "id": "comp-hnh2v.191",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:632",
+   "summary": "W3HXR8-F6: 'Is this a usable workspace directory, then load settings' is written in two surfaces with different checks: ",
+   "net_line_delta": -10,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.190",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:34",
+   "summary": "W3HXR8-F5: `PyEffectiveRoots` with both dict projections (lines 25-60) is written verbatim again in bindings/python/src/",
+   "net_line_delta": -4,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.188",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:157",
+   "summary": "W3HXR8-F3: `coerce_path` hand-writes `os.fspath` then str extraction; PyO3's `FromPyObject for PathBuf` already does thi",
+   "net_line_delta": -14,
+   "outcome": "open (fix comp-s9h2a)"
+  },
+  {
+   "id": "comp-hnh2v.189",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/direct.rs:31",
+   "summary": "W3HXR8-F4: `root` is a bead id, not a path, yet `pour_formula` runs it through `fspath`, builds a PathBuf and turns it b",
+   "net_line_delta": -9,
+   "outcome": "open (fix comp-s9h2a)"
+  },
+  {
+   "id": "comp-hnh2v.187",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/exception.py:17",
+   "summary": "W3HXR8-F2: 57 lines of Python hand-imitate a former native class: the CPython `__new__()` wording for wrong argument cou",
+   "net_line_delta": -60,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.186",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:688",
+   "summary": "W3HXR8-F1: `execute_with_operation` (lines 678-694) takes `Option<BeadOperation>`, but all four callers pass `Some`, so ",
+   "net_line_delta": -48,
+   "outcome": "open (fix comp-s9h2a)"
+  },
+  {
+   "id": "comp-hnh2v.109",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/Cargo.toml:35",
+   "summary": "W3HXR3-F30: A test fixture is declared as a [[bin]] target of the library crate, so it is built with the crate and is in",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.110",
+   "severity": "important",
+   "location": "sc-lint.toml:4",
+   "summary": "W3HXR3-F31: sc-composer-beads has 7260 production lines and sc-lint.toml declares no crate budget for it, only this glob",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.107",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/graph/repour.rs:333",
+   "summary": "W3HXR3-F28: The removal label literal appears five times (graph/repour.rs:333, 361, 428, 431; graph/plan.rs:277).",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.108",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/error.rs:7",
+   "summary": "W3HXR3-F29: The library re-exports a sc-composer function only so the CLI can import it through this crate; the CLI alre",
+   "net_line_delta": -1,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.106",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/pour.rs:128",
+   "summary": "W3HXR3-F27: The 16 KiB excerpt limit is already OUTPUT_EXCERPT_LIMIT with an excerpt() function in execute.rs; this repe",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.105",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/execute.rs:498",
+   "summary": "W3HXR3-F26: The default executable name is spelled three times (here and direct.rs:315, 348).",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.104",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/revision.rs:57",
+   "summary": "W3HXR3-F25: A public function mutates the request (parent, ref) and returns options holding the same parent and ref; exe",
+   "net_line_delta": -20,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.102",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/execute.rs:665",
+   "summary": "W3HXR3-F23: std::process::Command already rejects NUL in an argument with InvalidInput, which classify_process_error map",
+   "net_line_delta": -8,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.103",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/request.rs:228",
+   "summary": "W3HXR3-F24: refused_formula_path hand-builds the absolute path in three branches before normalising it lexically.",
+   "net_line_delta": -8,
+   "outcome": "open (fix comp-cvt7c)"
+  },
+  {
+   "id": "comp-hnh2v.101",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/direct.rs:623",
+   "summary": "W3HXR3-F22: The library reads GT_ROOT, the home directory and the current directory (direct.rs:338, 620, 623; request.rs",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.100",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/runner.rs:145",
+   "summary": "W3HXR3-F21: recv() and child.wait() are unbounded. ADR-0021 says the caller owns cancellation or an outer deadline, but ",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.99",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/error.rs:439",
+   "summary": "W3HXR3-F20: A host-neutral library puts CLI command names and flags into error messages and recovery text (error.rs:439,",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.98",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/error_json.rs:140",
+   "summary": "W3HXR3-F19: error_envelope always overrides the GraphPlanChanged recovery with its own format! (error_json.rs:58-65), so",
+   "net_line_delta": -4,
+   "outcome": "open (fix comp-cvt7c)"
+  },
+  {
+   "id": "comp-hnh2v.96",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/pour.rs:134",
+   "summary": "W3HXR3-F17: The function constructs the error and then pattern-matches it to learn whether `source` was Some, which it a",
+   "net_line_delta": -6,
+   "outcome": "open (fix comp-cvt7c)"
+  },
+  {
+   "id": "comp-hnh2v.97",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/graph/plan.rs:61",
+   "summary": "W3HXR3-F18: GraphEndpoint::encoded (contract.rs:772-774) returns self.to_string() and nothing more: a second name for Di",
+   "net_line_delta": -4,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.95",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/execute.rs:872",
+   "summary": "W3HXR3-F16: Choosing stderr or else stdout as a failed process's diagnostic is written in run_stage_with_output, in grap",
+   "net_line_delta": -8,
+   "outcome": "open (fix comp-cvt7c)"
+  },
+  {
+   "id": "comp-hnh2v.94",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/paths.rs:37",
+   "summary": "W3HXR3-F15: public_path_display has three cfg variants, one of them a thread-local marker compiled only so tests can det",
+   "net_line_delta": -8,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.93",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/graph.rs:38",
+   "summary": "W3HXR3-F14: Stages, policy and compare_only travel as an unnamed three-tuple from execute_graph into graph::execute, and",
+   "net_line_delta": -15,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.91",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/error_json.rs:203",
+   "summary": "W3HXR3-F12: BeadDiagnostic has from_error, refused and graph_id_invalid, and graph_id_invalid builds the envelope then m",
+   "net_line_delta": -14,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.92",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/direct.rs:342",
+   "summary": "W3HXR3-F13: The absolute-root block (334-347) hand-writes what std::path::absolute does, including a special case for '.",
+   "net_line_delta": -10,
+   "outcome": "open (fix comp-cvt7c)"
+  },
+  {
+   "id": "comp-hnh2v.90",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/runner.rs:454",
+   "summary": "W3HXR3-F11: The string-marker fallback cannot fire for errors this module creates, since output_limit_error always carri",
+   "net_line_delta": -22,
+   "outcome": "open (fix comp-cvt7c)"
+  },
+  {
+   "id": "comp-hnh2v.89",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/request.rs:108",
+   "summary": "W3HXR3-F10: One request is parsed as JSON five or more times: duplicate_top_level_key, RequestPreflight, request_shape (",
+   "net_line_delta": -60,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.88",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/error.rs:557",
+   "summary": "W3HXR3-F9: 49 public *_CODE constants are each mapped again by a match arm in code(). Adapters use only a handful (plus ",
+   "net_line_delta": -40,
+   "outcome": "open (fix comp-cvt7c)"
+  },
+  {
+   "id": "comp-hnh2v.87",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/contract.rs:863",
+   "summary": "W3HXR3-F8: Stable wire names are declared twice: by serde rename_all on the enum and again by a hand-written as_str or D",
+   "net_line_delta": -80,
+   "outcome": "open (fix comp-5vhjt)"
+  },
+  {
+   "id": "comp-hnh2v.86",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/direct.rs:565",
+   "summary": "W3HXR3-F7: The `bd where --json` invocation and its parsing exist in both direct.rs (active_formulas_with_runner, 557-59",
+   "net_line_delta": -18,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.84",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/render.rs:165",
+   "summary": "W3HXR3-F5: A compose variable whose name fails VariableName validation is silently dropped from vars_input, with no erro",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.85",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/graph.rs:532",
+   "summary": "W3HXR3-F6: Replacing a private snapshot path with its public source in process output is written at least four times: gr",
+   "net_line_delta": -30,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.83",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/render.rs:324",
+   "summary": "W3HXR3-F4: A retry loop sleeps 10 ms up to 50 times and re-attempts a rename or metadata read on Windows. The comment sa",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.82",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/snapshot.rs:12",
+   "summary": "W3HXR3-F3: Unique-name temporary file creation is written three times, each with its own sequence static: InputSnapshot:",
+   "net_line_delta": -35,
+   "outcome": "open (fix comp-cvt7c)"
+  },
+  {
+   "id": "comp-hnh2v.81",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/execute.rs:165",
+   "summary": "W3HXR3-F2: execute_graph_revision, execute_graph_revision_with_runner and render::render_formula (render.rs:33) are publ",
+   "net_line_delta": -38,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.80",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/execute.rs:124",
+   "summary": "W3HXR3-F1: Eleven public execute entrypoints differ only in which of options, runner and diagnostics callback they defau",
+   "net_line_delta": -31,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.184",
+   "severity": "minor",
+   "location": "bindings/python/src/functions.rs:285",
+   "summary": "W3HXR7-F30: The include and exclude filter blocks are identical apart from the word.",
+   "net_line_delta": -8,
+   "outcome": "open (fix comp-ua6gz)"
+  },
+  {
+   "id": "comp-hnh2v.185",
+   "severity": "important",
+   "location": "bindings/python/src/convert/tests.rs:1",
+   "summary": "W3HXR7-F31: The file is gated only by `#[cfg(test)] mod tests;` in convert/mod.rs, which the line counter does not follo",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-ua6gz)"
+  },
+  {
+   "id": "comp-hnh2v.182",
+   "severity": "minor",
+   "location": "bindings/python/src/functions.rs:73",
+   "summary": "W3HXR7-F28: lint_templates canonicalizes by hand then calls ConfiningRoot::from_path_buf; ConfiningRoot::new does both, ",
+   "net_line_delta": -5,
+   "outcome": "open (fix comp-ua6gz)"
+  },
+  {
+   "id": "comp-hnh2v.183",
+   "severity": "minor",
+   "location": "bindings/python/src/config.rs:14",
+   "summary": "W3HXR7-F29: The literal \"ERR_CONFIG_PARSE\" with the same three-line closure appears about 17 times outside tests across ",
+   "net_line_delta": -22,
+   "outcome": "open (fix comp-ua6gz)"
+  },
+  {
+   "id": "comp-hnh2v.181",
+   "severity": "minor",
+   "location": "bindings/python/python/sc_compose/__init__.py:105",
+   "summary": "W3HXR7-F27: A Python wrapper exists only to restate defaults (templates=(), root='.') that the native function declares ",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.179",
+   "severity": "minor",
+   "location": "bindings/python/src/functions.rs:530",
+   "summary": "W3HXR7-F25: sc_composer::validate_input_value ignores its argument and always returns Ok (types.rs line 45), so the erro",
+   "net_line_delta": -5,
+   "outcome": "open (fix comp-mfrje)"
+  },
+  {
+   "id": "comp-hnh2v.180",
+   "severity": "minor",
+   "location": "bindings/python/src/functions.rs:179",
+   "summary": "W3HXR7-F26: compose_file is a second pyfunction with its own allow block that only calls compose. atm-bd uses the name, ",
+   "net_line_delta": -8,
+   "outcome": "open (fix comp-ua6gz)"
+  },
+  {
+   "id": "comp-hnh2v.178",
+   "severity": "minor",
+   "location": "bindings/python/src/types/policy.rs:32",
+   "summary": "W3HXR7-F24: About 110 lines of hand-built __repr__ and Python-repr helpers (policy.rs, request.rs, results.rs) exist wit",
+   "net_line_delta": -110,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.176",
+   "severity": "minor",
+   "location": "bindings/python/src/types/results.rs:112",
+   "summary": "W3HXR7-F22: Path-list stringification is written about eight times, and clone-and-wrap mapping about six times although ",
+   "net_line_delta": -28,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.177",
+   "severity": "minor",
+   "location": "bindings/python/src/types/results.rs:414",
+   "summary": "W3HXR7-F23: Compose, resolve, validate and verify results present paths with Path::display(), while packs.rs and the CLI",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.174",
+   "severity": "minor",
+   "location": "bindings/python/src/convert/helpers.rs:8",
+   "summary": "W3HXR7-F20: coerce_path_like is value.extract::<PathBuf>(), reports.rs path() wraps that wrapper, and dozens of call sit",
+   "net_line_delta": -28,
+   "outcome": "open (fix comp-ua6gz)"
+  },
+  {
+   "id": "comp-hnh2v.175",
+   "severity": "minor",
+   "location": "bindings/python/src/functions.rs:131",
+   "summary": "W3HXR7-F21: The same four-line allow with the same reason is repeated about twenty times in functions.rs, errors.rs and ",
+   "net_line_delta": -75,
+   "outcome": "open (fix comp-ua6gz)"
+  },
+  {
+   "id": "comp-hnh2v.172",
+   "severity": "minor",
+   "location": "bindings/python/src/exceptions.py:49",
+   "summary": "W3HXR7-F18: *args/**kwargs with manual keyword rejection, a manual arity check, six index unpackings and a hand-built in",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.173",
+   "severity": "minor",
+   "location": "bindings/python/src/errors.rs:136",
+   "summary": "W3HXR7-F19: Resolve, include, validation, render, config, write and reports converters each repeat 'message, code, recov",
+   "net_line_delta": -30,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.171",
+   "severity": "minor",
+   "location": "bindings/python/src/errors.rs:23",
+   "summary": "W3HXR7-F17: The class table, PyOnceLock, include_str + PyModule::from_code loader, named() list, ExceptionType trait, ex",
+   "net_line_delta": -95,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.169",
+   "severity": "minor",
+   "location": "bindings/python/src/types/policy.rs:148",
+   "summary": "W3HXR7-F15: confine() spells out all nine fields of an empty ComposeRequest by hand; ComposeRequest::file(path, root, po",
+   "net_line_delta": -8,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.170",
+   "severity": "minor",
+   "location": "bindings/python/src/types/policy.rs:146",
+   "summary": "W3HXR7-F16: ConfiningRoot.confine resolves with a default policy and never calls apply_config, so a path inside a config",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.168",
+   "severity": "important",
+   "location": "bindings/python/src/enums.rs:14",
+   "summary": "W3HXR7-F14: Six classes retype the serde names of RuntimeKind, ProfileKind, UnknownVariablePolicy, JsonEscapeMode, Varia",
+   "net_line_delta": -35,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.166",
+   "severity": "minor",
+   "location": "bindings/python/src/functions.rs:416",
+   "summary": "W3HXR7-F12: 'Read the environment only when a prefix is set' is a precedence rule repeated in CLI render_request/vars.rs",
+   "net_line_delta": -1,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.167",
+   "severity": "important",
+   "location": "bindings/python/src/types/policy.rs:252",
+   "summary": "W3HXR7-F13: Policy defaults (false, 'ignore', 32) are restated in the pyo3 signature (and in the stub) instead of coming",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.164",
+   "severity": "minor",
+   "location": "bindings/python/src/config.rs:20",
+   "summary": "W3HXR7-F10: Mapping configured AllowedRoot values to ConfiningRoot is written here and again in CLI config_context.rs ap",
+   "net_line_delta": 2,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.165",
+   "severity": "important",
+   "location": "bindings/python/src/types/policy.rs:349",
+   "summary": "W3HXR7-F11: The zero-means-default pass rule already exists as sc-composer's normalize_pass_number (types.rs line 22, pu",
+   "net_line_delta": -4,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.162",
+   "severity": "important",
+   "location": "bindings/python/src/packs.rs:88",
+   "summary": "W3HXR7-F8: The adapter overrides a directory by rewriting the captured environment, picks the examples or templates root",
+   "net_line_delta": -1,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.163",
+   "severity": "minor",
+   "location": "bindings/python/src/packs.rs:102",
+   "summary": "W3HXR7-F9: Config warnings are emitted to Python by an identical import/call/format block in config.rs apply_config and ",
+   "net_line_delta": -4,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.161",
+   "severity": "important",
+   "location": "bindings/python/src/reports.rs:186",
+   "summary": "W3HXR7-F7: The rule that template and family are exclusive, and family-over-selector construction of TemplateChoice, liv",
+   "net_line_delta": 1,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.159",
+   "severity": "important",
+   "location": "bindings/python/src/errors.rs:367",
+   "summary": "W3HXR7-F5: Identical, line for line, to extract_error_message in crates/sc-compose/src/commands/extract.rs.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.160",
+   "severity": "important",
+   "location": "bindings/python/src/errors.rs:111",
+   "summary": "W3HXR7-F6: Which codes are confinement escapes and that the root report is appended to them is decided here (twice, for ",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.157",
+   "severity": "important",
+   "location": "bindings/python/src/functions.rs:314",
+   "summary": "W3HXR7-F3: 'Render, then apply the checked-output contract' is sequenced by the adapter three times (compose, compose_mu",
+   "net_line_delta": -4,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.158",
+   "severity": "important",
+   "location": "bindings/python/src/types/results.rs:58",
+   "summary": "W3HXR7-F4: extraction_source_kind_str and xml_path_segment_kind_str (which covers all five formats despite its name) rep",
+   "net_line_delta": 2,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.156",
+   "severity": "important",
+   "location": "bindings/python/src/functions.rs:189",
+   "summary": "W3HXR7-F2: The wheel has no path for `validate --all` (sc_composer::validate_multi_pass is never called in bindings/pyth",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-59p38)"
+  },
+  {
+   "id": "comp-hnh2v.155",
+   "severity": "important",
+   "location": "bindings/python/src/functions.rs:232",
+   "summary": "W3HXR7-F1: The binding turns a RenderCheckReport into a ValidationReport itself: it gathers diagnostics, repartitions th",
+   "net_line_delta": -13,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.79",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/write_output.rs:187",
+   "summary": "W3HXR2-F27: --append blocks on an exclusive file lock with no bound and no cancellation; a stuck holder hangs the CLI an",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.78",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/template_header.rs:62",
+   "summary": "W3HXR2-F26: serde_yaml output is rewritten line by line to 'preserve the shipped single-pass indentation and empty-list ",
+   "net_line_delta": -13,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.77",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/validation/state.rs:216",
+   "summary": "W3HXR2-F25: Both formatters hand-format the time again if time's formatter fails. The date formatter cannot realisticall",
+   "net_line_delta": -18,
+   "outcome": "open (fix comp-mfrje)"
+  },
+  {
+   "id": "comp-hnh2v.76",
+   "severity": "important",
+   "location": "crates/sc-composer/src/validation/state.rs:242",
+   "summary": "W3HXR2-F24: The core reads the process environment and the system clock (line 161, OffsetDateTime::now_utc) inside valid",
+   "net_line_delta": -5,
+   "outcome": "open (fix comp-mfrje)"
+  },
+  {
+   "id": "comp-hnh2v.75",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/extract/mod.rs:315",
+   "summary": "W3HXR2-F23: OccurrencePathSegment and OccurrenceSource exist only as default generic parameters and as fixtures in extra",
+   "net_line_delta": -28,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.73",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/types.rs:341",
+   "summary": "W3HXR2-F21: A policy setting nothing in the resolver reads: ambiguity is always an error. Callers (including the wheel) ",
+   "net_line_delta": -2,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.74",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/observer.rs:33",
+   "summary": "W3HXR2-F22: ObservationEvent and ObservationSink are never emitted or implemented outside NoopObserver (searched crates/",
+   "net_line_delta": -28,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.72",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/resolver.rs:208",
+   "summary": "W3HXR2-F20: ResolveResult.ambiguity_candidates is empty at every construction site (also line 46); ambiguity is reported",
+   "net_line_delta": -4,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.71",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/types.rs:45",
+   "summary": "W3HXR2-F19: A validator that cannot fail, with an error mapping for it at var_file/mod.rs:67-69. InputValue is already v",
+   "net_line_delta": -8,
+   "outcome": "open (fix comp-mfrje)"
+  },
+  {
+   "id": "comp-hnh2v.70",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/frontmatter/parser.rs:171",
+   "summary": "W3HXR2-F18: The list repeats the field names of RawFrontmatter (frontmatter/model.rs:152), and unknown_key_diagnostics p",
+   "net_line_delta": -15,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.68",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/template_lint.rs:371",
+   "summary": "W3HXR2-F16: Hand-written str::trim_start over an offset.",
+   "net_line_delta": -9,
+   "outcome": "open (fix comp-mfrje)"
+  },
+  {
+   "id": "comp-hnh2v.69",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/lint_operations.rs:42",
+   "summary": "W3HXR2-F17: lint_request_report (next line) resolves the same request again, so one template has two resolutions that ca",
+   "net_line_delta": -2,
+   "outcome": "open (fix comp-mfrje)"
+  },
+  {
+   "id": "comp-hnh2v.67",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/template_lint.rs:311",
+   "summary": "W3HXR2-F15: resolve_json_escape_mode already maps an absent declaration to Auto, and lint_request_report (lines 32-36) r",
+   "net_line_delta": -8,
+   "outcome": "open (fix comp-mfrje)"
+  },
+  {
+   "id": "comp-hnh2v.66",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/extract/error.rs:221",
+   "summary": "W3HXR2-F14: Private method whose only caller is the public recovery_hints that does nothing but forward to it.",
+   "net_line_delta": -10,
+   "outcome": "open (fix comp-mfrje)"
+  },
+  {
+   "id": "comp-hnh2v.65",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/renderer.rs:357",
+   "summary": "W3HXR2-F13: with_options has one caller, Renderer::new, which passes an empty closure; it and try_with_json_escape_mode ",
+   "net_line_delta": -13,
+   "outcome": "open (fix comp-mfrje)"
+  },
+  {
+   "id": "comp-hnh2v.64",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/extract/toml.rs:6",
+   "summary": "W3HXR2-F12: The extraction nesting limit 64 is defined four times (json.rs:15, yaml.rs:20, toml.rs:6, xml_model.rs:10).",
+   "net_line_delta": -3,
+   "outcome": "open (fix comp-mfrje)"
+  },
+  {
+   "id": "comp-hnh2v.62",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/extract/yaml.rs:246",
+   "summary": "W3HXR2-F10: parse_input calls parse_document, whose first statement (line 277) runs the same contains_yaml_features chec",
+   "net_line_delta": -5,
+   "outcome": "open (fix comp-mfrje)"
+  },
+  {
+   "id": "comp-hnh2v.63",
+   "severity": "important",
+   "location": "crates/sc-composer/src/template_lint.rs:67",
+   "summary": "W3HXR2-F11: path_utils::to_forward_slash is the crate's one path presentation rule; this copy omits its verbatim-prefix ",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-6ywdx)"
+  },
+  {
+   "id": "comp-hnh2v.61",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/raw.rs:42",
+   "summary": "W3HXR2-F9: Every structured extractor bounds template and rendered input (pipeline.rs MAXIMUM_INPUT_BYTES, checked throu",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.60",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/extract/raw.rs:107",
+   "summary": "W3HXR2-F8: RawTextMatchError is mapped to ExtractError three separate ways: here, extract/xml.rs:246 map_raw_text_error ",
+   "net_line_delta": -18,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.59",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/error/include.rs:37",
+   "summary": "W3HXR2-F7: ConfigError, IncludeError, ResolveError and ValidationError each hand-write the same code/message/backtrace/w",
+   "net_line_delta": -45,
+   "outcome": "open (fix comp-6ywdx)"
+  },
+  {
+   "id": "comp-hnh2v.58",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/include/expansion.rs:348",
+   "summary": "W3HXR2-F6: The classify_filesystem_error, filesystem_error_code, filesystem_error_message sequence is repeated here, in ",
+   "net_line_delta": -18,
+   "outcome": "open (fix comp-6ywdx)"
+  },
+  {
+   "id": "comp-hnh2v.56",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/directive_inspection.rs:142",
+   "summary": "W3HXR2-F4: Finding the next {# / {{ / {% tag and skipping raw blocks is written three times: here with scan_directives, ",
+   "net_line_delta": -45,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.57",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/discovery/identifiers.rs:144",
+   "summary": "W3HXR2-F5: Re-implements the quote/escape state machine that template_scanner.rs already has as QuoteState (line 72).",
+   "net_line_delta": -12,
+   "outcome": "open (fix comp-mfrje)"
+  },
+  {
+   "id": "comp-hnh2v.55",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/discovery.rs:49",
+   "summary": "W3HXR2-F3: discovery.rs, discovery/{identifiers,scanner,scope}.rs lex Jinja by hand (quote masking, filter and test name",
+   "net_line_delta": -200,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.54",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/extract/yaml.rs:141",
+   "summary": "W3HXR2-F2: extract/yaml.rs (YamlNode, YamlKey, YamlNodeSeed, NodeVisitor, lines 62-220) is a second duplicate-key-checki",
+   "net_line_delta": -110,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.53",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/lint_operations.rs:155",
+   "summary": "W3HXR2-F1: The core rendering library writes reports/latest/sc-lint/raw/template-contracts.json, renders an HTML 'sc-lin",
+   "net_line_delta": -110,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-hnh2v.10",
+   "severity": "important",
+   "location": "",
+   "summary": "Finding: Windows verbatim paths in resolver and write_output messages",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-6ywdx)"
+  },
+  {
+   "id": "comp-hnh2v.20",
+   "severity": "important",
+   "location": "crates/sc-compose/src/config_context.rs:104",
+   "summary": "W3HXR1-F1: A workspace that cannot be loaded is silently replaced by the current directory's configuration, including it",
+   "net_line_delta": -3,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.21",
+   "severity": "important",
+   "location": "crates/sc-compose/src/config_context.rs:142",
+   "summary": "W3HXR1-F2: The CLI rebuilds sc-compose-config's built-in settings, including the .sc-compose log root and the SC_LOG_ROO",
+   "net_line_delta": -7,
+   "outcome": "open (fix comp-jllro)"
+  },
+  {
+   "id": "comp-hnh2v.22",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/config_context.rs:33",
+   "summary": "W3HXR1-F3: ConfigWarning::code() already names the same six wire codes. This is a second table mapping each variant.",
+   "net_line_delta": -10,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.23",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/bead.rs:203",
+   "summary": "W3HXR1-F4: load_command_settings always prepares the parsed request for a bead --request command unless the root id is i",
+   "net_line_delta": -20,
+   "outcome": "open (fix comp-i577m)"
+  },
+  {
+   "id": "comp-hnh2v.24",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/cli/pass_input.rs:19",
+   "summary": "W3HXR1-F5: Three hand-written argv scanners (parse_pass_inputs, validate_pass_input_usage, filtered_args_for_clap) re-pa",
+   "net_line_delta": -170,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.25",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/cli/schema.rs:108",
+   "summary": "W3HXR1-F6: A second id type, an Infallible value parser and a lint suppression exist only to delay BeadId validation to ",
+   "net_line_delta": -30,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.26",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/cli/schema.rs:149",
+   "summary": "W3HXR1-F7: BeadRevisionArgs repeats BeadPourArgs' request, root and dry_run and adds one flag.",
+   "net_line_delta": -8,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.27",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/reports/mod.rs:64",
+   "summary": "W3HXR1-F8: Init, Index, Verify, PublishManifest and Catalog argument structs are the same one-field struct, and command_",
+   "net_line_delta": -22,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.28",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/extract.rs:256",
+   "summary": "W3HXR1-F9: path_segment_json, source_json, extraction_occurrence_json, extraction_diagnostic_json, diagnostic_kind and t",
+   "net_line_delta": -81,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.29",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/cli/schema.rs:449",
+   "summary": "W3HXR1-F10: ExtractFormat already serializes to these lowercase names, so this is a third spelling of the list beside th",
+   "net_line_delta": -9,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.30",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/observer_impl.rs:514",
+   "summary": "W3HXR1-F11: Every label is a literal in cached_event_labels!. The normalization, fallback labels, requested_* fields and",
+   "net_line_delta": -85,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.31",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/observer_impl.rs:218",
+   "summary": "W3HXR1-F12: The same Vec<PathBuf> to forward-slash list collect chain is written six times (observer_impl.rs:218, 258, 2",
+   "net_line_delta": -20,
+   "outcome": "open (fix comp-i577m)"
+  },
+  {
+   "id": "comp-hnh2v.32",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/observability/json.rs:34",
+   "summary": "W3HXR1-F13: The fallback hand-copies every field of the dependency's LoggingHealthReport. ADR-0001 requires a fallback o",
+   "net_line_delta": -12,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.33",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/observability/logger.rs:50",
+   "summary": "W3HXR1-F14: LoggerConfig::default_for (sc-observability 1.5.0) already sets this. build_service_name (logger.rs:39) and ",
+   "net_line_delta": -9,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.34",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/compose_render.rs:18",
+   "summary": "W3HXR1-F15: Its only caller is execute_render, which passes Vec::new(). finish_render's warnings parameter is also alway",
+   "net_line_delta": -15,
+   "outcome": "open (fix comp-i577m)"
+  },
+  {
+   "id": "comp-hnh2v.35",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/render_request/request.rs:18",
+   "summary": "W3HXR1-F16: All four production callers of build_request pass an empty map. The From<(Option, Option)> impl and the impl",
+   "net_line_delta": -14,
+   "outcome": "open (fix comp-i577m)"
+  },
+  {
+   "id": "comp-hnh2v.36",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/compose.rs:15",
+   "summary": "W3HXR1-F17: This is render_request::mode::build_root written again, and build_named_request holds a third copy.",
+   "net_line_delta": -10,
+   "outcome": "open (fix comp-i577m)"
+  },
+  {
+   "id": "comp-hnh2v.37",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/config_context.rs:73",
+   "summary": "W3HXR1-F18: The Settings roots conversion is repeated in compose.rs:19, dispatch.rs:118, reports/scaffold.rs:44 and, as ",
+   "net_line_delta": -18,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.38",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/compose.rs:208",
+   "summary": "W3HXR1-F19: run_checked_validate, present_checked_validation_report, the payload builder and the exit-code function are ",
+   "net_line_delta": -25,
+   "outcome": "open (fix comp-i577m)"
+  },
+  {
+   "id": "comp-hnh2v.39",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/compose.rs:268",
+   "summary": "W3HXR1-F20: The state names are already RenderCheckReport's serde tag, and bindings/python/src/functions.rs:230-238 hold",
+   "net_line_delta": 1,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.40",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/render_request/blocks.rs:63",
+   "summary": "W3HXR1-F21: Mutual exclusion is written by hand here and in effective_common_args (verify.rs:68, --file with --against).",
+   "net_line_delta": -18,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.41",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/workspace.rs:84",
+   "summary": "W3HXR1-F22: The CLI probes the filesystem before init and rebuilds what init_workspace did (prompts_dir_missing, planned",
+   "net_line_delta": -13,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.42",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/mod.rs:24",
+   "summary": "W3HXR1-F23: print_pack_list (and examples/catalog.rs:9) erases CommandError into anyhow, and callers wrap it with Comman",
+   "net_line_delta": -2,
+   "outcome": "open (fix comp-i577m)"
+  },
+  {
+   "id": "comp-hnh2v.43",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/templates.rs:51",
+   "summary": "W3HXR1-F24: GetTemplateError's two variants, and AddError's wrapper around PackError, are collapsed back to PackError by",
+   "net_line_delta": -6,
+   "outcome": "open (fix comp-xdyeh)"
+  },
+  {
+   "id": "comp-hnh2v.44",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/examples.rs:13",
+   "summary": "W3HXR1-F25: Choosing each store's directory from Settings is written here, in templates_store and in bindings/python/src",
+   "net_line_delta": -2,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.45",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/bead.rs:70",
+   "summary": "W3HXR1-F26: The accepted-or-refused presentation branch is written twice (lines 70 and 131), and print_refused_receipt r",
+   "net_line_delta": -22,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.46",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/main.rs:127",
+   "summary": "W3HXR1-F27: The exit-code choice after reporting an error is written three times in main.rs, and a fourth form is in rep",
+   "net_line_delta": -10,
+   "outcome": "open (fix comp-i577m)"
+  },
+  {
+   "id": "comp-hnh2v.47",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/dispatch.rs:140",
+   "summary": "W3HXR1-F28: RepositoryLintReport.exit_status already holds this mapping.",
+   "net_line_delta": -4,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.48",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/dispatch.rs:83",
+   "summary": "W3HXR1-F29: A table retypes every subcommand name clap derives from the same enum.",
+   "net_line_delta": -24,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.49",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/cli_reference.rs:54",
+   "summary": "W3HXR1-F30: Global argument propagation is done by hand; clap's build() propagates globals to subcommands.",
+   "net_line_delta": -18,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.50",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/help.rs:25",
+   "summary": "W3HXR1-F31: Listing topics is written twice: the --list branch and the no-topic branch differ only by the text heading. ",
+   "net_line_delta": -12,
+   "outcome": "open (fix comp-i577m)"
+  },
+  {
+   "id": "comp-hnh2v.51",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/main.rs:27",
+   "summary": "W3HXR1-F32: A global allocator and dependency in a one-shot CLI. docs/migration-notes.md records that it was added, but ",
+   "net_line_delta": -3,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-hnh2v.52",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/extract.rs:91",
+   "summary": "W3HXR1-F33: Only extract adds context and a recovery hint to a stdout write failure. Every other command reports ERR_REN",
+   "net_line_delta": -10,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.111",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/files.rs:12",
+   "summary": "W3HXR4-F1: A LayerSource adapter, with an Rc<RefCell<Vec<ConfigWarning>>>, exists only to turn a FileSource error into a",
+   "net_line_delta": -32,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.112",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/load.rs:398",
+   "summary": "W3HXR4-F2: The SC_COMPOSE__ALLOWED_ROOTS__ / SC_COMPOSE__ prefix dispatch is written twice (lines 398-415 and 421-443), ",
+   "net_line_delta": -20,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.113",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/load.rs:321",
+   "summary": "W3HXR4-F3: Each built-in default is held or built twice: log_root at lines 172 and 321, templates and data as both the l",
+   "net_line_delta": -30,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.114",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/lib.rs:126",
+   "summary": "W3HXR4-F4: No production code reads .source of templates_dir, data_dir, log_root or bd_executable; only two crate tests ",
+   "net_line_delta": -22,
+   "outcome": "open (fix comp-jllro)"
+  },
+  {
+   "id": "comp-hnh2v.115",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/load.rs:472",
+   "summary": "W3HXR4-F5: The templates and examples default roots are two identical canonicalize, is_dir, insert blocks (lines 472-497",
+   "net_line_delta": -14,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.116",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/load.rs:542",
+   "summary": "W3HXR4-F6: root_report re-formats three warning variants that ConfigWarning's Display (lib.rs:195-224) already renders w",
+   "net_line_delta": -10,
+   "outcome": "open (fix comp-jllro)"
+  },
+  {
+   "id": "comp-hnh2v.117",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/lib.rs:51",
+   "summary": "W3HXR4-F7: This is the same environment-snapshot lookup as env_path (load.rs:92-97).",
+   "net_line_delta": -3,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.118",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/load.rs:34",
+   "summary": "W3HXR4-F8: std Path::components() already drops interior `.` components. The paths passed to display_path are joined ont",
+   "net_line_delta": -3,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.119",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/load.rs:368",
+   "summary": "W3HXR4-F9: root() repeats the same insert-None then push-warning sequence in three error arms (lines 367-389), each rebu",
+   "net_line_delta": -8,
+   "outcome": "open (fix comp-jllro)"
+  },
+  {
+   "id": "comp-hnh2v.120",
+   "severity": "important",
+   "location": "crates/sc-compose/src/config_context.rs:143",
+   "summary": "W3HXR4-F10: The CLI re-implements the log_root default (`.sc-compose` under the current directory), the SC_LOG_ROOT prec",
+   "net_line_delta": -8,
+   "outcome": "open (fix comp-jllro)"
+  },
+  {
+   "id": "comp-hnh2v.121",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:649",
+   "summary": "W3HXR4-F11: The `CODE: message` form is written four times (also python/src/config.rs:17, python/src/packs.rs:103, confi",
+   "net_line_delta": -6,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.122",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/load.rs:189",
+   "summary": "W3HXR4-F12: sc-config is used only as a one-file TOML reader. Layer order, key-by-key merge, later-wins and per-value pr",
+   "net_line_delta": -40,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.123",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/load.rs:39",
+   "summary": "W3HXR4-F13: The Windows verbatim-prefix shortener is a second copy of sc-composer/src/include/path.rs:74-106. Boundary r",
+   "net_line_delta": -42,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.124",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/lib.rs:185",
+   "summary": "W3HXR4-F14: The six WARN_CONFIG_* strings are also written in sc-composer/src/diagnostics/schema.rs:92-102, and the CLI ",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-hnh2v.125",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/lib.rs:6",
+   "summary": "W3HXR4-F15: ADR-0027 D1 states the crate exposes one call, load_allowed_roots(start) -> EffectiveRoots. The code exposes",
+   "net_line_delta": 0,
+   "outcome": "open (fix see reason)"
+  },
+  {
+   "id": "comp-hnh2v.126",
+   "severity": "important",
+   "location": "crates/sc-compose-packs/src/store.rs:575",
+   "summary": "W3HXR5-F1: `templates add` and `add_template` hand any non-directory, non-symlink entry to std::fs::copy. Opening a FIFO",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-gpxn8)"
+  },
+  {
+   "id": "comp-hnh2v.127",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/store.rs:55",
+   "summary": "W3HXR5-F2: The crate has three error types: PackError, AddError and GetTemplateError (line 74). AddError::AlreadyExists ",
+   "net_line_delta": -40,
+   "outcome": "open (fix comp-xdyeh, comp-xdyeh)"
+  },
+  {
+   "id": "comp-hnh2v.128",
+   "severity": "important",
+   "location": "crates/sc-compose-packs/src/lib.rs:87",
+   "summary": "W3HXR5-F3: Message is a catch-all built by the `pack_error!` macro, and every use is classified InvalidName. That includ",
+   "net_line_delta": -6,
+   "outcome": "open (fix comp-gpxn8)"
+  },
+  {
+   "id": "comp-hnh2v.129",
+   "severity": "important",
+   "location": "crates/sc-compose-packs/src/store.rs:456",
+   "summary": "W3HXR5-F4: The manifest is read into String keys and then converted by hand, because VariableName derives `Deserialize` ",
+   "net_line_delta": -14,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.130",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/store.rs:149",
+   "summary": "W3HXR5-F5: One struct holds two layouts. A StoreKind tag, three runtime guards (lines 149, 179, 200) and two dispatch ar",
+   "net_line_delta": -28,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.131",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/store.rs:485",
+   "summary": "W3HXR5-F6: std already guarantees these names. A read_dir entry always has a file name (`DirEntry::file_name()` returns ",
+   "net_line_delta": -8,
+   "outcome": "open (fix comp-gpxn8)"
+  },
+  {
+   "id": "comp-hnh2v.132",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/lib.rs:123",
+   "summary": "W3HXR5-F7: recovery_hints matches on kind() and then matches again on the variant. NotRenderable only comes from Templat",
+   "net_line_delta": -8,
+   "outcome": "open (fix comp-gpxn8)"
+  },
+  {
+   "id": "comp-hnh2v.133",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/catalog.rs:68",
+   "summary": "W3HXR5-F8: The function cuts the last three bytes off each .j2 token and splits on '.' by hand. sc-composer owns templat",
+   "net_line_delta": -4,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.134",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/store.rs:108",
+   "summary": "W3HXR5-F9: Besides creating the root, this writes a README.md of CLI usage (TEMPLATE_ROOT_README, line 12) into the user",
+   "net_line_delta": -16,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.16",
+   "severity": "blocking",
+   "location": "FTQ-010",
+   "summary": "FTQ-010: New test waits on the CLI with .output() and no deadline.",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-hae5q)"
+  },
+  {
+   "id": "comp-phase-z.17",
+   "severity": "blocking",
+   "location": "FTQ-011",
+   "summary": "FTQ-011: New test waits on reports init with .output() and no deadline.",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-hae5q)"
+  },
+  {
+   "id": "comp-phase-z.18",
+   "severity": "blocking",
+   "location": "FTQ-012",
+   "summary": "FTQ-012: run_with_closed_stdout calls wait_with_output() with no deadline.",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-hae5q)"
+  },
+  {
+   "id": "comp-phase-z.19",
+   "severity": "blocking",
+   "location": "FTQ-013",
+   "summary": "FTQ-013: Closed-stdout tests rely on no sibling test inheriting the pipe read end (race on macOS; from reading code, not reproduc",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-hae5q)"
+  },
+  {
+   "id": "comp-phase-z.20",
+   "severity": "blocking",
+   "location": "FTQ-014",
+   "summary": "FTQ-014: New cyclic-input test starts a child with no timeout.",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-hae5q)"
+  },
+  {
+   "id": "comp-phase-z.21",
+   "severity": "blocking",
+   "location": "RUS-F017",
+   "summary": "RUS-F017: Test fails on Windows (forward slash in expected path); CI on b6768f2e, the direct child of the frozen head with no chan",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-hae5q)"
+  },
+  {
+   "id": "comp-phase-z.22",
+   "severity": "blocking",
+   "location": "ATM-QA-027",
+   "summary": "ATM-QA-027: Regression: template-init with a relative path joins the parent twice: 'template-init sub/file.md' looks for sub/sub/fil",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-d04tx)"
+  },
+  {
+   "id": "comp-phase-z.23",
+   "severity": "blocking",
+   "location": "ATM-QA-028",
+   "summary": "ATM-QA-028: comp-miisv is closed as fixed but Q4 is not in the frozen head: its commits (fbaa8e5a, cb237969) are only on origin/dev/",
+   "net_line_delta": 0,
+   "outcome": "open (fix see reason)"
+  },
+  {
+   "id": "comp-phase-z.24",
+   "severity": "blocking",
+   "location": "ATM-QA-029",
+   "summary": "ATM-QA-029: Q9 (--json error cause and hints[]) is also not in the head; no test, approved exception or CHANGELOG entry. Same uninte",
+   "net_line_delta": 0,
+   "outcome": "open (fix see reason)"
+  },
+  {
+   "id": "comp-phase-z.25",
+   "severity": "important",
+   "location": "RUS-F018",
+   "summary": "RUS-F018: templates add and wheel add_template now refuse file symlinks that v1.9.0 accepted (reproduced); no ruling or CHANGELOG;",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-d04tx)"
+  },
+  {
+   "id": "comp-phase-z.26",
+   "severity": "important",
+   "location": "RUS-F019",
+   "summary": "RUS-F019: Report errors print their cause twice in CLI, --json and wheel __cause__ (reproduced). comp-1j2mn.10 is only partly fixe",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-8wjh4)"
+  },
+  {
+   "id": "comp-phase-z.27",
+   "severity": "important",
+   "location": "RBP-F023",
+   "summary": "RBP-F023: Every extract failure now repeats its message and cause in stderr and --json.",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-d2ylp)"
+  },
+  {
+   "id": "comp-phase-z.28",
+   "severity": "important",
+   "location": "RBP-F026",
+   "summary": "RBP-F026: Spawn failures such as permission denied become BdUnavailable with the io::Error discarded.",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.29",
+   "severity": "important",
+   "location": "ATM-QA-030",
+   "summary": "ATM-QA-030: Beads wheel still drops outcome diagnostics, including the staging cleanup warning, on success and error; comp-1j2mn.6 (",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-lcv4k)"
+  },
+  {
+   "id": "comp-phase-z.30",
+   "severity": "important",
+   "location": "ATM-QA-031",
+   "summary": "ATM-QA-031: Public RenderCheckMeta::for_request (released in 1.8.0 and 1.9.0) now returns Result, with no ruling or CHANGELOG line.",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-u8v3z)"
+  },
+  {
+   "id": "comp-phase-z.31",
+   "severity": "important",
+   "location": "ATM-QA-032",
+   "summary": "ATM-QA-032: Unreleased omits Q1/Q5/Q6 code changes, BEADS_BD_CAPTURE_FAILED, template-init confinement and the for_request signature",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-u8v3z)"
+  },
+  {
+   "id": "comp-phase-z.32",
+   "severity": "important",
+   "location": "RUS-F020",
+   "summary": "RUS-F020: stdout write failure in text 'templates list' exits 3 instead of 2 (reproduced).",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-hae5q)"
+  },
+  {
+   "id": "comp-phase-z.33",
+   "severity": "important",
+   "location": "RUS-F021",
+   "summary": "RUS-F021: With --env-prefix, any non-UTF-8 environment variable fails the render even if it does not match (reproduced).",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-d04tx)"
+  },
+  {
+   "id": "comp-phase-z.34",
+   "severity": "important",
+   "location": "RBP-F027",
+   "summary": "RBP-F027: CLI drops the cleanup warning's recovery text and path and matches it by a repeated literal.",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.35",
+   "severity": "important",
+   "location": "RBP-F028",
+   "summary": "RBP-F028: Typed report-id error flattened into CatalogError::Invalid(String); entry not named.",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.36",
+   "severity": "important",
+   "location": "RBP-F029",
+   "summary": "RBP-F029: lint_templates root canonicalize failure is a bare io message with no path or hint.",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.37",
+   "severity": "important",
+   "location": "RBP-F030",
+   "summary": "RBP-F030: Wheel appends only one level of the pack error source; rollback io cause lost.",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-d2ylp)"
+  },
+  {
+   "id": "comp-phase-z.38",
+   "severity": "important",
+   "location": "RBP-F031",
+   "summary": "RBP-F031: New public MultiPassPolicy holds the pass number twice and silently overwrites one.",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.39",
+   "severity": "important",
+   "location": "RBP-F032",
+   "summary": "RBP-F032: New prepared_bead RefCell one-shot hand-off has no stated reason.",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.40",
+   "severity": "important",
+   "location": "VER-005",
+   "summary": "VER-005: Pickle round trip of the beads exception returns details=None and recovery=None (reproduced by the fix check).",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-lcv4k)"
+  },
+  {
+   "id": "comp-hnh2v.135",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/error.rs:52",
+   "summary": "W3HXR6-F1: ErrorDetail stores its cause twice: the Display text is the cause's text and source() returns the same cause ",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-8wjh4)"
+  },
+  {
+   "id": "comp-hnh2v.136",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/lib.rs:147",
+   "summary": "W3HXR6-F2: classify() takes a function pointer and optional context to do what From conversions do, and three error enum",
+   "net_line_delta": -35,
+   "outcome": "open (fix comp-8wjh4)"
+  },
+  {
+   "id": "comp-hnh2v.137",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/catalog.rs:119",
+   "summary": "W3HXR6-F3: from_value, string_field, bool_field and the seen-field checks hand-write what serde, already linked and used",
+   "net_line_delta": -70,
+   "outcome": "open (fix comp-e7ujf)"
+  },
+  {
+   "id": "comp-hnh2v.138",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/templates.rs:132",
+   "summary": "W3HXR6-F4: A family entry that is present but malformed is silently replaced by the bundled template: templates.lint = \"",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-e7ujf)"
+  },
+  {
+   "id": "comp-hnh2v.139",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/publish_manifest/archive.rs:12",
+   "summary": "W3HXR6-F5: Path::exists() here and report_root.is_dir() at line 28 turn a permission or I/O error into 'no archive', so ",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-8wjh4)"
+  },
+  {
+   "id": "comp-hnh2v.140",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/output.rs:13",
+   "summary": "W3HXR6-F6: ReportOutputRequest is FinalizeReportRequest plus a metadata_path that is always latest_report_root/report.js",
+   "net_line_delta": -40,
+   "outcome": "open (fix comp-h4kbv)"
+  },
+  {
+   "id": "comp-hnh2v.141",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/init.rs:110",
+   "summary": "W3HXR6-F7: init.rs and spec.rs (lines 206-216) copy MaterializedReport into ReportsSmokeResult field by field, and each ",
+   "net_line_delta": -20,
+   "outcome": "open (fix comp-8wjh4)"
+  },
+  {
+   "id": "comp-hnh2v.142",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/render_many.rs:247",
+   "summary": "W3HXR6-F8: 'create the parent directory, then write' is written five times: here, output/materialization.rs write_metada",
+   "net_line_delta": -30,
+   "outcome": "open (fix comp-h4kbv)"
+  },
+  {
+   "id": "comp-hnh2v.143",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/render_many.rs:38",
+   "summary": "W3HXR6-F9: RenderManyManifestEntry has exactly the fields, order and serde attributes of SourceEntryRecord (source_entry",
+   "net_line_delta": -18,
+   "outcome": "open (fix comp-h4kbv)"
+  },
+  {
+   "id": "comp-hnh2v.144",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/spec.rs:134",
+   "summary": "W3HXR6-F10: The seven sql_query fields are declared in SqlQuerySpec, declared again in SqlQueryFields, and copied one by",
+   "net_line_delta": -20,
+   "outcome": "open (fix comp-h4kbv)"
+  },
+  {
+   "id": "comp-hnh2v.145",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/templates.rs:160",
+   "summary": "W3HXR6-F11: The family-to-template mapping is three name lists, two ResolvedTemplate literals identical except name and ",
+   "net_line_delta": -22,
+   "outcome": "open (fix comp-e7ujf)"
+  },
+  {
+   "id": "comp-hnh2v.146",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/scaffold.rs:17",
+   "summary": "W3HXR6-F12: The starter catalog, smoke template and vars are data written as Rust string literals in a logic file, while",
+   "net_line_delta": -30,
+   "outcome": "open (fix comp-e7ujf)"
+  },
+  {
+   "id": "comp-hnh2v.147",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/index.rs:144",
+   "summary": "W3HXR6-F13: 'A valid report artifact path' has three different rules: index.rs (normalized, no backslash, no drive lette",
+   "net_line_delta": -8,
+   "outcome": "open (fix comp-e7ujf)"
+  },
+  {
+   "id": "comp-hnh2v.148",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/output/layout.rs:24",
+   "summary": "W3HXR6-F14: ReportId is a newtype that never travels: only catalog.rs reads it (to copy the str back), and the other cal",
+   "net_line_delta": -9,
+   "outcome": "open (fix comp-e7ujf)"
+  },
+  {
+   "id": "comp-hnh2v.149",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/lib.rs:24",
+   "summary": "W3HXR6-F15: Four empty option structs are accepted and ignored by their functions; ReportRenderManyOptions wraps one fie",
+   "net_line_delta": -30,
+   "outcome": "open (fix comp-h4kbv)"
+  },
+  {
+   "id": "comp-hnh2v.150",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/render_many.rs:294",
+   "summary": "W3HXR6-F16: The glob pattern is prefixed with the canonical root, so every match is absolute and the relative branch is ",
+   "net_line_delta": -20,
+   "outcome": "open (fix comp-h4kbv)"
+  },
+  {
+   "id": "comp-hnh2v.151",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/render_many.rs:191",
+   "summary": "W3HXR6-F17: InvalidTemplatePath ('invalid render-many template path') is returned for a root that cannot be canonicalize",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-hnh2v.152",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/publish_manifest/error.rs:59",
+   "summary": "W3HXR6-F18: This rebuilds ReportIndexError::MissingRequiredEvidence exactly as index.rs 104-107 does; the rule 'required",
+   "net_line_delta": -10,
+   "outcome": "open (fix comp-8wjh4)"
+  },
+  {
+   "id": "comp-hnh2v.153",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/render_many.rs:19",
+   "summary": "W3HXR6-F19: SourceSetDefinition.id is never read by the library: no output, manifest or error uses it, yet `report-rende",
+   "net_line_delta": -3,
+   "outcome": "open (fix comp-h4kbv)"
+  },
+  {
+   "id": "comp-hnh2v.154",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/templates.rs:259",
+   "summary": "W3HXR6-F20: panel_body_text copies panels[0].body into a second variable for the diagram template only; it is not among ",
+   "net_line_delta": -8,
+   "outcome": "declined"
+  }
+ ],
+ "net_line_delta": -3290,
+ "triage": [
+  {
+   "finding": "comp-hnh2v.199",
+   "call": "declined",
+   "reason": "declined: No record requires cancellation; ADR-0021 states the caller owns cancellation/deadlines and FR-23.10 records the raising surface. A cancel port is an addition without a defect."
+  },
+  {
+   "finding": "comp-hnh2v.198",
+   "call": "declined",
+   "reason": "declined: Keeping the receipt mirrors: CLAUDE.md boundary rule 11 forbids pyo3 in sc-composer-beads; amending a boundary rule to save unproven lines is an addition (same reasoning as the closed comp-1j2mn.203 ruling)."
+  },
+  {
+   "finding": "comp-hnh2v.197",
+   "call": "declined",
+   "reason": "declined: Prior ruling stands: comp-1j2mn.203 declined a shared PyO3 support crate (adds a crate and boundary edges; two copies accepted)."
+  },
+  {
+   "finding": "comp-hnh2v.196",
+   "call": "declined",
+   "reason": "declined: Prior ruling stands: comp-1j2mn.197 (wave-2) keeps the public __all__ order and its test."
+  },
+  {
+   "finding": "comp-hnh2v.194",
+   "call": "fix",
+   "reason": "triaged: fix in comp-lcv4k",
+   "fix_bead": "comp-lcv4k"
+  },
+  {
+   "finding": "comp-hnh2v.195",
+   "call": "fix",
+   "reason": "Same root cause as comp-hnh2v.87 (wire names restated by hand). The wire_enum! macro in A-3 generates ALL at no extra core cost, so the wheel classattr lists become one init loop.",
+   "fix_bead": "comp-5vhjt"
+  },
+  {
+   "finding": "comp-hnh2v.193",
+   "call": "declined",
+   "reason": "declined: Net positive (+18 core / -18 wheel = about +7 with glue), and the wheel's typed codes are v1.7.0-shipped and pinned by test_fuzz_regressions.py. BeadComposeRequest.ref_ is typed GraphRef, so the wheel must validate it regardless; no defect shown."
+  },
+  {
+   "finding": "comp-hnh2v.192",
+   "call": "fix",
+   "reason": "Accepted: one Serialize envelope (flattened receipt, optional error, ephemeral_paths skipped when empty) replaces the hand insertion in the wheel (lib.rs:436-453) and the CLI with_ephemeral_paths (bead.rs:274-289). Serialized through serde_json::Value so key order and bytes stay identical.",
+   "fix_bead": "comp-s9h2a"
+  },
+  {
+   "finding": "comp-hnh2v.191",
+   "call": "duplicate",
+   "reason": "duplicate: comp-8cccu (was comp-wbbg7) comp-8cccu (was comp-wbbg7) (.202) already designs the beads-wheel load_settings(py,start) helper that collapses the two load_from error mappings; the extra directory check difference is not a defect (load_from canonicalizes and fails either way)."
+  },
+  {
+   "finding": "comp-hnh2v.190",
+   "call": "duplicate",
+   "reason": "duplicate: comp-8cccu (was comp-wbbg7) comp-8cccu (was comp-wbbg7) items .118/.202 add AllowedRoot::fields() and ConfigWarning::coded_message()/fields() in sc-compose-config and make both wheels and the CLI call them."
+  },
+  {
+   "finding": "comp-hnh2v.188",
+   "call": "fix",
+   "reason": "The extract::<PathBuf> half is already ruled KEPT in comp-99cn1 (.201: would change the shipped os.fspath TypeError). The single-caller wrappers rust_error_stage (lib.rs:126-128) and PyBeadComposeReceipt::from_rust (lib.rs:424-426) are inlined in A-2.",
+   "fix_bead": "comp-s9h2a"
+  },
+  {
+   "finding": "comp-hnh2v.189",
+   "call": "fix",
+   "reason": "Partial: the variables half only (direct.rs:25-28 -> parse_bead_variables(py, variables)?). Narrowing root from PathLike is declined: docs/architecture.md PT-029 records root: str | PathLike | None; spec edits are not made in a fix wave.",
+   "fix_bead": "comp-s9h2a"
+  },
+  {
+   "finding": "comp-hnh2v.187",
+   "call": "declined",
+   "reason": "declined: Prior ruling stands: comp-1j2mn.198 declined as duplicate of kept comp-u4f6v.219 (the exception class shape is kept); comp-1j2mn.199 declined with it."
+  },
+  {
+   "finding": "comp-hnh2v.186",
+   "call": "fix",
+   "reason": "execute_with_operation and the four fixed-operation pyfunctions are already designed in comp-99cn1 (.200); A-2 takes only the uncovered remainder: preview_pour and preview_repour become one-line calls to pour/repour with dry_run=true.",
+   "fix_bead": "comp-s9h2a"
+  },
+  {
+   "finding": "comp-hnh2v.109",
+   "call": "declined",
+   "reason": "declined: Prior ruling stands: comp-1j2mn.110 declined as duplicate of kept comp-u4f6v.134."
+  },
+  {
+   "finding": "comp-hnh2v.110",
+   "call": "ceremony",
+   "reason": "ceremony: The remedy is a governance number in sc-lint.toml, not a code change; the owner already gates the phase on its net line budget. No defect or record requires a per-crate budget."
+  },
+  {
+   "finding": "comp-hnh2v.107",
+   "call": "declined",
+   "reason": "declined: Nit: 0 lines saved (a const adds one), no defect; the five literals are covered by byte-exact bd argv tests."
+  },
+  {
+   "finding": "comp-hnh2v.108",
+   "call": "declined",
+   "reason": "declined: sc_composer_beads::error::escape_human_text was public at v1.7.0 (v1.7.0 error.rs:909); removing the path changes a v1.7.0 public item to save 1 line."
+  },
+  {
+   "finding": "comp-hnh2v.106",
+   "call": "duplicate",
+   "reason": "duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .104 already uses excerpt() at pour.rs:128."
+  },
+  {
+   "finding": "comp-hnh2v.105",
+   "call": "duplicate",
+   "reason": "duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .104 already adds one DEFAULT_BD const for execute.rs:498 and direct.rs:315/348."
+  },
+  {
+   "finding": "comp-hnh2v.104",
+   "call": "duplicate",
+   "reason": "duplicate: comp-v3dmj (was comp-676wk) Same as comp-1j2mn.98, which comp-v3dmj (was comp-676wk) marks KEPT (the revision types back execute_graph_revision_with_runner; the request rewrite is needed for compare-only)."
+  },
+  {
+   "finding": "comp-hnh2v.102",
+   "call": "declined",
+   "reason": "declined: Kept: the NUL pre-check ships in v1.7.0 (execute.rs:272) with its own sprint (docs/sprints/fix-beads-nul-byte-argv-misattribution.md) and contract tests; it refuses with BEADS_VARIABLE_VALUE_INVALID before any bd write. Deleting it changes the error code callers get."
+  },
+  {
+   "finding": "comp-hnh2v.103",
+   "call": "fix",
+   "reason": "Accepted: std::path::absolute replaces the three-branch join in refused_formula_path (request.rs:228-241); the lexical ParentDir loop stays.",
+   "fix_bead": "comp-cvt7c"
+  },
+  {
+   "finding": "comp-hnh2v.101",
+   "call": "declined",
+   "reason": "declined: Prior ruling stands: comp-1j2mn.109 declined injected search roots (no record requires them; ADR-0024 fixes only the order)."
+  },
+  {
+   "finding": "comp-hnh2v.100",
+   "call": "declined",
+   "reason": "declined: ADR-0021 records that the caller owns cancellation or an outer deadline; a runner deadline/cancel token is an addition with no record or observed defect. Test spawns already have deadlines."
+  },
+  {
+   "finding": "comp-hnh2v.99",
+   "call": "declined",
+   "reason": "declined: Message and recovery wording are not contract; the CLI is the main consumer and the current text is actionable for it. The remedy would either drop CLI guidance or add CLI-side spelling code (net addition). No defect."
+  },
+  {
+   "finding": "comp-hnh2v.98",
+   "call": "fix",
+   "reason": "Accepted: the GraphPlanChanged recovery literal at error_json.rs:140 is dead (overridden at 58-65); fold details and recovery into one place.",
+   "fix_bead": "comp-cvt7c"
+  },
+  {
+   "finding": "comp-hnh2v.96",
+   "call": "fix",
+   "reason": "Accepted: pour.rs:134-142 re-matches the error it just built; use had_source.",
+   "fix_bead": "comp-cvt7c"
+  },
+  {
+   "finding": "comp-hnh2v.97",
+   "call": "duplicate",
+   "reason": "duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .105 deletes GraphEndpoint::encoded and write_endpoint."
+  },
+  {
+   "finding": "comp-hnh2v.95",
+   "call": "fix",
+   "reason": "Accepted: one ProcessOutput::diagnostic() for execute.rs:872-876, graph.rs:305-309 and graph.rs:635-639. check_dirty gains trim(): a whitespace-only stderr now yields stdout as the GraphReadFailed cause value (detail text, not a field/code change).",
+   "fix_bead": "comp-cvt7c"
+  },
+  {
+   "finding": "comp-hnh2v.94",
+   "call": "declined",
+   "reason": "declined: Low confidence; production saving is about 3 lines, and the cfg(test) marker seam is the regression guard for the Windows verbatim-prefix leak class (execute.rs:1788 tests). Not worth losing that guard."
+  },
+  {
+   "finding": "comp-hnh2v.93",
+   "call": "declined",
+   "reason": "declined: The progress-grouping half is a prior ruling (comp-1j2mn.101 declined as duplicate of kept comp-u4f6v.120, prototype +17). Naming the 3-tuple adds a struct for two call sites; not a removal."
+  },
+  {
+   "finding": "comp-hnh2v.91",
+   "call": "declined",
+   "reason": "declined: BeadDiagnostic::graph_id_invalid was public at v1.7.0 (v1.7.0 error_json.rs:113), and the remedy adds a `rule` field to every serialized GraphIdInvalid error (--json field-presence change)."
+  },
+  {
+   "finding": "comp-hnh2v.92",
+   "call": "fix",
+   "reason": "Accepted: std::path::absolute replaces direct.rs:334-347 (including the '.' special case); error still maps to BEADS_DIRECT_STAGING_FAILED.",
+   "fix_bead": "comp-cvt7c"
+  },
+  {
+   "finding": "comp-hnh2v.90",
+   "call": "fix",
+   "reason": "Partial: the marker-string fallback is ruled KEPT by comp-676wk (.99: the only limit signal from an injected runner). The three join layers (runner.rs:403-426) collapse into one function.",
+   "fix_bead": "comp-cvt7c"
+  },
+  {
+   "finding": "comp-hnh2v.89",
+   "call": "declined",
+   "reason": "declined: architect: declined for wave 4 (low confidence; parse order keeps ADR-0026 D6 error precedence); may return as a spike gated by the D6 contract tests"
+  },
+  {
+   "finding": "comp-hnh2v.88",
+   "call": "fix",
+   "reason": "Partial: 41 of the constants were public at v1.7.0 and stay. The 5 constants added after v1.7.0 and read only by code() (DIRECT_REQUEST_INVALID_CODE, DIRECT_STAGING_FAILED_CODE, DIRECT_SOURCE_FAILED_CODE, DIRECT_SNAPSHOT_FAILED_CODE - v1.9.0; BD_CAPTURE_FAILED_CODE - unreleased) become literals in code().",
+   "fix_bead": "comp-cvt7c"
+  },
+  {
+   "finding": "comp-hnh2v.87",
+   "call": "fix",
+   "reason": "Accepted: one wire_enum! macro declares variant + wire name once and generates serde rename, as_str, Display and ALL for 9 unit enums.",
+   "fix_bead": "comp-5vhjt"
+  },
+  {
+   "finding": "comp-hnh2v.86",
+   "call": "duplicate",
+   "reason": "duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .104 makes direct.rs use pour::registry_where_spec."
+  },
+  {
+   "finding": "comp-hnh2v.84",
+   "call": "declined",
+   "reason": "declined: Not a defect: the filter_map drop ships in v1.7.0 (v1.7.0 render.rs:60-67). A key that fails VariableName cannot be referenced by an sc-compose template, and the non-strict bd path still renders it; refusing would reject inputs that pass today."
+  },
+  {
+   "finding": "comp-hnh2v.85",
+   "call": "duplicate",
+   "reason": "duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .103 makes graph.rs use present_snapshot_paths (the restore/present pair). The remaining stdout/stderr replace sites would need a helper about as long as the lines it removes (net ~0)."
+  },
+  {
+   "finding": "comp-hnh2v.83",
+   "call": "ceremony",
+   "reason": "ceremony: Prior ruling stands: comp-1j2mn.108 (same retry_transient sleep) closed as ceremony (comment-only remedy). The sleep is bounded, Windows-only and already injected as `delay` in retry_transient for tests."
+  },
+  {
+   "finding": "comp-hnh2v.82",
+   "call": "fix",
+   "reason": "Accepted without the tempfile crate (not approved by boundary rule 11): one unique-name helper and one write-and-sync function in snapshot.rs, used by InputSnapshot, atomic_write/temporary_output_path and create_direct_staging. File-name prefixes stay.",
+   "fix_bead": "comp-cvt7c"
+  },
+  {
+   "finding": "comp-hnh2v.81",
+   "call": "duplicate",
+   "reason": "duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .97 removes execute_graph_revision and its _with_options variants; it keeps execute_graph_revision_with_runner (Z2.4 test) and render_formula (v1.7.0 public)."
+  },
+  {
+   "finding": "comp-hnh2v.80",
+   "call": "duplicate",
+   "reason": "duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .97 removes the v1.9.0-only execute fns (incl. execute_bead_request_with_options_and_diagnostics and execute_graph_revision_with_options plus the boundaries toml entry); execute_bead_request_with_diagnostics is v1.7.0 public and kept."
+  },
+  {
+   "finding": "comp-hnh2v.184",
+   "call": "fix",
+   "reason": "Accepted removal: one local filter closure for include/exclude.",
+   "fix_bead": "comp-ua6gz"
+  },
+  {
+   "finding": "comp-hnh2v.185",
+   "call": "fix",
+   "reason": "triaged: fix in comp-ua6gz",
+   "fix_bead": "comp-ua6gz"
+  },
+  {
+   "finding": "comp-hnh2v.182",
+   "call": "fix",
+   "reason": "Accepted removal: ConfiningRoot::new already canonicalizes; same ERR_CONFIG_PARSE code on failure.",
+   "fix_bead": "comp-ua6gz"
+  },
+  {
+   "finding": "comp-hnh2v.183",
+   "call": "fix",
+   "reason": "Accepted removal: one parse_error helper using DiagnosticCode::ErrConfigParse.",
+   "fix_bead": "comp-ua6gz"
+  },
+  {
+   "finding": "comp-hnh2v.181",
+   "call": "duplicate",
+   "reason": "duplicate: comp-ovz11 (was comp-lcmeq) Same work as comp-ovz11 (was comp-lcmeq) item comp-1j2mn.170 (delete Python wrapper, native text_signature)."
+  },
+  {
+   "finding": "comp-hnh2v.179",
+   "call": "fix",
+   "reason": "Taken with comp-hnh2v.71: keep the wheel name (shipped since v1.7.0) and the v1.7.0 core fn; drop the unreachable map_err.",
+   "fix_bead": "comp-mfrje"
+  },
+  {
+   "finding": "comp-hnh2v.180",
+   "call": "fix",
+   "reason": "Accepted removal: register compose_file as an alias of compose. Only __name__ changes, which is not contract.",
+   "fix_bead": "comp-ua6gz"
+  },
+  {
+   "finding": "comp-hnh2v.178",
+   "call": "declined",
+   "reason": "declined: Custom reprs shipped in v1.7.0 and v1.9.0 (git grep __repr__ at both tags); removing them takes away a shipped wheel surface for no record. The ComposeMode.file {:?} inconsistency is a nit."
+  },
+  {
+   "finding": "comp-hnh2v.176",
+   "call": "duplicate",
+   "reason": "duplicate: comp-ovz11 (was comp-lcmeq) Same work as comp-ovz11 (was comp-lcmeq) item comp-1j2mn.186 (display_paths helper)."
+  },
+  {
+   "finding": "comp-hnh2v.177",
+   "call": "declined",
+   "reason": "declined: The wheel has returned Path::display() strings since v1.7.0. Switching to forward slashes changes field values on Windows, and no record requires CLI spelling in the wheel. FR-31 asks that commands are reachable, not that strings match byte for byte."
+  },
+  {
+   "finding": "comp-hnh2v.174",
+   "call": "fix",
+   "reason": "Accepted removal: coerce_path_like is value.extract::<PathBuf>(). PathBuf parameters accept the same inputs and raise the same TypeError, now with pyo3's argument-name prefix (wording only).",
+   "fix_bead": "comp-ua6gz"
+  },
+  {
+   "finding": "comp-hnh2v.175",
+   "call": "fix",
+   "reason": "Accepted with a different remedy. A crate-level allow is declined because it widens a suppression (suppression-pragma laundering). Instead the 10 functions.rs PyRef parameters become &Bound<'_, T> plus .borrow(), so the lint does not fire and each allow goes. errors.rs allows are left to comp-lcmeq, which restructures those helpers.",
+   "fix_bead": "comp-ua6gz"
+  },
+  {
+   "finding": "comp-hnh2v.172",
+   "call": "declined",
+   "reason": "declined: A positional-only def cannot tell how many arguments were passed, so Exception.args, and with it str(error), would change for short calls (for example ScConfigError('m') has str 'm' today). test_smoke.py:1346-1347 pins args/str parity. *args is what preserves that. Python only, so 0 Rust lines."
+  },
+  {
+   "finding": "comp-hnh2v.173",
+   "call": "duplicate",
+   "reason": "duplicate: comp-ovz11 (was comp-lcmeq) The converter repetition is the subject of comp-ovz11 (was comp-lcmeq) item comp-1j2mn.183 (fn-pointer selector, ExceptionDetails::with_hints)."
+  },
+  {
+   "finding": "comp-hnh2v.171",
+   "call": "duplicate",
+   "reason": "duplicate: comp-ovz11 (was comp-lcmeq) comp-ovz11 (was comp-lcmeq) item comp-1j2mn.183 already deletes the trait, macro and markers. Replacing the include_str loader with a shipped _exceptions.py plus import_exception! is declined: Rust unit tests would need python/ on sys.path, and the loader is the fix from 21b49b75."
+  },
+  {
+   "finding": "comp-hnh2v.169",
+   "call": "duplicate",
+   "reason": "duplicate: comp-ovz11 (was comp-lcmeq) comp-ovz11 (was comp-lcmeq) item comp-1j2mn.171 moves confine into sc_composer ConfiningRoot::confine; the nine-field request goes with it."
+  },
+  {
+   "finding": "comp-hnh2v.170",
+   "call": "declined",
+   "reason": "declined: confine() is a method of one ConfiningRoot and is single-root by definition. comp-lcmeq moves it to ConfiningRoot::confine, and applying the configured roots would make it a different operation. ADR-0027 D1 covers composition reads, not a root's own containment check."
+  },
+  {
+   "finding": "comp-hnh2v.168",
+   "call": "duplicate",
+   "reason": "duplicate: comp-ovz11 (was comp-lcmeq) Same work as comp-ovz11 (was comp-lcmeq) item comp-1j2mn.181 (pub const ALL on 6 enums, stub parity test)."
+  },
+  {
+   "finding": "comp-hnh2v.166",
+   "call": "declined",
+   "reason": "declined: Net about -1 (saves 5, adds 4 in sc-composer) and changes the collect_variables signature. Not worth the churn."
+  },
+  {
+   "finding": "comp-hnh2v.167",
+   "call": "declined",
+   "reason": "declined: Saves 0 lines and adds Option plumbing; the .pyi has to state the defaults anyway. There is no defect."
+  },
+  {
+   "finding": "comp-hnh2v.164",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same root cause as comp-fts9d (was comp-arn6g) item comp-1j2mn.43 (confining_roots in one place). On its own the finding is net positive (+5/-3)."
+  },
+  {
+   "finding": "comp-hnh2v.165",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) comp-fts9d (was comp-arn6g) items comp-1j2mn.34/.173 make normalize_pass_number public and call it from the binding and the CLI."
+  },
+  {
+   "finding": "comp-hnh2v.162",
+   "call": "declined",
+   "reason": "declined: Prior ruling stands: comp-lcmeq kept comp-1j2mn.175 (same packs env rewrite) because the change drops warnings and the fallback. Net +/-1 (saves 15, adds 14)."
+  },
+  {
+   "finding": "comp-hnh2v.163",
+   "call": "declined",
+   "reason": "declined: Prior ruling stands: comp-wbbg7 marked comp-1j2mn.176 (same warning emission) N/A at +2."
+  },
+  {
+   "finding": "comp-hnh2v.161",
+   "call": "declined",
+   "reason": "declined: Net positive (saves 9, adds 10 in sc-compose-reports). Exclusivity is already enforced on both surfaces."
+  },
+  {
+   "finding": "comp-hnh2v.159",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same work as comp-fts9d (was comp-arn6g) item comp-1j2mn.168 (ExtractError::message)."
+  },
+  {
+   "finding": "comp-hnh2v.160",
+   "call": "declined",
+   "reason": "declined: Prior ruling stands: comp-lcmeq kept comp-1j2mn.172 (same escape root-report rule) because the CLI format differs."
+  },
+  {
+   "finding": "comp-hnh2v.157",
+   "call": "declined",
+   "reason": "declined: Net about -4 (saves 18, adds 14) at the cost of two new public entry points in a v1.7.0-public crate. The phase goal is no unnecessary public API."
+  },
+  {
+   "finding": "comp-hnh2v.158",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same work as comp-fts9d (was comp-arn6g) items comp-1j2mn.39/.167 (kind/name/ordinal in sc-composer)."
+  },
+  {
+   "finding": "comp-hnh2v.156",
+   "call": "fix",
+   "reason": "triaged: fix in comp-59p38",
+   "fix_bead": "comp-59p38"
+  },
+  {
+   "finding": "comp-hnh2v.155",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) The CLI half (report_state) is comp-fts9d (was comp-arn6g) item comp-1j2mn.40. Moving the binding's state/partition logic to the core is net about -13 but adds a public core function to fit one adapter. The Info-drop is not reachable: the inputs are warnings and errors only, and check errors are never Info. The binding half is declined."
+  },
+  {
+   "finding": "comp-hnh2v.79",
+   "call": "declined",
+   "reason": "declined: Blocking OS file lock for --append is the shipped semantics, and no record states a bound. try_lock would add a new error path and fail appends that pass today. This is not a test-timing issue."
+  },
+  {
+   "finding": "comp-hnh2v.78",
+   "call": "declined",
+   "reason": "declined: template_header output is written template content. Written output is byte-exact contract, and tests pin the shipped single-pass spelling."
+  },
+  {
+   "finding": "comp-hnh2v.77",
+   "call": "fix",
+   "reason": "Accepted removal: the fallbacks cover years outside 0-9999, which a system clock cannot produce. This drops a preserved quirk (spec, not byte parity).",
+   "fix_bead": "comp-mfrje"
+  },
+  {
+   "finding": "comp-hnh2v.76",
+   "call": "fix",
+   "reason": "Partial: one std::env::var read pattern for both builtins, and environment_value is deleted. The BuiltinValues port is declined as an addition with no consumer.",
+   "fix_bead": "comp-mfrje"
+  },
+  {
+   "finding": "comp-hnh2v.75",
+   "call": "declined",
+   "reason": "declined: OccurrencePathSegment and OccurrenceSource are re-exported from sc_composer at v1.7.0 (git grep lib.rs at the tag). Public v1.7.0 items must not change."
+  },
+  {
+   "finding": "comp-hnh2v.73",
+   "call": "declined",
+   "reason": "declined: ComposePolicy.ambiguous_without_runtime_is_error is a public field at v1.7.0 and is wheel-visible. The v1.7.0 struct must not change."
+  },
+  {
+   "finding": "comp-hnh2v.74",
+   "call": "declined",
+   "reason": "declined: ObservationEvent and ObservationSink are public at v1.7.0 (lib.rs re-export) and must not change. Record-versus-code drift belongs in a plan-branch doc fix, not a code change."
+  },
+  {
+   "finding": "comp-hnh2v.72",
+   "call": "declined",
+   "reason": "declined: ResolveResult.ambiguity_candidates is a public field at v1.7.0, in the .pyi and constructed by atm-core. The v1.7.0 struct must not change."
+  },
+  {
+   "finding": "comp-hnh2v.71",
+   "call": "fix",
+   "reason": "The v1.7.0 pub fn stays (signature unchanged). Delete the dead internal call in var_file and the wheel map_err.",
+   "fix_bead": "comp-mfrje"
+  },
+  {
+   "finding": "comp-hnh2v.70",
+   "call": "declined",
+   "reason": "declined: is_recognized_key also decides stacked-header detection (is_recognized_frontmatter) before RawFrontmatter is parsed, so a flatten map cannot replace it. serde flatten with the custom Declared deserializers would also change number handling."
+  },
+  {
+   "finding": "comp-hnh2v.68",
+   "call": "fix",
+   "reason": "Accepted removal: char::is_whitespace is exactly what str::trim_start uses.",
+   "fix_bead": "comp-mfrje"
+  },
+  {
+   "finding": "comp-hnh2v.69",
+   "call": "fix",
+   "reason": "Accepted removal: carry the resolved path in RequestLintReport.",
+   "fix_bead": "comp-mfrje"
+  },
+  {
+   "finding": "comp-hnh2v.67",
+   "call": "fix",
+   "reason": "Accepted removal: one effective-mode helper.",
+   "fix_bead": "comp-mfrje"
+  },
+  {
+   "finding": "comp-hnh2v.66",
+   "call": "fix",
+   "reason": "Accepted removal.",
+   "fix_bead": "comp-mfrje"
+  },
+  {
+   "finding": "comp-hnh2v.65",
+   "call": "fix",
+   "reason": "Accepted removal: with_options and try_with_json_escape_mode only forward.",
+   "fix_bead": "comp-mfrje"
+  },
+  {
+   "finding": "comp-hnh2v.64",
+   "call": "fix",
+   "reason": "Accepted removal: one MAXIMUM_NESTING_DEPTH beside MAXIMUM_INPUT_BYTES.",
+   "fix_bead": "comp-mfrje"
+  },
+  {
+   "finding": "comp-hnh2v.62",
+   "call": "fix",
+   "reason": "Accepted removal: parse_document runs the same check with the same code. Only message wording changes for templates.",
+   "fix_bead": "comp-mfrje"
+  },
+  {
+   "finding": "comp-hnh2v.63",
+   "call": "fix",
+   "reason": "triaged: fix in comp-6ywdx",
+   "fix_bead": "comp-6ywdx"
+  },
+  {
+   "finding": "comp-hnh2v.61",
+   "call": "declined",
+   "reason": "declined: No record sets raw-text input limits, and no defect has been demonstrated. A new size cap would reject raw inputs that pass today (extra validation)."
+  },
+  {
+   "finding": "comp-hnh2v.60",
+   "call": "declined",
+   "reason": "declined: The three mappings differ in codes and recovery-hint kinds (raw: UnsupportedConstruct/InspectInput and ambiguous_delimiter; XML: ERRORS.shape with path and DisambiguateOccurrences; structured: FormatErrors). Hint kinds are serialized, so a single mapper either changes them or needs as many parameters as the lines it saves."
+  },
+  {
+   "finding": "comp-hnh2v.59",
+   "call": "fix",
+   "reason": "Accepted removal: one macro generates the shared accessors, with the same public signatures and docs.",
+   "fix_bead": "comp-6ywdx"
+  },
+  {
+   "finding": "comp-hnh2v.58",
+   "call": "fix",
+   "reason": "Accepted removal: one diagnostics::filesystem_failure, which also carries the comp-hnh2v.10 display fix.",
+   "fix_bead": "comp-6ywdx"
+  },
+  {
+   "finding": "comp-hnh2v.56",
+   "call": "declined",
+   "reason": "declined: The three copies are not equivalent (quote awareness; find_endraw trims -/+ and restarts at tag_start, while raw_block_end uses statement_name and restarts after %}). Merging them changes discovery or directive behaviour, so it cannot be designed as a no-change removal."
+  },
+  {
+   "finding": "comp-hnh2v.57",
+   "call": "fix",
+   "reason": "Accepted removal: mask_quoted_literals is exactly QuoteState::consume with space substitution.",
+   "fix_bead": "comp-mfrje"
+  },
+  {
+   "finding": "comp-hnh2v.55",
+   "call": "declined",
+   "reason": "declined: Conflicts with standing decisions (Multi-Pass Brace-Count Delimiter Scheme, Exact-Match Delimiter Scanning). minijinja undeclared_variables has no per-brace-count passes, and the finding is low confidence. Not designable as a removal."
+  },
+  {
+   "finding": "comp-hnh2v.54",
+   "call": "declined",
+   "reason": "declined: Not equivalent: YamlNode keeps f64 via to_string (serde_yaml Number Display differs, for example 1.0), rejects non-string keys, and tracks depth with DecodeFailure codes. Walking serde_yaml::Value changes the scalar comparison. Medium confidence with real behaviour risk."
+  },
+  {
+   "finding": "comp-hnh2v.53",
+   "call": "decision",
+   "reason": "Owner decision: removal drops --json/wheel fields shipped in v1.9.0 (sc-lint command)."
+  },
+  {
+   "finding": "comp-hnh2v.10",
+   "call": "fix",
+   "reason": "triaged: fix in comp-6ywdx",
+   "fix_bead": "comp-6ywdx"
+  },
+  {
+   "finding": "comp-hnh2v.20",
+   "call": "declined",
+   "reason": "declined: The fallback only runs when the command --root cannot be canonicalized. Every such command (render/validate/verify/resolve via build_root, lint, the reports commands via canonicalize_root) then refuses that root with its own typed error. Failing at config load would turn those into ERR_CONFIG_PARSE first, so the reports error codes would change. It saves 3 lines."
+  },
+  {
+   "finding": "comp-hnh2v.21",
+   "call": "fix",
+   "reason": "Same root cause as .120: the CLI rebuilds the built-in log root and spells SC_LOG_ROOT as a literal. Move it into sc-compose-config as Settings::builtin, using an environment snapshot so tests are deterministic.",
+   "fix_bead": "comp-jllro"
+  },
+  {
+   "finding": "comp-hnh2v.22",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.44 (HXR1-F13). comp-fts9d (was comp-arn6g) already designs the DiagnosticCode::ALL lookup and its mapping test."
+  },
+  {
+   "finding": "comp-hnh2v.23",
+   "call": "fix",
+   "reason": "Verified at 040d2d93a. load_command_settings always stores Some(parsed) for a bead --request command whose root is valid, and run_bead returns before request_from_args when the root is invalid. That makes the read/parse branch of request_from_args dead.",
+   "fix_bead": "comp-i577m"
+  },
+  {
+   "finding": "comp-hnh2v.24",
+   "call": "declined",
+   "reason": "declined: Kept by an earlier ruling: comp-u4f6v.54 and comp-1j2mn.32 ('full clap replacement moves failures before dispatch'). The pass-number normalization part is already in comp-arn6g (.34/.173)."
+  },
+  {
+   "finding": "comp-hnh2v.25",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.36 (HXR1-F5): the Option root with BeadId::new in run_bead."
+  },
+  {
+   "finding": "comp-hnh2v.26",
+   "call": "declined",
+   "reason": "declined: comp-arn6g ruled the same item (comp-1j2mn.37) not applicable, because flattening BeadPourArgs changes the generated help text that the CLI reference pins."
+  },
+  {
+   "finding": "comp-hnh2v.27",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.46 (HXR1-F15, RootArgs)."
+  },
+  {
+   "finding": "comp-hnh2v.28",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.39 and .167 (HXR1-F8/HXR7-F2). The wave-1 ruling uses kind()/name()/ordinal() methods, not serde tags on core enums."
+  },
+  {
+   "finding": "comp-hnh2v.29",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) ExtractFormatArg is named in comp-1j2mn.39 (HXR1-F8), which is in comp-fts9d (was comp-arn6g)."
+  },
+  {
+   "finding": "comp-hnh2v.30",
+   "call": "declined",
+   "reason": "declined: The Z1.16 ruling keeps the observer label cache (comp-1j2mn.48 was declined on the same ground)."
+  },
+  {
+   "finding": "comp-hnh2v.31",
+   "call": "fix",
+   "reason": "Verified: the same PathBuf-slice-to-forward-slash collect chain appears 6 times. One pub(crate) helper replaces them.",
+   "fix_bead": "comp-i577m"
+  },
+  {
+   "finding": "comp-hnh2v.32",
+   "call": "declined",
+   "reason": "declined: The Z1.16 ruling keeps observability/json.rs (comp-1j2mn.49 was declined on the same ground)."
+  },
+  {
+   "finding": "comp-hnh2v.33",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.57 (HXR1-F26)."
+  },
+  {
+   "finding": "comp-hnh2v.34",
+   "call": "fix",
+   "reason": "Verified: execute_render_with_extra_warnings has one caller, which passes Vec::new(), and finish_render's warnings argument is Vec::new() at all 3 call sites.",
+   "fix_bead": "comp-i577m"
+  },
+  {
+   "finding": "comp-hnh2v.35",
+   "call": "fix",
+   "reason": "Verified: all 5 production build_request calls pass an empty map, and the From<(Option,Option)> impl exists only for (None, None).",
+   "fix_bead": "comp-i577m"
+  },
+  {
+   "finding": "comp-hnh2v.36",
+   "call": "fix",
+   "reason": "Verified: run_named_lint (compose.rs:15) and build_named_request (request.rs:58) copy mode::build_root. Error code ErrConfigParse, the usage exit and the message chain are identical.",
+   "fix_bead": "comp-i577m"
+  },
+  {
+   "finding": "comp-hnh2v.37",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.43 (HXR1-F12, confining_roots)."
+  },
+  {
+   "finding": "comp-hnh2v.38",
+   "call": "fix",
+   "reason": "Verified: four single-caller layers plus three copies of the exit mapping and the diagnostic-line printer. This collapse uses CLI-local helpers only. It is not the net-positive library move that comp-arn6g ruled not applicable (comp-1j2mn.41).",
+   "fix_bead": "comp-i577m"
+  },
+  {
+   "finding": "comp-hnh2v.39",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.40 (HXR1-F9, report state from core)."
+  },
+  {
+   "finding": "comp-hnh2v.40",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.52 (HXR1-F21, conflicts_with). comp-fts9d (was comp-arn6g) accepted it with a CHANGELOG line."
+  },
+  {
+   "finding": "comp-hnh2v.41",
+   "call": "declined",
+   "reason": "declined: Kept by an earlier ruling: InitResult is a v1.7.0 public struct (comp-u4f6v.69, comp-1j2mn.53)."
+  },
+  {
+   "finding": "comp-hnh2v.42",
+   "call": "fix",
+   "reason": "Real defect, verified: checked_println! returns CommandError::render_write. print_pack_list and examples catalog::print erase it into anyhow, and the callers re-wrap it with CommandError::usage. A closed stdout on `templates list`/`examples list` therefore exits 3 with no code, where every other command gives ERR_RENDER_WRITE.",
+   "fix_bead": "comp-i577m"
+  },
+  {
+   "finding": "comp-hnh2v.43",
+   "call": "fix",
+   "reason": "Same root cause as .127. comp-1j2mn.123 was declined because docs/architecture.md names AddError. The owner must amend that record before the wrappers can go (see the decisions entry).",
+   "fix_bead": "comp-xdyeh"
+  },
+  {
+   "finding": "comp-hnh2v.44",
+   "call": "declined",
+   "reason": "declined: Net saving is about 2 lines (18 saved, 16 added), and it adds a new public constructor plus a new hint. The brief declines additions not required by a record."
+  },
+  {
+   "finding": "comp-hnh2v.45",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.35 (HXR1-F4, print_outcome). The WARN_BEADS_STAGING_CLEANUP literal swap is zero lines and left as a nit."
+  },
+  {
+   "finding": "comp-hnh2v.46",
+   "call": "fix",
+   "reason": "Verified: report_error has one Err return. Returning i32 removes the err().map_or chains at main.rs:127,140,172 and the if-let at :101.",
+   "fix_bead": "comp-i577m"
+  },
+  {
+   "finding": "comp-hnh2v.47",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.42 (HXR1-F11)."
+  },
+  {
+   "finding": "comp-hnh2v.48",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.45 (HXR1-F14, command name from ArgMatches)."
+  },
+  {
+   "finding": "comp-hnh2v.49",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.47 (HXR1-F16), already conditional on the cli_reference test staying byte-identical."
+  },
+  {
+   "finding": "comp-hnh2v.50",
+   "call": "fix",
+   "reason": "Verified: the --list branch and the no-topic branch both list TOPICS, and help_topics::index() is a third walk. The text output can stay byte-identical.",
+   "fix_bead": "comp-i577m"
+  },
+  {
+   "finding": "comp-hnh2v.51",
+   "call": "decision",
+   "reason": "comp-u4f6v.75 closed this as a duplicate of a phase-z owner question that its own close reason says is 'unrecorded'. It has never been answered, so it is raised again."
+  },
+  {
+   "finding": "comp-hnh2v.52",
+   "call": "declined",
+   "reason": "declined: comp-arn6g's wave-3 note keeps json_output_error ('.56 delimiter guard only (keep json_output_error)'). That ruling stands."
+  },
+  {
+   "finding": "comp-hnh2v.111",
+   "call": "duplicate",
+   "reason": "duplicate: comp-8cccu (was comp-wbbg7) Same item as comp-1j2mn.111 (delete files.rs/LenientFile)."
+  },
+  {
+   "finding": "comp-hnh2v.112",
+   "call": "duplicate",
+   "reason": "duplicate: comp-8cccu (was comp-wbbg7) Same item as comp-1j2mn.113 (one prefix dispatch)."
+  },
+  {
+   "finding": "comp-hnh2v.113",
+   "call": "duplicate",
+   "reason": "duplicate: comp-8cccu (was comp-wbbg7) Same item as comp-1j2mn.114 (PATH_KEYS table, defaults applied once in finish, drops set_path and unreachable!)."
+  },
+  {
+   "finding": "comp-hnh2v.114",
+   "call": "fix",
+   "reason": "Earlier ruling comp-u4f6v.138 kept Resolved<T> because 'provenance is exposed by CLI/wheels'. At 040d2d93a no production code reads .source of templates_dir/data_dir/log_root/bd_executable: the wheels read only AllowedRoot.source, and the CLI only fabricates a source. The ruling's premise is false, so the owner must decide whether to reopen it.",
+   "fix_bead": "comp-jllro"
+  },
+  {
+   "finding": "comp-hnh2v.115",
+   "call": "duplicate",
+   "reason": "duplicate: comp-8cccu (was comp-wbbg7) Same item as comp-1j2mn.119 (one built-in roots loop, single examples_dir)."
+  },
+  {
+   "finding": "comp-hnh2v.116",
+   "call": "fix",
+   "reason": "Verified: root_report re-formats RootMissing, RootNotFolder and allowed_roots InvalidValue, which ConfigWarning's Display already renders. The wording is not contract, and the tests (layers.rs:172, :507) use contains() on the name, path and 'skipped'.",
+   "fix_bead": "comp-jllro"
+  },
+  {
+   "finding": "comp-hnh2v.117",
+   "call": "duplicate",
+   "reason": "duplicate: comp-8cccu (was comp-wbbg7) Same item as comp-1j2mn.117 (env_path free fn used for home)."
+  },
+  {
+   "finding": "comp-hnh2v.118",
+   "call": "declined",
+   "reason": "declined: Nit (about 3 lines). components().collect() keeps a leading '.', which display_path drops. That changes the displayed root path when HOME is relative (~/x). After comp-wbbg7 only two callers are left."
+  },
+  {
+   "finding": "comp-hnh2v.119",
+   "call": "fix",
+   "reason": "Verified: load.rs:367-389 has three arms that each insert None and push a warning.",
+   "fix_bead": "comp-jllro"
+  },
+  {
+   "finding": "comp-hnh2v.120",
+   "call": "fix",
+   "reason": "Verified: config_context.rs:142-160 repeats the log-root default and the SC_LOG_ROOT literal although LOG_ROOT_ENV exists.",
+   "fix_bead": "comp-jllro"
+  },
+  {
+   "finding": "comp-hnh2v.121",
+   "call": "duplicate",
+   "reason": "duplicate: comp-8cccu (was comp-wbbg7) Same item as comp-1j2mn.118/.202/.176 (coded_message(), fields() on ConfigWarning and AllowedRoot, both wheels)."
+  },
+  {
+   "finding": "comp-hnh2v.122",
+   "call": "declined",
+   "reason": "declined: Kept by an earlier ruling: comp-u4f6v.136 ('merged stack loses per-layer warnings'). comp-1j2mn.112 was declined on the same ground."
+  },
+  {
+   "finding": "comp-hnh2v.123",
+   "call": "declined",
+   "reason": "declined: The shortener backs a Windows display fix (f17e3782 'preserve display paths'). Its output is the display base and the SettingSource::Project/Local path, which both wheels return as the root 'source' and 'path' values. Removing it reintroduces \\\\?\\ prefixes on Windows, a wheel-visible regression. Confidence low."
+  },
+  {
+   "finding": "comp-hnh2v.124",
+   "call": "duplicate",
+   "reason": "duplicate: comp-fts9d (was comp-arn6g) The CLI ConfigWarning-to-DiagnosticCode mapping and its test are comp-1j2mn.44 in comp-fts9d (was comp-arn6g). That test ties the two string sets together."
+  },
+  {
+   "finding": "comp-hnh2v.125",
+   "call": "fix",
+   "reason": "triaged: fixed by records plan PR: records: amend ADR-0027 D1 to the shipped interface (plan PR by arch-comp)"
+  },
+  {
+   "finding": "comp-hnh2v.126",
+   "call": "fix",
+   "reason": "triaged: fix in comp-gpxn8",
+   "fix_bead": "comp-gpxn8"
+  },
+  {
+   "finding": "comp-hnh2v.127",
+   "call": "fix",
+   "reason": "Unreleased crate API, so it may change with a CHANGELOG line. But comp-1j2mn.123 was declined because docs/architecture.md records AddError and GetTemplateError by name. Per the spec-change rule, the owner amends that record first. Fully designed as C-4.",
+   "fix_bead": "comp-xdyeh, comp-xdyeh"
+  },
+  {
+   "finding": "comp-hnh2v.128",
+   "call": "fix",
+   "reason": "Verified: Message is always InvalidName, including the template.json key error, which is a manifest error. Removing the catch-all variant gives typed kinds. Codes are unchanged because Manifest and InvalidName both map to ERR_CONFIG_PARSE.",
+   "fix_bead": "comp-gpxn8"
+  },
+  {
+   "finding": "comp-hnh2v.129",
+   "call": "declined",
+   "reason": "declined: Changing VariableName from serde(transparent) to try_from makes deserialization stricter for a v1.7.0 public type for every user, atm-core included. That is a v1.7.0 public behaviour change made to save 14 lines in an unreleased crate."
+  },
+  {
+   "finding": "comp-hnh2v.130",
+   "call": "declined",
+   "reason": "declined: Kept by an earlier ruling: the Z1.6 record makes TemplateStore the single public facade (comp-1j2mn.124). load_examples on a templates store returns an error value; it does not hang, so there is no defect."
+  },
+  {
+   "finding": "comp-hnh2v.131",
+   "call": "fix",
+   "reason": "Verified: DirEntry::file_name() is infallible, a canonical non-directory source has a file name, and line 290's is_j2_template repeats the check inside example_name_for_path.",
+   "fix_bead": "comp-gpxn8"
+  },
+  {
+   "finding": "comp-hnh2v.132",
+   "call": "fix",
+   "reason": "Verified: no Classified value is ever built with NotRenderable, so the '_ => \"ensure exactly one root .j2 file\"' arm is unreachable, and so is the nested '_ => Vec::new()' under AlreadyExists.",
+   "fix_bead": "comp-gpxn8"
+  },
+  {
+   "finding": "comp-hnh2v.133",
+   "call": "declined",
+   "reason": "declined: template_content_extension returns None for a bare '.md.j2' token (a dotfile name), where today the code gives 'md'. Extensions feed suggest(), whose return value the wheel exposes, so a 4-line saving would change a wheel-visible result."
+  },
+  {
+   "finding": "comp-hnh2v.134",
+   "call": "declined",
+   "reason": "declined: Shipped behaviour: TEMPLATE_ROOT_README is written by `templates add` at v1.7.0 (crates/sc-compose/src/template_store.rs:10 at the v1.7.0 tag), and templates.rs:851 pins it. Removing it changes v1.7.0 user-visible output."
+  },
+  {
+   "finding": "comp-phase-z.16",
+   "call": "fix",
+   "reason": "triaged: fix in comp-hae5q",
+   "fix_bead": "comp-hae5q"
+  },
+  {
+   "finding": "comp-phase-z.17",
+   "call": "fix",
+   "reason": "triaged: fix in comp-hae5q",
+   "fix_bead": "comp-hae5q"
+  },
+  {
+   "finding": "comp-phase-z.18",
+   "call": "fix",
+   "reason": "triaged: fix in comp-hae5q",
+   "fix_bead": "comp-hae5q"
+  },
+  {
+   "finding": "comp-phase-z.19",
+   "call": "fix",
+   "reason": "triaged: fix in comp-hae5q",
+   "fix_bead": "comp-hae5q"
+  },
+  {
+   "finding": "comp-phase-z.20",
+   "call": "fix",
+   "reason": "triaged: fix in comp-hae5q",
+   "fix_bead": "comp-hae5q"
+  },
+  {
+   "finding": "comp-phase-z.21",
+   "call": "fix",
+   "reason": "triaged: fix in comp-hae5q",
+   "fix_bead": "comp-hae5q"
+  },
+  {
+   "finding": "comp-phase-z.22",
+   "call": "fix",
+   "reason": "triaged: fix in comp-d04tx",
+   "fix_bead": "comp-d04tx"
+  },
+  {
+   "finding": "comp-phase-z.23",
+   "call": "fix",
+   "reason": "triaged: fixed by comp-miisv: Architect ruling: Q4 landed on scratch/phase-z-4 (3a2fa3a5, 0593ca07, 263a1038)."
+  },
+  {
+   "finding": "comp-phase-z.24",
+   "call": "fix",
+   "reason": "triaged: fixed by comp-miisv: Architect ruling: Q9 landed on scratch/phase-z-4 (3a2fa3a5, 0593ca07, 263a1038)."
+  },
+  {
+   "finding": "comp-phase-z.25",
+   "call": "fix",
+   "reason": "triaged: fix in comp-d04tx",
+   "fix_bead": "comp-d04tx"
+  },
+  {
+   "finding": "comp-phase-z.26",
+   "call": "fix",
+   "reason": "triaged: fix in comp-8wjh4",
+   "fix_bead": "comp-8wjh4"
+  },
+  {
+   "finding": "comp-phase-z.27",
+   "call": "fix",
+   "reason": "triaged: fix in comp-d2ylp",
+   "fix_bead": "comp-d2ylp"
+  },
+  {
+   "finding": "comp-phase-z.28",
+   "call": "declined",
+   "reason": "declined: Adding an io::Error source to BeadComposeError::BdUnavailable changes a v1.7.0 public enum variant, which the rules forbid. Code BEADS_BD_UNAVAILABLE and exit status are correct; per Q11, post-spawn failures already keep their cause (ProcessCaptureFailed)."
+  },
+  {
+   "finding": "comp-phase-z.29",
+   "call": "fix",
+   "reason": "triaged: fix in comp-lcv4k",
+   "fix_bead": "comp-lcv4k"
+  },
+  {
+   "finding": "comp-phase-z.30",
+   "call": "fix",
+   "reason": "triaged: fix in comp-u8v3z",
+   "fix_bead": "comp-u8v3z"
+  },
+  {
+   "finding": "comp-phase-z.31",
+   "call": "fix",
+   "reason": "triaged: fix in comp-u8v3z",
+   "fix_bead": "comp-u8v3z"
+  },
+  {
+   "finding": "comp-phase-z.32",
+   "call": "fix",
+   "reason": "triaged: fix in comp-hae5q",
+   "fix_bead": "comp-hae5q"
+  },
+  {
+   "finding": "comp-phase-z.33",
+   "call": "fix",
+   "reason": "triaged: fix in comp-d04tx",
+   "fix_bead": "comp-d04tx"
+  },
+  {
+   "finding": "comp-phase-z.34",
+   "call": "declined",
+   "reason": "declined: Not a defect. The path is already in the warning message, and adding recovery text to the CLI diagnostic is an addition. The literal is matched against the library's own code: a shared const is a nit with no line saving."
+  },
+  {
+   "finding": "comp-phase-z.35",
+   "call": "declined",
+   "reason": "declined: Addition (a new typed variant with #[source] and index). Code and exit status are unchanged and message wording is not contract. D-5 replaces this hand parsing with serde anyway."
+  },
+  {
+   "finding": "comp-phase-z.36",
+   "call": "declined",
+   "reason": "declined: Addition (path and hint in the message). ERR_CONFIG_PARSE and ScConfigError are correct, wording is not contract, and the path is the caller's own root argument. comp-lcmeq reshapes this function anyway."
+  },
+  {
+   "finding": "comp-phase-z.37",
+   "call": "fix",
+   "reason": "triaged: fix in comp-d2ylp",
+   "fix_bead": "comp-d2ylp"
+  },
+  {
+   "finding": "comp-phase-z.38",
+   "call": "declined",
+   "reason": "declined: Architect ruling stands: commit 2543f731 (comp-hnh2v.15 / comp-9mxjh cut4) chose 'one ordered policy carries optional explicit pass numbers and unchanged PassConfig rows'. A row type is an addition; route any reopen to arch-comp."
+  },
+  {
+   "finding": "comp-phase-z.39",
+   "call": "declined",
+   "reason": "declined: The RefCell is the one-shot take through the shared &CommandContext that dispatch passes. Returning by value means &mut threading through dispatch with no line saving, and a doc comment is an addition. Nit."
+  },
+  {
+   "finding": "comp-phase-z.40",
+   "call": "fix",
+   "reason": "triaged: fix in comp-lcv4k",
+   "fix_bead": "comp-lcv4k"
+  },
+  {
+   "finding": "comp-hnh2v.135",
+   "call": "fix",
+   "reason": "triaged: fix in comp-8wjh4",
+   "fix_bead": "comp-8wjh4"
+  },
+  {
+   "finding": "comp-hnh2v.136",
+   "call": "fix",
+   "reason": "Removal: classify/config_error/is_write/usage_with_code and the hand-written Display/source become thiserror plus From impls.",
+   "fix_bead": "comp-8wjh4"
+  },
+  {
+   "finding": "comp-hnh2v.137",
+   "call": "fix",
+   "reason": "Removal: a typed serde CatalogDocument replaces from_value/string_field/bool_field and the second hand walk in templates.rs.",
+   "fix_bead": "comp-e7ujf"
+  },
+  {
+   "finding": "comp-hnh2v.138",
+   "call": "fix",
+   "reason": "triaged: fix in comp-e7ujf",
+   "fix_bead": "comp-e7ujf"
+  },
+  {
+   "finding": "comp-hnh2v.139",
+   "call": "fix",
+   "reason": "triaged: fix in comp-8wjh4",
+   "fix_bead": "comp-8wjh4"
+  },
+  {
+   "finding": "comp-hnh2v.140",
+   "call": "fix",
+   "reason": "Removal: ReportOutputRequest and the second entry point; validate once.",
+   "fix_bead": "comp-h4kbv"
+  },
+  {
+   "finding": "comp-hnh2v.141",
+   "call": "fix",
+   "reason": "Removal: one ReportsSmokeResult::from_materialized and one finalize-with-context helper; inline write_smoke_outputs.",
+   "fix_bead": "comp-8wjh4"
+  },
+  {
+   "finding": "comp-hnh2v.142",
+   "call": "fix",
+   "reason": "Removal plus defect: one write_creating_parent helper, which also fixes reports smoke failing without reports/latest/smoke. No record requires that failure; the Justfile mkdir workaround becomes redundant but stays (not production).",
+   "fix_bead": "comp-h4kbv"
+  },
+  {
+   "finding": "comp-hnh2v.143",
+   "call": "fix",
+   "reason": "Removal: RenderManyManifestEntry is SourceEntryRecord (same fields, order and serde attributes).",
+   "fix_bead": "comp-h4kbv"
+  },
+  {
+   "finding": "comp-hnh2v.144",
+   "call": "fix",
+   "reason": "Removal: SqlQuerySpec flattens SqlQueryFields, so the copy is gone and the serialized copy_json stays flat.",
+   "fix_bead": "comp-h4kbv"
+  },
+  {
+   "finding": "comp-hnh2v.145",
+   "call": "fix",
+   "reason": "Removal: one family table and one template table; supported and supporting_templates are derived from them.",
+   "fix_bead": "comp-e7ujf"
+  },
+  {
+   "finding": "comp-hnh2v.146",
+   "call": "fix",
+   "reason": "Removal: starter files move to assets with include_str!; one latest-report-root function.",
+   "fix_bead": "comp-e7ujf"
+  },
+  {
+   "finding": "comp-hnh2v.147",
+   "call": "fix",
+   "reason": "Consolidating the path rules tightens reports index/verify: metadata listing an artifact outside reports/latest/<id> would fail where it now passes. This is a behaviour change, so the owner decides.",
+   "fix_bead": "comp-e7ujf"
+  },
+  {
+   "finding": "comp-hnh2v.148",
+   "call": "fix",
+   "reason": "Removal: the ReportId newtype carries nothing; validate_report_id returns ().",
+   "fix_bead": "comp-e7ujf"
+  },
+  {
+   "finding": "comp-hnh2v.149",
+   "call": "fix",
+   "reason": "Removal: four empty option structs and two wrappers in an unreleased crate. CLI and wheel surfaces are unchanged.",
+   "fix_bead": "comp-h4kbv"
+  },
+  {
+   "finding": "comp-hnh2v.150",
+   "call": "fix",
+   "reason": "Removal: the relative branch is unreachable (the glob is rooted at the canonical root). The render_many part is in D-6; the templates.rs normalized_relative_path inline is done in D-5 (see D-5 item list).",
+   "fix_bead": "comp-h4kbv"
+  },
+  {
+   "finding": "comp-hnh2v.151",
+   "call": "declined",
+   "reason": "declined: Addition (a new InvalidSourcePath variant). Every case already returns ERR_CONFIG_PARSE / exit 3 / ScConfigError, and wording is not contract. D-6 removes the canonical_source_path site anyway."
+  },
+  {
+   "finding": "comp-hnh2v.152",
+   "call": "fix",
+   "reason": "Removal: one ReportIndexEntry::require_evidence and one now_rfc3339 helper.",
+   "fix_bead": "comp-8wjh4"
+  },
+  {
+   "finding": "comp-hnh2v.153",
+   "call": "fix",
+   "reason": "The reviewer marks it an owner question: the field is on a shipped CLI flag and wheel kwarg.",
+   "fix_bead": "comp-h4kbv"
+  },
+  {
+   "finding": "comp-hnh2v.154",
+   "call": "declined",
+   "reason": "declined: panel_body_text is a template variable visible to repo-override templates (reporting.templates.<family>.path). Removing it can change rendered output, which is byte-exact contract. Confidence is low and needs an untested MiniJinja scoping assumption."
+  }
+ ],
+ "overages": [
+  {
+   "crate": "comp-hnh2v.7 (+236)",
+   "plan_followed": "yes",
+   "over_designed": "partly (verbatim flag, extra constructor)",
+   "wrong_layer": "no (two copies mandated by boundary)",
+   "missed_in_plan": "partly (config warnings, include-escape)",
+   "action": "cut bead .14 landed; Windows verification carried to wave 4"
+  },
+  {
+   "crate": "comp-hnh2v.5 (+222)",
+   "plan_followed": "yes",
+   "over_designed": "yes (classifier in 3 files, duplicate converters)",
+   "wrong_layer": "yes",
+   "missed_in_plan": "no",
+   "action": "cut bead .13; allowed up to +150 (architect withdrew 2 cuts to keep warnings)"
+  },
+  {
+   "crate": "comp-9mxjh (+164)",
+   "plan_followed": "partly",
+   "over_designed": "yes (two-variant enum, unruled validate_multi_pass)",
+   "wrong_layer": "yes (CLI binder kept beside library)",
+   "missed_in_plan": "no",
+   "action": "cut bead .15 sent back; landed 2543f731"
+  },
+  {
+   "crate": "comp-5fqtp (+149)",
+   "plan_followed": "partly",
+   "over_designed": "yes",
+   "wrong_layer": "yes (request parsed twice)",
+   "missed_in_plan": "yes (pre-dispatch logger/warning provenance)",
+   "action": "cut bead .11; allowed up to +140 (architect planning miss)"
+  },
+  {
+   "crate": "comp-k9psr (+84)",
+   "plan_followed": "yes",
+   "over_designed": "yes (generic Walker, reader seam)",
+   "wrong_layer": "no",
+   "missed_in_plan": "no",
+   "action": "cut bead .12; allowed +78 (architect estimate wrong)"
+  },
+  {
+   "crate": "comp-w7jva (+70)",
+   "plan_followed": "partly",
+   "over_designed": "yes (lint workaround, Python wrapper)",
+   "wrong_layer": "no",
+   "missed_in_plan": "no",
+   "action": "cut bead .17"
+  },
+  {
+   "crate": "comp-ceg39 (+63)",
+   "plan_followed": "partly",
+   "over_designed": "yes (duplicated validate sequence)",
+   "wrong_layer": "yes",
+   "missed_in_plan": "no",
+   "action": "cut bead .16; allowed +54 (architect kept check_state)"
+  },
+  {
+   "crate": "comp-nnwa4 (+59)",
+   "plan_followed": "yes",
+   "over_designed": "no",
+   "wrong_layer": "no",
+   "missed_in_plan": "no",
+   "action": "cut bead .19"
+  },
+  {
+   "crate": "comp-dawcr (+43)",
+   "plan_followed": "yes",
+   "over_designed": "no",
+   "wrong_layer": "no",
+   "missed_in_plan": "no",
+   "action": "accepted: six defects about 7 lines each"
+  },
+  {
+   "crate": "comp-rseyh (+37)",
+   "plan_followed": "partly",
+   "over_designed": "yes (same decision 3 times)",
+   "wrong_layer": "yes",
+   "missed_in_plan": "no",
+   "action": "cut bead .18; allowed +23 (Clippy)"
+  },
+  {
+   "crate": "wave 3 crate sc-composer +183 (12843->13026)",
+   "plan_followed": "partly",
+   "over_designed": "yes: 9mxjh two-variant MultiPassPolicy and unruled validate_multi_pass; k9psr generic Walker",
+   "wrong_layer": "yes: 9mxjh pass binding kept in CLI and library",
+   "missed_in_plan": "partly: hnh2v.7 display path (+99) also needed for include-escape",
+   "action": "cut beads .15/.12/.14 landed; .15 still over; residual is wave-4 B-1/B-2 (-121)"
+  },
+  {
+   "crate": "wave 3 crate sc-composer-beads +182 (7993->8175)",
+   "plan_followed": "yes",
+   "over_designed": "yes: hnh2v.5 io-error classifier copied into 3 files, cleanup wrapping on paths outside the ruling",
+   "wrong_layer": "yes",
+   "missed_in_plan": "no; architect withdrew 2 cuts to keep warnings (+26)",
+   "action": "cut bead .13 allowed to +150; residual in wave-4 r1/A-1/A-3 (-358)"
+  },
+  {
+   "crate": "wave 3 crate sc-compose-config +109 (655->764)",
+   "plan_followed": "yes",
+   "over_designed": "partly: extra public constructor, verbatim flag (architect ruling over-designed)",
+   "wrong_layer": "no: two helper copies mandated by the boundary",
+   "missed_in_plan": "yes: config warnings and display paths not in the brief",
+   "action": "cut bead .14; residual in wave-4 r2/C-3 (-177)"
+  },
+  {
+   "crate": "wave 3 crate sc-compose +76 (5318->5394)",
+   "plan_followed": "partly",
+   "over_designed": "yes: 5fqtp parsed the request twice",
+   "wrong_layer": "yes: config defaults hand-built",
+   "missed_in_plan": "yes: pre-dispatch logger/warning provenance (architect planning miss)",
+   "action": "cut bead .11 allowed to +140; residual in wave-4 r5/C-2 (-371)"
+  },
+  {
+   "crate": "wave 3 crate bindings/python +67 (3180->3247)",
+   "plan_followed": "partly",
+   "over_designed": "yes: 9mxjh separate multi-pass input conversion; ceg39 duplicated validate sequence",
+   "wrong_layer": "yes",
+   "missed_in_plan": "no",
+   "action": "cuts .15/.16; residual in wave-4 r4/B-3 (-261)"
+  },
+  {
+   "crate": "wave 3 crate bindings/sc-composer-beads-python +62 (844->906)",
+   "plan_followed": "partly",
+   "over_designed": "yes: w7jva lint workaround (Python wrapper plus dict unpack)",
+   "wrong_layer": "no",
+   "missed_in_plan": "no",
+   "action": "cut bead .17; residual in wave-4 r3/D-7"
+  },
+  {
+   "crate": "wave 3 crate sc-compose-packs +32 (695->727)",
+   "plan_followed": "yes",
+   "over_designed": "no",
+   "wrong_layer": "no",
+   "missed_in_plan": "no",
+   "action": "nnwa4 required behaviour; cut .19"
+  },
+  {
+   "crate": "wave 3 crate sc-compose-reports -65 (2792->2727)",
+   "plan_followed": "yes",
+   "over_designed": "no",
+   "wrong_layer": "no",
+   "missed_in_plan": "no",
+   "action": "under budget: 8o75x removal -131 against dawcr/rseyh defects +80"
+  },
+  {
+   "crate": "PHASE +1,056 over v1.9.0 (34,829 -> 35,885): by wave",
+   "plan_followed": "n/a",
+   "over_designed": "see below",
+   "wrong_layer": "see below",
+   "missed_in_plan": "see below",
+   "action": "wave 1 +1,050, wave 2 -640, wave 3 +646. Wave 1: planned additions with NO budget: wheel parity Z1.9a-e (comp-dfh7y +372, b3t5y +279, 24roc +176, duron +125, qwjsl +90 = +1,042), Z1.8 config crate per ADR-0027 (comp-cztll +982, of which +296 is CLI plumbing), Z1.20 lint route (comp-0ptz3 +222); relocations into libraries net about -22 (rdpeb, ts1ne, k5gxp, z1hf7, dcr4j, rjbv5, t67l0); removals about -1,196 (ysrt4 -471, khzve -367, others). Wave 2 removals -640. Wave 3 fix wave +646 with no per-bead budgets (above)."
+  },
+  {
+   "crate": "PHASE root causes and fixes",
+   "plan_followed": "n/a",
+   "over_designed": "wave 3 dev over-design and duplication",
+   "wrong_layer": "CLI plumbing for config (+296) and parallel CLI/library copies",
+   "missed_in_plan": "planned additions were never budgeted, so they consumed the removals; wave 3 fix beads were poured as finding lists without design or budget",
+   "action": "Fixes: every planned addition gets its own budget (Rand 2026-12-14); every dev/fix bead carries a line budget and its designed result before pour (hexide-bd #278 approved, #279); over-budget beads are assessed individually at triage with root cause; wave 4 (budget -1,634) targets the unplanned growth, and Z4.1/Z4.3/Z4.6 get their own budgets."
+  }
+ ],
+ "limit_changes": [],
+ "removal_accounting": "| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| bindings/python | 1549 | -140 | 330 | 293 | 500 |\n| bindings/sc-composer-beads-python | 753 | -99 | 275 | 40 | 211 |\n| sc-compose | 2545 | -243 | 910 | 305 | 554 |\n| sc-compose-config | 497 | -13 | 206 | 113 | 153 |\n| sc-compose-packs | 399 | -45 | 140 | 0 | 159 |\n| sc-compose-reports | 1629 | -116 | 485 | 0 | 999 |\n| sc-composer | 2311 | -476 | 1057 | 90 | 535 |\n| sc-composer-beads | 1879 | -153 | 1008 | 141 | 449 |\n",
+ "summary": "Wave 3 did not converge on lines. Production grew from 35,239 at c9be7076 to 35,885 at the frozen head 040d2d93a (+646; the phase is +1,056 over v1.9.0 at 34,829, cfg(test)-aware count). The mid-wave overage assessment found 10 beads at +1,127 against about +690 for best designs; the cut pass recovered only about 183 lines, because several architect budgets were wrong and behaviour the architect chose to keep has a cost. Root causes, in order: (1) the architect poured wave 3 with no per-bead line budgets and with fix beads that listed findings instead of designed results, which produced about 15 mid-sprint contract or seam questions to the architect and dev-chosen designs that duplicated helpers across 2-3 files; (2) dev over-design (generic structs and test seams in production, lint workarounds); (3) one requirement missed in planning (pre-dispatch logger and warning provenance). One process defect: comp-miisv closed as fixed while two commits sat only on a dev branch. Hexide reviewers performed well: 205 findings, of which 97 are fixes (designed into 19 new fix beads, about 5 findings per bead, plus comp-miisv and a records PR, #1208), 66 are declined (mostly items that are v1.7.0 public or would change shipped behaviour) or ceremony, 41 duplicate the five removal beads designed before triage, and 2 are owner decisions in comp-phase-z.46 (mimalloc; sc-lint report fields in sc-composer). Wave 4 (25 beads, budget total -1,634) carries every bead with an explicit line budget, full design (signatures, contract per path checked against code, consumers, public history, deterministic tests) and order. Blocking defects go first: test deadlines and the closed-stdout race, the template-init double join, the file-symlink regression, the non-UTF-8 environment failure, the beads-wheel cleanup warnings and pickling. Corrective rules adopted: every dev or fix bead carries a line budget and the designed result before pour (hexide-bd #278 approved, #279), and over-budget beads get an individual allow, redirect or replan decision."
+}

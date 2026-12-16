@@ -31,8 +31,7 @@
   "triage": [
     {
       "finding": "comp-phase-z.256",
-      "call": "decline",
-      "fix_bead": null,
+      "call": "declined",
       "reason": "bugs-only: no observed defect; EOF is guaranteed by construction; a regression fails CI by timeout (same as .252/.253)"
     }
   ],
