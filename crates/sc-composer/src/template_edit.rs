@@ -26,8 +26,14 @@ impl TemplateEdit {
             std::path::absolute(path).map_err(|error| io_error(error, not_found_code, path))?;
         let root = absolute.parent().unwrap_or(&absolute);
         let path = crate::resolver::canonicalize_with_roots(&absolute, root, &[])?;
-        let contents = std::fs::read_to_string(&path)
-            .map_err(|error| io_error(error, DiagnosticCode::ErrConfigParse, &path))?;
+        let contents = std::fs::read_to_string(&path).map_err(|error| {
+            let code = if error.kind() == std::io::ErrorKind::InvalidData {
+                DiagnosticCode::ErrConfigParse
+            } else {
+                DiagnosticCode::ErrConfigRead
+            };
+            io_error(error, code, &path)
+        })?;
         let parsed = parse_template_document(&contents)?;
         if parsed.frontmatter().is_some() && !force {
             return Err(ConfigError::new(

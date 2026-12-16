@@ -24,6 +24,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Template-edit content read failures and workspace template-directory scan failures now report `ERR_CONFIG_READ` instead of `ERR_CONFIG_PARSE`; malformed input still reports `ERR_CONFIG_PARSE`.
 - Beads request validation checks all variable names before values, restoring the v1.9.0 error precedence when both are invalid.
 - Windows Beads allowed-root path errors omit the verbatim path prefix.
 - Human-readable Beads diagnostics use display names for error kinds and stages.

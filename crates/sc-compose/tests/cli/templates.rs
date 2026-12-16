@@ -11,6 +11,44 @@ use std::process::Stdio;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[test]
+fn frontmatter_non_utf8_content_stays_parse_error_json() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("template.md.j2");
+    fs::write(&file, [0xff]).unwrap();
+
+    let output = sc_compose()
+        .arg("frontmatter-init")
+        .arg("--file")
+        .arg(&file)
+        .arg("--json")
+        .run();
+
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    let value = parse_stdout(&output);
+    assert_eq!(value["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    assert_eq!(fs::read(file).unwrap(), [0xff]);
+}
+
+#[test]
+fn frontmatter_read_io_failure_uses_read_code_json() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("template.md.j2");
+    fs::create_dir(&directory).unwrap();
+
+    let output = sc_compose()
+        .arg("frontmatter-init")
+        .arg("--file")
+        .arg(&directory)
+        .arg("--json")
+        .run();
+
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    let value = parse_stdout(&output);
+    assert_eq!(value["diagnostics"][0]["code"], "ERR_CONFIG_READ");
+    assert!(directory.is_dir());
+}
+
+#[test]
 fn frontmatter_init_relative_path_edits_that_file() {
     let root = tempfile::tempdir().unwrap();
     let file = root.path().join("sub/file.md");

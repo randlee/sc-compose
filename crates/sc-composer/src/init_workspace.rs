@@ -136,7 +136,7 @@ fn scan_templates(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
     )
     .map_err(|error| {
         ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
+            DiagnosticCode::ErrConfigRead,
             crate::fill(FAILED_TO_SCAN, &[&error.path.display()]),
         )
         .with_source(error.source)
@@ -189,6 +189,20 @@ mod tests {
     use crate::fs_fixture::{temp_root, write_file};
     use crate::init_workspace;
     use crate::{ComposeError, DiagnosticCode};
+
+    #[test]
+    fn directory_scan_io_failure_uses_read_code_json() {
+        let root = temp_root("init_workspace_scan_read_error");
+        let file_root = root.join("not-a-directory");
+        write_file(&file_root, "file contents");
+
+        let error = init_workspace(&file_root, true).unwrap_err();
+        assert!(error.message().contains("failed to scan"), "{error}");
+        let json =
+            serde_json::to_value(crate::DiagnosticEnvelope::new((), error.diagnostics())).unwrap();
+        assert_eq!(json["diagnostics"][0]["code"], "ERR_CONFIG_READ");
+        assert!(!root.join(".prompts").exists());
+    }
 
     #[test]
     fn dry_run_scans_templates_without_modifying_workspace() {
