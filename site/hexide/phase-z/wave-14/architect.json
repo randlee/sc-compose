@@ -1,0 +1,16 @@
+{
+  "reviewer": "arch-comp",
+  "mode": "triage",
+  "scope": [
+    "crates/sc-composer"
+  ],
+  "frozen_head": "5a03d84b9bc292d89a824826967a664daf457c78",
+  "crates": [],
+  "findings": [],
+  "net_line_delta": 0,
+  "triage": [],
+  "overages": [],
+  "limit_changes": [],
+  "removal_accounting": "Bugs-only triage: no removal findings this wave.",
+  "summary": "Wave 14 fixed the two defects found by the phase-end findings screen: the v1.9.0 regression comp-r52d.25 (invalid optional variable names are skipped again; required names still error) and comp-7ddcd/iu9g (I/O read and scan failures report ERR_CONFIG_READ; non-UTF-8 content stays ERR_CONFIG_PARSE). Review and QA were null."
+}
