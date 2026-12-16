@@ -25,12 +25,20 @@ fn request(root: &std::path::Path, name: &str, source: &str) -> ComposeRequest {
 }
 
 #[test]
-fn optional_variable_names_are_validated() {
-    let error = parse_template_document(
+fn invalid_optional_variable_names_are_skipped() {
+    let parsed = parse_template_document(
         "---\nvariables:\n  invalid name:\n    required: false\n---\nhello",
     )
-    .unwrap_err();
-    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    .unwrap();
+    assert!(parsed.passes()[0].declared_variables().is_empty());
+    let rendered = Renderer::new()
+        .render_named(
+            "template.j2",
+            parsed.body(),
+            BTreeMap::<String, String>::new(),
+        )
+        .unwrap();
+    assert_eq!(rendered, "hello");
 }
 
 #[test]

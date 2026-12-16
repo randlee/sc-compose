@@ -32,8 +32,8 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
     let raw_input_defaults = raw_input_defaults.value;
     let declared_variables = raw_variables
         .keys()
-        .map(|name| parse_variable_name(name, "variables"))
-        .collect::<Result<_, _>>()?;
+        .filter_map(|name| VariableName::new(name).ok())
+        .collect();
 
     let mut required_variables =
         Vec::with_capacity(raw_required_variables.len() + raw_variables.len());
