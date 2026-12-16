@@ -1,0 +1,16 @@
+{
+  "reviewer": "arch-comp",
+  "mode": "triage",
+  "scope": [
+    "scripts"
+  ],
+  "frozen_head": "2f9fcaedba2de1927293452473414654c7c8db86",
+  "crates": [],
+  "findings": [],
+  "net_line_delta": 0,
+  "triage": [],
+  "overages": [],
+  "limit_changes": [],
+  "removal_accounting": "Bugs-only triage: no removal findings this wave.",
+  "summary": "Wave 13 fixed the last known defect before landing: the real-bd harness now excludes the embedded-only repour test in server mode (printed, not silent), with a unit test of both modes. Review and QA were null. With this, the pinned bd 1.3.1 server-mode run is 22/22 for graph_bd, and local full lint (15/15 incl. windows) passes. Open observation: unexplained 10s MySQL timeouts in an earlier private-server attempt, with no recurrence in the final run. Landing gate: #1221 fully green at 2f9fcaed."
+}

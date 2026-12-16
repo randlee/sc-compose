@@ -1,0 +1,53 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "ec1e6860929434d06a335045bf845be2af28fe24...2f9fcaedba2de1927293452473414654c7c8db86"
+ ],
+ "frozen_head": "2f9fcaedba2de1927293452473414654c7c8db86",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2615,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5120,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12434,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6890,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 733,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "summary": "No findings. Delta is 2 python files (+44/-5): scripts/test_real_bd.py excludes the embedded-only repour test in server mode (and the server-only one in embedded mode) with a printed exclusion, plus a unit test of both modes. Read by quality-mgr directly; no reviewer agents run. The 22 mocked python harness unit tests passed locally; cargo fmt --check passed; clippy, cargo tests, real-bd server-mode run NOT run."
+}

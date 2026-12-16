@@ -1,0 +1,15 @@
+{
+  "reviewer": "team-lead",
+  "mode": "conservative",
+  "scope": "wave-13 diff",
+  "frozen_head": "2f9fcaedba2de1927293452473414654c7c8db86",
+  "crates": [
+    {
+      "crate": "scripts",
+      "lines_reviewed": 49
+    }
+  ],
+  "findings": [],
+  "net_line_delta": 0,
+  "summary": "Null result. scripts/test_real_bd.py now chooses which graph_bd test to exclude from the configured database mode. Embedded mode (CI's default run, no SC_COMPOSE_TEST_DOLT_PORT) still drops only repour_clean_dirty_database_mode, exactly as before. Server mode drops the embedded-only repour_unknown_database_refuses_until_explicit_override and keeps the server-only case. The exclusion is printed to stderr. The --database-mode run uses the separate 'database-mode' suite label, so it is unaffected. The parameter rename database_mode -> database_mode_only avoids shadowing the new database_mode(env) helper, and both callers were updated. The new unit test drives both modes with patched subprocess results and asserts the prepared list and the stderr line; it is deterministic. No production Rust lines changed. Evidence from compl: lint 15/15 with Windows, just test exit 0, pytest 22/22, private server-mode real-bd run graph_bd 22/22. Reviewed directly by the lead given the size (2 files, +44/-5). 2f9fcaed has the same tree as the reviewed 8d236ef9 (message-only amend)."
+}
