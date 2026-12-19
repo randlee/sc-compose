@@ -63,11 +63,12 @@ published to crates.io, and moves to the sc-observability repository when
 move. It stays a separate crate so libraries and wheels never link logging.
 
 ```rust
-pub struct CodeRow { pub wire: &'static str, pub class: ErrorClass,
+pub struct ClassRow { pub name: &'static str }            // declared by each library
+#[derive(Clone, Copy)] pub struct Class(&'static ClassRow); // the row is the identity
+pub enum Severity { Error, Warning, Info }
+pub struct CodeRow { pub wire: &'static str, pub class: Class, pub severity: Severity,
                      pub message: &'static str, pub hint: &'static str }
-#[derive(Clone, Copy)] pub struct Code(&'static CodeRow); // the row is the identity
-#[non_exhaustive] pub enum ErrorClass { Usage, Validation, NotFound, Io,
-                     External, Conflict, Internal }        // general, shared
+#[derive(Clone, Copy)] pub struct Code(&'static CodeRow);  // the row is the identity
 pub struct Error { code: Code, args: Vec<String>,
     source: Option<Box<dyn std::error::Error + Send + Sync>>,
     detail: Option<Box<dyn std::any::Any + Send + Sync>> }
@@ -75,24 +76,30 @@ impl Error { pub fn new(code: Code, args: impl IntoArgs) -> Self;
     pub fn with_source(self, e: impl Into<Box<..>>) -> Self;
     pub fn with_detail<T: Any + Send + Sync>(self, d: T) -> Self;
     pub fn detail<T: Any>(&self) -> Option<&T>;
-    pub fn code(&self) -> Code; pub fn class(&self) -> ErrorClass;
+    pub fn code(&self) -> Code; pub fn class(&self) -> Class;
     pub fn message(&self) -> String; pub fn hint(&self) -> &'static str;
-    pub fn fields(&self) -> ErrorFields<'_>; }  // code, class, message, hint, sources
+    pub fn fields(&self) -> ErrorFields<'_>; }  // code, class, severity, message, hint, sources
 pub fn fill(template: &str, args: &[&dyn Display]) -> String;
 ```
 
-The class set maps the v1.9.0 composer and beads classes without changing
-exit status or exception type; the mapping is fixed in wave 2 and pinned by
-the existing contract tests.
+Classes are declared by the library that owns them, like codes (revision
+2026-12-18, before any implementation: a fixed generic class set cannot keep
+the v1.9.0 contract, because the composer's seven classes map to distinct
+Python exception types such as `ScResolveError` and `ScIncludeError`). The
+composer declares Resolve, Include, Validation, Render, Config and Extract;
+beads, reports and ATM declare their own. Notices are `Severity::Warning` or
+`Info` rows, not a class. Adapters key their exit and exception tables by
+`Class`, so v1.9.0 exit status and exception types are kept exactly.
 
 ### D2. Each library declares its errors once with `error_codes!`
 
 ```rust
 sc_error::error_codes! {
-    BEADS_GRAPH_CYCLE => Validation, "graph has a cycle through {0}", "remove the edge {1}";
+    classes { Graph, Pour }
+    BEADS_GRAPH_CYCLE => Graph, Error, "graph has a cycle through {0}", "remove the edge {1}";
 }
-// expands, inside the declaring library, to the row statics, `Code`
-// constants and that library's `ALL: &[Code]`.
+// expands, inside the declaring library, to the class and row statics,
+// `Class` and `Code` constants and that library's `ALL: &[Code]`.
 ```
 
 Each library (sc-composer, sc-composer-beads, sc-compose-reports,
@@ -114,8 +121,8 @@ change is requested.
 
 ### D3. One outcome table per adapter
 
-- `sc_error::ErrorClass` is the only class enum.
-- The CLI holds one `CLASS_EXIT: &[(ErrorClass, i32)]` in `exit_codes.rs` and
+- `sc_error::Class` is the only class type; each library declares its classes.
+- The CLI holds one `CLASS_EXIT: &[(Class, i32)]` in `exit_codes.rs` and
   reads it for every library error. The second match in `commands/bead.rs` is
   removed.
 - Each wheel holds one `CLASS_EXCEPTION` table. Each wheel exports

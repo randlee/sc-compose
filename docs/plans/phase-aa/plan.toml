@@ -1,0 +1,17 @@
+phase = "aa"
+phase-lead = "team-lead"
+architect = "arch-comp"
+integration_branch = "integrate/phase-aa"
+base = "develop"
+ceiling = "aggressive"
+# Caps = production lines at develop bfcfa8e2 (sc-lint 0.8.9). No crate may
+# grow; targets after the prototype gate are set by Rand.
+[reduce]
+sc-composer = 12440
+sc-composer-beads = 6890
+sc-compose = 5120
+sc-compose-reports = 2352
+sc-compose-packs = 632
+sc-compose-config = 672
+python = 2615
+sc-composer-beads-python = 733
