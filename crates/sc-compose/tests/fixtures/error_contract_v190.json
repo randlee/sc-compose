@@ -141,7 +141,7 @@
         "diagnostics": [
           {
             "cause": [
-              "Too many levels of symbolic links (os error 62)"
+              "<IO_CAUSE>"
             ],
             "code": "ERR_INCLUDE_FILESYSTEM_LOOP",
             "column": null,

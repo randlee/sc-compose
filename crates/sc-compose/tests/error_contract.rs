@@ -2,8 +2,8 @@
 //!
 //! `{root}` is substituted literally in argv, file contents and symlink targets.
 //! Its forward-slash spelling also works inside JSON request files on Windows.
-//! Every JSON `message` is blanked. OS I/O cause strings for config-read and
-//! output-write failures are required to be nonempty and represented by
+//! Every JSON `message` is blanked. OS I/O cause strings for config-read,
+//! output-write and include-loop failures must be nonempty and represented by
 //! `<IO_CAUSE>`; their wording is platform-specific, not the error contract.
 //! Coverage also names existing deterministic tests needing fake bd or an
 //! environment override. The two graph tests below fill the uncovered codes.
@@ -117,6 +117,13 @@ fn normalise_json(value: &mut Value, roots: &[String], io_cause: bool) {
     }
 }
 
+fn is_io_cause(code: &str) -> bool {
+    matches!(
+        code,
+        "ERR_CONFIG_READ" | "ERR_RENDER_WRITE" | "ERR_INCLUDE_FILESYSTEM_LOOP"
+    )
+}
+
 fn tokenise_io_cause(value: &mut Value) {
     match value {
         Value::String(text) => {
@@ -202,6 +209,17 @@ fn every_case_matches_the_captured_contract() {
         normalise(r"\\?\UNC\server\share\root\leaf", &unc_roots),
         "<ROOT>/leaf"
     );
+    let mut loop_causes = [
+        json!({"cause": "Too many levels of symbolic links (os error 40)"}),
+        json!({"cause": "Too many levels of symbolic links (os error 62)"}),
+    ];
+    for cause in &mut loop_causes {
+        normalise_json(cause, &[], is_io_cause("ERR_INCLUDE_FILESYSTEM_LOOP"));
+    }
+    assert_eq!(
+        loop_causes,
+        std::array::from_fn(|_| json!({"cause": "<IO_CAUSE>"}))
+    );
     let cases: Cases =
         serde_json::from_str(include_str!("fixtures/error_contract_cases.json")).unwrap();
     let fixture: Fixture =
@@ -254,11 +272,7 @@ fn every_case_matches_the_captured_contract() {
             case.id,
             case.code
         );
-        normalise_json(
-            &mut actual,
-            &roots,
-            matches!(case.code.as_str(), "ERR_CONFIG_READ" | "ERR_RENDER_WRITE"),
-        );
+        normalise_json(&mut actual, &roots, is_io_cause(&case.code));
         assert_eq!(actual, snapshot.json, "{}", case.id);
     }
 }
