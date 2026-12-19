@@ -16,7 +16,7 @@ wave never wait on them.
 | Wave | Delivers | Needs | Gate |
 |---|---|---|---|
 | 1 | W1.1 `crates/sc-error` and its boundary file (contract bead, 474 production lines, budget 521); W1.2 the v1.9.0 error contract fixture, capture script and CLI reader test (budget 0). Disjoint paths: they run in parallel. | none | `just gate` on each; fixture test passes on the base before any conversion; sc-error names nothing repo-specific (ANC-009) |
-| 2 | sc-composer (w2_4 codes, details, `public_path_display`, Include pick; w2_5 conversion; w2_7 removal); the beads sprint w2_8a (library, wheel, export list); reports w2_9; packs w2_10; config w2_12; CLI w2_13; python wheel w2_14; record beads .15-.19 and .46. Wave 2 lands as one unit, never bead by bead: the workspace is not expected to compile in between. | w2_4 and w2_12 wait for W1.1 | Wave-2 landing checks, run by whichever of w2_13 and w2_14 lands last and repeated by the wave-end QA: `cargo test --workspace`, `just lint "" windows`, both wheels (maturin develop, pytest), `cargo xwin test --no-run`, pinned-bd real-bd, `cargo test -p sc-compose --test error_contract` (W1.2 reader, unchanged, green), the per-crate sc-lint run against plan.toml caps, and the `Error::new` grep (only sc-error, macro output and ADR-0029 D2 sites; includes beads `direct_failure`) |
+| 2 | sc-composer (w2_4 codes, details, `public_path_display`, Include pick; w2_5 conversion; w2_7 removal); the beads sprint w2_8a (library, wheel, export list); reports w2_9; packs w2_10; config w2_12; CLI w2_13; python wheel w2_14; the wave-2 landing checks w2_15; record beads .15-.19 and .46. Wave 2 lands as one unit, never bead by bead: the workspace is not expected to compile in between. | w2_4, w2_8a and w2_12 wait for W1.1 | Wave-2 landing checks, owned by w2_15 alone (needs w2_13, w2_14, w2_7; the numbered commands are its acceptance criteria) and repeated by the wave-end QA: `cargo test --workspace`, `just lint "" windows`, both wheels (maturin develop, pytest), `cargo xwin test --no-run`, pinned-bd real-bd, `cargo test -p sc-compose --test error_contract` (W1.2 reader, unchanged, green; reader and fixture diff empty), one table each (`const CLASS_EXIT` and `const CLASS_EXCEPTION` defined once; `uncovered_classes_have_an_exit`, `uncovered_classes_have_an_exception`, `wires_are_unique_across_crates` pass), the per-crate sc-lint run against plan.toml caps (the composer cap is checked here, once, after w2_7), and the `Error::new` grep (only sc-error, macro output and ADR-0029 D2 sites; includes beads `direct_failure`). A failure is filed against the owning bead, whose dev fixes it; w2_15 fixes nothing |
 | 3 | Error catalog for docli (w3_6); version 1.10.0 (no publish; w3_4, last); requirements section 6 exception (comp-phase-aa.14). | w3_6 waits for w2_13 and w2_14 | wave-end; phase-end with pinned-bd run and `just gate`; the last bead to land (w3_4) runs the per-crate sc-lint run against plan.toml caps |
 
 Beads of waves 2 and 3 are in `wave-2.request.json` and `wave-3.request.json`; each cites
@@ -36,7 +36,7 @@ wave-1 beads; comp-ciq8l (`just gate`) and comp-p2i9j (`just real-bd`) landed on
 
 Poured beads: w1_1 comp-mrhzi, w1_2 comp-ck5qc, w2_4 comp-wloav, w2_5 comp-h0l63 (children comp-nisdb comp-nxw4f
 comp-089h9 comp-usoxp comp-ehgqd, branches of w2_5, never dispatched), w2_7 comp-uogai, w2_8a comp-72cgm (the beads sprint),
-w2_9 comp-xsnwv, w2_10 comp-zzj8n, w2_12 comp-l9so7, w2_13 comp-m7kq6, w2_14 comp-992fc, w3_4 comp-8w1v3, w3_6 comp-q6qpc;
+w2_9 comp-xsnwv, w2_10 comp-zzj8n, w2_12 comp-l9so7, w2_13 comp-m7kq6, w2_14 comp-992fc, w2_15 comp-ueb4m.1 (the wave-2 landing checks; created with `bd create` after the pour, step 5), w3_4 comp-8w1v3, w3_6 comp-q6qpc;
 records comp-phase-aa.14 .15 .16 .17 .18 .19 .46. Merged away in the re-cut (step 1 cycle 2): w2_3 into w2_4, w2_5_sub_7 into w2_5,
 w2_8b and w3_3 into w2_8a, w2_11 into the wave-2 landing checks. Edges are the `needs` of the requests plus the cross-wave edges in
 `post-pour-edges.md`; every edge below names the code the waiting bead consumes.
@@ -51,8 +51,9 @@ w2_8b and w3_3 into w2_8a, w2_11 into the wave-2 landing checks. Edges are the `
 | 2 | w2_8a (beads sprint: sc-composer-beads, its wheel, its boundary file) | `crates/sc-composer-beads/**`, wheel `src`, `python`, `tests` | w2_4: `public_path_display`, `codes::WARN_BEADS_STAGING_CLEANUP`, `diagnostics`; w2_5: `Diagnostic.code: Code`, converted composer API; w1_1: the pick's parent is the sc-error tip |
 | 2 | w2_9 (reports), w2_10 (packs) | each crate, manifest, boundary file | w2_5 (and through it w2_4): `codes::err_*`, `recovery_hints`, `ComposeError` = `sc_error::Error` |
 | 2 | w2_12 (config) | `crates/sc-compose-config/**`, boundary file | w1_1: `error_codes!`, `Code` |
-| 2 | w2_13 (CLI) | `crates/sc-compose/**`, `cli-facade.toml`, the five prototype CLI paths, `sc-lint.toml` | w2_8a: beads `codes`, `error_stage`, `ErrorJson`; w2_9: `ReportsError`; w2_10: `pack_error_kind`; w2_12: `ConfigWarning::code`; w1_2: the contract reader test; w2_7: no `DiagnosticCode`, `ErrorClass` or family type remains (`sc_composer::fill` gone) |
-| 2 | w2_14 (python wheel) | five `bindings/python/src` files, manifest, boundary file | w2_9, w2_10, w2_12 (same items as the CLI), w2_7 (same state); w2_4's pick lands the first hunks of `errors.rs` |
+| 2 | w2_13 (CLI) | `crates/sc-compose/**`, `cli-facade.toml`, the five prototype CLI paths, `sc-lint.toml` | w2_8a: beads `codes`, `error_stage`, `ErrorJson`; w2_9: `ReportsError`; w2_10: `pack_error_kind`; w2_12: `ConfigWarning::code`; w1_2: the contract reader test |
+| 2 | w2_14 (python wheel) | five `bindings/python/src` files, manifest, boundary file | w2_9, w2_10, w2_12 (same items as the CLI); `errors.rs` is its alone (w2_4 restores it from the base after its pick; the pick's one line is written here) |
+| 2 | w2_15 (wave-2 landing checks, no files) | none: runs the checks, files findings | w2_13: `exit_codes::CLASS_EXIT`, the CLI binary and tests; w2_14: `CLASS_EXCEPTION`, the wheel; w2_7: the tree after the deletion (`cargo check --workspace` fails on any leftover `DiagnosticCode`/`ErrorClass`/family type; the composer is at its cap-checked size) |
 | 2 | records .15 .16 .17 .18 .19 .46 | document sections | each after the code bead whose result it describes (post-pour-edges.md) |
 | 3 | w3_6 (catalog) | `schemas/`, `docs/errors/**`, catalog tests | w2_13: `CLASS_EXIT`, the beads and config codes through the CLI; w2_14: `CLASS_EXCEPTION` |
 | 3 | w3_4 (versions) | manifests, release files | w3_6 (the last code bead; every manifest is final), .14 (the section 6 text) |
@@ -61,11 +62,12 @@ Numbers. Critical path: 7 beads, `w1_1 -> w2_4 -> w2_5 -> w2_8a -> w2_13 -> w3_6
 w2_4 needs w1_1 (the macro and `Error`); w2_5 needs w2_4 (constructors); w2_8a needs w2_5 (`Diagnostic.code: Code` and the converted
 API the beads crate compiles against); w2_13 needs w2_8a (beads codes, `error_stage` and `ErrorJson` in `commands/bead.rs`); w3_6
 needs w2_13 (`CLASS_EXIT`, the CLI's `exit_codes.rs`); w3_4 needs w3_6 (final manifests; the architect's ruling keeps the version bump
-last). The reviewer's projected length was 7; this is 7. Width: 5 dev beads at once (w2_7, w2_8a, w2_9, w2_10, w2_12 after w2_5),
-wave 1: 2, wave 3: 1 dev bead (w3_6) then w3_4. Count: 20 beads (13 dev beads, 7 records; the five w2_5 subtasks are branches).
-w2_7 is not a leaf of the code graph: w2_13 and w2_14 (the beads that run the wave-2 landing checks) need it, consuming the state
-'no DiagnosticCode, ErrorClass or family type remains in sc-composer' (`sc_composer::fill` is gone); w2_7 sits at depth 4, beside w2_8a,
-so the path stays 7. Records .16 and .19 follow it.
+last). The reviewer's projected length was 7; this is 7. Width: at most 5 dev beads at once: after w2_5 lands, w2_7, w2_8a, w2_9 and w2_10 (4), plus w2_12 only if it has not finished (it needs only w1_1 and normally runs beside w2_4 and w2_5); then w2_13 and w2_14 (2); then w2_15 (1);
+wave 1: 2, wave 3: 1 dev bead (w3_6) then w3_4. Count: 21 beads (14 dev beads, 7 records; the five w2_5 subtasks are branches).
+w2_15 (the wave-2 landing checks) needs w2_13, w2_14 and w2_7: it consumes the tree after the deletion (`cargo check --workspace` fails on any leftover
+`DiagnosticCode`, `ErrorClass` or family type; `sc_composer::fill` is gone; the composer is at its cap-checked size); w2_13 and w2_14 do not wait for w2_7
+(they write `sc_error::fill` and compile against w2_5's result). w2_15 sits at depth 6 and nothing needs it, so the path stays 7.
+Records .16 and .19 follow w2_7.
 
 Ruling (PLAN-SCOPE-001): architect ruling under Rand delegation 2026-12-19 ('Your choice'): 7-deep chain accepted; each edge consumes named code, listed in intent.md.
 
@@ -75,10 +77,9 @@ w2_7 deletes `LegacyComposeError`.
 
 Mechanical path check (script over the poured `paths` of the requests): within a wave no dev bead shares a path with another, except
 pairs ordered by `needs` that edit one file in turn: sc-composer `lib.rs`, `error.rs`, `messages.rs`, `error/*`, `resolver.rs`,
-`diagnostics/filesystem.rs`, `preflight.rs` (w2_4, then w2_5, then w2_7); `bindings/python/src/errors.rs` (w2_4 pick hunks, then
-w2_14); and, inside w2_5, `composer.rs` (sub-3 and sub-4 edit disjoint hunks; the coordinator merges). `CHANGELOG.md` (append-only
+`diagnostics/filesystem.rs`, `preflight.rs` (w2_4's pick hunks, then the w2_5 coordinator at merge only, then w2_7's deletions; each edits only what its bead names); and, inside w2_5, `composer.rs` (exact hunks: sub-4 only the closure arms near :203, :205 and the call near :444, sub-3 every other hunk; the coordinator merges). `CHANGELOG.md` (append-only
 lines) and `Cargo.lock` (generated) are shared by design. Re-cuts made: root `Cargo.toml` `sc-error` line and
-`boundaries/sc-error/shared-library.toml` are w1_1's; `sc-lint.toml` is w2_13's only; `crates/sc-compose/**` including the five CLI
+`boundaries/sc-error/shared-library.toml` are w1_1's; `sc-lint.toml` is w2_13's only; `bindings/python/src/errors.rs` is w2_14's only (w2_4 restores it from the base after its pick; the pick's one line is written by w2_14); `crates/sc-compose/**` including the five CLI
 paths of the beads prototype is w2_13's only (the beads sprint restores them from the base); `public_path_display` is built on
 `lexical_display` (path_utils.rs), one rule.
 
@@ -171,18 +172,18 @@ otherwise.
    checked against those caps runs in the wave-2 landing checks and on w3_4. Every file holding an `error_codes!` call (`codes.rs` in each crate)
    is excluded data (ADR-0029 D2): its `sc-lint.toml`
    `[line_counts.exclusions]` entry is written by w2_13, the one owner of
-   sc-lint.toml in wave 2, and the rows cost no budget line. sc-error is counted separately, outside the repo totals. Tooling and docs beads add no
+   sc-lint.toml in wave 2, and the rows cost no budget line. Until w2_13 lands, each bead that creates or deletes such a file (w2_4, w2_8a, w2_12, w2_7) measures its budget with that entry added or removed UNCOMMITTED in its own worktree (a temporary override, never committed or pushed). Intermediate sizes are not checked: the caps are checked once, on the integrated tree, by w2_15 after w2_7 and w2_13. sc-error is counted separately, outside the repo totals. Tooling and docs beads add no
    production Rust lines.
 7. Gates. `just gate` (`just lint "" windows`, all 15 steps, then `just test`)
    on every wave-1 bead and on the landing bead of each later wave; the
    pinned-bd real-bd run (`just real-bd`) where sc-composer-beads or bead CLI
    code changes. Wave 2: per bead only `cargo check -p <crate>` and `cargo test
    -p <crate>` (the workspace is not expected to compile between beads; the wave
-   lands as one unit when the wave-2 landing checks (Waves table, Gate) pass, run by whichever of w2_13 and w2_14 lands last; both need w2_7, so the composer is at its cap-checked size (no `DiagnosticCode`/family type left) when they run). Wave 3: `just lint "" windows`
+   lands as one unit when the wave-2 landing checks (Waves table, Gate) pass, run by w2_15, which needs w2_13, w2_14 and w2_7, so the composer is at its cap-checked size (no `DiagnosticCode`/family type left) when they run). Wave 3: `just lint "" windows`
    and `just test`; maturin develop plus full pytest for wheel beads; `cargo
    xwin test --no-run` where cfg(windows) or path code changes.
-8. Edges. Only w2_4, w2_8a and w2_12 wait for W1.1 (comp-phase-aa.4.1; the sc-error crate), w2_13 waits for W1.2 and
-   w3_6 waits for w2_13 and w2_14; an edge exists only where the waiting bead consumes code (a named type, fn, const or file) the
+8. Edges. Only w2_4, w2_8a and w2_12 wait for W1.1 (comp-phase-aa.4.1; the sc-error crate), w2_13 waits for W1.2,
+   w2_15 waits for w2_13, w2_14 and w2_7 and w3_6 waits for w2_13 and w2_14; an edge exists only where the waiting bead consumes code (a named type, fn, const or file) the
    other writes. Cross-wave edges are added with `bd dep add` after the earlier wave pours (list in `post-pour-edges.md`, checked
    by the phase lead before land_stack).
 9. Closing. Remove the dev worktree when the bead lands. A question

@@ -104,7 +104,7 @@ Contract change: `BeadComposeError`, `BeadErrorClass`, `BeadCode` rows, `*_CODE`
 `spec()` become `codes.rs` + alias; `error_json(&Error)` and `error_stage(&Error)` are free
 functions; the crate's own `fill!` and `paths.rs` verbatim-prefix rule go (D4). Edge into
 composer: `render.rs:101 compose_failure(ComposeError)` reads composer's `diagnostics()`.
-Prototype `scratch/phase-aa-beads` commits `f67f1ef5 56f9dff9`: 52 rows (50 wires, 2 `shares` rows), beads 6890 -> 6736 (-154), beads wheel -3, CLI -1; `error_json` is the `ErrorJson` `Serialize` wrapper. The library, wheel and boundary file are cherry-picked once by the beads sprint w2_8a (after w2_4 and w2_5); the five CLI paths of the prototype are applied once by w2_13.
+Prototype `scratch/phase-aa-beads` commits `f67f1ef5 56f9dff9`: 52 rows (50 wires, 2 `shares` rows), beads 6890 -> 6736 (-154, measured with the new `codes.rs` rows counted), beads wheel -3, CLI -1; the plan's number is -298 (6890 -> 6592) with `codes.rs` excluded as data (ADR-0029 D2), which is what w2_8a's budget uses; `error_json` is the `ErrorJson` `Serialize` wrapper. The library, wheel and boundary file are cherry-picked once by the beads sprint w2_8a (after w2_4 and w2_5); the five CLI paths of the prototype are applied once by w2_13.
 
 ### 2.3 sc-compose-reports (cap 2352)
 
