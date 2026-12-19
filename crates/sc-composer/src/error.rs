@@ -4,7 +4,6 @@ mod display;
 mod recovery;
 
 pub(crate) use display::append_source_chain;
-pub use display::fill;
 pub use recovery::{RecoveryHint, RecoveryHintKind};
 pub use sc_error::Error as ComposeError;
 

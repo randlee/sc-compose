@@ -5,14 +5,6 @@
 //! families, diagnostics envelope, and typed frontmatter parsing surface used
 //! by later sprints.
 
-/// Fill a caller-owned named message template with `Display` arguments.
-#[macro_export]
-macro_rules! msg {
-    ($name:path $(, $arg:expr)*) => {
-        $crate::fill($name, &[$(&$arg),*])
-    };
-}
-
 mod checked_validate;
 pub mod codes;
 #[cfg(test)]
@@ -97,8 +89,8 @@ pub use details::{
 };
 #[doc(inline)]
 pub use diagnostics::{
-    DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticCode, DiagnosticEnvelope, DiagnosticSeverity,
-    ErrorClass, include_chain_text,
+    DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticEnvelope, DiagnosticSeverity,
+    include_chain_text,
 };
 #[doc(inline)]
 pub use directive_inspection::{
@@ -109,8 +101,6 @@ pub use discovery::{
     discover_tokens_with_brace_count,
 };
 #[doc(inline)]
-#[doc(hidden)]
-pub use error::fill;
 #[doc(inline)]
 pub use error::{ComposeError, RecoveryHint, RecoveryHintKind};
 #[doc(inline)]
