@@ -336,10 +336,14 @@ from the round-2 plan review and the inventories):
   class, severity, message, hint and catalog text.
 - A code chosen at run time: `Error::from_code(code: Code, detail: impl
   Display) -> Error` is the one sanctioned non-constructor entry point. It
-  binds the one arg `{detail}`; the sites are `diagnostics/filesystem.rs`
-  (`filesystem_error_code`), `verify.rs:73-79`, `template_edit.rs:60-66`,
-  `renderer.rs:484-496`, `required_paths.rs:40-54` and `:103-119`, and the
-  extract rows. One more sanctioned run-time-code site uses `Error::new`
+  binds only the first declared arg of the row (`{detail}` for the run-time
+  rows); a site whose row declares more params (the EXTRACT and VALIDATION
+  rows) passes the whole text as `detail` and sets it again with
+  `with_message`: `Error::from_code(code, &text).with_message(&text)`. The
+  sites are `diagnostics/filesystem.rs` (`filesystem_error_code`),
+  `verify.rs:73-79`, `template_edit.rs:60-66`, `renderer.rs:484-496` and the
+  extract rows; `required_paths.rs:40-54` and `:103-119` build `Diagnostic`
+  values from the row constructors' `message()` instead. One more sanctioned run-time-code site uses `Error::new`
   with the code held in a variable: sc-composer-beads `error.rs:299`
   (`direct_failure`). Elsewhere `Error::new` appears only in sc-error and in the
   `error_codes!` expansion; the wave-2 landing checks grep for it.
@@ -425,7 +429,7 @@ and the template-lint sites) and uses one fixed value for the rest
 
 ### D4. One helper per rule
 
-`sc_error::fill` is the only message formatter; `msg!` and beads `fill!` go.
+`sc_error::fill` is the only message formatter; `msg!` and beads `fill!` go. It fills `{identifier}` placeholders only, so the positional `{N}` message templates of the five crates are converted to named placeholders in wave 2 (plan data: `docs/plans/phase-aa/message-templates.md`); `fill` is not extended.
 `public_path_display` (sc-composer) is the only verbatim-prefix display rule; it is built on
 `lexical_display` (`path_utils.rs`, the rule `display_path` already uses) and beads `paths.rs` calls it.
 `to_forward_slash` keeps its own prefix strip because it produces forward-slash text, not a display

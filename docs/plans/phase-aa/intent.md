@@ -49,7 +49,7 @@ records comp-phase-aa.14 .15 .16 .17 .18 .19 .46. Edges are the `needs` of the r
 | 2 | w2_9 (reports), w2_10 (packs) | each crate, manifest, boundary file | w2_5 |
 | 2 | w2_12 (sc-compose-config) | `crates/sc-compose-config/**`, boundary file, its `sc-lint.toml` exclusion line | w1_1 |
 | 2 | w2_13 (CLI) | `crates/sc-compose/**`, `cli-facade.toml`, the five prototype CLI paths | w2_8a, w2_9, w2_10, w2_12, w1_2 |
-| 2 | w2_14 (python wheel) | five `bindings/python/src` files, manifest, boundary file; `errors.rs` is its alone (w2_4 restores it from the base after its pick; the pick's one line is written here) | w2_9, w2_10, w2_12 |
+| 2 | w2_14 (python wheel) | eight `bindings/python/src` files (errors.rs, enums.rs, exception_table.rs, functions.rs, packs.rs, types/policy.rs, reports.rs, types/results.rs) plus `wire.rs`, manifest, boundary file; `errors.rs` is its alone (w2_4 restores it from the base after its pick; the pick's one line is written here) | w2_9, w2_10, w2_12 |
 | 2 | w2_15 (sc-compose; top layer of the stack, runs `just gate` first) | no planned file; the fix commits that leave the top of the stack green; evidence log in its PR | w2_13, w2_14, w2_7 |
 | 2 | records .15 .16 .17 .18 .19 .46 | document sections | `post-pour-edges.md` |
 | 3 | w3_6 (catalog; module sc-error, test modules in six crates and two wheels) | `schemas/`, `docs/errors/**`, catalog tests | w2_13, w2_14 |
@@ -113,8 +113,8 @@ otherwise.
 2. Error API. Per-row constructors from `error_codes!`, named as the row
    name lower-cased with its prefix kept (`err_config_parse`). `Error::new(code,
    &[&dyn Display])` is for the macro and sc-error tests only. Other entries:
-   `Error::from_code(code, detail)` for a code chosen at run time (sites named in
-   the beads) and `Error::uncoded(class, message)` for the v1.9.0 code-less render
+   `Error::from_code(code, &text).with_message(&text)` for a code chosen at run time (sites named in
+   the beads; `from_code` binds only the first param, so a multi-param row gets the whole text as `detail`) and `Error::uncoded(class, message)` for the v1.9.0 code-less render
    error. A code with several v1.9.0 messages has the row template `{detail}`
    and the call site passes `fill(CONST, ..)`. A wire with several v1.9.0 rows
    is one row per variant with `shares WIRE`. Reports and packs declare no
@@ -173,7 +173,7 @@ otherwise.
 
 Records: ADR-0029 (`docs/adrs/0029-one-error-value-per-library.md`) D1-D7; anchors in `docs/plans/phase-aa/anchors.json` (ANC ids as cited
 by the bead); `boundary-map.md` sections for the bead's crate. Plan data, committed on the plan branch (code agents use
-`git show plan/phase-aa-detail:<path>` or the plan worktree): `composer-rows.md` (every row), `composer-sites.md` (public shape,
+`git show plan/phase-aa-detail:<path>` or the plan worktree): `composer-rows.md` (every row), `message-templates.md` (the 180 positional-to-named message template rows of five crates, with the render test rule; consumers w2_5, w2_8a, w2_9, w2_10, w2_13), `composer-sites.md` (public shape,
 with_class, with_severity, run-time codes, removed items and CHANGELOG lines, budget arithmetic, every production site by file:line),
 the compiler lists every consumer of a removed item outside sc-composer. Gates are rule 7; tests are deterministic
 (no sleeps, no timing, no network); no lint suppression; module label and `metadata.phase=aa` as poured. Cross-wave edges are
@@ -210,3 +210,42 @@ landing checks (`just gate` first), leaves the stack green, and any failure is
 fixed in the top layer or by the dev of the bead that owns the failing code on
 its layer. A lower layer need not be green on its own. ANC-008 applies to the top of the stack and to the landing PR into
 develop. Nothing lands on develop red.
+
+
+## Plan gate 1 rulings
+
+Reply to quality-mgr for the gate at b514776b (6 blocking, 4 distinct; 13 important; 11 minor). Format: id | fixed or rejected | one clause. Every finding was checked against the code at develop 7ab93a75 and the prototype branches first; none was rejected (none asked for closure_type or owned_paths metadata, a new process artifact, or contradicted a Rand ruling in intent.md, ADR-0029 or anchors.json). The critical path stays 6 beads; the only new edges are off it (.15 to w2_13, .19 to w2_12).
+
+- 1 | fixed | verified: `sc_error::fill` copies `{0}` literally; all five crates' positional consts (composer 120, beads 13, reports 19, packs 14, CLI 14, the last two crates share the defect the gate named for three) are converted by the table in `message-templates.md` (code, old, new per row), bound by first appearance so call sites keep their argument order; each crate's messages table test renders every row through `sc_error::fill` and asserts no `{` remains; `fill` is not extended (ADR-0029 D1/D4 fix named placeholders); w2_10 drops the wrong catalog.rs:52 entry.
+- 2 | fixed | verified: reports.rs (10 `reports_error_to_pyerr` uses plus the use line) and types/results.rs (`code => enum` at :50, :67; `.as_str()` at :80) added to w2_14 paths and sites with a `wire` getter arm in wire.rs; budget -9 becomes -6 (arithmetic: -10 measured +3 arm, x0.8-0.9, not re-measured).
+- 3 | fixed | verified: the json holds 4 crates, the toml 7; w3_4 first adds config, packs and reports to the json, then sc-error at order 1 and the renumber 1-8; check: the manifest diff (python tomllib set of `[[crates]].artifact`) lists no removed artifact.
+- 4 | fixed | verified (`include_filesystem_loop` table 2, real exit 3; `BEADS_GRAPH_ID_INVALID` request-parse exit 3, V190 row 2): fixture `exit` = captured; the generator requires captured == table row except the two named `expect_exit: 3` cases (an explicit list), and the reader asserts `exit == table_exit` unless `expect_exit` is set.
+- 5, 6 | folded into 1 | same defect class, same fix.
+- 7 | fixed | W1.2 case set pinned: grep over crates/sc-compose/tests, 76 of 81 wires reached, `LC_ALL=C` path then line order picks the argv source, `unix_only` rule, case count stated in the PR.
+- 8 | fixed | W1.1 now carries the full `boundaries/sc-error/shared-library.toml` text with package names (`sc-compose-py`, `sc-composer-beads-python`).
+- 9 | fixed | verified: w2_4 moves `include_error` with `IncludeChain` into details.rs as the thin wrapper over `with_include_chain`; the pick's call sites change only the import line; error/include.rs keeps the bridges for w2_7.
+- 10 | fixed | verified: `from_code` binds the first param only; run-time sites write `from_code(code, &text).with_message(&text)`; required_paths builds `Diagnostic`s from the row constructors' `message()` (not `from_code`); ADR-0029 D2 and intent.md Bead rule 2 reworded.
+- 11 | fixed | verified: types.rs:67,84 are `InvalidInputValueError::new` sites (code argument only); the real `from_diagnostics` sites are composer.rs:341, render_check.rs:39 and the error.rs tests, served by one `validation_error` helper.
+- 12 | fixed | verified (render_error.rs does not exist at base): w2_5 gives `RenderCause`, `located`, `in_pass_input`, `relocate`, `coded_engine_error` signatures and marks the file NEW; the -37 budget is unchanged (arithmetic, not re-measured).
+- 13 | fixed | verified: the pick leaves `ComposeError::Include` and the bridges; w2_5 s6 reworded and error.rs added to the `DiagnosticCode` grep.
+- 14 | fixed | verified: the existing ordered assertion fails on `dir()` order; `__all__` = SCHEMA, `sorted` GRAPH names, then the ordered tail; the test is split and renamed.
+- 15 | fixed | verified: AlreadyExists goes through its own row (`destination`) with the `InspectPath` hint; `kind_code` and `kind_hints` typed; Rollback copies the original's kind, code and `RecoveryHints`.
+- 16 | fixed | verified: sites split into CONFIG-with-context, WRITE (keeps ERR_RENDER_WRITE), COMPOSE pass-through (`?`) and the no-context write family; seven per-operation consts named with text; output.rs:140 is a test; `write()` body written.
+- 17 | fixed, different remedy | verified real (ADR-0029 D7 takes `version` from `env!("CARGO_PKG_VERSION")`, so the 1.9.0 snapshots go stale at the 1.10.0 bump); no `<VERSION>` placeholder (docli reads a real version): w3_4 step 7 recreates the three `docs/errors/*.errors.json` through the sanctioned first-creation path with a numstat check that only the `version` line changes. The gate's w3_4 'reruns the generator' sentence does not exist in the bead, so nothing to delete.
+- 18 | fixed | `overlay_value(.., omitted: &[&str])`, key emitted only when non-empty and sorted: CLI all 11, compose wheel the 10 composer wires, beads wheel none.
+- 19 | fixed | w2_15 AC4 diffs against `wave/phase-aa-1`.
+- 20 | fixed | verified: the filtered command prints exactly one line (beads `direct_failure`) at the prototype tip and none at the base; w2_15 AC7 states it.
+- 21 | fixed | verified (headers at lines 29, 110, 180; line 20 is the retired CLI.* history table, unchanged): w2_12 gains `config_rows_are_in_the_registry`; comp-phase-aa.19 corrected, follows w2_12 (edge in post-pour-edges.md, off the critical path) and extends the test with the class cell.
+- 22 | fixed | verified: the bootstrap Cargo.lock does not exist (removed from w3_4); step 3 is unconditional for all three pyprojects.
+- 23 | fixed | w2_4 commands gain clippy and `cargo xwin test --no-run -p sc-composer`.
+- minor: W1.2 chain count/prefix | fixed | `generate.chain` defined with prefix/count/start.
+- minor: W2.4 messages.rs ownership, test host, V190Class | fixed | w2_5 owns messages.rs, messages_tests.rs and the eight include `fill` lines; tests in `codes_tests.rs`; each consumer declares its local `V190Class`.
+- minor: W2.7 acceptance grep, BoxedError | fixed | grep added; `BoxedError` is deleted.
+- minor: W2.8a cfg and stale sites | fixed | `#[cfg(not(all(not(windows), test)))]` re-export; the 13 real sites listed, the nonexistent GraphPlanChanged recovery site dropped.
+- minor: W2.9 write()/into_io | fixed | body written from the real `WriteError` field.
+- minor: W2.13 is_escape, test sites, zip | fixed | `Code` comparison; missed test/doc sites listed; lookup by wire.
+- minor: W2.14 test construction, add_code_values | fixed | test built from composer constructors; `add_code_values(module, name, &[&[Code]])` signature.
+- minor: W2.15 AC3 | fixed | `BD_EXECUTABLE` named (the recipe exits 1 without it).
+- minor: .15 Follows w2_8b, .15->w2_13 edge, two of three beads classes | fixed | Follows w2_8a and w2_13, edge row added; the table row names REQUEST, EXECUTION, ADAPTER through w2_13's CLASS_EXIT.
+- minor: .16 verify grep | fixed | `\b` word-boundary grep.
+- minor: .14/.16/.46 'records check' | fixed | replaced by runnable greps and `just lint "" windows`; .14 ADR-0010 bullet lines are 2566-2571.

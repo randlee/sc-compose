@@ -39,8 +39,9 @@ Each is +1 line. renderer.rs:464 is the 15th site (ADR-0029 D2 table, with_class
 ## 3. with_severity sites (code row default differs)
 validation/diagnostics.rs:58 (ERR_VAL_UNDECLARED_TOKEN, `strict_undeclared_variables`), :224 (ERR_VAL_UNBOUND_VARIABLE via `policy_target`), :264 (ERR_VAL_EXTRA_INPUT via `policy_target`); template_lint.rs:119-140 (ERR_JSON_MODE_CONTRACT Error / WARN_JSON_LEGACY_ESCAPE_MODE Warning by `JsonEscapeMode`). All other Warn/Info rows use the row severity; ERR_VAL_MISSING_FRONTMATTER is Warning at validation/diagnostics.rs:289-297 via `with_severity(Warning)` (row is Error, v1.9.0 passed `DiagnosticSeverity::Warning`).
 
-## 4. Run-time code selection (`Error::from_code(code, detail)`)
-diagnostics/filesystem.rs:31-49 (`filesystem_error_code`, stays a const fn over row consts), verify.rs:73-79, template_edit.rs:60-66, renderer.rs:484-496, validation/required_paths.rs:40-54,103-119, extract/error/rows.rs (`ErrorSpec.code: sc_error::Code`).
+## 4. Run-time code selection (`Error::from_code(code, &text).with_message(&text)`)
+validation/required_paths.rs:40-54,103-119 are NOT here: they build `Diagnostic`s with `Diagnostic::new(Error, code, message)`; message = `codes::err_val_missing_required(&variable).message().to_owned()` and the like.
+diagnostics/filesystem.rs:31-49 (`filesystem_error_code`, stays a const fn over row consts), verify.rs:73-79, template_edit.rs:60-66, renderer.rs:484-496, extract/error/rows.rs (`ErrorSpec.code: sc_error::Code`).
 
 ## 5. Removed items and replacements (CHANGELOG lines, one each)
 | removed | replacement |
