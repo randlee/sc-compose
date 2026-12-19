@@ -1,4 +1,4 @@
-# ADR-0029: One Error Value per Library, Driven by a Constant Code Table
+# ADR-0029: sc-error, One Shared Error Value Driven by Declared Code Rows
 
 ## Status
 
@@ -12,6 +12,9 @@ prototype gate in wave 1 passes.
 |---|---|
 | Reduce through architecture, not dedupe | 2026-12-15: "you are trying to remove code without making architecture more efficient" |
 | Scope of this proposal | 2026-12-18: "an efficient design proposal that will have maximum impact w/ respect to code maintainence and consistent error handling following https://github.com/randlee/hexide principals" |
+| One general error tool, shared with ATM | 2026-12-18: "I am thinking this would be a general error tool. that way when sc-composer crate is used in atm, we could have atm use the same tool and it would pick up sc-composer errors as well as it's own." |
+| A macro writes each error once | 2026-12-18: "wouldn't a macro allow the errors to be written once and the supporting infrastructure generated?" |
+| Logger method; sc-error moves to sc-observability | 2026-12-18: "once we move sc-observability to sc-error, we could create a method on logger"; "we should move sc-error to sc-observability when we do #2" |
 | Error text is excluded constant data | 2026-12-14 (ADR-0028): "With move to const error/messages (which are excluded)" |
 
 ## Context
@@ -44,65 +47,82 @@ one match arm per variant per outcome. That shape is what grows the code.
 
 ## Decision
 
-Hexide defaults 1 (one source of truth), 2 (errors are values: one error type
-per library surface with stable ids) and 6 (data over code).
+Hexide defaults 1 (one source of truth), 2 (errors are values with stable
+ids), 6 (data over code), 7 (effects injected) and 17 (abstraction earned:
+sc-compose libraries and ATM are two consumers).
 
-### D1. A code is a constant row, not a variant
+### D1. sc-error holds the infrastructure, written once
 
-Each library (sc-composer, sc-composer-beads, sc-compose-reports,
-sc-compose-packs) has one data-only `codes.rs`:
+A new crate `sc-error`, pure, with no dependencies, generic (nothing in it
+names sc-compose or ATM). It starts in this repo as `crates/sc-error`, is
+published to crates.io, and moves to the sc-observability repository when
+`log_error` (D6) is built there; the crate name and API do not change in the
+move. It stays a separate crate so libraries and wheels never link logging.
 
 ```rust
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Code(u16);                       // in sc-composer, shared
-
 pub struct CodeRow { pub wire: &'static str, pub class: ErrorClass,
                      pub message: &'static str, pub hint: &'static str }
-
-pub const ERR_CONFIG_READ: Code = Code(0);  // in each library's codes.rs
-pub const ROWS: &[CodeRow] = &[ CodeRow { wire: "ERR_CONFIG_READ",
-    class: ErrorClass::Config, message: "cannot read {0}: {1}", hint: "..." }, ];
-```
-
-`codes.rs` holds only `const`, `static` and `use` items, so it stays in
-`sc-lint.toml` `[line_counts.exclusions]`. The wire spelling, class, message
-and hint of a code are written once, in one row. `Code` is matchable as a
-constant pattern. Each library's id range is fixed in its `codes.rs` header.
-
-### D2. One error value per library
-
-```rust
-pub struct Error { code: Code, args: Vec<String>, source: Option<Box<dyn
-    std::error::Error + Send + Sync>>, detail: Option<Detail> }
+#[derive(Clone, Copy)] pub struct Code(&'static CodeRow); // the row is the identity
+#[non_exhaustive] pub enum ErrorClass { Usage, Validation, NotFound, Io,
+                     External, Conflict, Internal }        // general, shared
+pub struct Error { code: Code, args: Vec<String>,
+    source: Option<Box<dyn std::error::Error + Send + Sync>>,
+    detail: Option<Box<dyn std::any::Any + Send + Sync>> }
 impl Error { pub fn new(code: Code, args: impl IntoArgs) -> Self;
     pub fn with_source(self, e: impl Into<Box<..>>) -> Self;
+    pub fn with_detail<T: Any + Send + Sync>(self, d: T) -> Self;
+    pub fn detail<T: Any>(&self) -> Option<&T>;
     pub fn code(&self) -> Code; pub fn class(&self) -> ErrorClass;
-    pub fn message(&self) -> String; pub fn hint(&self) -> &'static str; }
+    pub fn message(&self) -> String; pub fn hint(&self) -> &'static str;
+    pub fn fields(&self) -> ErrorFields<'_>; }  // code, class, message, hint, sources
+pub fn fill(template: &str, args: &[&dyn Display]) -> String;
 ```
 
-The generic `Error` and its accessors live once in sc-composer; each library
-re-exports it under its existing public name (`ComposeError`,
-`BeadComposeError`, `ReportsError`, `PackError`). `Detail` is a typed enum and
-holds only payloads that are contract (for example beads `GraphApplyPartial`,
-validation diagnostics lists). Families, `ExtractError`, the 12 report types,
-`BeadErrorClass` and every per-variant `code()`/`spec()`/`recovery()` match
-are removed. `?` conversion of foreign errors goes through one
-`Error::new(code, ..).with_source(e)` at the call site that knows the code.
+The class set maps the v1.9.0 composer and beads classes without changing
+exit status or exception type; the mapping is fixed in wave 2 and pinned by
+the existing contract tests.
+
+### D2. Each library declares its errors once with `error_codes!`
+
+```rust
+sc_error::error_codes! {
+    BEADS_GRAPH_CYCLE => Validation, "graph has a cycle through {0}", "remove the edge {1}";
+}
+// expands, inside the declaring library, to the row statics, `Code`
+// constants and that library's `ALL: &[Code]`.
+```
+
+Each library (sc-composer, sc-composer-beads, sc-compose-reports,
+sc-compose-packs) has one `codes.rs` holding only this call. The wire string
+comes from the name, so they cannot drift. Codes are prefixed per owner
+(`ERR_`, `BEADS_`, `REPORT_`, and `ATM_` in ATM). A test in each adapter
+checks that no wire string repeats across the `ALL` lists it links.
+
+Every library returns `sc_error::Error`; `ComposeError`, `BeadComposeError`,
+`ReportsError` and `PackError` become aliases of it. Families,
+`ExtractError`, the report error enums, `BeadErrorClass`, `DiagnosticCode`,
+`ALL_CODES`/`CODE_ROWS`, duplicate `*_CODE` consts and every per-variant
+`code()`/`spec()`/`recovery()` match are removed. Payloads that are contract
+(beads `GraphApplyPartial`, validation diagnostic lists) are typed details.
+
+Line counting: a macro call is not a data-only file, so the rows count
+toward budgets (about one line per code). That is accepted; no sc-lint
+change is requested.
 
 ### D3. One outcome table per adapter
 
-- `ErrorClass` (sc-composer) is the only class enum. Beads uses it.
+- `sc_error::ErrorClass` is the only class enum.
 - The CLI holds one `CLASS_EXIT: &[(ErrorClass, i32)]` in `exit_codes.rs` and
   reads it for every library error. The second match in `commands/bead.rs` is
   removed.
 - Each wheel holds one `CLASS_EXCEPTION` table. Each wheel exports
-  `error_codes()` built from `ROWS`; the `.pyi` code names are checked against
+  `error_codes()` built from the `ALL` lists it links; the `.pyi` code names are checked against
   it by a test in the existing Python test job (Hexide rust-python rule 12).
   The hand-kept `__init__.py` list goes.
 
 ### D4. One helper per rule
 
-`fill` (sc-composer) is the only message formatter; beads `fill!` goes.
+`sc_error::fill` is the only message formatter; `msg!` and beads `fill!` go.
 `public_path_display` (sc-composer) is the only verbatim-prefix rule; beads
 `paths.rs` calls it.
 
@@ -115,10 +135,18 @@ values only where an error had none). Departure from Hexide rust-python rule 1
 types, because those are shipped contract. Message wording is not contract;
 each library keeps one table test that renders every row.
 
+### D6. Logging through the logger
+
+The CLI logs an error from `Error::fields()` in `observer_impl.rs` until
+sc-observability ships `Logger::log_error(&sc_error::Error)`; then the CLI
+calls that and its own function is removed. `log_error`, and moving
+`sc-error` into the sc-observability repository, are that repository's work
+and do not block phase aa.
+
 ## Prototype gate (before any implementation wave)
 
-Wave 1 converts sc-composer-beads on a `proto/` branch: `Code`, `ROWS`,
-`Error`, one `Detail`. Measured with sc-lint 0.8.9 against develop.
+Wave 1 drafts `sc-error` and converts sc-composer-beads to it on a `proto/`
+branch. Measured with sc-lint 0.8.9 against develop.
 
 - Go: beads production lines fall by at least 500, `cargo test --workspace`
   and the real-bd suite (pinned bd) pass, contract tests unchanged.
@@ -127,10 +155,15 @@ Wave 1 converts sc-composer-beads on a `proto/` branch: `Code`, `ROWS`,
 ## Consequences
 
 - Adding an error is one row plus its call site. No enum, match or stub edit.
+- ATM can depend on `sc-error` and receive sc-composer errors as its own error
+  type, with no conversion layer.
+- CLAUDE.md gains a boundary rule: `sc-error` depends on nothing in this repo;
+  any crate may depend on it.
 - About 2,300 production lines are expected to go (to be measured by the
   prototype). Row text moves into excluded data files; counts are reported
   with and without exclusions.
-- Removed public types (families, report error enums, `BeadErrorClass`) are
+- Removed public types (families, report error enums, `BeadErrorClass`,
+  `DiagnosticCode`) are
   breaking for library callers: one CHANGELOG line each. Per prior ruling,
   sc-composer-beads takes no major bump; sc-composer API breaks need Rand's
   call on the version.

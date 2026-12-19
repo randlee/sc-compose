@@ -30,4 +30,4 @@
 - [ADR-0026: Contract Decisions From the Phase V Post-Merge Fuzz Campaign](0026-fuzz-contract-decisions.md): Accepted; D1/D2 implemented on the Phase V candidate at `f3d523e0`, integration and phase acceptance pending (2026-11-07)
 - [ADR-0027: Shared Allowed-Roots Configuration](0027-cli-config-file-allowed-roots.md): Accepted (2026-12-12)
 - [ADR-0028: Error Tables, Shared Macros and Pattern Consolidation](0028-error-tables-and-pattern-consolidation.md) — Proposed
-- [ADR-0029: One Error Value per Library, Driven by a Constant Code Table](0029-one-error-value-per-library.md) — Proposed
+- [ADR-0029: sc-error, One Shared Error Value Driven by Declared Code Rows](0029-one-error-value-per-library.md) — Proposed
