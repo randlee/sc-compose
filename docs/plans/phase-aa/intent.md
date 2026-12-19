@@ -215,3 +215,13 @@ randlee/docli#104.
 
 Message wording changes, any new or renamed error code (reports and packs
 declare none), any other reduction work.
+
+## Green point (PLAN-CRIT-007)
+
+Rand, 2026-12-19: "Fix the build on the top of stack". Wave 2 beads land as
+stacked layers on `wave/phase-aa-2`. A lower layer may be red while the
+consumers it breaks are still in higher layers. No bridge or shim is added.
+The top of the stack must be green: w2_15 runs the landing checks there, and
+any failure is fixed in the top layer or in the bead that owns the failing
+code. ANC-008 applies to the top of the stack and to the landing PR into
+develop. Nothing lands on develop red.
