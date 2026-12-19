@@ -13,7 +13,7 @@ type Source = Arc<dyn StdError + Send + Sync>;
 /// The one error value every library returns.
 ///
 /// An `Error` is a [`Code`] row plus its placeholder arguments, an optional
-/// source error, and one optional typed detail. The message and hint are
+/// source error, and a small set of typed details (one per type). The message and hint are
 /// rendered from the row on demand. It is `Send + Sync + 'static` and
 /// `Clone` (source and detail are shared, not copied). It has no `PartialEq`:
 /// the source and detail are opaque, so compare [`code`](Self::code),
@@ -24,10 +24,11 @@ type Source = Arc<dyn StdError + Send + Sync>;
 pub struct Error {
     code: Option<Code>,
     class: Class,
+    severity: Severity,
     args: Vec<String>,
-    message: Option<String>,
+    message: String,
     source: Option<Source>,
-    detail: Option<Arc<dyn Any + Send + Sync>>,
+    details: Vec<Arc<dyn Any + Send + Sync>>,
 }
 
 /// Everything an adapter needs to report an [`Error`], read in one call.
@@ -40,7 +41,7 @@ pub struct ErrorFields<'a> {
     /// Row severity; `Severity::Error` for an uncoded error.
     pub severity: Severity,
     /// Rendered message.
-    pub message: String,
+    pub message: &'a str,
     /// Rendered hint; empty when the row has none.
     pub hint: String,
     /// The cause chain, nearest cause first.
@@ -56,13 +57,15 @@ impl Error {
     /// compile-time fact, so prefer them.
     #[must_use]
     pub fn new(code: Code, args: &[&dyn Display]) -> Self {
+        let args: Vec<String> = args.iter().map(ToString::to_string).collect();
         Self {
             code: Some(code),
             class: code.class(),
-            args: args.iter().map(ToString::to_string).collect(),
-            message: None,
+            severity: code.severity(),
+            message: fill_params(code.message(), code.params(), &args),
+            args,
             source: None,
-            detail: None,
+            details: Vec::new(),
         }
     }
 
@@ -80,10 +83,11 @@ impl Error {
         Self {
             code: None,
             class,
+            severity: Severity::Error,
             args: Vec::new(),
-            message: Some(message.to_string()),
+            message: message.to_string(),
             source: None,
-            detail: None,
+            details: Vec::new(),
         }
     }
 
@@ -94,12 +98,14 @@ impl Error {
         self
     }
 
-    /// Attaches one typed detail, replacing any earlier one.
+    /// Attaches a typed detail; one value per type, so the same type replaces.
     ///
     /// Read it back with [`detail`](Self::detail) by naming the same type.
+    /// Different types coexist (for example a location and an include chain).
     #[must_use]
     pub fn with_detail<T: Any + Send + Sync>(mut self, detail: T) -> Self {
-        self.detail = Some(Arc::new(detail));
+        self.details.retain(|held| !held.is::<T>());
+        self.details.push(Arc::new(detail));
         self
     }
 
@@ -110,17 +116,28 @@ impl Error {
         self
     }
 
+    /// Overrides the severity for this error only.
+    ///
+    /// The row severity is the default. Use this where one code is raised at
+    /// different severities depending on the call site; the code, class and
+    /// message are unchanged and the catalog still lists the row severity.
+    #[must_use]
+    pub fn with_severity(mut self, severity: Severity) -> Self {
+        self.severity = severity;
+        self
+    }
+
     /// Replaces the rendered message; the code, class and hint are kept.
     #[must_use]
     pub fn with_message(mut self, message: impl Display) -> Self {
-        self.message = Some(message.to_string());
+        self.message = message.to_string();
         self
     }
 
     /// Returns the detail if one of type `T` is attached.
     #[must_use]
     pub fn detail<T: Any>(&self) -> Option<&T> {
-        self.detail.as_deref()?.downcast_ref()
+        self.details.iter().find_map(|held| held.downcast_ref())
     }
 
     /// Returns the declared code, or `None` for an uncoded error.
@@ -135,20 +152,16 @@ impl Error {
         self.class
     }
 
-    /// Returns the row severity; `Severity::Error` when uncoded.
+    /// Returns the severity: the override, else the row's; `Error` when uncoded.
     #[must_use]
     pub fn severity(&self) -> Severity {
-        self.code.map_or(Severity::Error, Code::severity)
+        self.severity
     }
 
-    /// Returns the rendered message.
+    /// Returns the message, rendered once when the error was built.
     #[must_use]
-    pub fn message(&self) -> String {
-        match (&self.message, self.code) {
-            (Some(text), _) => text.clone(),
-            (None, Some(code)) => fill_params(code.message(), code.params(), &self.args),
-            (None, None) => String::new(),
-        }
+    pub fn message(&self) -> &str {
+        &self.message
     }
 
     /// Returns the rendered hint; empty when the row has none or it is uncoded.
@@ -171,8 +184,8 @@ impl Error {
         ErrorFields {
             code: self.code,
             class: self.class,
-            severity: self.severity(),
-            message: self.message(),
+            severity: self.severity,
+            message: &self.message,
             hint: self.hint(),
             sources,
         }
@@ -181,20 +194,20 @@ impl Error {
 
 impl Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message())
+        f.write_str(&self.message)
     }
 }
 
 /// Debug shows the code, class, message and source; args are folded into the
-/// message and the detail is opaque.
+/// message, and the details are opaque (only their count is shown).
 impl fmt::Debug for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Error")
             .field("code", &self.code)
             .field("class", &self.class)
-            .field("message", &self.message())
+            .field("message", &self.message)
             .field("source", &self.source)
-            .field("has_detail", &self.detail.is_some())
+            .field("details", &self.details.len())
             .finish_non_exhaustive()
     }
 }

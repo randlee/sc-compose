@@ -18,20 +18,22 @@
 //!         "graph has a cycle through {node}", "remove the edge {edge}";
 //! }
 //!
-//! let err = codes::graph_cycle("a", "a->b");
-//! assert_eq!(err.code(), Some(codes::GRAPH_CYCLE));
-//! assert_eq!(err.class(), codes::GRAPH);
+//! let err = graph_cycle("a", "a->b");
+//! assert_eq!(err.code(), Some(GRAPH_CYCLE));
+//! assert_eq!(err.class(), GRAPH);
 //! assert_eq!(err.to_string(), "graph has a cycle through a");
 //! assert_eq!(err.hint(), "remove the edge a->b");
 //! ```
 
 #![deny(missing_docs)]
 
+mod check;
 mod error;
 mod fill;
 mod macros;
 mod row;
 
+pub use check::{duplicate_wires, uncovered_classes};
 pub use error::{Error, ErrorFields};
 pub use fill::fill;
 pub use macros::{Catalog, CatalogRow};

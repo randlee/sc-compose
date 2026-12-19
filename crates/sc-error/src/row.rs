@@ -102,6 +102,8 @@ pub struct CodeRow {
     pub hint: &'static str,
     /// Placeholder names in declaration order; `Error::new` args follow it.
     pub params: &'static [&'static str],
+    /// True for a declared variant that reuses another row's wire string.
+    pub shares_wire: bool,
 }
 
 /// A declared error code; the row address is its identity.
@@ -146,6 +148,12 @@ impl Code {
     #[must_use]
     pub const fn hint(self) -> &'static str {
         self.0.hint
+    }
+
+    /// True when the row is a declared variant sharing an earlier row's wire.
+    #[must_use]
+    pub const fn shares_wire(self) -> bool {
+        self.0.shares_wire
     }
 
     /// Returns the placeholder names in declaration order.

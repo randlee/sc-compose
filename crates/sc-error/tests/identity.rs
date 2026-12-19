@@ -12,6 +12,7 @@ static CODE_A: CodeRow = CodeRow {
     message: "m",
     hint: "",
     params: &[],
+    shares_wire: false,
 };
 static CODE_B: CodeRow = CodeRow {
     wire: "SAME_CODE",
@@ -20,6 +21,7 @@ static CODE_B: CodeRow = CodeRow {
     message: "m",
     hint: "",
     params: &[],
+    shares_wire: false,
 };
 const CLASS_CONST: Class = Class::new(&ROW_A);
 const CODE_CONST: Code = Code::new(&CODE_A);
@@ -76,4 +78,12 @@ fn severity_spellings() {
     assert_eq!(Severity::Error.as_str(), "error");
     assert_eq!(Severity::Warning.to_string(), "warning");
     assert_eq!(Severity::Info.as_str(), "info");
+}
+
+#[test]
+fn duplicate_wires_flags_undeclared_repeats_for_hand_built_rows() {
+    let (a, b) = (Code::new(&CODE_A), Code::new(&CODE_B));
+    assert_eq!(sc_error::duplicate_wires(&[&[a, b]]), ["SAME_CODE"]);
+    assert_eq!(sc_error::duplicate_wires(&[&[a], &[b]]), ["SAME_CODE"]);
+    assert!(sc_error::duplicate_wires(&[&[a]]).is_empty());
 }

@@ -3,7 +3,8 @@
 use sc_error::{Class, Code, Severity};
 use std::collections::HashSet;
 
-sc_error::error_codes! {
+mod codes {
+    sc_error::error_codes! {
     classes { GRAPH, POUR, }
     DEMO_GRAPH_CYCLE as demo_graph_cycle(node, edge) => GRAPH, Error,
         "graph has a cycle through {node}", "remove the edge {edge}";
@@ -14,6 +15,11 @@ sc_error::error_codes! {
     DEMO_WARN_BRACES as demo_warn_braces(name) => POUR, Warning,
         "literal {{name}} is {name}", "use {{braces}}";
     DEMO_BAD_PLACEHOLDER as demo_bad_placeholder(a) => POUR, Error, "{a} and {zzz}", "";
+    DEMO_PATH_INVALID as demo_path_invalid(path) => POUR, Error, "invalid path {path}", "";
+    DEMO_PATH_INVALID_STAGED as demo_path_invalid_staged(path) shares DEMO_PATH_INVALID
+        => GRAPH, Warning, "invalid staged path {path}", "restage",
+        description = "Variant of DEMO_PATH_INVALID raised while staging.";
+    }
 }
 
 #[test]
@@ -27,11 +33,13 @@ fn all_lists_codes_in_declaration_order() {
             "DEMO_POUR_DETAIL",
             "DEMO_NOTICE_SKIPPED",
             "DEMO_WARN_BRACES",
-            "DEMO_BAD_PLACEHOLDER"
+            "DEMO_BAD_PLACEHOLDER",
+            "DEMO_PATH_INVALID",
+            "DEMO_PATH_INVALID"
         ]
     );
     assert_eq!(codes::ALL[0], codes::DEMO_GRAPH_CYCLE);
-    assert_eq!(codes::ALL.len(), 6);
+    assert_eq!(codes::ALL.len(), 8);
 }
 
 #[test]
@@ -66,6 +74,7 @@ fn catalog_matches_all_row_for_row() {
     assert_eq!(catalog.errors.len(), codes::ALL.len());
     for (row, code) in catalog.errors.iter().zip(codes::ALL) {
         assert_eq!(row.code, code.wire());
+        assert_eq!(row.shares_wire, code.shares_wire());
         assert_eq!(row.class, code.class().name());
         assert_eq!(row.severity, code.severity());
         assert_eq!(row.message, code.message());
@@ -87,11 +96,16 @@ fn catalog_row_is_full_data_for_one_code() {
 }
 
 #[test]
-fn wire_strings_and_constructor_names_are_unique() {
+fn wire_strings_are_unique_except_the_declared_variant() {
     let wires: HashSet<&str> = codes::ALL.iter().map(|c| c.wire()).collect();
-    assert_eq!(wires.len(), codes::ALL.len());
+    assert_eq!(wires.len(), codes::ALL.len() - 1);
+    assert!(sc_error::duplicate_wires(&[codes::ALL]).is_empty());
     let codes_set: HashSet<Code> = codes::ALL.iter().copied().collect();
-    assert_eq!(codes_set.len(), codes::ALL.len());
+    assert_eq!(
+        codes_set.len(),
+        codes::ALL.len(),
+        "variant rows keep their own identity"
+    );
     let classes: HashSet<Class> = codes::CLASSES.iter().copied().collect();
     assert_eq!(classes.len(), 2);
 }
@@ -158,4 +172,55 @@ fn constructor_name_check_accepts_only_the_lower_cased_wire() {
     assert!(!check("ERR_A", "err_a_1"));
     assert!(!check("ERR_A", "ERR_A"));
     assert!(check("", ""));
+}
+
+#[test]
+fn shared_wire_variant_has_its_own_class_severity_message_and_catalog_text() {
+    let (primary, variant) = (codes::DEMO_PATH_INVALID, codes::DEMO_PATH_INVALID_STAGED);
+    assert_eq!(primary.wire(), variant.wire());
+    assert_ne!(primary, variant);
+    assert!(!primary.shares_wire() && variant.shares_wire());
+    let err = codes::demo_path_invalid_staged("p");
+    assert_eq!(err.code(), Some(variant));
+    assert_eq!(err.class(), codes::GRAPH);
+    assert_eq!(err.severity(), Severity::Warning);
+    assert_eq!(err.message(), "invalid staged path p");
+    assert_eq!(codes::demo_path_invalid("p").class(), codes::POUR);
+    let (row, plain) = (&codes::CATALOG.errors[7], &codes::CATALOG.errors[6]);
+    assert_eq!(row.code, plain.code);
+    assert_eq!(
+        row.description,
+        "Variant of DEMO_PATH_INVALID raised while staging."
+    );
+    assert_eq!(plain.description, "");
+}
+
+#[test]
+fn duplicate_wires_reports_only_undeclared_sharing() {
+    let twice = [codes::ALL, codes::ALL];
+    let mut bad = sc_error::duplicate_wires(&twice);
+    bad.sort_unstable();
+    bad.dedup();
+    assert_eq!(
+        bad.len(),
+        codes::ALL.len() - 1,
+        "every wire repeats across the two lists"
+    );
+    let orphan = [codes::DEMO_PATH_INVALID_STAGED];
+    assert_eq!(sc_error::duplicate_wires(&[&orphan]), ["DEMO_PATH_INVALID"]);
+}
+
+#[test]
+fn uncovered_classes_lists_classes_missing_from_a_table() {
+    let full = [(codes::GRAPH, 1), (codes::POUR, 2)];
+    assert!(sc_error::uncovered_classes(&full, codes::CLASSES).is_empty());
+    let partial = [(codes::POUR, "x")];
+    assert_eq!(
+        sc_error::uncovered_classes(&partial, codes::CLASSES),
+        [codes::GRAPH]
+    );
+    assert_eq!(
+        sc_error::uncovered_classes::<u8>(&[], codes::CLASSES).len(),
+        2
+    );
 }

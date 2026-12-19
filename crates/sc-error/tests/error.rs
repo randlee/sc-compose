@@ -4,11 +4,13 @@ use sc_error::{Class, Code, Error, Severity};
 use std::error::Error as StdError;
 use std::fmt;
 
-sc_error::error_codes! {
+mod codes {
+    sc_error::error_codes! {
     classes { RESOLVE, NOTICE }
     T_MISSING as t_missing(path) => RESOLVE, Error, "cannot find {path}", "check {path}";
     T_FAMILY as t_family() => RESOLVE, Error, "family code", "";
     T_NOTE as t_note(what) => NOTICE, Warning, "note {what}", "";
+    }
 }
 
 #[derive(Debug)]
@@ -90,13 +92,12 @@ fn with_message_on_uncoded_replaces_the_message() {
 }
 
 #[test]
-fn detail_round_trips_by_type_and_is_replaced_by_the_next() {
+fn detail_round_trips_by_type_and_the_same_type_replaces() {
     let err = codes::t_family().with_detail(Located { line: 4 });
     assert_eq!(err.detail::<Located>(), Some(&Located { line: 4 }));
     assert_eq!(err.detail::<String>(), None);
-    let err = err.with_detail(String::from("later"));
-    assert_eq!(err.detail::<Located>(), None);
-    assert_eq!(err.detail::<String>().map(String::as_str), Some("later"));
+    let err = err.with_detail(Located { line: 5 });
+    assert_eq!(err.detail::<Located>(), Some(&Located { line: 5 }));
     assert_eq!(codes::t_family().detail::<Located>(), None);
 }
 
@@ -144,7 +145,7 @@ fn display_is_the_message_and_debug_names_code_without_the_detail() {
     let debug = format!("{err:?}");
     assert!(debug.contains("T_MISSING"), "{debug}");
     assert!(debug.contains("cannot find p"), "{debug}");
-    assert!(debug.contains("has_detail: true"), "{debug}");
+    assert!(debug.contains("details: 1"), "{debug}");
     assert!(!debug.contains("99"), "{debug}");
 }
 
@@ -171,4 +172,44 @@ fn error_crosses_threads_and_boxes() {
     assert_eq!(text, "cannot find t");
     let boxed: Box<dyn StdError + Send + Sync> = Box::new(codes::t_family());
     assert_eq!(boxed.to_string(), "family code");
+}
+
+#[test]
+fn details_of_different_types_coexist_and_survive_clone() {
+    let err = codes::t_family()
+        .with_detail(Located { line: 1 })
+        .with_detail(String::from("chain"))
+        .with_detail(7_u32)
+        .with_detail(Located { line: 2 });
+    assert_eq!(err.detail::<Located>(), Some(&Located { line: 2 }));
+    assert_eq!(err.detail::<String>().map(String::as_str), Some("chain"));
+    assert_eq!(err.detail::<u32>(), Some(&7));
+    assert_eq!(err.detail::<u64>(), None);
+    assert!(format!("{err:?}").contains("details: 3"));
+    assert_eq!(err.clone().detail::<u32>(), Some(&7));
+}
+
+#[test]
+fn message_is_borrowed_and_fixed_at_construction() {
+    let err = codes::t_missing("a");
+    let first: &str = err.message();
+    assert_eq!(first, "cannot find a");
+    assert!(
+        core::ptr::eq(first, err.message()),
+        "same buffer on every call"
+    );
+    assert_eq!(err.fields().message, "cannot find a");
+}
+
+#[test]
+fn with_severity_overrides_the_row_default_for_that_error_only() {
+    let err = codes::t_family().with_severity(Severity::Warning);
+    assert_eq!(err.severity(), Severity::Warning);
+    assert_eq!(err.fields().severity, Severity::Warning);
+    assert_eq!(err.code().map(Code::severity), Some(Severity::Error));
+    assert_eq!(codes::t_family().severity(), Severity::Error);
+    let note = codes::t_note("n").with_severity(Severity::Error);
+    assert_eq!(note.severity(), Severity::Error);
+    let bare = Error::uncoded(codes::NOTICE, "m").with_severity(Severity::Info);
+    assert_eq!(bare.severity(), Severity::Info);
 }

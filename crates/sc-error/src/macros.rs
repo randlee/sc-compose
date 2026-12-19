@@ -22,7 +22,7 @@ pub struct Catalog {
 pub struct CatalogRow {
     /// Wire spelling.
     pub code: &'static str,
-    /// Module path of the generated `codes` module.
+    /// Module path of the macro call site, for example `my_crate::codes`.
     pub module: &'static str,
     /// Class name.
     pub class: &'static str,
@@ -34,10 +34,20 @@ pub struct CatalogRow {
     pub placeholders: &'static [&'static str],
     /// Hint template.
     pub hint: &'static str,
+    /// Catalog-only documentation text; empty unless the row declares one.
+    pub description: &'static str,
+    /// True when this row is a declared variant sharing an earlier row's wire.
+    pub shares_wire: bool,
 }
 
 /// Support for the macro expansion; not public API.
 pub mod private {
+    /// Last element; the macro uses it to let an optional `shares` clause override a default.
+    #[must_use]
+    pub const fn last<T: Copy, const N: usize>(items: [T; N]) -> T {
+        items[N - 1]
+    }
+
     /// True when `ctor` is `wire` lower-cased (the macro checks this at compile time).
     #[must_use]
     pub const fn ctor_matches(wire: &str, ctor: &str) -> bool {
@@ -63,12 +73,18 @@ pub mod private {
 /// ```text
 /// error_codes! {
 ///     classes { CLASS, CLASS, ... }                 // one or more, trailing comma ok
-///     WIRE as ctor(param, param, ...) => CLASS, Severity, "message", "hint";   // zero or more
+///     NAME as ctor(param, ...) [shares WIRE] => CLASS, Severity, "message", "hint"
+///         [, description = "catalog text"];         // zero or more rows, each ends with ';'
 /// }
 /// ```
 ///
-/// * `WIRE` is the code identifier; its text is the wire string.
-/// * `ctor` is the constructor name and must be `WIRE` lower-cased. A
+/// * `NAME` is the code identifier; its text is the wire string unless the
+///   row has a `shares WIRE` clause, which makes `WIRE` the wire string and
+///   marks the row as a declared variant of an earlier row (see
+///   [`duplicate_wires`](crate::duplicate_wires)).
+/// * `description` is optional catalog-only text for rows whose message is
+///   just `{detail}`; it defaults to the empty string.
+/// * `ctor` is the constructor name and must be `NAME` lower-cased. A
 ///   `macro_rules!` macro cannot change case, so the row names it and a
 ///   compile-time check rejects a mismatch.
 /// * `param` names are the placeholders, in the order the constructor takes
@@ -79,9 +95,10 @@ pub mod private {
 ///
 /// # Expansion
 ///
-/// Emits `pub mod codes` containing: a `Class` const per class; a `Code`
-/// const per row; `ALL: &[Code]`; `CLASSES: &[Class]`; `CATALOG: Catalog`;
-/// and one `pub fn ctor(param: impl Display, ..) -> Error` per row. Each
+/// Emits bare items at the call site (a library calls it from `src/codes.rs`,
+/// giving `crate::codes::X`): a `Class` const per class; a `Code` const per
+/// row; `ALL: &[Code]`; `CLASSES: &[Class]`; `CATALOG: Catalog`; and one
+/// `pub fn ctor(param: impl Display, ..) -> Error` per row. Each
 /// class and code owns a hidden `static` row inside its const, so identity
 /// is the row address.
 ///
@@ -92,7 +109,7 @@ pub mod private {
 ///     classes { PARSE }
 ///     PARSE_BAD_TOKEN as parse_bad_token(token) => PARSE, Error, "bad token {token}", "";
 /// }
-/// assert_eq!(codes::parse_bad_token("x").to_string(), "bad token x");
+/// assert_eq!(parse_bad_token("x").to_string(), "bad token x");
 /// ```
 ///
 /// A constructor that is not the lower-cased name does not compile:
@@ -111,19 +128,17 @@ pub mod private {
 ///     classes { PARSE }
 ///     PARSE_BAD_TOKEN as parse_bad_token(token) => PARSE, Error, "bad token {token}", "";
 /// }
-/// let _ = codes::parse_bad_token();
+/// let _ = parse_bad_token();
 /// ```
 #[macro_export]
 macro_rules! error_codes {
     (
         classes { $($class:ident),+ $(,)? }
         $(
-            $name:ident as $ctor:ident ( $($param:ident),* $(,)? )
-                => $cls:ident, $sev:ident, $msg:literal, $hint:literal ;
+            $name:ident as $ctor:ident ( $($param:ident),* $(,)? ) $(shares $wire:ident)?
+                => $cls:ident, $sev:ident, $msg:literal, $hint:literal $(, description = $desc:literal)? ;
         )*
     ) => {
-        /// Declared classes, codes, catalog and constructors.
-        pub mod codes {
             $(
                 #[doc = concat!("Class `", stringify!($class), "`.")]
                 pub const $class: $crate::Class = {
@@ -135,12 +150,13 @@ macro_rules! error_codes {
                 #[doc = concat!("Code `", stringify!($name), "`: ", $msg)]
                 pub const $name: $crate::Code = {
                     static ROW: $crate::CodeRow = $crate::CodeRow {
-                        wire: stringify!($name),
+                        wire: $crate::__private::last([stringify!($name) $(, stringify!($wire))?]),
                         class: $cls,
                         severity: $crate::Severity::$sev,
                         message: $msg,
                         hint: $hint,
                         params: &[$(stringify!($param)),*],
+                        shares_wire: $crate::__private::last([false $(, !stringify!($wire).is_empty())?]),
                     };
                     $crate::Code::new(&ROW)
                 };
@@ -165,15 +181,16 @@ macro_rules! error_codes {
                 version: env!("CARGO_PKG_VERSION"),
                 classes: &[$(stringify!($class)),+],
                 errors: &[$($crate::CatalogRow {
-                    code: stringify!($name),
+                    code: $crate::__private::last([stringify!($name) $(, stringify!($wire))?]),
                     module: module_path!(),
                     class: stringify!($cls),
                     severity: $crate::Severity::$sev,
                     message: $msg,
                     placeholders: &[$(stringify!($param)),*],
                     hint: $hint,
+                    description: concat!("" $(, $desc)?),
+                    shares_wire: $crate::__private::last([false $(, !stringify!($wire).is_empty())?]),
                 }),*],
             };
-        }
     };
 }
