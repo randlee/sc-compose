@@ -1,0 +1,83 @@
+{
+ "module": "sc-composer-beads",
+ "supersedes": "w2_8 in wave-2.request.json. w2_11 drops crates/sc-compose/src/commands/bead.rs, config_context.rs, tests/cli/fuzz_regressions.rs, bindings/sc-composer-beads-python/src/{lib,direct}.rs (picked by w2_8a) and the sc-lint.toml entry of crates/sc-composer-beads/src/error/codes.rs (w2_8z). Placeholder <TBD-proto> = the rebased scratch/phase-aa-beads commit list after 0e085661.",
+ "wave": 2,
+ "reuse_source": "scratch/phase-aa-beads (currently 6602f679, based on 0e085661)",
+ "cross_module_needs": [
+  {
+   "bead": "w2_8b",
+   "needs": "sc-composer beads delivering public_path_display (W2.3), codes::WARN_BEADS_STAGING_CLEANUP, error_diagnostics(&Error), Diagnostic.code: sc_error::Code, removal of msg!"
+  },
+  {
+   "bead": "w3_1",
+   "note": "move the picked CLASS_EXIT (REQUEST 3, EXECUTION 2, ADAPTER 2) from commands/bead.rs into exit_codes.rs; its coverage test iterates sc_composer_beads::codes::CLASSES"
+  },
+  {
+   "bead": "w3_3",
+   "note": "error_codes() from sc_composer_beads::codes::ALL (52 rows, 50 wires; de-duplicate the two shares rows by wire); CLASS_EXCEPTION keyed REQUEST/EXECUTION/ADAPTER; details via error.detail::<T>(), stage via error_stage"
+  },
+  {
+   "bead": "w2_11",
+   "note": "drops the beads files listed in supersedes"
+  }
+ ],
+ "work": [
+  {
+   "id": "w2_8a",
+   "title": "W2.8a sc-composer-beads, CLI and beads wheel: cherry-pick the beads prototype onto sc_error (ADR-0029 D2)",
+   "description": "GOAL: land the whole-crate conversion of sc-composer-beads, its CLI consumer and its Python wheel consumer exactly as prototyped. Rand: the prototype is the spec; no deltas.\n\nSOURCE: `git cherry-pick` the commits of branch `scratch/phase-aa-beads` after `0e085661` (the sc-error prototype that w1_1 lands; the branch is rebased by arch-comp, so the final hash list replaces the placeholder): <TBD-proto>. At the time of writing that is one commit, `6602f679` \"proto: sc-composer-beads on sc-error (whole-crate conversion, measured)\" (42 files, +1979/-2603 raw). Resolve conflicts toward the prototype. THIS BEAD IS THE ONLY BEAD THAT PICKS IT: it also touches crates/sc-compose (commands/bead.rs, config_context.rs, Cargo.toml, tests/cli/fuzz_regressions.rs), bindings/sc-composer-beads-python (src/lib.rs, src/direct.rs), boundaries/{sc-composer-beads/host-neutral-library,sc-compose/cli-facade}.toml, root Cargo.toml and Cargo.lock; the CLI and wheel planners must not write beads for those files (w2_11 drops them; w3_1/w3_3 start from the picked state). Drop from the pick only the root Cargo.toml `sc-error` line and Cargo.lock hunks if w1_1 already carries them (regenerate Cargo.lock with `cargo check`), and delete crates/sc-composer-beads/PROTOTYPE-BEADS.md.\n\nWHAT LANDS (from the prototype commit; do not restate or re-derive): crates/sc-composer-beads/src/codes.rs (52 rows for 50 wires, classes REQUEST, EXECUTION, ADAPTER; shares rows BEADS_GRAPH_PLAN_PATH_INVALID -> BEADS_OUTPUT_PATH_INVALID and BEADS_GRAPH_PLAN_CHANGED -> BEADS_GRAPH_CONFLICT; the four no-variant rows PREVIEW_POUR_FAILED, POUR_FAILED, RECEIPT_DESERIALIZATION_FAILED, OUTPUT_SERIALIZATION_FAILED; GRAPH_CODES), error.rs helpers, typed details (MissingEdges, GraphChanges, GraphCommand, EdgeConflict, PathRule, GraphApplyPartial), ROW_STAGES and `error_stage`, `error_code`, `ErrorJson` (key order code, message, details, recovery), `cleanup_failed` (primary error plus Cleanup detail; source() changes), `BeadComposeError = sc_error::Error`; deletion of error/codes.rs, the 48-variant enum, BeadErrorClass, BeadCode, `*_CODE` consts and the local `fill!`; the converted call sites, tests, CLI `CLASS_EXIT` table in commands/bead.rs and wheel edits.\n\nDELIBERATE DELTAS: none to the code. Consequences the integrator needs (not edits here): w3_1 moves the picked `CLASS_EXIT` (REQUEST 3, EXECUTION 2, ADAPTER 2) from commands/bead.rs into the one table in exit_codes.rs; w3_3 builds `error_codes()` from `sc_composer_beads::codes::ALL` (two shares rows repeat a wire: de-duplicate by wire); the prototype's `direct_failure(code, ..)` calls `Error::new` with a run-time code (error.rs, 1 site) which intent Bead rule 2 forbids elsewhere: leave it and list it in the closing result for arch-comp.\n\nRECORDS edited here (the prototype changes no document): CHANGELOG.md Unreleased, one line per removed or changed public item naming its replacement: `BeadComposeError` variants (alias of `sc_error::Error`), `BeadErrorClass` (`Error::class()` vs `codes::REQUEST|EXECUTION|ADAPTER`), `*_CODE` consts and `GRAPH_CODES` (`codes::*`), `BeadComposeError::code()` (`error_code`, `Error::code()`), `stage()` (`error_stage`), `cleanup_warning()` (free fn `cleanup_warning`), `impl Serialize for BeadComposeError` (`ErrorJson`), `CleanupFailed::source()` behaviour, io sources stored as `Arc` (downcast `std::io::Error`); docs/error-code-registry.md lines 192, 253-254 (`BeadComposeError::code()` / `*_CODE` text); docs/architecture.md section 18.1 last row and the beads-named lines of 297-299, 913-938, 1877-1913. ADR-0021 and the ADR-0029 `ErrorJson`/stage lines are already amended on the plan branch.\n\nGATES (all must pass on the picked tree; the sc-composer side is not converted yet, so beads compiles against the current composer until w2_8b): `cargo test -p sc-composer-beads`, `cargo clippy -p sc-composer-beads -p sc-compose -p sc-composer-beads-python --all-targets -- -D warnings`, maturin develop + pytest in bindings/sc-composer-beads-python (163 passed, 3 CI-only skips at 6602f679), `just lint \"\" windows` (15 steps), `cargo xwin test --no-run`.\nBUDGET: measured at 6602f679 with sc-lint 0.8.9: sc-composer-beads 6890 -> 6736 (-154), beads wheel 733 -> 730 (-3), sc-compose 5120 -> 5119 (-1) = -158 (codes.rs +144, error.rs -134, error_json.rs -70, execute.rs -23, direct.rs -20, pour.rs -9, runner.rs -9, render.rs -8, snapshot.rs -7, lib.rs +3, rest -1..-5). x0.85 = -134 (range -126..-142). line_budget -134.\n\nTraceability: ADR-0029 D1, D2, D5; ANC-001, ANC-002, ANC-004, ANC-005.\n\nBead rules: docs/plans/phase-aa/intent.md, Bead rules (applies in full).",
+   "dev": "comp",
+   "module": "sc-composer-beads",
+   "paths": "crates/sc-composer-beads, crates/sc-compose/src/commands/bead.rs, crates/sc-compose/src/config_context.rs, crates/sc-compose/Cargo.toml, crates/sc-compose/tests/cli/fuzz_regressions.rs, bindings/sc-composer-beads-python/src, boundaries/sc-composer-beads/host-neutral-library.toml, boundaries/sc-compose/cli-facade.toml, Cargo.toml, Cargo.lock, CHANGELOG.md, docs/error-code-registry.md, docs/architecture.md",
+   "commands": "git cherry-pick <TBD-proto>; cargo test -p sc-composer-beads; cargo clippy -p sc-composer-beads -p sc-compose -p sc-composer-beads-python --all-targets -- -D warnings; just lint \"\" windows; maturin develop + pytest (bindings/sc-composer-beads-python); uvx -q --from sc-lint==0.8.9 python -m sc_lint.lint_line_counts --json",
+   "needs": [
+    "w1_1"
+   ],
+   "stage": "dev",
+   "line_budget": -134
+  },
+  {
+   "id": "w2_8b",
+   "title": "W2.8b sc-composer-beads: composer-side edges the prototype leaves (msg!/fill, public_path_display, cleanup code, diagnostics) (ADR-0029 D4)",
+   "description": "GOAL: the part of the beads conversion the prototype does not cover, because the prototype left sc-composer unconverted. NEEDS w2_8a and the sc-composer conversion beads (cross-module need below). After sc-composer removes `msg!`, `fill`, `DiagnosticCode`, `ComposeError::diagnostics()` and its own verbatim-prefix rule, sc-composer-beads must use their replacements (ADR-0029 D4). Edits, by file (line numbers at develop 7d196b7b; match by symbol after the pick):\n(1) `sc_composer::msg!(T, a, b)` -> `sc_error::fill(T, &[&a, &b])` and `sc_composer::fill` -> `sc_error::fill`: request.rs:107, graph.rs:341,465, snapshot.rs:130, render.rs:178, relation_rules.rs:126,153,192,240,251, execute.rs:688,703, error.rs (`unconfirmed_apply_reconcile` and `GraphPlanChanged` recovery). Same single-pass substitution; templates in error/messages.rs keep their `{0}` text.\n(2) paths.rs: delete `without_verbatim_prefix` and both `public_path_display` bodies (paths.rs:11-35, 64-79); non-test `pub(crate) use sc_composer::public_path_display;`; keep the `#[cfg(test)]` PUBLIC_PATH_MARKER seam as a wrapper around the composer fn; keep `public_path_buf`, `Presented`, `rewrite_stage_paths`, `present_snapshot_paths`. The Windows verbatim/UNC tests (paths.rs 120-139) and the `without_verbatim_prefix` table (direct.rs:620,1155-1170) move to the composer's `public_path_display` table test (W2.3); name it as the cover in the closing result and add `public_path_display_is_the_composer_rule` here (plain spelling equals `sc_composer::public_path_display`).\n(3) `DiagnosticCode::WarnBeadsStagingCleanup` at direct.rs:94 and error_json.rs:12 -> `sc_composer::codes::WARN_BEADS_STAGING_CLEANUP` (`.wire()` for the string; `Diagnostic::new(severity, code, message)` as the composer's converted signature).\n(4) render.rs:94 `diagnostic.code.as_str()` -> `.wire()`; render.rs:101-109 `compose_failure(error)` reads `sc_composer::error_diagnostics(&error)` (was `error.diagnostics()`), takes `sc_error::Error`; render.rs:114 `render_failure` keeps `error.message()`.\nBehaviour is unchanged on every platform; verified by the existing suites plus `cargo xwin test --no-run -p sc-composer-beads`.\nCROSS-MODULE NEED (integrator resolves ids): sc-composer beads delivering `public_path_display` (W2.3), `codes::WARN_BEADS_STAGING_CLEANUP`, `error_diagnostics`, `Diagnostic.code: sc_error::Code`, and the removal of `msg!`.\nBUDGET: not in the prototype. Estimate from the base files: paths.rs removes 20 production lines (`without_verbatim_prefix` 15, `#[cfg(windows)]` fn 4, cfg(not windows, not test) body 1) and adds 3 (`pub(crate) use`, its cfg, one seam call) = -17; the fill/diagnostic/code swaps are line-neutral (0). x0.85 = -14 (range -14..-15). line_budget -14.\n\nTraceability: ADR-0029 D2, D4; ANC-002.\n\nBead rules: docs/plans/phase-aa/intent.md, Bead rules (applies in full).",
+   "dev": "comp",
+   "module": "sc-composer-beads",
+   "paths": "crates/sc-composer-beads/src/{paths,direct,render,snapshot,request,graph,relation_rules,execute,error,error_json}.rs",
+   "commands": "cargo check -p sc-composer-beads; cargo test -p sc-composer-beads; cargo xwin test --no-run -p sc-composer-beads; uvx -q --from sc-lint==0.8.9 python -m sc_lint.lint_line_counts --json",
+   "needs": [
+    "w1_1",
+    "w2_8a"
+   ],
+   "stage": "dev",
+   "line_budget": -14
+  },
+  {
+   "id": "w2_8z",
+   "title": "W2.8z sc-composer-beads module gate: byte-identity, real-bd, line checks",
+   "description": "GOAL: close the beads module of wave 2 after the sc-composer beads have landed: no new production code; fix only what the gates report and name each fix as a finding. NEEDS w2_8a, w2_8b. RUN and attach output: `cargo check -p sc-composer-beads -p sc-composer-beads-python -p sc-compose`; `cargo test -p sc-composer-beads`; `cargo xwin test --no-run -p sc-composer-beads`; maturin develop + pytest for bindings/sc-composer-beads-python; the prototype's 20-request CLI byte-identity run (40 runs, `--json` and human, base CLI vs integration CLI, normalising only binary name, log timestamps and `elapsed_ms`; prototype script scratchpad `beads/bytediff.py`, uncommitted: run it uncommitted or commit a python3 script under scripts/, state which); pinned-bd real-bd `BD_EXECUTABLE=<bd 1.3.1> python3 scripts/test_real_bd.py` (serial, once; the prototype could not run it); one sc-lint line-count run: sc-composer-beads <= 6736 + 0 (cap 6890), beads wheel <= 730, no function-length or sc-boundary finding; remove the `crates/sc-composer-beads/src/error/codes.rs` entry from sc-lint.toml once (w2_11 does not). Report the net production delta against w2_8a (-134) and w2_8b (-14) and any overage as a finding.\n\nTraceability: ADR-0029 D5; ANC-004, ANC-005, ANC-008.\n\nBead rules: docs/plans/phase-aa/intent.md, Bead rules (applies in full).",
+   "dev": "comp",
+   "module": "sc-composer-beads",
+   "paths": "sc-lint.toml (one exclusion entry)",
+   "commands": "cargo test -p sc-composer-beads; cargo xwin test --no-run -p sc-composer-beads; BD_EXECUTABLE=<pinned bd 1.3.1> python3 scripts/test_real_bd.py; uvx -q --from sc-lint==0.8.9 python -m sc_lint.lint_line_counts --json",
+   "needs": [
+    "w1_1",
+    "w2_8a",
+    "w2_8b"
+   ],
+   "stage": "dev",
+   "line_budget": 0
+  }
+ ],
+ "wave_end": {
+  "mode": "aggressive",
+  "scope": [
+   "crates/sc-composer-beads",
+   "crates/sc-compose/src/commands/bead.rs",
+   "bindings/sc-composer-beads-python/src"
+  ],
+  "reduce": [
+   "sc-composer-beads"
+  ],
+  "note": "review beads (hexide_wave_review_<n> per reduce target, quality_wave_review, triage) are poured by the wave-end request and block on the dev beads through hexide-wave-end.relations.json; merge scope/reduce into the wave-2 wave-end request."
+ }
+}
