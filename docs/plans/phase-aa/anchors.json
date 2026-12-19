@@ -202,6 +202,31 @@
    "exclude": [],
    "promoted_to": null,
    "question_overrides": {}
+  },
+  {
+   "id": "ANC-009",
+   "source_type": "ANC",
+   "source_ref": null,
+   "statement": "sc-error is the one standard for error codes across all of Rand's repositories: its API names nothing repo-specific, so any repo adopts it without changes to sc-error.",
+   "quote": "I look at this tool and ending discussions about how error codes are handled across all repos.",
+   "kind": "directive",
+   "stated_by": "randlee",
+   "stated_at": "2026-12-18",
+   "context": "Rand, arch-comp session",
+   "summary": "sc-error is the cross-repo error standard",
+   "scope": "sc-error",
+   "deterministic_check": "grep of crates/sc-error finds no sc-compose, composer, beads or ATM names; sc-error has no dependencies",
+   "fixtures": {
+    "pass": [],
+    "fail": []
+   },
+   "status": "proposed",
+   "version": 1,
+   "beads": [],
+   "history": [],
+   "exclude": [],
+   "promoted_to": null,
+   "question_overrides": {}
   }
  ]
 }

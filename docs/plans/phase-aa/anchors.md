@@ -31,3 +31,7 @@
 - **ANC-008** Nothing merges unless lint, tests and CI are green and no known bug remains.
   - Quote: "We can't release software with known bugs"
   - Check: landing PR CI green; just lint with windows scope passes; no open defect finding
+
+- **ANC-009** sc-error is the one standard for error codes across all of Rand's repositories: its API names nothing repo-specific, so any repo adopts it without changes to sc-error.
+  - Quote: "I look at this tool and ending discussions about how error codes are handled across all repos."
+  - Check: grep of crates/sc-error finds no sc-compose, composer, beads or ATM names; sc-error has no dependencies
