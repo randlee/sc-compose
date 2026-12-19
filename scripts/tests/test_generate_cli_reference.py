@@ -79,7 +79,7 @@ class GenerateCliReferenceTests(unittest.TestCase):
     def test_missing_docli_names_pinned_install(self):
         done = run(self.out, "--write", docli="docli-does-not-exist")
         self.assertNotEqual(done.returncode, 0)
-        self.assertIn("sc-docli --version 0.2.0", done.stderr)
+        self.assertIn("sc-docli --version 0.3.0", done.stderr)
 
 
 def fake_tool(directory: Path, name: str, body: str) -> Path:
@@ -120,7 +120,7 @@ class DocliProvisioningTests(unittest.TestCase):
         fake_tool(self.bin, "docli", 'echo "docli 0.1.9"\n')
         done = self.invoke()
         self.assertNotEqual(done.returncode, 0)
-        self.assertIn("docli 0.2.0 required, found docli 0.1.9", done.stderr)
+        self.assertIn("docli 0.3.0 required, found docli 0.1.9", done.stderr)
 
     def test_missing_docli_fails_closed_without_install_flag(self):
         done = self.invoke()
@@ -130,11 +130,11 @@ class DocliProvisioningTests(unittest.TestCase):
     def test_install_flag_runs_pinned_locked_install_then_checks_version(self):
         log = Path(self._tmp.name) / "cargo.log"
         real = shutil.which("docli")
-        self.assertIsNotNone(real, "real docli 0.2.0 must be installed for this test")
+        self.assertIsNotNone(real, "real docli 0.3.0 must be installed for this test")
         # Fake cargo "installs" by exposing the real pinned docli on the fake bin dir.
         fake_tool(self.bin, "cargo", f'echo "$@" > {log}\nln -s {real} {self.bin}/docli\n')
         done = self.invoke("--install-docli")
-        self.assertEqual(log.read_text(encoding="utf-8").strip(), "install sc-docli --version 0.2.0 --locked")
+        self.assertEqual(log.read_text(encoding="utf-8").strip(), "install sc-docli --version 0.3.0 --locked")
         self.assertEqual(done.returncode, 1, done.stderr)  # provisioned; outputs absent -> stale, not a docli error
         self.assertIn("out of date", done.stderr)
 
