@@ -233,14 +233,35 @@ run-time code choice at `renderer.rs:484`) on a `proto/` branch.
 
 ### D7. Error catalog for documentation
 
-`error_codes!` also emits each crate's catalog as data, written to a JSON
-file at build or test time, for sc-docli to generate error documentation.
-One catalog per crate: crate, module, code, class, severity, message
-template with its placeholders, and hint. Adapters add what they own in
-their own catalog keyed by code: exit status (CLI), Python exception type
-(wheels), and links back to the CLI command or HTTP endpoint that can raise
-the error. The format, file location and versioning are agreed with the
-sc-docli owner before the catalog bead is poured; `sc-error` stays generic.
+Agreed with doc-lead@docli, 2026-12-18; it maps onto docli's existing CLI
+`error_codes` section ({code, meaning, exit_code?}) and extends it.
+
+- **Source.** `error_codes!` emits a `CATALOG` constant (or fn) per crate. It
+  writes no files during compilation.
+- **Files.** One committed file per crate, `docs/errors/<crate>.errors.json`,
+  and one overlay file per adapter, keyed by code. A snapshot test serializes
+  `CATALOG`; it regenerates the file only under an explicit command or
+  environment variable and otherwise fails on any diff (the same pattern as
+  sc-runtime#436 for OpenAPI). `<cli> errors --json` may print the same data.
+- **Base fields** (per crate): `schema: "sc-error/catalog/1"`, crate,
+  version, classes `[{name, description}]`, and errors `[{code, crate,
+  module, class, severity, message, placeholders: [{name, type?,
+  description?}], hint, description (markdown), since, deprecated?}]`.
+- **Overlay fields** (per adapter, keyed by code): `exit_status` (CLI),
+  `python_exception` (wheels), and `raised_by: [link]`. A link is typed:
+  `{kind: "cli", command: ["sc-compose", "render"]}`, `{kind: "http",
+  method, path}` or `{kind: "http", operation_id}`, `{kind: "mcp", tool}`,
+  `{kind: "doc", path}`.
+- **Uniqueness.** A wire code is unique across the whole catalog namespace,
+  which is every crate that can reach one consumer; owner prefixes (`ERR_`,
+  `BEADS_`, `ATM_`) keep it so. docli rejects a code in two base files, or an
+  overlay field that disagrees with its base, as `DOCLI.INPUT_INVALID`.
+- **Schema.** `schemas/catalog-1.json` ships with `sc-error`. Adding an
+  optional field stays at `/1`; removing or renaming a field, or changing a
+  type, is `/2`. docli reads the current and previous major version and keeps
+  unknown keys.
+- **Fields `sc-error` cannot know** (`description`, `since`, placeholder
+  types) are optional macro row attributes, so the catalog stays one source.
 
 ## Consequences
 

@@ -41,9 +41,9 @@ ATM's work.
 
 ## Error catalog for sc-docli (ADR-0029 D7)
 
-A catalog bead is added once the format is agreed with doc-lead@docli
-(proposal sent 2026-12-18): per-crate JSON from `error_codes!`, plus adapter
-catalogs for exit status, Python exception and CLI/HTTP links.
+Format agreed with doc-lead@docli (2026-12-18), recorded in ADR-0029 D7.
+Delivered by bead W3.6: committed `docs/errors/<crate>.errors.json` from a
+snapshot test, plus CLI and wheel overlays with typed `raised_by` links.
 
 ## Out of scope
 
