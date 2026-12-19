@@ -19,7 +19,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_HTML = REPO_ROOT / "site" / "cli"
 DEFAULT_MARKDOWN = REPO_ROOT / "crates" / "sc-compose" / "docs" / "reference" / "cli-reference.md"
-DOCLI_VERSION = "0.2.0"
+DOCLI_VERSION = "0.3.0"
 INSTALL_COMMAND = ["cargo", "install", "sc-docli", "--version", DOCLI_VERSION, "--locked"]
 EXPORT_COMMAND = ["cargo", "run", "--quiet", "--bin", "sc-compose", "--", "reference", "--json"]
 
@@ -90,7 +90,7 @@ def generate(model: dict, docli: str, scratch: Path) -> tuple[Path, Path]:
     try:
         run = subprocess.run(cmd, capture_output=True, text=True, check=False)
     except FileNotFoundError:
-        raise SystemExit(f"docli not found ({docli}); install with: cargo install sc-docli --version 0.2.0 --locked")
+        raise SystemExit(f"docli not found ({docli}); install with: cargo install sc-docli --version 0.3.0 --locked")
     if run.returncode != 0:
         raise SystemExit(f"docli generate failed ({run.returncode}): {run.stderr.strip()}")
     return html, markdown

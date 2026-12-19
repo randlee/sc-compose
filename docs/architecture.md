@@ -2334,7 +2334,7 @@ still selects one branch. Other dynamic targets remain
 
 ## Phase V external documentation adapter contract
 
-FR-26 uses the external `docli` binary from pinned `sc-docli` 0.2.0; the
+FR-26 uses the external `docli` binary from pinned `sc-docli` 0.3.0; the
 workspace takes no docli crate dependency. V4 folds the shared command
 registration and thin live-Clap serializer into its existing CLI repair:
 `sc-compose reference --json` emits the normal diagnostic envelope with
