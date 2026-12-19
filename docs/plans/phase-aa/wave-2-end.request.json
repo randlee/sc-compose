@@ -13,6 +13,7 @@
     "qa": "comp-qa",
     "reduce": [
       "sc-composer",
+      "sc-composer-beads",
       "sc-compose-reports",
       "sc-compose-packs",
       "sc-compose-config",
@@ -21,6 +22,7 @@
     ],
     "scope": [
       "crates/sc-composer",
+      "crates/sc-composer-beads",
       "crates/sc-compose-reports",
       "crates/sc-compose-packs",
       "crates/sc-compose-config",
@@ -40,7 +42,6 @@
       "w2_7",
       "w2_8a",
       "w2_8b",
-      "w2_8z",
       "w2_9",
       "w2_10",
       "w2_11",

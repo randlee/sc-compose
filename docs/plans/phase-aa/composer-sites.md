@@ -61,17 +61,16 @@ Baseline: `sc-lint lint line-counts --json` on the plan-head tree, sc-composer p
 | bead | counted | x factor | budget |
 |---|---|---|---|
 | w2_3 path_display.rs 9 + lib.rs 2 | +11 | 1.10-1.20 = 12.1-13.2 | +13 |
-| w2_4 codes.rs 93 + details.rs 76 + lib.rs 4 | +173 | 1.10-1.20 = 190.3-207.6 | +200 |
-| w2_5.sub-1 Include prototype `f7dd164c 8fca2307 4de217bb`, 12440 -> 12451 | +11 | 1.10-1.20 = 12.1-13.2 | +13 |
+| w2_4 details.rs 107 + lib.rs 4 + Include pick 13 - move; 12440 -> 12544 (codes.rs excluded) | +104 | 1.10-1.20 = 114.4-124.8 | +120 |
 | w2_5.sub-2 resolve/io conversions -37, +5 with_class | -32 | 0.80-0.90 = -25.6 to -28.8 | -27 |
 | w2_5.sub-3 validation/config conversions -49, +2 with_class, +6 with_severity | -41 | 0.80-0.90 = -32.8 to -36.9 | -35 |
-| w2_5.sub-4 render_error.rs 131, render_check -2, +2 with_class | +131 | 1.10-1.20 = 144.1-157.2 | +150 |
+| w2_5.sub-4 render_error.rs 87, renderer.rs +20, composer.rs +10 | +117 | 1.10-1.20 = 128.7-140.4 | +135 |
 | w2_5.sub-5 extract/error.rs 314 -> 185 | -129 | 0.80-0.90 = -103.2 to -116.1 | -110 |
 | w2_5.sub-6 tests, sub-7 merge | 0 | | 0 |
-| w2_5 coordinator = sum of its children | | | -9 |
-| w2_7 deletions 12440 -> 11738 | -702 | 0.80-0.90 = -561.6 to -631.8 | -600 |
+| w2_5 coordinator = sum of its children (-27 -35 +135 -110) | | | -37 |
+| w2_7 deletions 12544 -> 11832 | -712 | 0.80-0.90 = -569.6 to -640.8 | -600 |
 
-Wave total for sc-composer: 13 + 200 - 9 - 600 = -396 production lines. codes.rs rows count as production here; `schema.rs` is not an excluded file (only `messages.rs`, `extract/error/rows.rs` and `diagnostics/code_table.rs` are, and `code_table.rs` is deleted by w2_7). The 10-row Include prototype table in codes.rs is inside the w2_4 count if comp-jgv1z is answered with option (a) or (b) ordering; its sub-1 measure of +11 already includes it, so a double count of at most 12 lines remains until that decision.
+Wave total for sc-composer: 13 + 120 - 37 - 600 = -504 production lines. codes.rs is an excluded data file (sc-lint.toml exclusion added by w2_4); `schema.rs` is not excluded. The include pick is counted once, in w2_4.
 
 ## 7. Internal production sites by file:line (generated)
 Production lines in crates/sc-composer/src that construct or consume a family error, ErrorSpec, with_recovery_hint, with_include_chain, source or fill. Each is converted by the sub-bead owning its file group (W2.5). Test code is converted by W2.5.5.

@@ -42,7 +42,6 @@ Non-test lines naming a removed or changed composer item (ComposeError and famil
 | crates/sc-compose-reports/src/reporting/scaffold.rs | 32 |
 | crates/sc-compose-reports/src/reporting/templates.rs | 125, 130, 180, 190 |
 | crates/sc-compose-reports/src/reporting/output/layout.rs | 19, 67 |
-| crates/sc-compose-config/src/load.rs | 6, 164, 176 |
 | bindings/python/src/functions.rs | 207 |
 | bindings/python/src/enums.rs | 3, 30, 58, 85 |
 | bindings/python/src/packs.rs | 114 |
