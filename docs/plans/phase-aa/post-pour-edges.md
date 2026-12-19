@@ -17,7 +17,7 @@ carry the in-pour edges; prose `CROSS-WAVE NEED` lines in the beads and this tab
 | w3_6 | w2_14 | `exception_table::CLASS_EXCEPTION` and the compose wheel |
 
 In-pour needs (written in the requests, not here): wave 2: w2_5 and its subtasks need w2_4; w2_7 needs w2_5; w2_8a needs w2_4 and
-w2_5; w2_9 and w2_10 need w2_5; w2_13 needs w2_8a, w2_9, w2_10, w2_12; w2_14 needs w2_9, w2_10, w2_12; wave 3: w3_4 needs w3_6.
+w2_5; w2_9 and w2_10 need w2_5; w2_13 needs w2_8a, w2_9, w2_10, w2_12, w2_7; w2_14 needs w2_9, w2_10, w2_12, w2_7 (w2_7: the state 'no DiagnosticCode, ErrorClass or family type remains in sc-composer'; the wave-2 landing checks run in whichever of the two lands last); wave 3: w3_4 needs w3_6.
 w3_4 also needs record bead comp-phase-aa.14 (below). Scope decision comp-phase-aa.3 is closed (Rand 2026-12-19): no gating edge.
 
 ## Record amendments (each follows its code bead; the record beads are not in a pour)
