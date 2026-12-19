@@ -14,14 +14,24 @@ error touches one row.
 
 | Wave | Work | Modules | Gate |
 |---|---|---|---|
-| 1 | Phase-z follow-ups: comp-ciq8l (gates run `just lint "" windows`), comp-p2i9j (pinned-bd real-bd run before the landing PR), comp-gy4re (collector `id in ()` crash), comp-hnh2v.2 (re-vendor the sc-publish unlisted-dependency check, after sc-publish #277). Beside them: a draft `sc-error` and the beads prototype on `proto/sc-error`. | tooling, release, sc-composer-beads (proto only) | Prototype go/no-go (ADR-0029) |
-| 2 | Create and publish `crates/sc-error`; convert sc-composer (collapse families and `ExtractError`, `public_path_display` as the single path rule) | sc-error, sc-composer | wave-end |
-| 3 | Convert the libraries in parallel (flat layer, each depends only on sc-composer): beads (from the prototype), reports (gains `REPORT_*`), packs | sc-composer-beads, sc-compose-reports, sc-compose-packs | wave-end |
-| 4 | Adapters: CLI `CLASS_EXIT`, error logging from `fields()`, wheel `CLASS_EXCEPTION` and `error_codes()`, `.pyi` parity test, remove hand-kept lists | sc-compose, bindings/python, bindings/sc-composer-beads-python | wave-end, phase-end with pinned-bd run and `just lint "" windows` |
+| 1 | Phase-z follow-ups: comp-ciq8l (gates run `just lint "" windows`), comp-p2i9j (pinned-bd real-bd run before the landing PR), comp-gy4re (collector `id in ()` crash), comp-hnh2v.2 (re-vendor the sc-publish unlisted-dependency check, after sc-publish #277). Beside them: the prototype on `proto/sc-error` (sc-error draft, sc-composer-beads conversion, a thin ten-row sc-composer slice, contract table). | tooling, release, sc-composer-beads (proto only) | Prototype go/no-go (ADR-0029): net incl. sc-error >= 500 fewer lines, tests, contract table |
+| 2 | Library conversion as one landing unit: capture the v1.9.0 contract table from base (w2_1), create `crates/sc-error` (w2_2), then sc-composer split by file ownership (public_path_display, codes.rs rows, extract, families and call sites, old-table removal), then sc-composer-beads, sc-compose-reports and sc-compose-packs (reports and packs declare no codes; they reuse composer constructors), then one "workspace compiles" bead (w2_11) that owns every compile-forced edit in sc-compose and both bindings and runs the workspace gates. | sc-error, sc-composer, sc-composer-beads, sc-compose-reports, sc-compose-packs, sc-compose and both bindings (compile-forced edits only) | per-bead `cargo check -p`/`cargo test -p`; workspace gates once, on w2_11, which lands the wave |
+| 3 | Adapters: CLI `CLASS_EXIT` and error logging from `fields()`, wheel `CLASS_EXCEPTION`, `error_codes()` and `.pyi` parity test, beads wheel, version 1.10.0, then the cross-surface test and the contract-table assertion. | sc-compose, bindings/python, bindings/sc-composer-beads-python, release | wave-end; phase-end with pinned-bd run and `just lint "" windows` |
 
-Width: 4 / 1 / 3 / 3. Critical path: prototype, sc-composer, one library, its
-adapter. Budgets: each crate's budget is lowered by its measured reduction at
-wave close; the owner sets the numbers.
+Width: 5 / 3 / 3. Critical path: prototype, contract capture, sc-error, the
+sc-composer chain (path rule, rows, extract, call sites, removal), one
+library, the workspace-compiles bead, the adapters, the version bump, the
+cross-surface and contract-table test. Budgets: no per-bead estimates; each
+bead measures and reports its sc-lint delta against its own base, the
+`plan.toml` caps are the hard limit, and the wave-end judges each wave's net.
+The `sc-error` cap is provisional (400); arch-comp resets it from the
+prototype.
+
+Contract: "unchanged" means unchanged assertions. Test sites that construct or
+match removed variants are converted mechanically. Wave 2's first bead
+captures the contract table from base (wire, class, exit, `--json` bytes
+minus message, Python exception type, recovery arrays); wave 3's last bead
+asserts it matches.
 
 ## Cross-repo follow-up (not blocking)
 
@@ -31,5 +41,5 @@ ATM's work.
 
 ## Out of scope
 
-Message wording changes, new error codes other than reports, any other
-reduction work.
+Message wording changes, any new or renamed error code (reports and packs
+declare none), any other reduction work.

@@ -5,8 +5,10 @@ integration_branch = "integrate/phase-aa"
 base = "develop"
 ceiling = "aggressive"
 # Caps = production lines at develop bfcfa8e2 (sc-lint 0.8.9). No crate may
-# grow; targets after the prototype gate are set by Rand.
+# grow; targets after the prototype gate are set by Rand. sc-error is a new
+# crate: its cap is provisional, arch-comp resets it from the prototype.
 [reduce]
+sc-error = 400
 sc-composer = 12440
 sc-composer-beads = 6890
 sc-compose = 5120
