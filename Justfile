@@ -86,10 +86,10 @@ import '.sc-lint/justfile'
 # Keep the legacy entrypoint on the maintained, portable lint profile.
 lint-ci-consumer: lint
 
-# Dev, QA and phase-end gate: windows-scope lint (all 15 steps), then workspace tests.
+# Dev, QA and phase-end gate: windows-scope lint (all 15 steps), then `just test` (tests + test-evidence report).
 gate:
     just lint "" windows
-    cargo test --workspace
+    just test
 
 # Run the real-bd suite against the CI-pinned bd; fails instead of skipping when BD_EXECUTABLE is unset.
 real-bd:
