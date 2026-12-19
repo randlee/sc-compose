@@ -137,6 +137,22 @@ def test_suggest_example_reports_same_read_error_as_listing(tmp_path: Path) -> N
     assert listed.value.code == suggested.value.code == "ERR_CONFIG_READ"
 
 
+def test_pack_manifest_error_keeps_flattened_cause_in_string(tmp_path: Path) -> None:
+    templates = tmp_path / "templates"
+    pack = templates / "broken"
+    pack.mkdir(parents=True)
+    manifest = pack / "template.json"
+    manifest.write_text("{", encoding="utf-8")
+
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.get_template("broken", templates_dir=templates)
+
+    assert caught.value.code == "ERR_CONFIG_PARSE"
+    message = f"failed to parse {manifest}: EOF while parsing an object at line 1 column 1"
+    assert str(caught.value) == str((message, "ERR_CONFIG_PARSE", [], None, None, None))
+    assert caught.value.__cause__ is None
+
+
 def test_get_template_recovery_hint_uses_library_display(tmp_path: Path) -> None:
     templates = tmp_path / "templates"
     (templates / "broken").mkdir(parents=True)
