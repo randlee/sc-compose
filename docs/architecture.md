@@ -228,6 +228,7 @@ ATM integration is an adapter concern outside this repository.
 
 - An ATM adapter depends on `sc-composer` or `sc-compose`; this repository does
   not depend on ATM crates.
+
 - The adapter constructs `ComposeRequest` values and calls either
   `render_template()` for one-shot usage or the `Renderer` API for
   repeated rendering.
@@ -235,6 +236,16 @@ ATM integration is an adapter concern outside this repository.
   through the library's trait-based observability hooks.
 - `sc-composer` never imports ATM types, mailbox abstractions, spool paths, or
   runtime-management helpers.
+
+### 3.10 sc-error
+
+sc-error is the shared error value crate. It owns Error, Class, Code, Severity,
+fill, the error_codes! macro and the Catalog data the macro emits, plus the
+table-test helpers uncovered_classes and duplicate_wires. It has no
+dependencies and names nothing from sc-compose or ATM; every library and
+adapter in this repository depends on it (CLAUDE.md rule 17). It moves to the
+sc-observability repository when Logger::log_error is built there (ADR-0029
+D1, D6).
 
 ## 4. Module Architecture
 
