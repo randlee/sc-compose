@@ -9,8 +9,7 @@ if ! root=$(git rev-parse --show-toplevel 2>/dev/null); then
   printf 'REQUEST_INVALID: cannot locate repository; run from the repository and retry.\n' >&2
   exit 2
 fi
-if ! python=$(cat "$root/.atm-bd/python" 2>/dev/null) || [ ! -x "$python" ]; then
-  printf 'ATM_UNAVAILABLE: installed atm-bd interpreter missing; run atm-bd install and retry.\n' >&2
+if ! python=$(python3 "$root/.claude/skills/atm-beads/scripts/profile-python.py"); then
   exit 2
 fi
 exec "$python" - "$1" <<'PY'

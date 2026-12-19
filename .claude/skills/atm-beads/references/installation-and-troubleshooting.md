@@ -46,4 +46,4 @@ which one, with its install line above. Do not work around a missing CLI.
 | `gh stack` hangs | an interactive form of the command | always pass branch names, `--auto`, `--json`, `--yes` (see the `sc-gh-stack` skill) |
 
 Identity problems (`BEADS_ACTOR`, assignees) are in
-[`../resources/troubleshooting.md`](../resources/troubleshooting.md).
+`.atm-bd/atm-beads/resources/troubleshooting.md`.

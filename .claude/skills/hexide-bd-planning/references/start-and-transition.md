@@ -12,11 +12,11 @@ Write the wave-0 scratch build alongside planning on the integration branch, as 
 2. Complete the plan PR into trunk.
 3. Merge trunk into integration, already holding wave-0 work.
 4. Signal `/hexide-bd --lite` or `/hexide-bd --swarm`.
-5. At plan time, the planner pours every wave’s dev, review and triage beads and the phase-end beads per `/hexide-bd` step 2; reviews depend on dev. Follow `../../../references/parallel-work.md` rule 9 for wave sizing and parallel work. Attach phase-end beads with `final_wave_beads` naming the final wave. Pour subsequent finding fixes in wave n, with a non-blocking `related` link to each wave n-1 finding (ADR-HXB-0001).
+5. At plan time, the planner pours every wave’s dev, review and triage beads and the phase-end beads per `/hexide-bd` step 2; reviews depend on dev. Follow `.atm-bd/hexide-bd-base/resources/parallel-work.md` rule 9 for wave sizing and parallel work. Attach phase-end beads with `final_wave_beads` naming the final wave. Pour subsequent finding fixes in wave n, with a non-blocking `related` link to each wave n-1 finding (ADR-HXB-0001).
 6. Have `/hexide-bd` run `atm-bd start --phase <x>` from the repository root. It reads `.atm-bd/phase-<x>.toml`, calls plugin start, then registers the profile’s hooks for its team and phase. Continue only on exit 0; on nonzero exit, report stderr and resolve the refusal before dispatch. If the atm-bd install is not trusted, send Rand the stderr; he registers the hooks by hand. Pour nothing until `atm hook list --phase <x>` and `atm cron list` show them: without them the cron creates no ATM tasks and `atm task start` fails.
 7. The planner launches the first architect, `hex-arch-1`, with the start script.
 
-A phase hook applies only if the task id is a bead in the registered cwd's database, has a stage: label, and its metadata phase names a phase file in that cwd's .atm-bd/. Hooks never walk parents or use the caller's current directory. After step 7, the lead closes finished parents bottom-up and assigns ready beads to their pour-named assignees (`../../../references/atm-bd-profile.md`).
+Hook scope: `diagrams/hook-strategy.md` rule 1. After step 7, the lead closes finished parents bottom-up and assigns ready beads to their pour-named assignees (`.atm-bd/hexide-bd-base/resources/atm-bd-profile.md`).
 
 ## Phase end
 
@@ -32,4 +32,4 @@ The phase file (`.atm-bd/phase-<x>.toml`, naming `hexide-bd-lite` in `[plugin] p
 
 ## Related documents
 
-Look up ADR-ABD-0001, ADR-ABD-0004, REQ-ABL-0027, REQ-ABD-0001 through REQ-ABD-0004, ADR-HXB-0001 and ADR-HXB-0002 through `records.md`. Graph and wave loop: `../../../references/parallel-work.md`.
+Look up ADR-ABD-0001, ADR-ABD-0004, REQ-ABL-0027, REQ-ABD-0001 through REQ-ABD-0004, ADR-HXB-0001 and ADR-HXB-0002 through `records.md`. Graph and wave loop: `.atm-bd/hexide-bd-base/resources/parallel-work.md`.
