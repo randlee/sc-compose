@@ -208,9 +208,11 @@ status and exception types are kept exactly.
   repository's release manifests, and `sc-error` leaves the release set of
   sc-compose. The move is that repository's work (D6) and is its own change
   here. The repository's release checks (`release_artifacts.py
-  verify-version-lockstep`, `verify-version`) require every release-set crate to
-  inherit the workspace version; reconciling them is decision bead
-  comp-phase-aa.55.
+  verify-version-lockstep`, `verify-version`) require a release-set crate to
+  inherit the workspace version unless its `[[crates]]` entry carries an
+  explicit `version`, which is then checked against the crate's own
+  `Cargo.toml` (Rand 2026-12-19, decision comp-phase-aa.55, option a); the
+  `sc-error` entry carries `version = "0.1.0"`. w3_4 makes that change.
 - Compile-time placeholder check. `error_codes!` rejects a row at compile time
   (E0080) when a `{identifier}` in its message or hint is not one of its declared
   params, or when a declared param appears in neither text. The scan is
