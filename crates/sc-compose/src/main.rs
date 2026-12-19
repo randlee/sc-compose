@@ -391,7 +391,7 @@ mod catalog_overlay_tests {
             })
             .sum();
         assert_eq!(
-            sites, 15,
+            sites, 14,
             "reconcile CLASS_OVERRIDDEN with composer-sites.md section 2"
         );
     }

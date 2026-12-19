@@ -6,7 +6,6 @@ use crate::diagnostics::{Diagnostic, DiagnosticSeverity};
 use crate::discovery::{ScanMode, discover_tokens_for};
 use crate::frontmatter::parse_template_document;
 use crate::is_json_template_path;
-use crate::renderer::JSON_LEGACY_WARNING;
 use crate::types::{ComposeRequest, UnknownVariablePolicy, VariableName, VariableSource};
 
 use super::ValidationState;
@@ -33,7 +32,7 @@ pub(super) fn collect_policy_diagnostics(
         errors.push(at(
             DiagnosticSeverity::Error,
             crate::codes::ERR_VAL_EMPTY,
-            "template body is empty",
+            crate::codes::ERR_VAL_EMPTY.message(),
             resolved_path,
         ));
     }
@@ -51,7 +50,7 @@ pub(super) fn collect_policy_diagnostics(
     errors.extend(super::required_paths::required_path_diagnostics(state));
 
     for variable in undeclared_referenced_variables(state) {
-        let diagnostic = Diagnostic::new(
+        let diagnostic = at(
             if request.policy.strict_undeclared_variables {
                 DiagnosticSeverity::Error
             } else {
@@ -59,8 +58,8 @@ pub(super) fn collect_policy_diagnostics(
             },
             crate::codes::ERR_VAL_UNDECLARED_TOKEN,
             crate::codes::err_val_undeclared_token(&variable).message(),
-        )
-        .with_path(resolved_path.to_path_buf());
+            resolved_path,
+        );
 
         if request.policy.strict_undeclared_variables {
             errors.push(diagnostic);
@@ -93,7 +92,7 @@ fn json_mode_diagnostics(
             errors.push(at(
                 DiagnosticSeverity::Error,
                 crate::codes::ERR_JSON_ESCAPE_MODE_NON_JSON,
-                "JSON escape mode is only valid for JSON templates",
+                crate::codes::ERR_JSON_ESCAPE_MODE_NON_JSON.message(),
                 resolved_path,
             ));
         }
@@ -113,7 +112,7 @@ fn json_mode_diagnostics(
         warnings.push(at(
             DiagnosticSeverity::Warning,
             crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE,
-            JSON_LEGACY_WARNING,
+            crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE.message(),
             resolved_path,
         ));
         for placeholder in crate::template_scanner::quoted_placeholders(&expanded.text) {
@@ -218,7 +217,7 @@ fn push_unbound_variable_diagnostics(
         let diagnostic = at(
             severity,
             crate::codes::ERR_VAL_UNBOUND_VARIABLE,
-            super::unbound_variable_message(variable),
+            format!("unbound variable: {variable}"),
             resolved_path,
         );
 
@@ -285,15 +284,15 @@ pub(super) fn missing_frontmatter_warnings_for_path(
             } else {
                 "included file"
             };
-            let message = super::missing_frontmatter_message(subject, path.display());
-            Some(
-                Diagnostic::new(
-                    DiagnosticSeverity::Warning,
-                    crate::codes::ERR_VAL_MISSING_FRONTMATTER,
-                    message,
-                )
-                .with_path(path.clone()),
-            )
+            let message = crate::codes::err_val_missing_frontmatter(subject, path.display())
+                .message()
+                .to_owned();
+            Some(at(
+                DiagnosticSeverity::Warning,
+                crate::codes::ERR_VAL_MISSING_FRONTMATTER,
+                message,
+                path,
+            ))
         })
         .collect()
 }

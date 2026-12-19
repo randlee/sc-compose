@@ -1,9 +1,8 @@
 #![deny(missing_docs)]
 //! Core rendering and composition primitives for the `sc-compose` workspace.
 //!
-//! Sprint 2 establishes the foundational public types, canonical error
-//! families, diagnostics envelope, and typed frontmatter parsing surface used
-//! by later sprints.
+//! Pure template composition: resolve, expand includes, validate and render
+//! templates, reporting failures as `sc_error::Error`.
 
 mod checked_validate;
 pub mod codes;
@@ -96,11 +95,7 @@ pub use diagnostics::{
 pub use directive_inspection::{
     SourceSpan, TemplateDirective, TemplateDirectiveKind, inspect_template_directives,
 };
-pub use discovery::{
-    Delimiters, discover_all_pass_tokens, discover_tokens, discover_tokens_with,
-    discover_tokens_with_brace_count,
-};
-#[doc(inline)]
+pub use discovery::{discover_all_pass_tokens, discover_tokens, discover_tokens_with_brace_count};
 #[doc(inline)]
 pub use error::{ComposeError, RecoveryHint, RecoveryHintKind};
 #[doc(inline)]
@@ -123,9 +118,9 @@ pub use include::{CompositionFingerprint, ExpandedTemplate, SourceLocation, expa
 pub use init_workspace::{init_workspace, read_optional_text_file};
 #[doc(inline)]
 pub use observer::{
-    CompositionObserver, IncludeOutcomeEvent, NoopObserver, ObservationEvent, ObservationSink,
-    PassEndEvent, PassStartEvent, RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent,
-    ValidationOutcomeEvent, VerifyEndEvent, VerifyStartEvent,
+    CompositionObserver, IncludeOutcomeEvent, NoopObserver, PassEndEvent, PassStartEvent,
+    RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent, ValidationOutcomeEvent,
+    VerifyEndEvent, VerifyStartEvent,
 };
 pub use path_utils::public_path_display;
 #[doc(inline)]
@@ -138,9 +133,9 @@ pub use render_check::{
 };
 #[doc(inline)]
 pub use renderer::{
-    JSON_LEGACY_WARNING, JsonEscapeMode, LoadedTemplateRequest, NamedTemplateAsset,
-    RenderedArtifact, Renderer, TemplateEscapeMode, render_loaded_template,
-    render_loaded_template_with_json_escape_mode, render_template, resolve_json_escape_mode,
+    JsonEscapeMode, LoadedTemplateRequest, NamedTemplateAsset, RenderedArtifact, Renderer,
+    TemplateEscapeMode, render_loaded_template, render_loaded_template_with_json_escape_mode,
+    render_template, resolve_json_escape_mode,
 };
 #[doc(inline)]
 pub use resolver::{resolve_profile, resolve_profile_with_observer, resolve_template_path};
@@ -169,7 +164,7 @@ pub use types::{
 #[doc(inline)]
 pub use validate::{
     validate, validate_expanded_with_context, validate_multi_pass, validate_with_observer,
-    validate_with_observer_and_delimiters, validate_with_observer_and_delimiters_with_expansion,
+    validate_with_observer_and_delimiters_with_expansion,
 };
 pub use validation::BUILTIN_VARIABLE_NAMES;
 #[doc(inline)]

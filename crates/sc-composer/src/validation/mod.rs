@@ -43,18 +43,6 @@ pub(crate) struct ValidationState {
 
 pub(crate) use state::{collect_validation_state, inject_builtin_vars};
 
-pub(crate) fn unbound_variable_message(variable: impl std::fmt::Display) -> String {
-    crate::codes::err_val_unbound_variable(format!("unbound variable: {variable}"))
-        .message()
-        .to_owned()
-}
-
-pub(crate) fn missing_frontmatter_message(subject: &str, path: impl std::fmt::Display) -> String {
-    crate::codes::err_val_missing_frontmatter(subject, path)
-        .message()
-        .to_owned()
-}
-
 pub(crate) fn validation_error(diagnostics: Vec<crate::Diagnostic>) -> crate::ComposeError {
     use crate::details::ErrorExt;
     let code = diagnostics
@@ -130,6 +118,75 @@ mod tests {
     use crate::test_helpers::{file_request, file_request_with_policy};
     use crate::types::ComposePolicy;
     use crate::{parse_template_document, validate};
+
+    #[test]
+    fn unbound_variable_diagnostic_keeps_the_exact_message() {
+        let root = temp_root("unbound-message");
+        write_file(
+            &root.join("main.md.j2"),
+            "---\nvariables: { known: { required: false } }\n---\n{{ x }}",
+        );
+        let request = file_request_with_policy(
+            &root,
+            "main.md.j2",
+            ComposePolicy {
+                unknown_variable_policy: crate::UnknownVariablePolicy::Warn,
+                ..ComposePolicy::default()
+            },
+        );
+        let report = validate(&request).unwrap();
+        let diagnostic = report
+            .errors
+            .iter()
+            .chain(&report.warnings)
+            .find(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_UNBOUND_VARIABLE)
+            .unwrap();
+        assert_eq!(diagnostic.message, "unbound variable: x");
+    }
+
+    #[test]
+    fn root_frontmatter_diagnostic_keeps_the_exact_message() {
+        let root = temp_root("root-frontmatter-message");
+        write_file(&root.join("main.md.j2"), "{{ x }}");
+        let report = validate(&file_request(&root, "main.md.j2")).unwrap();
+        let diagnostic = report
+            .warnings
+            .iter()
+            .find(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER)
+            .unwrap();
+        let path = root.canonicalize().unwrap().join("main.md.j2");
+        assert_eq!(
+            diagnostic.message,
+            format!(
+                "root template has no frontmatter; run `sc-compose frontmatter-init {}`",
+                path.display()
+            )
+        );
+    }
+
+    #[test]
+    fn included_frontmatter_diagnostic_keeps_the_exact_message() {
+        let root = temp_root("included-frontmatter-message");
+        write_file(
+            &root.join("main.md.j2"),
+            "---\nvariables: { y: { required: false } }\n---\n@<child.md.j2>",
+        );
+        write_file(&root.join("child.md.j2"), "{{ y }}");
+        let report = validate(&file_request(&root, "main.md.j2")).unwrap();
+        let diagnostic = report
+            .warnings
+            .iter()
+            .find(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER)
+            .unwrap();
+        let path = root.canonicalize().unwrap().join("child.md.j2");
+        assert_eq!(
+            diagnostic.message,
+            format!(
+                "included file has no frontmatter; run `sc-compose frontmatter-init {}`",
+                path.display()
+            )
+        );
+    }
 
     #[test]
     fn validation_policy_severity_matches_v190() {

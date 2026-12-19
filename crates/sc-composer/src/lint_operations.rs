@@ -261,15 +261,6 @@ fn render_repository_lint_report(result: &RepositoryLintReport, payload: &Value)
         serde_json::to_string_pretty(value).unwrap_or_else(|_| String::from("null"))
     }
 
-    fn escape(value: &str) -> String {
-        value
-            .replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-            .replace('"', "&quot;")
-            .replace('\'', "&#39;")
-    }
-
     let command = result.command_id;
     let outcome = result.outcome.as_str();
     let count = result.findings_count;
@@ -277,20 +268,20 @@ fn render_repository_lint_report(result: &RepositoryLintReport, payload: &Value)
     sc_error::fill(
         DOCTYPE_HTML_HTML,
         &[
-            &escape(command),
-            &escape(command),
-            &escape(outcome),
-            &escape(outcome),
+            &crate::renderer::xml_char_safe_string(command),
+            &crate::renderer::xml_char_safe_string(command),
+            &crate::renderer::xml_char_safe_string(outcome),
+            &crate::renderer::xml_char_safe_string(outcome),
             &count,
-            &escape(
+            &crate::renderer::xml_char_safe_string(
                 raw_artifact
                     .strip_prefix("reports/latest/sc-lint/")
                     .unwrap_or(raw_artifact),
             ),
-            &escape(raw_artifact),
-            &escape(&pretty(&result.diagnostics)),
-            &escape(&pretty(&result.findings)),
-            &escape(&pretty(payload)),
+            &crate::renderer::xml_char_safe_string(raw_artifact),
+            &crate::renderer::xml_char_safe_string(&pretty(&result.diagnostics)),
+            &crate::renderer::xml_char_safe_string(&pretty(&result.findings)),
+            &crate::renderer::xml_char_safe_string(&pretty(payload)),
         ],
     )
 }

@@ -68,26 +68,6 @@ pub(crate) fn discover_tokens_for(
     )
 }
 
-/// Expression delimiters used for template variable discovery.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Delimiters<'a> {
-    /// Opening expression delimiter.
-    pub open: &'a str,
-    /// Closing expression delimiter.
-    pub close: &'a str,
-}
-
-/// Discover template variable tokens using caller-provided expression delimiters.
-#[must_use]
-pub fn discover_tokens_with(text: &str, delimiters: Delimiters<'_>) -> BTreeSet<VariableName> {
-    discover_delimited_tokens(
-        text,
-        delimiters.open,
-        delimiters.close,
-        ScanMode::WholeStatement,
-    )
-}
-
 /// Delimiter discovery with an explicit compatibility or argument-only scan.
 pub(crate) fn discover_delimited_tokens(
     text: &str,
@@ -155,7 +135,7 @@ fn discover_statement(
         scope_kinds.push(ScopeKind::Macro);
     } else if expression.starts_with("endmacro") {
         pop_scope(scopes, scope_kinds, ScopeKind::Macro);
-    } else if matches!(statement_name(expression), Some("call")) {
+    } else if matches!(leading_tag_name(expression), Some("call")) {
         let arguments = statement_arguments(expression);
         collect_identifiers(&mask_leading_identifier(arguments), scopes, tokens);
         scopes.push(LoopScope {
@@ -164,7 +144,7 @@ fn discover_statement(
         scope_kinds.push(ScopeKind::Call);
     } else if expression.starts_with("endcall") {
         pop_scope(scopes, scope_kinds, ScopeKind::Call);
-    } else if matches!(statement_name(expression), Some("block")) {
+    } else if matches!(leading_tag_name(expression), Some("block")) {
         scopes.push(LoopScope::default());
         scope_kinds.push(ScopeKind::Block);
     } else if expression.starts_with("endblock") {
@@ -174,7 +154,7 @@ fn discover_statement(
         collect_identifiers(expression, scopes, tokens);
     } else {
         let arguments = statement_arguments(expression);
-        if matches!(statement_name(expression), Some("filter" | "call")) {
+        if matches!(leading_tag_name(expression), Some("filter" | "call")) {
             collect_identifiers(&mask_leading_identifier(arguments), scopes, tokens);
         } else {
             collect_identifiers(arguments, scopes, tokens);
@@ -192,11 +172,11 @@ fn pop_scope(scopes: &mut Vec<LoopScope>, scope_kinds: &mut Vec<ScopeKind>, expe
 /// Drop the leading tag name of a statement (`if`, `autoescape`,
 /// `endautoescape`, ...): it names the block, never a variable.
 fn statement_arguments(statement: &str) -> &str {
-    let tag_end = statement_name(statement).map_or(statement.len(), str::len);
+    let tag_end = leading_tag_name(statement).map_or(statement.len(), str::len);
     &statement[tag_end..]
 }
 
-fn statement_name(statement: &str) -> Option<&str> {
+fn leading_tag_name(statement: &str) -> Option<&str> {
     statement
         .split(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
         .next()
@@ -270,8 +250,8 @@ pub(crate) fn discover_all_pass_tokens_for(
 #[cfg(test)]
 mod tests {
     use super::{
-        discover_all_pass_tokens, discover_tokens, discover_tokens_with,
-        discover_tokens_with_brace_count, has_bare_for_loop_over,
+        discover_all_pass_tokens, discover_tokens, discover_tokens_with_brace_count,
+        has_bare_for_loop_over,
     };
     use crate::parse_template_document;
 
@@ -535,22 +515,6 @@ mod tests {
 
         assert!(tokens.contains(&crate::VariableName::new("x").unwrap()));
         assert!(tokens.contains(&crate::VariableName::new("other_var").unwrap()));
-    }
-
-    #[test]
-    fn custom_delimiters_are_scanned_without_matching_standard_expressions() {
-        let tokens = discover_tokens_with(
-            "{{ standard }} [[ custom.value ]]",
-            super::Delimiters {
-                open: "[[",
-                close: "]]",
-            },
-        );
-
-        assert_eq!(
-            tokens,
-            [crate::VariableName::new("custom.value").unwrap()].into()
-        );
     }
 
     #[test]

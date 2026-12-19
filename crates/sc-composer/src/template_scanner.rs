@@ -478,3 +478,107 @@ mod location_tests {
         assert_eq!(super::line_column(source, 0), (1, 1));
     }
 }
+
+#[cfg(test)]
+mod lexer_contract_tests {
+    type SpanCase<'a> = (&'a str, &'a [&'a str], &'a [Option<&'a str>], &'a [&'a str]);
+
+    fn expressions(source: &str) -> Vec<String> {
+        let mut cursor = 0;
+        let mut result = Vec::new();
+        while let Some(span) = super::next_jinja_variable_expression(source, cursor) {
+            result.push(source[span.expression_start..span.close].trim().to_owned());
+            cursor = span.close + 2;
+        }
+        result
+    }
+
+    fn foldable(source: &str) -> Vec<Option<String>> {
+        let mut cursor = 0;
+        let mut result = Vec::new();
+        while let Some(span) = super::next_foldable_expression(source, cursor) {
+            result.push(
+                span.close
+                    .map(|close| source[span.open + 2..close].trim().to_owned()),
+            );
+            let Some(close) = span.close else { break };
+            cursor = close + 2;
+        }
+        result
+    }
+
+    fn statements(source: &str) -> Vec<String> {
+        let mut cursor = 0;
+        let mut result = Vec::new();
+        while let Some((_, end, text)) = super::next_statement(source, cursor) {
+            result.push(text.trim().to_owned());
+            cursor = end;
+        }
+        result
+    }
+
+    #[test]
+    fn three_span_scanners_pin_existing_lexical_differences() {
+        let cases: &[SpanCase<'_>] = &[
+            (
+                "{# {{ hidden }} {% set ignored = 0 %} #}{{ visible }}{% set tail = 1 %}",
+                &["visible"],
+                &[Some("visible")],
+                &["set tail = 1"],
+            ),
+            (
+                "{% raw %}{{ hidden }}{% set ignored = 0 %}{% endraw %}{{ visible }}{% set tail = 1 %}",
+                &["visible"],
+                &[Some("visible")],
+                &["set tail = 1"],
+            ),
+            ("{{ broken {% set tail = 1 %}", &[], &[None], &[]),
+            ("{# unfinished {{ visible }}", &[], &[], &[]),
+            ("{% unfinished {{ visible }}", &[], &[], &[]),
+            (
+                "[[ custom ]] {{ visible }} {% set tail = 1 %}",
+                &["visible"],
+                &[Some("visible")],
+                &["set tail = 1"],
+            ),
+            (
+                "{{- value -}}{%+ set tail = 1 +%}",
+                &["- value -"],
+                &[Some("- value -")],
+                &["+ set tail = 1 +"],
+            ),
+            (
+                r#"{{ "}}" ~ value }}{% set marker = "%}" %}{% set tail = 1 %}"#,
+                &["\""],
+                &[Some(r#""}}" ~ value"#)],
+                &[r#"set marker = "%}""#, "set tail = 1"],
+            ),
+            (
+                "{{{ hidden }}} {{ visible }}",
+                &["{ hidden", "visible"],
+                &[Some("visible")],
+                &[],
+            ),
+        ];
+        for (source, expected_expressions, expected_foldable, expected_statements) in cases {
+            assert_eq!(
+                expressions(source),
+                *expected_expressions,
+                "source={source:?}"
+            );
+            assert_eq!(
+                foldable(source),
+                expected_foldable
+                    .iter()
+                    .map(|text| text.map(str::to_owned))
+                    .collect::<Vec<_>>(),
+                "source={source:?}"
+            );
+            assert_eq!(
+                statements(source),
+                *expected_statements,
+                "source={source:?}"
+            );
+        }
+    }
+}

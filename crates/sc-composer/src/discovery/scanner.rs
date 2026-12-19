@@ -125,3 +125,98 @@ fn starts_quoted_dictionary_key(text: &str) -> bool {
     };
     quoted_string_end(text).is_some_and(|end| text[end..].trim_start().starts_with(':'))
 }
+
+#[cfg(test)]
+mod lexer_contract_tests {
+    type DiscoveryCase<'a> = (&'a str, (&'a str, &'a str), bool, &'a [(bool, &'a str)]);
+
+    #[test]
+    fn discovery_tag_iterator_pins_literal_regions_delimiters_and_closing_rules() {
+        let cases: &[DiscoveryCase<'_>] = &[
+            (
+                "{# {{ hidden }} {% set ignored = 0 %} #}{{ visible }}{% set tail = 1 %}",
+                ("{{", "}}"),
+                true,
+                &[(false, "visible"), (true, "set tail = 1")],
+            ),
+            (
+                "{# {{ hidden }} {% set ignored = 0 %} #}{{ visible }}{% set tail = 1 %}",
+                ("{{", "}}"),
+                false,
+                &[
+                    (false, "hidden"),
+                    (true, "set ignored = 0"),
+                    (false, "visible"),
+                    (true, "set tail = 1"),
+                ],
+            ),
+            (
+                "{% raw %}{{ hidden }}{% set ignored = 0 %}{% endraw %}{{ visible }}{% set tail = 1 %}",
+                ("{{", "}}"),
+                true,
+                &[(false, "visible"), (true, "set tail = 1")],
+            ),
+            (
+                "{% raw %}{{ hidden }}{% set ignored = 0 %}{% endraw %}{{ visible }}{% set tail = 1 %}",
+                ("{{", "}}"),
+                false,
+                &[
+                    (true, "raw"),
+                    (false, "hidden"),
+                    (true, "set ignored = 0"),
+                    (true, "endraw"),
+                    (false, "visible"),
+                    (true, "set tail = 1"),
+                ],
+            ),
+            ("{{ broken {% set tail = 1 %}", ("{{", "}}"), true, &[]),
+            ("{# unfinished {{ visible }}", ("{{", "}}"), true, &[]),
+            (
+                "{# unfinished {{ visible }}",
+                ("{{", "}}"),
+                false,
+                &[(false, "visible")],
+            ),
+            (
+                "[[ custom ]] {{ visible }} {% set tail = 1 %}",
+                ("[[", "]]"),
+                true,
+                &[(false, "custom"), (true, "set tail = 1")],
+            ),
+            (
+                "{{- value -}}{%+ set tail = 1 +%}",
+                ("{{", "}}"),
+                true,
+                &[(false, "value"), (true, "set tail = 1")],
+            ),
+            (
+                r#"{{ "}}" ~ value }}{% set marker = "%}" %}{% set tail = 1 %}"#,
+                ("{{", "}}"),
+                true,
+                &[
+                    (false, r#""}}" ~ value"#),
+                    (true, r#"set marker = "%}""#),
+                    (true, "set tail = 1"),
+                ],
+            ),
+            (
+                "{{{ hidden }}} {{ visible }}",
+                ("{{", "}}"),
+                true,
+                &[(false, "visible")],
+            ),
+        ];
+        for (source, delimiters, skip, expected) in cases {
+            let mut actual = Vec::new();
+            super::walk_template(source, delimiters, *skip, |kind, body| {
+                actual.push((matches!(kind, super::Delimiter::Statement), body.to_owned()));
+                false
+            });
+            let expected: Vec<_> = expected
+                .iter()
+                .map(|(statement, body)| (*statement, (*body).to_owned()))
+                .collect();
+            assert_eq!(actual, expected, "source={source:?}, skip={skip}");
+        }
+    }
+}

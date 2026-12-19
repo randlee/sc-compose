@@ -1,6 +1,6 @@
 //! Deterministic structural matching for the supported XML extraction subset.
 
-use crate::messages::{STRIPPED_RENDERED_XML, TEMPLATE_FRONTMATTER_IS_2, VARIABLE_OCCURRENCE_WAS};
+use crate::messages::TEMPLATE_FRONTMATTER_IS_2;
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error as StdError;
 
@@ -167,7 +167,7 @@ fn dirty_prefix_diagnostic(prefix: &RemovedPrefix) -> ExtractionDiagnostic {
         crate::codes::WARN_EXTRACT_DIRTY_PREFIX_STRIPPED,
         ExtractionDiagnosticKind::NotObserved,
         sc_error::fill(
-            STRIPPED_RENDERED_XML,
+            crate::codes::WARN_EXTRACT_DIRTY_PREFIX_STRIPPED.message(),
             &[&prefix.byte_end, &prefix.line, &prefix.column],
         ),
         None,
@@ -204,7 +204,10 @@ fn missing_occurrence_report(
             ExtractionDiagnostic::new(
                 crate::codes::WARN_EXTRACT_NOT_OBSERVED,
                 ExtractionDiagnosticKind::NotObserved,
-                sc_error::fill(VARIABLE_OCCURRENCE_WAS, &[&variable]),
+                sc_error::fill(
+                    crate::codes::WARN_EXTRACT_NOT_OBSERVED.message(),
+                    &[&variable],
+                ),
                 None,
             )
         })

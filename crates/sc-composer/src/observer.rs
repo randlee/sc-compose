@@ -16,38 +16,6 @@ fn serialize_optional_code<S: serde::Serializer>(
         .serialize(serializer)
 }
 
-/// Structured event emitted through an [`ObservationSink`].
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub enum ObservationEvent {
-    /// Pass start notification.
-    PassStart(PassStartEvent),
-    /// Pass end notification.
-    PassEnd(PassEndEvent),
-    /// Verify start notification.
-    VerifyStart(VerifyStartEvent),
-    /// Verify end notification.
-    VerifyEnd(VerifyEndEvent),
-    /// Resolver attempt notification.
-    ResolveAttempt(ResolveAttemptEvent),
-    /// Resolver outcome notification.
-    ResolveOutcome(ResolveOutcomeEvent),
-    /// Include expansion outcome notification.
-    IncludeExpandOutcome(IncludeOutcomeEvent),
-    /// Validation outcome notification.
-    ValidationOutcome(ValidationOutcomeEvent),
-    /// Render outcome notification.
-    RenderOutcome(RenderOutcomeEvent),
-}
-
-/// Sink trait for consumers that want a single event-stream interface.
-pub trait ObservationSink {
-    /// Emit one structured observation event from the composition observer API.
-    ///
-    /// This trait method is unrelated to any deprecated logger-specific
-    /// compatibility helpers such as `Logger::emit()` in downstream hosts.
-    fn emit(&mut self, event: &ObservationEvent);
-}
-
 /// Open observer trait used by embedded hosts and the CLI.
 pub trait CompositionObserver {
     /// Called when a pass starts.
@@ -83,10 +51,6 @@ pub trait CompositionObserver {
 pub struct NoopObserver;
 
 impl CompositionObserver for NoopObserver {}
-
-impl ObservationSink for NoopObserver {
-    fn emit(&mut self, _event: &ObservationEvent) {}
-}
 
 /// Event emitted when a render pass starts.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -181,14 +145,14 @@ mod tests {
     use std::path::PathBuf;
 
     use super::{
-        CompositionObserver, IncludeOutcomeEvent, NoopObserver, ObservationEvent, ObservationSink,
-        PassEndEvent, PassStartEvent, RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent,
-        ValidationOutcomeEvent, VerifyEndEvent, VerifyStartEvent,
+        CompositionObserver, IncludeOutcomeEvent, NoopObserver, PassEndEvent, PassStartEvent,
+        RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent, ValidationOutcomeEvent,
+        VerifyEndEvent, VerifyStartEvent,
     };
 
     #[test]
-    fn noop_observer_implements_sink_and_observer_traits() {
-        fn assert_traits<T: CompositionObserver + ObservationSink>() {}
+    fn noop_observer_implements_observer_trait() {
+        fn assert_traits<T: CompositionObserver>() {}
 
         assert_traits::<NoopObserver>();
     }
@@ -231,14 +195,14 @@ mod tests {
         observer.on_include_outcome(&include_outcome);
         observer.on_validation_outcome(&validation_outcome);
         observer.on_render_outcome(&render_outcome);
-        observer.emit(&ObservationEvent::PassStart(pass_start));
-        observer.emit(&ObservationEvent::PassEnd(pass_end));
-        observer.emit(&ObservationEvent::VerifyStart(verify_start));
-        observer.emit(&ObservationEvent::VerifyEnd(verify_end));
-        observer.emit(&ObservationEvent::ResolveAttempt(resolve_attempt));
-        observer.emit(&ObservationEvent::ResolveOutcome(resolve_outcome));
-        observer.emit(&ObservationEvent::IncludeExpandOutcome(include_outcome));
-        observer.emit(&ObservationEvent::ValidationOutcome(validation_outcome));
-        observer.emit(&ObservationEvent::RenderOutcome(render_outcome));
+        observer.on_pass_start(&pass_start);
+        observer.on_pass_end(&pass_end);
+        observer.on_verify_start(&verify_start);
+        observer.on_verify_end(&verify_end);
+        observer.on_resolve_attempt(&resolve_attempt);
+        observer.on_resolve_outcome(&resolve_outcome);
+        observer.on_include_outcome(&include_outcome);
+        observer.on_validation_outcome(&validation_outcome);
+        observer.on_render_outcome(&render_outcome);
     }
 }

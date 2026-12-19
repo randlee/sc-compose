@@ -136,6 +136,8 @@ All notable changes to this project will be documented in this file.
 - The `sc-composer-beads` `BeadGraph::new` and `GraphApplyPartial::new` constructors, public in v1.9.0, are removed.
 - `sc-composer-beads` removes the public `BeadComposeError::{PreviewPourFailed, PourFailed}` variants and `render::render_formula`, all introduced in v1.9.0; use stage outcomes and `execute()` for rendering.
 
+- sc-composer no longer exports Delimiters, discover_tokens_with, validate_with_observer_and_delimiters, JSON_LEGACY_WARNING, ObservationEvent or ObservationSink; none had a caller in the CLI, the wheels or atm-core.
+
 ## [1.9.0] - 2026-11-16
 
 ### Added

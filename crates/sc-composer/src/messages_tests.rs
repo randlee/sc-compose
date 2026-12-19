@@ -8,23 +8,6 @@ mod tests {
 
     enum Template {
         Text(&'static str),
-        Builder(fn(&[&str]) -> String),
-    }
-
-    fn json_malformed(args: &[&str]) -> String {
-        crate::render_check::malformed_json_message(args[0], args[1], args[2])
-    }
-
-    fn unbound(args: &[&str]) -> String {
-        crate::validation::unbound_variable_message(args[0])
-    }
-
-    fn root_frontmatter(args: &[&str]) -> String {
-        crate::validation::missing_frontmatter_message("root template", args[0])
-    }
-
-    fn included_frontmatter(args: &[&str]) -> String {
-        crate::validation::missing_frontmatter_message("included file", args[0])
     }
 
     /// `(template, sample arguments, text the former format! produced)`.
@@ -46,7 +29,6 @@ mod tests {
         (Template::Text(m::FAILED_TO_READ_2), &["<template>"], "failed to read template metadata <template>"),
         (Template::Text(m::AFTER_RENDER_PASS), &["<diagnostic>", "<pass_number>"], "<diagnostic> (after render pass <pass_number>)"),
         (Template::Text(crate::codes::ERR_RENDER_JSON_DEPTH_LIMIT.message()), &["<MAX_JSON_NESTING_DEPTH>", "<line>", "<column>", "<byte_offset>"], "rendered JSON exceeds the maximum nesting depth of <MAX_JSON_NESTING_DEPTH> at line <line>, column <column>, byte offset <byte_offset>"),
-        (Template::Builder(json_malformed), &["<line>", "<column>", "<byte_offset>"], "rendered JSON is invalid at line <line>, column <column>, byte offset <byte_offset>"),
         (Template::Text(m::EXPLICIT_CALLER_VALUES), &["<explicit>", "<format_context_names>", "<environment>", "<format_context_names2>", "<template_pack_defaults>", "<format_context_names3>", "<root_defaults>", "<format_context_names4>", "<included_defaults>", "<format_context_names5>"], "<explicit> explicit caller values<format_context_names>; <environment> environment values<format_context_names2>; <template_pack_defaults> template-pack defaults<format_context_names3>; <root_defaults> root frontmatter defaults<format_context_names4>; <included_defaults> included frontmatter defaults<format_context_names5>"),
         (Template::Text(m::UNDEFINED_VARIABLE), &["<expression>", "<location>"], "undefined variable: <expression><location>"),
         (Template::Text(m::UNDEFINED_VALUE), &["<location>"], "undefined value<location>"),
@@ -74,7 +56,6 @@ mod tests {
         (Template::Text(m::FAILED_TO_APPEND), &["<rollback_error>", "<escape_human_text>"], "failed to append JSON record; rollback also failed (<rollback_error>); a partial last line may remain; inspect and restore the append target <escape_human_text>"),
         (Template::Text(m::FAILED_TO_READ_4), &["<output>"], "failed to read <output>"),
         (Template::Text(m::FAILED_TO_HASH), &["<path>", "<error>"], "failed to hash template <path>: <error>"),
-        (Template::Text(m::TEMPLATE_FILE_IS), &["<path>"], "template file is not valid UTF-8: <path>"),
         (Template::Text(m::RESOLVED_INCLUDE_MANIFEST), &["<error>"], "resolved include manifest is invalid: <error>"),
         (Template::Text(m::CANNOT_DERIVE_A), &["<path>"], "cannot derive a canonical source for <path>"),
         (Template::Text(m::ALLOWED_ROOT), &["<index>"], "allowed-root-<index>"),
@@ -92,7 +73,7 @@ mod tests {
         (Template::Text(m::DUPLICATE_EXPLICIT_PASS), &["<frontmatter>"], "duplicate explicit pass number in stacked frontmatter: <frontmatter>"),
         (Template::Text(m::FAILED_TO_PARSE_2), &["<block_line>", "<error>"], "failed to parse YAML frontmatter block starting at line <block_line>: <error>"),
         (Template::Text(crate::codes::WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY.message()), &["<key>"], "unknown frontmatter key `<key>` is ignored; put custom data under `metadata`"),
-        (Template::Text(m::PATH_IS_MISSING), &["<name>", "<path>", "<missing_key_kind>", "<key>"], "<name> path <path> is missing <missing_key_kind> key <key>"),
+        (Template::Text(crate::codes::ERR_EXTRACT_JSON_PATH_MISSING.message()), &["<name>", "<path>", "<missing_key_kind>", "<key>"], "<name> path <path> is missing <missing_key_kind> key <key>"),
         (Template::Text(m::INPUT_IS_BYTES), &["<format>", "<label>", "<source>", "<maximum_bytes>"], "<format> <label> input is <source> bytes; maximum is <maximum_bytes> bytes"),
         (Template::Text(m::JSON_TEMPLATE_IS), &["<message>"], "JSON template is not a supported known document: <message>"),
         (Template::Text(m::JSON_PARSER_REJECTED), &["<message>"], "JSON parser rejected rendered input: <message>"),
@@ -117,12 +98,12 @@ mod tests {
         (Template::Text(m::TOML_TEMPLATE_IS), &["<message>"], "TOML template is not a supported known document: <message>"),
         (Template::Text(m::TOML_PARSER_REJECTED), &["<message>"], "TOML parser rejected rendered input: <message>"),
         (Template::Text(m::TEMPLATE_FRONTMATTER_IS_2), &["<error>"], "template frontmatter is not supported: <error>"),
-        (Template::Text(m::STRIPPED_RENDERED_XML), &["<prefix>", "<prefix2>", "<prefix3>"], "stripped rendered XML preamble bytes 0..<prefix> (line <prefix2>, column <prefix3>)"),
-        (Template::Text(m::VARIABLE_OCCURRENCE_WAS), &["<variable>"], "variable occurrence was not observed in rendered XML: <variable>"),
-        (Template::Text(m::RENDERED_XML_ELEMENT), &["<template>", "<rendered>"], "rendered XML element does not match template structure: expected <template>, found <rendered>"),
-        (Template::Text(m::RENDERED_XML_ATTRIBUTES), &["<template>"], "rendered XML attributes do not match template element <template>"),
-        (Template::Text(m::RENDERED_XML_CHILD), &["<template>"], "rendered XML child structure does not match template element <template>"),
-        (Template::Text(m::RENDERED_XML_NODE), &["<template>"], "rendered XML node structure does not match template element <template>"),
+        (Template::Text(crate::codes::WARN_EXTRACT_DIRTY_PREFIX_STRIPPED.message()), &["<prefix>", "<prefix2>", "<prefix3>"], "stripped rendered XML preamble bytes 0..<prefix> (line <prefix2>, column <prefix3>)"),
+        (Template::Text(crate::codes::WARN_EXTRACT_NOT_OBSERVED.message()), &["<variable>"], "variable occurrence was not observed in rendered XML: <variable>"),
+        (Template::Text(crate::codes::ERR_EXTRACT_XML_ELEMENT_MISMATCH.message()), &["<template>", "<rendered>"], "rendered XML element does not match template structure: expected <template>, found <rendered>"),
+        (Template::Text(crate::codes::ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH.message()), &["<template>"], "rendered XML attributes do not match template element <template>"),
+        (Template::Text(crate::codes::ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH.message()), &["child", "<template>"], "rendered XML child structure does not match template element <template>"),
+        (Template::Text(crate::codes::ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH.message()), &["node", "<template>"], "rendered XML node structure does not match template element <template>"),
         (Template::Text(m::XML_EXTRACTION_EXCEEDED), &["<MAX_XML_OCCURRENCES>"], "XML extraction exceeded the maximum of <MAX_XML_OCCURRENCES> occurrences"),
         (Template::Text(m::XML_PARSER_REJECTED), &["<error>"], "XML parser rejected input: <error>"),
         (Template::Text(m::INVALID_XML_ENTITY), &["<error>"], "invalid XML entity: <error>"),
@@ -142,10 +123,7 @@ mod tests {
         (Template::Text(crate::codes::ERR_VAL_UNDECLARED_TOKEN.message()), &["<variable>"], "undeclared referenced token: <variable>"),
         (Template::Text(crate::codes::ERR_JSON_LEGACY_NON_STRING.message()), &["<name>"], "legacy JSON escape mode requires a string value for quoted placeholder `<name>`"),
         (Template::Text(crate::codes::ERR_JSON_MODE_INCLUDE_CONFLICT.message()), &["<resolved_path>", "<serde_json>", "<path>", "<serde_json2>"], "included template JSON escape mode conflicts with root: root `<resolved_path>` uses effective mode `<serde_json>`, but included template `<path>` declares `<serde_json2>`; included templates must match the root mode"),
-        (Template::Builder(unbound), &["<variable>"], "unbound variable: <variable>"),
         (Template::Text(crate::codes::ERR_VAL_EXTRA_INPUT.message()), &["<variable>"], "extra provided variable: <variable>"),
-        (Template::Builder(root_frontmatter), &["<resolved_path>"], "root template has no frontmatter; run `sc-compose frontmatter-init <resolved_path>`"),
-        (Template::Builder(included_frontmatter), &["<path>"], "included file has no frontmatter; run `sc-compose frontmatter-init <path>`"),
         (Template::Text(crate::codes::INFO_VAL_DEFAULT_USED.message()), &["<variable>", "<value_json>"], "variable <variable> not provided, using default: <value_json>"),
         (Template::Text(crate::codes::ERR_VAL_MISSING_REQUIRED.message()), &["<variable>"], "missing required variable: <variable>"),
         (Template::Text(crate::codes::ERR_VAL_MISSING_NESTED_FIELD.message()), &["<missing_path>"], "missing required nested field: <missing_path>"),
@@ -155,14 +133,9 @@ mod tests {
     #[test]
     fn templates_render_their_former_format_output() {
         for (template, args, expected) in ROWS {
-            let rendered = match template {
-                Template::Text(template) => {
-                    let values: Vec<&dyn Display> =
-                        args.iter().map(|arg| arg as &dyn Display).collect();
-                    sc_error::fill(template, &values)
-                }
-                Template::Builder(build) => build(args),
-            };
+            let Template::Text(template) = template;
+            let values: Vec<&dyn Display> = args.iter().map(|arg| arg as &dyn Display).collect();
+            let rendered = sc_error::fill(template, &values);
             assert_eq!(rendered, *expected);
             assert!(!rendered.contains('{'), "{rendered}");
         }

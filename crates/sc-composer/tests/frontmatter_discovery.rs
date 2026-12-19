@@ -153,12 +153,13 @@ fn custom_delimiters_use_the_frontmatter_scan_with_strict_off() {
         "{HEADER}{{% autoescape false %}}[[ x ]]{{% endautoescape %}}"
     ));
     let mut observer = sc_composer::observer::NoopObserver;
-    let report = sc_composer::validate_with_observer_and_delimiters(
+    let report = sc_composer::validate_with_observer_and_delimiters_with_expansion(
         &fixture.request(),
         &mut observer,
         Some(("[[", "]]")),
     )
-    .unwrap();
+    .unwrap()
+    .0;
     assert!(report.ok, "{report:?}");
     assert!(report.warnings.is_empty(), "{report:?}");
 }

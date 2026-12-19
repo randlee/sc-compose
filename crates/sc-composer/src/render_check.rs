@@ -47,18 +47,6 @@ pub fn check_composed_output(
 /// bounded recursion supported by the JSON parser.
 pub const MAX_JSON_NESTING_DEPTH: usize = 127;
 
-pub(crate) fn malformed_json_message(
-    line: impl std::fmt::Display,
-    column: impl std::fmt::Display,
-    offset: impl std::fmt::Display,
-) -> String {
-    crate::codes::err_render_json_malformed(format!(
-        "rendered JSON is invalid at line {line}, column {column}, byte offset {offset}"
-    ))
-    .message()
-    .to_owned()
-}
-
 /// Output formats understood by the checked-render contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -436,7 +424,7 @@ pub fn check_rendered_output_with_meta(
             let diagnostic = Diagnostic::new(
                 DiagnosticSeverity::Error,
                 crate::codes::ERR_RENDER_JSON_MALFORMED,
-                malformed_json_message(line, column, byte_offset),
+                format!("rendered JSON is invalid at line {line}, column {column}, byte offset {byte_offset}"),
             )
             .with_path(&meta.template)
             .with_location(line, column);
@@ -551,6 +539,16 @@ mod tests {
         OutputFormat, RenderCheckMeta, RenderCheckReport, check_rendered_output,
         check_rendered_output_with_meta,
     };
+
+    #[test]
+    fn malformed_json_diagnostic_keeps_the_exact_message() {
+        let error =
+            check_rendered_output(OutputFormat::Json, Path::new("message.json"), "{").unwrap_err();
+        assert_eq!(
+            error.diagnostics[0].message,
+            "rendered JSON is invalid at line 1, column 1, byte offset 1"
+        );
+    }
 
     #[test]
     fn composed_output_failure_retains_typed_detail_and_source() {

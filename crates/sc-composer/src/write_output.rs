@@ -220,7 +220,7 @@ fn append_json_record_with_lock(
         if tail[0] != b'\n' {
             return Err(WriteError::new(
                 crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE,
-                "append target must end with a newline",
+                crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE.message(),
                 vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
                     path: output.to_path_buf(),
                 })],
@@ -243,7 +243,7 @@ fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, Wr
     if !checked.body().trim_start().starts_with('{') {
         return Err(WriteError::new(
             crate::codes::ERR_RENDER_APPEND_NOT_OBJECT,
-            "--append requires the rendered output to be a JSON object",
+            crate::codes::ERR_RENDER_APPEND_NOT_OBJECT.message(),
             vec![RecoveryHint::new(RecoveryHintKind::InspectInput {
                 description: "the rendered output; --append requires a JSON object".to_owned(),
             })],

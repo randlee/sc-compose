@@ -43,7 +43,6 @@ pub(crate) const FAILED_TO_PARSE: &str =
 pub(crate) const FAILED_TO_APPEND: &str = "failed to append JSON record; rollback also failed ({rollback_error}); a partial last line may remain; inspect and restore the append target {escape_human_text}";
 pub(crate) const FAILED_TO_READ_4: &str = "failed to read {output}";
 pub(crate) const FAILED_TO_HASH: &str = "failed to hash template {path}: {error}";
-pub(crate) const TEMPLATE_FILE_IS: &str = "template file is not valid UTF-8: {path}";
 pub(crate) const RESOLVED_INCLUDE_MANIFEST: &str = "resolved include manifest is invalid: {error}";
 pub(crate) const CANNOT_DERIVE_A: &str = "cannot derive a canonical source for {path}";
 pub(crate) const ALLOWED_ROOT: &str = "allowed-root-{index}";
@@ -64,8 +63,6 @@ pub(crate) const DUPLICATE_EXPLICIT_PASS: &str =
     "duplicate explicit pass number in stacked frontmatter: {frontmatter}";
 pub(crate) const FAILED_TO_PARSE_2: &str =
     "failed to parse YAML frontmatter block starting at line {block_line}: {error}";
-pub(crate) const PATH_IS_MISSING: &str =
-    "{name} path {path} is missing {missing_key_kind} key {key}";
 pub(crate) const INPUT_IS_BYTES: &str =
     "{format} {label} input is {source} bytes; maximum is {maximum_bytes} bytes";
 pub(crate) const JSON_TEMPLATE_IS: &str =
@@ -99,18 +96,6 @@ pub(crate) const TOML_TEMPLATE_IS: &str =
     "TOML template is not a supported known document: {message}";
 pub(crate) const TOML_PARSER_REJECTED: &str = "TOML parser rejected rendered input: {message}";
 pub(crate) const TEMPLATE_FRONTMATTER_IS_2: &str = "template frontmatter is not supported: {error}";
-pub(crate) const STRIPPED_RENDERED_XML: &str =
-    "stripped rendered XML preamble bytes 0..{prefix} (line {prefix2}, column {prefix3})";
-pub(crate) const VARIABLE_OCCURRENCE_WAS: &str =
-    "variable occurrence was not observed in rendered XML: {variable}";
-pub(crate) const RENDERED_XML_ELEMENT: &str =
-    "rendered XML element does not match template structure: expected {template}, found {rendered}";
-pub(crate) const RENDERED_XML_ATTRIBUTES: &str =
-    "rendered XML attributes do not match template element {template}";
-pub(crate) const RENDERED_XML_CHILD: &str =
-    "rendered XML child structure does not match template element {template}";
-pub(crate) const RENDERED_XML_NODE: &str =
-    "rendered XML node structure does not match template element {template}";
 pub(crate) const XML_EXTRACTION_EXCEEDED: &str =
     "XML extraction exceeded the maximum of {MAX_XML_OCCURRENCES} occurrences";
 pub(crate) const XML_PARSER_REJECTED: &str = "XML parser rejected input: {error}";

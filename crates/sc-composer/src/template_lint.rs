@@ -70,7 +70,7 @@ fn lint_finding(path: &Path, mode: JsonEscapeMode, diagnostic: &Diagnostic) -> V
         "location": {"line": diagnostic.line, "column": diagnostic.column},
         "diagnostic": diagnostic,
         "diagnostic_code": diagnostic.code.wire(),
-        "migration_recommendation": crate::JSON_LEGACY_WARNING,
+        "migration_recommendation": crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE.message(),
         "context_backed_render": false,
     })
 }
@@ -253,7 +253,7 @@ fn lint_repository_template(
         let diagnostic = Diagnostic::new(
             DiagnosticSeverity::Warning,
             crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE,
-            crate::JSON_LEGACY_WARNING,
+            crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE.message(),
         )
         .with_path(template.to_path_buf());
         findings.push(lint_finding(template, mode, &diagnostic));
