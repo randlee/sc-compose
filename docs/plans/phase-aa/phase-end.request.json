@@ -1,0 +1,30 @@
+{
+  "schema": "sc-compose/beads/v1",
+  "operation": "pour",
+  "working_directory": "/Users/randlee/github/sc-compose",
+  "template": ".atm-bd/hexide-bd-base/formulas/hexide-phase-end.formula.toml.j2",
+  "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-phase-end-aa.formula.toml",
+  "formula_name": "hexide-phase-end",
+  "compose_variables": {
+    "phase": "aa",
+    "phase_lead": "team-lead",
+    "qa": "comp-qa",
+    "architect": "arch-comp",
+    "waves": [
+      "1",
+      "2",
+      "3"
+    ],
+    "final_wave_beads": [
+      "w3_4",
+      "w3_6"
+    ],
+    "integration_branch": "integrate/phase-aa",
+    "base": "develop",
+    "base_commit": "7ab93a75ab81ced88407e38c2f877953f92c25a4",
+    "report_bead": "hexide_wave_report",
+    "hexide_bd_repo": "/Users/randlee/github/hexide-bd"
+  },
+  "bead_variables": {},
+  "pour_authorization": "CreatePersistentBeads"
+}

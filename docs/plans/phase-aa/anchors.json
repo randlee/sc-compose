@@ -195,6 +195,12 @@
      "by": "randlee",
      "change": "locked",
      "source": "Rand: '1. lock  2. approve'"
+    },
+    {
+     "at": "2026-12-19",
+     "by": "randlee",
+     "change": "amended",
+     "source": "Rand 2026-12-19: 'Agree' - comp-gy4re and comp-hnh2v.2 are related to this phase, not wave-1 beads (comp-ciq8l and comp-p2i9j landed on develop); original quote and check unchanged"
     }
    ],
    "exclude": [],

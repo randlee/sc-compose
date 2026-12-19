@@ -4,7 +4,7 @@ Trunk needs enough plan for tools to know work started and consistent first-draf
 
 ## Before: wave 0
 
-Write the wave-0 scratch build alongside planning on the integration branch, as the phase stack's first layer. Neither waits for the other.
+Write the wave-0 build alongside planning on the integration branch, as the phase stack's first layer. Neither waits for the other.
 
 ## The transition, in order
 

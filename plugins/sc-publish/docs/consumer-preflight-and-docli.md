@@ -72,7 +72,7 @@ Pin sc-docli separately (not rendered by the kit), for example:
 
 ```toml
 # release/docli-pin.toml
-sc_docli_version = "0.2.0"
+sc_docli_version = "0.3.0"
 ```
 
 ## Consumer-owned evidence checks
