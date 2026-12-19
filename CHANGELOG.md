@@ -47,6 +47,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Test-only: the v1.9.0 error contract fixture and its CLI reader.
+
 - Rust repository lint uses `RepositoryLintOutcome` in place of the unreleased `TemplateContractsOutcome`.
 
 - `sc_composer::ExtractError` displays its message without the diagnostic code or source; use `code()` for the code and `Error::source()` for the cause (architect ruling recorded in `comp-phase-z.129`).
