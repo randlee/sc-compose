@@ -20,7 +20,7 @@ In-pour needs (written in the requests, not here): wave 2: w2_5 and its subtasks
 w2_5; w2_9 and w2_10 need w2_5; w2_13 needs w2_8a, w2_9, w2_10, w2_12; w2_14 needs w2_9, w2_10, w2_12; w2_15 (the wave-2 landing checks, one owner) needs w2_13, w2_14 and w2_7 (the tree after the deletion: no `DiagnosticCode`, `ErrorClass` or family type remains in sc-composer, so `cargo check --workspace` proves it); wave 3: w3_4 needs w3_6.
 w3_4 also needs record bead comp-phase-aa.14 (below). Scope decision comp-phase-aa.3 is closed (Rand 2026-12-19): no gating edge.
 
-w2_15 (comp-ueb4m.1) was created after the wave-2 pour: its edges are `wave_pr`, w2_13, w2_14 and w2_7, and each wave-2 review bead (`hexide-wave-review` per crate and `quality-wave-review`) depends on it, as on every dev bead; a re-pour of `wave-2.request.json` creates it with the same edges.
+w2_15 (comp-ueb4m.1) is the top layer of the wave-2 stack and leaves it green (intent.md Green point); it is in `wave-2.request.json`, and the poured bead was created from that entry with `bd create`, so a re-pour creates it identically. Its edges are `wave_pr`, w2_13, w2_14 and w2_7, and each wave-2 review bead (`hexide-wave-review` per crate and `quality-wave-review`) depends on it, as on every dev bead; the same edges are in the request.
 
 ## Record amendments (each follows its code bead; the record beads are not in a pour)
 
