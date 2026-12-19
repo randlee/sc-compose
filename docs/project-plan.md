@@ -50,22 +50,8 @@ Library API changes are listed in the `CHANGELOG.md` Unreleased section.
   govern its start.
 - Deferred work is allowed only when it is explicitly out of scope for the
   initial release and does not reduce production readiness.
-- `sc-composer` remains a pure library.
-- `sc-compose` may depend on `sc-composer`, `sc-composer-beads`, and
-  standalone observability crates only.
-- `bindings/python` is a Python-facing adapter package that may depend on
-  `sc-composer` only.
-- `bindings/python` must not depend on `sc-compose`, `sc-observability`, or
-  ATM-specific crates.
-- `sc-composer` must not depend on `bindings/python`.
-- `sc-composer-beads` may depend only on `sc-composer`, workspace serde/error
-  dependencies, and the approved `process-wrap` platform-containment
-  dependency. It must not depend on the CLI, a foreign-language adapter, Beads
-  source/database libraries, or ATM/runtime code.
-- `bindings/sc-composer-beads-python` may depend only on
-  `sc-composer-beads` plus approved PyO3/maturin/serde dependencies; it must
-  not depend on the CLI, `sc-composer`, Beads source/database libraries, or
-  ATM/runtime code.
+- Crate dependency rules are in `CLAUDE.md` (Boundary Rules) and `boundaries/*`;
+  this plan does not restate them.
 - No ATM-specific runtime assumptions may enter code or manifests.
 
 ## Release Blocker Inventory
@@ -2271,11 +2257,10 @@ Phase aa implements ADR-0029: a new `sc-error` crate holds one `Error` value and
 one class table each. Wire codes, classes, exit statuses, `--json` fields and Python
 exception types stay as in v1.9.0 (proved by a fixture captured before any conversion).
 Plan: `docs/plans/phase-aa/` (intent, anchors, `plan.toml` caps, boundary map); live
-Beads epic `comp-phase-aa`; integration branch `integrate/phase-aa`. Release 1.10.0 (minor),
-pending the semver decision bead.
+Beads epic `comp-phase-aa`; integration branch `integrate/phase-aa`. Release 1.10.0 (minor; Rand's ruling of 2026-12-18, recorded as a named exception in requirements section 6).
 
 | Wave | Deliverable |
 | --- | --- |
 | 1 | `crates/sc-error` (contract bead); v1.9.0 error contract fixture and CLI reader test |
-| 2 | sc-composer, sc-composer-beads, sc-compose-config, reports and packs converted onto `sc-error` (one landing unit) |
-| 3 | CLI `CLASS_EXIT`, wheel class tables and `error_codes()` parity, error catalog for docli, version 1.10.0 |
+| 2 | sc-composer, sc-composer-beads, sc-compose-config, reports and packs converted onto `sc-error`; the CLI `CLASS_EXIT` table and the compose wheel `CLASS_EXCEPTION` table; the record amendments (one landing unit, gated by the workspace validation bead) |
+| 3 | beads wheel export list and parity test; requirements section 6 exception; error catalog files and schema for docli; version 1.10.0 |

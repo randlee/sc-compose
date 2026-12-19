@@ -8,25 +8,28 @@ ADR-0028 D1-D3 where they differ. Implementation: phase aa.
 Amended 2026-12-18 (arch-comp) to match the measured prototypes, which replace the first draft
 wherever they differ:
 
-- `sc-error`: scratch branch `scratch/phase-aa-sc-error`, head `0e085661` (`crates/sc-error/DESIGN.md`
-  and `src/`; 474 production lines by sc-lint 0.8.9).
-- Include family on `sc_error`: scratch branch `scratch/phase-aa-composer-include`, head `26f16be6`
-  (`crates/sc-composer/PROTOTYPE-INCLUDE.md`).
-- Inventories at develop `7d196b7b` (sc-composer error sites, class divergences, severity choices,
+- `sc-error`: scratch branch `scratch/phase-aa-sc-error`, commits `f15ee556 356958b0 699cd4e7 2decea00`
+  (`crates/sc-error/`, rebased on develop `7ab93a75`; 474 production lines by sc-lint 0.8.9). The
+  crate ships no design report; its crate-level rustdoc carries the macro and identity explanation.
+- Include family on `sc_error`: scratch branch `scratch/phase-aa-composer-include`, commits
+  `f7dd164c 8fca2307 4de217bb`.
+- Beads on `sc_error`: scratch branch `scratch/phase-aa-beads`, commits `f67f1ef5 56f9dff9` (parent
+  `2decea00`, the sc-error tip).
+- Inventories taken at develop `7d196b7b` (identical to the plan base `7ab93a75ab81ced88407e38c2f877953f92c25a4` under `crates/` and `bindings/`) (sc-composer error sites, class divergences, severity choices,
   run-time code choices; external structural consumers).
 
-The beads and remaining-composer prototypes are still to report. They may change waves 2-3
-(Prototype gate, below); they do not reopen D1 or D2.
+The remaining-composer conversion is cut in wave 2 from these prototypes; it does not reopen
+D1 or D2.
 
 ## Open decisions for Rand (not resolved here)
 
-- **DECISION PENDING (semver).** requirements.md section 6 (lines 2559-2571) and
-  ADR-0010 (lines 37-46) require a major release for a breaking sc-composer API.
-  This ADR removes public types (Consequences) and Rand ruled a minor bump,
-  1.9.0 to 1.10.0 (2026-12-18). Whether that ruling overrides those two records,
-  or they are amended, is not decided; the plan keeps 1.10.0 until Rand rules
-  (decision bead comp-phase-aa.2; recommended: keep 1.10.0 and amend both
-  records in the version bead's wave).
+- **RULED (semver; decision bead comp-phase-aa.2, closed).** requirements.md
+  section 6 (lines 2559-2571) and ADR-0010 (lines 37-46) require a major release
+  for a breaking sc-composer API. This ADR removes public types (Consequences) and
+  Rand ruled a minor bump, 1.9.0 to 1.10.0 (2026-12-18). Record bead
+  comp-phase-aa.14 writes a named, narrow exception for this change into
+  requirements section 6 in ADR-0010's style, citing that ruling; the version bead
+  (w3_4) waits for it.
 - **DECISION PENDING (scope).** Whether this phase also covers sc-sha, its two
   adapters and sc-compose-config. This ADR includes sc-compose-config
   (`ConfigWarning` duplicates the `WARN_CONFIG_*` wires; D2) and leaves sc-sha
@@ -54,7 +57,7 @@ The beads and remaining-composer prototypes are still to report. They may change
 
 ## Context
 
-Raw file counts at develop `bfcfa8e2` (grep, not sc-lint; they include files
+Raw file counts at develop `bfcfa8e2`, whose code equals the plan base `7ab93a75ab81ced88407e38c2f877953f92c25a4` apart from five lines in `sc-composer/src/types.rs` (grep, not sc-lint; they include files
 sc-lint excludes today as data-only). The prototypes report sc-lint numbers;
 the `plan.toml` caps are the only hard limit.
 
@@ -100,8 +103,8 @@ published to crates.io, and moves to the sc-observability repository when
 `log_error` (D6) is built there; the crate name and API do not change in the
 move. It stays a separate crate so libraries and wheels never link logging.
 
-The public API is below. It is the signature set of the prototype at `0e085661`
-(compiled verbatim by a throwaway crate; the real crate matches).
+The public API is below. It is the signature set of the sc-error prototype commits listed
+under Status (compiled verbatim by a throwaway crate; the real crate matches).
 
 ```rust
 // ---- row.rs
@@ -264,8 +267,8 @@ sc_error::error_codes! {
   address (consts referencing statics).
 - `CATALOG` and the `description` clause are part of the crate in wave 1,
   not a later addition; only serialization, files and schema are later (D7).
-- The full worked expansion (from `rustc -Zunpretty=expanded`) is in the w1_1
-  bead and in `tests/hand_expansion.rs`.
+- The worked expansion is the behavioural twin in `crates/sc-error/tests/hand_expansion.rs`;
+  the crate-level rustdoc carries the macro and identity explanation (no `DESIGN.md` ships).
 
 sc-composer, sc-composer-beads and sc-compose-config each have one
 `codes.rs` holding only this call. sc-compose-reports and sc-compose-packs
@@ -290,13 +293,21 @@ maps one to the other. Only sc-compose-config produces them (sc-composer
 builds `WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY` and
 `WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK`, which stay composer rows), and
 sc-composer must not depend on sc-compose-config (CLAUDE.md rule 14). So
-sc-compose-config declares the six rows in its own `codes.rs`, builds each
-warning as an `sc_error::Error` with `Warning` severity and the typed fields
-(path, line, column, key, source) as a detail, and sc-composer's six rows
-and the CLI mapping (`config_warning_code`) are removed. The wheel's
-`error_codes()` is built from the composer and config `ALL` lists, so the 96
-names stay. (Contract-visible shape of `ConfigWarning` and `Settings.warnings`
-is cut in the wave that converts config; see the boundary map.)
+sc-compose-config declares the six rows in its own `codes.rs` with its own
+class `NOTICE` (a distinct `Class` value from the composer's, with the same name, so the
+`--json` `class` value is unchanged) and `Warning` severity. `ConfigWarning`
+keeps its enum and `Settings.warnings` keeps its type (decision bead
+comp-phase-aa.20, closed: option c); only `ConfigWarning::code()` changes, to
+return `sc_error::Code`. Sc-composer's six rows and the CLI mapping
+(`config_warning_code`) are removed. Because the composer and config each
+declare a class, every adapter outcome table covers every linked crate's
+`CLASSES`: the CLI and wheel tests assert `uncovered_classes(<table classes>,
+<composer CLASSES + beads CLASSES + config CLASSES>)` is empty, so a class
+missing from a table is a test failure, not a silent fallback. The wheel's
+`DiagnosticCode` class attributes stay built from the composer and config
+`ALL` lists, so the 96 names stay. (`ConfigWarning` and `Settings.warnings`
+are contract-visible and unchanged apart from `code()`'s return type;
+see the boundary map.)
 
 Every library returns `sc_error::Error`; `ComposeError`, `BeadComposeError`,
 `ReportsError` and `PackError` become aliases of it. A foreign type takes no
@@ -304,7 +315,11 @@ inherent methods or foreign-trait impls, so library-specific accessors
 (`recovery_hints()`, `diagnostics()`, JSON serialization) become free
 functions or a library-local extension trait, for example
 `pub struct ErrorJson<'a>(pub &'a Error)` (a `Serialize` wrapper, not a `Value`: the workspace `serde_json` has no `preserve_order`, so a `Value` would sort `code, message, details, recovery` alphabetically and break byte identity) in sc-composer-beads;
-each is named in its bead and listed in CHANGELOG. Families,
+each is named in its bead and listed in CHANGELOG. The sc-composer free functions
+are exactly `diagnostics`, `recovery_hints`, `include_chain`, `error_location` and
+`error_column`, each taking `&sc_error::Error`; the sc-composer-beads ones are
+`error_json` (the `ErrorJson` wrapper) and `error_stage`. No bead uses another
+spelling. Families,
 `ExtractError`, the report error enums, `BeadErrorClass`, `DiagnosticCode`,
 `ALL_CODES`/`CODE_ROWS`, duplicate `*_CODE` consts and every per-variant
 `code()`/`spec()`/`recovery()` match are removed. Payloads that are contract
@@ -320,11 +335,13 @@ error is built. `Class` and `Code` compare and hash by row address
 (`core::ptr::eq`). `fill` never panics: a missing argument renders as a
 visible `<missing:name>` marker.
 
-Line counting: a macro call is not a data-only file, so the rows count
-toward budgets (about one line per code; the Include prototype measured 11
-production lines for 10 rows plus 3 fixed lines per call, 5 of 10 rows longer
-than 100 columns because rustfmt does not wrap macro bodies). That is
-accepted; no sc-lint change is requested.
+Line counting (consts are the source of truth; fix round 3, R1): every file that
+holds an `error_codes!` call (`codes.rs` in each crate) is data-only and is
+excluded from sc-lint production counts. The bead that creates the file adds its
+path to `sc-lint.toml` `[line_counts.exclusions]` in the same change. The rows
+cost no budget line; the constructors' call sites and the code that reads them
+do. (The Include prototype measured 11 production lines for 10 rows plus 3
+fixed lines per call; with the exclusion those lines are not counted.)
 
 Call sites that do not fit one fixed message per code (revision 2026-12-18,
 from the round-2 plan review and the inventories):
@@ -344,7 +361,10 @@ from the round-2 plan review and the inventories):
   binds the one arg `{detail}`; the sites are `diagnostics/filesystem.rs`
   (`filesystem_error_code`), `verify.rs:73-79`, `template_edit.rs:60-66`,
   `renderer.rs:484-496`, `required_paths.rs:40-54` and `:103-119`, and the
-  extract rows.
+  extract rows. One more sanctioned run-time-code site uses `Error::new`
+  with the code held in a variable: sc-composer-beads `error.rs:299`
+  (`direct_failure`). Elsewhere `Error::new` appears only in sc-error and in the
+  `error_codes!` expansion; the w2_11 gate greps for it.
 - An error v1.9.0 reports with no code (a render error from
   `Renderer::with_delimiters`): `Error::uncoded(class: Class, message: impl
   Display) -> Error`; `code()` returns `None`, the severity is `Error`, the
@@ -360,7 +380,7 @@ from the round-2 plan review and the inventories):
   and carry `sc_error::Code` in place of `DiagnosticCode` (CHANGELOG).
 - Beads `stage()` becomes `error_stage(&Error) -> Option<BeadStage>`: a per-row
   stage table (`ROW_STAGES`) or, for `BEADS_PROCESS_OUTPUT_LIMIT`, a `BeadStage`
-  detail (prototype `6602f679`). `CleanupFailed` becomes the primary error plus a
+  detail (prototype `f67f1ef5`). `CleanupFailed` becomes the primary error plus a
   private `Cleanup` detail, so code, stage, class, hint and JSON are the primary
   error's with no delegation (`source()` no longer yields the primary error).
 
@@ -408,11 +428,15 @@ and the template-lint sites) and uses one fixed value for the rest
   `BEADS_GRAPH_ID_INVALID` to exit 3 (`commands/bead.rs:161-166`, registry
   `:239`) is kept as an explicit named exception beside the table. The second
   match in `commands/bead.rs` (`bead_error_exit_code`) is removed. Its test asserts
-  `uncovered_classes(CLASS_EXIT, ..)` is empty for every linked library.
-- Each wheel holds one `CLASS_EXCEPTION` table. Each wheel exports
-  `error_codes()` built from the `ALL` lists it links; the `.pyi` code names are checked against
-  it by a test in the existing Python test job (Hexide rust-python rule 12).
-  The hand-kept `__init__.py` list goes.
+  `uncovered_classes(CLASS_EXIT classes, composer CLASSES + beads CLASSES +
+  config CLASSES)` is empty.
+- The compose wheel holds one `CLASS_EXCEPTION` table, covering the same three `CLASSES`
+  lists (same assertion). The beads wheel raises one exception, `BeadComposeError`, and
+  has no table. No `error_codes()` function is built (no consumer): the
+  wheel's code names are its `DiagnosticCode` class attributes, checked against the
+  `.pyi` stub by the existing Rust test `diagnostic_code_stub_matches_the_core_registry`.
+  The beads wheel's hand-kept `BEADS_GRAPH_*` list in `__init__.py` is replaced by the
+  names found on the built module, with a parity test against its `.pyi` (w3_3).
 - External structural consumers read `Error` through its getters and details,
   not variants: `command_error.rs` (the downcast, the variant match, the
   render `location`/`include_chain`, `OutputCheckError` through the source
@@ -475,8 +499,8 @@ and do not block phase aa.
 
 ## Prototype gate
 
-Settled by the prototypes (`0e085661` sc-error, 474 production lines by sc-lint 0.8.9;
-`26f16be6` Include family, -2.0 lines per site, CLI output byte-identical over 7
+Settled by the prototypes (sc-error `f15ee556 356958b0 699cd4e7 2decea00`, 474 production lines by sc-lint 0.8.9;
+Include family `f7dd164c 8fca2307 4de217bb`, -2.0 lines per site, CLI output byte-identical over 7
 Include codes). `sc-error` lands first as its own contract bead (wave 1): its API
 is settled by measurement, nothing depends on it yet, and every later bead needs
 it. Line counts are reported, not a stop condition (Rand, 2026-12-18); each
@@ -541,7 +565,7 @@ merge overlays in its Phase F (new docli work; today docli reads
 
 ## Appendix A. Decisions settled by the sc-error prototype
 
-Numbering follows `crates/sc-error/DESIGN.md` at `0e085661` (P1-P22 first
+Numbering follows the sc-error prototype's decision log (P1-P22 first
 round, P23-P29 revision round). Each is a decision the contract bead
 implements, not an option.
 
@@ -598,9 +622,10 @@ Known limits, stated rather than hidden:
 - CLAUDE.md gains a boundary rule: `sc-error` depends on nothing in this repo;
   any crate may depend on it (rule 17, present).
 - The net reduction is measured by the prototypes, including `sc-error`'s
-  own lines. The `error_codes!` rows count toward budgets (D2).
+  own lines. Files holding `error_codes!` calls are excluded data (D2); the
+  `plan.toml` caps are measured with that exclusion.
 - Removed public types (families, report error enums, `BeadErrorClass`,
-  `DiagnosticCode`, `ConfigWarning` variants) break library callers: one
+  `DiagnosticCode`) and `ConfigWarning::code()`'s changed return type break library callers: one
   CHANGELOG line each. The repo releases them as a minor bump, 1.9.0 to
   1.10.0 (Rand, 2026-12-18); no crate takes a major bump.
 - The `sc-error` workspace dependency is a caret requirement (D1), not an

@@ -12,25 +12,29 @@
     "mode": "conservative",
     "qa": "comp-qa",
     "reduce": [
-      "sc-error",
+      "sc-composer",
+      "sc-composer-beads",
+      "sc-compose-config",
+      "sc-compose",
       "python",
       "sc-composer-beads-python"
     ],
     "scope": [
-      "crates/sc-error",
+      "docs/errors",
+      "schemas/catalog-1.json",
+      "crates/sc-error/tests/fixtures",
       "bindings/python",
       "bindings/sc-composer-beads-python",
-      "docs/errors",
-      "Cargo.toml"
+      "Cargo.toml",
+      "release/publish-artifacts.toml"
     ],
-    "base_commit": "7d196b7bf6a8737e3ecec456f9dc1d3f3e66d10e",
+    "base_commit": "7ab93a75ab81ced88407e38c2f877953f92c25a4",
     "architect": "arch-comp",
     "phase_lead": "team-lead",
     "report_bead": "quality_wave_review",
     "hexide_root": "/Users/randlee/github/hexide",
     "records_root": "/Users/randlee/github/sc-compose/docs",
     "dev_beads": [
-      "w3_2",
       "w3_3",
       "w3_4",
       "w3_6"

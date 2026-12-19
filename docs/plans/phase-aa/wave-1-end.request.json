@@ -19,7 +19,7 @@
       "crates/sc-compose/tests/error_contract.rs",
       "scripts/capture_error_contract.py"
     ],
-    "base_commit": "7d196b7bf6a8737e3ecec456f9dc1d3f3e66d10e",
+    "base_commit": "7ab93a75ab81ced88407e38c2f877953f92c25a4",
     "architect": "arch-comp",
     "phase_lead": "team-lead",
     "report_bead": "quality_wave_review",
