@@ -335,7 +335,10 @@ pub struct PassConfig {
         deserialize_with = "deserialize_pass_number"
     )]
     pub pass_number: u8,
-    /// Variables required before this pass can render.
+    /// Variables declared for this pass. Carried and serialized only: the
+    /// composition pipeline does not enforce them (unchanged since v1.9.0).
+    /// Required variables are enforced from template frontmatter
+    /// (`required_variables`, or `variables` entries with `required: true`).
     pub required_variables: Vec<VariableName>,
     /// Default values injected for this pass.
     pub defaults: BTreeMap<VariableName, InputValue>,
