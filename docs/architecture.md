@@ -609,7 +609,8 @@ Semantics:
 `PassConfig`
 
 - `pass_number: u8`
-- `required_variables: Vec<VariableName>`
+- `required_variables: Vec<VariableName>` (carried, not enforced: required
+  variables are enforced from template frontmatter only)
 - `defaults: Map<VariableName, InputValue>`
 - `metadata: Map<String, MetadataValue>`
 
