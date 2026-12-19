@@ -78,8 +78,11 @@ impl Error { pub fn new(code: Code, args: impl IntoArgs) -> Self;
     pub fn with_source(self, e: impl Into<Box<..>>) -> Self;
     pub fn with_detail<T: Any + Send + Sync>(self, d: T) -> Self;
     pub fn with_class(self, class: Class) -> Self;
+    pub fn with_message(self, message: impl Display) -> Self;
+    pub fn from_code(code: Code, detail: impl Display) -> Self;
+    pub fn uncoded(class: Class, message: impl Display) -> Self;
     pub fn detail<T: Any>(&self) -> Option<&T>;
-    pub fn code(&self) -> Code; pub fn class(&self) -> Class;
+    pub fn code(&self) -> Option<Code>; pub fn class(&self) -> Class;
     pub fn message(&self) -> String; pub fn hint(&self) -> &'static str;
     pub fn fields(&self) -> ErrorFields<'_>; }  // code, class, severity, message, hint, sources
 pub fn fill(template: &str, args: &[&dyn Display]) -> String;
@@ -143,6 +146,28 @@ Line counting: a macro call is not a data-only file, so the rows count
 toward budgets (about one line per code). That is accepted; no sc-lint
 change is requested.
 
+Call sites that do not fit one fixed message per code (revision 2026-12-18,
+from the round-2 plan review):
+
+- Several messages for one code: the row's template is `{detail}` and the
+  call site passes `fill(CONST, ..)` from its existing message constant.
+- A code chosen at run time: `Error::from_code(code: Code, detail: impl
+  Display) -> Error` is the one sanctioned non-constructor entry point.
+- An error v1.9.0 reports with no code (a render error from
+  `Renderer::with_delimiters`): `Error::uncoded(class: Class, message: impl
+  Display) -> Error`; `code()` returns `Option<Code>` and the `--json` `code`
+  field stays absent, as in v1.9.0. No wire code is added.
+- Location: render location is a `RenderLocation` detail read by free
+  functions `error_location(&Error)` and `error_column(&Error)`; a message
+  that v1.9.0 rewrites after locating is built located, or set once with
+  `Error::with_message(self, message: impl Display) -> Self`.
+- `backtrace()` is removed (CHANGELOG); its test is converted to assert the
+  source chain through `fields()`.
+- `WriteError`, `OutputCheckError` and `InvalidInputValueError` stay as types
+  and carry `sc_error::Code` in place of `DiagnosticCode` (CHANGELOG).
+- Beads `stage()` becomes a `BeadStage` detail read by
+  `error_stage(&Error) -> Option<BeadStage>`.
+
 ### D3. One outcome table per adapter
 
 - `sc_error::Class` is the only class type; each library declares its classes.
@@ -190,9 +215,13 @@ and do not block phase aa.
 Wave 1 drafts `sc-error`, converts sc-composer-beads, and converts a thin
 slice of sc-composer (ten rows covering a notice, a diagnostic-list detail, an
 `ExtractError` path and a family call site) on a `proto/` branch. Measured
-with sc-lint 0.8.9 against develop, with the old data-only exclusions removed
-on both sides so before and after are counted the same way; raw counts are
-reported beside them.
+with sc-lint 0.8.9 against develop, counting
+the files the change deletes or replaces (beads `error/codes.rs`,
+`error/messages.rs`; composer `code_table.rs`, `messages.rs`, `rows.rs`) as
+production on both sides, before and after; that net is the go/no-go
+figure. Raw counts are reported beside it. The slice also covers
+`ERR_CONFIG_PARSE` (many messages) and `renderer.rs:484` (code chosen at run
+time), so the real per-row cost is measured.
 
 - Go: net production lines (beads change plus all of `sc-error`) fall by at
   least 500; `cargo test --workspace` and the real-bd suite (pinned bd) pass;
