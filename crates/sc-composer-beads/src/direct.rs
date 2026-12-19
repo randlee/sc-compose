@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::codes;
+use crate::error::{cleanup_failed, direct_failure, where_failed};
 use crate::{
     BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadComposeRequest, BeadDiagnostic,
     BeadExecutionOptions, BeadId, BeadOperation, BeadRenderBy, CommandSpec, FormulaName,
@@ -89,6 +91,13 @@ fn run_direct_pour_with_cleanup(
     finish_direct_cleanup(outcome, &path, || staging.cleanup_with(remove))
 }
 
+/// Describe a staging cleanup failure without discarding the primary error.
+#[must_use]
+pub fn error_cleanup_warning(error: &crate::BeadComposeError) -> Option<crate::BeadDiagnostic> {
+    let cleanup = error.detail::<crate::error::Cleanup>()?;
+    Some(cleanup_warning(&cleanup.path, &cleanup.cleanup))
+}
+
 pub(crate) fn cleanup_warning(path: &Path, error: &std::io::Error) -> crate::BeadDiagnostic {
     crate::BeadDiagnostic {
         code: sc_composer::DiagnosticCode::WarnBeadsStagingCleanup
@@ -129,11 +138,7 @@ fn with_cleanup_error(
 ) -> BeadComposeError {
     match cleanup() {
         Ok(()) => error,
-        Err(cleanup) => BeadComposeError::CleanupFailed {
-            error: Box::new(error),
-            path: path.to_path_buf(),
-            cleanup,
-        },
+        Err(cleanup) => cleanup_failed(error, path.to_path_buf(), cleanup),
     }
 }
 
@@ -154,10 +159,7 @@ impl DirectStaging {
     /// on drop even when resolving its canonical spelling fails.
     fn new(path: PathBuf) -> Result<Self, BeadComposeError> {
         fs::canonicalize(&path).map_err(|source| {
-            let error = BeadComposeError::DirectStagingFailed {
-                path: path.clone(),
-                source: Box::new(source),
-            };
+            let error = staging_failure(&path, source);
             with_cleanup_error(error, &path, || match fs::remove_dir_all(&path) {
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
                 result => result,
@@ -208,10 +210,7 @@ impl Drop for DirectStaging {
 /// resolving its canonical spelling fails after creation.
 fn create_direct_staging(root: &Path) -> Result<DirectStaging, BeadComposeError> {
     let dir = root.join(crate::snapshot::unique_name(".sc-compose-pour-", ""));
-    fs::create_dir(&dir).map_err(|source| BeadComposeError::DirectStagingFailed {
-        path: dir.clone(),
-        source: Box::new(source),
-    })?;
+    fs::create_dir(&dir).map_err(|source| staging_failure(&dir, source))?;
     DirectStaging::new(dir)
 }
 
@@ -219,7 +218,7 @@ fn direct_variables(input: &DirectPourInput) -> Result<BTreeMap<String, String>,
     let mut variables = std::collections::BTreeMap::new();
     for (key, value) in &input.variables {
         if variables.insert(key.clone(), value.clone()).is_some() {
-            return Err(BeadComposeError::BeadVariableKeyDuplicate { key: key.clone() });
+            return Err(codes::beads_variable_key_duplicate(key));
         }
     }
     Ok(variables)
@@ -234,15 +233,9 @@ fn resolve_direct_source(
     active_cache: &mut RegistryCache,
 ) -> Result<(PathBuf, PathBuf), BeadComposeError> {
     let source = resolve_direct_formula(root, operand, executable, runner, active_cache)?
-        .ok_or_else(|| BeadComposeError::DirectSourceFailed {
-            path: PathBuf::from(operand),
-            source: String::from("formula source not found").into(),
-        })?;
+        .ok_or_else(|| source_failure(Path::new(operand), "formula source not found".into()))?;
     let original_source =
-        fs::canonicalize(&source).map_err(|error| BeadComposeError::DirectSourceFailed {
-            path: source.clone(),
-            source: Box::new(error),
-        })?;
+        fs::canonicalize(&source).map_err(|error| source_failure(&source, Box::new(error)))?;
     Ok((source, original_source))
 }
 
@@ -287,12 +280,8 @@ fn direct_pour_request(
 ) -> Result<(BeadComposeRequest, DirectStaging), BeadComposeError> {
     let parent = direct_parent(input.operation, input.parent.as_ref())?;
     let variables = direct_variables(input)?;
-    let root = std::path::absolute(&input.working_directory).map_err(|source| {
-        BeadComposeError::DirectStagingFailed {
-            path: input.working_directory.clone(),
-            source: Box::new(source),
-        }
-    })?;
+    let root = std::path::absolute(&input.working_directory)
+        .map_err(|source| staging_failure(&input.working_directory, source))?;
     let executable = input
         .bd_executable
         .as_deref()
@@ -301,11 +290,7 @@ fn direct_pour_request(
     let mut active_cache = None;
     let (source, original_source) =
         resolve_direct_source(&root, operand, executable, runner, &mut active_cache)?;
-    let canonical_root =
-        fs::canonicalize(&root).map_err(|error| BeadComposeError::DirectStagingFailed {
-            path: root.clone(),
-            source: Box::new(error),
-        })?;
+    let canonical_root = fs::canonicalize(&root).map_err(|error| staging_failure(&root, error))?;
     let external_snapshot = capture_external_source(&original_source, &canonical_root, operand)?;
     let name = direct_formula_name(&source)?;
     let formula_name = FormulaName::new(&name)?;
@@ -384,7 +369,7 @@ fn direct_parent(
     operation: BeadOperation,
     root: Option<&BeadId>,
 ) -> Result<Option<BeadId>, BeadComposeError> {
-    let bad = |message: String| BeadComposeError::DirectRequestInvalid { message };
+    let bad = |message: String| codes::beads_direct_request_invalid(message);
     if !matches!(
         operation,
         BeadOperation::Pour
@@ -414,10 +399,18 @@ fn snapshot_failure(
     path: &Path,
     error: impl Into<Box<dyn std::error::Error + Send + Sync>>,
 ) -> BeadComposeError {
-    BeadComposeError::DirectSnapshotFailed {
-        path: path.to_path_buf(),
-        source: error.into(),
-    }
+    direct_failure(codes::BEADS_DIRECT_SNAPSHOT_FAILED, path, error.into())
+}
+
+fn staging_failure(path: &Path, error: std::io::Error) -> BeadComposeError {
+    direct_failure(codes::BEADS_DIRECT_STAGING_FAILED, path, Box::new(error))
+}
+
+fn source_failure(
+    path: &Path,
+    error: Box<dyn std::error::Error + Send + Sync>,
+) -> BeadComposeError {
+    direct_failure(codes::BEADS_DIRECT_SOURCE_FAILED, path, error)
 }
 
 fn capture_external_source(
@@ -452,9 +445,7 @@ fn direct_formula_name(source: &Path) -> Result<String, BeadComposeError> {
             })
         })
         .map(str::to_owned)
-        .ok_or_else(|| BeadComposeError::FormulaExtensionUnsupported {
-            path: source.to_path_buf(),
-        })
+        .ok_or_else(|| codes::beads_formula_extension_unsupported(source.display()))
 }
 
 fn write_source_snapshot(
@@ -515,17 +506,12 @@ fn active_formulas_with_runner(
             )
         })?;
     if output.exit_status != Some(0) {
-        return Err(BeadComposeError::ActiveRegistryResolutionFailed {
-            exit_status: output.exit_status,
-            source: Some(crate::error::short_cause(output.diagnostic()).into()),
-        });
+        return Err(where_failed(Some(
+            crate::error::short_cause(output.diagnostic()).into(),
+        )));
     }
-    let path = crate::pour::parse_active_beads_dir(&output.stdout).ok_or_else(|| {
-        BeadComposeError::ActiveRegistryResolutionFailed {
-            exit_status: output.exit_status,
-            source: Some(String::from("bd where returned no usable registry path").into()),
-        }
-    })?;
+    let path = crate::pour::parse_active_beads_dir(&output.stdout)
+        .ok_or_else(|| where_failed(Some("bd where returned no usable registry path".into())))?;
     Ok(path.join("formulas"))
 }
 
@@ -583,11 +569,9 @@ fn native_formula_source_with_runner(
     executable: &Path,
     runner: &dyn ProcessRunner,
 ) -> Result<Option<PathBuf>, BeadComposeError> {
-    let fail =
-        |source: Box<dyn std::error::Error + Send + Sync>| BeadComposeError::DirectSourceFailed {
-            path: PathBuf::from(operand),
-            source,
-        };
+    let fail = |source: Box<dyn std::error::Error + Send + Sync>| {
+        source_failure(Path::new(operand), source)
+    };
     let output = runner
         .run(&CommandSpec {
             executable: executable.to_path_buf(),
@@ -673,9 +657,9 @@ mod tests {
         let error =
             super::run_direct_pour_with_cleanup(input, &Runner { fail_spawn: true }, failure)
                 .unwrap_err();
-        assert_eq!(error.code(), "BEADS_BD_UNAVAILABLE");
+        assert_eq!(crate::error_code(&error), "BEADS_BD_UNAVAILABLE");
         assert_eq!(
-            error.cleanup_warning().unwrap().code,
+            crate::cleanup_warning(&error).unwrap().code,
             "WARN_BEADS_STAGING_CLEANUP"
         );
     }
@@ -723,40 +707,38 @@ mod tests {
             warning.details.unwrap()["path"],
             path.to_string_lossy().as_ref()
         );
-        let error = crate::BeadComposeError::CleanupFailed {
-            error: Box::new(crate::BeadComposeError::BdUnavailable {
-                executable: "bd".into(),
-            }),
-            path: path.clone(),
-            cleanup: std::io::Error::other("controlled"),
-        };
-        assert!(
-            matches!(&error, crate::BeadComposeError::CleanupFailed { path: retained, .. } if retained == &path)
+        let error = crate::error::cleanup_failed(
+            crate::codes::beads_bd_unavailable("bd"),
+            path.clone(),
+            std::io::Error::other("controlled"),
         );
         assert_eq!(
-            error.cleanup_warning().unwrap().code,
+            crate::cleanup_warning(&error).unwrap().details.unwrap()["path"],
+            path.to_string_lossy().as_ref()
+        );
+        assert_eq!(
+            crate::cleanup_warning(&error).unwrap().code,
             "WARN_BEADS_STAGING_CLEANUP"
         );
     }
 
     #[test]
     fn cleanup_failure_on_error_preserves_primary_error_and_warning() {
-        use std::error::Error;
-        let original = crate::BeadComposeError::BdUnavailable {
-            executable: "missing-bd".into(),
-        };
+        let original = crate::codes::beads_bd_unavailable("missing-bd");
         let error = super::finish_direct_cleanup(Err(original), Path::new("/staging"), || {
             Err(std::io::Error::other("controlled cleanup failure"))
         })
         .unwrap_err();
-        assert_eq!(error.code(), "BEADS_BD_UNAVAILABLE");
-        assert!(matches!(error.class(), crate::BeadErrorClass::Execution));
-        assert!(error.source().unwrap().to_string().contains("missing-bd"));
-        let warning = error.cleanup_warning().unwrap();
+        assert_eq!(crate::error_code(&error), "BEADS_BD_UNAVAILABLE");
+        assert_eq!(error.class(), crate::codes::EXECUTION);
+        // The wrapper is now the primary error itself, so the primary is its
+        // message rather than its `source()`.
+        assert!(error.to_string().contains("missing-bd"));
+        let warning = crate::cleanup_warning(&error).unwrap();
         assert_eq!(warning.code, "WARN_BEADS_STAGING_CLEANUP");
         assert!(warning.message.contains("controlled cleanup failure"));
         assert_eq!(
-            serde_json::to_value(&error).unwrap()["code"],
+            serde_json::to_value(crate::ErrorJson(&error)).unwrap()["code"],
             "BEADS_BD_UNAVAILABLE"
         );
     }
@@ -776,11 +758,7 @@ mod tests {
         let error =
             super::active_formulas_with_runner(Path::new("."), Path::new("missing-bd"), &Missing)
                 .unwrap_err();
-        assert!(matches!(
-            error,
-            crate::BeadComposeError::BdUnavailable { .. }
-        ));
-        assert_eq!(error.code(), "BEADS_BD_UNAVAILABLE");
+        assert_eq!(crate::error_code(&error), "BEADS_BD_UNAVAILABLE");
     }
 
     fn assert_discovery_snapshot_failure(fail_where: bool) {
@@ -824,7 +802,7 @@ mod tests {
         };
         let error = super::run_direct_pour_with_runner(input, &Fake { fail_where }).unwrap_err();
         assert_eq!(
-            error.code(),
+            crate::error_code(&error),
             if fail_where {
                 "BEADS_WHERE_FAILED"
             } else {
@@ -888,7 +866,7 @@ mod tests {
                 &Output(response),
             )
             .unwrap_err();
-            assert_eq!(error.code(), "BEADS_DIRECT_SOURCE_FAILED");
+            assert_eq!(crate::error_code(&error), "BEADS_DIRECT_SOURCE_FAILED");
         }
     }
 
@@ -1140,9 +1118,9 @@ mod tests {
             (staging, "BEADS_DIRECT_STAGING_FAILED"),
             (snapshot, "BEADS_DIRECT_SNAPSHOT_FAILED"),
         ] {
-            assert_eq!(error.code(), code);
+            assert_eq!(crate::error_code(&error), code);
             assert!(error.source().is_some());
-            let json = serde_json::to_value(&error).unwrap();
+            let json = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
             assert!(json["details"]["path"].as_str().is_some());
             assert!(json["details"]["cause"].as_str().is_some());
             assert!(json["recovery"].as_str().is_some());

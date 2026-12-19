@@ -1,9 +1,10 @@
 //! Registry resolution and preview/persistent pour staging.
 
+use crate::codes;
 use crate::contract::{
     BeadComposeReceipt, BeadComposeRequest, BeadOperation, BeadOutcome, BeadStage, BeadStageReceipt,
 };
-use crate::error::BeadComposeError;
+use crate::error::{BeadComposeError, where_failed};
 use crate::execute::{
     NormalizedRequest, ReceiptDraft, StageFailure, append_variables, run_stage_with_output,
 };
@@ -26,7 +27,7 @@ pub(crate) fn execute_pour(
     let formula_name = request
         .formula_name
         .as_ref()
-        .ok_or(BeadComposeError::FormulaNameRequired)?;
+        .ok_or_else(codes::beads_formula_name_required)?;
     let where_spec = registry_where_spec(&bd, &normalized.working_directory);
     let where_output = match run_stage_with_output(
         runner,
@@ -57,9 +58,9 @@ pub(crate) fn execute_pour(
         // Only the active registry may sit outside `working_directory`; any
         // other destination is refused before it is written.
         if normalized.defers_publish(request.operation) {
-            return Err(BeadComposeError::OutputOutsideWorkingDirectory {
-                path: public_path_buf(&normalized.rendered_formula),
-            });
+            return Err(codes::beads_output_outside_working_dir(
+                public_path_buf(&normalized.rendered_formula).display(),
+            ));
         }
         return crate::graph::execute(
             request,
@@ -125,10 +126,7 @@ fn registry_error_receipt(
         stage.stderr_excerpt = crate::runner::excerpt(&detail);
     }
     let had_source = source.is_some();
-    let error = BeadComposeError::ActiveRegistryResolutionFailed {
-        exit_status: None,
-        source: source.map(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>),
-    };
+    let error = where_failed(source.map(|error| Box::new(error) as _));
     if had_source {
         diagnostics(&error);
     }
@@ -200,14 +198,12 @@ fn validate_active_registry_path(
     // A deferred destination is not written yet; count it as present.
     if (rendered_formula == toml || toml.is_file()) && (rendered_formula == json || json.is_file())
     {
-        return Err(BeadComposeError::FormulaRegistryAmbiguous {
-            formula_name: formula_name.to_string(),
-        });
+        return Err(codes::beads_formula_registry_ambiguous(formula_name));
     }
     if rendered_formula != toml && rendered_formula != json {
-        return Err(BeadComposeError::FormulaOutsideActiveRegistry {
-            path: public_path_buf(rendered_formula),
-        });
+        return Err(codes::beads_formula_outside_active_registry(
+            public_path_buf(rendered_formula).display(),
+        ));
     }
     Ok(())
 }
@@ -217,12 +213,7 @@ fn refuse_registry_relations(
     normalized: NormalizedRequest,
     mut stages: Vec<BeadStageReceipt>,
 ) -> BeadComposeReceipt {
-    let code = BeadComposeError::GraphRelationInvalid {
-        index: 0,
-        reason: crate::GraphRelationInvalidReason::RegistryPour,
-    }
-    .code()
-    .to_owned();
+    let code = codes::BEADS_GRAPH_RELATION_INVALID.wire().to_owned();
     stages.push(crate::BeadStageReceipt::no_process(
         if request.operation == BeadOperation::PreviewPour {
             BeadStage::PreviewPour
@@ -244,7 +235,7 @@ mod tests {
     };
     use crate::paths::public_path_display;
     use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner};
-    use crate::{BeadComposeError, BeadOperation, BeadOutcome, BeadStage, PourAuthorization};
+    use crate::{BeadOperation, BeadOutcome, BeadStage, PourAuthorization};
     use std::fs;
     use std::io;
     use std::path::Path;
@@ -329,14 +320,10 @@ mod tests {
             ))
             .map(|outcome| outcome.receipt)
             .expect_err("outside output is a request error");
-            assert!(
-                matches!(
-                    error,
-                    BeadComposeError::OutputOutsideWorkingDirectory { .. }
-                ),
-                "{error:?}"
+            assert_eq!(
+                crate::error_code(&error),
+                "BEADS_OUTPUT_OUTSIDE_WORKING_DIR"
             );
-            assert_eq!(error.code(), "BEADS_OUTPUT_OUTSIDE_WORKING_DIR");
             assert_eq!(fs::read_to_string(&outside).expect("outside"), "original");
             assert_eq!(private_inputs(&other), 0);
             assert_eq!(runner.calls.lock().expect("calls lock").len(), 2);

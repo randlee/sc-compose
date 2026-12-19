@@ -83,12 +83,7 @@ fn load_command_settings(
                 return (builtin_settings(cwd), None);
             }
             let parsed = std::fs::read_to_string(path)
-                .map_err(
-                    |source| sc_composer_beads::BeadComposeError::RequestReadFailed {
-                        path: path.clone(),
-                        source,
-                    },
-                )
+                .map_err(|source| sc_composer_beads::error::request_read_failed(path, source))
                 .and_then(|text| sc_composer_beads::parse_request_for_operation(&text, operation));
             return request_settings(parsed, cwd);
         }
@@ -106,10 +101,10 @@ fn request_settings(mut parsed: PreparedBead, cwd: &Path) -> (Settings, Option<P
         match request_workspace_settings(&original) {
             Ok(settings) => Some(settings),
             Err(source) => {
-                parsed = Err(sc_composer_beads::BeadComposeError::TemplatePathInvalid {
-                    path: original,
-                    source: Some(Box::new(source)),
-                });
+                parsed = Err(sc_composer_beads::error::template_path_invalid(
+                    &original,
+                    Some(source),
+                ));
                 None
             }
         }

@@ -4,11 +4,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use crate::codes;
 use crate::contract::{
     BEADS_SCHEMA_V1, BeadComposeReceipt, BeadComposeRequest, BeadExecutionOptions, BeadOperation,
     BeadOutcome, BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, PourAuthorization,
 };
-use crate::error::BeadComposeError;
+use crate::error::{
+    BeadComposeError, error_code, output_path_invalid, template_path_invalid,
+    variable_value_invalid,
+};
 use crate::paths::{present_snapshot_paths, public_path_buf, public_path_display};
 use crate::render::{render_formula_with_options, validate_output_destination};
 use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner, excerpt};
@@ -122,7 +126,7 @@ pub fn execute(input: ExecuteInput<'_>) -> Result<ExecuteOutcome, BeadComposeErr
 fn merge_bead_variables(request: &mut BeadComposeRequest) -> Result<(), BeadComposeError> {
     for (key, value) in &request.bead_variables {
         if request.compose_variables.contains_key(key) {
-            return Err(BeadComposeError::BeadVariableKeyDuplicate { key: key.clone() });
+            return Err(codes::beads_variable_key_duplicate(key));
         }
         request
             .compose_variables
@@ -150,7 +154,7 @@ pub(crate) fn execute_graph_revision_with_diagnostics(
         BeadOperation::Pour | BeadOperation::Repour
     ) && request.pour_authorization != Some(PourAuthorization::CreatePersistentBeads)
     {
-        return Err(BeadComposeError::PourAuthorizationRequired);
+        return Err(codes::beads_pour_auth_required());
     }
     let original_operation = request.operation;
     let compare_only = matches!(
@@ -161,9 +165,9 @@ pub(crate) fn execute_graph_revision_with_diagnostics(
         request.operation = BeadOperation::PreviewRepour;
     }
     if !request.operation.is_repour() {
-        return Err(BeadComposeError::RequestDeserializationFailed {
-            message: crate::error::messages::GRAPH_REVISION_OPERATION.into(),
-        });
+        return Err(codes::beads_request_deserialization_failed(
+            crate::error::messages::GRAPH_REVISION_OPERATION,
+        ));
     }
     match &options.target {
         crate::revision::ExistingGraphTarget::PourRoot(root) => {
@@ -411,13 +415,13 @@ fn render_stage(
                 vec![render_receipt(
                     render_started,
                     BeadStageOutcome::Failed {
-                        code: error.code().to_owned(),
+                        code: error_code(&error).to_owned(),
                     },
                     excerpt(&error_chain(&error)),
                 )],
             )
             .finish(BeadOutcome::Failed {
-                code: error.code().to_owned(),
+                code: error_code(&error).to_owned(),
             }),
         )),
     }
@@ -473,16 +477,10 @@ fn normalize_allowed_roots(
         .iter()
         .map(|root| {
             let path = working_directory.join(root);
-            let canonical =
-                fs::canonicalize(&path).map_err(|error| BeadComposeError::TemplatePathInvalid {
-                    path: public_path_buf(&path),
-                    source: Some(Box::new(error)),
-                })?;
+            let canonical = fs::canonicalize(&path)
+                .map_err(|error| template_path_invalid(&public_path_buf(&path), Some(error)))?;
             if !canonical.is_dir() {
-                return Err(BeadComposeError::TemplatePathInvalid {
-                    path: public_path_buf(&path),
-                    source: None,
-                });
+                return Err(template_path_invalid(&public_path_buf(&path), None));
             }
             Ok(canonical)
         })
@@ -499,24 +497,21 @@ fn normalize_template(
     } else {
         working_directory.join(&request.template)
     };
-    let template =
-        fs::canonicalize(template_path).map_err(|error| BeadComposeError::TemplatePathInvalid {
-            path: request.template.clone(),
-            source: Some(Box::new(error)),
-        })?;
+    let template = fs::canonicalize(template_path)
+        .map_err(|error| template_path_invalid(&request.template, Some(error)))?;
     validate_utf8_path(working_directory)?;
     validate_utf8_path(&template)?;
     if !template.is_file() {
-        return Err(BeadComposeError::FormulaPathNotFile {
-            path: public_path_buf(&template),
-        });
+        return Err(codes::beads_formula_not_file(
+            public_path_buf(&template).display(),
+        ));
     }
     if !template.starts_with(working_directory)
         && !allowed_roots.iter().any(|root| template.starts_with(root))
     {
-        return Err(BeadComposeError::TemplateOutsideWorkingDirectory {
-            path: public_path_buf(&template),
-        });
+        return Err(codes::beads_template_outside_working_dir(
+            public_path_buf(&template).display(),
+        ));
     }
     Ok(template)
 }
@@ -526,12 +521,8 @@ fn validate_request(
     render_by: BeadRenderBy,
 ) -> Result<NormalizedRequest, BeadComposeError> {
     validate_request_preamble(request, render_by, true)?;
-    let working_directory = fs::canonicalize(&request.working_directory).map_err(|error| {
-        BeadComposeError::TemplatePathInvalid {
-            path: request.working_directory.clone(),
-            source: Some(Box::new(error)),
-        }
-    })?;
+    let working_directory = fs::canonicalize(&request.working_directory)
+        .map_err(|error| template_path_invalid(&request.working_directory, Some(error)))?;
     let allowed_roots = normalize_allowed_roots(&request.allowed_roots, &working_directory)?;
     let template = normalize_template(request, &working_directory, &allowed_roots)?;
     let rendered_formula = normalize_output(&if request.rendered_formula.is_absolute() {
@@ -544,23 +535,23 @@ fn validate_request(
         validate_utf8_path(executable)?;
     }
     if crate::formula::output_suffix(&rendered_formula).is_none() {
-        return Err(BeadComposeError::FormulaExtensionUnsupported {
-            path: public_path_buf(&rendered_formula),
-        });
+        return Err(codes::beads_formula_extension_unsupported(
+            public_path_buf(&rendered_formula).display(),
+        ));
     }
     if !is_pour(request.operation) && !rendered_formula.starts_with(&working_directory) {
-        return Err(BeadComposeError::OutputOutsideWorkingDirectory {
-            path: public_path_buf(&rendered_formula),
-        });
+        return Err(codes::beads_output_outside_working_dir(
+            public_path_buf(&rendered_formula).display(),
+        ));
     }
     validate_output_destination(&rendered_formula)?;
     if rendered_formula == template
         || fs::canonicalize(&rendered_formula).is_ok_and(|destination| destination == template)
     {
-        return Err(BeadComposeError::OutputPathInvalid {
-            path: public_path_buf(&rendered_formula),
-            rule: "destination must differ from the input template".into(),
-        });
+        return Err(output_path_invalid(
+            &public_path_buf(&rendered_formula),
+            "destination must differ from the input template",
+        ));
     }
     Ok(NormalizedRequest {
         working_directory,
@@ -577,9 +568,7 @@ fn validate_request_preamble(
     values_passed_to_bd: bool,
 ) -> Result<(), BeadComposeError> {
     if request.schema != BEADS_SCHEMA_V1 {
-        return Err(BeadComposeError::UnknownSchema {
-            actual: request.schema.clone(),
-        });
+        return Err(codes::beads_unknown_schema(&request.schema));
     }
     if matches!(
         request.operation,
@@ -589,28 +578,25 @@ fn validate_request_preamble(
             | BeadOperation::PreviewRepour
     ) && request.formula_name.is_none()
     {
-        return Err(BeadComposeError::FormulaNameRequired);
+        return Err(codes::beads_formula_name_required());
     }
     if matches!(
         request.operation,
         BeadOperation::Pour | BeadOperation::Attach | BeadOperation::Repour
     ) && request.pour_authorization != Some(PourAuthorization::CreatePersistentBeads)
     {
-        return Err(BeadComposeError::PourAuthorizationRequired);
+        return Err(codes::beads_pour_auth_required());
     }
     validate_shape(request, render_by)?;
     for key in request.bead_variables.keys() {
         if !valid_bead_key(key) {
-            return Err(BeadComposeError::BeadVariableKeyInvalid { key: key.clone() });
+            return Err(codes::beads_variable_key_invalid(key));
         }
     }
     if values_passed_to_bd {
         for (key, value) in &request.bead_variables {
             if value.contains('\0') {
-                return Err(BeadComposeError::BeadVariableValueInvalid {
-                    key: key.clone(),
-                    value: value.clone(),
-                });
+                return Err(variable_value_invalid(key, value));
             }
         }
     }
@@ -653,9 +639,7 @@ fn validate_shape(
         None
     };
     if let Some(message) = message {
-        return Err(BeadComposeError::RequestDeserializationFailed {
-            message: message.to_owned(),
-        });
+        return Err(codes::beads_request_deserialization_failed(message));
     }
     Ok(())
 }
@@ -664,20 +648,18 @@ fn validate_utf8_path(path: &Path) -> Result<(), BeadComposeError> {
     if path.to_str().is_some() {
         Ok(())
     } else {
-        Err(BeadComposeError::PathNotUtf8 {
-            path: public_path_buf(path),
-        })
+        Err(codes::beads_path_not_utf8(public_path_buf(path).display()))
     }
 }
 
 fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
     let public_path = public_path_buf(path);
-    let parent = path
-        .parent()
-        .ok_or_else(|| BeadComposeError::OutputPathInvalid {
-            path: public_path.clone(),
-            rule: crate::error::messages::OUTPUT_PARENT_AND_NAME_REQUIRED.into(),
-        })?;
+    let parent = path.parent().ok_or_else(|| {
+        output_path_invalid(
+            &public_path,
+            crate::error::messages::OUTPUT_PARENT_AND_NAME_REQUIRED,
+        )
+    })?;
     let parent = fs::canonicalize(parent).map_err(|error| {
         let rule = if error.kind() == std::io::ErrorKind::NotFound {
             let parent_display = if parent.as_os_str().is_empty() {
@@ -692,26 +674,20 @@ fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
         } else {
             crate::error::messages::OUTPUT_PARENT_UNRESOLVABLE.to_owned()
         };
-        BeadComposeError::OutputPathInvalid {
-            path: public_path.clone(),
-            rule,
-        }
+        output_path_invalid(&public_path, rule)
     })?;
     if !parent.is_dir() {
-        return Err(BeadComposeError::OutputPathInvalid {
-            path: public_path.clone(),
-            rule: sc_composer::fill(
+        return Err(output_path_invalid(
+            &public_path,
+            sc_composer::fill(
                 crate::error::messages::OUTPUT_PARENT_NOT_DIRECTORY,
                 &[&public_path_display(&parent)],
             ),
-        });
+        ));
     }
-    let name = path
-        .file_name()
-        .ok_or_else(|| BeadComposeError::OutputPathInvalid {
-            path: public_path.clone(),
-            rule: crate::error::messages::OUTPUT_NAME_REQUIRED.into(),
-        })?;
+    let name = path.file_name().ok_or_else(|| {
+        output_path_invalid(&public_path, crate::error::messages::OUTPUT_NAME_REQUIRED)
+    })?;
     Ok(parent.join(name))
 }
 
@@ -761,11 +737,12 @@ impl StageFailure {
 
     fn code(self) -> &'static str {
         match self {
-            Self::Cook => BeadComposeError::COOK_FAILED_CODE,
-            Self::ResolveActiveRegistry => BeadComposeError::WHERE_FAILED_CODE,
-            Self::PreviewPour => BeadComposeError::PREVIEW_POUR_FAILED_CODE,
-            Self::Pour => BeadComposeError::POUR_FAILED_CODE,
+            Self::Cook => codes::BEADS_COOK_FAILED,
+            Self::ResolveActiveRegistry => codes::BEADS_WHERE_FAILED,
+            Self::PreviewPour => codes::BEADS_PREVIEW_POUR_FAILED,
+            Self::Pour => codes::BEADS_POUR_FAILED,
         }
+        .wire()
     }
 }
 
@@ -846,7 +823,7 @@ impl<'a> ReceiptDraft<'a> {
     }
 
     pub(crate) fn fail_last(mut self, error: &BeadComposeError) -> BeadComposeReceipt {
-        let code = error.code().to_owned();
+        let code = error_code(error).to_owned();
         if let Some(stage) = self.stages.last_mut() {
             stage.outcome = BeadStageOutcome::Failed { code: code.clone() };
         }
@@ -907,8 +884,7 @@ pub(crate) mod tests {
     use crate::fs_fixture::{TempRoot, temp_root};
     use crate::paths::public_path_display;
     use crate::{
-        BeadComposeError, BeadComposeRequest, BeadOperation, BeadOutcome, CommandSpec,
-        ProcessOutput, ProcessRunner,
+        BeadComposeRequest, BeadOperation, BeadOutcome, CommandSpec, ProcessOutput, ProcessRunner,
     };
 
     pub(crate) fn bd_options() -> crate::BeadExecutionOptions {
@@ -1038,12 +1014,16 @@ pub(crate) mod tests {
             &runner,
         ))
         .expect_err("a missing allowed root is invalid");
-        let BeadComposeError::TemplatePathInvalid { path, .. } = error else {
-            panic!("expected invalid allowed-root path, got {error}");
-        };
         assert_eq!(
-            path,
-            crate::paths::public_path_buf(&canonical_work.join("../missing"))
+            error.code(),
+            Some(crate::codes::BEADS_TEMPLATE_PATH_INVALID)
+        );
+        assert_eq!(
+            error.message(),
+            crate::codes::beads_template_path_invalid(
+                crate::paths::public_path_buf(&canonical_work.join("../missing")).display()
+            )
+            .message()
         );
         fs::write(dir.path().join("not-a-directory"), "file").unwrap();
         request.allowed_roots = vec!["../not-a-directory".into()];
@@ -1053,24 +1033,30 @@ pub(crate) mod tests {
             &runner,
         ))
         .expect_err("a file cannot be an allowed root");
-        let BeadComposeError::TemplatePathInvalid { path, .. } = error else {
-            panic!("expected invalid allowed-root path, got {error}");
-        };
         assert_eq!(
-            path,
-            crate::paths::public_path_buf(&canonical_work.join("../not-a-directory"))
+            error.code(),
+            Some(crate::codes::BEADS_TEMPLATE_PATH_INVALID)
+        );
+        assert_eq!(
+            error.message(),
+            crate::codes::beads_template_path_invalid(
+                crate::paths::public_path_buf(&canonical_work.join("../not-a-directory")).display()
+            )
+            .message()
         );
         request.allowed_roots = vec!["../peer".into()];
         request.rendered_formula = peer.join("outside.formula.toml");
-        assert!(matches!(
-            crate::execute::execute(crate::execute::ExecuteInput::new(
-                &request,
-                &bd_options(),
-                &runner
-            ))
-            .map(|outcome| outcome.receipt),
-            Err(BeadComposeError::OutputOutsideWorkingDirectory { .. })
-        ));
+        let outside = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .unwrap_err();
+        assert_eq!(
+            outside.code(),
+            Some(crate::codes::BEADS_OUTPUT_OUTSIDE_WORKING_DIR)
+        );
     }
 
     pub(crate) fn workspace() -> TempRoot {
@@ -1084,9 +1070,12 @@ pub(crate) mod tests {
         let output = parent.join("rendered.formula.toml");
 
         let error = super::normalize_output(&output).expect_err("missing parent must be rejected");
-        let BeadComposeError::OutputPathInvalid { rule, .. } = error else {
-            panic!("expected output path error, got {error}");
-        };
+        assert_eq!(error.code(), Some(crate::codes::BEADS_OUTPUT_PATH_INVALID));
+        let rule = error
+            .detail::<crate::error::PathRule>()
+            .expect("output path rule")
+            .rule
+            .clone();
         assert_eq!(
             rule,
             format!(
@@ -1149,7 +1138,7 @@ pub(crate) mod tests {
         let receipt =
             super::execute_with_runner_and_diagnostics(&request, &FailingCook, &mut |error| {
                 assert!(!error.to_string().contains(".sc-compose-input-"));
-                diagnostics.push(serde_json::to_value(error).unwrap());
+                diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
             })
             .unwrap();
         let public = public_path_display(&request.rendered_formula);
@@ -1200,9 +1189,9 @@ pub(crate) mod tests {
             let mut diagnostics = Vec::new();
             let receipt =
                 super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
-                    assert!(matches!(error, BeadComposeError::GraphApplyFailed { .. }));
+                    assert_eq!(error.code(), Some(crate::codes::BEADS_GRAPH_APPLY_FAILED));
                     assert!(!error.to_string().contains(".sc-compose-input-"));
-                    diagnostics.push(serde_json::to_value(error).unwrap());
+                    diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
                 })
                 .unwrap();
             let public = public_path_display(&PathBuf::from(format!(
@@ -1242,7 +1231,7 @@ pub(crate) mod tests {
         ]);
         let mut diagnostics = Vec::new();
         let receipt = super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
-            diagnostics.push(serde_json::to_value(error).unwrap());
+            diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
         })
         .unwrap();
         assert_eq!(
@@ -1281,10 +1270,16 @@ pub(crate) mod tests {
                 success(r#"[{"id":"proj-1"}]"#),
             ]);
             let mut diagnostics = Vec::new();
-            let receipt = super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
-                assert!(matches!(error, BeadComposeError::GraphPlanPathInvalid { path: actual, .. } if actual == &public));
-                diagnostics.push(serde_json::to_value(error).unwrap());
-            }).unwrap();
+            let receipt =
+                super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
+                    assert_eq!(
+                        error.code(),
+                        Some(crate::codes::BEADS_GRAPH_PLAN_PATH_INVALID)
+                    );
+                    assert!(error.message().contains(&*public.display().to_string()));
+                    diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+                })
+                .unwrap();
             assert_eq!(diagnostics.len(), 1);
             assert_eq!(
                 diagnostics[0]["details"]["value"],
@@ -1315,9 +1310,17 @@ pub(crate) mod tests {
         ]);
         let mut diagnostics = Vec::new();
         let receipt = super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
-            assert!(matches!(error, BeadComposeError::GraphParentNotFound { parent } if parent.as_str() == "nosuch"));
-            diagnostics.push(serde_json::to_value(error).unwrap());
-        }).unwrap();
+            assert_eq!(
+                error.code(),
+                Some(crate::codes::BEADS_GRAPH_PARENT_NOT_FOUND)
+            );
+            assert_eq!(
+                error.message(),
+                crate::codes::beads_graph_parent_not_found("nosuch").message()
+            );
+            diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+        })
+        .unwrap();
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0]["details"], json!({"parent":"nosuch"}));
         let wire = serde_json::to_value(&receipt).unwrap();
@@ -1414,7 +1417,7 @@ pub(crate) mod tests {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("missing executable must fail");
-        assert_eq!(error.code(), "BEADS_BD_UNAVAILABLE");
+        assert_eq!(crate::error_code(&error), "BEADS_BD_UNAVAILABLE");
         fs::remove_dir_all(root).expect("cleanup");
     }
 
@@ -1428,12 +1431,16 @@ pub(crate) mod tests {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("invalid process arguments must fail distinctly");
-        assert!(matches!(
-            error,
-            BeadComposeError::ProcessArgumentInvalid { ref executable, .. }
-                if executable == Path::new("fake-bd")
-        ));
-        assert_eq!(error.code(), "BEADS_PROCESS_ARGUMENT_INVALID");
+        assert_eq!(
+            error.code(),
+            Some(crate::codes::BEADS_PROCESS_ARGUMENT_INVALID)
+        );
+        assert!(
+            error
+                .message()
+                .contains(&*Path::new("fake-bd").display().to_string())
+        );
+        assert_eq!(crate::error_code(&error), "BEADS_PROCESS_ARGUMENT_INVALID");
         fs::remove_dir_all(root).expect("cleanup");
     }
 
@@ -1447,13 +1454,16 @@ pub(crate) mod tests {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("output limit must be a typed failure");
-        assert!(matches!(
-            error,
-            BeadComposeError::ProcessOutputLimitExceeded {
-                stage: crate::BeadStage::Validate,
-                limit_bytes: crate::runner::PROCESS_OUTPUT_LIMIT_BYTES,
-            }
-        ));
+        assert_eq!(error.code(), Some(crate::codes::BEADS_PROCESS_OUTPUT_LIMIT));
+        assert_eq!(
+            error.message(),
+            crate::error::process_output_limit(
+                crate::BeadStage::Validate,
+                crate::runner::PROCESS_OUTPUT_LIMIT_BYTES
+            )
+            .message()
+        );
+        assert_eq!(crate::error_stage(&error), Some(crate::BeadStage::Validate));
         fs::remove_dir_all(root).expect("cleanup");
     }
 
@@ -1548,7 +1558,7 @@ pub(crate) mod tests {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("authorization must be rejected");
-        assert_eq!(error.code(), "BEADS_POUR_AUTH_REQUIRED");
+        assert_eq!(crate::error_code(&error), "BEADS_POUR_AUTH_REQUIRED");
         assert!(runner.calls.lock().expect("calls lock").is_empty());
         fs::remove_dir_all(root).expect("cleanup");
     }
@@ -1565,7 +1575,7 @@ pub(crate) mod tests {
             ))
             .map(|outcome| outcome.receipt)
             .expect_err("request precondition must be rejected");
-            assert_eq!(error.code(), expected_code);
+            assert_eq!(crate::error_code(&error), expected_code);
             assert!(runner.calls.lock().expect("calls lock").is_empty());
         };
 
@@ -1611,7 +1621,7 @@ pub(crate) mod tests {
             &runner,
         ))
         .expect_err("revision must validate merged Beads variables");
-        assert_eq!(error.code(), "BEADS_VARIABLE_KEY_INVALID");
+        assert_eq!(crate::error_code(&error), "BEADS_VARIABLE_KEY_INVALID");
         assert!(runner.calls.lock().expect("calls lock").is_empty());
         fs::remove_dir_all(root).expect("cleanup");
     }
@@ -1634,7 +1644,7 @@ pub(crate) mod tests {
             &runner,
         ))
         .expect_err("authorization must retain precedence");
-        assert_eq!(error.code(), "BEADS_POUR_AUTH_REQUIRED");
+        assert_eq!(crate::error_code(&error), "BEADS_POUR_AUTH_REQUIRED");
         assert!(runner.calls.lock().expect("calls lock").is_empty());
         fs::remove_dir_all(root).expect("cleanup");
     }
@@ -1654,7 +1664,7 @@ pub(crate) mod tests {
             .expect_err("all keys must be checked before any value");
 
         assert_eq!(
-            error.code(),
+            crate::error_code(&error),
             "BEADS_VARIABLE_KEY_INVALID",
             "the bad key follows the NUL value in BTreeMap order"
         );
@@ -1682,7 +1692,7 @@ pub(crate) mod tests {
         .map(|outcome| outcome.receipt)
         .expect_err("final output symlink must be rejected");
 
-        assert!(matches!(error, BeadComposeError::OutputPathSymlink { .. }));
+        assert_eq!(error.code(), Some(crate::codes::BEADS_OUTPUT_PATH_SYMLINK));
         assert_eq!(
             fs::read_to_string(&target).expect("read target"),
             "keep this content"
@@ -1720,7 +1730,7 @@ pub(crate) mod tests {
         .map(|outcome| outcome.receipt)
         .expect_err("final output symlink must be rejected");
 
-        assert!(matches!(error, BeadComposeError::OutputPathSymlink { .. }));
+        assert_eq!(error.code(), Some(crate::codes::BEADS_OUTPUT_PATH_SYMLINK));
         assert_eq!(
             fs::read_to_string(&target).expect("read target"),
             "keep this content"
@@ -1751,12 +1761,15 @@ pub(crate) mod tests {
         .map(|outcome| outcome.receipt)
         .expect_err("a NUL-poisoned bead variable value must be rejected");
 
-        assert!(matches!(
-            error,
-            BeadComposeError::BeadVariableValueInvalid { ref key, ref value }
-                if key == "payload" && value == "legit\u{0}withnul"
-        ));
-        assert_eq!(error.code(), "BEADS_VARIABLE_VALUE_INVALID");
+        assert_eq!(
+            error.code(),
+            Some(crate::codes::BEADS_VARIABLE_VALUE_INVALID)
+        );
+        assert_eq!(
+            error.message(),
+            crate::error::variable_value_invalid("payload", "legit\u{0}withnul").message()
+        );
+        assert_eq!(crate::error_code(&error), "BEADS_VARIABLE_VALUE_INVALID");
         fs::remove_dir_all(root).expect("cleanup");
     }
 
@@ -1842,9 +1855,9 @@ mod public_path_error_tests {
     }
 
     fn assert_public(error: &BeadComposeError, code: &str) {
-        assert_eq!(error.code(), code);
+        assert_eq!(crate::error_code(error), code);
         let display = error.to_string();
-        let json = serde_json::to_string(error).expect("error JSON");
+        let json = serde_json::to_string(&crate::ErrorJson(error)).expect("error JSON");
         for text in [&display, &json] {
             assert!(
                 text.contains(MARKER),
@@ -1890,7 +1903,7 @@ mod public_path_error_tests {
         let receipt =
             super::execute_with_runner_and_diagnostics(&request, &EchoFailingCook, &mut |error| {
                 assert!(!error.to_string().contains(".sc-compose-input-"), "{error}");
-                diagnostics.push(serde_json::to_value(error).unwrap());
+                diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
             })
             .unwrap();
         assert_eq!(diagnostics.len(), 1);
@@ -1993,7 +2006,7 @@ mod public_path_error_tests {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("non-UTF-8 path must be rejected");
-        assert!(matches!(error, BeadComposeError::PathNotUtf8 { .. }));
+        assert_eq!(error.code(), Some(crate::codes::BEADS_PATH_NOT_UTF8));
         assert_public(&error, "BEADS_PATH_NOT_UTF8");
         assert!(runner.calls.lock().expect("calls lock").is_empty());
         fs::remove_dir_all(root).expect("cleanup");
@@ -2004,10 +2017,7 @@ mod public_path_error_tests {
         let _guard = MarkerGuard::install();
         let error = crate::snapshot::output_error(
             std::path::Path::new("/work/rendered.formula.toml"),
-            BeadComposeError::RenderFailed {
-                message: String::from("boom"),
-                source: None,
-            },
+            crate::error::render_failed("boom", None),
         );
         assert_public(&error, "BEADS_OUTPUT_PATH_INVALID");
     }

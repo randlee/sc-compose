@@ -17,6 +17,9 @@ pub(crate) const RECONCILE_IDS: &str = "reconcile with bd show {0} before pourin
 /// Recovery for a partial apply whose last write outcome is uncertain.
 pub(crate) const PARTIAL_UNCERTAIN_RECOVERY: &str =
     "Reconcile the uncertain operation and rerun repour.";
+/// Recovery for a partial apply whose writes are all confirmed.
+pub(crate) const PARTIAL_RECOVERY: &str =
+    "Fix bd and rerun repour to complete the remaining changes.";
 /// Fallback label when a partial create failed before a command was recorded.
 pub(crate) const APPLY_CREATE_STEP: &str = "create graph";
 /// Shape rule for attach requests without a parent.

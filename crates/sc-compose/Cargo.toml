@@ -23,6 +23,7 @@ sc-compose-config.workspace = true
 sc-compose-packs.workspace = true
 sc-compose-reports.workspace = true
 sc-composer-beads.workspace = true
+sc-error.workspace = true
 sc-observability.workspace = true
 sc-observability-types.workspace = true
 ulid.workspace = true

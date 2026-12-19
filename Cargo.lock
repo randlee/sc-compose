@@ -732,6 +732,7 @@ dependencies = [
  "sc-compose-reports",
  "sc-composer",
  "sc-composer-beads",
+ "sc-error",
  "sc-observability",
  "sc-observability-types",
  "serde",
@@ -815,6 +816,7 @@ version = "1.9.0"
 dependencies = [
  "process-wrap",
  "sc-composer",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",

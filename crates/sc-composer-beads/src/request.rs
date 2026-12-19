@@ -7,7 +7,8 @@ use serde::de::{IgnoredAny, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-use crate::error::messages;
+use crate::codes;
+use crate::error::{error_code, messages, request_read_failed};
 use crate::{
     BeadComposeError, BeadComposeRequest, BeadDiagnostic, BeadId, BeadOperation, BeadOutcome,
     BeadRelation, BeadStage, BeadStageOutcome, BeadStageReceipt, GraphRef, PourAuthorization,
@@ -78,9 +79,7 @@ struct RequestPreflight {
 }
 
 fn request_error(error: &serde_json::Error) -> BeadComposeError {
-    BeadComposeError::RequestDeserializationFailed {
-        message: error.to_string(),
-    }
+    codes::beads_request_deserialization_failed(error)
 }
 
 fn duplicate_top_level_key(input: &str) -> Result<Option<String>, BeadComposeError> {
@@ -103,20 +102,20 @@ pub(crate) fn parse_request_as(
     // Finish parsing the JSON before classifying semantic errors. The captured
     // duplicate is an exact decoded key, independent of serde's display format.
     if let Some(key) = duplicate_top_level_key(input)? {
-        return Err(BeadComposeError::RequestDeserializationFailed {
-            message: sc_composer::msg!(messages::DUPLICATE_FIELD, key),
-        });
+        return Err(codes::beads_request_deserialization_failed(
+            sc_composer::msg!(messages::DUPLICATE_FIELD, key),
+        ));
     }
     let preflight: RequestPreflight =
         serde_json::from_str(input).map_err(|error| request_error(&error))?;
     if let Some(key) = preflight.bead_variables.duplicate {
-        return Err(BeadComposeError::BeadVariableKeyDuplicate { key });
+        return Err(codes::beads_variable_key_duplicate(key));
     }
     if !preflight.pour_authorization.is_null() {
         let token = preflight
             .pour_authorization
             .as_str()
-            .ok_or(BeadComposeError::PourAuthorizationInvalid)?;
+            .ok_or_else(codes::beads_pour_auth_invalid)?;
         PourAuthorization::try_from(token)?;
     }
     // Request shape and authorization take precedence over identifier grammar.
@@ -132,14 +131,14 @@ pub(crate) fn parse_request_as(
         validate_endpoint_prefixes(&preflight.relations)
     })();
     if let Err(error) = identifiers {
-        if matches!(&error, BeadComposeError::GraphIdInvalid { .. })
+        if error.code() == Some(codes::BEADS_GRAPH_ID_INVALID)
             && matches!(
                 shape.operation,
                 BeadOperation::Attach | BeadOperation::Pour | BeadOperation::Repour
             )
             && shape.pour_authorization.is_none()
         {
-            return Err(BeadComposeError::PourAuthorizationRequired);
+            return Err(codes::beads_pour_auth_required());
         }
         return Err(error);
     }
@@ -198,13 +197,13 @@ pub(crate) fn parse_request_with_outcome(
                 vec![BeadStageReceipt::no_process(
                     BeadStage::Validate,
                     BeadStageOutcome::Failed {
-                        code: error.code().into(),
+                        code: error_code(&error).into(),
                     },
                     crate::runner::excerpt(&error.to_string()),
                 )],
             )
             .finish(BeadOutcome::Refused {
-                code: error.code().into(),
+                code: error_code(&error).into(),
             });
             Ok(RequestParseOutcome::Refused(RefusedBeadComposeReceipt {
                 receipt,
@@ -218,10 +217,7 @@ fn refused_formula_path(
     request: &BeadComposeRequest,
 ) -> Result<std::path::PathBuf, BeadComposeError> {
     let path = std::path::absolute(request.working_directory.join(&request.rendered_formula))
-        .map_err(|source| BeadComposeError::RequestReadFailed {
-            path: request.working_directory.clone(),
-            source,
-        })?;
+        .map_err(|source| request_read_failed(&request.working_directory, source))?;
     // Refusal requires no filesystem validation: normalize lexically so missing
     // templates or output directories cannot mask the native identifier error.
     let mut normalized = std::path::PathBuf::new();
@@ -273,9 +269,9 @@ fn deserialize_request(
             };
             let formula_name = value.get("formula_name");
             if formula_name.is_some_and(|name| !name.is_string()) {
-                return Err(BeadComposeError::RequestDeserializationFailed {
-                    message: format!("formula_name: {error}"),
-                });
+                return Err(codes::beads_request_deserialization_failed(format!(
+                    "formula_name: {error}"
+                )));
             }
             let legacy_name = formula_name.and_then(Value::as_str).map(str::to_owned);
             let effective = operation.or_else(|| {

@@ -4,6 +4,8 @@
 //! This crate owns the versioned `sc-compose/beads/v1` contract and invokes
 //! the authoritative `bd` executable without depending on a CLI or adapter.
 
+/// The `BEADS_*` code table.
+pub mod codes;
 /// Versioned Beads request and receipt contract types.
 pub mod contract;
 mod direct;
@@ -44,16 +46,18 @@ pub use contract::{
     RequestParseOutcome, Sha256Digest, StepId, parse_relations, parse_request,
     parse_request_for_operation, parse_request_with_outcome,
 };
+pub use direct::error_cleanup_warning as cleanup_warning;
 #[doc(inline)]
 pub use direct::{
     DirectPourInput, DirectPourOutcome, PLAN_PATH_FIELD, RENDERED_FORMULA_FIELD, run_direct_pour,
 };
 #[doc(inline)]
 pub use error::{
-    BeadComposeError, BeadErrorClass, GraphConflictReason, GraphFormulaUnsupportedReason,
-    GraphIdField, GraphRelationInvalidReason, RelationRuleInvalidReason,
+    BeadComposeError, GraphChanges, GraphConflictReason, GraphFormulaUnsupportedReason,
+    GraphIdField, GraphRelationInvalidReason, MissingEdges, PathRule, RelationRuleInvalidReason,
+    error_code, error_stage,
 };
-pub use error_json::cleanup_diagnostics;
+pub use error_json::{ErrorJson, cleanup_diagnostics};
 #[doc(inline)]
 pub use execute::{ExecuteInput, ExecuteOutcome, execute};
 #[doc(inline)]

@@ -534,13 +534,12 @@ const OPTION_LIKE_IDS: [&str; 3] = ["--db=/elsewhere", "--json", "-q"];
 fn fuzz_040_recovery_arguments_are_shell_quoted_and_control_escaped() {
     let from = "source'\\\u{202e}\u{200b}\u{00ad}$(literal)$HOME`literal`";
     let to = "target\u{202a}\u{202b}\u{202c}\u{202d}\u{202e}\u{2066}\u{2067}\u{2068}\u{2069}\u{200e}\u{200f}\u{feff}";
-    let error = sc_composer_beads::BeadComposeError::GraphEdgeMissing {
-        edges: vec![sc_composer_beads::MissingEdge {
+    let error =
+        sc_composer_beads::error::graph_edge_missing(vec![sc_composer_beads::MissingEdge {
             from: sc_composer_beads::BeadId::new(from).unwrap(),
             to: sc_composer_beads::BeadId::new(to).unwrap(),
             kind: sc_composer_beads::GraphDependencyType::try_from("blocks".to_owned()).unwrap(),
-        }],
-    };
+        }]);
     let message = error.to_string(); // Drives missing_edge_commands, not just shell_quote.
     assert!(!message.chars().any(char::is_control), "{message:?}");
     for raw in ['\u{200b}', '\u{feff}', '\u{00ad}', '\u{202e}'] {
@@ -920,9 +919,13 @@ fn graph_capture_overflow_reports_the_actual_stream_limit() {
         let mut w = Workspace::new();
         let (release, _captured) = fifo_held_fake(&mut w, &vec![b'x'; limit + 1], redirect);
         let error = execute_with_fifo(&w.req, release).unwrap_err();
-        assert_eq!(error.code(), "BEADS_PROCESS_OUTPUT_LIMIT");
-        assert!(
-            matches!(error, BeadComposeError::ProcessOutputLimitExceeded { stage: BeadStage::Validate, limit_bytes } if limit_bytes == limit)
+        assert_eq!(
+            sc_composer_beads::error_code(&error),
+            "BEADS_PROCESS_OUTPUT_LIMIT"
+        );
+        assert_eq!(
+            error.message(),
+            sc_composer_beads::error::process_output_limit(BeadStage::Validate, limit).message()
         );
         assert!(
             !w.req
@@ -964,11 +967,15 @@ fn fuzz_021_invalid_refs_and_relation_steps_keep_typed_errors() {
                 "pour_authorization": "CreatePersistentBeads"
             });
             let error = parse_request(&request.to_string()).expect_err("invalid ref");
-            assert_eq!(error.code(), "BEADS_GRAPH_ID_INVALID");
-            assert!(
-                matches!(&error, BeadComposeError::GraphIdInvalid { field: GraphIdField::Ref, value } if value == reference)
+            assert_eq!(
+                sc_composer_beads::error_code(&error),
+                "BEADS_GRAPH_ID_INVALID"
             );
-            let wire = serde_json::to_value(&error).unwrap();
+            assert_eq!(
+                error.message(),
+                sc_composer_beads::error::graph_id_invalid(GraphIdField::Ref, reference).message()
+            );
+            let wire = serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap();
             assert_eq!(wire["details"], json!({"field":"ref", "value":reference}));
             for endpoint_field in ["from", "to"] {
                 let mut relation_request = request.clone();
@@ -978,8 +985,10 @@ fn fuzz_021_invalid_refs_and_relation_steps_keep_typed_errors() {
                 relation[endpoint_field] = json!("step:bad.step");
                 relation_request["relations"] = json!([relation]);
                 let error = parse_request(&relation_request.to_string()).expect_err("invalid step");
-                assert!(
-                    matches!(error, BeadComposeError::GraphIdInvalid { field: GraphIdField::Step, value } if value == "bad.step")
+                assert_eq!(
+                    error.message(),
+                    sc_composer_beads::error::graph_id_invalid(GraphIdField::Step, "bad.step")
+                        .message()
                 );
             }
         }
@@ -1242,10 +1251,10 @@ fn graph_private_inputs_are_cleaned_after_failed_reads_and_apply() {
         ))
         .map(|outcome| outcome.receipt);
         if failure == "spawn" {
-            assert!(matches!(
-                result,
-                Err(BeadComposeError::BdUnavailable { .. })
-            ));
+            assert_eq!(
+                result.unwrap_err().code(),
+                Some(sc_composer_beads::codes::BEADS_BD_UNAVAILABLE)
+            );
         } else {
             let receipt = result.expect("failure receipt");
             assert!(
@@ -1309,11 +1318,15 @@ fn invalid_parent_and_relation_bead_ids_keep_native_typed_errors() {
 }
 
 fn assert_native_bead_id_error(error: &BeadComposeError, invalid: &str) {
-    assert_eq!(error.code(), "BEADS_GRAPH_ID_INVALID");
-    assert!(
-        matches!(error, BeadComposeError::GraphIdInvalid { field: GraphIdField::Bead, value } if value == invalid)
+    assert_eq!(
+        sc_composer_beads::error_code(error),
+        "BEADS_GRAPH_ID_INVALID"
     );
-    let wire = serde_json::to_value(error).unwrap();
+    assert_eq!(
+        error.message(),
+        sc_composer_beads::error::graph_id_invalid(GraphIdField::Bead, invalid).message()
+    );
+    let wire = serde_json::to_value(sc_composer_beads::ErrorJson(error)).unwrap();
     assert_eq!(wire["details"], json!({"field":"bead", "value":invalid}));
 }
 
@@ -1533,11 +1546,15 @@ fn fuzz_042_missing_rendered_formula_directory_is_typed() {
     ))
     .map(|outcome| outcome.receipt)
     .expect_err("missing output directory must be rejected");
-    assert_eq!(error.code(), "BEADS_OUTPUT_PATH_INVALID");
+    assert_eq!(
+        sc_composer_beads::error_code(&error),
+        "BEADS_OUTPUT_PATH_INVALID"
+    );
     assert!(error.to_string().contains("m.formula.toml"));
     assert!(error.to_string().contains("missing_dir"));
-    let details =
-        serde_json::to_value(&error).expect("serialize output-path diagnostic")["details"].clone();
+    let details = serde_json::to_value(sc_composer_beads::ErrorJson(&error))
+        .expect("serialize output-path diagnostic")["details"]
+        .clone();
     assert_eq!(details["field"], "rendered_formula");
     assert_eq!(details["value"], public_path(&w.req.rendered_formula));
     assert!(details["rule"].is_string());
@@ -1596,9 +1613,16 @@ fn fuzz_050_directory_outputs_refuse_attach_before_bd_create() {
                     );
                 }
                 Err(error) => {
-                    assert_eq!(error.code(), "BEADS_OUTPUT_PATH_INVALID", "{error}");
-                    assert!(
-                        matches!(&error,BeadComposeError::OutputPathInvalid{path,..} if path.to_string_lossy()==public_path(&destination))
+                    assert_eq!(
+                        sc_composer_beads::error_code(&error),
+                        "BEADS_OUTPUT_PATH_INVALID",
+                        "{error}"
+                    );
+                    assert_eq!(
+                        error
+                            .detail::<sc_composer_beads::error::PathRule>()
+                            .map(|found| found.path.to_string_lossy().into_owned()),
+                        Some(public_path(&destination))
                     );
                 }
             }
@@ -1746,8 +1770,9 @@ fn fuzz_021_refused_parse_preserves_native_details_and_legacy_consumers() {
         assert_eq!(
             parse_request_with_outcome(&invalid.to_string())
                 .unwrap_err()
-                .code(),
-            "BEADS_REQUEST_DESERIALIZATION_FAILED"
+                .code()
+                .map(sc_error::Code::wire),
+            Some("BEADS_REQUEST_DESERIALIZATION_FAILED")
         );
         if operation == "attach" {
             invalid["operation"] = json!(operation);
@@ -1758,8 +1783,9 @@ fn fuzz_021_refused_parse_preserves_native_details_and_legacy_consumers() {
             assert_eq!(
                 parse_request_with_outcome(&invalid.to_string())
                     .unwrap_err()
-                    .code(),
-                "BEADS_POUR_AUTH_REQUIRED"
+                    .code()
+                    .map(sc_error::Code::wire),
+                Some("BEADS_POUR_AUTH_REQUIRED")
             );
         }
     }
@@ -1773,7 +1799,10 @@ fn fuzz_049_request_fallback_preserves_typed_errors() {
             let request = serde_json::json!({"schema":BEADS_SCHEMA_V1,"operation":operation,"working_directory":"/work","template":"f.formula.toml.j2","rendered_formula":"/work/f.formula.toml","formula_name":name,"compose_variables":{},"bead_variables":{}});
             let error = parse_request(&request.to_string())
                 .expect_err("non-string formula_name must remain a typed parse error");
-            assert_eq!(error.code(), "BEADS_REQUEST_DESERIALIZATION_FAILED");
+            assert_eq!(
+                sc_composer_beads::error_code(&error),
+                "BEADS_REQUEST_DESERIALIZATION_FAILED"
+            );
         }
 
         for duplicate in [
@@ -1786,7 +1815,10 @@ fn fuzz_049_request_fallback_preserves_typed_errors() {
         ] {
             let error = parse_request(&duplicate)
                 .expect_err("duplicate top-level template must remain a typed parse error");
-            assert_eq!(error.code(), "BEADS_REQUEST_DESERIALIZATION_FAILED");
+            assert_eq!(
+                sc_composer_beads::error_code(&error),
+                "BEADS_REQUEST_DESERIALIZATION_FAILED"
+            );
         }
     }
 }
@@ -1805,7 +1837,10 @@ fn fuzz_042_parent_file_and_relative_output_are_typed() {
     ))
     .map(|outcome| outcome.receipt)
     .expect_err("file parent must be rejected as an output path");
-    assert_eq!(error.code(), "BEADS_OUTPUT_PATH_INVALID");
+    assert_eq!(
+        sc_composer_beads::error_code(&error),
+        "BEADS_OUTPUT_PATH_INVALID"
+    );
     assert!(
         error
             .to_string()
@@ -1822,7 +1857,10 @@ fn fuzz_042_parent_file_and_relative_output_are_typed() {
     ))
     .map(|outcome| outcome.receipt)
     .expect_err("relative output with no parent must be rejected");
-    assert_eq!(error.code(), "BEADS_OUTPUT_PATH_INVALID");
+    assert_eq!(
+        sc_composer_beads::error_code(&error),
+        "BEADS_OUTPUT_PATH_INVALID"
+    );
     assert!(
         error.to_string().contains(&public_path(
             &w.root.join("missing-dir").join("out.formula.toml")

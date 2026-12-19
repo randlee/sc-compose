@@ -398,30 +398,21 @@ pub(crate) fn classify_process_error(
     presented_message: Option<String>,
     legacy_limit: bool,
 ) -> crate::BeadComposeError {
-    use crate::BeadComposeError as Error;
+    let executable = executable.display();
     if let Some(limit_bytes) = output_limit_bytes(&error) {
-        Error::ProcessOutputLimitExceeded {
-            stage,
-            limit_bytes: if legacy_limit {
-                PROCESS_OUTPUT_LIMIT_BYTES
-            } else {
-                limit_bytes
-            },
-        }
+        let limit = if legacy_limit {
+            PROCESS_OUTPUT_LIMIT_BYTES
+        } else {
+            limit_bytes
+        };
+        crate::error::process_output_limit(stage, limit)
     } else if is_post_spawn_error(&error) {
-        Error::ProcessCaptureFailed {
-            executable: executable.to_path_buf(),
-            source: Box::new(error),
-        }
+        crate::codes::beads_bd_capture_failed(executable, &error).with_source(error)
     } else if error.kind() == io::ErrorKind::InvalidInput {
-        Error::ProcessArgumentInvalid {
-            executable: executable.to_path_buf(),
-            message: presented_message.unwrap_or_else(|| error.to_string()),
-        }
+        let message = presented_message.unwrap_or_else(|| error.to_string());
+        crate::codes::beads_process_argument_invalid(executable, message)
     } else {
-        Error::BdUnavailable {
-            executable: executable.to_path_buf(),
-        }
+        crate::codes::beads_bd_unavailable(executable)
     }
 }
 

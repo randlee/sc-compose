@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::error::{BeadComposeError, messages};
+use crate::error::{
+    BeadComposeError, RenderMessage, messages, output_path_invalid, template_path_invalid,
+};
 use crate::paths::public_path_buf;
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -97,10 +99,7 @@ impl Drop for InputSnapshot {
 pub(crate) fn render_error(
     error: impl std::error::Error + Send + Sync + 'static,
 ) -> BeadComposeError {
-    BeadComposeError::RenderFailed {
-        message: error.to_string(),
-        source: Some(Box::new(error)),
-    }
+    crate::error::render_failed(error.to_string(), Some(Box::new(error)))
 }
 
 pub(crate) fn sibling_unique(
@@ -110,26 +109,20 @@ pub(crate) fn sibling_unique(
 ) -> Result<PathBuf, BeadComposeError> {
     let parent = path
         .parent()
-        .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
-            path: public_path_buf(path),
-            source: None,
-        })?;
+        .ok_or_else(|| template_path_invalid(&public_path_buf(path), None))?;
     if path.file_name().is_none() {
-        return Err(BeadComposeError::TemplatePathInvalid {
-            path: public_path_buf(path),
-            source: None,
-        });
+        return Err(template_path_invalid(&public_path_buf(path), None));
     }
     Ok(parent.join(unique_name(prefix, suffix)))
 }
 
 pub(crate) fn output_error(destination: &Path, error: BeadComposeError) -> BeadComposeError {
-    match error {
-        BeadComposeError::RenderFailed { message, .. } => BeadComposeError::OutputPathInvalid {
-            path: public_path_buf(destination),
-            rule: sc_composer::msg!(messages::PUBLISH_OUTPUT, message),
-        },
-        other => other,
+    match error.detail::<RenderMessage>() {
+        Some(RenderMessage(message)) => output_path_invalid(
+            &public_path_buf(destination),
+            sc_composer::msg!(messages::PUBLISH_OUTPUT, message),
+        ),
+        None => error,
     }
 }
 
