@@ -284,7 +284,8 @@ mod tests {
         for code in codes::ALL {
             let args: Vec<&dyn std::fmt::Display> =
                 code.params().iter().map(|_| &"x" as _).collect();
-            let text = sc_error::Error::new(*code, &args).message();
+            let error = sc_error::Error::new(*code, &args);
+            let text = error.message();
             assert!(!text.contains("<missing:"), "{}: {text}", code.wire());
             let legacy = super::diagnostic_code(*code);
             assert_eq!(legacy.as_str(), code.wire());

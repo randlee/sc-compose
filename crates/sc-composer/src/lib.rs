@@ -14,8 +14,7 @@ macro_rules! msg {
 }
 
 mod checked_validate;
-mod error_codes;
-pub use error_codes::codes;
+pub mod codes;
 /// End-to-end composition orchestration.
 pub mod composer;
 mod custom_render;
