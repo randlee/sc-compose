@@ -49,6 +49,7 @@ All notable changes to this project will be documented in this file.
 - `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
 
 ### Changed
+- Removed `sc_compose_packs::PackErrorKind` and `pack_error_kind()`; use `PackError::code()` to classify pack errors.
 - sc-compose-reports: ReportsError is now sc_error::Error; ErrorDetail removed.
 
 - Removed ConfigError, IncludeError, ResolveError, ValidationError, RenderError, ExtractError; replacement: `sc_composer::ComposeError` (= `sc_error::Error`); construct with `codes::err_*`.

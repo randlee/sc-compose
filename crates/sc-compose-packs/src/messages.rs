@@ -17,3 +17,13 @@ pub(crate) const INVALID_TEMPLATE_JSON: &str =
     "invalid template.json input_defaults key `{key}`: {error}";
 pub(crate) const FAILED_TO_CREATE_2: &str = "failed to create {destination}";
 pub(crate) const FAILED_TO_COPY: &str = "failed to copy {source} into {context}";
+pub(crate) const PACK_DIR_SYMLINK: &str = "directory symlink is not supported: {path}";
+pub(crate) const PACK_NO_NAME: &str = "source has no usable name; pass an explicit name";
+pub(crate) const PACK_DEST_INSIDE: &str = "destination must be outside the source directory";
+pub(crate) const PACK_INVALID_NAME: &str = "invalid template pack name {name}; use a single name without path separators or a drive prefix";
+pub(crate) const PACK_NOT_RENDERABLE: &str =
+    "template pack {name} is not renderable because it has {count} root-level `*.j2` files";
+pub(crate) const PACK_ROLLBACK_FAILED: &str = "failed to remove partial import {path}: {cleanup}";
+pub(crate) const PACK_SYMLINK: &str = "symlink is not supported: {path}";
+pub(crate) const PACK_NOT_REGULAR: &str = "not a regular file: {path}";
+pub(crate) const PACK_STORE_REQUIRED: &str = "TemplateStore::{operation} requires {noun} store";

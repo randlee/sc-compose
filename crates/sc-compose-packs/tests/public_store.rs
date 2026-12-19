@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 #[path = "../../test-support/fs_fixture.rs"]
 mod fs_fixture;
 use fs_fixture::temp_root;
-use sc_compose_packs::{PackErrorKind, TemplateStore, load_examples, pack_error_kind, suggest};
+use sc_compose_packs::{TemplateStore, load_examples, suggest};
 
 #[test]
 fn explicit_example_root_supports_discovery_and_suggestions() {
@@ -27,12 +27,15 @@ fn wrong_store_operations_return_errors_without_touching_the_filesystem() {
         .get_example("anything")
         .expect_err("wrong store kind must fail");
     assert_eq!(
-        pack_error_kind(&examples.get_template("anything").unwrap_err()),
-        Some(PackErrorKind::InvalidName)
+        examples.get_template("anything").unwrap_err().code(),
+        Some(sc_composer::codes::ERR_CONFIG_PARSE)
     );
     assert_eq!(
-        pack_error_kind(&examples.add(Path::new("missing-source"), None).unwrap_err()),
-        Some(PackErrorKind::InvalidName)
+        examples
+            .add(Path::new("missing-source"), None)
+            .unwrap_err()
+            .code(),
+        Some(sc_composer::codes::ERR_CONFIG_PARSE)
     );
 }
 
@@ -51,16 +54,16 @@ fn collision_invalidates_every_example_lookup() {
         "{message}"
     );
     assert_eq!(
-        pack_error_kind(&store.list().unwrap_err()),
-        Some(sc_compose_packs::PackErrorKind::Collision)
+        store.list().unwrap_err().code(),
+        Some(sc_composer::codes::ERR_CONFIG_PACK_NOT_RENDERABLE)
     );
     assert_eq!(
-        pack_error_kind(&store.get_example("unique").unwrap_err()),
-        Some(sc_compose_packs::PackErrorKind::Collision)
+        store.get_example("unique").unwrap_err().code(),
+        Some(sc_composer::codes::ERR_CONFIG_PACK_NOT_RENDERABLE)
     );
     assert_eq!(
-        pack_error_kind(&store.get_example("missing").unwrap_err()),
-        Some(sc_compose_packs::PackErrorKind::Collision)
+        store.get_example("missing").unwrap_err().code(),
+        Some(sc_composer::codes::ERR_CONFIG_PACK_NOT_RENDERABLE)
     );
 }
 
@@ -85,7 +88,7 @@ fn symlink_loop_is_not_a_missing_store_or_pack() {
         Some(codes::ERR_CONFIG_READ)
     );
     let error = templates.get_template("loop").unwrap_err();
-    assert_eq!(pack_error_kind(&error), Some(PackErrorKind::Io));
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_READ));
     assert_eq!(error.code(), Some(codes::ERR_CONFIG_READ));
 }
 
@@ -142,8 +145,10 @@ fn suggest_reuses_example_matcher_and_propagates_listing_error() {
     );
     std::fs::write(root.join("hello.html.j2"), "collision").unwrap();
     assert_eq!(
-        pack_error_kind(&sc_compose_packs::suggest(&store, "helo").unwrap_err()),
-        Some(sc_compose_packs::PackErrorKind::Collision)
+        sc_compose_packs::suggest(&store, "helo")
+            .unwrap_err()
+            .code(),
+        Some(sc_composer::codes::ERR_CONFIG_PACK_NOT_RENDERABLE)
     );
 }
 
@@ -160,8 +165,8 @@ fn template_import_rejects_nested_and_accepts_top_level_file_symlinks() {
     let store_root = temp.join("store");
     let store = TemplateStore::templates(store_root.clone());
     assert_eq!(
-        pack_error_kind(&store.add(&source, Some("nested")).unwrap_err()),
-        Some(PackErrorKind::InvalidName)
+        store.add(&source, Some("nested")).unwrap_err().code(),
+        Some(sc_composer::codes::ERR_CONFIG_PARSE)
     );
     assert!(!store_root.join("nested").exists());
     let imported = store
@@ -183,8 +188,8 @@ fn store_operations_preserve_specific_error_classifications() {
     store.add(&source, Some("existing")).unwrap();
     let existing = store.add(&source, Some("existing")).unwrap_err();
     assert_eq!(
-        pack_error_kind(&existing),
-        Some(PackErrorKind::AlreadyExists)
+        existing.code(),
+        Some(sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS)
     );
     assert_eq!(
         existing.code(),
@@ -195,15 +200,15 @@ fn store_operations_preserve_specific_error_classifications() {
         sc_composer::RecoveryHintKind::InspectPath { path } if path == &store.source_dir.join("existing")
     ));
     assert_eq!(
-        pack_error_kind(&store.get_template("../invalid").unwrap_err()),
-        Some(PackErrorKind::InvalidName)
+        store.get_template("../invalid").unwrap_err().code(),
+        Some(sc_composer::codes::ERR_CONFIG_PARSE)
     );
     let broken = store.source_dir.join("broken");
     std::fs::create_dir(&broken).unwrap();
     std::fs::write(broken.join("template.json"), "not json").unwrap();
     assert_eq!(
-        pack_error_kind(&store.get_template("broken").unwrap_err()),
-        Some(PackErrorKind::Manifest)
+        store.get_template("broken").unwrap_err().code(),
+        Some(sc_composer::codes::ERR_CONFIG_PARSE)
     );
 }
 
