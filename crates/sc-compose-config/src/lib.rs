@@ -1,5 +1,6 @@
 //! Layered configuration for sc-compose deliverables.
 
+pub mod codes;
 mod load;
 
 pub use load::load;
@@ -64,8 +65,7 @@ impl LoadContext {
 /// # Errors
 /// Returns an I/O error if the workspace or current directory cannot be resolved.
 pub fn load_from(start: &Path) -> std::io::Result<Settings> {
-    let root = start.canonicalize()?;
-    let mut context = LoadContext::from_process(root)?;
+    let mut context = LoadContext::from_process(start.canonicalize()?)?;
     context.workspace_display_root = Some(if start.is_absolute() {
         start.to_path_buf()
     } else {
@@ -180,28 +180,28 @@ impl ConfigWarning {
     /// Format the stable code and warning text for human output.
     #[must_use]
     pub fn coded_message(&self) -> String {
-        format!("{}: {self}", self.code())
+        format!("{}: {self}", self.code().wire())
     }
 
     /// Project the public warning fields used by language adapters.
     #[must_use]
     pub fn fields(&self) -> BTreeMap<String, String> {
         BTreeMap::from([
-            ("code".to_owned(), self.code().to_owned()),
+            ("code".to_owned(), self.code().wire().to_owned()),
             ("message".to_owned(), self.to_string()),
         ])
     }
 
     /// Stable diagnostic code.
     #[must_use]
-    pub const fn code(&self) -> &'static str {
+    pub const fn code(&self) -> sc_error::Code {
         match self {
-            Self::FileUnparsable { .. } => "WARN_CONFIG_FILE_UNPARSABLE",
-            Self::FileUnreadable { .. } => "WARN_CONFIG_FILE_UNREADABLE",
-            Self::UnknownKey { .. } => "WARN_CONFIG_UNKNOWN_KEY",
-            Self::RootMissing { .. } => "WARN_CONFIG_ROOT_MISSING",
-            Self::RootNotFolder { .. } => "WARN_CONFIG_ROOT_NOT_FOLDER",
-            Self::InvalidValue { .. } => "WARN_CONFIG_INVALID_VALUE",
+            Self::FileUnparsable { .. } => codes::WARN_CONFIG_FILE_UNPARSABLE,
+            Self::FileUnreadable { .. } => codes::WARN_CONFIG_FILE_UNREADABLE,
+            Self::UnknownKey { .. } => codes::WARN_CONFIG_UNKNOWN_KEY,
+            Self::RootMissing { .. } => codes::WARN_CONFIG_ROOT_MISSING,
+            Self::RootNotFolder { .. } => codes::WARN_CONFIG_ROOT_NOT_FOLDER,
+            Self::InvalidValue { .. } => codes::WARN_CONFIG_INVALID_VALUE,
         }
     }
 }

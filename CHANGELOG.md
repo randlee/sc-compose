@@ -48,6 +48,7 @@ All notable changes to this project will be documented in this file.
 - `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
 
 ### Changed
+- sc-compose-config: `ConfigWarning::code()` returns `sc_error::Code`; the six `WARN_CONFIG_*` rows moved from sc-composer.
 
 - Test-only: the v1.9.0 error contract fixture and its CLI reader.
 
