@@ -24,7 +24,6 @@ type Source = Arc<dyn StdError + Send + Sync>;
 pub struct Error {
     code: Option<Code>,
     class: Class,
-    severity: Severity,
     args: Vec<String>,
     message: String,
     source: Option<Source>,
@@ -61,7 +60,6 @@ impl Error {
         Self {
             code: Some(code),
             class: code.class(),
-            severity: code.severity(),
             message: fill_params(code.message(), code.params(), &args),
             args,
             source: None,
@@ -83,7 +81,6 @@ impl Error {
         Self {
             code: None,
             class,
-            severity: Severity::Error,
             args: Vec::new(),
             message: message.to_string(),
             source: None,
@@ -116,17 +113,6 @@ impl Error {
         self
     }
 
-    /// Overrides the severity for this error only.
-    ///
-    /// The row severity is the default. Use this where one code is raised at
-    /// different severities depending on the call site; the code, class and
-    /// message are unchanged and the catalog still lists the row severity.
-    #[must_use]
-    pub fn with_severity(mut self, severity: Severity) -> Self {
-        self.severity = severity;
-        self
-    }
-
     /// Replaces the rendered message; the code, class and hint are kept.
     #[must_use]
     pub fn with_message(mut self, message: impl Display) -> Self {
@@ -152,10 +138,10 @@ impl Error {
         self.class
     }
 
-    /// Returns the severity: the override, else the row's; `Error` when uncoded.
+    /// Returns the row severity, or `Error` when uncoded.
     #[must_use]
     pub fn severity(&self) -> Severity {
-        self.severity
+        self.code.map_or(Severity::Error, Code::severity)
     }
 
     /// Returns the message, rendered once when the error was built.
@@ -184,7 +170,7 @@ impl Error {
         ErrorFields {
             code: self.code,
             class: self.class,
-            severity: self.severity,
+            severity: self.severity(),
             message: &self.message,
             hint: self.hint(),
             sources,

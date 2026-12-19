@@ -200,16 +200,3 @@ fn message_is_borrowed_and_fixed_at_construction() {
     );
     assert_eq!(err.fields().message, "cannot find a");
 }
-
-#[test]
-fn with_severity_overrides_the_row_default_for_that_error_only() {
-    let err = codes::t_family().with_severity(Severity::Warning);
-    assert_eq!(err.severity(), Severity::Warning);
-    assert_eq!(err.fields().severity, Severity::Warning);
-    assert_eq!(err.code().map(Code::severity), Some(Severity::Error));
-    assert_eq!(codes::t_family().severity(), Severity::Error);
-    let note = codes::t_note("n").with_severity(Severity::Error);
-    assert_eq!(note.severity(), Severity::Error);
-    let bare = Error::uncoded(codes::NOTICE, "m").with_severity(Severity::Info);
-    assert_eq!(bare.severity(), Severity::Info);
-}
