@@ -1,12 +1,11 @@
 //! Content-detected JSON/YAML variable files and their shared validation boundary.
 
+use crate::details::ErrorExt;
 use crate::messages::{FAILED_TO_READ_5, JSON_INTEGER_IS, UNSUPPORTED_YAML_MERGE};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use crate::{
-    ConfigError, DiagnosticCode, InputValue, RecoveryHint, RecoveryHintKind, VariableName,
-};
+use crate::{ComposeError, InputValue, RecoveryHint, RecoveryHintKind, VariableName};
 
 mod decode;
 mod json;
@@ -23,16 +22,13 @@ use yaml::scan_yaml_line;
 /// # Errors
 /// Returns a coded configuration error for unreadable files, invalid documents,
 /// unsupported YAML merge keys, or invalid variable names and values.
-pub fn load_var_file(path: &Path) -> Result<BTreeMap<VariableName, InputValue>, ConfigError> {
+pub fn load_var_file(path: &Path) -> Result<BTreeMap<VariableName, InputValue>, ComposeError> {
     let contents = std::fs::read_to_string(path).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigRead,
-            crate::fill(FAILED_TO_READ_5, &[&path.display()]),
-        )
-        .with_source(error)
-        .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
-            path: path.to_owned(),
-        }))
+        crate::codes::err_config_read(sc_error::fill(FAILED_TO_READ_5, &[&path.display()]))
+            .with_source(error)
+            .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
+                path: path.to_owned(),
+            }))
     })?;
     parse_var_file_contents(&contents)
 }
@@ -44,7 +40,7 @@ pub fn load_var_file(path: &Path) -> Result<BTreeMap<VariableName, InputValue>, 
 /// merge keys, or invalid variable names and values.
 pub fn parse_var_file_contents(
     contents: &str,
-) -> Result<BTreeMap<VariableName, InputValue>, ConfigError> {
+) -> Result<BTreeMap<VariableName, InputValue>, ComposeError> {
     let object =
         decode::decode_var_file(contents).map_err(VarFileDecodeError::into_config_error)?;
     validate::validate_var_object(object)
@@ -61,7 +57,9 @@ pub fn parse_input_value_contents(contents: &str) -> Result<InputValue, crate::C
             decode::DecodedInput::Json(value) => value,
             decode::DecodedInput::Yaml(value) => {
                 crate::input_value_from_yaml(value).map_err(|error| {
-                    crate::ValidationError::new(error.code(), error.to_string()).with_source(error)
+                    sc_error::Error::from_code(error.code(), error.to_string())
+                        .with_class(crate::codes::VALIDATION)
+                        .with_source(error)
                 })?
             }
         };
@@ -77,23 +75,19 @@ enum VarFileDecodeError {
 }
 
 impl VarFileDecodeError {
-    fn into_config_error(self) -> ConfigError {
+    fn into_config_error(self) -> ComposeError {
         match self {
-            Self::InvalidFormat(error) => ConfigError::new(
-                DiagnosticCode::ErrConfigParse,
-                "var-file must be valid JSON or YAML",
-            )
-            .with_source(error),
-            Self::OutOfRangeInteger { value } => ConfigError::new(
-                DiagnosticCode::ErrConfigVarfile,
-                crate::fill(JSON_INTEGER_IS, &[&value]),
+            Self::InvalidFormat(error) => {
+                crate::codes::err_config_parse("var-file must be valid JSON or YAML")
+                    .with_source(error)
+            }
+            Self::OutOfRangeInteger { value } => {
+                crate::codes::err_config_varfile(sc_error::fill(JSON_INTEGER_IS, &[&value]))
+            }
+            Self::UnsupportedYamlMergeKey { line, column } => crate::codes::err_config_varfile(
+                sc_error::fill(UNSUPPORTED_YAML_MERGE, &[&line, &column]),
             ),
-            Self::UnsupportedYamlMergeKey { line, column } => ConfigError::new(
-                DiagnosticCode::ErrConfigVarfile,
-                crate::fill(UNSUPPORTED_YAML_MERGE, &[&line, &column]),
-            ),
-            Self::NotAnObject => ConfigError::new(
-                DiagnosticCode::ErrConfigVarfile,
+            Self::NotAnObject => crate::codes::err_config_varfile(
                 "var-file top-level value must be an object (JSON) or mapping (YAML)",
             ),
         }
@@ -125,7 +119,7 @@ mod tests {
 
         let error = load_var_file(&path).unwrap_err();
 
-        assert_eq!(error.code(), DiagnosticCode::ErrConfigRead);
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READ));
     }
 
     #[test]
@@ -136,9 +130,9 @@ mod tests {
 
         let error = load_var_file(&path).unwrap_err();
 
-        assert_eq!(error.code(), DiagnosticCode::ErrConfigRead);
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READ));
         assert_eq!(
-            error.recovery_hints().to_vec(),
+            crate::recovery_hints(&error).to_vec(),
             vec![RecoveryHint::new(RecoveryHintKind::InspectPath { path })]
         );
     }
@@ -152,7 +146,7 @@ mod tests {
             let error = parse_var_file_contents(contents).unwrap_err();
             assert_eq!(
                 error.code(),
-                DiagnosticCode::ErrConfigVarfile,
+                Some(crate::codes::ERR_CONFIG_VARFILE),
                 "contents: {contents}"
             );
         }
@@ -228,7 +222,7 @@ mod tests {
             let error = parse_var_file_contents(contents).unwrap_err();
             assert_eq!(
                 error.code(),
-                DiagnosticCode::ErrConfigParse,
+                Some(crate::codes::ERR_CONFIG_PARSE),
                 "contents: {contents}"
             );
         }
@@ -252,8 +246,8 @@ mod tests {
         let json = parse_var_file_contents("42").unwrap_err();
         let yaml = parse_var_file_contents("hello").unwrap_err();
 
-        assert_eq!(json.code(), DiagnosticCode::ErrConfigVarfile);
-        assert_eq!(yaml.code(), DiagnosticCode::ErrConfigVarfile);
+        assert_eq!(json.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(yaml.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
     }
 
     #[test]
@@ -266,7 +260,7 @@ mod tests {
         assert!(
             codes
                 .iter()
-                .all(|code| *code == DiagnosticCode::ErrConfigVarfile)
+                .all(|code| *code == Some(crate::codes::ERR_CONFIG_VARFILE))
         );
     }
 
@@ -281,33 +275,33 @@ mod tests {
         let merge_error =
             parse_var_file_contents("defaults: &defaults\n  name: base\nitem:\n  <<: *defaults\n")
                 .unwrap_err();
-        assert_eq!(merge_error.code(), DiagnosticCode::ErrConfigVarfile);
+        assert_eq!(merge_error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
 
         let invalid_error = parse_var_file_contents("{\n").unwrap_err();
-        assert_eq!(invalid_error.code(), DiagnosticCode::ErrConfigParse);
+        assert_eq!(invalid_error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
     }
 
     #[test]
     fn decode_and_validation_preserve_source_specific_boundaries() {
         assert_eq!(
             parse_var_file_contents("[1, 2, 3]").unwrap_err().code(),
-            DiagnosticCode::ErrConfigVarfile
+            Some(crate::codes::ERR_CONFIG_VARFILE)
         );
         assert_eq!(
             parse_var_file_contents("- one\n- two\n")
                 .unwrap_err()
                 .code(),
-            DiagnosticCode::ErrConfigVarfile
+            Some(crate::codes::ERR_CONFIG_VARFILE)
         );
         assert_eq!(
             parse_var_file_contents("value:\n  1: invalid-key\n")
                 .unwrap_err()
                 .code(),
-            DiagnosticCode::ErrValObjectShape
+            Some(crate::codes::ERR_VAL_OBJECT_SHAPE)
         );
         assert_eq!(
             parse_var_file_contents("{\n").unwrap_err().code(),
-            DiagnosticCode::ErrConfigParse
+            Some(crate::codes::ERR_CONFIG_PARSE)
         );
     }
 
@@ -319,7 +313,7 @@ mod tests {
         ] {
             assert_eq!(
                 parse_var_file_contents(contents).unwrap_err().code(),
-                DiagnosticCode::ErrConfigParse,
+                Some(crate::codes::ERR_CONFIG_PARSE),
                 "contents: {contents}"
             );
         }
@@ -329,7 +323,7 @@ mod tests {
     fn invalid_variable_name_remains_a_var_file_error() {
         let error = parse_var_file_contents("bad key: value").unwrap_err();
 
-        assert_eq!(error.code(), DiagnosticCode::ErrConfigVarfile);
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
     }
 
     #[test]
@@ -338,9 +332,9 @@ mod tests {
 
         let error = parse_var_file_contents(contents).unwrap_err();
 
-        assert_eq!(error.code(), DiagnosticCode::ErrConfigVarfile);
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
         let message = error.to_string();
-        assert_eq!(error.code(), DiagnosticCode::ErrConfigVarfile);
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
         assert!(message.contains("expand the mapping explicitly"));
     }
 
@@ -354,10 +348,10 @@ mod tests {
             let error = parse_var_file_contents(contents).unwrap_err();
             assert_eq!(
                 error.code(),
-                DiagnosticCode::ErrConfigVarfile,
+                Some(crate::codes::ERR_CONFIG_VARFILE),
                 "contents: {contents}"
             );
-            assert_eq!(error.code(), DiagnosticCode::ErrConfigVarfile);
+            assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
         }
     }
 
@@ -426,17 +420,20 @@ mod tests {
     fn malformed_yaml_still_reports_a_parse_error() {
         let error = parse_var_file_contents("item:\n  <<: [unterminated\n").unwrap_err();
 
-        assert_eq!(error.code(), DiagnosticCode::ErrConfigParse);
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
     }
 
     #[test]
     fn cyclic_and_deep_merge_inputs_never_succeed() {
         let cyclic = "defaults: &defaults\n  <<: *defaults\n";
         let error = parse_var_file_contents(cyclic).unwrap_err();
-        assert!(matches!(
-            error.code(),
-            DiagnosticCode::ErrConfigParse | DiagnosticCode::ErrConfigVarfile
-        ));
+        assert!(
+            [
+                Some(crate::codes::ERR_CONFIG_PARSE),
+                Some(crate::codes::ERR_CONFIG_VARFILE)
+            ]
+            .contains(&error.code())
+        );
 
         let mut deep = String::from("defaults: &defaults\n  leaf: value\nroot:\n");
         for depth in 0..32 {
@@ -447,7 +444,7 @@ mod tests {
         deep.push_str("<<: *defaults\n");
 
         let error = parse_var_file_contents(&deep).unwrap_err();
-        assert_eq!(error.code(), DiagnosticCode::ErrConfigVarfile);
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
     }
 
     #[test]

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::frontmatter::duplicates::CheckedValue;
 
 use super::error::{DecodeFailure, JSON as ERRORS};
-use super::{ExtractError, ExtractRequest, ExtractionReport, structural};
+use super::{ComposeError, ExtractRequest, ExtractionReport, structural};
 
 #[path = "json_limits.rs"]
 mod limits;
@@ -42,7 +42,7 @@ pub type JsonExtractionReport = ExtractionReport<JsonPathSegment, JsonExtraction
 
 pub(crate) fn extract_json(
     request: &ExtractRequest<'_>,
-) -> Result<JsonExtractionReport, ExtractError> {
+) -> Result<JsonExtractionReport, ComposeError> {
     super::pipeline::extract(
         request,
         &super::pipeline::FormatSpec {
@@ -59,7 +59,7 @@ pub(crate) fn extract_json(
     )
 }
 
-fn parse_input(source: &str, template: bool) -> Result<serde_json::Value, ExtractError> {
+fn parse_input(source: &str, template: bool) -> Result<serde_json::Value, ComposeError> {
     limits::validate_parse_depth(source)?;
     if template {
         structural::Format::Json.reject_statements(source)?;
@@ -73,12 +73,12 @@ fn map_parse_error(
     template: bool,
     source: &str,
     duplicate_key: Option<&str>,
-) -> ExtractError {
+) -> ComposeError {
     let message = error.to_string();
     if matches!(failure, Some(DecodeFailure::Duplicate)) {
         let context = duplicate_key.map_or_else(
             || "duplicate key in extracted input".to_owned(),
-            |key| crate::fill(crate::messages::DUPLICATE_KEY_IN_EXTRACTED_INPUT, &[&key]),
+            |key| sc_error::fill(crate::messages::DUPLICATE_KEY_IN_EXTRACTED_INPUT, &[&key]),
         );
         ERRORS.duplicate.with_source(context, error)
     } else if template && source.contains("{{") {
@@ -89,15 +89,15 @@ fn map_parse_error(
     } else if template {
         ERRORS
             .template
-            .with_source(crate::fill(JSON_TEMPLATE_IS, &[&message]), error)
+            .with_source(sc_error::fill(JSON_TEMPLATE_IS, &[&message]), error)
     } else {
         ERRORS
             .malformed
-            .with_source(crate::fill(JSON_PARSER_REJECTED, &[&message]), error)
+            .with_source(sc_error::fill(JSON_PARSER_REJECTED, &[&message]), error)
     }
 }
 
-fn parse_document(source: &str, template: bool) -> Result<serde_json::Value, ExtractError> {
+fn parse_document(source: &str, template: bool) -> Result<serde_json::Value, ComposeError> {
     let mut deserializer = serde_json::Deserializer::from_str(source);
     let duplicate = Cell::new(false);
     let duplicate_key = RefCell::new(None);
@@ -117,11 +117,11 @@ fn parse_document(source: &str, template: bool) -> Result<serde_json::Value, Ext
         if template {
             ERRORS
                 .template
-                .with_source(crate::fill(JSON_TEMPLATE_CONTAINS, &[&error]), error)
+                .with_source(sc_error::fill(JSON_TEMPLATE_CONTAINS, &[&error]), error)
         } else {
             ERRORS
                 .malformed
-                .with_source(crate::fill(JSON_RENDERED_INPUT, &[&error]), error)
+                .with_source(sc_error::fill(JSON_RENDERED_INPUT, &[&error]), error)
         }
     })?;
     serde_json::to_value(value)
@@ -144,7 +144,7 @@ mod typed_parse_tests {
         .unwrap_err();
         assert_eq!(
             error.code(),
-            crate::DiagnosticCode::ErrExtractJsonDuplicateKey
+            Some(crate::codes::ERR_EXTRACT_JSON_DUPLICATE_KEY)
         );
         assert!(
             error.message().contains("part at line \"雪\""),
@@ -156,7 +156,7 @@ mod typed_parse_tests {
 
     #[test]
     fn json_custom_parse_error_category_does_not_depend_on_message() {
-        use crate::{DiagnosticCode, ExtractionDiagnosticKind};
+        use crate::ExtractionDiagnosticKind;
         for message in [
             "renamed parser failure",
             "duplicate JSON object key",
@@ -165,15 +165,15 @@ mod typed_parse_tests {
             for (failure, code) in [
                 (
                     Some(DecodeFailure::Duplicate),
-                    DiagnosticCode::ErrExtractJsonDuplicateKey,
+                    crate::codes::ERR_EXTRACT_JSON_DUPLICATE_KEY,
                 ),
-                (None, DiagnosticCode::ErrExtractJsonMalformed),
+                (None, crate::codes::ERR_EXTRACT_JSON_MALFORMED),
             ] {
                 let source = <serde_json::Error as serde::de::Error>::custom(message);
                 let error = map_parse_error(source, failure, false, "{}", None);
-                assert_eq!(error.code(), code);
+                assert_eq!(error.code(), Some(code));
                 assert_eq!(
-                    error.diagnostic().unwrap().kind,
+                    error.detail::<crate::ExtractionDiagnostic>().unwrap().kind,
                     ExtractionDiagnosticKind::Malformed
                 );
             }

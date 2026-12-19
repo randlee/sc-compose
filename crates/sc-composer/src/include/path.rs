@@ -48,7 +48,7 @@ pub(super) fn canonicalize_include(
                 .with_source(source))
         }
         Err(escape) => Err(include_error(
-            codes::err_include_escape(crate::fill(
+            codes::err_include_escape(sc_error::fill(
                 INCLUDE_PATH_ESCAPES,
                 &[&crate::path_utils::display_path(&escape.candidate).display()],
             )),

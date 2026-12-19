@@ -5,8 +5,6 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::ComposeError;
-use crate::diagnostics::DiagnosticCode;
-use crate::error::{ConfigError, ValidationError};
 use crate::frontmatter::{Frontmatter, ParsedTemplate};
 use crate::observer::{
     CompositionObserver, NoopObserver, PassEndEvent, PassStartEvent, RenderOutcomeEvent,
@@ -198,12 +196,20 @@ fn render_expanded(
     let json_escape_mode =
         expanded.effective_json_escape_mode(request.policy.json_escape_mode, &[resolved_path]);
     let template_name = resolved_template_name(resolved_path);
-    let locate = |error: crate::RenderError| {
-        if origins.is_retained() {
-            error.located_with_origins(expanded, origins, &request.root)
-        } else {
-            error.located_in(expanded, resolved_path, &request.root, &request.policy)
-        }
+    let locate = |error: crate::ComposeError| {
+        crate::render_error::located(error, expanded, &request.root, |line, column| {
+            if origins.is_retained() {
+                origins.location(line, column)
+            } else {
+                expanded.source_location_at(
+                    resolved_path,
+                    &request.root,
+                    &request.policy,
+                    line,
+                    column,
+                )
+            }
+        })
     };
     let rendered = if variable_delimiters.is_none() && root_passes.len() > 1 {
         let contexts = build_pass_contexts(
@@ -229,8 +235,7 @@ fn render_expanded(
         let renderer = if let Some((open, close)) = variable_delimiters {
             Renderer::with_delimiters(open, close, TemplateEscapeMode::Json(json_escape_mode))
                 .map_err(|error| {
-                    ConfigError::new(DiagnosticCode::ErrConfigParse, error.to_string())
-                        .with_source(error)
+                    crate::codes::err_config_parse(error.to_string()).with_source(error)
                 })?
         } else {
             Renderer::with_json_escape_mode(json_escape_mode)
@@ -338,7 +343,7 @@ fn fail_if_invalid(errors: Vec<crate::Diagnostic>) -> Result<(), ComposeError> {
     if errors.is_empty() {
         Ok(())
     } else {
-        Err(ValidationError::from_diagnostics(errors).into())
+        Err(crate::validation::validation_error(errors))
     }
 }
 
@@ -389,7 +394,7 @@ fn render_all_with_observer(
     contexts: &[(u8, BTreeMap<VariableName, InputValue>)],
     template: (&str, Option<&Path>),
     observer: &mut dyn CompositionObserver,
-    locate_first_pass: &dyn Fn(crate::RenderError) -> crate::RenderError,
+    locate_first_pass: &dyn Fn(crate::ComposeError) -> crate::ComposeError,
     json_escape_mode: crate::JsonEscapeMode,
     output_options: (Option<OutputFormat>, bool),
 ) -> Result<PassRenderResult, ComposeError> {
@@ -397,14 +402,10 @@ fn render_all_with_observer(
     let (template_name, template_path) = template;
     let (output_format, preserve_crlf) = output_options;
     if contexts.len() != passes.len() {
-        return Err(ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            crate::fill(
-                EXPECTED_RENDER_CONTEXTS,
-                &[&passes.len(), &passes.len(), &contexts.len()],
-            ),
-        )
-        .into());
+        return Err(crate::codes::err_config_parse(sc_error::fill(
+            EXPECTED_RENDER_CONTEXTS,
+            &[&passes.len(), &passes.len(), &contexts.len()],
+        )));
     }
 
     let mut body = source_body.to_owned();
@@ -413,14 +414,10 @@ fn render_all_with_observer(
     for (frontmatter, (context_pass_number, variables)) in passes.iter().zip(contexts.iter()) {
         let header_pass_number = frontmatter.pass_number();
         if *context_pass_number != header_pass_number {
-            return Err(ConfigError::new(
-                DiagnosticCode::ErrConfigParse,
-                crate::fill(
-                    RENDER_CONTEXT_PASS,
-                    &[&context_pass_number, &header_pass_number],
-                ),
-            )
-            .into());
+            return Err(crate::codes::err_config_parse(sc_error::fill(
+                RENDER_CONTEXT_PASS,
+                &[&context_pass_number, &header_pass_number],
+            )));
         }
 
         let brace_count = usize::from(header_pass_number) + 1;
@@ -441,7 +438,7 @@ fn render_all_with_observer(
                 if first_pass {
                     locate_first_pass(error)
                 } else {
-                    error.in_pass_input(header_pass_number, template_path)
+                    crate::render_error::in_pass_input(error, header_pass_number, template_path)
                 }
             })
             .inspect_err(|error| {
@@ -512,9 +509,7 @@ mod tests {
         ResolveOutcomeEvent, ValidationOutcomeEvent,
     };
     use crate::types::{ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot};
-    use crate::{
-        ComposeError, DiagnosticCode, VariableName, VariableSource, compose, compose_with_observer,
-    };
+    use crate::{VariableName, VariableSource, compose, compose_with_observer};
 
     #[derive(Default)]
     struct CapturingObserver {
@@ -602,7 +597,7 @@ mod tests {
         })
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(DiagnosticCode::ErrValUnboundVariable));
+        assert_eq!(error.code(), Some(crate::codes::ERR_VAL_UNBOUND_VARIABLE));
     }
 
     #[test]
@@ -776,12 +771,12 @@ mod tests {
         )
         .unwrap_err();
 
-        assert!(matches!(error, ComposeError::Include(_)));
+        assert_eq!(error.class(), crate::codes::INCLUDE);
         assert_eq!(observer.resolve.len(), 1);
         assert_eq!(observer.include.len(), 1);
         assert_eq!(
             observer.include[0].code,
-            Some(DiagnosticCode::ErrIncludeNotFound)
+            Some(crate::codes::ERR_INCLUDE_NOT_FOUND)
         );
         assert!(observer.validation.is_empty());
         assert!(observer.render.is_empty());
@@ -814,7 +809,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert!(matches!(error, ComposeError::Render(_)));
+        assert_eq!(error.class(), crate::codes::RENDER);
         assert_eq!(observer.resolve.len(), 1);
         assert_eq!(observer.include.len(), 1);
         assert_eq!(observer.validation.len(), 1);

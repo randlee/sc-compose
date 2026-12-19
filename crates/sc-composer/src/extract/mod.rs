@@ -8,7 +8,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::diagnostics::DiagnosticCode;
 use crate::types::VariableName;
 
 mod confidence;
@@ -29,7 +28,7 @@ use crate::template_scanner::line_column;
 #[cfg(test)]
 mod tests;
 
-pub use error::ExtractError;
+use crate::ComposeError;
 pub use json::{JsonExtractionReport, JsonExtractionSource, JsonPathSegment};
 pub use raw::{RawExtractionReport, RawExtractionSource, RawPathSegment};
 pub use toml::{TomlExtractionReport, TomlExtractionSource, TomlPathSegment};
@@ -217,16 +216,16 @@ impl<'a> ExtractRequest<'a> {
     ///
     /// # Errors
     ///
-    /// Returns [`ExtractError::InvalidRequest`] for empty sources, duplicate
+    /// Returns `ERR_EXTRACT_INVALID_REQUEST` for empty sources, duplicate
     /// filters, or a variable present in both filters.
-    pub fn validate(&self) -> Result<(), ExtractError> {
+    pub fn validate(&self) -> Result<(), ComposeError> {
         if self.template.trim().is_empty() {
-            return Err(ExtractError::invalid_request(
+            return Err(crate::extract::error::invalid_request(
                 "template source must not be empty",
             ));
         }
         if self.rendered.trim().is_empty() {
-            return Err(ExtractError::invalid_request(
+            return Err(crate::extract::error::invalid_request(
                 "rendered source must not be empty",
             ));
         }
@@ -234,7 +233,7 @@ impl<'a> ExtractRequest<'a> {
         let mut include = BTreeSet::new();
         for variable in self.include {
             if !include.insert(variable) {
-                return Err(ExtractError::invalid_request(crate::fill(
+                return Err(crate::extract::error::invalid_request(sc_error::fill(
                     DUPLICATE_INCLUDE_VARIABLE,
                     &[&variable],
                 )));
@@ -244,13 +243,13 @@ impl<'a> ExtractRequest<'a> {
         let mut exclude = BTreeSet::new();
         for variable in self.exclude {
             if !exclude.insert(variable) {
-                return Err(ExtractError::invalid_request(crate::fill(
+                return Err(crate::extract::error::invalid_request(sc_error::fill(
                     DUPLICATE_EXCLUDE_VARIABLE,
                     &[&variable],
                 )));
             }
             if include.contains(variable) {
-                return Err(ExtractError::invalid_request(crate::fill(
+                return Err(crate::extract::error::invalid_request(sc_error::fill(
                     VARIABLE_APPEARS_IN,
                     &[&variable],
                 )));
@@ -279,7 +278,7 @@ impl<P, S> ExtractionReport<P, S> {
     ///
     /// # Errors
     ///
-    /// Returns [`ExtractError::InvalidRequest`] for a non-finite or out of
+    /// Returns `ERR_EXTRACT_INVALID_REQUEST` for a non-finite or out of
     /// range confidence. Repeated variables remain in `occurrences`, but are
     /// omitted from `values` and receive an `Ambiguous` diagnostic so callers
     /// can inspect the evidence without accidentally consuming a guessed value.
@@ -289,13 +288,13 @@ impl<P, S> ExtractionReport<P, S> {
         occurrences: Vec<ExtractionOccurrence<P, S>>,
         confidence: f64,
         diagnostics: Vec<ExtractionDiagnostic>,
-    ) -> Result<Self, ExtractError> {
+    ) -> Result<Self, ComposeError> {
         Self::new_with_ambiguity_code(
             values,
             occurrences,
             confidence,
             diagnostics,
-            DiagnosticCode::ErrExtractAmbiguous,
+            crate::codes::ERR_EXTRACT_AMBIGUOUS,
         )
     }
 
@@ -303,17 +302,17 @@ impl<P, S> ExtractionReport<P, S> {
     ///
     /// # Errors
     ///
-    /// Returns [`ExtractError::InvalidRequest`] when confidence is not finite
+    /// Returns `ERR_EXTRACT_INVALID_REQUEST` when confidence is not finite
     /// or falls outside the inclusive range `0.0..=1.0`.
     pub fn new_with_ambiguity_code(
         mut values: BTreeMap<VariableName, String>,
         occurrences: Vec<ExtractionOccurrence<P, S>>,
         mut confidence: f64,
         mut diagnostics: Vec<ExtractionDiagnostic>,
-        ambiguity_code: DiagnosticCode,
-    ) -> Result<Self, ExtractError> {
+        ambiguity_code: sc_error::Code,
+    ) -> Result<Self, ComposeError> {
         if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
-            return Err(ExtractError::invalid_request(
+            return Err(crate::extract::error::invalid_request(
                 "confidence must be finite and within 0.0..=1.0",
             ));
         }
@@ -327,7 +326,7 @@ impl<P, S> ExtractionReport<P, S> {
                 diagnostics.push(ExtractionDiagnostic::new(
                     ambiguity_code,
                     ExtractionDiagnosticKind::Ambiguous,
-                    crate::fill(VARIABLE_HAS_MULTIPLE, &[&occurrence.variable]),
+                    sc_error::fill(VARIABLE_HAS_MULTIPLE, &[&occurrence.variable]),
                     Some(OccurrenceIndex(index)),
                 ));
             }
@@ -336,10 +335,10 @@ impl<P, S> ExtractionReport<P, S> {
             confidence = confidence.min(0.5);
             if !diagnostics
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::WarnExtractLowConfidence)
+                .any(|diagnostic| diagnostic.code == crate::codes::WARN_EXTRACT_LOW_CONFIDENCE)
             {
                 diagnostics.push(ExtractionDiagnostic::new(
-                    DiagnosticCode::WarnExtractLowConfidence,
+                    crate::codes::WARN_EXTRACT_LOW_CONFIDENCE,
                     ExtractionDiagnosticKind::NotObserved,
                     "duplicate variable occurrences prevent a high-confidence extraction",
                     None,
@@ -430,7 +429,8 @@ pub enum OccurrenceSource {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExtractionDiagnostic {
     /// Stable diagnostic code.
-    pub code: DiagnosticCode,
+    #[serde(with = "crate::details::code_serde")]
+    pub code: sc_error::Code,
     /// Semantic diagnostic category.
     pub kind: ExtractionDiagnosticKind,
     /// Human-readable diagnostic message.
@@ -443,7 +443,7 @@ impl ExtractionDiagnostic {
     /// Construct a diagnostic with stable code, category, and message.
     #[must_use]
     pub fn new(
-        code: DiagnosticCode,
+        code: sc_error::Code,
         kind: ExtractionDiagnosticKind,
         message: impl Into<String>,
         occurrence: Option<OccurrenceIndex>,
@@ -480,11 +480,11 @@ pub struct OccurrenceIndex(pub usize);
 ///
 /// # Errors
 ///
-/// Invalid requests return [`ExtractError::InvalidRequest`]. XML requests are
+/// Invalid requests return `ERR_EXTRACT_INVALID_REQUEST`. XML requests are
 /// evaluated against the known-template structural extraction contract.
 pub fn extract(
     request: &ExtractRequest<'_>,
-) -> Result<ExtractionReport<ExtractionPathSegment, ExtractionSource>, ExtractError> {
+) -> Result<ExtractionReport<ExtractionPathSegment, ExtractionSource>, ComposeError> {
     request.validate()?;
     match request.format {
         ExtractFormat::Xml => xml::extract_xml(request)

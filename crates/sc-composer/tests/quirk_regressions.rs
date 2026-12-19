@@ -31,7 +31,7 @@ fn string_placeholder_rendered_as_typed_value_is_shape_mismatch_in_every_format(
     ] {
         let error =
             extract(&ExtractRequest::new(template, rendered, format, &[], &[])).unwrap_err();
-        assert_eq!(error.code().as_str(), code, "{format:?}: {error}");
+        assert_eq!(error.code().unwrap().wire(), code, "{format:?}: {error}");
     }
 }
 
@@ -45,7 +45,10 @@ fn raw_static_mismatch_uses_static_mismatch_code() {
         &[],
     ))
     .unwrap_err();
-    assert_eq!(error.code().as_str(), "ERR_EXTRACT_RAW_STATIC_MISMATCH");
+    assert_eq!(
+        error.code().unwrap().wire(),
+        "ERR_EXTRACT_RAW_STATIC_MISMATCH"
+    );
 }
 
 #[test]
@@ -76,7 +79,7 @@ fn adjacent_placeholders_are_err_extract_ambiguous_in_every_format() {
         let error =
             extract(&ExtractRequest::new(template, rendered, format, &[], &[])).unwrap_err();
         assert_eq!(
-            error.code().as_str(),
+            error.code().unwrap().wire(),
             "ERR_EXTRACT_AMBIGUOUS",
             "{format:?}: {error}"
         );
@@ -107,7 +110,7 @@ fn repeated_structural_paths_keep_format_specific_ambiguity() {
     ] {
         let report = extract(&ExtractRequest::new(template, rendered, format, &[], &[])).unwrap();
         assert!(
-            report.diagnostics.iter().any(|d| d.code.as_str() == code),
+            report.diagnostics.iter().any(|d| d.code.wire() == code),
             "{format:?}: {:?}",
             report.diagnostics
         );

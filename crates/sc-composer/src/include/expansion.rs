@@ -187,12 +187,18 @@ fn expand_file(
 ) -> Result<ExpandedText, ComposeError> {
     let path_buf = path.to_path_buf();
     if stack.len() > usize::from(max_depth.get()) {
-        return Err(include_error(codes::err_include_depth(max_depth.get()), stack).into());
+        return Err(include_error(
+            codes::err_include_depth(max_depth.get()),
+            stack,
+        ));
     }
     if stack.iter().any(|existing| existing == &path_buf) {
         let mut cycle_stack = stack.clone();
         cycle_stack.push(path_buf.clone());
-        return Err(include_error(codes::err_include_cycle(path.display()), &cycle_stack).into());
+        return Err(include_error(
+            codes::err_include_cycle(path.display()),
+            &cycle_stack,
+        ));
     }
 
     let cached = state.source_texts.get(&path_buf).cloned();
@@ -316,7 +322,7 @@ fn is_static_target(target: &str) -> bool {
 }
 
 fn dynamic_include_error(stack: &[PathBuf]) -> ComposeError {
-    include_error(codes::err_include_dynamic_unresolved(), stack).into()
+    include_error(codes::err_include_dynamic_unresolved(), stack)
 }
 
 fn read_and_hash_source(
@@ -342,7 +348,7 @@ fn read_and_hash_source(
     })
     .map_err(|error| {
         include_error(
-            codes::err_config_read(crate::fill(FAILED_TO_HASH, &[&path.display(), &error]))
+            codes::err_config_read(sc_error::fill(FAILED_TO_HASH, &[&path.display(), &error]))
                 .with_class(codes::INCLUDE),
             stack,
         )
@@ -352,11 +358,10 @@ fn read_and_hash_source(
     add_node(&mut state.nodes, &mut state.source_hashes, source, hash);
     String::from_utf8(raw_bytes).map_err(|error| {
         include_error(
-            codes::err_config_read(crate::fill(TEMPLATE_FILE_IS, &[&path.display()]))
+            codes::err_config_read(sc_error::fill(TEMPLATE_FILE_IS, &[&path.display()]))
                 .with_class(codes::INCLUDE),
             stack,
         )
         .with_source(error)
-        .into()
     })
 }

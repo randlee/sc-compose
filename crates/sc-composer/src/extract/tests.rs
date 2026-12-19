@@ -46,7 +46,11 @@ fn request_validation_accepts_empty_filters_and_rejects_conflicts() {
         std::slice::from_ref(&name),
     );
     let error = conflicting.validate().unwrap_err();
-    assert!(matches!(error, ExtractError::InvalidRequest { .. }));
+    assert_eq!(
+        error.code(),
+        Some(crate::codes::ERR_EXTRACT_INVALID_REQUEST)
+    );
+    assert_eq!(error.class(), crate::codes::CONFIG);
 }
 
 #[test]
@@ -54,16 +58,16 @@ fn request_validation_rejects_empty_sources_and_duplicate_filters() {
     let name = variable("name");
     let duplicate = [name.clone(), name.clone()];
     let request = ExtractRequest::new("<x/>", "<x/>", ExtractFormat::Xml, &duplicate, &[]);
-    assert!(matches!(
-        request.validate().unwrap_err(),
-        ExtractError::InvalidRequest { .. }
-    ));
+    assert_eq!(
+        request.validate().unwrap_err().code(),
+        Some(crate::codes::ERR_EXTRACT_INVALID_REQUEST)
+    );
 
     let empty = ExtractRequest::new("", "<x/>", ExtractFormat::Xml, &[], &[]);
-    assert!(matches!(
-        empty.validate().unwrap_err(),
-        ExtractError::InvalidRequest { .. }
-    ));
+    assert_eq!(
+        empty.validate().unwrap_err().code(),
+        Some(crate::codes::ERR_EXTRACT_INVALID_REQUEST)
+    );
 }
 
 #[test]
@@ -143,8 +147,11 @@ fn errors_expose_canonical_codes_and_recovery_hints() {
     let invalid = ExtractRequest::new("", "<x/>", ExtractFormat::Xml, &[], &[])
         .validate()
         .unwrap_err();
-    assert_eq!(invalid.code(), DiagnosticCode::ErrExtractInvalidRequest);
-    assert!(!invalid.recovery_hints().is_empty());
+    assert_eq!(
+        invalid.code(),
+        Some(crate::codes::ERR_EXTRACT_INVALID_REQUEST)
+    );
+    assert!(!crate::recovery_hints(&invalid).is_empty());
 
     let request = ExtractRequest::new(
         "<x>{{ name | upper }}</x>",
@@ -156,27 +163,27 @@ fn errors_expose_canonical_codes_and_recovery_hints() {
     let unsupported = extract(&request).unwrap_err();
     assert_eq!(
         unsupported.code(),
-        DiagnosticCode::ErrExtractTemplateUnsupported
+        Some(crate::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED)
     );
     assert!(matches!(
-        &unsupported.recovery_hints()[0].kind,
+        &crate::recovery_hints(&unsupported)[0].kind,
         RecoveryHintKind::UnsupportedConstruct { .. }
     ));
 
     let malformed = extract(&xml_request("<x>{{ value }}</x>", "<x")).unwrap_err();
     assert!(matches!(
-        &malformed.recovery_hints()[0].kind,
+        &crate::recovery_hints(&malformed)[0].kind,
         RecoveryHintKind::InspectInput { .. }
     ));
 
     let ambiguous =
         extract(&xml_request("<x>{{ first }}{{ second }}</x>", "<x>AB</x>")).unwrap_err();
     assert!(matches!(
-        &ambiguous.recovery_hints()[0].kind,
+        &crate::recovery_hints(&ambiguous)[0].kind,
         RecoveryHintKind::DisambiguateOccurrences { .. }
     ));
 
-    let duplicate = ExtractError::ambiguous(
+    let duplicate = crate::extract::error::ambiguous(
         "variable has multiple structural occurrences: name",
         Some(OccurrenceIndex(1)),
         RecoveryHintKind::DisambiguateOccurrences {
@@ -185,7 +192,7 @@ fn errors_expose_canonical_codes_and_recovery_hints() {
         },
     );
     assert!(matches!(
-        &duplicate.recovery_hints()[0].kind,
+        &crate::recovery_hints(&duplicate)[0].kind,
         RecoveryHintKind::DisambiguateOccurrences { .. }
     ));
 }
@@ -193,7 +200,7 @@ fn errors_expose_canonical_codes_and_recovery_hints() {
 #[test]
 fn report_and_diagnostic_serialization_is_stable() {
     let diagnostic = ExtractionDiagnostic::new(
-        DiagnosticCode::ErrExtractUnsupported,
+        crate::codes::ERR_EXTRACT_UNSUPPORTED,
         ExtractionDiagnosticKind::Unsupported,
         "filter is outside the reversible subset",
         Some(OccurrenceIndex(2)),
@@ -226,7 +233,10 @@ fn confidence_rejects_non_finite_and_out_of_range_values() {
             confidence,
             Vec::new(),
         );
-        assert!(matches!(result, Err(ExtractError::InvalidRequest { .. })));
+        assert_eq!(
+            result.unwrap_err().code(),
+            Some(crate::codes::ERR_EXTRACT_INVALID_REQUEST)
+        );
     }
 }
 
@@ -301,7 +311,7 @@ fn json_unit_parser_errors_retain_the_parser_source() {
     ))
     .unwrap_err();
 
-    assert_eq!(error.code(), DiagnosticCode::ErrExtractJsonMalformed);
+    assert_eq!(error.code(), Some(crate::codes::ERR_EXTRACT_JSON_MALFORMED));
     assert!(error.source().is_some());
 }
 
@@ -387,7 +397,7 @@ fn xml_conflicting_same_variable_occurrences_are_ambiguous() {
 
     assert!(!report.values.contains_key(&variable("name")));
     assert!(report.diagnostics.iter().any(|diagnostic| {
-        diagnostic.code == DiagnosticCode::ErrExtractAmbiguous
+        diagnostic.code == crate::codes::ERR_EXTRACT_AMBIGUOUS
             && diagnostic.kind == ExtractionDiagnosticKind::Ambiguous
     }));
     assert_eq!(report.occurrences.len(), 2);
@@ -396,14 +406,14 @@ fn xml_conflicting_same_variable_occurrences_are_ambiguous() {
         report
             .diagnostics
             .iter()
-            .any(|diagnostic| { diagnostic.code == DiagnosticCode::WarnExtractLowConfidence })
+            .any(|diagnostic| { diagnostic.code == crate::codes::WARN_EXTRACT_LOW_CONFIDENCE })
     );
 }
 
 #[test]
 fn xml_rejects_malformed_and_unsupported_inputs_without_values() {
     let malformed = extract(&xml_request("<root>{{ value }}</root>", "<root")).unwrap_err();
-    assert_eq!(malformed.code(), DiagnosticCode::ErrExtractMalformed);
+    assert_eq!(malformed.code(), Some(crate::codes::ERR_EXTRACT_MALFORMED));
     assert!(std::error::Error::source(&malformed).is_some());
 
     let unsupported = extract(&xml_request(
@@ -413,7 +423,7 @@ fn xml_rejects_malformed_and_unsupported_inputs_without_values() {
     .unwrap_err();
     assert_eq!(
         unsupported.code(),
-        DiagnosticCode::ErrExtractXmlControlFlowUnsupported
+        Some(crate::codes::ERR_EXTRACT_XML_CONTROL_FLOW_UNSUPPORTED)
     );
 }
 
@@ -425,8 +435,11 @@ fn xml_rejects_dotted_expressions_as_unsupported() {
     ))
     .unwrap_err();
 
-    assert!(matches!(error, ExtractError::FormatError { .. }));
-    assert_eq!(error.code(), DiagnosticCode::ErrExtractTemplateUnsupported);
+    assert!(error.detail::<crate::ExtractionDiagnostic>().is_some());
+    assert_eq!(
+        error.code(),
+        Some(crate::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED)
+    );
 }
 
 #[test]
@@ -452,7 +465,7 @@ fn xml_reports_missing_occurrences_without_fabricating_values() {
     assert!(report.values.is_empty());
     assert!(report.confidence.abs() < f64::EPSILON);
     assert!(report.diagnostics.iter().any(|diagnostic| {
-        diagnostic.code == DiagnosticCode::WarnExtractNotObserved
+        diagnostic.code == crate::codes::WARN_EXTRACT_NOT_OBSERVED
             && diagnostic.kind == ExtractionDiagnosticKind::NotObserved
     }));
 }
@@ -470,7 +483,7 @@ fn xml_extracts_whitespace_padded_bare_variable_from_empty_element() {
         !report
             .diagnostics
             .iter()
-            .any(|diagnostic| diagnostic.code == DiagnosticCode::WarnExtractNotObserved)
+            .any(|diagnostic| diagnostic.code == crate::codes::WARN_EXTRACT_NOT_OBSERVED)
     );
 }
 
@@ -484,7 +497,7 @@ fn xml_rejects_ambiguous_namespace_policy() {
 
     assert_eq!(
         error.code(),
-        DiagnosticCode::ErrExtractXmlNamespaceUnsupported
+        Some(crate::codes::ERR_EXTRACT_XML_NAMESPACE_UNSUPPORTED)
     );
 }
 
@@ -602,6 +615,30 @@ fn adapter_path_projections_preserve_format_specific_evidence() {
         assert_eq!(
             (segment.kind(), segment.name(), segment.ordinal()),
             (kind, name, ordinal)
+        );
+    }
+}
+
+#[test]
+fn extract_error_carries_hint_kinds_per_format() {
+    for (format, template, rendered) in [
+        (ExtractFormat::Json, r#"{"value":"{{ value }}"}"#, "{"),
+        (ExtractFormat::Yaml, "value: '{{ value }}'", "value: ["),
+        (ExtractFormat::Toml, "value = '{{ value }}'", "value = ["),
+        (ExtractFormat::Xml, "<value>{{ value }}</value>", "<value"),
+    ] {
+        let error =
+            extract(&ExtractRequest::new(template, rendered, format, &[], &[])).unwrap_err();
+        assert!(
+            matches!(
+                crate::recovery_hints(&error).first().map(|hint| &hint.kind),
+                Some(RecoveryHintKind::InspectInput { .. })
+            ),
+            "{format:?}: {error}"
+        );
+        assert!(
+            error.detail::<ExtractionDiagnostic>().is_some(),
+            "{format:?}"
         );
     }
 }

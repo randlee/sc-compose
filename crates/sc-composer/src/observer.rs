@@ -4,7 +4,17 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
-use crate::{Diagnostic, DiagnosticCode};
+use crate::Diagnostic;
+
+fn serialize_optional_code<S: serde::Serializer>(
+    code: impl std::borrow::Borrow<Option<sc_error::Code>>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    code.borrow()
+        .as_ref()
+        .map(|code| code.wire())
+        .serialize(serializer)
+}
 
 /// Structured event emitted through an [`ObservationSink`].
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -131,7 +141,8 @@ pub struct ResolveOutcomeEvent {
     /// Attempted candidate paths.
     pub attempted_paths: Vec<PathBuf>,
     /// Stable diagnostic code when resolution fails.
-    pub code: Option<DiagnosticCode>,
+    #[serde(serialize_with = "serialize_optional_code")]
+    pub code: Option<sc_error::Code>,
 }
 
 /// Event emitted after include expansion succeeds or fails.
@@ -142,7 +153,8 @@ pub struct IncludeOutcomeEvent {
     /// Include chain captured for failures.
     pub include_chain: Vec<PathBuf>,
     /// Stable diagnostic code when expansion fails.
-    pub code: Option<DiagnosticCode>,
+    #[serde(serialize_with = "serialize_optional_code")]
+    pub code: Option<sc_error::Code>,
 }
 
 /// Event emitted after validation finishes.
@@ -160,7 +172,8 @@ pub struct RenderOutcomeEvent {
     /// Byte length of the rendered output when rendering succeeds.
     pub rendered_bytes: Option<usize>,
     /// Stable diagnostic code when rendering fails.
-    pub code: Option<DiagnosticCode>,
+    #[serde(serialize_with = "serialize_optional_code")]
+    pub code: Option<sc_error::Code>,
 }
 
 #[cfg(test)]

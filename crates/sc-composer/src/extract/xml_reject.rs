@@ -1,8 +1,8 @@
 //! XML template and document rejection rules.
 
-use super::{ExtractError, XmlDocument, XmlElement, XmlNode};
+use super::{ComposeError, XmlDocument, XmlElement, XmlNode};
 
-pub(super) fn reject_unsupported_template_syntax(template: &str) -> Result<(), ExtractError> {
+pub(super) fn reject_unsupported_template_syntax(template: &str) -> Result<(), ComposeError> {
     if template.contains("{%") || template.contains("{#") {
         return Err(error(super::super::error::XML_CONTROL));
     }
@@ -12,14 +12,14 @@ pub(super) fn reject_unsupported_template_syntax(template: &str) -> Result<(), E
     Ok(())
 }
 
-pub(super) fn reject_dynamic_element_syntax(template: &str) -> Result<(), ExtractError> {
+pub(super) fn reject_dynamic_element_syntax(template: &str) -> Result<(), ComposeError> {
     if template.contains("<{{") || template.contains("</{{") {
         return Err(error(super::super::error::XML_DYNAMIC));
     }
     Ok(())
 }
 
-pub(super) fn reject_dynamic_element_names(document: &XmlDocument) -> Result<(), ExtractError> {
+pub(super) fn reject_dynamic_element_names(document: &XmlDocument) -> Result<(), ComposeError> {
     if any_element(document, |element| {
         element.name.contains('{') || element.name.contains('}')
     }) {
@@ -29,7 +29,7 @@ pub(super) fn reject_dynamic_element_names(document: &XmlDocument) -> Result<(),
     }
 }
 
-pub(super) fn reject_namespaces(document: &XmlDocument) -> Result<(), ExtractError> {
+pub(super) fn reject_namespaces(document: &XmlDocument) -> Result<(), ComposeError> {
     if any_element(document, |element| {
         element.name.contains(':')
             || element
@@ -43,7 +43,7 @@ pub(super) fn reject_namespaces(document: &XmlDocument) -> Result<(), ExtractErr
     }
 }
 
-fn error((spec, message): (super::super::error::ErrorSpec, &str)) -> ExtractError {
+fn error((spec, message): (super::super::error::ErrorSpec, &str)) -> ComposeError {
     spec.error(message)
 }
 

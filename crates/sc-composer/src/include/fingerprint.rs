@@ -36,10 +36,8 @@ impl ExpansionState {
             edges: self.edges.clone(),
         };
         let source_sha = calculate_composition_hash(&manifest).map_err(|error| {
-            ComposeError::from(
-                codes::err_config_read(crate::fill(RESOLVED_INCLUDE_MANIFEST, &[&error]))
-                    .with_class(codes::INCLUDE),
-            )
+            codes::err_config_read(sc_error::fill(RESOLVED_INCLUDE_MANIFEST, &[&error]))
+                .with_class(codes::INCLUDE)
         })?;
 
         Ok(CompositionFingerprint {
@@ -64,14 +62,14 @@ pub(super) fn canonical_source(
         .find(|(_, allowed)| path.starts_with(allowed.as_path()))
     {
         let relative = path.strip_prefix(allowed.as_path()).map_err(|_error| {
-            codes::err_config_read(crate::fill(CANNOT_DERIVE_A, &[&path.display()]))
+            codes::err_config_read(sc_error::fill(CANNOT_DERIVE_A, &[&path.display()]))
                 .with_class(codes::INCLUDE)
         })?;
-        let mut prefixed = PathBuf::from(crate::fill(ALLOWED_ROOT, &[&index]));
+        let mut prefixed = PathBuf::from(sc_error::fill(ALLOWED_ROOT, &[&index]));
         prefixed.push(relative);
         prefixed
     } else {
-        return Err(codes::err_include_escape(crate::fill(
+        return Err(codes::err_include_escape(sc_error::fill(
             INCLUDE_PATH_IS,
             &[&path.display()],
         )));
@@ -81,7 +79,7 @@ pub(super) fn canonical_source(
     CanonicalTemplatePath::try_from(value)
         .map(CanonicalSource::LocalPath)
         .map_err(|error| {
-            codes::err_config_read(crate::fill(INVALID_CANONICAL_INCLUDE, &[&error]))
+            codes::err_config_read(sc_error::fill(INVALID_CANONICAL_INCLUDE, &[&error]))
                 .with_class(codes::INCLUDE)
         })
 }

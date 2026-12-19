@@ -4,7 +4,8 @@ use std::str;
 
 use minijinja::Environment;
 
-use crate::{ComposeError, ConfigError, DiagnosticCode, RecoveryHint, RecoveryHintKind};
+use crate::details::ErrorExt;
+use crate::{ComposeError, RecoveryHint, RecoveryHintKind};
 
 /// The byte range occupied by one complete Jinja statement.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -49,33 +50,27 @@ pub struct TemplateDirective {
 ///
 /// # Errors
 ///
-/// Returns [`DiagnosticCode::ErrConfigRead`] for non-UTF-8 input or
-/// [`DiagnosticCode::ErrConfigParse`] when the template cannot be parsed.
+/// Returns [`crate::codes::ERR_CONFIG_READ`] for non-UTF-8 input or
+/// [`crate::codes::ERR_CONFIG_PARSE`] when the template cannot be parsed.
 pub fn inspect_template_directives(
     raw_file_bytes: &[u8],
 ) -> Result<Vec<TemplateDirective>, ComposeError> {
     let source = str::from_utf8(raw_file_bytes).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigRead,
-            "template source is not valid UTF-8",
-        )
-        .with_source(error)
-        .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectInput {
-            description: "provide template source encoded as UTF-8".to_owned(),
-        }))
+        crate::codes::err_config_read("template source is not valid UTF-8")
+            .with_source(error)
+            .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectInput {
+                description: "provide template source encoded as UTF-8".to_owned(),
+            }))
     })?;
 
     Environment::new()
         .template_from_str(source)
         .map_err(|error| {
-            ConfigError::new(
-                DiagnosticCode::ErrConfigParse,
-                "failed to parse template directives",
-            )
-            .with_source(error)
-            .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectInput {
-                description: "inspect the template for valid MiniJinja syntax".to_owned(),
-            }))
+            crate::codes::err_config_parse("failed to parse template directives")
+                .with_source(error)
+                .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectInput {
+                    description: "inspect the template for valid MiniJinja syntax".to_owned(),
+                }))
         })?;
 
     Ok(scan_directives(source))
@@ -227,12 +222,10 @@ mod tests {
     fn malformed_directive_returns_a_stable_parse_diagnostic() {
         let error = inspect_template_directives(br#"{% include "unterminated %}"#).unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
-        let crate::ComposeError::Config(config_error) = &error else {
-            panic!("directive parse errors must use ConfigError")
-        };
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.class(), crate::codes::CONFIG);
         assert!(matches!(
-            config_error.recovery_hints().first().map(|hint| &hint.kind),
+            crate::recovery_hints(&error).first().map(|hint| &hint.kind),
             Some(RecoveryHintKind::InspectInput { .. })
         ));
     }
@@ -241,12 +234,10 @@ mod tests {
     fn invalid_utf8_returns_a_stable_read_diagnostic() {
         let error = inspect_template_directives(b"hello \xff").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigRead));
-        let crate::ComposeError::Config(config_error) = &error else {
-            panic!("invalid UTF-8 errors must use ConfigError")
-        };
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READ));
+        assert_eq!(error.class(), crate::codes::CONFIG);
         assert!(matches!(
-            config_error.recovery_hints().first().map(|hint| &hint.kind),
+            crate::recovery_hints(&error).first().map(|hint| &hint.kind),
             Some(RecoveryHintKind::InspectInput { .. })
         ));
     }

@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::details::ErrorExt;
 use crate::{
-    ComposeError, ComposePolicy, ComposeRequest, ConfigError, ConfiningRoot, Diagnostic,
-    DiagnosticCode, DiagnosticSeverity, RenderCheckMeta, RenderCheckReport,
-    lint_repository_templates,
+    ComposeError, ComposePolicy, ComposeRequest, ConfiningRoot, Diagnostic, DiagnosticSeverity,
+    RenderCheckMeta, RenderCheckReport, codes, lint_repository_templates,
 };
 
 /// Lint result for named templates or a repository sweep.
@@ -209,7 +209,7 @@ pub fn lint_repository_report(
 fn configuration_payload(error: &ComposeError) -> Value {
     let mut message = error
         .code()
-        .map_or_else(String::new, |code| format!("{}: ", code.as_str()));
+        .map_or_else(String::new, |code| format!("{}: ", code.wire()));
     message.push_str(&error.to_string());
     crate::error::append_source_chain(&mut message, error);
     json!({
@@ -230,11 +230,7 @@ fn write_repository_lint_artifacts(
         .and_then(|()| std::fs::write(&raw_path, &result.stdout))
         .map_err(|error| report_write_error("raw", &raw_path, error))?;
     let payload = serde_json::to_value(result).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            "serialize repository lint report",
-        )
-        .with_source(error)
+        codes::err_config_parse("serialize repository lint report").with_source(error)
     })?;
     std::fs::create_dir_all(report_path.parent().expect("report has a parent"))
         .and_then(|()| {
@@ -247,17 +243,17 @@ fn write_repository_lint_artifacts(
 }
 
 fn report_write_error(kind: &str, path: &Path, error: std::io::Error) -> ComposeError {
-    ConfigError::new(
-        DiagnosticCode::ErrRenderWrite,
-        crate::fill(WRITE_TEMPLATE_LINT, &[&kind, &path.display()]),
-    )
+    codes::err_render_write(sc_error::fill(
+        WRITE_TEMPLATE_LINT,
+        &[&kind, &path.display()],
+    ))
+    .with_class(codes::CONFIG)
     .with_source(error)
     .with_recovery_hint(crate::RecoveryHint::new(
         crate::RecoveryHintKind::InspectPath {
             path: path.to_path_buf(),
         },
     ))
-    .into()
 }
 
 fn render_repository_lint_report(result: &RepositoryLintReport, payload: &Value) -> String {
@@ -278,7 +274,7 @@ fn render_repository_lint_report(result: &RepositoryLintReport, payload: &Value)
     let outcome = result.outcome.as_str();
     let count = result.findings_count;
     let raw_artifact = result.raw_artifact;
-    crate::fill(
+    sc_error::fill(
         DOCTYPE_HTML_HTML,
         &[
             &escape(command),

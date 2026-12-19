@@ -3,8 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use sc_composer::{
-    ComposeError, RecoveryHintKind, init_workspace, lint_repository_report,
-    lint_repository_templates,
+    RecoveryHintKind, init_workspace, lint_repository_report, lint_repository_templates,
 };
 
 const BROKEN: &str = "---\nrequired_variables: [\n---\n{}\n";
@@ -118,7 +117,11 @@ fn json_duplicate_key_error_names_the_key_without_enum_debug() {
         &[],
     );
     let error = sc_composer::extract::extract(&request).unwrap_err();
-    let message = error.diagnostic().unwrap().message.clone();
+    let message = error
+        .detail::<sc_composer::ExtractionDiagnostic>()
+        .unwrap()
+        .message
+        .clone();
     assert!(message.contains("name"), "{message}");
     assert!(!message.contains("String("), "{message}");
 }
@@ -131,14 +134,12 @@ fn lint_artifact_write_error_names_path_and_recovery_hint() {
         .join("reports/latest/sc-lint/raw/template-contracts.json");
     fs::create_dir_all(&artifact).unwrap();
     let error = lint_repository_report(root.path(), &[]).unwrap_err();
-    let ComposeError::Config(error) = error else {
-        panic!("expected config write error")
-    };
+    assert_eq!(error.class(), sc_composer::codes::CONFIG);
     assert!(
         error.message().contains(&artifact.display().to_string()),
         "{error}"
     );
-    assert!(error.recovery_hints().iter().any(
+    assert!(sc_composer::recovery_hints(&error).iter().any(
         |hint| matches!(&hint.kind, RecoveryHintKind::InspectPath { path } if path == &artifact)
     ));
 }

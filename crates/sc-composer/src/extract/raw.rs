@@ -3,11 +3,10 @@
 use crate::messages::RAW_TEXT_TEMPLATE;
 use serde::{Deserialize, Serialize};
 
-use crate::diagnostics::DiagnosticCode;
 use crate::frontmatter::parse_template_document;
 
 use super::{
-    ExtractError, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind, ExtractionReport,
+    ComposeError, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind, ExtractionReport,
     raw_text,
 };
 
@@ -37,9 +36,9 @@ pub type RawExtractionReport = ExtractionReport<RawPathSegment, RawExtractionSou
 /// Extract values from a known template and rendered unstructured text.
 pub(crate) fn extract_raw(
     request: &ExtractRequest<'_>,
-) -> Result<RawExtractionReport, ExtractError> {
+) -> Result<RawExtractionReport, ComposeError> {
     let parsed_template = parse_template_document(request.template).map_err(|error| {
-        super::error::RAW_PARSE.error(crate::fill(RAW_TEXT_TEMPLATE, &[&error]))
+        super::error::RAW_PARSE.error(sc_error::fill(RAW_TEXT_TEMPLATE, &[&error]))
     })?;
     let template = parsed_template.body();
     if template.contains("{%") || template.contains("{#") {
@@ -100,7 +99,7 @@ pub(crate) fn extract_raw(
     );
     let diagnostics = if confidence == 0.0 && !occurrences.is_empty() {
         vec![ExtractionDiagnostic::new(
-            DiagnosticCode::WarnExtractLowConfidence,
+            crate::codes::WARN_EXTRACT_LOW_CONFIDENCE,
             ExtractionDiagnosticKind::NotObserved,
             "raw-text capture has no static anchor; confidence is reduced",
             None,
@@ -191,7 +190,7 @@ mod tests {
         assert!(report.confidence.abs() < f64::EPSILON);
         assert_eq!(
             report.diagnostics[0].code,
-            DiagnosticCode::WarnExtractLowConfidence
+            crate::codes::WARN_EXTRACT_LOW_CONFIDENCE
         );
     }
 
@@ -201,24 +200,24 @@ mod tests {
             (
                 "{% for item in items %}{{ item }}{% endfor %}",
                 "one",
-                DiagnosticCode::ErrExtractTemplateUnsupported,
+                crate::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED,
             ),
             (
                 "Hello {{ name }}",
                 "Goodbye Ada",
-                DiagnosticCode::ErrExtractRawStaticMismatch,
+                crate::codes::ERR_EXTRACT_RAW_STATIC_MISMATCH,
             ),
             (
                 "{{ first }}{{ second }}",
                 "AdaJones",
-                DiagnosticCode::ErrExtractAmbiguous,
+                crate::codes::ERR_EXTRACT_AMBIGUOUS,
             ),
         ] {
             assert_eq!(
                 extract_raw(&request(template, rendered))
                     .unwrap_err()
                     .code(),
-                code
+                Some(code)
             );
         }
 
@@ -227,7 +226,7 @@ mod tests {
                 extract_raw(&request(template, "anything"))
                     .unwrap_err()
                     .code(),
-                DiagnosticCode::ErrExtractTemplateUnsupported
+                Some(crate::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED)
             );
         }
     }

@@ -220,9 +220,9 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
+    use crate::codes;
     use crate::fs_fixture::{temp_root, write_bytes, write_file};
     use crate::types::{ComposePolicy, ConfiningRoot, IncludeDepth};
-    use crate::{ComposeError, DiagnosticCode, codes};
 
     use super::expand_includes;
 
@@ -617,7 +617,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             error.code(),
-            Some(DiagnosticCode::ErrIncludeDynamicUnresolved)
+            Some(crate::codes::ERR_INCLUDE_DYNAMIC_UNRESOLVED)
         );
     }
 
@@ -654,11 +654,9 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_NOT_FOUND));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_NOT_FOUND));
         }
     }
 
@@ -675,11 +673,9 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_IS_A_DIRECTORY));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_IS_A_DIRECTORY));
         }
     }
 
@@ -707,11 +703,9 @@ mod tests {
         restore.set_mode(0o600);
         fs::set_permissions(&restricted, restore).unwrap();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_PERMISSION_DENIED));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_PERMISSION_DENIED));
         }
     }
 
@@ -743,13 +737,11 @@ mod tests {
         restore.set_mode(0o700);
         fs::set_permissions(&restricted_dir, restore).unwrap();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_PERMISSION_DENIED));
-                assert!(error.message().contains("nested/private/target.md"));
-                assert!(!error.message().contains("DECOY"));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_PERMISSION_DENIED));
+            assert!(error.message().contains("nested/private/target.md"));
+            assert!(!error.message().contains("DECOY"));
         }
     }
 
@@ -780,13 +772,11 @@ mod tests {
         restore.set_mode(0o700);
         fs::set_permissions(&restricted_dir, restore).unwrap();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_PERMISSION_DENIED));
-                assert!(error.message().contains("nested/private/target.md"));
-                assert!(!error.message().contains("ERR_INCLUDE_NOT_FOUND"));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_PERMISSION_DENIED));
+            assert!(error.message().contains("nested/private/target.md"));
+            assert!(!error.message().contains("ERR_INCLUDE_NOT_FOUND"));
         }
     }
 
@@ -824,11 +814,9 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_FILESYSTEM_LOOP));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_FILESYSTEM_LOOP));
         }
     }
 
@@ -845,11 +833,9 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_CYCLE));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_CYCLE));
         }
     }
 
@@ -873,11 +859,9 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
         }
     }
 
@@ -895,11 +879,9 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
         }
     }
 
@@ -915,11 +897,9 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
         }
     }
 
@@ -956,11 +936,9 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
         }
     }
 
@@ -982,11 +960,9 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
         }
     }
 
@@ -1013,11 +989,9 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
         }
     }
 
@@ -1078,11 +1052,9 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
         }
     }
 
@@ -1125,11 +1097,9 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
         }
     }
 
@@ -1163,11 +1133,9 @@ mod tests {
             &over_policy,
         )
         .unwrap_err();
-        match error {
-            ComposeError::Include(error) => {
-                assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::INCLUDE);
+            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
         }
     }
 

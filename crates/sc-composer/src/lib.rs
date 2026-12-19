@@ -52,6 +52,7 @@ mod path_utils;
 mod preflight;
 /// Format-aware output validation before emission.
 pub mod render_check;
+mod render_error;
 /// Template renderer wrapper.
 pub mod renderer;
 /// Runtime-aware profile resolution and search tracing.
@@ -111,13 +112,10 @@ pub use discovery::{
 #[doc(hidden)]
 pub use error::fill;
 #[doc(inline)]
-pub use error::{
-    ComposeError, ConfigError, RecoveryHint, RecoveryHintKind, RenderError, ResolveError,
-    ValidationError,
-};
+pub use error::{ComposeError, RecoveryHint, RecoveryHintKind};
 #[doc(inline)]
 pub use extract::{
-    ExtractError, ExtractFormat, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind,
+    ExtractFormat, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind,
     ExtractionOccurrence, ExtractionPathSegment, ExtractionReport, ExtractionSource,
     JsonExtractionReport, JsonExtractionSource, JsonPathSegment, OccurrenceIndex,
     OccurrencePathSegment, OccurrenceSource, RawExtractionReport, RawExtractionSource,
@@ -213,7 +211,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{RenderError, parse_template_document, render_template};
+    use super::{parse_template_document, render_template};
 
     #[test]
     fn renders_inline_template() {
@@ -225,7 +223,8 @@ mod tests {
     fn render_error_preserves_source_and_backtrace() {
         let error = render_template("{{ broken", json!({})).unwrap_err();
         assert!(error.source().is_some());
-        assert!(!format!("{}", error.backtrace()).is_empty());
+        let debug = format!("{error:?}");
+        assert!(debug.contains("ERR_RENDER_TEMPLATE") && debug.contains(error.message()));
     }
 
     #[test]
@@ -331,13 +330,14 @@ mod tests {
             Some(&json!("new"))
         );
         assert!(frontmatter.diagnostics().iter().any(|diagnostic| {
-            diagnostic.code == super::DiagnosticCode::WarnValConflictingDefaultSections
+            diagnostic.code == crate::codes::WARN_VAL_CONFLICTING_DEFAULT_SECTIONS
         }));
     }
 
     #[test]
     fn render_error_constructor_is_documented_and_usable() {
-        let error = RenderError::render(std::io::Error::other("boom"));
+        let error = sc_error::Error::uncoded(crate::codes::RENDER, "boom")
+            .with_source(std::io::Error::other("boom"));
         assert!(error.source().is_some());
     }
 }

@@ -1,6 +1,4 @@
-use sc_composer::{
-    DiagnosticCode, ExtractFormat, ExtractRequest, ExtractionDiagnosticKind, extract,
-};
+use sc_composer::{ExtractFormat, ExtractRequest, ExtractionDiagnosticKind, extract};
 
 #[test]
 fn scalar_ambiguity_preserves_registered_code_and_kind() {
@@ -20,9 +18,15 @@ fn scalar_ambiguity_preserves_registered_code_and_kind() {
     ] {
         let error = extract(&ExtractRequest::new(template, rendered, format, &[], &[]))
             .expect_err("ambiguous scalar boundary");
-        assert_eq!(error.code(), DiagnosticCode::ErrExtractAmbiguous);
         assert_eq!(
-            error.diagnostic().unwrap().kind,
+            error.code(),
+            Some(sc_composer::codes::ERR_EXTRACT_AMBIGUOUS)
+        );
+        assert_eq!(
+            error
+                .detail::<sc_composer::ExtractionDiagnostic>()
+                .unwrap()
+                .kind,
             ExtractionDiagnosticKind::Ambiguous
         );
     }

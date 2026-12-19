@@ -1,9 +1,7 @@
 //! Typed details and projections for shared errors.
 use std::path::PathBuf;
 
-use crate::{
-    Diagnostic, DiagnosticCode, DiagnosticSeverity, RecoveryHint, include::SourceLocation,
-};
+use crate::{Diagnostic, DiagnosticSeverity, RecoveryHint, include::SourceLocation};
 use sc_error::Error;
 
 /// Include chain attached to a failure.
@@ -69,10 +67,7 @@ pub fn diagnostics(error: &Error) -> Vec<Diagnostic> {
     {
         return diagnostics.0.clone();
     }
-    let code = error.code().map_or(
-        DiagnosticCode::ErrRenderWrite,
-        crate::error::diagnostic_code,
-    );
+    let code = error.code().unwrap_or(crate::codes::ERR_RENDER_WRITE);
     let mut message = error.message().to_owned();
     if error.class() == crate::codes::CONFIG {
         crate::error::append_source_chain(&mut message, error);
@@ -164,7 +159,7 @@ mod tests {
         assert_eq!(recovery_hints(&error), &[hint]);
         assert_eq!(include_chain(&error), &[PathBuf::from("root.j2")]);
         let diagnostic = &diagnostics(&error)[0];
-        assert_eq!(diagnostic.code, DiagnosticCode::ErrRenderTemplate);
+        assert_eq!(diagnostic.code, codes::ERR_RENDER_TEMPLATE);
         assert_eq!(diagnostic.message, "bad");
         assert_eq!(diagnostic.path.as_deref(), Some(source.path.as_path()));
         assert_eq!((diagnostic.line, diagnostic.column), (Some(7), Some(3)));
@@ -173,21 +168,14 @@ mod tests {
 
     #[test]
     fn collected_diagnostics_and_config_causes_are_preserved() {
-        let collected = Diagnostic::new(
-            DiagnosticSeverity::Warning,
-            DiagnosticCode::ErrValEmpty,
-            "first",
-        );
+        let collected = Diagnostic::new(DiagnosticSeverity::Warning, codes::ERR_VAL_EMPTY, "first");
         let error =
             codes::err_val_empty().with_detail(ValidationDiagnostics(vec![collected.clone()]));
         assert_eq!(diagnostics(&error), vec![collected]);
         let config = codes::err_config_read("config").with_source(std::io::Error::other("cause"));
         assert_eq!(diagnostics(&config)[0].message, "config: cause");
         let uncoded = Error::uncoded(codes::RENDER, "uncoded");
-        assert_eq!(
-            diagnostics(&uncoded)[0].code,
-            DiagnosticCode::ErrRenderWrite
-        );
+        assert_eq!(diagnostics(&uncoded)[0].code, codes::ERR_RENDER_WRITE);
     }
 
     #[test]

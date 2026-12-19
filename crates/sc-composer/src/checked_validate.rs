@@ -49,21 +49,21 @@ pub fn checked_validate(
                 diagnostics,
             },
             Err(error) => {
-                diagnostics.extend(error.diagnostics());
+                diagnostics.extend(crate::diagnostics(&error));
                 RenderCheckReport::RenderInvalid { meta, diagnostics }
             }
         },
         Err(error) => {
-            let errors = error.diagnostics();
+            let errors = crate::diagnostics(&error);
             let context_required = errors.iter().any(|diagnostic| {
-                matches!(
-                    diagnostic.code,
-                    crate::DiagnosticCode::ErrValMissingRequired
-                        | crate::DiagnosticCode::ErrValMissingNestedField
-                        | crate::DiagnosticCode::ErrValShapeMismatch
-                        | crate::DiagnosticCode::ErrValArrayShapeMismatch
-                        | crate::DiagnosticCode::ErrValUnboundVariable
-                )
+                [
+                    crate::codes::ERR_VAL_MISSING_REQUIRED,
+                    crate::codes::ERR_VAL_MISSING_NESTED_FIELD,
+                    crate::codes::ERR_VAL_SHAPE_MISMATCH,
+                    crate::codes::ERR_VAL_ARRAY_SHAPE_MISMATCH,
+                    crate::codes::ERR_VAL_UNBOUND_VARIABLE,
+                ]
+                .contains(&diagnostic.code)
             });
             diagnostics.extend(errors);
             if context_required {

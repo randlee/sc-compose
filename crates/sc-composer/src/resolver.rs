@@ -1,11 +1,12 @@
 //! Runtime-aware profile resolution and search tracing.
 
-use crate::messages::{FAILED_TO_CANONICALIZE_2, TEMPLATE_PATH_ESCAPES};
+use crate::messages::FAILED_TO_CANONICALIZE_2;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use crate::DiagnosticCode;
-use crate::error::{ComposeError, ConfigError, ResolveError};
+use crate::codes;
+use crate::details::AttemptedPaths;
+use crate::error::ComposeError;
 use crate::observer::{
     CompositionObserver, NoopObserver, ResolveAttemptEvent, ResolveOutcomeEvent,
 };
@@ -85,11 +86,9 @@ pub fn resolve_profile_with_observer(
 ) -> Result<ResolveResult, ComposeError> {
     match &request.mode {
         ComposeMode::Profile { .. } => resolve_template_with_observer(request, observer, None),
-        ComposeMode::File { .. } => Err(ConfigError::new(
-            DiagnosticCode::ErrConfigMode,
+        ComposeMode::File { .. } => Err(codes::err_config_mode(
             "resolve_profile requires profile mode",
-        )
-        .into()),
+        )),
     }
 }
 
@@ -100,10 +99,10 @@ pub(crate) fn canonicalize_with_roots(
 ) -> Result<PathBuf, ComposeError> {
     let root_path = root;
     let root = ConfiningRoot::new(root_path).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            crate::fill(FAILED_TO_CANONICALIZE_2, &[&root_path.display()]),
-        )
+        codes::err_config_parse(sc_error::fill(
+            FAILED_TO_CANONICALIZE_2,
+            &[&root_path.display()],
+        ))
         .with_source(error)
     })?;
 
@@ -120,29 +119,29 @@ pub(crate) fn canonicalize_with_roots(
                 &source,
                 crate::diagnostics::FilesystemOperation::ResolvePath,
             );
-            Err(ResolveError::new(
-                crate::error::diagnostic_code(code),
-                message,
-                vec![candidate],
-            )
-            .with_source(source)
-            .into())
+            Err(resolver_io_error(code, message, candidate, source))
         }
         Err(ContainmentEscape { candidate }) => {
-            Err(ResolveError::new(
-                DiagnosticCode::ErrResolveEscape,
-                crate::fill(
-                    TEMPLATE_PATH_ESCAPES,
-                    &[&crate::path_utils::lexical_display(
-                        &crate::path_containment::normalize_path(&candidate),
-                    )
-                    .display()],
-                ),
-                vec![candidate],
-            )
-            .into())
+            let display = crate::path_utils::lexical_display(
+                &crate::path_containment::normalize_path(&candidate),
+            );
+            Err(codes::err_resolve_escape(display.display())
+                .with_detail(AttemptedPaths(vec![candidate])))
         }
     }
+}
+
+fn resolver_io_error(
+    code: sc_error::Code,
+    message: String,
+    candidate: PathBuf,
+    source: std::io::Error,
+) -> ComposeError {
+    sc_error::Error::from_code(code, &message)
+        .with_message(message)
+        .with_class(codes::RESOLVE)
+        .with_detail(AttemptedPaths(vec![candidate]))
+        .with_source(source)
 }
 
 pub(crate) fn resolve_template_with_observer(
@@ -165,11 +164,15 @@ pub(crate) fn resolve_template_with_observer(
             attempted_paths: resolved.attempted_paths.clone(),
             code: None,
         }),
-        Err(ComposeError::Resolve(error)) => observer.on_resolve_outcome(&ResolveOutcomeEvent {
-            resolved_path: None,
-            attempted_paths: error.attempted_paths().to_vec(),
-            code: Some(error.code()),
-        }),
+        Err(error) if error.class() == codes::RESOLVE => {
+            observer.on_resolve_outcome(&ResolveOutcomeEvent {
+                resolved_path: None,
+                attempted_paths: error
+                    .detail::<AttemptedPaths>()
+                    .map_or_else(Vec::new, |paths| paths.0.clone()),
+                code: error.code(),
+            });
+        }
         Err(_) => {}
     }
     result
@@ -200,8 +203,9 @@ fn resolve_profile_impl(
             }
             let canonical = match canonicalize_with_roots(&candidate, root, allowed_roots) {
                 Ok(path) => path,
-                Err(ComposeError::Resolve(error))
-                    if error.code() == DiagnosticCode::ErrResolveNotFound =>
+                Err(error)
+                    if error.class() == codes::RESOLVE
+                        && error.code() == Some(codes::ERR_RESOLVE_NOT_FOUND) =>
                 {
                     continue;
                 }
@@ -226,19 +230,13 @@ fn resolve_profile_impl(
         }),
         [] => match first_invalid {
             Some(error) => Err(error),
-            None => Err(ResolveError::new(
-                DiagnosticCode::ErrResolveNotFound,
-                format!("no {kind:?} profile named `{name}` was found"),
-                attempted_paths,
-            )
-            .into()),
+            None => Err(codes::err_resolve_not_found(format!(
+                "no {kind:?} profile named `{name}` was found"
+            ))
+            .with_detail(AttemptedPaths(attempted_paths))),
         },
-        _ => Err(ResolveError::new(
-            DiagnosticCode::ErrResolveAmbiguous,
-            format!("multiple {kind:?} profiles named `{name}` matched; specify a runtime"),
-            attempted_paths,
-        )
-        .into()),
+        _ => Err(codes::err_resolve_ambiguous(format!("{kind:?}"), name)
+            .with_detail(AttemptedPaths(attempted_paths))),
     }
 }
 
@@ -339,7 +337,35 @@ mod tests {
     use crate::types::{
         ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, ProfileKind, ProfileName,
     };
-    use crate::{ComposeError, DiagnosticCode};
+
+    fn attempted_paths(error: &crate::ComposeError) -> &[PathBuf] {
+        error
+            .detail::<crate::AttemptedPaths>()
+            .map_or(&[], |paths| paths.0.as_slice())
+    }
+
+    #[test]
+    fn resolver_run_time_codes_are_resolve_class() {
+        for code in [
+            crate::codes::ERR_INCLUDE_PERMISSION_DENIED,
+            crate::codes::ERR_INCLUDE_FILESYSTEM_LOOP,
+            crate::codes::ERR_RESOLVE_NOT_FOUND,
+        ] {
+            let error = super::resolver_io_error(
+                code,
+                "controlled message".to_owned(),
+                PathBuf::from("candidate"),
+                std::io::Error::other("source"),
+            );
+            assert_eq!(error.code(), Some(code));
+            assert_eq!(error.class(), crate::codes::RESOLVE);
+            assert_eq!(error.message(), "controlled message");
+            assert_eq!(
+                error.detail::<crate::AttemptedPaths>().unwrap().0,
+                [PathBuf::from("candidate")]
+            );
+        }
+    }
 
     #[derive(Default)]
     struct CapturingObserver {
@@ -481,12 +507,10 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            ComposeError::Resolve(error) => {
-                assert_eq!(error.code(), DiagnosticCode::ErrResolveAmbiguous);
-                assert!(!error.attempted_paths().is_empty());
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::RESOLVE);
+            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_AMBIGUOUS));
+            assert!(!attempted_paths(&error).is_empty());
         }
     }
 
@@ -533,11 +557,12 @@ mod tests {
         restore.set_mode(0o700);
         fs::set_permissions(&blocked, restore).unwrap();
 
-        match error {
-            ComposeError::Resolve(error) => {
-                assert_eq!(error.code(), DiagnosticCode::ErrIncludePermissionDenied);
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::RESOLVE);
+            assert_eq!(
+                error.code(),
+                Some(crate::codes::ERR_INCLUDE_PERMISSION_DENIED)
+            );
         }
     }
 
@@ -547,11 +572,9 @@ mod tests {
         let error = super::canonicalize_with_roots(Path::new("missing/template.md.j2"), &root, &[])
             .unwrap_err();
 
-        match error {
-            ComposeError::Resolve(error) => {
-                assert_eq!(error.code(), DiagnosticCode::ErrResolveNotFound);
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::RESOLVE);
+            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_NOT_FOUND));
         }
     }
 
@@ -567,13 +590,14 @@ mod tests {
         let _ = fs::remove_file(&candidate);
         let missing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
 
-        match (missing_error, existing_error) {
-            (ComposeError::Resolve(missing), ComposeError::Resolve(existing)) => {
-                assert_eq!(missing.code(), DiagnosticCode::ErrResolveEscape);
-                assert_eq!(existing.code(), DiagnosticCode::ErrResolveEscape);
-                assert_eq!(missing.message(), existing.message());
-            }
-            (missing, existing) => panic!("unexpected errors: {missing}, {existing}"),
+        {
+            let missing = missing_error;
+            let existing = existing_error;
+            assert_eq!(missing.class(), crate::codes::RESOLVE);
+            assert_eq!(existing.class(), crate::codes::RESOLVE);
+            assert_eq!(missing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+            assert_eq!(existing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+            assert_eq!(missing.message(), existing.message());
         }
     }
 
@@ -585,19 +609,13 @@ mod tests {
         let outside = sandbox.path().join("outside");
         fs::create_dir(&outside).unwrap();
         let candidate = root.join("..").join("outside/x.j2");
-        let ComposeError::Resolve(missing) =
-            super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err()
-        else {
-            panic!("expected resolver escape");
-        };
+        let missing = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
+        assert_eq!(missing.class(), crate::codes::RESOLVE);
         fs::write(&candidate, "outside").unwrap();
-        let ComposeError::Resolve(existing) =
-            super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err()
-        else {
-            panic!("expected resolver escape");
-        };
-        assert_eq!(missing.code(), DiagnosticCode::ErrResolveEscape);
-        assert_eq!(existing.code(), DiagnosticCode::ErrResolveEscape);
+        let existing = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
+        assert_eq!(existing.class(), crate::codes::RESOLVE);
+        assert_eq!(missing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+        assert_eq!(existing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
         assert_eq!(missing.message(), existing.message());
         assert!(
             !missing
@@ -605,8 +623,8 @@ mod tests {
                 .split(['/', '\\'])
                 .any(|part| part == "..")
         );
-        assert_eq!(missing.attempted_paths(), std::slice::from_ref(&candidate));
-        assert_eq!(existing.attempted_paths(), std::slice::from_ref(&candidate));
+        assert_eq!(attempted_paths(&missing), std::slice::from_ref(&candidate));
+        assert_eq!(attempted_paths(&existing), std::slice::from_ref(&candidate));
     }
 
     #[test]
@@ -615,11 +633,9 @@ mod tests {
         let candidate = root.join("missing/template.md.j2");
         let error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
 
-        match error {
-            ComposeError::Resolve(error) => {
-                assert_eq!(error.code(), DiagnosticCode::ErrResolveNotFound);
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::RESOLVE);
+            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_NOT_FOUND));
         }
     }
 
@@ -646,13 +662,14 @@ mod tests {
         fs::remove_file(&candidate).unwrap();
         let missing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
 
-        match (existing_error, missing_error) {
-            (ComposeError::Resolve(existing), ComposeError::Resolve(missing)) => {
-                assert_eq!(existing.code(), DiagnosticCode::ErrResolveEscape);
-                assert_eq!(missing.code(), DiagnosticCode::ErrResolveEscape);
-                assert_eq!(existing.message(), missing.message());
-            }
-            (existing, missing) => panic!("unexpected errors: {existing}, {missing}"),
+        {
+            let existing = existing_error;
+            let missing = missing_error;
+            assert_eq!(existing.class(), crate::codes::RESOLVE);
+            assert_eq!(missing.class(), crate::codes::RESOLVE);
+            assert_eq!(existing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+            assert_eq!(missing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+            assert_eq!(existing.message(), missing.message());
         }
     }
 
@@ -670,13 +687,14 @@ mod tests {
         fs::remove_file(&candidate).unwrap();
         let missing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
 
-        match (existing_error, missing_error) {
-            (ComposeError::Resolve(existing), ComposeError::Resolve(missing)) => {
-                assert_eq!(existing.code(), DiagnosticCode::ErrResolveEscape);
-                assert_eq!(missing.code(), DiagnosticCode::ErrResolveEscape);
-                assert_eq!(existing.message(), missing.message());
-            }
-            (existing, missing) => panic!("unexpected errors: {existing}, {missing}"),
+        {
+            let existing = existing_error;
+            let missing = missing_error;
+            assert_eq!(existing.class(), crate::codes::RESOLVE);
+            assert_eq!(missing.class(), crate::codes::RESOLVE);
+            assert_eq!(existing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+            assert_eq!(missing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+            assert_eq!(existing.message(), missing.message());
         }
     }
 
@@ -755,11 +773,9 @@ mod tests {
 
         let error = super::canonicalize_with_roots(&linked, &root, &[]).unwrap_err();
 
-        match error {
-            ComposeError::Resolve(error) => {
-                assert_eq!(error.code(), DiagnosticCode::ErrResolveEscape);
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::RESOLVE);
+            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
         }
     }
 
@@ -783,11 +799,9 @@ mod tests {
 
         let error = super::resolve_profile(&request).unwrap_err();
 
-        match error {
-            ComposeError::Config(error) => {
-                assert_eq!(error.code(), DiagnosticCode::ErrConfigMode);
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::CONFIG);
+            assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_MODE));
         }
     }
 
@@ -812,11 +826,11 @@ mod tests {
 
         let error = super::resolve_profile_with_observer(&request, &mut observer).unwrap_err();
 
-        assert!(matches!(error, ComposeError::Resolve(_)));
+        assert_eq!(error.class(), crate::codes::RESOLVE);
         assert_eq!(observer.resolve.len(), 1);
         assert_eq!(
             observer.resolve[0].code,
-            Some(DiagnosticCode::ErrResolveNotFound)
+            Some(crate::codes::ERR_RESOLVE_NOT_FOUND)
         );
         assert!(observer.resolve[0].resolved_path.is_none());
     }
@@ -856,11 +870,11 @@ mod confine_tests {
         );
         assert_eq!(
             root.confine(&outside).unwrap_err().code(),
-            Some(DiagnosticCode::ErrResolveEscape)
+            Some(crate::codes::ERR_RESOLVE_ESCAPE)
         );
         assert_eq!(
             root.confine("missing.j2").unwrap_err().code(),
-            Some(DiagnosticCode::ErrResolveNotFound)
+            Some(crate::codes::ERR_RESOLVE_NOT_FOUND)
         );
     }
     #[cfg(windows)]
@@ -872,11 +886,10 @@ mod confine_tests {
         let outside = sandbox.path().join("outside.j2");
         std::fs::write(&outside, "outside").unwrap();
         let root = ConfiningRoot::new(&directory).unwrap();
-        let ComposeError::Resolve(error) = root.confine(&outside).unwrap_err() else {
-            panic!("expected resolver escape");
-        };
-        assert_eq!(error.code(), DiagnosticCode::ErrResolveEscape);
+        let error = root.confine(&outside).unwrap_err();
+        assert_eq!(error.class(), crate::codes::RESOLVE);
+        assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
         assert!(!error.message().contains(r"\\?\"));
-        assert_eq!(error.attempted_paths(), &[outside]);
+        assert_eq!(attempted_paths(&error), &[outside]);
     }
 }

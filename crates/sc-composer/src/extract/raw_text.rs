@@ -69,7 +69,7 @@ pub(crate) enum RawTextMatchError {
 pub(crate) fn format_diagnostic_message(message: &str, span: Option<Range<usize>>) -> String {
     span.map_or_else(
         || message.to_owned(),
-        |span| crate::fill(CANDIDATE_BYTES, &[&message, &span.start, &span.end]),
+        |span| sc_error::fill(CANDIDATE_BYTES, &[&message, &span.start, &span.end]),
     )
 }
 

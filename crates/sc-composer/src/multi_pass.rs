@@ -1,9 +1,6 @@
 //! Shared all-pass request contract.
 use crate::messages::ALL_REQUIRES_EXACTLY;
-use crate::{
-    ComposeError, ComposeRequest, ConfigError, Diagnostic, DiagnosticCode, DiagnosticSeverity,
-    ExpandedTemplate,
-};
+use crate::{ComposeError, ComposeRequest, Diagnostic, DiagnosticSeverity, ExpandedTemplate};
 
 pub(crate) fn check(
     policy: Option<&crate::MultiPassPolicy>,
@@ -19,19 +16,15 @@ pub(crate) fn check(
     if count <= 1 {
         return Ok(Some(Diagnostic::new(
             DiagnosticSeverity::Warning,
-            DiagnosticCode::WarnConfigSinglePassAllFallback,
-            "--all requested for a template without stacked headers; proceeding in single-pass mode",
+            crate::codes::WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK,
+            crate::codes::warn_config_single_pass_all_fallback().message(),
         )));
     }
     if render && request.policy.passes.len() != count {
-        return Err(ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            crate::fill(
-                ALL_REQUIRES_EXACTLY,
-                &[&count, &request.policy.passes.len()],
-            ),
-        )
-        .into());
+        return Err(crate::codes::err_config_parse(sc_error::fill(
+            ALL_REQUIRES_EXACTLY,
+            &[&count, &request.policy.passes.len()],
+        )));
     }
     Ok(None)
 }
@@ -71,8 +64,7 @@ impl crate::MultiPassPolicy {
             let mut pass = row.clone();
             pass.pass_number = match number {
                 Some(number) => u8::try_from(*number).map_err(|error| {
-                    ConfigError::new(DiagnosticCode::ErrConfigParse, error.to_string())
-                        .with_source(error)
+                    crate::codes::err_config_parse(error.to_string()).with_source(error)
                 })?,
                 None => headers.get(index).map_or_else(
                     crate::types::default_pass_number,

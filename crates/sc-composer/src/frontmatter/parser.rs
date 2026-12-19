@@ -1,9 +1,10 @@
 //! Frontmatter delimiter scanning and stacked-header parsing.
 
 use crate::VariableName;
-use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
-use crate::error::{ComposeError, ConfigError, RecoveryHint, RecoveryHintKind};
-use crate::messages::{FAILED_TO_PARSE_2, UNKNOWN_FRONTMATTER_KEY};
+use crate::details::ErrorExt;
+use crate::diagnostics::{Diagnostic, DiagnosticSeverity};
+use crate::error::{ComposeError, RecoveryHint, RecoveryHintKind};
+use crate::messages::FAILED_TO_PARSE_2;
 
 use super::model::{ParsedTemplate, RawFrontmatter};
 
@@ -28,25 +29,19 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
             // Value decoding detects duplicate keys even in unknown fields. Other
             // parse errors retain the established typed frontmatter diagnostic.
             if duplicate {
-                return Err(ConfigError::new(
-                    DiagnosticCode::ErrConfigParse,
-                    crate::fill(FAILED_TO_PARSE_2, &[&block_line, &error]),
-                )
-                .with_source(error)
-                .into());
+                return Err(crate::codes::err_config_parse(sc_error::fill(
+                    FAILED_TO_PARSE_2,
+                    &[&block_line, &error],
+                ))
+                .with_source(error));
             }
         }
         let raw = serde_yaml::from_str::<RawFrontmatter>(frontmatter_text).map_err(|error| {
-            ConfigError::new(
-                DiagnosticCode::ErrConfigParse,
-                "failed to parse YAML frontmatter",
-            )
-            .with_source(error)
-            .with_recovery_hint(RecoveryHint::new(
-                RecoveryHintKind::ReviewConfiguration {
+            crate::codes::err_config_parse("failed to parse YAML frontmatter")
+                .with_source(error)
+                .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
                     key: "frontmatter".to_owned(),
-                },
-            ))
+                }))
         })?;
         let mut frontmatter = super::normalizer::normalize_frontmatter(raw)?;
         if passes.is_empty() {
@@ -109,14 +104,14 @@ fn split_frontmatter(input: &str) -> Result<Option<FrontmatterSplit<'_>>, Compos
         }
 
         let Some((content_end, after_close)) = closing else {
-            return Err(ConfigError::new(
-                DiagnosticCode::ErrConfigParse,
+            return Err(crate::codes::err_config_parse(
                 "frontmatter block started with `---` but no closing delimiter was found",
             )
-            .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                key: "frontmatter".to_owned(),
-            }))
-            .into());
+            .with_recovery_hint(RecoveryHint::new(
+                RecoveryHintKind::ReviewConfiguration {
+                    key: "frontmatter".to_owned(),
+                },
+            )));
         };
 
         // A rendered document can legitimately begin with its own `---` block
@@ -196,8 +191,8 @@ fn unknown_key_diagnostics(content: &str) -> Vec<Diagnostic> {
             (!is_recognized_key(key)).then(|| {
                 Diagnostic::new(
                     DiagnosticSeverity::Warning,
-                    DiagnosticCode::WarnConfigUnknownFrontmatterKey,
-                    crate::fill(UNKNOWN_FRONTMATTER_KEY, &[&key]),
+                    crate::codes::WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY,
+                    crate::codes::warn_config_unknown_frontmatter_key(key).message(),
                 )
             })
         })
@@ -268,7 +263,7 @@ mod tests {
     fn closing_delimiter_with_trailing_whitespace_still_fails() {
         let error = parse_template_document("---\nmetadata: {}\n--- \nbody").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
     }
 
     #[test]
@@ -323,7 +318,7 @@ mod declaration_location_tests {
         let name = crate::VariableName::new("missing").unwrap();
         assert!(required_variable_location(source, &name).is_none());
         let error = parse_template_document(source).unwrap_err();
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
         let native = error
             .source()
             .unwrap()

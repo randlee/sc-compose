@@ -6,7 +6,7 @@ use crate::messages::{
 use std::path::{Path, PathBuf};
 
 use crate::types::{ComposePolicy, ComposeRequest, ConfiningRoot};
-use crate::{ComposeError, ConfigError, Diagnostic, DiagnosticCode, InitResult};
+use crate::{ComposeError, Diagnostic, InitResult, codes};
 
 /// Bootstrap the repository workspace for composed outputs.
 ///
@@ -16,11 +16,8 @@ use crate::{ComposeError, ConfigError, Diagnostic, DiagnosticCode, InitResult};
 pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResult, ComposeError> {
     let root = root.as_ref();
     let canonical_root = std::fs::canonicalize(root).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            crate::fill(FAILED_TO_CANONICALIZE, &[&root.display()]),
-        )
-        .with_source(error)
+        codes::err_config_parse(sc_error::fill(FAILED_TO_CANONICALIZE, &[&root.display()]))
+            .with_source(error)
     })?;
     let prompts_dir = canonical_root.join(".prompts");
     let gitignore = canonical_root.join(".gitignore");
@@ -32,20 +29,15 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
     let mut current_gitignore = state.gitignore;
 
     if !dry_run && !prompts_dir_missing && !gitignore_updated {
-        return Err(ConfigError::new(
-            DiagnosticCode::ErrConfigReadonly,
+        return Err(codes::err_config_readonly(
             "workspace already initialized; rerun with --dry-run to inspect planned changes",
-        )
-        .into());
+        ));
     }
 
     if !dry_run && prompts_dir_missing {
         std::fs::create_dir_all(&prompts_dir).map_err(|error| {
-            ConfigError::new(
-                DiagnosticCode::ErrConfigReadonly,
-                crate::fill(FAILED_TO_CREATE, &[&prompts_dir.display()]),
-            )
-            .with_source(error)
+            codes::err_config_readonly(sc_error::fill(FAILED_TO_CREATE, &[&prompts_dir.display()]))
+                .with_source(error)
         })?;
     }
 
@@ -55,11 +47,8 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
         }
         current_gitignore.push_str(".prompts/\n");
         std::fs::write(&gitignore, current_gitignore).map_err(|error| {
-            ConfigError::new(
-                DiagnosticCode::ErrConfigReadonly,
-                crate::fill(FAILED_TO_UPDATE, &[&gitignore.display()]),
-            )
-            .with_source(error)
+            codes::err_config_readonly(sc_error::fill(FAILED_TO_UPDATE, &[&gitignore.display()]))
+                .with_source(error)
         })?;
     }
 
@@ -102,7 +91,7 @@ fn validate_templates(templates: &[PathBuf], canonical_root: &Path) -> (Vec<Diag
             }
             Err(error) => {
                 validation_passed = false;
-                recommendations.extend(error.diagnostics());
+                recommendations.extend(crate::diagnostics(&error));
             }
         }
     }
@@ -119,12 +108,11 @@ pub fn read_optional_text_file(path: &Path) -> Result<String, ComposeError> {
     match std::fs::read_to_string(path) {
         Ok(contents) => Ok(contents),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        Err(error) => Err(ConfigError::new(
-            DiagnosticCode::ErrConfigRead,
-            crate::fill(FAILED_TO_READ, &[&path.display()]),
-        )
-        .with_source(error)
-        .into()),
+        Err(error) => Err(codes::err_config_read(sc_error::fill(
+            FAILED_TO_READ,
+            &[&path.display()],
+        ))
+        .with_source(error)),
     }
 }
 
@@ -135,12 +123,8 @@ fn scan_templates(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
         crate::template_walk::Scope::Init,
     )
     .map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigRead,
-            crate::fill(FAILED_TO_SCAN, &[&error.path.display()]),
-        )
-        .with_source(error.source)
-        .into()
+        codes::err_config_read(sc_error::fill(FAILED_TO_SCAN, &[&error.path.display()]))
+            .with_source(error.source)
     })
 }
 
@@ -188,7 +172,6 @@ mod tests {
 
     use crate::fs_fixture::{temp_root, write_file};
     use crate::init_workspace;
-    use crate::{ComposeError, DiagnosticCode};
 
     #[test]
     fn directory_scan_io_failure_uses_read_code_json() {
@@ -198,8 +181,11 @@ mod tests {
 
         let error = init_workspace(&file_root, true).unwrap_err();
         assert!(error.message().contains("failed to scan"), "{error}");
-        let json =
-            serde_json::to_value(crate::DiagnosticEnvelope::new((), error.diagnostics())).unwrap();
+        let json = serde_json::to_value(crate::DiagnosticEnvelope::new(
+            (),
+            crate::diagnostics(&error),
+        ))
+        .unwrap();
         assert_eq!(json["diagnostics"][0]["code"], "ERR_CONFIG_READ");
         assert!(!root.join(".prompts").exists());
     }
@@ -255,11 +241,9 @@ mod tests {
 
         let error = init_workspace(&root, false).unwrap_err();
 
-        match error {
-            ComposeError::Config(error) => {
-                assert_eq!(error.code(), DiagnosticCode::ErrConfigReadonly);
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::CONFIG);
+            assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READONLY));
         }
     }
 
@@ -271,11 +255,9 @@ mod tests {
 
         let error = init_workspace(&root, true).unwrap_err();
 
-        match error {
-            ComposeError::Config(error) => {
-                assert_eq!(error.code(), DiagnosticCode::ErrConfigRead);
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::CONFIG);
+            assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READ));
         }
     }
 }
