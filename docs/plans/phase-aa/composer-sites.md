@@ -34,7 +34,7 @@ pub struct ExtractionDiagnostic { pub code: sc_error::Code, .. }
 | template_edit.rs:23,26 | ERR_RESOLVE_NOT_FOUND | CONFIG |
 | render_check.rs:39 | ERR_RENDER_JSON_MALFORMED / ERR_RENDER_JSON_DEPTH_LIMIT (inside the validation error) | VALIDATION |
 | renderer.rs:464 | ERR_VAL_UNBOUND_VARIABLE | RENDER (v1.9.0 raised it as RenderError: exit 2, ScRenderError) |
-Each is +1 line. renderer.rs:464 is the 15th site (ADR-0029 D2 table, with_class(RENDER)); the ADR table and the w2_5.sub-4 bead carry it.
+Each is +1 line. renderer.rs:464 is the 15th site (ADR-0029 D2 table, with_class(RENDER)); the ADR table and the w2_5_sub_4 bead carry it.
 
 ## 3. with_severity sites (code row default differs)
 validation/diagnostics.rs:58 (ERR_VAL_UNDECLARED_TOKEN, `strict_undeclared_variables`), :224 (ERR_VAL_UNBOUND_VARIABLE via `policy_target`), :264 (ERR_VAL_EXTRA_INPUT via `policy_target`); template_lint.rs:119-140 (ERR_JSON_MODE_CONTRACT Error / WARN_JSON_LEGACY_ESCAPE_MODE Warning by `JsonEscapeMode`). All other Warn/Info rows use the row severity; ERR_VAL_MISSING_FRONTMATTER is Warning at validation/diagnostics.rs:289-297 via `with_severity(Warning)` (row is Error, v1.9.0 passed `DiagnosticSeverity::Warning`).
@@ -62,11 +62,11 @@ Baseline: `sc-lint lint line-counts --json` on the plan-head tree, sc-composer p
 |---|---|---|---|
 | w2_3 path_display.rs 9 + lib.rs 2 | +11 | 1.10-1.20 = 12.1-13.2 | +13 |
 | w2_4 details.rs 107 + lib.rs 4 + Include pick 13 - move; 12440 -> 12544 (codes.rs excluded) | +104 | 1.10-1.20 = 114.4-124.8 | +120 |
-| w2_5.sub-2 resolve/io conversions -37, +5 with_class | -32 | 0.80-0.90 = -25.6 to -28.8 | -27 |
-| w2_5.sub-3 validation/config conversions -49, +2 with_class, +6 with_severity | -41 | 0.80-0.90 = -32.8 to -36.9 | -35 |
-| w2_5.sub-4 render_error.rs 87, renderer.rs +20, composer.rs +10 | +117 | 1.10-1.20 = 128.7-140.4 | +135 |
-| w2_5.sub-5 extract/error.rs 314 -> 185 | -129 | 0.80-0.90 = -103.2 to -116.1 | -110 |
-| w2_5.sub-6 tests, sub-7 merge | 0 | | 0 |
+| w2_5_sub_2 resolve/io conversions -37, +5 with_class | -32 | 0.80-0.90 = -25.6 to -28.8 | -27 |
+| w2_5_sub_3 validation/config conversions -49, +2 with_class, +6 with_severity | -41 | 0.80-0.90 = -32.8 to -36.9 | -35 |
+| w2_5_sub_4 render_error.rs 87, renderer.rs +20, composer.rs +10 | +117 | 1.10-1.20 = 128.7-140.4 | +135 |
+| w2_5_sub_5 extract/error.rs 314 -> 185 | -129 | 0.80-0.90 = -103.2 to -116.1 | -110 |
+| w2_5_sub_6 tests, sub-7 merge | 0 | | 0 |
 | w2_5 coordinator = sum of its children (-27 -35 +135 -110) | | | -37 |
 | w2_7 deletions 12544 -> 11832 | -712 | 0.80-0.90 = -569.6 to -640.8 | -600 |
 
