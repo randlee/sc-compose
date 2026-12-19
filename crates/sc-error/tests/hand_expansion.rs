@@ -1,23 +1,23 @@
-//! The worked example in DESIGN.md: the macro output equals the hand-written expansion.
+//! The macro output equals the hand-written expansion of a worked example row.
 
 mod generated {
     sc_error::error_codes! {
         classes { GRAPH }
-        BEADS_GRAPH_CYCLE as beads_graph_cycle(node, edge) => GRAPH, Error,
+        GRAPH_CYCLE as graph_cycle(node, edge) => GRAPH, Error,
             "graph has a cycle through {node}", "remove the edge {edge}",
             description = "Raised when the pour graph contains a cycle.";
     }
 }
 
-/// Hand-written copy of the expansion shown in DESIGN.md (doc attributes omitted).
+/// Hand-written copy of the macro expansion (doc attributes omitted).
 mod by_hand {
     pub const GRAPH: sc_error::Class = {
         static ROW: sc_error::ClassRow = sc_error::ClassRow { name: "GRAPH" };
         sc_error::Class::new(&ROW)
     };
-    pub const BEADS_GRAPH_CYCLE: sc_error::Code = {
+    pub const GRAPH_CYCLE: sc_error::Code = {
         static ROW: sc_error::CodeRow = sc_error::CodeRow {
-            wire: "BEADS_GRAPH_CYCLE",
+            wire: "GRAPH_CYCLE",
             class: GRAPH,
             severity: sc_error::Severity::Error,
             message: "graph has a cycle through {node}",
@@ -28,29 +28,29 @@ mod by_hand {
         sc_error::Code::new(&ROW)
     };
     const _: () = assert!(
-        sc_error::__private::ctor_matches("BEADS_GRAPH_CYCLE", "beads_graph_cycle"),
+        sc_error::__private::ctor_matches("GRAPH_CYCLE", "graph_cycle"),
         "constructor name must be the lower-cased code name",
     );
-    pub fn beads_graph_cycle(
+    pub fn graph_cycle(
         node: impl ::core::fmt::Display,
         edge: impl ::core::fmt::Display,
     ) -> sc_error::Error {
         sc_error::Error::new(
-            BEADS_GRAPH_CYCLE,
+            GRAPH_CYCLE,
             &[
                 &node as &dyn ::core::fmt::Display,
                 &edge as &dyn ::core::fmt::Display,
             ],
         )
     }
-    pub const ALL: &[sc_error::Code] = &[BEADS_GRAPH_CYCLE];
+    pub const ALL: &[sc_error::Code] = &[GRAPH_CYCLE];
     pub const CLASSES: &[sc_error::Class] = &[GRAPH];
     pub const CATALOG: sc_error::Catalog = sc_error::Catalog {
         crate_name: env!("CARGO_PKG_NAME"),
         version: env!("CARGO_PKG_VERSION"),
         classes: &["GRAPH"],
         errors: &[sc_error::CatalogRow {
-            code: "BEADS_GRAPH_CYCLE",
+            code: "GRAPH_CYCLE",
             module: module_path!(),
             class: "GRAPH",
             severity: sc_error::Severity::Error,
@@ -75,8 +75,8 @@ fn macro_output_has_the_same_data_and_behaviour_as_the_hand_expansion() {
     assert_eq!(made.hint(), hand.hint());
     assert_eq!(made.params(), hand.params());
     let (a, b) = (
-        generated::beads_graph_cycle("n", "e"),
-        by_hand::beads_graph_cycle("n", "e"),
+        generated::graph_cycle("n", "e"),
+        by_hand::graph_cycle("n", "e"),
     );
     assert_eq!(a.message(), b.message());
     assert_eq!(a.hint(), b.hint());

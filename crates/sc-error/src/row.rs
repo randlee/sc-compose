@@ -90,7 +90,7 @@ impl fmt::Display for Severity {
 /// One declared code: wire spelling, class, severity, templates, placeholders.
 #[derive(Debug)]
 pub struct CodeRow {
-    /// Stable wire spelling, for example `BEADS_GRAPH_CYCLE`.
+    /// Stable wire spelling, for example `GRAPH_CYCLE`.
     pub wire: &'static str,
     /// Class the code belongs to.
     pub class: Class,
