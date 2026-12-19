@@ -14,19 +14,13 @@ requires:
 
 # Hexide BD
 
-Invoke `/hexide-bd --lite`, `/hexide-bd --swarm` or `/hexide-bd hot-fix`; select exactly one mode, then read only that mode's reference. Lite selects current team devs by `level:`; swarm uses a fresh dedicated `hexide-bd-dev` per crate and a per-wave `hexide-bd-architect`. Modes differ only in roster. Both follow `../../references/parallel-work.md` rule 2. QA and review run once after all wave work, never per bead.
+Invoke `/hexide-bd --lite`, `/hexide-bd --swarm` or `/hexide-bd hot-fix`; select exactly one mode, then read only that mode's reference. Lite selects current team devs by `level:`; swarm uses a fresh dedicated `hexide-bd-dev` per crate and a per-wave `hexide-bd-architect`. Modes differ only in roster. Both follow `.atm-bd/hexide-bd-base/resources/parallel-work.md` rule 2. QA and review run once after all wave work, never per bead.
 `bd ready` determines readiness; follow ADR-HXB-0001 through fix-only convergence.
 A module is an owned crate, package, repository, dependency or dependant.
 
 ## Step 1 — Verify CLI Installation
 
-```bash
-for c in bd git gh atm atm-bd; do command -v "$c" >/dev/null && echo "ok $c" || echo "MISSING $c"; done
-bd version           # stop below 1.3.0
-gh stack --version   # check gh-stack extension
-```
-
-Missing/off-PATH CLI: read `../../references/installation-and-troubleshooting.md` before proceeding; do not continue without the CLI.
+Run the CLI check in `.atm-bd/hexide-bd-base/resources/installation-and-troubleshooting.md`; require every CLI.
 
 ## Modes
 
@@ -59,6 +53,6 @@ Architects restart each wave, reading only files and beads.
 - Merge record updates to trunk, then cherry-pick to stack top. Never edit records on wave branches.
 - No undocumented features: public items/behaviours absent from records are findings.
 - Tests satisfy requirements. QA flags code without tests. This process never asks for more tests.
-- No per-task QA or separate sanity agent: bead-ID commit and close-hook checks evidence bead closure.
+- No per-task QA or separate sanity agent: the close hook checks per `diagrams/dev-fix-close.yaml`.
 - State lives in beads; no file tracks state.
 - No owner questions during waves. Decisions are beads.

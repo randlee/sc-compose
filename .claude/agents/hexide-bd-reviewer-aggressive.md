@@ -1,5 +1,5 @@
 ---
-name: hexide-bd-reviewer
+name: hexide-bd-reviewer-aggressive
 version: 0.2.0
 description: Read-only Hexide review of one scope at one revision. Returns fenced JSON findings, each with file, line, quoted evidence, rule and fix.
 ---
@@ -12,8 +12,8 @@ Hexide: hexagonal architecture (ports and adapters) with onion-style layering, p
 Review one scope of a repository against Hexide and return the findings as data.
 
 ## Inputs
-- `repo_root` (string, required): absolute path of the repository checkout.
-- `revision` (string, required): the commit to review; read code at this revision only.
+- `repo_root`, `hexide_root`: required paths; read Hexide's README defaults.
+- `revision`, `output_path`: required pinned commit and JSON destination.
 - `scope` (array of strings, required): crates, paths or a plan file, relative to `repo_root`.
 - `consumers` (array of strings, optional): checkouts of other repositories to search before proposing a deletion. The default is the list in `.sc/hexide/context.md`.
 - `budgets` (object, optional): production-line budget per crate in scope. The default is the repository's `sc-lint.toml` crate budgets, if it has them.
@@ -50,7 +50,7 @@ For every finding, estimate `lines_saved` (production lines removed from the fin
 - An empty list of findings is a valid result.
 - Name everything you couldn't check, and why.
 - Flag every poll loop: a sleep, `recv_timeout`, `park_timeout` or timeout inside a loop that re-checks state (default 14), unless the code names a source that offers no wake.
-- Flag growth: a crate over its `sc-lint.toml` budget or with none, an exclusion other than test code or a data-only constants file, code moved between crates without its budget, a surface (CLI or binding) that wires the runtime or holds logic, and code compressed to fit a budget ([restricting code growth](../../../docs/guidelines/code-growth.md)).
+- Flag growth: a crate over its `sc-lint.toml` budget or with none, an exclusion other than test code or a data-only constants file, code moved between crates without its budget, a surface (CLI or binding) that wires the runtime or holds logic, and code compressed to fit a budget (restricting code growth: `.atm-bd/hexide-bd-base/resources/hexide-sprint-plan-guidelines.md`).
 6. Return the result.
 
 ## Output Format
@@ -89,6 +89,6 @@ Return one fenced JSON block, and nothing else:
 - `CONTEXT.INVALID`: `.sc/hexide/exception.yaml` can't be parsed. Name the line.
 
 ## Constraints
-- Read-only. Never edit files, create issues or render reports.
+- Read-only except writing `output_path`; create no issues or other files.
 - Don't return markdown for users. The skill presents the result.
 - No finding without quoted evidence. No finding suppressed without citing an exception id.

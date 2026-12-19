@@ -53,10 +53,10 @@ Read only the one the current job needs.
 
 | Resource | Read when |
 | --- | --- |
-| [`resources/planning.md`](resources/planning.md) | writing or reviewing the plan: the phase root, sprint containers, their fields, metadata and stack order |
-| [`resources/atm-beads-plan-guidelines.md`](resources/atm-beads-plan-guidelines.md) | shaping the sprints themselves: boundaries, closure, tracks, waves, naming (read "sprint doc" as "sprint bead") |
-| [`resources/importing-md-plan.md`](resources/importing-md-plan.md) | importing an existing markdown plan into beads: one sprint doc, or a whole phase; includes the missing-info checks |
-| [`resources/troubleshooting.md`](resources/troubleshooting.md) | a claim, close or assignee looks wrong, or `bd ready` misses assigned work |
+| `.atm-bd/atm-beads/resources/planning.md` | writing or reviewing the plan: the phase root, sprint containers, their fields, metadata and stack order |
+| `.atm-bd/atm-beads/resources/atm-beads-plan-guidelines.md` | shaping the sprints themselves: boundaries, closure, tracks, waves, naming (read "sprint doc" as "sprint bead") |
+| `.atm-bd/atm-beads/resources/importing-md-plan.md` | importing an existing markdown plan into beads: one sprint doc, or a whole phase; includes the missing-info checks |
+| `.atm-bd/atm-beads/resources/troubleshooting.md` | a claim, close or assignee looks wrong, or `bd ready` misses assigned work |
 
 Pour the phase root and each sprint bead on the first write, the moment it is
 nameable, then edit the bead as every later fact arrives (`bd update
@@ -69,7 +69,7 @@ checklist of what the plan still needs; the validator accepts it) and move
 each item into its sprint bead as the shape settles; it closes at plan review.
 
 Set `[plugin].profile` in the phase file to the profile chosen for the plan.
-Follow that installed profile's `resources/pour.md` for pour and repour.
+Follow that installed profile's pour guidance for pour and repour.
 Export the index and DAG with `atm-bd plan-export --phase <x>` and commit them
 with the phase file on the integration branch before plan review.
 

@@ -4,19 +4,20 @@ Every agent reading or citing record ids uses hexide-bd's single Raptor database
 
 `.sc/raptor/records.db` is generated, ignored and not committed. Rebuild whenever either repository's records change; write the imported atm-bd revision next to judge evidence.
 
-```bash
-R=<raptor checkout, branch integration/judge-jev, with .venv>
-P=$R/.venv/bin/python
-A=<atm-bd checkout: develop, or the branch whose records you cite>
-D=.sc/raptor/records.db
-$P $R/scripts/extract.py --project-root "$A" --output <tmp>/atm-bd.json       # must print "issues": 0
-$P $R/scripts/extract.py --project-root .    --output <tmp>/hexide-bd.json    # must print "issues": 0
-$P $R/scripts/load_sqlite.py <tmp>/atm-bd.json    "$D"
-$P $R/scripts/load_sqlite.py <tmp>/hexide-bd.json "$D"
-$P $R/scripts/raptor_query.py list --db "$D"
-$P $R/scripts/raptor_query.py get REQ-ABT-0010 REQ-HXB-0001 --db "$D"
+```python
+from pathlib import Path
+import subprocess
+raptor = Path("<raptor checkout, branch integration/judge-jev, with .venv>")
+python = str(raptor / ".venv/bin/python")
+atm_bd = "<atm-bd checkout: develop, or the branch whose records you cite>"
+database = ".sc/raptor/records.db"
+for root, output in ((atm_bd, "<tmp>/atm-bd.json"), (".", "<tmp>/hexide-bd.json")):
+    subprocess.run([python, str(raptor / "scripts/extract.py"), "--project-root", root, "--output", output], check=True)  # must print "issues": 0
+    subprocess.run([python, str(raptor / "scripts/load_sqlite.py"), output, database], check=True)
+subprocess.run([python, str(raptor / "scripts/raptor_query.py"), "list", "--db", database], check=True)
+subprocess.run([python, str(raptor / "scripts/raptor_query.py"), "get", "REQ-ABT-0010", "REQ-HXB-0001", "--db", database], check=True)
 ```
 
-Look up records: `$P $R/scripts/raptor_query.py get <id> --db .sc/raptor/records.db`.
+Look up records: `subprocess.run([python, str(raptor / "scripts/raptor_query.py"), "get", "<id>", "--db", database], check=True)`.
 
 Import atm-bd from develop; for records or definitions cited from an open atm-bd PR, import its branch and name its revision.

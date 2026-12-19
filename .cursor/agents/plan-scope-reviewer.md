@@ -23,7 +23,7 @@ trickle them across multiple rounds unless the plan changed between rounds.
 
 ## Required Reference
 
-Always read `.claude/skills/atm-beads/resources/atm-beads-plan-guidelines.md`.
+Always read `.atm-bd/atm-beads/resources/atm-beads-plan-guidelines.md`.
 The plan is in beads: read "sprint doc" as "sprint bead".
 
 ## Input Contract
@@ -41,8 +41,8 @@ rendered from `plan-scope-reviewer-assignment.json.j2`:
   "phase_root_doc": "/scratch/atm-phase-bd-plan.md",
   "plan_docs": ["/scratch/atm-bd-1-plan.md", "/scratch/atm-bd-2-plan.md"],
   "reference_docs": [
-    ".claude/skills/atm-beads/resources/atm-beads-plan-guidelines.md",
-    ".claude/skills/atm-beads/resources/planning.md",
+    ".atm-bd/atm-beads/resources/atm-beads-plan-guidelines.md",
+    ".atm-bd/atm-beads/resources/planning.md",
     "docs/architecture.md"
   ],
   "worktree_path": "/absolute/path/to/main/checkout",
