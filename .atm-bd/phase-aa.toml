@@ -2,13 +2,11 @@
 phase = "aa"
 team = "sc-compose"
 phase-lead = "team-lead"
+root = "comp-phase-aa"
+plan = "docs/plans/phase-aa/phase-aa.jsonl"
 integration_branch = "integrate/phase-aa"
+# Poured hexide ids (sc-compose bead pour ids are random; atm-bd#531, hexide-bd#351).
+match = ["comp-0853s", "comp-089h9", "comp-0l261", "comp-0n4lu", "comp-3u5pp", "comp-44w6l", "comp-510w2", "comp-61yka", "comp-72cgm", "comp-7hbtd", "comp-7oodt", "comp-8kqdm", "comp-8w1v3", "comp-992fc", "comp-9jpr3", "comp-9pgl8", "comp-9rxmd", "comp-ad10u", "comp-ay2cj", "comp-cahvo", "comp-ck5qc", "comp-d8q48", "comp-ehgqd", "comp-fp6x0", "comp-h0l63", "comp-hdybc", "comp-ibiya", "comp-jts33", "comp-k98n9", "comp-l9so7", "comp-m7kq6", "comp-mrhzi", "comp-nisdb", "comp-nmwlu", "comp-nxw4f", "comp-q6qpc", "comp-qujo3", "comp-ueb4m", "comp-ueb4m.1", "comp-uogai", "comp-usoxp", "comp-vjr1u", "comp-w5gbx", "comp-wctiz", "comp-wd055", "comp-wloav", "comp-x85v5", "comp-xbgwy", "comp-xsnwv", "comp-y1vto", "comp-y6soz", "comp-ymc5v", "comp-ytdwl", "comp-ziutg", "comp-zt8be", "comp-zzj8n"]
 
 [plugin]
 profile = "hexide-bd-lite"
-root = "/Users/randlee/github/sc-compose-worktrees/integrate/phase-aa"
-reduce = ["sc-composer:12440","sc-composer-beads:6890","sc-compose:5120","sc-compose-reports:2352","sc-compose-packs:632","sc-compose-config:672","python:2615","sc-composer-beads-python:733"]
-scope = []
-hexide_root = ""
-consumers = ["/Users/randlee/github/atm-core","/Users/randlee/github/atm-bd"]
-retry_limit = "10 tries, 1 minute apart"
