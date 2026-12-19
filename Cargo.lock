@@ -774,6 +774,7 @@ dependencies = [
  "sc-compose-packs",
  "sc-compose-reports",
  "sc-composer",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",

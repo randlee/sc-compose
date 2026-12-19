@@ -181,6 +181,15 @@ def test_python_context_conversion_accepts_mappings_and_tuples_but_rejects_other
             sc_compose.render_template("constant", {"value": invalid})
 
 
+@pytest.mark.parametrize("scalar", [".inf", ".nan"])
+def test_load_var_file_invalid_object_shape_keeps_config_exception(tmp_path: Path, scalar: str) -> None:
+    variables = tmp_path / "variables.yaml"
+    variables.write_text(f"value: {scalar}\n", encoding="utf-8")
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.load_var_file(variables)
+    assert caught.value.code == "ERR_VAL_OBJECT_SHAPE"
+
+
 def test_load_var_file_read_error_preserves_recovery_hint(tmp_path: Path) -> None:
     missing = tmp_path / "missing.json"
     with pytest.raises(sc_compose.ScConfigError) as caught:

@@ -165,7 +165,9 @@ def test_report_catalog_error_string_contains_the_cause(tmp_path: Path) -> None:
     with pytest.raises(sc_compose.ScConfigError) as caught:
         sc_compose.report_catalog(tmp_path)
     assert caught.value.code == "ERR_CONFIG_PARSE"
-    assert "failed to read report catalog" in str(caught.value)
+    assert caught.value.message == "failed to load the report catalog"
+    assert isinstance(caught.value.__cause__, Exception)
+    assert "failed to read report catalog" in str(caught.value.__cause__)
 
 
 def test_reports_output_directory_error_matches_cli(tmp_path: Path, sc_compose_cli: Path) -> None:

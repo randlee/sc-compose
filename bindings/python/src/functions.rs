@@ -204,7 +204,7 @@ fn extract_variables(
         crate::convert::extract_variable_names(value, name).map_err(|error| {
             coded_error_with_hints(
                 format!("invalid extraction {name} filter: {error}"),
-                sc_composer::DiagnosticCode::ErrExtractInvalidRequest,
+                Some(sc_composer::codes::ERR_EXTRACT_INVALID_REQUEST),
                 vec![format!("use valid variable names in the {name} filter")],
             )
         })

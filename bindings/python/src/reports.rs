@@ -7,7 +7,7 @@ use pyo3::prelude::*;
 use sc_compose_reports as reports;
 
 use crate::convert::json_to_py;
-use crate::errors::{parse_error, reports_error_to_pyerr};
+use crate::errors::{compose_error_to_pyerr, parse_error};
 
 fn serialized(value: &impl serde::Serialize) -> PyResult<serde_json::Value> {
     serde_json::to_value(value).map_err(parse_error)
@@ -117,7 +117,7 @@ fn smoke_result(value: &reports::ReportsSmokeResult) -> PyResult<PyReportsSmokeR
 #[pyfunction]
 fn reports_init(root: &Bound<'_, PyAny>) -> PyResult<PyReportsInitResult> {
     let value =
-        reports::reports_init(&root.extract::<PathBuf>()?).map_err(reports_error_to_pyerr)?;
+        reports::reports_init(&root.extract::<PathBuf>()?).map_err(compose_error_to_pyerr)?;
     PyReportsInitResult::from_native(&value)
 }
 
@@ -143,28 +143,28 @@ fn reports_smoke(
         },
         &mut sc_composer::NoopObserver,
     )
-    .map_err(reports_error_to_pyerr)?;
+    .map_err(compose_error_to_pyerr)?;
     smoke_result(&value)
 }
 
 #[pyfunction]
 fn reports_index(root: &Bound<'_, PyAny>) -> PyResult<PyReportIndex> {
     let value =
-        reports::reports_index(&root.extract::<PathBuf>()?).map_err(reports_error_to_pyerr)?;
+        reports::reports_index(&root.extract::<PathBuf>()?).map_err(compose_error_to_pyerr)?;
     PyReportIndex::from_native(&value)
 }
 
 #[pyfunction]
 fn reports_verify(root: &Bound<'_, PyAny>) -> PyResult<PyReportVerifyResult> {
     let value =
-        reports::reports_verify(&root.extract::<PathBuf>()?).map_err(reports_error_to_pyerr)?;
+        reports::reports_verify(&root.extract::<PathBuf>()?).map_err(compose_error_to_pyerr)?;
     PyReportVerifyResult::from_native(&value)
 }
 
 #[pyfunction]
 fn report_catalog(root: &Bound<'_, PyAny>) -> PyResult<PyReportCatalog> {
     let value =
-        reports::report_catalog(&root.extract::<PathBuf>()?).map_err(reports_error_to_pyerr)?;
+        reports::report_catalog(&root.extract::<PathBuf>()?).map_err(compose_error_to_pyerr)?;
     PyReportCatalog::from_native(&value)
 }
 
@@ -193,7 +193,7 @@ fn report_render_many(
             output_dir: output_dir.extract::<PathBuf>()?,
         },
     )
-    .map_err(reports_error_to_pyerr)?;
+    .map_err(compose_error_to_pyerr)?;
     PyRenderManyResult::from_native(&value)
 }
 
@@ -219,7 +219,7 @@ fn reports_finalize(
             archive,
         },
     )
-    .map_err(reports_error_to_pyerr)?;
+    .map_err(compose_error_to_pyerr)?;
     PyMaterializedReport::from_native(&value)
 }
 
@@ -237,14 +237,14 @@ fn reports_render_spec(
             archive,
         },
     )
-    .map_err(reports_error_to_pyerr)?;
+    .map_err(compose_error_to_pyerr)?;
     smoke_result(&value)
 }
 
 #[pyfunction]
 fn reports_publish_manifest(root: &Bound<'_, PyAny>) -> PyResult<PyPublishManifestResult> {
     let value = reports::reports_publish_manifest(&root.extract::<PathBuf>()?)
-        .map_err(reports_error_to_pyerr)?;
+        .map_err(compose_error_to_pyerr)?;
     PyPublishManifestResult::from_native(&value)
 }
 

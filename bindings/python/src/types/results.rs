@@ -47,7 +47,7 @@ pub(crate) struct PyDiagnostic {
 py_getters! {
     PyDiagnostic {
         severity => enum,
-        code => enum,
+        code => wire,
         message: String => clone,
         path => opt_path,
         line: Option<usize> => copy,
@@ -64,7 +64,7 @@ pub(crate) struct PyExtractionDiagnostic {
 
 py_getters! {
     PyExtractionDiagnostic {
-        code => enum,
+        code => wire,
         kind => enum,
         message: String => clone,
     }
@@ -77,7 +77,7 @@ py_getters! {
         fn __repr__(&self) -> String {
             format!(
                 "ExtractionDiagnostic(code={:?}, kind={:?}, message={:?}, occurrence={:?})",
-                self.inner.code.as_str(),
+                self.inner.code.wire(),
                 crate::wire::enum_string(self.inner.kind),
                 self.inner.message,
                 self.inner.occurrence.map(|index| index.0),
