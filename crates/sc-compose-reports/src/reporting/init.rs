@@ -2,7 +2,7 @@ use crate::messages::{FAILED_TO_CANONICALIZE, SMOKE_FIXTURE_MUST};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::error::ErrorDetail;
+use crate::error;
 use sc_composer::{
     ComposeMode, ComposePolicy, ComposeRequest, CompositionObserver, ConfiningRoot, Diagnostic,
     compose_with_observer,
@@ -37,12 +37,9 @@ pub(crate) fn finalize_with_context(
     request: &FinalizeReportRequest,
     context: &str,
 ) -> Result<MaterializedReport, ReportsError> {
-    finalize_report_outputs(root, request).map_err(|error| {
-        crate::classify(
-            error,
-            crate::reporting::output::OutputError::is_write,
-            Some(context),
-        )
+    finalize_report_outputs(root, request).map_err(|error| match error.into_write() {
+        Ok((_, io)) => error::render_write(context.to_owned(), io),
+        Err(other) => error::config(context.to_owned(), other),
     })
 }
 
@@ -70,10 +67,13 @@ pub fn run_smoke_report(
     let template_path = fixture_path
         .strip_prefix(&workspace_root)
         .map_err(|error| {
-            ReportsError::config(ErrorDetail::new(error).context(sc_composer::fill(
-                SMOKE_FIXTURE_MUST,
-                &[&fixture_path.display(), &workspace_root.display()],
-            )))
+            error::config(
+                sc_error::fill(
+                    SMOKE_FIXTURE_MUST,
+                    &[&fixture_path.display(), &workspace_root.display()],
+                ),
+                error,
+            )
         })?;
 
     let mut request = ComposeRequest {
@@ -82,13 +82,12 @@ pub fn run_smoke_report(
             template_path: template_path.to_path_buf(),
         },
         root: ConfiningRoot::new(&workspace_root).map_err(|error| {
-            ReportsError::config(ErrorDetail::new(error).context(sc_composer::fill(
-                FAILED_TO_CANONICALIZE,
-                &[&workspace_root.display()],
-            )))
+            error::config(
+                sc_error::fill(FAILED_TO_CANONICALIZE, &[&workspace_root.display()]),
+                error,
+            )
         })?,
-        vars_input: sc_composer::load_var_file(&vars_path)
-            .map_err(|error| ReportsError::compose(error.into()))?,
+        vars_input: sc_composer::load_var_file(&vars_path)?,
         vars_env: BTreeMap::new(),
         vars_defaults: BTreeMap::new(),
         guidance_block: None,
@@ -100,10 +99,10 @@ pub fn run_smoke_report(
         .policy
         .allowed_roots
         .extend_from_slice(allowed_roots);
-    let result = compose_with_observer(&request, observer).map_err(ReportsError::compose)?;
+    let result = compose_with_observer(&request, observer)?;
     let entrypoint = workspace_root.join(SMOKE_ENTRYPOINT_RELATIVE_PATH);
     crate::path_utils::write_creating_parent(&entrypoint, result.rendered_text.as_bytes())
-        .map_err(|error| ReportsError::render_write(ErrorDetail::new(error)))?;
+        .map_err(error::write)?;
 
     let artifacts = vec![PathBuf::from(SMOKE_ENTRYPOINT_RELATIVE_PATH)];
     let materialized = finalize_with_context(

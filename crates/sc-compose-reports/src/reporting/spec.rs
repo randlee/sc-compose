@@ -2,7 +2,7 @@ use crate::messages::{FAILED_TO_PARSE, FAILED_TO_READ, FAILED_TO_RENDER};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::error::ErrorDetail;
+use crate::error;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -147,16 +147,16 @@ pub fn run_render_spec_report(
     let workspace_root = canonicalize_root(root)?;
     let (absolute_spec_path, spec) = load_report_spec(&workspace_root, spec_path)?;
     let mermaid = render_mermaid(&spec).map_err(|error| {
-        ReportsError::config(ErrorDetail::new(error).context(sc_composer::fill(
-            FAILED_TO_RENDER,
-            &[&absolute_spec_path.display()],
-        )))
+        error::config(
+            sc_error::fill(FAILED_TO_RENDER, &[&absolute_spec_path.display()]),
+            error,
+        )
     })?;
     let entrypoint =
         crate::reporting::output::latest_report_root(spec.report_id()).join("index.mmd");
     let absolute_output = workspace_root.join(&entrypoint);
     crate::path_utils::write_creating_parent(&absolute_output, mermaid.as_bytes())
-        .map_err(|error| ReportsError::render_write(ErrorDetail::new(error)))?;
+        .map_err(error::write)?;
 
     let materialized = crate::reporting::init::finalize_with_context(
         &workspace_root,
@@ -182,25 +182,25 @@ fn load_report_spec(
 ) -> Result<(PathBuf, ReportSpec), ReportsError> {
     let absolute_spec_path = resolve_relative_path(workspace_root, spec_path)?;
     let raw_source = std::fs::read_to_string(&absolute_spec_path).map_err(|error| {
-        ReportsError::config(ErrorDetail::new(error).context(sc_composer::fill(
-            FAILED_TO_READ,
-            &[&absolute_spec_path.display()],
-        )))
+        error::config(
+            sc_error::fill(FAILED_TO_READ, &[&absolute_spec_path.display()]),
+            error,
+        )
     })?;
     let Some(spec) = parse_report_spec(&raw_source).map_err(|error| {
-        ReportsError::config(ErrorDetail::new(error).context(sc_composer::fill(
-            FAILED_TO_PARSE,
-            &[&absolute_spec_path.display()],
-        )))
+        error::config(
+            sc_error::fill(FAILED_TO_PARSE, &[&absolute_spec_path.display()]),
+            error,
+        )
     })?
     else {
-        return Err(ReportsError::config(ErrorDetail::new(
+        return Err(sc_composer::codes::err_config_parse(
             "semantic spec must define [spec] with supported kind",
-        )));
+        ));
     };
 
     validate_report_id(spec.report_id())
-        .map_err(|error| ReportsError::config(ErrorDetail::new(error)))?;
+        .map_err(|source| error::config(crate::messages::REPORT_ID_INVALID.to_owned(), source))?;
     Ok((absolute_spec_path, spec))
 }
 

@@ -61,7 +61,11 @@ impl From<crate::path_utils::WriteError> for PublishManifestError {
 }
 
 impl PublishManifestError {
-    pub(crate) fn is_write(&self) -> bool {
-        matches!(self, Self::Write(_))
+    pub(crate) fn into_write(self) -> Result<(String, std::io::Error), Self> {
+        let text = self.to_string();
+        match self {
+            Self::Write(error) => Ok((text, error.source)),
+            other => Err(other),
+        }
     }
 }
