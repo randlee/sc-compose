@@ -1963,8 +1963,8 @@ sc-compose -----> sc-composer
 sc-observability -----> sc-observability-types
 ```
 
-- `sc-composer` defines its own `ObservationEvent`, `ObservationSink`, and
-  `CompositionObserver` hook types locally.
+- `sc-composer` defines its own `CompositionObserver` hook trait and event
+  types locally.
 - `sc-observability` depends on `sc-observability-types` and owns `Logger`,
   `LogSink`, file sinks, console sinks, `LoggingHealthReport`,
   `QueryHealthReport`, and `QueryHealthState` through its public re-export
@@ -1979,29 +1979,11 @@ sc-observability -----> sc-observability-types
 
 ### 19.2 Library Injection Pattern
 
-`sc-composer` exposes a caller-provided observer/sink injection path through
-its local `observer` module:
+`sc-composer` exposes a caller-provided observer injection path through its
+local `observer` module:
 
 ```rust
-use sc_composer::observer::{
-    CompositionObserver, ObservationEvent, ObservationSink,
-};
-
-pub enum ObservationEvent {
-    PassStart(PassStartEvent),
-    PassEnd(PassEndEvent),
-    VerifyStart(VerifyStartEvent),
-    VerifyEnd(VerifyEndEvent),
-    ResolveAttempt(ResolveAttemptEvent),
-    ResolveOutcome(ResolveOutcomeEvent),
-    IncludeExpandOutcome(IncludeOutcomeEvent),
-    ValidationOutcome(ValidationOutcomeEvent),
-    RenderOutcome(RenderOutcomeEvent),
-}
-
-pub trait ObservationSink {
-    fn emit(&mut self, event: &ObservationEvent);
-}
+use sc_composer::observer::CompositionObserver;
 
 pub trait CompositionObserver {
     fn on_pass_start(&mut self, event: &PassStartEvent) {}
@@ -2028,21 +2010,20 @@ Required library behavior:
   no-op observer unless a caller supplies an explicit observer.
 - `compose_with_observer(...)` is the public end-to-end observability
   injection entry point.
-- `ObservationSink` and `CompositionObserver` remain the local extension points
-  for embedded hosts that do not opt into the CLI.
-- `ObservationSink::emit()` is the host-facing single-event adapter surface.
-  Internal composition code emits through the typed `CompositionObserver`
-  callbacks rather than routing through `emit()`.
-- The approved minimum library-owned variant set is:
-  - `PassStart`
-  - `PassEnd`
-  - `VerifyStart`
-  - `VerifyEnd`
-  - `ResolveAttempt`
-  - `ResolveOutcome`
-  - `IncludeExpandOutcome`
-  - `ValidationOutcome`
-  - `RenderOutcome`
+- `CompositionObserver` is the local extension point for embedded hosts that
+  do not opt into the CLI. Composition code emits through its typed callbacks.
+  The library defines no single-event sink trait and no event enum; no host
+  needs one (phase aa, arch-comp ruling 2026-12-19).
+- The approved minimum library-owned callback set is:
+  - `on_pass_start`
+  - `on_pass_end`
+  - `on_verify_start`
+  - `on_verify_end`
+  - `on_resolve_attempt`
+  - `on_resolve_outcome`
+  - `on_include_outcome`
+  - `on_validation_outcome`
+  - `on_render_outcome`
 - The observer surface remains object-safe and callable through
   `&mut dyn CompositionObserver`.
 - Command lifecycle events remain CLI-owned and must not be defined in
@@ -2051,8 +2032,8 @@ Required library behavior:
 ### 19.3 CLI Wiring
 
 `sc-compose` constructs `sc-observability::v2::Logger` during CLI startup, wraps it
-in a CLI-owned adapter that implements `sc_composer::observer::ObservationSink`
-or `sc_composer::observer::CompositionObserver`, then passes that adapter into
+in a CLI-owned adapter that implements `sc_composer::observer::CompositionObserver`,
+then passes that adapter into
 `compose_with_observer(...)`.
 
 CLI wiring rules:
@@ -2094,14 +2075,12 @@ The normative public API paths for this design are:
 - `sc_composer::compose`
 - `sc_composer::compose_with_observer`
 - `sc_composer::Renderer`
-- `sc_composer::observer::ObservationEvent`
 - `sc_composer::observer::CompositionObserver`
-- `sc_composer::observer::ObservationSink`
 
 ### 19.5 Event Shape and Emission Points
 
-The composition pipeline emits `ObservationEvent` values through the local
-observer hook layer. The CLI adapter maps those events into concrete logger
+The composition pipeline calls the local `CompositionObserver` hooks with the
+typed event structs. The CLI adapter maps those events into concrete logger
 records with stable `target`, `action`, and `message` fields that describe:
 
 Message rules:
