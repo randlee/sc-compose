@@ -107,7 +107,7 @@ mod tests {
         assert_eq!(public_path_display(Path::new("/tmp/x")), "/tmp/x");
         #[cfg(windows)]
         for (input, expected) in [
-            (r"\\?\d:\x", r"d:\x"),
+            (r"\\?\d:\x", r"D:\x"),
             (r"C:\Users\a", r"C:\Users\a"),
             (r"\\server\share\x", r"\\server\share\x"),
             (r"\\?\Volume{0000}\x", r"\\?\Volume{0000}\x"),

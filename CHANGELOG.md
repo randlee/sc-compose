@@ -66,6 +66,7 @@ All notable changes to this project will be documented in this file.
 - Serialization of `BeadComposeError` is replaced by the `ErrorJson` wrapper.
 - Beads `CleanupFailed::source()` no longer wraps the primary error; the primary error is returned with cleanup details and a warning.
 - Beads I/O sources are shared through `Arc`; downcast the source to `std::io::Error`.
+- On Windows, Beads now displays verbatim paths with a lowercase drive letter in uppercase, matching sc-compose.
 - sc-compose-config: `ConfigWarning::code()` returns `sc_error::Code`; the six `WARN_CONFIG_*` rows moved from sc-composer.
 
 - Test-only: the v1.9.0 error contract fixture and its CLI reader.
