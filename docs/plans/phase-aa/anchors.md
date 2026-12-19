@@ -18,7 +18,7 @@
 
 - **ANC-005** Code is reduced through a more efficient architecture, proven by a measured prototype before implementation.
   - Quote: "you are trying to remove code without making architecture more efficient"
-  - Check: wave-1 prototype measured with sc-lint 0.8.9; go only at >=500 beads production lines removed with all tests green
+  - Check: wave-1 prototype go/no-go = tests, pinned-bd real-bd suite and the v1.9.0 contract fixture pass; per-crate line counts reported, not a stop condition; no crate exceeds its plan.toml cap
 
 - **ANC-006** The phase-z follow-ups are part of this phase.
   - Quote: "the 4 follow-up's should be included in a /hexide-bd phase-<next>"

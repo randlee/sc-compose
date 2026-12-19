@@ -26,20 +26,19 @@ prototype gate in wave 1 passes.
 ## Context
 
 Raw file counts at develop `bfcfa8e2` (grep, not sc-lint; they include files
-sc-lint excludes today as data-only). Non-binding: the wave-1 prototype
-reports sc-lint numbers with excluded files in their own column, and the
-`plan.toml` caps are the only hard limit.
+sc-lint excludes today as data-only). The wave-1 prototype reports sc-lint
+numbers; the `plan.toml` caps are the only hard limit.
 
-| Crate | Error types today | Error code lines now | Estimate after |
-|---|---|---|---|
-| sc-composer | `ComposeError` over 5 families, `ExtractError`, 6 smaller types; 96 codes | ~2,206 | ~900 |
-| sc-composer-beads | `BeadComposeError` (48 variants, 48-arm `spec()`), `BeadErrorClass`, own `fill!` | ~1,319 | ~500 |
-| sc-compose-reports | 12 types, ~44 variants, carrying composer `DiagnosticCode`s | ~250 | ~150 |
-| sc-compose-packs | `PackError`, `pack_error!` | ~60 | ~40 |
-| sc-compose (CLI) | `CommandError`; two class-to-exit matches | ~200 | ~80 |
-| bindings/python | 3 class matches; 96 hand-kept code names in `.pyi` | ~340 | ~150 |
-| sc-composer-beads-python | mapping fn; 16 + 15 hand-kept names | ~120 | ~60 |
-| **Total** | | **~4,250** | **~1,900** |
+| Crate | Error types today | Error code lines now |
+|---|---|---|
+| sc-composer | `ComposeError` over 5 families, `ExtractError`, 6 smaller types; 96 codes | ~2,206 |
+| sc-composer-beads | `BeadComposeError` (48 variants, 48-arm `spec()`), `BeadErrorClass`, own `fill!` | ~1,319 |
+| sc-compose-reports | 12 types, ~44 variants, carrying composer `DiagnosticCode`s | ~250 |
+| sc-compose-packs | `PackError`, `pack_error!` | ~60 |
+| sc-compose (CLI) | `CommandError`; two class-to-exit matches | ~200 |
+| bindings/python | 3 class matches; 96 hand-kept code names in `.pyi` | ~340 |
+| sc-composer-beads-python | mapping fn; 16 + 15 hand-kept names | ~120 |
+| **Total** | | **~4,250** |
 
 The same fact is written several times. The 96 composer codes are in
 `DiagnosticCode`, `ALL_CODES`, `CODE_ROWS`, `_native.pyi` and the registry doc.
@@ -212,6 +211,29 @@ sc-observability ships `Logger::log_error(&sc_error::Error)`; then the CLI
 calls that and its own function is removed. `log_error`, and moving
 `sc-error` into the sc-observability repository, are that repository's work
 and do not block phase aa.
+
+### D8. Crossing bindings
+
+From a survey of randlee/beads-task-issue-tracker (2026-12-18): a Tauri app
+whose ~60 commands return `Result<T, String>`, with the UI classifying
+errors by substring. It shows what each kind of binding needs.
+
+- **Python and Go (UniFFI):** an adapter in the binding crate maps `Error`
+  to its exception or error record (`code`, `class`, `message`, `hint`). No
+  feature in `sc-error`.
+- **CLI:** `CLASS_EXIT` and `--json` from `fields()` with the CLI's own JSON
+  writer. No feature in `sc-error`.
+- **serde consumers (Tauri commands, HTTP problem+json):** need `Serialize`
+  on the error itself, which the orphan rule keeps out of the consumer. This
+  becomes an optional, default-off `serde` feature on `sc-error` that
+  serializes `ErrorFields`. It is built when the first serde consumer adopts
+  `sc-error`, not in phase aa (Hexide default 17).
+- **Details:** `detail` is `Any` and is readable only by Rust code that knows
+  the type. A detail that must cross a binding is converted by the adapter
+  that knows it, as beads `error_json` does today. A general serializable
+  detail hook is added with the `serde` feature, not before.
+- **Code lists for other languages** (TypeScript unions, Python and Go
+  constants) are generated from the D7 catalog files, not from Rust.
 
 ## Prototype gate (before any implementation wave)
 
