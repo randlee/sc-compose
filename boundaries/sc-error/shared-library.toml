@@ -16,7 +16,7 @@ constructor = "none"
 roots = ["Error", "error_codes"]
 
 [dependencies]
-allowed_dependents = ["sc-composer", "sc-composer-beads", "sc-compose", "sc-compose-config", "sc-compose-reports", "sc-compose-packs", "sc-compose-py", "sc-composer-beads-python"]
+allowed_dependents = ["sc-composer", "sc-compose-config"]
 allowed_dependencies = []
 forbidden_edges = []
 
