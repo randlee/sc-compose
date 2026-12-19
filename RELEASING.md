@@ -44,7 +44,9 @@ This repo publishes to six channels:
 - [ ] `cargo test --workspace` — zero failures
 - [ ] `cargo clippy --all-targets --all-features -- -D warnings` — clean
 - [ ] `cargo fmt --all --check` — clean
-- [ ] `just lint && just test && just smoke` — all pass
+- [ ] `just gate && just smoke` — all pass
+- [ ] Dev, QA and phase-end gates run `just gate` (windows-scope lint, 15 steps)
+- [ ] Before opening the landing PR, run `just real-bd` once, serially, with `BD_EXECUTABLE` set to the bd version pinned in `.github/actions/setup-beads/action.yml` (the `version` input default), and paste the output in the PR
 - [ ] `just reports && just reports-verify` — report pipeline intact
 - [ ] `observability-health` and `sc-observability` shutdown behavior covered by tests
 - [ ] `ERR_*` failure-mode matrix exercised by tests
