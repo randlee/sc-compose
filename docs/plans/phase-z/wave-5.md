@@ -321,7 +321,7 @@ Owner: comp.
 - Kept: `RenderCheckMeta::for_template_with_format` (atm-core).
 - `.47.21` keeps ADR-0019's unconstructed reasons.
 
-## W5.10 [Rand] `report-render-many --id` (no line change)
+## W5.10 `report-render-many --id` optional, ignored with a warning (approved by Rand 2026-12-14)
 
 The flag is required but ignored today (CLI `--id`, wheel `id=`). The
 recommendation is to make it optional, warn when it is given, and add a
