@@ -757,6 +757,7 @@ version = "1.9.0"
 dependencies = [
  "sc-compose-config",
  "sc-composer",
+ "sc-error",
  "serde",
  "serde_json",
  "strsim",

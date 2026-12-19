@@ -8,9 +8,9 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{PackError, PackErrorKind, Result, ctx};
+use crate::{PackError, PackErrorKind, Result, ctx, pack_error, pack_error_kind};
 
-macro_rules! pack_error { ($($arg:tt)*) => { PackError::Classified { kind: PackErrorKind::InvalidName, message: format!($($arg)*) } }; }
+macro_rules! pack_error { ($($arg:tt)*) => { crate::pack_error(PackErrorKind::InvalidName, format!($($arg)*)) }; }
 use sc_composer::{InputValue, VariableName, is_j2_template};
 use serde::Deserialize;
 
@@ -359,9 +359,9 @@ fn default_pack_name(source: &Path) -> String {
 
 fn example_name_collision_error(name: &str, mut paths: Vec<PathBuf>) -> PackError {
     paths.sort();
-    PackError::Classified {
-        kind: PackErrorKind::Collision,
-        message: sc_composer::fill(
+    pack_error(
+        PackErrorKind::Collision,
+        sc_error::fill(
             EXAMPLE_PACK_NAME,
             &[
                 &name,
@@ -372,7 +372,7 @@ fn example_name_collision_error(name: &str, mut paths: Vec<PathBuf>) -> PackErro
                     .join(", "),
             ],
         ),
-    }
+    )
 }
 
 fn load_manifest(path: &Path) -> Result<TemplateManifest> {
@@ -398,9 +398,11 @@ fn validate_manifest_defaults(
         .map(|(key, value)| {
             VariableName::new(key.clone())
                 .map(|name| (name, value))
-                .map_err(|error| PackError::Classified {
-                    kind: PackErrorKind::Manifest,
-                    message: sc_composer::fill(INVALID_TEMPLATE_JSON, &[&key, &error]),
+                .map_err(|error| {
+                    pack_error(
+                        PackErrorKind::Manifest,
+                        sc_error::fill(INVALID_TEMPLATE_JSON, &[&key, &error]),
+                    )
                 })
         })
         .collect()
@@ -420,19 +422,37 @@ fn resolve_template_entrypoint(path: &Path) -> Result<PathBuf> {
 
     match templates.len() {
         1 => Ok(templates.remove(0)),
-        count => Err(PackError::TemplateCount {
-            path: path.to_path_buf(),
-            count,
-        }),
+        count => {
+            let hint = if count == 0 {
+                "add a root .j2 file"
+            } else {
+                "keep exactly one root .j2 file"
+            };
+            Err(crate::pack_error(PackErrorKind::NotRenderable, format!(
+                "template pack {} is not renderable because it has {count} root-level `*.j2` files",
+                path.display()
+            )).with_detail(sc_composer::RecoveryHints(vec![sc_composer::RecoveryHint::new(
+                sc_composer::RecoveryHintKind::ReviewConfiguration { key: hint.to_owned() },
+            )])))
+        }
     }
 }
 
 fn copy_import(source: &Path, destination: &Path) -> Result<()> {
     fs::create_dir(destination).map_err(|error| {
         if error.kind() == std::io::ErrorKind::AlreadyExists {
-            PackError::AlreadyExists {
-                destination: destination.to_path_buf(),
-            }
+            sc_composer::codes::err_config_template_exists(destination.display())
+                .with_detail(PackErrorKind::AlreadyExists)
+                .with_detail(sc_composer::RecoveryHints(vec![
+                    sc_composer::RecoveryHint::new(sc_composer::RecoveryHintKind::InspectPath {
+                        path: destination.to_path_buf(),
+                    }),
+                    sc_composer::RecoveryHint::new(
+                        sc_composer::RecoveryHintKind::ReviewConfiguration {
+                            key: "delete the existing template or use a different name".to_owned(),
+                        },
+                    ),
+                ]))
         } else {
             ctx(FAILED_TO_CREATE_2, &[&destination.display()])(error)
         }
@@ -456,11 +476,22 @@ fn finish_import(
 ) -> Result<()> {
     if let Err(error) = result {
         if let Err(cleanup) = cleanup() {
-            return Err(PackError::Rollback {
-                path: destination.to_path_buf(),
-                source: Box::new(error),
-                cleanup,
-            });
+            let kind = pack_error_kind(&error).unwrap_or(PackErrorKind::Manifest);
+            let message = format!(
+                "failed to remove partial import {}: {cleanup}",
+                destination.display()
+            );
+            let hints = sc_composer::recovery_hints(&error).to_vec();
+            let rollback = if kind == PackErrorKind::AlreadyExists {
+                sc_composer::codes::err_config_template_exists(destination.display())
+                    .with_message(&message)
+            } else {
+                crate::kind_code(kind)(&message)
+            };
+            return Err(rollback
+                .with_detail(kind)
+                .with_detail(sc_composer::RecoveryHints(hints))
+                .with_source(error));
         }
         return Err(error);
     }
@@ -517,29 +548,89 @@ mod import_name_tests {
 
 #[cfg(test)]
 mod failure_regressions {
-    use super::{PackError, copy_import, finish_import, validate_manifest_defaults};
+    use super::{
+        PackErrorKind, copy_import, finish_import, pack_error, validate_manifest_defaults,
+    };
     use crate::fs_fixture::temp_root;
     use std::collections::BTreeMap;
     use std::{error::Error, io};
 
     #[test]
     fn rollback_failure_retains_original_copy_cause() {
-        let original = PackError::Context {
-            context: "copy operation".into(),
-            source: Box::new(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "copy denied",
-            )),
-        };
+        let original = pack_error(PackErrorKind::Io, "copy operation".into()).with_source(
+            io::Error::new(io::ErrorKind::PermissionDenied, "copy denied"),
+        );
         let destination = std::path::Path::new("controlled-destination");
         let error = finish_import(Err(original), destination, || {
             Err(io::Error::other("cleanup denied"))
         })
         .unwrap_err();
+        assert_eq!(crate::pack_error_kind(&error), Some(PackErrorKind::Io));
         let cause = error.source().expect("original import failure");
         assert!(cause.to_string().contains("copy operation"), "{cause}");
         assert!(cause.source().unwrap().to_string().contains("copy denied"));
         assert!(error.to_string().contains("cleanup denied"));
+    }
+
+    #[test]
+    fn rollback_without_pack_detail_defaults_to_manifest_classification() {
+        let original = sc_error::Error::uncoded(sc_composer::codes::CONFIG, "foreign failure");
+        let destination = std::path::Path::new("partial-import");
+        let error = finish_import(Err(original), destination, || {
+            Err(io::Error::other("cleanup denied"))
+        })
+        .unwrap_err();
+        assert_eq!(
+            crate::pack_error_kind(&error),
+            Some(crate::PackErrorKind::Manifest)
+        );
+        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert!(
+            error
+                .to_string()
+                .contains("failed to remove partial import")
+        );
+        assert!(
+            error
+                .source()
+                .unwrap()
+                .to_string()
+                .contains("foreign failure")
+        );
+    }
+
+    #[test]
+    fn rollback_preserves_already_exists_code_and_original_hints() {
+        let original_hints = sc_composer::RecoveryHints(vec![sc_composer::RecoveryHint::new(
+            sc_composer::RecoveryHintKind::InspectPath {
+                path: std::path::PathBuf::from("original-destination"),
+            },
+        )]);
+        let original = sc_composer::codes::err_config_template_exists("original-destination")
+            .with_detail(PackErrorKind::AlreadyExists)
+            .with_detail(original_hints.clone());
+        let destination = std::path::Path::new("partial-import");
+        let error = finish_import(Err(original), destination, || {
+            Err(io::Error::other("cleanup denied"))
+        })
+        .unwrap_err();
+
+        assert_eq!(
+            crate::pack_error_kind(&error),
+            Some(PackErrorKind::AlreadyExists)
+        );
+        assert_eq!(
+            error.code(),
+            Some(sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS)
+        );
+        assert_eq!(
+            error.message(),
+            "failed to remove partial import partial-import: cleanup denied"
+        );
+        assert_eq!(
+            sc_composer::recovery_hints(&error),
+            original_hints.0.as_slice()
+        );
     }
 
     #[test]
@@ -550,10 +641,13 @@ mod failure_regressions {
         std::fs::write(&source, "hello").unwrap();
         std::fs::create_dir(&destination).unwrap();
         let error = copy_import(&source, &destination).unwrap_err();
-        assert_eq!(error.kind(), crate::PackErrorKind::AlreadyExists);
+        assert_eq!(
+            crate::pack_error_kind(&error),
+            Some(crate::PackErrorKind::AlreadyExists)
+        );
         assert_eq!(
             error.code(),
-            sc_composer::DiagnosticCode::ErrConfigTemplateExists
+            Some(sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS)
         );
     }
 
@@ -564,7 +658,10 @@ mod failure_regressions {
             serde_json::Value::Null,
         )]))
         .unwrap_err();
-        assert_eq!(error.kind(), crate::PackErrorKind::Manifest);
-        assert_eq!(error.code(), sc_composer::DiagnosticCode::ErrConfigParse);
+        assert_eq!(
+            crate::pack_error_kind(&error),
+            Some(crate::PackErrorKind::Manifest)
+        );
+        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
     }
 }

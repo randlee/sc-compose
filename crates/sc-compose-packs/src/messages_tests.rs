@@ -2,8 +2,6 @@
 
 #[cfg(test)]
 mod tests {
-    use std::fmt::Display;
-
     use crate::messages as m;
 
     /// `(template, sample arguments, text the former format! produced)`.
@@ -28,8 +26,16 @@ mod tests {
     #[test]
     fn templates_render_their_former_format_output() {
         for (template, args, expected) in ROWS {
-            let args: Vec<&dyn Display> = args.iter().map(|arg| arg as &dyn Display).collect();
-            assert_eq!(sc_composer::fill(template, &args), *expected);
+            let args: Vec<&dyn std::fmt::Display> = args
+                .iter()
+                .map(|arg| arg as &dyn std::fmt::Display)
+                .collect();
+            let rendered = sc_error::fill(template, &args);
+            assert_eq!(rendered, *expected);
+            assert!(
+                !rendered.contains('{'),
+                "unfilled placeholder in {rendered}"
+            );
         }
     }
 }

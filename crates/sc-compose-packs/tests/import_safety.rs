@@ -28,7 +28,7 @@ fn source_file_symlink_imports_target_content() {
     );
 }
 
-use sc_compose_packs::TemplateStore;
+use sc_compose_packs::{TemplateStore, pack_error_kind};
 
 #[test]
 fn directory_symlinks_are_refused_and_partial_import_removed() {
@@ -57,8 +57,11 @@ fn directory_import_refuses_socket_entries_and_removes_partial_pack() {
 
     let error = store.add(&source, Some("imported")).unwrap_err();
 
-    assert_eq!(error.kind(), sc_compose_packs::PackErrorKind::InvalidName);
-    assert_eq!(error.code(), sc_composer::DiagnosticCode::ErrConfigParse);
+    assert_eq!(
+        pack_error_kind(&error),
+        Some(sc_compose_packs::PackErrorKind::InvalidName)
+    );
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
     assert!(!store.source_dir.join("imported").exists());
 }
 
@@ -71,8 +74,11 @@ fn socket_source_is_refused_and_partial_pack_removed() {
 
     let error = store.add(&source, Some("imported")).unwrap_err();
 
-    assert_eq!(error.kind(), sc_compose_packs::PackErrorKind::InvalidName);
-    assert_eq!(error.code(), sc_composer::DiagnosticCode::ErrConfigParse);
+    assert_eq!(
+        pack_error_kind(&error),
+        Some(sc_compose_packs::PackErrorKind::InvalidName)
+    );
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
     assert!(!store.source_dir.join("imported").exists());
 }
 
@@ -124,7 +130,10 @@ fn underlying_error_is_not_duplicated_in_the_error_chain() {
     let source = root.join("missing");
     let store = TemplateStore::templates(root.join("store"));
     let error = store.add(&source, Some("name")).unwrap_err();
-    assert_eq!(error.kind(), sc_compose_packs::PackErrorKind::Io);
+    assert_eq!(
+        pack_error_kind(&error),
+        Some(sc_compose_packs::PackErrorKind::Io)
+    );
     let underlying = error.source().expect("underlying IO error").to_string();
     let chain = format!("{error}: {underlying}");
     assert_eq!(chain.matches(&underlying).count(), 1);

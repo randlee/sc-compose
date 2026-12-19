@@ -12,7 +12,8 @@ mod store;
 pub use catalog::{Example, load_examples, suggest};
 pub use store::{StoreKind, TemplateAddResult, TemplateMeta, TemplatePack, TemplateStore};
 
-use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
+use sc_composer::{RecoveryHint, RecoveryHintKind, RecoveryHints};
+use std::fmt::Display;
 
 /// Classification of a pack operation failure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,145 +33,118 @@ pub enum PackErrorKind {
 }
 
 /// A pack discovery, parsing, or filesystem failure.
-#[derive(Debug, thiserror::Error)]
-pub enum PackError {
-    /// A classified pack failure.
-    #[error("{message}")]
-    Classified {
-        /// Failure category.
-        kind: PackErrorKind,
-        /// Context for the failure.
-        message: String,
-    },
-    /// A pack does not have exactly one root template.
-    #[error("template pack {} is not renderable because it has {count} root-level `*.j2` files", path.display())]
-    TemplateCount {
-        /// Pack directory.
-        path: std::path::PathBuf,
-        /// Number of root template files.
-        count: usize,
-    },
-    /// A failed import whose cleanup also failed.
-    #[error("failed to remove partial import {}: {cleanup}", path.display())]
-    Rollback {
-        /// Partial destination.
-        path: std::path::PathBuf,
-        /// The original import failure.
-        #[source]
-        source: Box<PackError>,
-        /// The cleanup failure.
-        cleanup: std::io::Error,
-    },
-    /// A destination pack already exists.
-    #[error("template pack already exists at {}", .destination.display())]
-    AlreadyExists {
-        /// Existing destination.
-        destination: std::path::PathBuf,
-    },
-    /// A failure with its filesystem or parser context.
-    #[error("{context}")]
-    Context {
-        /// Operation that failed.
-        context: String,
-        /// Underlying failure.
-        #[source]
-        source: Box<dyn std::error::Error + Send + Sync>,
-    },
-}
+pub type PackError = sc_error::Error;
 
 type Result<T> = std::result::Result<T, PackError>;
 
-impl PackError {
-    /// Return the failure category.
-    #[must_use]
-    pub fn kind(&self) -> PackErrorKind {
-        match self {
-            Self::Classified { kind, .. } => *kind,
-            Self::AlreadyExists { .. } => PackErrorKind::AlreadyExists,
-            Self::TemplateCount { .. } => PackErrorKind::NotRenderable,
-            Self::Rollback { source, .. } => source.kind(),
-            Self::Context { source, .. } if source.is::<std::io::Error>() => PackErrorKind::Io,
-            Self::Context { .. } => PackErrorKind::Manifest,
-        }
-    }
+/// Return this crate's typed pack classification, if it built the error.
+#[must_use]
+pub fn pack_error_kind(error: &PackError) -> Option<PackErrorKind> {
+    error.detail::<PackErrorKind>().copied()
+}
 
-    /// Return the stable diagnostic code for this failure.
-    #[must_use]
-    pub fn code(&self) -> DiagnosticCode {
-        match self.kind() {
-            PackErrorKind::Io => DiagnosticCode::ErrConfigRead,
-            PackErrorKind::Collision | PackErrorKind::NotRenderable => {
-                DiagnosticCode::ErrConfigPackNotRenderable
-            }
-            PackErrorKind::AlreadyExists => DiagnosticCode::ErrConfigTemplateExists,
-            PackErrorKind::Manifest | PackErrorKind::InvalidName => DiagnosticCode::ErrConfigParse,
+fn kind_code(kind: PackErrorKind) -> fn(&dyn Display) -> PackError {
+    match kind {
+        PackErrorKind::Io => |detail| sc_composer::codes::err_config_read(detail),
+        PackErrorKind::Manifest | PackErrorKind::InvalidName => {
+            |detail| sc_composer::codes::err_config_parse(detail)
         }
+        PackErrorKind::Collision | PackErrorKind::NotRenderable => {
+            |detail| sc_composer::codes::err_config_pack_not_renderable(detail)
+        }
+        PackErrorKind::AlreadyExists => unreachable!("already-exists errors need destination"),
     }
+}
 
-    /// Return actionable recovery hints for this failure.
-    #[must_use]
-    pub fn recovery_hints(&self) -> Vec<RecoveryHint> {
-        let review = |key: &str| {
-            vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                key: key.to_owned(),
-            })]
-        };
-        match self {
-            Self::TemplateCount { count: 0, .. } => review("add a root .j2 file"),
-            Self::TemplateCount { .. } => review("keep exactly one root .j2 file"),
-            Self::AlreadyExists { destination } => vec![
-                RecoveryHint::new(RecoveryHintKind::InspectPath {
-                    path: destination.clone(),
-                }),
-                RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                    key: "delete the existing template or use a different name".to_owned(),
-                }),
-            ],
-            _ if self.kind() == PackErrorKind::NotRenderable => {
-                review("ensure exactly one root .j2 file")
-            }
-            _ if self.kind() == PackErrorKind::Collision => review("rename one colliding example"),
-            _ => Vec::new(),
-        }
+fn kind_hints(kind: PackErrorKind) -> Vec<RecoveryHint> {
+    let review = |key: &str| {
+        vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+            key: key.to_owned(),
+        })]
+    };
+    match kind {
+        PackErrorKind::NotRenderable => review("ensure exactly one root .j2 file"),
+        PackErrorKind::Collision => review("rename one colliding example"),
+        PackErrorKind::Io
+        | PackErrorKind::Manifest
+        | PackErrorKind::InvalidName
+        | PackErrorKind::AlreadyExists => Vec::new(),
     }
+}
+
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "designed signature; callers pass formatted messages"
+)]
+fn pack_error(kind: PackErrorKind, message: String) -> PackError {
+    kind_code(kind)(&message)
+        .with_detail(kind)
+        .with_detail(RecoveryHints(kind_hints(kind)))
 }
 
 fn ctx<'a, E: std::error::Error + Send + Sync + 'static>(
     template: &'a str,
-    args: &'a [&'a dyn std::fmt::Display],
+    args: &'a [&'a dyn Display],
 ) -> impl FnOnce(E) -> PackError + 'a {
-    move |error| PackError::Context {
-        context: sc_composer::fill(template, args),
-        source: Box::new(error),
+    move |error| {
+        let kind = if (&error as &dyn std::error::Error).is::<std::io::Error>() {
+            PackErrorKind::Io
+        } else {
+            PackErrorKind::Manifest
+        };
+        pack_error(kind, sc_error::fill(template, args)).with_source(error)
     }
 }
 
 #[cfg(test)]
-mod recovery_hint_tests {
-    use super::{PackError, PackErrorKind, RecoveryHintKind};
-    use std::path::PathBuf;
+mod error_tests {
+    use super::{PackError, PackErrorKind, kind_code, pack_error, pack_error_kind};
+    use sc_composer::codes;
 
     #[test]
-    fn classified_and_rollback_not_renderable_errors_keep_generic_hint() {
-        let not_renderable = || PackError::Classified {
-            kind: PackErrorKind::NotRenderable,
-            message: "custom not-renderable error".to_owned(),
-        };
-        let errors = [
-            not_renderable(),
-            PackError::Rollback {
-                path: PathBuf::from("partial"),
-                source: Box::new(not_renderable()),
-                cleanup: std::io::Error::other("cleanup failed"),
-            },
-        ];
+    fn kind_survives_with_source_and_foreign_errors_have_none() {
+        let source = std::io::Error::other("denied");
+        let error = codes::err_config_read("read failed")
+            .with_detail(PackErrorKind::Io)
+            .with_source(source);
+        assert_eq!(pack_error_kind(&error), Some(PackErrorKind::Io));
+        assert!(pack_error_kind(&codes::err_config_parse("foreign")).is_none());
 
-        for error in &errors {
-            assert!(matches!(
-                &error.recovery_hints()[0].kind,
-                RecoveryHintKind::ReviewConfiguration { key }
-                    if key == "ensure exactly one root .j2 file"
-            ));
+        let original = pack_error(PackErrorKind::Collision, "collision".to_owned());
+        let rollback = codes::err_config_pack_not_renderable("cleanup failed")
+            .with_detail(PackErrorKind::Collision)
+            .with_source(original);
+        assert_eq!(pack_error_kind(&rollback), Some(PackErrorKind::Collision));
+        let _: PackError = rollback;
+    }
+
+    #[test]
+    fn kind_codes_match_v190() {
+        let cases = [
+            (PackErrorKind::Io, codes::ERR_CONFIG_READ),
+            (PackErrorKind::Manifest, codes::ERR_CONFIG_PARSE),
+            (
+                PackErrorKind::Collision,
+                codes::ERR_CONFIG_PACK_NOT_RENDERABLE,
+            ),
+            (PackErrorKind::InvalidName, codes::ERR_CONFIG_PARSE),
+            (
+                PackErrorKind::NotRenderable,
+                codes::ERR_CONFIG_PACK_NOT_RENDERABLE,
+            ),
+            (
+                PackErrorKind::AlreadyExists,
+                codes::ERR_CONFIG_TEMPLATE_EXISTS,
+            ),
+        ];
+        for (kind, expected) in cases {
+            let error = if kind == PackErrorKind::AlreadyExists {
+                codes::err_config_template_exists("destination").with_detail(kind)
+            } else {
+                kind_code(kind)(&"detail").with_detail(kind)
+            };
+            assert_eq!(error.code(), Some(expected));
+            assert_eq!(pack_error_kind(&error), Some(kind));
         }
     }
 }
