@@ -233,8 +233,11 @@ run-time code choice at `renderer.rs:484`) on a `proto/` branch.
 
 ### D7. Error catalog for documentation
 
-Agreed with doc-lead@docli, 2026-12-18; it maps onto docli's existing CLI
-`error_codes` section ({code, meaning, exit_code?}) and extends it.
+Agreed with doc-lead@docli, 2026-12-18. docli will read these catalogs and
+merge overlays in its Phase F (new docli work; today docli reads
+`error_codes` only inside a CLI model). docli maps `code` to `code`,
+`message` to `meaning` with `description` as the long-form body, and
+`exit_status` to `exit_code`; the catalog keeps its own field names.
 
 - **Source.** `error_codes!` emits a `CATALOG` constant (or fn) per crate. It
   writes no files during compilation.
@@ -256,7 +259,11 @@ Agreed with doc-lead@docli, 2026-12-18; it maps onto docli's existing CLI
   which is every crate that can reach one consumer; owner prefixes (`ERR_`,
   `BEADS_`, `ATM_`) keep it so. docli rejects a code in two base files, or an
   overlay field that disagrees with its base, as `DOCLI.INPUT_INVALID`.
-- **Schema.** `schemas/catalog-1.json` ships with `sc-error`. Adding an
+- **Schema.** `schemas/catalog-1.json` ships with `sc-error` and is the
+  contract docli validates against: `severity` is a closed enum
+  (`error`, `warning`, `info`) and required fields are marked explicitly. A
+  fixture catalog and overlay in `sc-error`'s tests double as docli's golden
+  input. Adding an
   optional field stays at `/1`; removing or renaming a field, or changing a
   type, is `/2`. docli reads the current and previous major version and keeps
   unknown keys.
