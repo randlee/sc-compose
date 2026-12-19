@@ -4,6 +4,8 @@
 
 Accepted
 
+Related: ADR-0029 records a second, equally narrow minor-release exception (1.10.0, the sc-error change); this ADR's exception is unchanged.
+
 ## Context
 
 `docs/requirements.md` Section 6 defines the general `sc-composer` stability
