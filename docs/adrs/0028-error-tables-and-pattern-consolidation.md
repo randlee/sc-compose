@@ -2,7 +2,9 @@
 
 ## Status
 
-Proposed (2026-12-14, arch-comp). Awaiting Rand's approval. Implementation:
+Superseded by ADR-0029 (2026-12-18). Was Proposed (2026-12-14, arch-comp);
+D4 (test support as included files) remains in force; ADR-0029 D5 restates
+the contract. Implementation:
 phase Z wave 5 (`docs/plans/phase-z/wave-5.md`).
 
 ## Approval provenance

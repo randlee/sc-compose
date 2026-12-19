@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-18, arch-comp). Awaiting Rand's approval. Supersedes
+Accepted (2026-12-18, by Rand Lee: "approve"). Proposed by arch-comp the same day. Supersedes
 ADR-0028 D1-D3 where they differ. Implementation: phase aa, after the
 prototype gate in wave 1 passes.
 
@@ -12,6 +12,8 @@ prototype gate in wave 1 passes.
 |---|---|
 | Reduce through architecture, not dedupe | 2026-12-15: "you are trying to remove code without making architecture more efficient" |
 | Scope of this proposal | 2026-12-18: "an efficient design proposal that will have maximum impact w/ respect to code maintainence and consistent error handling following https://github.com/randlee/hexide principals" |
+| Crate name `sc-error` | 2026-12-18: "sc-error approved" |
+| Accepted, with the crate moving into the sc-observability repository | 2026-12-18: "moving the crate into the sc-observability repository"; "approve" |
 | One general error tool, shared with ATM | 2026-12-18: "I am thinking this would be a general error tool. that way when sc-composer crate is used in atm, we could have atm use the same tool and it would pick up sc-composer errors as well as it's own." |
 | A macro writes each error once | 2026-12-18: "wouldn't a macro allow the errors to be written once and the supporting infrastructure generated?" |
 | Logger method; sc-error moves to sc-observability | 2026-12-18: "once we move sc-observability to sc-error, we could create a method on logger"; "we should move sc-error to sc-observability when we do #2" |
