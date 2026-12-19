@@ -1,33 +1,40 @@
 use std::path::PathBuf;
 
-use super::core::{ErrorCore, error_accessors};
-use crate::diagnostics::DiagnosticCode;
+use sc_error::{Class, Code, Error};
 
-/// Canonical include-processing error family.
-#[derive(Debug, thiserror::Error)]
-#[error(transparent)]
-pub struct IncludeError {
-    core: ErrorCore<Vec<PathBuf>>,
+use crate::diagnostics::{DiagnosticCode, ErrorClass};
+
+/// Include chain recorded as the typed detail of an include failure.
+#[derive(Clone, Debug)]
+pub(crate) struct IncludeChain(pub(crate) Vec<PathBuf>);
+
+/// Attach the include chain as the error's typed detail.
+pub(crate) fn include_error(error: Error, chain: &[PathBuf]) -> Error {
+    error.with_detail(IncludeChain(chain.to_vec()))
 }
 
-impl IncludeError {
-    /// Create a new include error.
-    #[must_use]
-    pub(crate) fn new(
-        code: DiagnosticCode,
-        message: impl Into<String>,
-        include_chain: Vec<PathBuf>,
-    ) -> Self {
-        Self {
-            core: ErrorCore::new(code, message, include_chain),
-        }
-    }
-
-    /// Return the include chain captured for the failure.
-    #[must_use]
-    pub fn include_chain(&self) -> &[PathBuf] {
-        &self.core.details
-    }
+/// Return the include chain captured for the failure.
+#[must_use]
+pub fn include_chain(error: &Error) -> &[PathBuf] {
+    error.detail::<IncludeChain>().map_or(&[], |chain| &chain.0)
 }
 
-error_accessors!(IncludeError);
+// Bridge to the enums the other families still use; removed with them.
+pub(crate) fn diagnostic_code(code: Code) -> DiagnosticCode {
+    *DiagnosticCode::ALL
+        .iter()
+        .find(|candidate| candidate.as_str() == code.wire())
+        .expect("every declared code has a DiagnosticCode")
+}
+
+pub(crate) fn error_class(class: Class) -> ErrorClass {
+    match class.name() {
+        "RESOLVE" => ErrorClass::Resolve,
+        "INCLUDE" => ErrorClass::Include,
+        "VALIDATION" => ErrorClass::Validation,
+        "RENDER" => ErrorClass::Render,
+        "CONFIG" => ErrorClass::Config,
+        "EXTRACT" => ErrorClass::Extract,
+        _ => ErrorClass::Notice,
+    }
+}

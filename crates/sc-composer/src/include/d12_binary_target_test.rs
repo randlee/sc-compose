@@ -1,6 +1,6 @@
 use crate::fs_fixture::{temp_root, write_bytes, write_file};
 use crate::include::expand_includes;
-use crate::{ComposeError, ComposePolicy, ConfiningRoot, DiagnosticCode};
+use crate::{ComposeError, ComposePolicy, ConfiningRoot, codes};
 
 #[test]
 fn binary_include_target_is_config_read_error() {
@@ -16,6 +16,6 @@ fn binary_include_target_is_config_read_error() {
     .expect_err("binary target must not be rendered as text");
 
     assert!(
-        matches!(error, ComposeError::Include(include) if include.code() == DiagnosticCode::ErrConfigRead)
+        matches!(error, ComposeError::Include(include) if include.code() == Some(codes::ERR_CONFIG_READ))
     );
 }

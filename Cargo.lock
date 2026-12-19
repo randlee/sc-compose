@@ -798,6 +798,7 @@ version = "1.9.0"
 dependencies = [
  "minijinja",
  "quick-xml",
+ "sc-error",
  "sc-sha",
  "serde",
  "serde_json",

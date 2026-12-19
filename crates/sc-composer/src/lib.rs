@@ -14,6 +14,8 @@ macro_rules! msg {
 }
 
 mod checked_validate;
+mod error_codes;
+pub use error_codes::codes;
 /// End-to-end composition orchestration.
 pub mod composer;
 mod custom_render;
@@ -103,8 +105,8 @@ pub use discovery::{
 pub use error::fill;
 #[doc(inline)]
 pub use error::{
-    ComposeError, ConfigError, IncludeError, RecoveryHint, RecoveryHintKind, RenderError,
-    ResolveError, ValidationError,
+    ComposeError, ConfigError, RecoveryHint, RecoveryHintKind, RenderError, ResolveError,
+    ValidationError, include_chain,
 };
 #[doc(inline)]
 pub use extract::{

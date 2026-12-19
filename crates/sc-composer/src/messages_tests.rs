@@ -49,8 +49,6 @@ mod tests {
         (m::FAILED_TO_PARSE, &["<template_path>"], "failed to parse checked JSON from template <template_path>"),
         (m::FAILED_TO_APPEND, &["<rollback_error>", "<escape_human_text>"], "failed to append JSON record; rollback also failed (<rollback_error>); a partial last line may remain; inspect and restore the append target <escape_human_text>"),
         (m::FAILED_TO_READ_4, &["<output>"], "failed to read <output>"),
-        (m::INCLUDE_DEPTH_EXCEEDED, &["<max_depth>"], "include depth exceeded maximum of <max_depth>"),
-        (m::INCLUDE_CYCLE_DETECTED, &["<path>"], "include cycle detected at <path>"),
         (m::FAILED_TO_HASH, &["<path>", "<error>"], "failed to hash template <path>: <error>"),
         (m::TEMPLATE_FILE_IS, &["<path>"], "template file is not valid UTF-8: <path>"),
         (m::RESOLVED_INCLUDE_MANIFEST, &["<error>"], "resolved include manifest is invalid: <error>"),

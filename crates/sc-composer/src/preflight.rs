@@ -29,8 +29,8 @@ pub(crate) fn resolve_and_expand(
             if let ComposeError::Include(include_error) = &error {
                 observer.on_include_outcome(&IncludeOutcomeEvent {
                     resolved_files: Vec::new(),
-                    include_chain: include_error.include_chain().to_vec(),
-                    code: Some(include_error.code()),
+                    include_chain: crate::error::include_chain(include_error).to_vec(),
+                    code: include_error.code().map(crate::error::diagnostic_code),
                 });
             }
         })?

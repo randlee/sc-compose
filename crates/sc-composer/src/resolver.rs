@@ -120,9 +120,13 @@ pub(crate) fn canonicalize_with_roots(
                 &source,
                 crate::diagnostics::FilesystemOperation::ResolvePath,
             );
-            Err(ResolveError::new(code, message, vec![candidate])
-                .with_source(source)
-                .into())
+            Err(ResolveError::new(
+                crate::error::diagnostic_code(code),
+                message,
+                vec![candidate],
+            )
+            .with_source(source)
+            .into())
         }
         Err(ContainmentEscape { candidate }) => {
             Err(ResolveError::new(

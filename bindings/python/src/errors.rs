@@ -110,7 +110,7 @@ pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
     let error = error.into();
     let py_error = exception_with_details(
         error.class(),
-        error.message(),
+        &error.message(),
         error.code().map(DiagnosticCode::as_str),
         ExceptionDetails::with_hints(error.recovery_hints()),
     );

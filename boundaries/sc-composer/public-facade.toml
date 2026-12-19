@@ -17,7 +17,7 @@ roots = []
 
 [dependencies]
 allowed_dependents = ["sc-compose-reports", "sc-compose-packs", "sc-compose", "sc-compose-py", "sc-composer-beads"]
-allowed_dependencies = ["sc-sha"]
+allowed_dependencies = ["sc-sha", "sc-error"]
 forbidden_edges = []
 
 [references]
