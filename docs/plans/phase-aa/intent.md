@@ -14,7 +14,7 @@ error touches one row.
 
 | Wave | Work | Modules | Gate |
 |---|---|---|---|
-| 1 | Phase-z follow-ups: comp-ciq8l (gates run `just lint "" windows`), comp-p2i9j (pinned-bd real-bd run before the landing PR), comp-gy4re (collector `id in ()` crash), comp-hnh2v.2 (re-vendor the sc-publish unlisted-dependency check, after sc-publish #277). Beside them: the prototype on `proto/sc-error` (sc-error draft, sc-composer-beads conversion, a thin ten-row sc-composer slice, contract table). | tooling, release, sc-composer-beads (proto only) | Prototype go/no-go (ADR-0029): net incl. sc-error >= 500 fewer lines, tests, contract table |
+| 1 | Phase-z follow-ups: comp-ciq8l (gates run `just lint "" windows`), comp-p2i9j (pinned-bd real-bd run before the landing PR), comp-gy4re (collector `id in ()` crash), comp-hnh2v.2 (re-vendor the sc-publish unlisted-dependency check, after sc-publish #277). Beside them: the prototype on `proto/sc-error` (sc-error draft, sc-composer-beads conversion, a thin ten-row sc-composer slice, contract table). | tooling, release, sc-composer-beads (proto only) | Prototype go/no-go (ADR-0029): tests, pinned-bd real-bd, contract table, sc-error generic (ANC-009); lines reported, not a gate |
 | 2 | Library conversion as one landing unit: capture the v1.9.0 contract table from base (w2_1), create `crates/sc-error` (w2_2), then sc-composer split by file ownership (public_path_display, codes.rs rows, extract, families and call sites, old-table removal), then sc-composer-beads, sc-compose-reports and sc-compose-packs (reports and packs declare no codes; they reuse composer constructors), then one "workspace compiles" bead (w2_11) that owns every compile-forced edit in sc-compose and both bindings and runs the workspace gates. | sc-error, sc-composer, sc-composer-beads, sc-compose-reports, sc-compose-packs, sc-compose and both bindings (compile-forced edits only) | per-bead `cargo check -p`/`cargo test -p`; workspace gates once, on w2_11, which lands the wave |
 | 3 | Adapters: CLI `CLASS_EXIT` and error logging from `fields()`, wheel `CLASS_EXCEPTION`, `error_codes()` and `.pyi` parity test, beads wheel, version 1.10.0, then the cross-surface test and the contract-table assertion. | sc-compose, bindings/python, bindings/sc-composer-beads-python, release | wave-end; phase-end with pinned-bd run and `just lint "" windows` |
 
@@ -38,6 +38,12 @@ asserts it matches.
 sc-observability adds `Logger::log_error(&sc_error::Error)` and takes over the
 `sc-error` crate; then the CLI drops its own logging function. ATM adoption is
 ATM's work.
+
+## Error catalog for sc-docli (ADR-0029 D7)
+
+A catalog bead is added once the format is agreed with doc-lead@docli
+(proposal sent 2026-12-18): per-crate JSON from `error_codes!`, plus adapter
+catalogs for exit status, Python exception and CLI/HTTP links.
 
 ## Out of scope
 

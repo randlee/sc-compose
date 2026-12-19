@@ -13,6 +13,9 @@ prototype gate in wave 1 passes.
 | Reduce through architecture, not dedupe | 2026-12-15: "you are trying to remove code without making architecture more efficient" |
 | Scope of this proposal | 2026-12-18: "an efficient design proposal that will have maximum impact w/ respect to code maintainence and consistent error handling following https://github.com/randlee/hexide principals" |
 | Version: minor bump for the repo | 2026-12-18: "we will do a minor++ version bump for sc-compoe repo" |
+| Gate on contract, not lines; sc-error counted outside the repo | 2026-12-18: "yes, I am in agreement about this. in reality sc-error line count will be outside sc-compose (repo) count anyhow." |
+| Catalog for sc-docli | 2026-12-18: "generate a file (likely json) from sc-error compile step that can be picked up by docli (sc-docli) and documentation created ... error codes per crate/module and possibly some links back to cli/http" |
+| Ends error-code discussions across repos | 2026-12-18: "I look at this tool and ending discussions about how error codes are handled across all repos." |
 | Crate name `sc-error` | 2026-12-18: "sc-error approved" |
 | Accepted, with the crate moving into the sc-observability repository | 2026-12-18: "moving the crate into the sc-observability repository"; "approve" |
 | One general error tool, shared with ATM | 2026-12-18: "I am thinking this would be a general error tool. that way when sc-composer crate is used in atm, we could have atm use the same tool and it would pick up sc-composer errors as well as it's own." |
@@ -213,20 +216,31 @@ and do not block phase aa.
 ## Prototype gate (before any implementation wave)
 
 Wave 1 drafts `sc-error`, converts sc-composer-beads, and converts a thin
-slice of sc-composer (ten rows covering a notice, a diagnostic-list detail, an
-`ExtractError` path and a family call site) on a `proto/` branch. Measured
-with sc-lint 0.8.9 against develop, counting
-the files the change deletes or replaces (beads `error/codes.rs`,
-`error/messages.rs`; composer `code_table.rs`, `messages.rs`, `rows.rs`) as
-production on both sides, before and after; that net is the go/no-go
-figure. Raw counts are reported beside it. The slice also covers
-`ERR_CONFIG_PARSE` (many messages) and `renderer.rs:484` (code chosen at run
-time), so the real per-row cost is measured.
+slice of sc-composer (a notice, a diagnostic-list detail, an `ExtractError`
+path, a family call site, `ERR_CONFIG_PARSE` with several messages, and the
+run-time code choice at `renderer.rs:484`) on a `proto/` branch.
 
-- Go: net production lines (beads change plus all of `sc-error`) fall by at
-  least 500; `cargo test --workspace` and the real-bd suite (pinned bd) pass;
-  the contract table (D5) matches.
-- No-go: the phase stops after wave 1 and this ADR is withdrawn.
+- Go: `cargo test --workspace` and the real-bd suite (pinned bd) pass; the
+  contract table (D5) matches; `sc-error` names nothing from any one repo
+  (ANC-009).
+- Line counts are measured and reported, not a stop condition (Rand,
+  2026-12-18). sc-compose crates are counted per crate with sc-lint 0.8.9;
+  the files the change deletes or replaces count as production before and
+  after. `sc-error` is counted on its own: it leaves this repository
+  (D1), so its lines are outside sc-compose's totals. No sc-compose crate may
+  exceed its `plan.toml` cap.
+- No-go: the phase stops after wave 1 and the failure is reported.
+
+### D7. Error catalog for documentation
+
+`error_codes!` also emits each crate's catalog as data, written to a JSON
+file at build or test time, for sc-docli to generate error documentation.
+One catalog per crate: crate, module, code, class, severity, message
+template with its placeholders, and hint. Adapters add what they own in
+their own catalog keyed by code: exit status (CLI), Python exception type
+(wheels), and links back to the CLI command or HTTP endpoint that can raise
+the error. The format, file location and versioning are agreed with the
+sc-docli owner before the catalog bead is poured; `sc-error` stays generic.
 
 ## Consequences
 
