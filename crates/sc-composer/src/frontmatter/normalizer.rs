@@ -132,7 +132,7 @@ fn parse_default_entry(
     })?;
     let input_value = input_value_from_yaml(value).map_err(|error| {
         let message = error.to_string();
-        sc_error::Error::from_code(error.code(), &message).with_message(&message)
+        sc_error::Error::from_code(error.code(), &message)
     })?;
     Ok((variable, input_value))
 }

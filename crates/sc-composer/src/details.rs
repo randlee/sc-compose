@@ -36,16 +36,18 @@ pub struct AttemptedPaths(pub Vec<PathBuf>);
 /// Return the recorded line, if available.
 #[must_use]
 pub fn error_location(error: &Error) -> Option<usize> {
-    error
-        .detail::<RenderLocation>()
-        .and_then(|location| location.line)
+    let location = error.detail::<RenderLocation>()?;
+    location
+        .source
+        .as_ref()
+        .map(|source| source.line)
+        .or(location.line)
 }
 /// Return the recorded column, if available.
 #[must_use]
 pub fn error_column(error: &Error) -> Option<usize> {
-    error
-        .detail::<RenderLocation>()
-        .and_then(|location| location.column)
+    let location = error.detail::<RenderLocation>()?;
+    location.source.as_ref().and(location.column)
 }
 /// Return the recorded include chain.
 #[must_use]
@@ -164,6 +166,31 @@ mod tests {
         assert_eq!(diagnostic.path.as_deref(), Some(source.path.as_path()));
         assert_eq!((diagnostic.line, diagnostic.column), (Some(7), Some(3)));
         assert_eq!(diagnostic.include_chain, source.include_chain);
+    }
+
+    #[test]
+    fn location_prefers_source_and_column_requires_source() {
+        let location = RenderLocation {
+            template_name: None,
+            line: Some(12),
+            column: Some(3),
+            line_text: None,
+            source: Some(SourceLocation {
+                path: "child.j2".into(),
+                line: 7,
+                include_chain: vec![],
+            }),
+            pass_input_path: None,
+        };
+        let located = codes::err_render_template("bad").with_detail(location.clone());
+        assert_eq!(error_location(&located), Some(7));
+        assert_eq!(error_column(&located), Some(3));
+        let unlocated = codes::err_render_template("bad").with_detail(RenderLocation {
+            source: None,
+            ..location
+        });
+        assert_eq!(error_location(&unlocated), Some(12));
+        assert_eq!(error_column(&unlocated), None);
     }
 
     #[test]

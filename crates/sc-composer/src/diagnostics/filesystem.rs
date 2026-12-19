@@ -2,7 +2,6 @@ use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FilesystemErrorClass {
-    InvalidData,
     PermissionDenied,
     IsADirectory,
     FilesystemLoop,
@@ -36,9 +35,6 @@ const fn filesystem_error_code(
     match (class, operation) {
         (FilesystemErrorClass::PermissionDenied, _) => Code::ERR_INCLUDE_PERMISSION_DENIED,
         (FilesystemErrorClass::FilesystemLoop, _) => Code::ERR_INCLUDE_FILESYSTEM_LOOP,
-        (FilesystemErrorClass::InvalidData, FilesystemOperation::IncludeRead) => {
-            Code::ERR_CONFIG_READ
-        }
         (
             FilesystemErrorClass::IsADirectory,
             FilesystemOperation::IncludeRead | FilesystemOperation::IncludePath,
@@ -56,7 +52,6 @@ fn filesystem_error_message(
     use FilesystemErrorClass as Class;
     use FilesystemOperation as Op;
     let label = match (class, operation) {
-        (Class::InvalidData, Op::IncludeRead) => "template file is not valid UTF-8",
         (Class::PermissionDenied, Op::IncludeRead) => "permission denied reading include file",
         (Class::PermissionDenied, Op::IncludePath) => "permission denied resolving include",
         (Class::PermissionDenied, Op::ResolvePath) => "permission denied reading template path",
@@ -81,7 +76,6 @@ fn classify_filesystem_error(path: &Path, error: &std::io::Error) -> FilesystemE
     }
 
     match error.kind() {
-        std::io::ErrorKind::InvalidData => FilesystemErrorClass::InvalidData,
         std::io::ErrorKind::PermissionDenied => FilesystemErrorClass::PermissionDenied,
         std::io::ErrorKind::IsADirectory => FilesystemErrorClass::IsADirectory,
         _ if is_filesystem_loop(error) => FilesystemErrorClass::FilesystemLoop,
@@ -137,13 +131,6 @@ mod tests {
     fn classifies_stable_io_error_categories() {
         let directory = temp_root("filesystem-error-class");
         let missing = directory.join("missing");
-        assert_eq!(
-            classify_filesystem_error(
-                &missing,
-                &std::io::Error::from(std::io::ErrorKind::InvalidData)
-            ),
-            FilesystemErrorClass::InvalidData
-        );
         assert_eq!(
             classify_filesystem_error(
                 &missing,
