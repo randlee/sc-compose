@@ -10,7 +10,7 @@
     "wave": "3",
     "branch": "wave/phase-aa-3",
     "mode": "conservative",
-    "qa": "comp-qa",
+    "qa": "quality-mgr",
     "reduce": [
       "sc-composer",
       "sc-composer-beads",

@@ -10,7 +10,7 @@
     "wave": "2",
     "branch": "wave/phase-aa-2",
     "mode": "aggressive",
-    "qa": "comp-qa",
+    "qa": "quality-mgr",
     "reduce": [
       "sc-composer",
       "sc-composer-beads",
