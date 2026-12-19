@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- The new `sc-error` crate provides the shared `Error` value, `Class`, `Code`, `Severity`, `fill` and the `error_codes!` macro that declares a library's error rows once; no existing crate uses it yet.
 - Rust `ExtractFormat` and Beads `PourAuthorization` expose `ALL` and `Display` for their wire names.
 - Rust `Settings::allowed_root_paths`, `BeadOperation::{pour, repour}`, and composer `lint` with `LintReport` share adapter operations.
 
