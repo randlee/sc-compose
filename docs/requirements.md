@@ -1267,8 +1267,8 @@ same command payloads as `render` and `render --dry-run`.
 
 - `sc-composer` shall define its minimal observability hook layer locally in
   `sc_composer::observer`.
-- The library hook surface shall remain a local sink/observer abstraction over
-  `ObservationEvent` rather than importing observability contracts from
+- The library hook surface shall remain a local observer abstraction
+  (`CompositionObserver`) rather than importing observability contracts from
   `sc-observability-types`.
 - `Renderer::new()` shall remain a pure renderer constructor with no observer
   dependency.
