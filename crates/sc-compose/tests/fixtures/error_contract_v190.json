@@ -1874,6 +1874,47 @@
         },
         "schema_version": "1"
       }
+    },
+    {
+      "exit": 3,
+      "id": "pack_store_io",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "<IO_CAUSE>"
+            ],
+            "code": "ERR_CONFIG_READ",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "pack_invalid_name",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_CONFIG_PARSE",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
     }
   ],
   "coverage": {
@@ -2044,14 +2085,16 @@
     },
     "ERR_CONFIG_PARSE": {
       "cases": [
-        "config_parse"
+        "config_parse",
+        "pack_invalid_name"
       ],
       "source": "crates/sc-compose/tests/adr0026_d2_custom_delimiters.rs::invalid_delimiters_remain_configuration_errors",
       "tests": []
     },
     "ERR_CONFIG_READ": {
       "cases": [
-        "config_read"
+        "config_read",
+        "pack_store_io"
       ],
       "source": "crates/sc-compose/tests/cli/extract.rs::json_error_envelope_carries_cause_and_hints",
       "tests": []

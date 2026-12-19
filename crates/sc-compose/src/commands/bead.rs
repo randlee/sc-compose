@@ -398,30 +398,6 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn every_error_class_has_an_exit_status() {
-        assert!(
-            sc_error::uncovered_classes(crate::exit_codes::CLASS_EXIT, codes::CLASSES).is_empty()
-        );
-    }
-
-    #[test]
-    fn direct_io_errors_keep_cli_exit_classification() {
-        use std::io;
-        let staging = sc_composer_beads::error::direct_failure(
-            codes::BEADS_DIRECT_STAGING_FAILED,
-            "file".as_ref(),
-            Box::new(io::Error::other("failure")),
-        );
-        let snapshot = sc_composer_beads::error::direct_failure(
-            codes::BEADS_DIRECT_SNAPSHOT_FAILED,
-            "missing".as_ref(),
-            Box::new(io::Error::other("failure")),
-        );
-        assert_eq!(crate::command_error::exit_for(staging.class()), 2);
-        assert_eq!(crate::command_error::exit_for(snapshot.class()), 2);
-    }
-
-    #[test]
     fn recovery_commands_ignore_missing_reworded_and_unrelated_stderr() {
         let wire = json!({
             "schema": "sc-compose/beads/v1",

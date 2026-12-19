@@ -21,8 +21,7 @@ pub(crate) fn run_reports_render_spec(
             spec_path: args.spec_path.clone(),
             archive: args.archive,
         },
-    )
-    .map_err(crate::CommandError::compose)?;
+    )?;
     emit(
         context,
         &result,
