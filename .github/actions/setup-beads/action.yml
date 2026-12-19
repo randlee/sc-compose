@@ -5,7 +5,7 @@ inputs:
   version:
     description: Beads release version, without the leading v.
     required: false
-    default: "1.3.1"
+    default: "1.3.4"
 
 outputs:
   bd-path:
