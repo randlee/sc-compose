@@ -8,23 +8,11 @@ ADR-0028 D1-D3 where they differ. Implementation: phase aa.
 Scope ruled 2026-12-19 (Rand, comp-phase-aa.3: "option a"): `sc-compose-config` is in this phase
 (it declares the six `WARN_CONFIG_*` rows); `sc-sha` and its adapters are out.
 
-Amended 2026-12-18 (arch-comp) to match the measured prototypes, which replace the first draft
-wherever they differ:
+Amended 2026-12-18 (arch-comp) to match the measured prototypes (branches and commits in
+`docs/plans/phase-aa/intent.md`, Bead rules 1), which replace the first draft wherever they
+differ. The remaining-composer conversion is cut in wave 2 from them; it does not reopen D1 or D2.
 
-- `sc-error`: scratch branch `scratch/phase-aa-sc-error`, commits `f15ee556 356958b0 699cd4e7 2decea00`
-  (`crates/sc-error/`, rebased on develop `7ab93a75`; 474 production lines by sc-lint 0.8.9). The
-  crate ships no design report; its crate-level rustdoc carries the macro and identity explanation.
-- Include family on `sc_error`: scratch branch `scratch/phase-aa-composer-include`, commits
-  `f7dd164c 8fca2307 4de217bb`.
-- Beads on `sc_error`: scratch branch `scratch/phase-aa-beads`, commits `f67f1ef5 56f9dff9` (parent
-  `2decea00`, the sc-error tip).
-- Inventories taken at develop `7d196b7b` (identical to the plan base `7ab93a75ab81ced88407e38c2f877953f92c25a4` under `crates/` and `bindings/`) (sc-composer error sites, class divergences, severity choices,
-  run-time code choices; external structural consumers).
-
-The remaining-composer conversion is cut in wave 2 from these prototypes; it does not reopen
-D1 or D2.
-
-## Open decisions for Rand (not resolved here)
+## Rulings by Rand
 
 - **RULED (semver; decision bead comp-phase-aa.2, closed).** requirements.md
   section 6 (lines 2559-2571) and ADR-0010 (lines 37-46) require a major release
@@ -32,29 +20,17 @@ D1 or D2.
   Rand ruled a minor bump, 1.9.0 to 1.10.0 (2026-12-18). Record bead
   comp-phase-aa.14 writes a named, narrow exception for this change into
   requirements section 6 in ADR-0010's style, citing that ruling; the version bead
-  (w3_4) waits for it.
-- **DECISION PENDING (scope).** Whether this phase also covers sc-sha, its two
-  adapters and sc-compose-config. This ADR includes sc-compose-config
-  (`ConfigWarning` duplicates the `WARN_CONFIG_*` wires; D2) and leaves sc-sha
-  and its adapters out (they raise no error codes). CLAUDE.md rules 8 and 14
-  restrict those crates' dependencies and rule 17 lets any crate depend on
-  `sc-error`; which wins for them is not decided (decision bead
-  comp-phase-aa.3; recommended: sc-compose-config in, sc-sha and its adapters out).
+  (w3_4) lands after it.
 
 ## Approval provenance
 
+Rand quotes that are anchors (ANC-001 to ANC-005, ANC-007, ANC-009) are in `docs/plans/phase-aa/anchors.json` only; these are the ones no anchor holds.
+
 | Decision | Words (Rand) |
 |---|---|
-| Reduce through architecture, not dedupe | 2026-12-15: "you are trying to remove code without making architecture more efficient" |
-| Scope of this proposal | 2026-12-18: "an efficient design proposal that will have maximum impact w/ respect to code maintainence and consistent error handling following https://github.com/randlee/hexide principals" |
-| Version: minor bump for the repo | 2026-12-18: "we will do a minor++ version bump for sc-compoe repo" |
 | Gate on contract, not lines; sc-error counted outside the repo | 2026-12-18: "yes, I am in agreement about this. in reality sc-error line count will be outside sc-compose (repo) count anyhow." |
 | Catalog for sc-docli | 2026-12-18: "generate a file (likely json) from sc-error compile step that can be picked up by docli (sc-docli) and documentation created ... error codes per crate/module and possibly some links back to cli/http" |
-| Ends error-code discussions across repos | 2026-12-18: "I look at this tool and ending discussions about how error codes are handled across all repos." |
 | Crate name `sc-error` | 2026-12-18: "sc-error approved" |
-| Accepted, with the crate moving into the sc-observability repository | 2026-12-18: "moving the crate into the sc-observability repository"; "approve" |
-| One general error tool, shared with ATM | 2026-12-18: "I am thinking this would be a general error tool. that way when sc-composer crate is used in atm, we could have atm use the same tool and it would pick up sc-composer errors as well as it's own." |
-| A macro writes each error once | 2026-12-18: "wouldn't a macro allow the errors to be written once and the supporting infrastructure generated?" |
 | Logger method; sc-error moves to sc-observability | 2026-12-18: "once we move sc-observability to sc-error, we could create a method on logger"; "we should move sc-error to sc-observability when we do #2" |
 | Error text is excluded constant data | 2026-12-14 (ADR-0028): "With move to const error/messages (which are excluded)" |
 
@@ -180,8 +156,7 @@ pub struct CatalogRow { pub code: &'static str, pub module: &'static str, pub cl
 // macro sc_error::error_codes! { .. } (#[macro_export]); hidden sc_error::__private::{ctor_matches, last}
 ```
 
-The first draft differed in five places, all settled by the prototype
-(decisions P2-P4, P23, P24 below): `IntoArgs` is `&[&dyn Display]`; `hint()`
+The first draft differed in five places, all settled by the prototype: `IntoArgs` is `&[&dyn Display]`; `hint()`
 returns `String` because a hint may carry a placeholder; `CodeRow` gains
 `params` and `shares_wire`; `message()` is `&str`; and `Error` holds a
 type-keyed set of details, not one `Option<Box<dyn Any>>`. The `Error` layout
@@ -358,7 +333,7 @@ from the round-2 plan review and the inventories):
 - Several rows for one wire in v1.9.0 (beads `BEADS_OUTPUT_PATH_INVALID` at
   `codes.rs:274` and `:283`, `BEADS_GRAPH_CONFLICT` at `:465`): each variant is
   its own row, `VARIANT_NAME as ctor(..) shares WIRE => ..`, with its own
-  class, severity, message, hint and catalog text (P28, P29).
+  class, severity, message, hint and catalog text.
 - A code chosen at run time: `Error::from_code(code: Code, detail: impl
   Display) -> Error` is the one sanctioned non-constructor entry point. It
   binds the one arg `{detail}`; the sites are `diagnostics/filesystem.rs`
@@ -491,17 +466,10 @@ and do not block phase aa.
 
 ### D8. Crossing bindings
 
-- **Python and Go (UniFFI) and the CLI:** an adapter maps `Error` to its exception,
-  error record or `--json` object (`code`, `class`, `message`, `hint`) from
-  `fields()`. No feature in `sc-error`.
-- **serde consumers (Tauri commands, HTTP problem+json):** need `Serialize` on
-  the error, which the orphan rule keeps out of the consumer. An optional,
-  default-off `serde` feature on `sc-error` serializing `ErrorFields` is built
-  when the first serde consumer adopts it, not in phase aa (Hexide default 17).
-- **Details:** `detail` is `Any`; a detail that crosses a binding is converted
-  by the adapter that knows its type (beads `error_json` today). `Debug` never
-  prints a detail.
-- **Code lists for other languages** are generated from the D7 catalog files.
+Each adapter maps `Error` to its exception, error record or `--json` object from `fields()`;
+`sc-error` has no serde feature, and a default-off `serde` feature is built when the first serde
+consumer adopts it, not in phase aa (Hexide default 17). A `detail` that crosses a binding is
+converted by the adapter that knows its type; `Debug` never prints a detail.
 
 ## Prototype gate
 
@@ -548,11 +516,9 @@ merge overlays in its Phase F (new docli work; today docli reads
   placeholder names only, `description`). `since`, `deprecated`, class
   descriptions and placeholder types and descriptions are not built; each is
   an additive optional key later and stays at `/1` (D2).
-- **Overlay fields** (per adapter, keyed by code): `exit_status` (CLI),
-  `python_exception` (wheels), and `raised_by: [link]`. A link is typed:
-  `{kind: "cli", command: ["sc-compose", "render"]}`, `{kind: "http",
-  method, path}` or `{kind: "http", operation_id}`, `{kind: "mcp", tool}`,
-  `{kind: "doc", path}`.
+- **Overlay fields** (per adapter, keyed by code): `exit_status` (CLI) and `python_exception`
+  (wheels). Links back to commands, routes or tools (`raised_by`) are not built in phase aa; each
+  is an additive key later and stays at `/1`.
 - **Uniqueness.** A wire code is unique across the whole catalog namespace,
   which is every crate that can reach one consumer; owner prefixes (`ERR_`,
   `BEADS_`, `ATM_`) keep it, and `duplicate_wires` checks it in each adapter
@@ -568,57 +534,6 @@ merge overlays in its Phase F (new docli work; today docli reads
   optional field stays at `/1`; removing or renaming a field, or changing a
   type, is `/2`. docli reads the current and previous major version and keeps
   unknown keys.
-
-## Appendix A. Decisions settled by the sc-error prototype
-
-Numbering follows the sc-error prototype's decision log (P1-P22 first
-round, P23-P29 revision round). Each is a decision the contract bead
-implements, not an option.
-
-| # | Decision | Reason |
-|---|---|---|
-| P1 | `Error` layout: `{ code: Option<Code>, class, severity, args: Vec<String>, message: String, source: Option<Arc<dyn Error+Send+Sync>>, details: Vec<Arc<dyn Any+Send+Sync>> }`; class and severity resolved at build; args kept only for `hint()` | Getters are field reads; args are stringified once |
-| P2 | `IntoArgs` replaced by `&[&dyn Display]` | No trait to learn, no generics in `new`; generated constructors build the slice from `impl Display` params |
-| P3 | `hint()` returns `String` | D2's own hint `"remove the edge {edge}"` has a placeholder, so it cannot be `&'static` |
-| P4 | `CodeRow.params` added | Message and hint may use different subsets of the placeholders, so binding by appearance order fails; D7 `placeholders` needs it anyway |
-| P5 | Constructor name written in the row (`WIRE as ctor(..)`), checked by a const assertion | `macro_rules!` cannot change case; no proc-macro; a mismatch is a compile error |
-| P6 | Statics live inside the const (`const X: Code = { static ROW..; Code::new(&ROW) }`) | No suffix identifiers needed (`macro_rules!` cannot paste); identity stays one static address; the workspace floor already allows it |
-| P7 | Classes are idents of the same call | A row cannot name another crate's class; a cross-library class is `with_class` on the result |
-| P8 | Bare items, no `pub mod codes` | `src/codes.rs` holds only the call and yields `crate::codes::X`; saves 2 lines; cost: `dead_code` if a consumer never uses a generated `pub` item in a private module (tests wrap the call in a `mod`) |
-| P9 | `Display` prints the message only | Like `thiserror` leaf errors; the cause chain is `source()` / `fields().sources`, so wrapping callers do not duplicate text |
-| P10 | `Debug` shows code, class, message, source and `details: N`; never a detail; `finish_non_exhaustive` | A detail is opaque `Any` and may hold paths or secrets; clippy `missing_fields_in_debug` |
-| P11 | `Clone`: yes, `Arc` for source and detail | Errors are stored in reports and re-emitted by adapters; `Box` forbids it |
-| P12 | No `PartialEq`/`Eq` on `Error`; `Class`, `Code`, `Severity` are `Eq + Hash` | Source and detail are opaque, so equality would be partial; tests compare `code()`, `class()`, `message()` |
-| P13 | `Send + Sync + 'static` enforced by a const assertion in `tests/error.rs` | Errors cross threads and `Box<dyn Error + Send + Sync>` |
-| P14 | `std::error::Error::source` returns the attached source only; `fields().sources` walks the chain | Standard semantics; reporters need the whole chain |
-| P15 | `with_source` replaces, not appends | D1 has one source; multiple causes nest through `with_source(inner_error)` |
-| P16 | `from_code` binds one arg (`{detail}`); other placeholders render `<missing:..>` | The run-time entry point carries one text |
-| P17 | `uncoded`: severity `Error`, hint empty, `code()` `None` | The v1.9.0 code-less render error |
-| P18 | `Error::severity()` added | `fields()` and the CLI need it without building all fields |
-| P19 | `Catalog` is plain `const` data with literal strings; no serde, no file writes | D7; the consumer serializes; no reading statics in const |
-| P20 | Hidden `__private::{ctor_matches, last}` are the only non-API public items | `last` lets an optional clause override a default inside a const initializer |
-| P21 | Never panics: `fill`, `new`, `message`, `hint` return text for any input | A reporting path must not fail; the only compile-time rejections are the const assertion and ordinary type errors |
-| P22 | Workspace lints apply (`unsafe_code = forbid`, pedantic); `#![deny(missing_docs)]`; generated constructors carry `#[allow(clippy::needless_pass_by_value, reason = "generated; callers pass temporaries")]` | M-LINT-OVERRIDE-EXPECT allows a reasoned allow on generated code |
-| P23 | Details are a type-keyed set: `Vec<Arc<dyn Any+Send+Sync>>`, one value per type; `with_detail::<T>` drops a held `T` then pushes; `detail::<T>()` is `find_map(downcast_ref)` | Composer needs location, include chain and recovery hints on one error; an empty set allocates nothing and the set is a handful of entries, so a linear scan is cheapest; same-typed payloads use newtypes |
-| P24 | `message()` is `&str`, rendered once at construction; `hint()` stays `String`, rendered on demand | Callers drop `Cow` (-3 lines); a hint is read only by reporters, so eager rendering would cost an allocation on every error |
-| P25 | `with_severity(self, Severity)` overrides the row severity for that error; `CATALOG` keeps the row severity | The composer picks severity per call site for validation and lint codes |
-| P26 | Catalog `description` is a keyed optional clause, catalog-only | A `{detail}` row documents itself; keyed so `since` and `deprecated` can follow |
-| P27 | `uncovered_classes` and `duplicate_wires` are plain `fn`s returning `Vec` | A failing assert shows the data; the check needs a set, so not const |
-| P28 | Multi-row codes are two rows sharing a wire, not `with_class` plus detail | Each variant keeps its own class, severity, message, hint and catalog entry; `Code` equality stays per row, so adapter tables and the catalog tell variants apart without reading a detail. `with_class` stays for the family-class sites (D2), where the message is identical and only the class moves |
-| P29 | Sharing is declared and checked: `shares WIRE` sets `shares_wire`; `duplicate_wires` allows a repeat only when the later row has the flag and reports a flagged row with no earlier row (an orphan) | An accidental duplicate wire, within or across crates, still fails; the primary row stays unflagged; the variant's const name is unique (its constructor is that name lower-cased) |
-
-Known limits, stated rather than hidden:
-
-- Identity by address assumes one copy of the crate that declares the rows.
-  A `dylib` boundary or a build that merges identical statics would break
-  equality; M-ISOLATE-DLL-STATE already forbids that.
-- A template that names an undeclared placeholder compiles and renders
-  `<missing:..>`; the D5 table test catches it.
-- If a consuming binary crate never uses a generated `pub` item inside a
-  private module, rustc's `dead_code` can fire. A library's `codes` module is
-  unaffected.
-- The hand copy in `tests/hand_expansion.rs` is a behavioural twin, not a text
-  diff of the macro output.
 
 ## Consequences
 

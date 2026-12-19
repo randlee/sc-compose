@@ -180,7 +180,7 @@ exception, `BeadComposeError`). Waits for beads.
 | `boundaries/<crate>/*.toml` `allowed_dependencies` += `"sc-error"` | each crate's own conversion bead: `sc-composer/public-facade.toml` (prototype edited it, 3+1 lines), `sc-composer-beads/host-neutral-library.toml`, `sc-compose-config/config-adapter.toml`, `sc-compose-reports/reports.toml`, `sc-compose-packs/template-packs.toml`, `sc-compose/cli-facade.toml`, `sc-compose-py/python-adapter.toml`, `sc-composer-beads-python/python-adapter.toml` | `allowed_dependents` of those files are unchanged |
 | `CLAUDE.md` | no code bead (rule 5 of intent.md); record bead comp-phase-aa.46 carries the exact new line for rule 14 | rules 2, 3, 11, 13, 15, 16 already name `sc-error`; rule 4 is a prohibition and unchanged; rule 14 (config) gains `sc-error` |
 | `CHANGELOG.md` | every bead adds its own lines under `[Unreleased]` | one line per removed or changed public item |
-| `sc-lint.toml` `[line_counts.exclusions]` | `w2_13`, the one owner: adds the composer, beads and config `codes.rs` entries, replaces beads' old `error/codes.rs` entry, removes the `code_table.rs` entry; `messages.rs` and `extract/error/rows.rs` entries stay | one owner in wave 2 |
+| `sc-lint.toml` `[line_counts.exclusions]` | each bead edits its own line (ADR-0029 D2): `w2_4` adds composer `codes.rs`, `w2_12` config `codes.rs`, `w2_8a` replaces beads' old `error/codes.rs` entry by the new `codes.rs`, `w2_7` removes the `code_table.rs` entry; `messages.rs` and `extract/error/rows.rs` entries stay | one line per bead |
 
 ## 3. Dependency edges
 
@@ -194,21 +194,7 @@ sc-error  <- sc-composer, sc-composer-beads, sc-compose-config, sc-compose-repor
 Existing edges are unchanged (`sc-composer-beads -> sc-composer`, `reports/packs -> sc-composer`,
 `packs -> config`, `CLI -> all libraries`, wheels per CLAUDE.md rules 3 and 13).
 
-Bead-level edges (a bead waits for the named item, not for a file):
-
-| Waiting bead (crate) | Waits for | Item |
-|---|---|---|
-| any conversion | `w1_1` | `sc_error::{Error, Class, Code, error_codes!, fill, ..}` |
-| composer `codes.rs` + detail types | `w1_1` | macro and `Error` |
-| composer call-site conversion | composer `codes.rs` | `sc_composer::codes::*` constructors, `with_class`/`with_severity` use |
-| composer old-table removal | composer call-site conversion | no remaining `DiagnosticCode` reference |
-| beads | `w1_1`; composer `diagnostics()` free fn (for `compose_failure`); composer `public_path_display` | |
-| reports, packs | composer `codes.rs` and free fns (`error_location`, `recovery_hints`, `diagnostics`) | `sc_composer::codes::err_*` |
-| config | `w1_1` only | `error_codes!`; composer's six rows removed in the composer bead (no code edge, a uniqueness edge: `duplicate_wires` over composer + config `ALL`) |
-| CLI | composer, beads, reports, packs, config all converted | each library's `CLASSES`, `ALL`, free fns |
-| python wheel | composer, reports, packs, config | `CLASSES`, `ALL`, `RecoveryHints`, `error_location` |
-| beads wheel | beads | `ALL`, `error_json`, `error_stage` |
-| catalog serialization (w3_6) | CLI, both wheels | `CATALOG` (already built in `w1_1`); overlay tables |
+Bead edges: in-pour edges are the `needs` of the requests; cross-wave edges are the one table in `post-pour-edges.md`.
 
 Cut constraints from the inventories (facts for the cutter, not decisions):
 
@@ -239,7 +225,7 @@ Owner decisions:
 
 | Bead | Decision | Recommended |
 |---|---|---|
-| comp-phase-aa.2 (closed) | semver: Rand ruled the minor bump 1.10.0 (2026-12-18) | requirements section 6 gains a named exception in ADR-0010 style (comp-phase-aa.14); w3_4 waits for it |
+| comp-phase-aa.2 (closed) | semver: Rand ruled the minor bump 1.10.0 (2026-12-18) | requirements section 6 gains a named exception in ADR-0010 style (comp-phase-aa.14); lands before w3_4 |
 | comp-phase-aa.20 (closed) | `ConfigWarning` shape | keep the enum; `code()` returns `sc_error::Code` |
 | comp-phase-aa.3 (closed) | scope: sc-sha, its adapters, sc-compose-config vs CLAUDE.md rules 8, 14, 17 | Rand 2026-12-19: option a, config in, sc-sha and its adapters out |
 

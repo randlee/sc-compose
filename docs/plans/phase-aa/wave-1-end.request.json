@@ -16,8 +16,7 @@
     ],
     "scope": [
       "crates/sc-error",
-      "crates/sc-compose/tests/error_contract.rs",
-      "scripts/capture_error_contract.py"
+      "crates/sc-compose/tests/error_contract.rs"
     ],
     "base_commit": "7ab93a75ab81ced88407e38c2f877953f92c25a4",
     "architect": "arch-comp",
