@@ -8,7 +8,7 @@
   "compose_variables": {
     "phase": "aa",
     "phase_lead": "team-lead",
-    "qa": "comp-qa",
+    "qa": "quality-mgr",
     "architect": "arch-comp",
     "waves": [
       "1",
