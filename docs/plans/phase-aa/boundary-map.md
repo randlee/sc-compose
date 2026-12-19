@@ -1,8 +1,9 @@
 # Phase aa boundary map
 
 Input for cutting waves 2-3 (hexide-sprint-plan-guidelines, "Cut from the boundary map").
-Waves 2-3 are not cut here: they wait for the beads prototype. Wave 1 is one contract
-bead, `w1_1`, in `wave-1.request.json`.
+Wave 1 is two beads in `wave-1.request.json`: `w1_1` (sc-error, comp-phase-aa.4.1) and `w1_2`
+(contract fixture, comp-phase-aa.4.2). Waves 2-3 are cut by their own planners from this map.
+Per-site rules for the composer live in ADR-0029 D2; this file points to them.
 
 Sources (measured):
 
@@ -99,7 +100,7 @@ Contract change: `BeadComposeError`, `BeadErrorClass`, `BeadCode` rows, `*_CODE`
 `spec()` become `codes.rs` + alias; `error_json(&Error)` and `error_stage(&Error)` are free
 functions; the crate's own `fill!` and `paths.rs` verbatim-prefix rule go (D4). Edge into
 composer: `render.rs:101 compose_failure(ComposeError)` reads composer's `diagnostics()`.
-Prototype pending (the figures that decide the cut of 2.2).
+Prototype `scratch/phase-aa-beads` `6602f679` (`crates/sc-composer-beads/PROTOTYPE-BEADS.md`): 52 rows, beads 6890 -> 6736 (-154), beads wheel -3, CLI -1; `error_json` is the `ErrorJson` `Serialize` wrapper; the conversion beads are in `docs/plans/phase-aa/work-sc-composer-beads.json`.
 
 ### 2.3 sc-compose-reports (cap 2352)
 
@@ -217,13 +218,11 @@ Cut constraints from the inventories (facts for the cutter, not decisions):
 
 ## 4. Existing beads superseded
 
-`wave-1.request.json` is replaced by the single contract bead `w1_1` (sc-error crate). The
-old wave-1 set is not part of this contract wave: `w1_1` (`just gate`, comp-ciq8l), `w1_2`
-(`just real-bd`, comp-p2i9j) and `w1_6` (docli 0.3.0) are already on develop (#1233 `f697a514`,
-`2651ef26`; #1232 `ecf5d093`); `w1_5` (prototype gate on `proto/sc-error`) is replaced by the
-scratch prototypes above and the not-yet-returned beads prototype; `w1_3` (comp-gy4re collector
-fix, upstream) and `w1_4` (comp-hnh2v.2 sc-publish re-vendor) are not in the new wave 1 and
-remain open (ANC-006 names them as wave-1 beads; see Open decisions).
+Wave 1 is `w1_1` and `w1_2`. The old wave-1 set is not part of it: `just gate`
+(comp-ciq8l) and `just real-bd` (comp-p2i9j) and docli 0.3.0 are on develop (#1233, #1232);
+the `proto/sc-error` prototype gate is replaced by the scratch prototypes; comp-gy4re and
+comp-hnh2v.2 stay open, related to wave 1 and not gating it (ANC-006 names them; placement
+is arch-comp's provisional ruling, reversible).
 
 `wave-2.request.json` and `wave-3.request.json` are left as they are; arch-comp rewrites them
 after the beads prototype. They contradict this design in these places:
@@ -231,68 +230,51 @@ after the beads prototype. They contradict this design in these places:
 | Existing bead | Contradiction | Disposition |
 |---|---|---|
 | `w2_2` create and publish `crates/sc-error` from `proto/sc-error` | the crate is `w1_1`; its paths list `boundaries/sc-error`, `release/publish-artifacts.toml`, `sc-lint.toml` | superseded by `w1_1`; its release/boundary parts are Open decisions |
-| `w2_1` contract fixture from base | none; it has no edge to `w1_1` | keep, rewrite only if the cut changes |
+| `w2_1` contract fixture from base | moved to wave 1 as `w1_2` | remove from wave 2 |
 | `w2_3` `public_path_display` | none | keep |
 | `w2_4` composer `codes.rs` (96 rows) | grammar: rows now `NAME as ctor(..) => ..`; 90 rows after config takes six; `with_class`, `with_severity`, `shares` rows added | rewrite |
 | `w2_5`-`w2_7` composer extract, families, old-table removal | row count, family-class table (14 sites), per-site severity, run-time codes as in 2.1; `ERR_EXTRACT_INVALID_REQUEST` class | rewrite |
 | `w2_8` beads | `shares` rows for two multi-row wires; four codes without variants; `CleanupFailed` | rewrite after the beads prototype |
 | `w2_9`, `w2_10` reports, packs | none in intent; constructor names `err_*` unchanged | keep, refresh counts |
 | `w2_11` workspace compiles | compile-forced edits; may shrink if the cut uses a bridge (constraint 1) | rewrite |
-| `w3_1`-`w3_3` CLI, wheels | `uncovered_classes`/`duplicate_wires` are the table-test helpers; config's six rows | refresh |
-| `w3_4` version 1.10.0 | `sc-error` is a caret requirement and has its own `rust-version` 1.83; it is not pinned to the workspace version | state that |
+| `w3_1`-`w3_3` CLI, wheels | `uncovered_classes`/`duplicate_wires` are the table-test helpers; config's six rows; the fixture assertion is `w1_2`'s test, unedited | refresh |
+| `w3_4` version 1.10.0 | `sc-error` is a caret requirement (`1.9`), not pinned to the workspace version | state that |
 | `w3_6` catalog | `CATALOG` emission is already in `w1_1` (its paths list "CATALOG emission in error_codes!"); only serialization, snapshot test, `schemas/catalog-1.json`, `docs/errors/*.errors.json` and overlays remain | narrow |
 | `intent.md` wave table and bead rules 1, 2, 6, 7 | name `proto/sc-error`, `Error::new(code, Vec<String>)`, `error_codes!` row syntax without `as ctor`, `codes` module, no per-bead budget | stale; bead briefs carry the current rule themselves until arch-comp rewrites intent.md |
 
-## 5. Open decisions (not settled by the sources)
+## 5. Decisions
 
-| Decision | Recommended | Options |
+Owner decisions (beads, plan proceeds on the recommended branch):
+
+| Bead | Decision | Recommended |
 |---|---|---|
-| Who declares the six `WARN_CONFIG_*` rows, and the shape of `ConfigWarning` / `Settings.warnings` | sc-compose-config declares them; `Settings.warnings` holds `sc_error::Error` (Warning) with the typed fields as a detail; composer rows and CLI mapping removed | (a) as recommended; (b) composer keeps the rows and config keeps a string table (duplicate stays); (c) keep the `ConfigWarning` enum with a `code()` returning `sc_error::Code` |
-| Release manifests (`release/publish-artifacts.toml`, `release/sc-publish-install.json`, generated by sc-publish) register `sc-error` before sc-composer in `publish_order` | register in the first bead that makes a published crate depend on `sc-error` (the unlisted-dependency check, comp-hnh2v.2, fires then), at the sc-publish source, not by hand | `w1_1` / first dependent / version bead |
-| `boundaries/sc-error/<name>.toml` (allowed_dependents) | add with the first dependent; the prototype lint passed without one | `w1_1` / first dependent / none |
-| `w1_3` (comp-gy4re) and `w1_4` (comp-hnh2v.2) placement (ANC-006 lists them as wave-1 beads) | pour them in wave 1 as disjoint, tooling-only siblings of `w1_1`, or move ANC-006's check to the phase-end | as listed, or a separate tooling wave |
-| Semver: major release required by requirements.md 2559-2571 and ADR-0010:37-46 vs Rand's minor 1.10.0 | none; DECISION PENDING with Rand (placeholder in ADR-0029) | minor as ruled / amend the two records / major |
-| Scope: sc-sha, its adapters, sc-compose-config vs CLAUDE.md rules 8, 14, 17 | none; DECISION PENDING with Rand (placeholder in ADR-0029) | config only (as drafted) / config + sc-sha family / neither |
-| `w2_1` contract fixture placement | pour with wave 1 (no edges, disjoint paths) so the fixture predates any conversion | wave 1 / start of wave 2 |
+| comp-phase-aa.2 | semver: requirements.md 2559-2571 and ADR-0010:37-46 vs Rand's minor 1.10.0 | keep 1.10.0 and amend both records (comp-phase-aa.14) |
+| comp-phase-aa.3 | scope: sc-sha, its adapters, sc-compose-config vs CLAUDE.md rules 8, 14, 17 | config in, sc-sha out |
 
-## 6. Baseline records to amend in this phase (not after)
+Provisional architect rulings (reversible within the phase; owner may overrule):
 
-Each is amended by the bead that changes the thing it describes, with the CHANGELOG line;
-none is edited by `w1_1`.
+| Question | Ruling |
+|---|---|
+| Who declares the six `WARN_CONFIG_*` rows | sc-compose-config; `Settings.warnings` holds `sc_error::Error` (Warning) with the typed fields as a detail; composer rows and CLI mapping removed (waits for comp-phase-aa.3) |
+| Release manifests (`release/publish-artifacts.toml`, `release/sc-publish-install.json`, generated) register `sc-error` before sc-composer | the first bead that makes a published crate depend on it, at the sc-publish source, never by hand |
+| `boundaries/sc-error/<name>.toml` | added by the first dependent bead |
+| comp-gy4re, comp-hnh2v.2 | related to wave 1, not gating |
+| Contract fixture placement | wave 1 (`w1_2`), so it predates any conversion |
 
-| Record | Lines | What changes |
-|---|---|---|
-| `docs/architecture.md` section 4, error module | 297-299 | one `sc_error::Error`, `codes.rs` rows |
-| `architecture.md` section 8.3 | 664-670 | class-to-outcome tables |
-| `architecture.md` section 11 | 913-938 | error contract and code list |
-| `architecture.md` section 18.1 | 1877-1913 | beads error surface |
-| `architecture.md` packs | 1551-1560 | `PackError` becomes the shared value |
-| `docs/requirements.md` FR-23.10 | 1589-1593 | error-code ownership |
-| error-code registry, "Error family" column | 3-11, 29, 110, 180, 239 | family column replaced by class; rows generated from `CATALOG` |
-| ADR-0021 | 125, 160-166 | beads error type |
-| ADR-0023 | 310-311 | error reference |
-| ADR-0013 | 53-67 | error reference |
-| ADR-0015 | 29 | error reference |
-| `docs/project-plan.md` | phase aa section; stale Release Rules 53-68 | add phase aa, replace the stale release rules |
+## 6. Baseline records amended in this phase (not after)
 
-## 7. Migration notes (a section of the release notes and CHANGELOG)
+Each is amended by its own record bead, blocked by the code bead that changes the thing it
+describes; none is edited by `w1_1`.
 
-One table maps each removed type or accessor to its replacement; the bead that removes an item
-writes its row. Known rows: `ComposeError` and the five families, `ExtractError`,
-`ReportsError`, `PackError`, `BeadComposeError` become `sc_error::Error` aliases;
-`DiagnosticCode` becomes `sc_error::Code` (`sc_composer::codes::X`); `ErrorClass` and
-`BeadErrorClass` become `sc_error::Class`; `ALL_CODES`/`CODE_ROWS` become `codes::ALL`;
-`.code()`, `.class()`, `.message()` stay as `Error` methods; `.recovery_hints()`,
-`.diagnostics()`, `.location()`, `.stage()`, JSON serialization become free functions
-(`recovery_hints`, `diagnostics`, `error_location`, `error_column`, `include_chain`,
-`error_stage`, `error_json`); `backtrace()` is removed; `WriteError`, `OutputCheckError`,
-`InvalidInputValueError` carry `sc_error::Code`; `ConfigWarning` per the scope decision.
+| Record | Lines | What changes | Bead |
+|---|---|---|---|
+| `docs/requirements.md` section 6; ADR-0010 | 2559-2571; 37-46 | minor-release exception for the sc-error change (if comp-phase-aa.2 is answered as recommended) | comp-phase-aa.14 |
+| `docs/requirements.md` FR-23.10 | 1589-1593 | beads codes are rows; `sc_error::Error` | comp-phase-aa.15 |
+| `docs/architecture.md` sections 4, 8.3, 11, 18.1 (composer rows) | 297-299, 664-670, 913-938, 1877-1912 | one `sc_error::Error`, classes | comp-phase-aa.16 |
+| `docs/architecture.md` 18.1 last row; ADR-0021 | 1913; 125, 160-166 | beads error type | comp-phase-aa.17 |
+| `docs/architecture.md` packs | 1551-1560 | `PackError` is the shared value | comp-phase-aa.18 |
+| `docs/error-code-registry.md` family column | 3-12, 29, 110, 180, 239 | class column; registry test reads the class | comp-phase-aa.19 |
+| `docs/project-plan.md` | phase aa section | written in the plan (this commit) | |
 
-## 8. Measurements requested for the go/no-go (evidence, not gates)
-
-- Release binary size and build time of `sc-compose` and the wheels before and after the
-  conversion (not measurable at `w1_1`: nothing links the crate; measured on the first
-  integration build and again at the wave-2 go/no-go).
-- A 144-row `error_codes!` call at the default recursion limit (in `w1_1`'s evidence step).
-- One before/after render with many missing-include probes (the error-construction hot path,
-  where each failed probe now builds an `Error`).
+ADRs 0013, 0015 and 0023 get no edit. The migration mapping (each removed type to its
+replacement) lives only in the CHANGELOG lines of the beads that remove items.

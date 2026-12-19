@@ -24,13 +24,16 @@ The beads and remaining-composer prototypes are still to report. They may change
   ADR-0010 (lines 37-46) require a major release for a breaking sc-composer API.
   This ADR removes public types (Consequences) and Rand ruled a minor bump,
   1.9.0 to 1.10.0 (2026-12-18). Whether that ruling overrides those two records,
-  or they are amended, is not decided; the plan keeps 1.10.0 until Rand rules.
+  or they are amended, is not decided; the plan keeps 1.10.0 until Rand rules
+  (decision bead comp-phase-aa.2; recommended: keep 1.10.0 and amend both
+  records in the version bead's wave).
 - **DECISION PENDING (scope).** Whether this phase also covers sc-sha, its two
   adapters and sc-compose-config. This ADR includes sc-compose-config
   (`ConfigWarning` duplicates the `WARN_CONFIG_*` wires; D2) and leaves sc-sha
   and its adapters out (they raise no error codes). CLAUDE.md rules 8 and 14
   restrict those crates' dependencies and rule 17 lets any crate depend on
-  `sc-error`; which wins for them is not decided.
+  `sc-error`; which wins for them is not decided (decision bead
+  comp-phase-aa.3; recommended: sc-compose-config in, sc-sha and its adapters out).
 
 ## Approval provenance
 
@@ -191,9 +194,8 @@ status and exception types are kept exactly.
 
 **Toolchain, requirement style and identity invariants.**
 
-- `sc-error` sets its own `rust-version = "1.83"`, the lowest toolchain that
-  lets a const reference a static (P6), not the workspace 1.98.1, so a shared
-  crate does not force this repository's floor on other repositories.
+- `sc-error` inherits the workspace `rust-version` (`rust-version.workspace =
+  true`), as every crate here does; it sets no toolchain floor of its own.
 - Published manifests that depend on `sc-error` use a caret requirement
   (`sc-error = "1.9"`), not the `=` pin that sc-sha uses. `Class` and `Code`
   identity is by row address, so every consumer in a build must resolve to one
@@ -259,7 +261,7 @@ sc_error::error_codes! {
   constructor per row. A library calls the macro from `src/codes.rs` and gets
   `crate::codes::X`, `crate::codes::ALL` (never glob-exported). Each class and
   code owns a hidden `static` row inside its const, so identity is one
-  address (consts referencing statics; workspace floor 1.98.1).
+  address (consts referencing statics).
 - `CATALOG` and the `description` clause are part of the crate in wave 1,
   not a later addition; only serialization, files and schema are later (D7).
 - The full worked expansion (from `rustc -Zunpretty=expanded`) is in the w1_1
@@ -301,7 +303,7 @@ Every library returns `sc_error::Error`; `ComposeError`, `BeadComposeError`,
 inherent methods or foreign-trait impls, so library-specific accessors
 (`recovery_hints()`, `diagnostics()`, JSON serialization) become free
 functions or a library-local extension trait, for example
-`pub fn error_json(err: &Error) -> serde_json::Value` in sc-composer-beads;
+`pub struct ErrorJson<'a>(pub &'a Error)` (a `Serialize` wrapper, not a `Value`: the workspace `serde_json` has no `preserve_order`, so a `Value` would sort `code, message, details, recovery` alphabetically and break byte identity) in sc-composer-beads;
 each is named in its bead and listed in CHANGELOG. Families,
 `ExtractError`, the report error enums, `BeadErrorClass`, `DiagnosticCode`,
 `ALL_CODES`/`CODE_ROWS`, duplicate `*_CODE` consts and every per-variant
@@ -356,8 +358,11 @@ from the round-2 plan review and the inventories):
   source chain through `fields()`.
 - `WriteError`, `OutputCheckError` and `InvalidInputValueError` stay as types
   and carry `sc_error::Code` in place of `DiagnosticCode` (CHANGELOG).
-- Beads `stage()` becomes a `BeadStage` detail read by
-  `error_stage(&Error) -> Option<BeadStage>`.
+- Beads `stage()` becomes `error_stage(&Error) -> Option<BeadStage>`: a per-row
+  stage table (`ROW_STAGES`) or, for `BEADS_PROCESS_OUTPUT_LIMIT`, a `BeadStage`
+  detail (prototype `6602f679`). `CleanupFailed` becomes the primary error plus a
+  private `Cleanup` detail, so code, stage, class, hint and JSON are the primary
+  error's with no delegation (`source()` no longer yields the primary error).
 
 **Family class (with_class).** v1.9.0 reports the class of the family that
 carries a code, not always the code's own class, and the CLI exit and the
@@ -455,54 +460,34 @@ and do not block phase aa.
 
 ### D8. Crossing bindings
 
-From a survey of randlee/beads-task-issue-tracker (2026-12-18): a Tauri app
-whose ~60 commands return `Result<T, String>`, with the UI classifying
-errors by substring. It shows what each kind of binding needs.
-
-- **Python and Go (UniFFI):** an adapter in the binding crate maps `Error`
-  to its exception or error record (`code`, `class`, `message`, `hint`). No
-  feature in `sc-error`.
-- **CLI:** `CLASS_EXIT` and `--json` from `fields()` with the CLI's own JSON
-  writer. No feature in `sc-error`.
-- **serde consumers (Tauri commands, HTTP problem+json):** need `Serialize`
-  on the error itself, which the orphan rule keeps out of the consumer. This
-  becomes an optional, default-off `serde` feature on `sc-error` that
-  serializes `ErrorFields`. It is built when the first serde consumer adopts
-  `sc-error`, not in phase aa (Hexide default 17).
-- **Details:** `detail` is `Any` and is readable only by Rust code that knows
-  the type. A detail that must cross a binding is converted by the adapter
-  that knows it, as beads `error_json` does today. A general serializable
-  detail hook is added with the `serde` feature, not before. `Debug` never
-  prints a detail (it may hold paths or secrets).
-- **Code lists for other languages** (TypeScript unions, Python and Go
-  constants) are generated from the D7 catalog files, not from Rust.
+- **Python and Go (UniFFI) and the CLI:** an adapter maps `Error` to its exception,
+  error record or `--json` object (`code`, `class`, `message`, `hint`) from
+  `fields()`. No feature in `sc-error`.
+- **serde consumers (Tauri commands, HTTP problem+json):** need `Serialize` on
+  the error, which the orphan rule keeps out of the consumer. An optional,
+  default-off `serde` feature on `sc-error` serializing `ErrorFields` is built
+  when the first serde consumer adopts it, not in phase aa (Hexide default 17).
+- **Details:** `detail` is `Any`; a detail that crosses a binding is converted
+  by the adapter that knows its type (beads `error_json` today). `Debug` never
+  prints a detail.
+- **Code lists for other languages** are generated from the D7 catalog files.
 
 ## Prototype gate
 
-Status at this amendment. The first draft required a wave-1 prototype on a
-`proto/` branch before any implementation wave. Two of three measurements are
-in:
+Settled by the prototypes (`0e085661` sc-error, 474 production lines by sc-lint 0.8.9;
+`26f16be6` Include family, -2.0 lines per site, CLI output byte-identical over 7
+Include codes). `sc-error` lands first as its own contract bead (wave 1): its API
+is settled by measurement, nothing depends on it yet, and every later bead needs
+it. Line counts are reported, not a stop condition (Rand, 2026-12-18); each
+`plan.toml` cap is a hard limit and a breach is a wave-end finding. sc-compose
+crates are counted per crate with sc-lint 0.8.9, the files the change deletes or
+replaces counting as production before and after; `sc-error` is counted on its
+own (it leaves this repository, D1).
 
-| Measurement | Result |
-|---|---|
-| `sc-error` (`0e085661`) | 474 production lines (sc-lint 0.8.9); `just lint "" windows` passes (15 steps incl. `check-xwin`, `clippy-xwin`); counted outside the repo totals |
-| Include family on `sc_error` (`26f16be6`) | sc-composer +12 production lines with a prototype-only bridge of about 24 lines and a 7-line `Cow` ripple that the full conversion does not have (about -19 by subtraction, not measured); `cargo test --workspace` 1875 passed; wheel pytest 165 passed; CLI output byte-identical over 7 Include codes; 12 sites average -2.0 lines |
-| sc-composer-beads conversion, remaining composer slice | pending (beads prototype) |
-
-Decision: `sc-error` lands first as its own contract bead (wave 1), because
-its API is settled by measurement, nothing depends on it yet, and every later
-bead needs it. Waves 2-3 are cut from the boundary map after the beads
-prototype reports. Line counts are measured and reported, not a stop
-condition (Rand, 2026-12-18). sc-compose crates are counted per crate with
-sc-lint 0.8.9; the files the change deletes or replaces count as production
-before and after. `sc-error` is counted on its own: it leaves this repository
-(D1), so its lines are outside sc-compose's totals. No sc-compose crate may
-exceed its `plan.toml` cap.
-
-Go for waves 2-3: `cargo test --workspace` and the real-bd suite (pinned bd)
-pass; the contract table (D5) matches; `sc-error` names nothing from any one
-repo (ANC-009). No-go: the phase stops after wave 1 and the failure is
-reported; `sc-error` stays as an unused crate.
+Go for waves 2-3: `cargo test --workspace` and the real-bd suite (pinned bd) pass;
+the contract table (D5) matches; `sc-error` names nothing from any one repo
+(ANC-009). No-go: the phase stops after wave 1 and the failure is reported;
+`sc-error` stays as an unused crate.
 
 ### D7. Error catalog for documentation
 
@@ -522,7 +507,8 @@ merge overlays in its Phase F (new docli work; today docli reads
   and one overlay file per adapter, keyed by code. A snapshot test serializes
   `CATALOG`; it regenerates the file only under an explicit command or
   environment variable and otherwise fails on any diff (the same pattern as
-  sc-runtime#436 for OpenAPI). `<cli> errors --json` may print the same data.
+  sc-runtime#436 for OpenAPI). `<cli> errors --json` may print the same data; a CLI command added for it
+  carries the obligations of any new command (FR-22, FR-26, FR-31) and is its own bead.
 - **Base fields** (per crate): `schema: "sc-error/catalog/1"`, crate,
   version, classes `[{name, description}]`, and errors `[{code, crate,
   module, class, severity, message, placeholders: [{name, type?,
@@ -565,7 +551,7 @@ implements, not an option.
 | P3 | `hint()` returns `String` | D2's own hint `"remove the edge {edge}"` has a placeholder, so it cannot be `&'static` |
 | P4 | `CodeRow.params` added | Message and hint may use different subsets of the placeholders, so binding by appearance order fails; D7 `placeholders` needs it anyway |
 | P5 | Constructor name written in the row (`WIRE as ctor(..)`), checked by a const assertion | `macro_rules!` cannot change case; no proc-macro; a mismatch is a compile error |
-| P6 | Statics live inside the const (`const X: Code = { static ROW..; Code::new(&ROW) }`) | No suffix identifiers needed (`macro_rules!` cannot paste); identity stays one static address; needs Rust 1.83+, floor is 1.98.1 |
+| P6 | Statics live inside the const (`const X: Code = { static ROW..; Code::new(&ROW) }`) | No suffix identifiers needed (`macro_rules!` cannot paste); identity stays one static address; the workspace floor already allows it |
 | P7 | Classes are idents of the same call | A row cannot name another crate's class; a cross-library class is `with_class` on the result |
 | P8 | Bare items, no `pub mod codes` | `src/codes.rs` holds only the call and yields `crate::codes::X`; saves 2 lines; cost: `dead_code` if a consumer never uses a generated `pub` item in a private module (tests wrap the call in a `mod`) |
 | P9 | `Display` prints the message only | Like `thiserror` leaf errors; the cause chain is `source()` / `fields().sources`, so wrapping callers do not duplicate text |

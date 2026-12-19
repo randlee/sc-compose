@@ -2263,3 +2263,19 @@ The w-5 suite exercises server-mode dirty/clean detection, partial-failure
 recovery and graph-cycle refusal against an isolated real bd/Dolt database.
 Pour and repour refuse a cycle before any graph write. The w-6 campaign also
 records a real-bd cycle-refusal probe.
+
+## Phase AA — sc-error, One Shared Error Value
+
+Phase aa implements ADR-0029: a new `sc-error` crate holds one `Error` value and the
+`error_codes!` macro; each library declares its errors once; the CLI and both wheels read
+one class table each. Wire codes, classes, exit statuses, `--json` fields and Python
+exception types stay as in v1.9.0 (proved by a fixture captured before any conversion).
+Plan: `docs/plans/phase-aa/` (intent, anchors, `plan.toml` caps, boundary map); live
+Beads epic `comp-phase-aa`; integration branch `integrate/phase-aa`. Release 1.10.0 (minor),
+pending the semver decision bead.
+
+| Wave | Deliverable |
+| --- | --- |
+| 1 | `crates/sc-error` (contract bead); v1.9.0 error contract fixture and CLI reader test |
+| 2 | sc-composer, sc-composer-beads, sc-compose-config, reports and packs converted onto `sc-error` (one landing unit) |
+| 3 | CLI `CLASS_EXIT`, wheel class tables and `error_codes()` parity, error catalog for docli, version 1.10.0 |
