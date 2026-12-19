@@ -503,7 +503,10 @@ merge overlays in its Phase F (new docli work; today docli reads
   appears with the same `code` and `shares_wire: true`; the consumer groups on
   it (one base row per code).
 - **Files.** One committed file per crate, `docs/errors/<crate>.errors.json`,
-  and one overlay file per adapter, keyed by code. A snapshot test serializes
+  and one overlay file per adapter, keyed by code, generated from the class tables
+  (`CLASS_EXIT`, `CLASS_EXCEPTION`); codes raised at a `with_class` site have no overlay
+  value (listed once as `CLASS_OVERRIDDEN`, written to the overlay's `omitted` list), and the
+  CLI overlay test also pins the 15 `with_class` sites of D2. A snapshot test serializes
   `CATALOG`; it regenerates the file only under an explicit command or
   environment variable and otherwise fails on any diff (the same pattern as
   sc-runtime#436 for OpenAPI). `<cli> errors --json` may print the same data; a CLI command added for it

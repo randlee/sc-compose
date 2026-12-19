@@ -189,7 +189,11 @@ ATM's work.
 
 Bead w3_6 delivers the ADR-0029 D7 catalog, with doc-lead@docli (randlee/docli#104)
 as its consumer; on landing, notify doc-lead@docli and comment on
-randlee/docli#104.
+randlee/docli#104. Rand 2026-12-19 kept the overlays (the wheel doc source): three overlay files generated
+from `CLASS_EXIT` / `CLASS_EXCEPTION`, `CLASS_OVERRIDDEN`, the `omitted` list and one snapshot test per
+overlay; the separate `.with_class` count test and `test_error_catalog.py` were dropped (covered by
+`every_code_keeps_its_v190_python_exception`, `beads_codes_keep_the_v190_exit_rule` and the code-table
+coverage tests); w3_6 line budget stays 0 (tests are not counted). Edges w3_6 -> w2_13, w2_14 stay.
 
 ## Out of scope
 
