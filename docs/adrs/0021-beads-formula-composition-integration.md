@@ -7,6 +7,8 @@ authored until the remaining pre-source gate items (CLAUDE.md/architecture.md
 boundary amendment, sc-lint negative boundary fixture) are separately
 satisfied per sprint R.1's pre-source gate.
 
+Amended by ADR-0029: the error type is sc_error::Error (BeadComposeError is an alias); the BeadComposeError variants listed below are rows of the error_codes! call in codes.rs and the stable codes are unchanged.
+
 Extended by [ADR-0023](0023-beads-attach-and-by-path-pour.md) (attach and
 by-path pour). Nothing in this ADR is withdrawn.
 
