@@ -2,20 +2,7 @@
   "base": "09672ed4c2f77681e722cad3725559454b4380fd",
   "cases": [
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "main.md",
-        "--json"
-      ],
-      "class": "Render",
-      "code": "ERR_RENDER_TEMPLATE",
       "exit": 2,
-      "expect_exit": null,
       "id": "render_template",
       "json": {
         "diagnostics": [
@@ -26,38 +13,21 @@
             "code": "ERR_RENDER_TEMPLATE",
             "column": 8,
             "include_chain": [
-              "/private<ROOT>/main.md",
-              "/private<ROOT>/child.md"
+              "<ROOT>/main.md",
+              "<ROOT>/child.md"
             ],
             "line": 2,
             "message": "",
-            "path": "/private<ROOT>/child.md",
+            "path": "<ROOT>/child.md",
             "severity": "error"
           }
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScRenderError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "main.md",
-        "--json"
-      ],
-      "class": "Validation",
-      "code": "ERR_VAL_UNBOUND_VARIABLE",
       "exit": 2,
-      "expect_exit": null,
       "id": "val_unbound_variable",
       "json": {
         "diagnostics": [
@@ -68,38 +38,21 @@
             "code": "ERR_VAL_UNBOUND_VARIABLE",
             "column": 4,
             "include_chain": [
-              "/private<ROOT>/main.md",
-              "/private<ROOT>/child.md"
+              "<ROOT>/main.md",
+              "<ROOT>/child.md"
             ],
             "line": 2,
             "message": "",
-            "path": "/private<ROOT>/child.md",
+            "path": "<ROOT>/child.md",
             "severity": "error"
           }
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScValidationError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}/repo",
-        "--file",
-        "template.md.j2",
-        "--json"
-      ],
-      "class": "Include",
-      "code": "ERR_INCLUDE_ESCAPE",
       "exit": 2,
-      "expect_exit": null,
       "id": "include_escape",
       "json": {
         "diagnostics": [
@@ -107,7 +60,7 @@
             "code": "ERR_INCLUDE_ESCAPE",
             "column": null,
             "include_chain": [
-              "/private<ROOT>/repo/template.md.j2"
+              "<ROOT>/repo/template.md.j2"
             ],
             "line": null,
             "message": "",
@@ -117,27 +70,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScIncludeError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": true
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}/repo",
-        "--file",
-        "template.md.j2",
-        "--json"
-      ],
-      "class": "Include",
-      "code": "ERR_INCLUDE_NOT_FOUND",
       "exit": 2,
-      "expect_exit": null,
       "id": "include_not_found",
       "json": {
         "diagnostics": [
@@ -148,7 +84,7 @@
             "code": "ERR_INCLUDE_NOT_FOUND",
             "column": null,
             "include_chain": [
-              "/private<ROOT>/repo/template.md.j2"
+              "<ROOT>/repo/template.md.j2"
             ],
             "line": null,
             "message": "",
@@ -158,29 +94,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScIncludeError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": true
+      }
     },
     {
-      "argv": [
-        "resolve",
-        "--mode",
-        "profile",
-        "--root",
-        "{root}/root",
-        "--kind",
-        "agent",
-        "--agent",
-        "only",
-        "--json"
-      ],
-      "class": "Resolve",
-      "code": "ERR_RESOLVE_ESCAPE",
       "exit": 3,
-      "expect_exit": null,
       "id": "resolve_escape",
       "json": {
         "diagnostics": [
@@ -196,29 +113,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScResolveError",
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": true
+      }
     },
     {
-      "argv": [
-        "resolve",
-        "--mode",
-        "profile",
-        "--root",
-        "{root}",
-        "--kind",
-        "agent",
-        "--agent",
-        "ambiguous",
-        "--json"
-      ],
-      "class": "Resolve",
-      "code": "ERR_RESOLVE_AMBIGUOUS",
       "exit": 3,
-      "expect_exit": null,
       "id": "resolve_ambiguous",
       "json": {
         "diagnostics": [
@@ -234,29 +132,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScResolveError",
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": true
+      }
     },
     {
-      "argv": [
-        "resolve",
-        "--mode",
-        "profile",
-        "--root",
-        "{root}",
-        "--kind",
-        "agent",
-        "--agent",
-        "looponly",
-        "--json"
-      ],
-      "class": "Include",
-      "code": "ERR_INCLUDE_FILESYSTEM_LOOP",
       "exit": 3,
-      "expect_exit": 3,
       "id": "include_filesystem_loop",
       "json": {
         "diagnostics": [
@@ -275,27 +154,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScIncludeError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": true
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}/root",
-        "--file",
-        "missing.j2",
-        "--json"
-      ],
-      "class": "Resolve",
-      "code": "ERR_RESOLVE_NOT_FOUND",
       "exit": 3,
-      "expect_exit": null,
       "id": "resolve_not_found",
       "json": {
         "diagnostics": [
@@ -314,30 +176,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScResolveError",
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": true
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "template.j2",
-        "--variable-delimiters",
-        "",
-        "",
-        "--json"
-      ],
-      "class": "Config",
-      "code": "ERR_CONFIG_PARSE",
       "exit": 3,
-      "expect_exit": null,
       "id": "config_parse",
       "json": {
         "diagnostics": [
@@ -357,32 +199,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "template.j2",
-        "--variable-delimiters",
-        "<<",
-        ">>",
-        "--output",
-        "{root}",
-        "--json"
-      ],
-      "class": "Render",
-      "code": "ERR_RENDER_WRITE",
       "exit": 2,
-      "expect_exit": null,
       "id": "render_write",
       "json": {
         "diagnostics": [
@@ -401,29 +221,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScRenderError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "value.json.j2",
-        "--var-file",
-        "{root}/inf.yaml",
-        "--json"
-      ],
-      "class": "Validation",
-      "code": "ERR_VAL_OBJECT_SHAPE",
       "exit": 3,
-      "expect_exit": 3,
       "id": "val_object_shape",
       "json": {
         "diagnostics": [
@@ -439,25 +240,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScValidationError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "bead",
-        "repour",
-        "plan.formula.toml.j2",
-        "--root",
-        "bad id!",
-        "--json"
-      ],
-      "class": "execution",
-      "code": "BEADS_GRAPH_ID_INVALID",
       "exit": 2,
-      "expect_exit": null,
       "id": "beads_graph_id_invalid",
       "json": {
         "diagnostics": [],
@@ -475,24 +261,10 @@
           "schema": "sc-compose/beads/v1"
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": "validate",
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "bead",
-        "validate",
-        "--request",
-        "{root}/request.json",
-        "--json"
-      ],
-      "class": "request",
-      "code": "BEADS_REQUEST_DESERIALIZATION_FAILED",
       "exit": 3,
-      "expect_exit": null,
       "id": "beads_request_deserialization_failed",
       "json": {
         "diagnostics": [],
@@ -507,24 +279,10 @@
           "schema": "sc-compose/beads/v1"
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "bead",
-        "validate",
-        "--request",
-        "{root}/missing-request.json",
-        "--json"
-      ],
-      "class": "request",
-      "code": "BEADS_REQUEST_READ_FAILED",
       "exit": 3,
-      "expect_exit": null,
       "id": "beads_request_read_failed_first",
       "json": {
         "diagnostics": [],
@@ -542,24 +300,10 @@
           "schema": "sc-compose/beads/v1"
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "bead",
-        "render",
-        "--request",
-        "{root}/missing.json",
-        "--json"
-      ],
-      "class": "request",
-      "code": "BEADS_REQUEST_READ_FAILED",
       "exit": 3,
-      "expect_exit": null,
       "id": "beads_request_read_failed",
       "json": {
         "diagnostics": [],
@@ -577,24 +321,10 @@
           "schema": "sc-compose/beads/v1"
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "bead",
-        "render",
-        "--request",
-        "{root}/request.json",
-        "--json"
-      ],
-      "class": "request",
-      "code": "BEADS_TEMPLATE_PATH_INVALID",
       "exit": 3,
-      "expect_exit": null,
       "id": "beads_template_path_invalid",
       "json": {
         "diagnostics": [],
@@ -609,23 +339,10 @@
           "schema": "sc-compose/beads/v1"
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/missing-occurrence.xml.j2",
-        "{root}/missing-occurrence.xml",
-        "--json"
-      ],
-      "class": "Notice",
-      "code": "WARN_EXTRACT_NOT_OBSERVED",
       "exit": 0,
-      "expect_exit": null,
       "id": "extract_not_observed",
       "json": {
         "diagnostics": [
@@ -671,25 +388,10 @@
           ]
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": null,
-      "table_exit": 0,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/same-variable-conflicting-occurrences.xml.j2",
-        "{root}/same-variable-conflicting-occurrences.xml",
-        "--include",
-        "bad/name",
-        "--json"
-      ],
-      "class": "Config",
-      "code": "ERR_EXTRACT_INVALID_REQUEST",
       "exit": 3,
-      "expect_exit": null,
       "id": "extract_invalid_request",
       "json": {
         "diagnostics": [
@@ -708,23 +410,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/ambiguous-adjacent.xml.j2",
-        "{root}/ambiguous-adjacent.xml",
-        "--json"
-      ],
-      "class": "Extract",
-      "code": "ERR_EXTRACT_AMBIGUOUS",
       "exit": 2,
-      "expect_exit": null,
       "id": "extract_ambiguous",
       "json": {
         "diagnostics": [
@@ -743,23 +432,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/template.json.j2",
-        "{root}/missing.json",
-        "--json"
-      ],
-      "class": "Config",
-      "code": "ERR_CONFIG_READ",
       "exit": 3,
-      "expect_exit": null,
       "id": "config_read",
       "json": {
         "diagnostics": [
@@ -781,23 +457,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/xml-dirty-prefix.xml.j2",
-        "{root}/xml-dirty-prefix.xml",
-        "--json"
-      ],
-      "class": "Notice",
-      "code": "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED",
       "exit": 0,
-      "expect_exit": null,
       "id": "extract_dirty_prefix_stripped",
       "json": {
         "diagnostics": [
@@ -865,23 +528,10 @@
           ]
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": null,
-      "table_exit": 0,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/malformed.xml.j2",
-        "{root}/malformed.xml",
-        "--json"
-      ],
-      "class": "Extract",
-      "code": "ERR_EXTRACT_MALFORMED",
       "exit": 2,
-      "expect_exit": null,
       "id": "extract_malformed",
       "json": {
         "diagnostics": [
@@ -900,23 +550,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/unsupported-filter.xml.j2",
-        "{root}/unsupported-filter.xml",
-        "--json"
-      ],
-      "class": "Extract",
-      "code": "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
       "exit": 2,
-      "expect_exit": null,
       "id": "extract_template_unsupported",
       "json": {
         "diagnostics": [
@@ -935,23 +572,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/xml-dirty-prefix-doctype.xml.j2",
-        "{root}/xml-dirty-prefix-doctype.xml",
-        "--json"
-      ],
-      "class": "Extract",
-      "code": "ERR_EXTRACT_UNSUPPORTED",
       "exit": 2,
-      "expect_exit": null,
       "id": "extract_unsupported",
       "json": {
         "diagnostics": [
@@ -970,25 +594,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/deep.xml.j2",
-        "{root}/deep.xml",
-        "--format",
-        "xml",
-        "--json"
-      ],
-      "class": "Extract",
-      "code": "ERR_EXTRACT_INPUT_LIMIT",
       "exit": 2,
-      "expect_exit": null,
       "id": "extract_input_limit",
       "json": {
         "diagnostics": [
@@ -1007,29 +616,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "deep.json.j2",
-        "--output",
-        "{root}/records.jsonl",
-        "--json"
-      ],
-      "class": "Render",
-      "code": "ERR_RENDER_JSON_DEPTH_LIMIT",
       "exit": 2,
-      "expect_exit": null,
       "id": "render_json_depth_limit",
       "json": {
         "diagnostics": [
@@ -1042,33 +632,16 @@
             "include_chain": [],
             "line": 1,
             "message": "",
-            "path": "/private<ROOT>/deep.json.j2",
+            "path": "<ROOT>/deep.json.j2",
             "severity": "error"
           }
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScRenderError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "validate",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "cmt.md.j2",
-        "--json"
-      ],
-      "class": "Validation",
-      "code": "ERR_VAL_UNDECLARED_TOKEN",
       "exit": 0,
-      "expect_exit": 0,
       "id": "val_undeclared_token",
       "json": {
         "diagnostics": [
@@ -1078,7 +651,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/cmt.md.j2",
+            "path": "<ROOT>/cmt.md.j2",
             "severity": "warning"
           },
           {
@@ -1087,7 +660,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/cmt.md.j2",
+            "path": "<ROOT>/cmt.md.j2",
             "severity": "warning"
           }
         ],
@@ -1099,7 +672,7 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/cmt.md.j2",
+              "path": "<ROOT>/cmt.md.j2",
               "severity": "warning"
             },
             {
@@ -1108,33 +681,21 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/cmt.md.j2",
+              "path": "<ROOT>/cmt.md.j2",
               "severity": "warning"
             }
           ],
           "json_escape_mode": null,
           "output_format": "text",
           "state": "static_only",
-          "template": "/private<ROOT>/cmt.md.j2",
+          "template": "<ROOT>/cmt.md.j2",
           "valid": true
         },
         "schema_version": "1"
-      },
-      "python": "ScValidationError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "help",
-        "not-a-real-topic",
-        "--json"
-      ],
-      "class": "Config",
-      "code": "ERR_CONFIG_HELP_TOPIC_NOT_FOUND",
       "exit": 3,
-      "expect_exit": null,
       "id": "config_help_topic_not_found",
       "json": {
         "diagnostics": [
@@ -1153,32 +714,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "record.json.j2",
-        "--strict",
-        "--unknown-var-mode",
-        "error",
-        "--append",
-        "{root}/records.jsonl",
-        "--json"
-      ],
-      "class": "Validation",
-      "code": "ERR_VAL_MISSING_REQUIRED",
       "exit": 2,
-      "expect_exit": null,
       "id": "val_missing_required",
       "json": {
         "diagnostics": [
@@ -1186,37 +725,23 @@
             "code": "ERR_VAL_MISSING_REQUIRED",
             "column": null,
             "hints": [
-              "inspect path: /private<ROOT>/record.json.j2"
+              "inspect path: <ROOT>/record.json.j2"
             ],
             "include_chain": [
-              "/private<ROOT>/record.json.j2"
+              "<ROOT>/record.json.j2"
             ],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/record.json.j2",
+            "path": "<ROOT>/record.json.j2",
             "severity": "error"
           }
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScValidationError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "lint",
-        "payload.json.j2",
-        "--root",
-        "{root}",
-        "--json"
-      ],
-      "class": "Validation",
-      "code": "ERR_JSON_MODE_CONTRACT",
       "exit": 2,
-      "expect_exit": null,
       "id": "json_mode_contract",
       "json": {
         "diagnostics": [
@@ -1224,11 +749,11 @@
             "code": "ERR_JSON_MODE_CONTRACT",
             "column": 12,
             "include_chain": [
-              "/private<ROOT>/payload.json.j2"
+              "<ROOT>/payload.json.j2"
             ],
             "line": 1,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "error"
           }
         ],
@@ -1240,11 +765,11 @@
                 "code": "ERR_JSON_MODE_CONTRACT",
                 "column": 12,
                 "include_chain": [
-                  "/private<ROOT>/payload.json.j2"
+                  "<ROOT>/payload.json.j2"
                 ],
                 "line": 1,
                 "message": "",
-                "path": "/private<ROOT>/payload.json.j2",
+                "path": "<ROOT>/payload.json.j2",
                 "severity": "error"
               },
               "diagnostic_code": "ERR_JSON_MODE_CONTRACT",
@@ -1254,7 +779,7 @@
               },
               "migration_recommendation": "Template uses legacy JSON escape mode. Migrate to bare placeholders (auto mode) to avoid double-quoting issues. See docs/migration/json-escape-mode.md",
               "mode": "auto",
-              "template": "/private<ROOT>/payload.json.j2"
+              "template": "<ROOT>/payload.json.j2"
             }
           ],
           "templates": [
@@ -1264,46 +789,27 @@
                   "code": "ERR_JSON_MODE_CONTRACT",
                   "column": 12,
                   "include_chain": [
-                    "/private<ROOT>/payload.json.j2"
+                    "<ROOT>/payload.json.j2"
                   ],
                   "line": 1,
                   "message": "",
-                  "path": "/private<ROOT>/payload.json.j2",
+                  "path": "<ROOT>/payload.json.j2",
                   "severity": "error"
                 }
               ],
               "json_escape_mode": "auto",
               "output_format": "json",
               "state": "static_only",
-              "template": "/private<ROOT>/payload.json.j2"
+              "template": "<ROOT>/payload.json.j2"
             }
           ],
           "valid": false
         },
         "schema_version": "1"
-      },
-      "python": "ScValidationError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "validate",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "payload.json.j2",
-        "--var",
-        "value=hello",
-        "--json"
-      ],
-      "class": "Notice",
-      "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
       "exit": 0,
-      "expect_exit": null,
       "id": "json_legacy_escape_mode",
       "json": {
         "diagnostics": [
@@ -1313,7 +819,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
           },
           {
@@ -1322,7 +828,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
           }
         ],
@@ -1334,7 +840,7 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.json.j2",
+              "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
             },
             {
@@ -1343,40 +849,21 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.json.j2",
+              "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
             }
           ],
           "json_escape_mode": "legacy",
           "output_format": "json",
           "state": "static_only",
-          "template": "/private<ROOT>/payload.json.j2",
+          "template": "<ROOT>/payload.json.j2",
           "valid": true
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": null,
-      "table_exit": 0,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "record.json.j2",
-        "--append",
-        "{root}/records.jsonl",
-        "--json"
-      ],
-      "class": "Render",
-      "code": "ERR_RENDER_APPEND_NOT_OBJECT",
       "exit": 2,
-      "expect_exit": null,
       "id": "render_append_not_object",
       "json": {
         "diagnostics": [
@@ -1395,29 +882,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScRenderError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "record.json.j2",
-        "--append",
-        "{root}/records.jsonl",
-        "--json"
-      ],
-      "class": "Render",
-      "code": "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
       "exit": 2,
-      "expect_exit": null,
       "id": "render_append_no_final_newline",
       "json": {
         "diagnostics": [
@@ -1436,29 +904,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScRenderError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "text.md.j2",
-        "--append",
-        "{root}/records.jsonl",
-        "--json"
-      ],
-      "class": "Render",
-      "code": "ERR_RENDER_JSON_MALFORMED",
       "exit": 2,
-      "expect_exit": null,
       "id": "render_json_malformed",
       "json": {
         "diagnostics": [
@@ -1471,37 +920,16 @@
             "include_chain": [],
             "line": 1,
             "message": "",
-            "path": "/private<ROOT>/text.md.j2",
+            "path": "<ROOT>/text.md.j2",
             "severity": "error"
           }
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScRenderError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "record.json.j2",
-        "--var-file",
-        "{root}/vars.json",
-        "--append",
-        "{root}/records.jsonl",
-        "--json"
-      ],
-      "class": "Config",
-      "code": "ERR_CONFIG_VARFILE",
       "exit": 3,
-      "expect_exit": null,
       "id": "config_varfile",
       "json": {
         "diagnostics": [
@@ -1517,36 +945,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "record.json.j2",
-        "--var",
-        "name=\"Ada\"",
-        "--var",
-        "unexpected=true",
-        "--strict",
-        "--unknown-var-mode",
-        "error",
-        "--append",
-        "{root}/records.jsonl",
-        "--json"
-      ],
-      "class": "Validation",
-      "code": "ERR_VAL_EXTRA_INPUT",
       "exit": 2,
-      "expect_exit": null,
       "id": "val_extra_input",
       "json": {
         "diagnostics": [
@@ -1554,12 +956,12 @@
             "code": "ERR_VAL_EXTRA_INPUT",
             "column": null,
             "hints": [
-              "inspect path: /private<ROOT>/record.json.j2"
+              "inspect path: <ROOT>/record.json.j2"
             ],
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/record.json.j2",
+            "path": "<ROOT>/record.json.j2",
             "severity": "error"
           },
           {
@@ -1568,35 +970,16 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/record.json.j2",
+            "path": "<ROOT>/record.json.j2",
             "severity": "error"
           }
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScValidationError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "jagged-array-values.md.j2",
-        "--var-file",
-        "{root}/vars.json",
-        "--json"
-      ],
-      "class": "Validation",
-      "code": "ERR_VAL_ARRAY_SHAPE_MISMATCH",
       "exit": 2,
-      "expect_exit": null,
       "id": "val_array_shape_mismatch",
       "json": {
         "diagnostics": [
@@ -1604,42 +987,23 @@
             "code": "ERR_VAL_ARRAY_SHAPE_MISMATCH",
             "column": 5,
             "hints": [
-              "inspect path: /private<ROOT>/jagged-array-values.md.j2"
+              "inspect path: <ROOT>/jagged-array-values.md.j2"
             ],
             "include_chain": [
-              "/private<ROOT>/jagged-array-values.md.j2"
+              "<ROOT>/jagged-array-values.md.j2"
             ],
             "line": 10,
             "message": "",
-            "path": "/private<ROOT>/jagged-array-values.md.j2",
+            "path": "<ROOT>/jagged-array-values.md.j2",
             "severity": "error"
           }
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScValidationError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "validate",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "template.md.j2",
-        "--var",
-        "task_id=SC-1",
-        "--json"
-      ],
-      "class": "Notice",
-      "code": "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
       "exit": 0,
-      "expect_exit": null,
       "id": "val_conflicting_default_sections",
       "json": {
         "diagnostics": [
@@ -1649,7 +1013,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/template.md.j2",
+            "path": "<ROOT>/template.md.j2",
             "severity": "warning"
           },
           {
@@ -1658,7 +1022,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/template.md.j2",
+            "path": "<ROOT>/template.md.j2",
             "severity": "info"
           }
         ],
@@ -1670,7 +1034,7 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/template.md.j2",
+              "path": "<ROOT>/template.md.j2",
               "severity": "warning"
             },
             {
@@ -1679,38 +1043,21 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/template.md.j2",
+              "path": "<ROOT>/template.md.j2",
               "severity": "info"
             }
           ],
           "json_escape_mode": null,
           "output_format": "text",
           "state": "static_only",
-          "template": "/private<ROOT>/template.md.j2",
+          "template": "<ROOT>/template.md.j2",
           "valid": true
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": null,
-      "table_exit": 0,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "validate",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "unknown.md.j2",
-        "--json"
-      ],
-      "class": "Notice",
-      "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
       "exit": 0,
-      "expect_exit": null,
       "id": "config_unknown_frontmatter_key",
       "json": {
         "diagnostics": [
@@ -1720,7 +1067,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/unknown.md.j2",
+            "path": "<ROOT>/unknown.md.j2",
             "severity": "warning"
           }
         ],
@@ -1732,42 +1079,21 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/unknown.md.j2",
+              "path": "<ROOT>/unknown.md.j2",
               "severity": "warning"
             }
           ],
           "json_escape_mode": null,
           "output_format": "text",
           "state": "static_only",
-          "template": "/private<ROOT>/unknown.md.j2",
+          "template": "<ROOT>/unknown.md.j2",
           "valid": true
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": null,
-      "table_exit": 0,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "examples/release-checklist.md.j2",
-        "--var",
-        "version=1.10.0",
-        "--var",
-        "channel=nightly",
-        "--json"
-      ],
-      "class": "Render",
-      "code": "ERR_RENDER_RAISED",
       "exit": 2,
-      "expect_exit": null,
       "id": "render_raised",
       "json": {
         "diagnostics": [
@@ -1779,40 +1105,20 @@
             "code": "ERR_RENDER_RAISED",
             "column": 4,
             "include_chain": [
-              "/private<ROOT>/examples/release-checklist.md.j2"
+              "<ROOT>/examples/release-checklist.md.j2"
             ],
             "line": 16,
             "message": "",
-            "path": "/private<ROOT>/examples/release-checklist.md.j2",
+            "path": "<ROOT>/examples/release-checklist.md.j2",
             "severity": "error"
           }
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScRenderError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        ".claude/skills/team-lead/general-task-template.xml.j2",
-        "--var-file",
-        "{root}/vars.json",
-        "--dry-run",
-        "--json"
-      ],
-      "class": "Notice",
-      "code": "INFO_VAL_DEFAULT_USED",
       "exit": 0,
-      "expect_exit": null,
       "id": "val_default_used",
       "json": {
         "diagnostics": [
@@ -1822,7 +1128,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
             "severity": "warning"
           },
           {
@@ -1831,7 +1137,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
             "severity": "warning"
           },
           {
@@ -1840,7 +1146,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
             "severity": "warning"
           },
           {
@@ -1849,7 +1155,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
             "severity": "warning"
           },
           {
@@ -1858,7 +1164,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
             "severity": "info"
           },
           {
@@ -1867,7 +1173,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
             "severity": "info"
           },
           {
@@ -1876,7 +1182,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
             "severity": "info"
           },
           {
@@ -1885,34 +1191,21 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
             "severity": "info"
           }
         ],
         "payload": {
           "rendered_preview": "<atm-task id=\"SC-GENERAL-TASK-REVIEW-001\" assignee=\"teammate\">\n  <description>review</description>\n\n\n  <deliverables>\npass review\n  </deliverables>\n\n  <acceptance-criteria>\npasses\n  </acceptance-criteria>\n\n  <references>\ntemplate + dev-template\n  </references>\n\n  <start-decision>\n    Reply to this message immediately when read.\n\n    <choose evaluated-by=\"assignee-at-read-time\">\n      <when test=\"another-task-is-already-active\">\n        <command>atm send team-lead \"received SC-GENERAL-TASK-REVIEW-001, queued after &lt;ACTIVE-TASK-ID&gt;\"</command>\n        <action>Return immediately to the current in-progress task.</action>\n      </when>\n      <otherwise>\n        <command>atm ack &lt;MESSAGE-ID&gt; \"ack, starting SC-GENERAL-TASK-REVIEW-001\"</command>\n        <command>atm send team-lead \"starting SC-GENERAL-TASK-REVIEW-001\"</command>\n        <action>Begin execution immediately.</action>\n      </otherwise>\n    </choose>\n  </start-decision>\n\n  <workflow>\n    <step id=\"a\">Reply to this message immediately. State whether the task is starting now or queued behind active work.</step>\n    <step id=\"b\">Execute the deliverables in order. Send a status update to team-lead at meaningful milestones.</step>\n    <step id=\"c\">When all deliverables are complete and acceptance criteria verified, send a completion report to team-lead with: task ID, summary of what was done, any artifacts or URLs produced, and PASS or FAIL against acceptance criteria.</step>\n    <step id=\"d\">After the completion report, read ATM again for follow-up work.</step>\n  </workflow>\n</atm-task>",
-          "template": "/private<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+          "template": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
           "would_change": true,
           "would_write": ".claude/skills/team-lead/general-task-template.xml"
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": null,
-      "table_exit": 0,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "init",
-        "--root",
-        "{root}",
-        "--json"
-      ],
-      "class": "Validation",
-      "code": "ERR_VAL_MISSING_FRONTMATTER",
       "exit": 0,
-      "expect_exit": 0,
       "id": "val_missing_frontmatter",
       "json": {
         "diagnostics": [
@@ -1922,7 +1215,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/template.md.j2",
+            "path": "<ROOT>/template.md.j2",
             "severity": "warning"
           },
           {
@@ -1931,7 +1224,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/template.md.j2",
+            "path": "<ROOT>/template.md.j2",
             "severity": "warning"
           }
         ],
@@ -1940,33 +1233,13 @@
             ".prompts/",
             ".gitignore"
           ],
-          "workspace_root": "/private<ROOT>"
+          "workspace_root": "<ROOT>"
         },
         "schema_version": "1"
-      },
-      "python": "ScValidationError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "validate",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "payload.json.j2",
-        "--check-render",
-        "--var",
-        "value=hello",
-        "--json"
-      ],
-      "class": "Validation",
-      "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
       "exit": 2,
-      "expect_exit": null,
       "id": "json_mode_include_conflict",
       "json": {
         "diagnostics": [
@@ -1976,31 +1249,31 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
           },
           {
             "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
             "column": null,
             "include_chain": [
-              "/private<ROOT>/payload.json.j2",
-              "/private<ROOT>/fragment.json.j2"
+              "<ROOT>/payload.json.j2",
+              "<ROOT>/fragment.json.j2"
             ],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "error"
           },
           {
             "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
             "column": null,
             "include_chain": [
-              "/private<ROOT>/payload.json.j2",
-              "/private<ROOT>/fragment.json.j2"
+              "<ROOT>/payload.json.j2",
+              "<ROOT>/fragment.json.j2"
             ],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "error"
           }
         ],
@@ -2012,65 +1285,45 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.json.j2",
+              "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
             },
             {
               "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
               "column": null,
               "include_chain": [
-                "/private<ROOT>/payload.json.j2",
-                "/private<ROOT>/fragment.json.j2"
+                "<ROOT>/payload.json.j2",
+                "<ROOT>/fragment.json.j2"
               ],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.json.j2",
+              "path": "<ROOT>/payload.json.j2",
               "severity": "error"
             },
             {
               "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
               "column": null,
               "include_chain": [
-                "/private<ROOT>/payload.json.j2",
-                "/private<ROOT>/fragment.json.j2"
+                "<ROOT>/payload.json.j2",
+                "<ROOT>/fragment.json.j2"
               ],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.json.j2",
+              "path": "<ROOT>/payload.json.j2",
               "severity": "error"
             }
           ],
           "json_escape_mode": "auto",
           "output_format": "json",
           "state": "contract_invalid",
-          "template": "/private<ROOT>/payload.json.j2",
+          "template": "<ROOT>/payload.json.j2",
           "valid": false
         },
         "schema_version": "1"
-      },
-      "python": "ScValidationError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "validate",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "template.md.j2",
-        "--lint",
-        "--var",
-        "value=hello",
-        "--json"
-      ],
-      "class": "Notice",
-      "code": "WARN_LINT_REDUNDANT_FILTER_CHAIN",
       "exit": 0,
-      "expect_exit": null,
       "id": "lint_redundant_filter_chain",
       "json": {
         "diagnostics": [
@@ -2078,11 +1331,11 @@
             "code": "WARN_LINT_REDUNDANT_FILTER_CHAIN",
             "column": 19,
             "include_chain": [
-              "/private<ROOT>/template.md.j2"
+              "<ROOT>/template.md.j2"
             ],
             "line": 5,
             "message": "",
-            "path": "/private<ROOT>/template.md.j2",
+            "path": "<ROOT>/template.md.j2",
             "severity": "warning"
           }
         ],
@@ -2092,38 +1345,25 @@
               "code": "WARN_LINT_REDUNDANT_FILTER_CHAIN",
               "column": 19,
               "include_chain": [
-                "/private<ROOT>/template.md.j2"
+                "<ROOT>/template.md.j2"
               ],
               "line": 5,
               "message": "",
-              "path": "/private<ROOT>/template.md.j2",
+              "path": "<ROOT>/template.md.j2",
               "severity": "warning"
             }
           ],
           "json_escape_mode": null,
           "output_format": "text",
           "state": "static_only",
-          "template": "/private<ROOT>/template.md.j2",
+          "template": "<ROOT>/template.md.j2",
           "valid": true
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": null,
-      "table_exit": 0,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/xml-block-dynamic-name.xml.j2",
-        "{root}/xml-block-dynamic-name.xml",
-        "--json"
-      ],
-      "class": "Extract",
-      "code": "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME",
       "exit": 2,
-      "expect_exit": null,
       "id": "extract_xml_dynamic_element_name",
       "json": {
         "diagnostics": [
@@ -2142,25 +1382,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/json-malformed.json.j2",
-        "{root}/json-malformed.json",
-        "--format",
-        "json",
-        "--json"
-      ],
-      "class": "Extract",
-      "code": "ERR_EXTRACT_JSON_MALFORMED",
       "exit": 2,
-      "expect_exit": null,
       "id": "extract_json_malformed",
       "json": {
         "diagnostics": [
@@ -2182,25 +1407,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/markdown-static-mismatch.raw.j2",
-        "{root}/markdown-static-mismatch.raw",
-        "--format",
-        "raw",
-        "--json"
-      ],
-      "class": "Extract",
-      "code": "ERR_EXTRACT_RAW_STATIC_MISMATCH",
       "exit": 2,
-      "expect_exit": null,
       "id": "extract_raw_static_mismatch",
       "json": {
         "diagnostics": [
@@ -2219,25 +1429,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/template.json.j2",
-        "{root}/rendered.json",
-        "--format",
-        "json",
-        "--json"
-      ],
-      "class": "Extract",
-      "code": "ERR_EXTRACT_JSON_DUPLICATE_KEY",
       "exit": 2,
-      "expect_exit": null,
       "id": "extract_json_duplicate_key",
       "json": {
         "diagnostics": [
@@ -2259,25 +1454,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "extract",
-        "{root}/template.toml.j2",
-        "{root}/rendered.toml",
-        "--format",
-        "toml",
-        "--json"
-      ],
-      "class": "Extract",
-      "code": "ERR_EXTRACT_TOML_DUPLICATE_KEY",
       "exit": 2,
-      "expect_exit": null,
       "id": "extract_toml_duplicate_key",
       "json": {
         "diagnostics": [
@@ -2299,31 +1479,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "template.md.j2",
-        "--guidance-file",
-        "-",
-        "--prompt-file",
-        "-",
-        "--json"
-      ],
-      "class": "Render",
-      "code": "ERR_RENDER_STDIN_DOUBLE_READ",
       "exit": 2,
-      "expect_exit": null,
       "id": "render_stdin_double_read",
       "json": {
         "diagnostics": [
@@ -2339,27 +1498,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScRenderError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "resolve",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "template.md.j2",
-        "--json"
-      ],
-      "class": "Config",
-      "code": "ERR_CONFIG_MODE",
       "exit": 3,
-      "expect_exit": null,
       "id": "config_mode",
       "json": {
         "diagnostics": [
@@ -2375,23 +1517,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "frontmatter-init",
-        "--file",
-        "{root}/template.md.j2",
-        "--json"
-      ],
-      "class": "Config",
-      "code": "ERR_CONFIG_READONLY",
       "exit": 3,
-      "expect_exit": null,
       "id": "config_readonly",
       "json": {
         "diagnostics": [
@@ -2407,28 +1536,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScConfigError",
-      "stage": null,
-      "table_exit": 3,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "validate",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "payload.json.j2",
-        "--lint",
-        "--json"
-      ],
-      "class": "Notice",
-      "code": "WARN_JSON_QUOTED_PLACEHOLDER",
       "exit": 0,
-      "expect_exit": null,
       "id": "json_quoted_placeholder",
       "json": {
         "diagnostics": [
@@ -2438,7 +1549,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
           },
           {
@@ -2447,18 +1558,18 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
           },
           {
             "code": "WARN_JSON_QUOTED_PLACEHOLDER",
             "column": 12,
             "include_chain": [
-              "/private<ROOT>/payload.json.j2"
+              "<ROOT>/payload.json.j2"
             ],
             "line": 1,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
           }
         ],
@@ -2470,7 +1581,7 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.json.j2",
+              "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
             },
             {
@@ -2479,53 +1590,32 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.json.j2",
+              "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
             },
             {
               "code": "WARN_JSON_QUOTED_PLACEHOLDER",
               "column": 12,
               "include_chain": [
-                "/private<ROOT>/payload.json.j2"
+                "<ROOT>/payload.json.j2"
               ],
               "line": 1,
               "message": "",
-              "path": "/private<ROOT>/payload.json.j2",
+              "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
             }
           ],
           "json_escape_mode": "auto",
           "output_format": "json",
           "state": "static_only",
-          "template": "/private<ROOT>/payload.json.j2",
+          "template": "<ROOT>/payload.json.j2",
           "valid": true
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": null,
-      "table_exit": 0,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "validate",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "payload.json.j2",
-        "--var-file",
-        "{root}/vars.json",
-        "--json-escape-mode",
-        "legacy",
-        "--json"
-      ],
-      "class": "Validation",
-      "code": "ERR_JSON_LEGACY_NON_STRING",
       "exit": 2,
-      "expect_exit": null,
       "id": "json_legacy_non_string",
       "json": {
         "diagnostics": [
@@ -2535,7 +1625,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
           },
           {
@@ -2544,7 +1634,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
           },
           {
@@ -2553,7 +1643,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
           },
           {
@@ -2562,7 +1652,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.json.j2",
+            "path": "<ROOT>/payload.json.j2",
             "severity": "error"
           }
         ],
@@ -2574,7 +1664,7 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.json.j2",
+              "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
             },
             {
@@ -2583,7 +1673,7 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.json.j2",
+              "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
             },
             {
@@ -2592,7 +1682,7 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.json.j2",
+              "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
             },
             {
@@ -2601,40 +1691,21 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.json.j2",
+              "path": "<ROOT>/payload.json.j2",
               "severity": "error"
             }
           ],
           "json_escape_mode": "legacy",
           "output_format": "json",
           "state": "static_only",
-          "template": "/private<ROOT>/payload.json.j2",
+          "template": "<ROOT>/payload.json.j2",
           "valid": false
         },
         "schema_version": "1"
-      },
-      "python": "ScValidationError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "validate",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "payload.md.j2",
-        "--var",
-        "value=hello",
-        "--json"
-      ],
-      "class": "Validation",
-      "code": "ERR_JSON_ESCAPE_MODE_NON_JSON",
       "exit": 2,
-      "expect_exit": null,
       "id": "json_escape_mode_non_json",
       "json": {
         "diagnostics": [
@@ -2644,7 +1715,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.md.j2",
+            "path": "<ROOT>/payload.md.j2",
             "severity": "warning"
           },
           {
@@ -2653,7 +1724,7 @@
             "include_chain": [],
             "line": null,
             "message": "",
-            "path": "/private<ROOT>/payload.md.j2",
+            "path": "<ROOT>/payload.md.j2",
             "severity": "error"
           }
         ],
@@ -2665,7 +1736,7 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.md.j2",
+              "path": "<ROOT>/payload.md.j2",
               "severity": "warning"
             },
             {
@@ -2674,38 +1745,21 @@
               "include_chain": [],
               "line": null,
               "message": "",
-              "path": "/private<ROOT>/payload.md.j2",
+              "path": "<ROOT>/payload.md.j2",
               "severity": "error"
             }
           ],
           "json_escape_mode": null,
           "output_format": "text",
           "state": "static_only",
-          "template": "/private<ROOT>/payload.md.j2",
+          "template": "<ROOT>/payload.md.j2",
           "valid": false
         },
         "schema_version": "1"
-      },
-      "python": "ScValidationError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "render",
-        "--mode",
-        "file",
-        "--root",
-        "{root}",
-        "--file",
-        "root.md.j2",
-        "--json"
-      ],
-      "class": "Include",
-      "code": "ERR_INCLUDE_DEPTH",
       "exit": 2,
-      "expect_exit": null,
       "id": "include_depth",
       "json": {
         "diagnostics": [
@@ -2713,39 +1767,39 @@
             "code": "ERR_INCLUDE_DEPTH",
             "column": null,
             "include_chain": [
-              "/private<ROOT>/root.md.j2",
-              "/private<ROOT>/0001.md",
-              "/private<ROOT>/0002.md",
-              "/private<ROOT>/0003.md",
-              "/private<ROOT>/0004.md",
-              "/private<ROOT>/0005.md",
-              "/private<ROOT>/0006.md",
-              "/private<ROOT>/0007.md",
-              "/private<ROOT>/0008.md",
-              "/private<ROOT>/0009.md",
-              "/private<ROOT>/0010.md",
-              "/private<ROOT>/0011.md",
-              "/private<ROOT>/0012.md",
-              "/private<ROOT>/0013.md",
-              "/private<ROOT>/0014.md",
-              "/private<ROOT>/0015.md",
-              "/private<ROOT>/0016.md",
-              "/private<ROOT>/0017.md",
-              "/private<ROOT>/0018.md",
-              "/private<ROOT>/0019.md",
-              "/private<ROOT>/0020.md",
-              "/private<ROOT>/0021.md",
-              "/private<ROOT>/0022.md",
-              "/private<ROOT>/0023.md",
-              "/private<ROOT>/0024.md",
-              "/private<ROOT>/0025.md",
-              "/private<ROOT>/0026.md",
-              "/private<ROOT>/0027.md",
-              "/private<ROOT>/0028.md",
-              "/private<ROOT>/0029.md",
-              "/private<ROOT>/0030.md",
-              "/private<ROOT>/0031.md",
-              "/private<ROOT>/0032.md"
+              "<ROOT>/root.md.j2",
+              "<ROOT>/0001.md",
+              "<ROOT>/0002.md",
+              "<ROOT>/0003.md",
+              "<ROOT>/0004.md",
+              "<ROOT>/0005.md",
+              "<ROOT>/0006.md",
+              "<ROOT>/0007.md",
+              "<ROOT>/0008.md",
+              "<ROOT>/0009.md",
+              "<ROOT>/0010.md",
+              "<ROOT>/0011.md",
+              "<ROOT>/0012.md",
+              "<ROOT>/0013.md",
+              "<ROOT>/0014.md",
+              "<ROOT>/0015.md",
+              "<ROOT>/0016.md",
+              "<ROOT>/0017.md",
+              "<ROOT>/0018.md",
+              "<ROOT>/0019.md",
+              "<ROOT>/0020.md",
+              "<ROOT>/0021.md",
+              "<ROOT>/0022.md",
+              "<ROOT>/0023.md",
+              "<ROOT>/0024.md",
+              "<ROOT>/0025.md",
+              "<ROOT>/0026.md",
+              "<ROOT>/0027.md",
+              "<ROOT>/0028.md",
+              "<ROOT>/0029.md",
+              "<ROOT>/0030.md",
+              "<ROOT>/0031.md",
+              "<ROOT>/0032.md"
             ],
             "line": null,
             "message": "",
@@ -2755,24 +1809,10 @@
         ],
         "payload": {},
         "schema_version": "1"
-      },
-      "python": "ScIncludeError",
-      "stage": null,
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "bead",
-        "render",
-        "--request",
-        "{root}/request.json",
-        "--json"
-      ],
-      "class": "execution",
-      "code": "BEADS_GRAPH_ID_INVALID",
       "exit": 3,
-      "expect_exit": 3,
       "id": "beads_graph_id_invalid_request_parse",
       "json": {
         "diagnostics": [],
@@ -2790,24 +1830,10 @@
           "schema": "sc-compose/beads/v1"
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": "validate",
-      "table_exit": 2,
-      "unix_only": false
+      }
     },
     {
-      "argv": [
-        "bead",
-        "preview-attach",
-        "--request",
-        "{root}/request.json",
-        "--json"
-      ],
-      "class": "execution",
-      "code": "BEADS_GRAPH_ID_INVALID",
       "exit": 2,
-      "expect_exit": null,
       "id": "beads_graph_id_invalid_preview_attach",
       "json": {
         "diagnostics": [],
@@ -2847,11 +1873,7 @@
           ]
         },
         "schema_version": "1"
-      },
-      "python": null,
-      "stage": "validate",
-      "table_exit": 2,
-      "unix_only": false
+      }
     }
   ],
   "coverage": {

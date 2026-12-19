@@ -11,7 +11,7 @@
 #[path = "support/mod.rs"]
 mod support;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -54,18 +54,20 @@ struct Fixture {
     schema: String,
     base: String,
     cases: Vec<Snapshot>,
+    coverage: BTreeMap<String, Coverage>,
 }
 
 #[derive(Deserialize)]
 struct Snapshot {
     id: String,
-    code: String,
     exit: i32,
-    table_exit: i32,
-    expect_exit: Option<i32>,
-    unix_only: bool,
-    argv: Vec<String>,
     json: Value,
+}
+
+#[derive(Deserialize)]
+struct Coverage {
+    cases: Vec<String>,
+    tests: Vec<String>,
 }
 
 fn without_verbatim_prefix(text: &str) -> String {
@@ -74,7 +76,9 @@ fn without_verbatim_prefix(text: &str) -> String {
 
 fn normalise(text: &str, roots: &[String]) -> String {
     let mut result = without_verbatim_prefix(text);
-    for root in roots {
+    let mut ordered: Vec<&String> = roots.iter().collect();
+    ordered.sort_by_key(|root| std::cmp::Reverse(root.len()));
+    for root in ordered {
         let root = without_verbatim_prefix(root).replace('\\', "/");
         assert!(!root.is_empty());
         // Slash mapping preserves byte offsets, including in UTF-8 strings.
@@ -180,6 +184,13 @@ fn contains_wire(value: &Value, code: &str) -> bool {
 
 #[test]
 fn every_case_matches_the_captured_contract() {
+    assert_eq!(
+        normalise(
+            "/private/var/x/leaf",
+            &["/var/x".into(), "/private/var/x".into()]
+        ),
+        "<ROOT>/leaf"
+    );
     let windows_roots = vec![r"C:\root".to_owned()];
     assert_eq!(
         normalise(r"\\?\C:\root\leaf", &windows_roots),
@@ -215,16 +226,6 @@ fn every_case_matches_the_captured_contract() {
     );
     for (case, snapshot) in cases.cases.iter().zip(&fixture.cases) {
         assert_eq!(case.id, snapshot.id);
-        assert_eq!(case.code, snapshot.code, "{}", case.id);
-        assert_eq!(case.argv, snapshot.argv, "{}", case.id);
-        assert_eq!(case.unix_only, snapshot.unix_only, "{}", case.id);
-        assert_eq!(case.expect_exit, snapshot.expect_exit, "{}", case.id);
-        assert_eq!(
-            snapshot.exit,
-            snapshot.expect_exit.unwrap_or(snapshot.table_exit),
-            "{}",
-            case.id
-        );
         if case.unix_only && !cfg!(unix) {
             continue;
         }
@@ -389,4 +390,98 @@ fn fake_bd_missing_edge_keeps_the_contract() {
         json!({"failed":{"code":"BEADS_GRAPH_EDGE_MISSING"}})
     );
     assert!(trace.lines().any(|line| line.starts_with("dep list ")));
+}
+
+// Read data as text: include! would couple this reader to ErrorClass, which
+// wave 2 removes. A bead moving either pin must repoint these include_str! paths.
+fn quoted_wires(text: &str) -> BTreeSet<&str> {
+    text.split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|wire| {
+            ["ERR_", "WARN_", "INFO_", "BEADS_"]
+                .iter()
+                .any(|prefix| wire.starts_with(prefix))
+                && wire
+                    .bytes()
+                    .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+        })
+        .collect()
+}
+
+#[test]
+fn coverage_names_real_cases_and_known_codes() {
+    let cases: Cases =
+        serde_json::from_str(include_str!("fixtures/error_contract_cases.json")).unwrap();
+    let fixture: Fixture =
+        serde_json::from_str(include_str!("fixtures/error_contract_v190.json")).unwrap();
+    let mut pinned = quoted_wires(include_str!(
+        "../../sc-composer/tests/data/error_class_v190.in"
+    ));
+    let beads = include_str!("../../sc-composer-beads/src/error/code_table_tests.rs")
+        .split_once("const V190:")
+        .expect("V190 table")
+        .1
+        .split_once("];")
+        .expect("V190 end")
+        .0;
+    pinned.extend(quoted_wires(beads));
+    let ids: BTreeSet<_> = cases.cases.iter().map(|case| case.id.as_str()).collect();
+    assert_eq!(ids.len(), cases.cases.len(), "case ids are unique");
+    assert_eq!(fixture.coverage.len(), 79, "frozen W1.2 coverage count");
+    let sources = BTreeMap::from([
+        (
+            "crates/sc-compose/tests/cli/bead.rs",
+            include_str!("cli/bead.rs"),
+        ),
+        (
+            "crates/sc-compose/tests/cli/examples.rs",
+            include_str!("cli/examples.rs"),
+        ),
+        (
+            "crates/sc-compose/tests/cli/fuzz_regressions.rs",
+            include_str!("cli/fuzz_regressions.rs"),
+        ),
+        (
+            "crates/sc-compose/tests/cli/templates.rs",
+            include_str!("cli/templates.rs"),
+        ),
+        (
+            "crates/sc-compose/tests/error_contract.rs",
+            include_str!("error_contract.rs"),
+        ),
+    ]);
+    for (code, coverage) in &fixture.coverage {
+        assert!(
+            pinned.contains(code.as_str()),
+            "unrecognised coverage code: {code}"
+        );
+        for id in &coverage.cases {
+            assert!(
+                ids.contains(id.as_str()),
+                "{code} references missing case {id}"
+            );
+        }
+        for reference in &coverage.tests {
+            let (path, name) = reference.split_once("::").expect("test path::name");
+            let source = sources
+                .get(path)
+                .unwrap_or_else(|| panic!("unknown test file: {path}"));
+            assert!(
+                source.contains(&format!("fn {name}(")),
+                "{code} references missing test {reference}"
+            );
+        }
+    }
+    for case in &cases.cases {
+        assert!(
+            fixture
+                .coverage
+                .get(&case.code)
+                .is_some_and(|coverage| coverage.cases.contains(&case.id)),
+            "{} is not covered under {}",
+            case.id,
+            case.code
+        );
+    }
 }
