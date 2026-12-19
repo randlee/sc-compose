@@ -6,7 +6,8 @@ use crate::contract::{
 };
 use crate::error::{
     BeadComposeError, GraphFormulaUnsupportedReason as Unsupported, GraphIdField,
-    GraphRelationInvalidReason as Invalid,
+    GraphRelationInvalidReason as Invalid, graph_formula_unsupported, graph_relation_invalid,
+    graph_scope_mismatch,
 };
 use sc_composer::{HashInput, calculate_hash};
 use serde::{Deserialize, Serialize};
@@ -119,7 +120,7 @@ impl ValidatedGraph {
 }
 
 pub(super) fn unsupported(reason: Unsupported) -> BeadComposeError {
-    BeadComposeError::GraphFormulaUnsupported { reason }
+    graph_formula_unsupported(reason)
 }
 
 pub(super) fn scope(req: &BeadComposeRequest) -> Result<(), BeadComposeError> {
@@ -134,10 +135,7 @@ pub(super) fn scope(req: &BeadComposeRequest) -> Result<(), BeadComposeError> {
             (expected, req.compose_variables.get(field.as_str()))
             && actual.as_str() != Some(expected)
         {
-            return Err(BeadComposeError::GraphScopeMismatch {
-                field,
-                value: actual.to_string(),
-            });
+            return Err(graph_scope_mismatch(field, &actual.to_string()));
         }
     }
     Ok(())
@@ -285,7 +283,7 @@ fn validate_relations(
         }
     }
     for (index, relation) in req.relations.iter().enumerate() {
-        let invalid = |reason| BeadComposeError::GraphRelationInvalid { index, reason };
+        let invalid = |reason| graph_relation_invalid(index, reason);
         for endpoint in [&relation.from, &relation.to] {
             if let BeadEndpoint::Step(step) = endpoint
                 && !ids.contains(step)

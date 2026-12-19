@@ -1,4 +1,4 @@
-use sc_composer_beads::{BeadComposeError, BeadDiagnostic, BeadRenderBy, GraphIdField};
+use sc_composer_beads::{BeadDiagnostic, BeadRenderBy, GraphIdField};
 
 #[test]
 fn library_exposes_all_graph_codes_and_render_mode_parser() {
@@ -12,20 +12,17 @@ fn library_exposes_all_graph_codes_and_render_mode_parser() {
         "render_by must be sc-compose or bd"
     );
     for code in [
-        BeadComposeError::GRAPH_DIRTY_CODE,
-        BeadComposeError::GRAPH_DIRTY_UNKNOWN_CODE,
-        BeadComposeError::GRAPH_APPLY_PARTIAL_CODE,
+        sc_composer_beads::codes::BEADS_GRAPH_DIRTY,
+        sc_composer_beads::codes::BEADS_GRAPH_DIRTY_UNKNOWN,
+        sc_composer_beads::codes::BEADS_GRAPH_APPLY_PARTIAL,
     ] {
-        assert!(BeadComposeError::GRAPH_CODES.contains(&code));
+        assert!(sc_composer_beads::codes::GRAPH_CODES.contains(&code));
     }
 }
 
 #[test]
 fn canonical_diagnostic_includes_identifier_rule() {
-    let error = BeadComposeError::GraphIdInvalid {
-        field: GraphIdField::Step,
-        value: "bad/id".to_owned(),
-    };
+    let error = sc_composer_beads::error::graph_id_invalid(GraphIdField::Step, "bad/id");
     let diagnostic = BeadDiagnostic::from_error(&error);
     assert_eq!(diagnostic.code, "BEADS_GRAPH_ID_INVALID");
     assert_eq!(

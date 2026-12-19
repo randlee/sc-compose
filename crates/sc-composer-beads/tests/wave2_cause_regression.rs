@@ -1,4 +1,4 @@
-use sc_composer_beads::{BeadComposeError, parse_request};
+use sc_composer_beads::parse_request;
 use std::error::Error;
 
 #[test]
@@ -35,11 +35,11 @@ fn failed_path_canonicalization_preserves_io_source() {
         .map(|outcome| outcome.receipt)
         .unwrap_err();
         assert_eq!(
-            error.code(),
-            BeadComposeError::TEMPLATE_PATH_INVALID_CODE,
+            sc_composer_beads::error_code(&error),
+            "BEADS_TEMPLATE_PATH_INVALID",
             "{field}"
         );
-        let wire = serde_json::to_value(&error).unwrap();
+        let wire = serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap();
         assert_eq!(
             wire.as_object()
                 .unwrap()
@@ -52,7 +52,7 @@ fn failed_path_canonicalization_preserves_io_source() {
         assert!(wire["recovery"].is_null());
         let source = error.source().expect("filesystem cause is retained");
         assert_eq!(
-            source.downcast_ref::<Box<std::io::Error>>().unwrap().kind(),
+            source.downcast_ref::<std::io::Error>().unwrap().kind(),
             expected_kind,
             "{field}"
         );
@@ -76,10 +76,13 @@ fn missing_working_directory_preserves_the_io_cause() {
     ))
     .map(|outcome| outcome.receipt)
     .unwrap_err();
-    assert_eq!(error.code(), BeadComposeError::TEMPLATE_PATH_INVALID_CODE);
+    assert_eq!(
+        sc_composer_beads::error_code(&error),
+        "BEADS_TEMPLATE_PATH_INVALID"
+    );
     let source = error.source().expect("missing workspace retains I/O cause");
     assert_eq!(
-        source.downcast_ref::<Box<std::io::Error>>().unwrap().kind(),
+        source.downcast_ref::<std::io::Error>().unwrap().kind(),
         std::io::ErrorKind::NotFound
     );
 }

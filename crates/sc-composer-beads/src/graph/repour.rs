@@ -11,7 +11,7 @@
 use super::validate::ValidatedGraph;
 use crate::GraphField;
 use crate::contract::{BeadGraphMode, BeadId, GraphRef, PROVENANCE_KEY, StepId};
-use crate::error::{BeadComposeError, GraphConflictReason};
+use crate::error::{BeadComposeError, GraphConflictReason, graph_conflict, graph_parent_not_found};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -46,10 +46,7 @@ pub(super) struct Existing {
 }
 
 fn conflict(id: &BeadId, reason: GraphConflictReason) -> BeadComposeError {
-    BeadComposeError::GraphConflict {
-        id: id.clone(),
-        reason,
-    }
+    graph_conflict(id, reason)
 }
 
 /// Read the root and its poured children, refusing a root that is not the
@@ -62,9 +59,7 @@ pub(super) fn discover(
     let mut rows = reader.issues(std::slice::from_ref(root))?;
     let root_row = rows
         .remove(root)
-        .ok_or_else(|| BeadComposeError::GraphParentNotFound {
-            parent: root.clone(),
-        })?;
+        .ok_or_else(|| graph_parent_not_found(root))?;
     match owner(&root_row) {
         None => return Err(conflict(root, GraphConflictReason::NotOwned)),
         Some(owner)

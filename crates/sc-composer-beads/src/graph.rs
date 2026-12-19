@@ -5,12 +5,18 @@ mod plan;
 mod repour;
 mod validate;
 
+use crate::codes;
 use crate::contract::{
     BeadComposeReceipt, BeadComposeRequest, BeadEdgeAction, BeadGraph, BeadGraphMode, BeadId,
     BeadNodeAction, BeadOperation, BeadOutcome, BeadPourMode, BeadStage, BeadStageOutcome,
     BeadStageReceipt, GraphDependencyType,
 };
-use crate::error::{BeadComposeError, messages, short_cause};
+use crate::error::{
+    BeadComposeError, EdgeConflict, GraphCommand, MissingEdges, PathRule, error_code,
+    graph_apply_failed, graph_apply_partial, graph_apply_unconfirmed, graph_dirty,
+    graph_dirty_unknown, graph_plan_changed, graph_plan_path_invalid, graph_read_failed, is_code,
+    messages, short_cause,
+};
 use crate::execute::{NormalizedRequest, ReceiptDraft, process_receipt};
 use crate::paths::{Presented, public_path_buf, public_path_display};
 use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner};
@@ -68,26 +74,13 @@ pub(crate) fn execute(
             Err(error)
         }
     };
-    let missing_edges = match &result {
-        Err(BeadComposeError::GraphEdgeMissing { edges }) => edges.clone(),
-        _ => Vec::new(),
-    };
+    let missing_edges = missing_edges(result.as_ref().err());
     let (graph, outcome) = match result {
         Ok(graph) => (Some(graph), BeadOutcome::Succeeded),
         Err(error) => {
-            if policy.is_some()
-                && matches!(
-                    error,
-                    BeadComposeError::GraphPlanChanged { .. }
-                        | BeadComposeError::GraphPlanPathInvalid { .. }
-                        | BeadComposeError::GraphDirty
-                        | BeadComposeError::GraphDirtyUnknown { .. }
-                        | BeadComposeError::GraphApplyPartial { .. }
-                )
+            if (policy.is_some() && is_code(&error, POLICY_ERRORS))
+                || is_phase_r_process_error(&error)
             {
-                return Err(error);
-            }
-            if is_phase_r_process_error(&error) {
                 return Err(error);
             }
             runtime.record_error(&error);
@@ -109,6 +102,22 @@ pub(crate) fn execute(
     Ok(result)
 }
 
+/// Revision failures a policy-bearing request returns as errors, not receipts.
+const POLICY_ERRORS: &[sc_error::Code] = &[
+    codes::BEADS_GRAPH_PLAN_CHANGED,
+    codes::BEADS_GRAPH_PLAN_PATH_INVALID,
+    codes::BEADS_GRAPH_DIRTY,
+    codes::BEADS_GRAPH_DIRTY_UNKNOWN,
+    codes::BEADS_GRAPH_APPLY_PARTIAL,
+];
+
+/// Edges a refusal reported as missing, if it was one.
+fn missing_edges(error: Option<&BeadComposeError>) -> Vec<crate::MissingEdge> {
+    error
+        .and_then(|error| error.detail::<MissingEdges>())
+        .map_or_else(Vec::new, |edges| edges.0.clone())
+}
+
 fn operation_stage(operation: BeadOperation) -> BeadStage {
     match operation {
         BeadOperation::PreviewAttach => BeadStage::PreviewAttach,
@@ -121,15 +130,17 @@ fn operation_stage(operation: BeadOperation) -> BeadStage {
 
 /// An execution failure is `Failed`; every other graph error is a refusal.
 fn classify(error: &BeadComposeError) -> BeadOutcome {
-    let code = error.code().to_owned();
-    if matches!(
+    let code = error_code(error).to_owned();
+    if is_code(
         error,
-        BeadComposeError::GraphReadFailed { .. }
-            | BeadComposeError::GraphApplyFailed { .. }
-            | BeadComposeError::GraphApplyPartial { .. }
-            | BeadComposeError::GraphApplyUnconfirmed { .. }
-            | BeadComposeError::CookFailed { .. }
-            | BeadComposeError::RenderFailed { .. }
+        &[
+            codes::BEADS_GRAPH_READ_FAILED,
+            codes::BEADS_GRAPH_APPLY_FAILED,
+            codes::BEADS_GRAPH_APPLY_PARTIAL,
+            codes::BEADS_GRAPH_APPLY_UNCONFIRMED,
+            codes::BEADS_COOK_FAILED,
+            codes::BEADS_RENDER_FAILED,
+        ],
     ) {
         BeadOutcome::Failed { code }
     } else {
@@ -144,13 +155,15 @@ fn graph_mode_is_pour(request: &BeadComposeRequest) -> bool {
 fn is_phase_r_process_error(error: &BeadComposeError) -> bool {
     // An output outside `working_directory` is a request error for every
     // operation, never a receipt.
-    matches!(
+    is_code(
         error,
-        BeadComposeError::BdUnavailable { .. }
-            | BeadComposeError::ProcessCaptureFailed { .. }
-            | BeadComposeError::ProcessArgumentInvalid { .. }
-            | BeadComposeError::ProcessOutputLimitExceeded { .. }
-            | BeadComposeError::OutputOutsideWorkingDirectory { .. }
+        &[
+            codes::BEADS_BD_UNAVAILABLE,
+            codes::BEADS_BD_CAPTURE_FAILED,
+            codes::BEADS_PROCESS_ARGUMENT_INVALID,
+            codes::BEADS_PROCESS_OUTPUT_LIMIT,
+            codes::BEADS_OUTPUT_OUTSIDE_WORKING_DIR,
+        ],
     )
 }
 
@@ -177,16 +190,10 @@ fn run(
     // cause exists; the raw output is only parsed, never reported.
     if output.exit_status != Some(0) {
         let presented = paths.output(&output);
-        return Err(BeadComposeError::CookFailed {
-            exit_status: output.exit_status,
-            cause: process_failure_cause(&presented),
-        });
+        return Err(codes::beads_cook_failed(process_failure_cause(&presented)));
     }
-    let cooked =
-        serde_json::from_str(&output.stdout).map_err(|error| BeadComposeError::CookFailed {
-            exit_status: output.exit_status,
-            cause: short_cause(&paths.text(&error.to_string())),
-        })?;
+    let cooked = serde_json::from_str(&output.stdout)
+        .map_err(|error| codes::beads_cook_failed(short_cause(&paths.text(&error.to_string()))))?;
     let mode = if graph_mode_is_pour(request) {
         BeadGraphMode::Pour
     } else {
@@ -208,22 +215,15 @@ fn execute_revision_plan(
 ) -> Result<BeadGraph, BeadComposeError> {
     let plan = plan::plan(validated, advanced, runtime).map_err(|error| {
         if runtime.compare_only
-            && let BeadComposeError::GraphEdgeConflict {
-                from,
-                to,
-                existing,
-                requested,
-            } = error
+            && let Some(conflict) = error.detail::<EdgeConflict>()
         {
-            return BeadComposeError::GraphPlanChanged {
-                reason: crate::GraphConflictReason::PlanChanged,
-                changes: vec![crate::GraphChange::EdgeTypeChange {
-                    from,
-                    to,
-                    before: existing,
-                    after: requested,
-                }],
+            let change = crate::GraphChange::EdgeTypeChange {
+                from: conflict.from.clone(),
+                to: conflict.to.clone(),
+                before: conflict.existing.clone(),
+                after: conflict.requested.clone(),
             };
+            return graph_plan_changed(crate::GraphConflictReason::PlanChanged, vec![change]);
         }
         error
     })?;
@@ -231,16 +231,14 @@ fn execute_revision_plan(
     let graph = execute_plan(operation, plan, runtime)?;
     if operation == BeadOperation::Repour && changed(&graph) {
         confirm_readback(validated, advanced, &graph, runtime).map_err(|error| {
-            BeadComposeError::GraphApplyPartial {
-                details: Box::new(crate::GraphApplyPartial {
-                    applied: runtime.applied_changes.clone(),
-                    pending: Vec::new(),
-                    failed_operation: "read-back".into(),
-                    outcome_uncertain: true,
-                    cause_code: error.code().into(),
-                    cause: error.to_string(),
-                }),
-            }
+            graph_apply_partial(crate::GraphApplyPartial {
+                applied: runtime.applied_changes.clone(),
+                pending: Vec::new(),
+                failed_operation: "read-back".into(),
+                outcome_uncertain: true,
+                cause_code: error_code(&error).into(),
+                cause: error.to_string(),
+            })
         })?;
     }
     Ok(graph)
@@ -257,10 +255,10 @@ fn check_revision_preflight(
         };
         let changes = crate::revision::actionable_changes(graph);
         if !changes.is_empty() {
-            return Err(BeadComposeError::GraphPlanChanged {
-                reason: crate::GraphConflictReason::PlanChanged,
+            return Err(graph_plan_changed(
+                crate::GraphConflictReason::PlanChanged,
                 changes,
-            });
+            ));
         }
     } else if matches!(
         operation,
@@ -284,10 +282,8 @@ fn check_dirty(runtime: &mut Runtime<'_>) -> Result<(), BeadComposeError> {
         "SELECT table_name, staged, status FROM dolt_status".into(),
         "--json".into(),
     ])?;
-    let unknown = |error: BeadComposeError| BeadComposeError::GraphDirtyUnknown {
-        cause_code: error.code().into(),
-        cause: error.to_string(),
-    };
+    let unknown =
+        |error: BeadComposeError| graph_dirty_unknown(&error.to_string(), error_code(&error));
     if output.exit_status != Some(0) {
         let error = runtime.read_error(output.exit_status, output.diagnostic());
         return Err(unknown(error));
@@ -299,7 +295,7 @@ fn check_dirty(runtime: &mut Runtime<'_>) -> Result<(), BeadComposeError> {
     if rows.is_empty() {
         Ok(())
     } else {
-        Err(BeadComposeError::GraphDirty)
+        Err(graph_dirty())
     }
 }
 
@@ -330,23 +326,18 @@ fn execute_plan(
 /// Only a repour writes more than once, so a single-write apply is reported
 /// exactly as before.
 fn with_progress(error: BeadComposeError, applied: usize, total: usize) -> BeadComposeError {
-    match error {
-        BeadComposeError::GraphApplyFailed {
-            command,
-            status,
-            cause,
-        } if total > 1 => BeadComposeError::GraphApplyFailed {
-            command,
-            status,
-            cause: sc_composer::msg!(
+    match error.detail::<GraphCommand>() {
+        Some(failure) if total > 1 && is_code(&error, &[codes::BEADS_GRAPH_APPLY_FAILED]) => {
+            let cause = sc_error::fill(
                 crate::error::messages::APPLY_PARTIAL_WRITES,
+                &[&failure.cause, &applied, &total, &(total - applied)],
+            );
+            graph_apply_failed(GraphCommand {
                 cause,
-                applied,
-                total,
-                total - applied
-            ),
-        },
-        error => error,
+                ..failure.clone()
+            })
+        }
+        _ => error,
     }
 }
 
@@ -373,30 +364,38 @@ fn partial_error(
         return with_progress(error, count, total);
     }
     // A failure before invocation is certain, but must retain prior progress.
-    let outcome_uncertain = matches!(
-        error,
-        BeadComposeError::GraphApplyFailed { .. }
-            | BeadComposeError::GraphApplyUnconfirmed { .. }
-            | BeadComposeError::ProcessOutputLimitExceeded { .. }
-            | BeadComposeError::ProcessCaptureFailed { .. }
+    let outcome_uncertain = is_code(
+        &error,
+        &[
+            codes::BEADS_GRAPH_APPLY_FAILED,
+            codes::BEADS_GRAPH_APPLY_UNCONFIRMED,
+            codes::BEADS_PROCESS_OUTPUT_LIMIT,
+            codes::BEADS_BD_CAPTURE_FAILED,
+        ],
     );
     if !outcome_uncertain && count == 0 {
         return error;
     }
-    BeadComposeError::GraphApplyPartial {
-        details: Box::new(crate::GraphApplyPartial {
-            applied: applied.to_vec(),
-            pending: pending.to_vec(),
-            failed_operation: failed_operation(runtime, prior_stages),
-            outcome_uncertain,
-            cause_code: error.code().into(),
-            cause: match &error {
-                BeadComposeError::GraphApplyFailed { cause, .. }
-                | BeadComposeError::GraphApplyUnconfirmed { cause, .. } => cause.clone(),
-                _ => error.to_string(),
-            },
-        }),
-    }
+    let command_cause = error
+        .detail::<GraphCommand>()
+        .filter(|_| {
+            is_code(
+                &error,
+                &[
+                    codes::BEADS_GRAPH_APPLY_FAILED,
+                    codes::BEADS_GRAPH_APPLY_UNCONFIRMED,
+                ],
+            )
+        })
+        .map(|failure| failure.cause.clone());
+    graph_apply_partial(crate::GraphApplyPartial {
+        applied: applied.to_vec(),
+        pending: pending.to_vec(),
+        failed_operation: failed_operation(runtime, prior_stages),
+        outcome_uncertain,
+        cause_code: error_code(&error).into(),
+        cause: command_cause.unwrap_or_else(|| error.to_string()),
+    })
 }
 
 fn failed_operation(runtime: &Runtime<'_>, prior_stages: Option<usize>) -> String {
@@ -421,11 +420,11 @@ fn write(runtime: &mut Runtime<'_>, args: Vec<String>) -> Result<(), BeadCompose
     if output.exit_status == Some(0) {
         return Ok(());
     }
-    Err(BeadComposeError::GraphApplyFailed {
+    Err(graph_apply_failed(GraphCommand {
         command: runtime.last_argv(),
         status: output.exit_status,
         cause: short_cause(&process_failure_cause(&output)),
-    })
+    }))
 }
 
 /// Whether an applied graph wrote anything.
@@ -454,25 +453,25 @@ fn confirm_readback(
     graph: &BeadGraph,
     runtime: &mut Runtime<'_>,
 ) -> Result<(), BeadComposeError> {
-    let readback = plan::plan(validated, advanced, runtime).map_err(|error| match error {
-        BeadComposeError::GraphReadFailed {
-            command,
-            status,
-            cause,
-        } => BeadComposeError::GraphApplyFailed {
-            command,
-            status,
-            cause: sc_composer::msg!(crate::error::messages::READBACK_FAILED, cause),
-        },
-        error => error,
+    let readback = plan::plan(validated, advanced, runtime).map_err(|error| match error
+        .detail::<GraphCommand>()
+    {
+        Some(failure) if is_code(&error, &[codes::BEADS_GRAPH_READ_FAILED]) => {
+            let cause = sc_error::fill(crate::error::messages::READBACK_FAILED, &[&failure.cause]);
+            graph_apply_failed(GraphCommand {
+                cause,
+                ..failure.clone()
+            })
+        }
+        _ => error,
     })?;
     match readback {
         GraphPlan::Noop(_) => Ok(()),
-        GraphPlan::Create(_) => Err(BeadComposeError::GraphApplyUnconfirmed {
-            command: Vec::new(),
-            cause: crate::error::messages::READBACK_DIFFERS.into(),
-            ids: graph.known_ids().into_iter().collect(),
-        }),
+        GraphPlan::Create(_) => Err(graph_apply_unconfirmed(
+            Vec::new(),
+            crate::error::messages::READBACK_DIFFERS.into(),
+            &graph.known_ids().into_iter().collect::<Vec<_>>(),
+        )),
     }
 }
 
@@ -528,7 +527,7 @@ impl Runtime<'_> {
                     elapsed: Duration::ZERO,
                 },
                 BeadStageOutcome::Failed {
-                    code: failure.code().into(),
+                    code: error_code(&failure).into(),
                 },
             ));
             failure
@@ -546,11 +545,11 @@ impl Runtime<'_> {
     }
 
     fn read_error(&self, status: Option<i32>, cause: &str) -> BeadComposeError {
-        BeadComposeError::GraphReadFailed {
+        graph_read_failed(GraphCommand {
             command: self.last_argv(),
             status,
             cause: short_cause(cause),
-        }
+        })
     }
 
     fn last_argv(&self) -> Vec<String> {
@@ -562,7 +561,7 @@ impl Runtime<'_> {
     fn record_error(&mut self, error: &BeadComposeError) {
         let record = |stage: &mut crate::BeadStageReceipt| {
             stage.outcome = BeadStageOutcome::Failed {
-                code: error.code().into(),
+                code: error_code(error).into(),
             };
             if !stage.stderr_excerpt.is_empty() {
                 stage.stderr_excerpt.push('\n');
@@ -710,27 +709,27 @@ fn graph_plan_path(runtime: &Runtime<'_>) -> Result<(PathBuf, PathBuf), BeadComp
     let parent = path
         .parent()
         .and_then(|p| fs::canonicalize(p).ok())
-        .ok_or_else(|| BeadComposeError::GraphPlanPathInvalid {
-            path: public_path.clone(),
-            rule: crate::error::messages::PLAN_PARENT_MISSING.into(),
+        .ok_or_else(|| {
+            graph_plan_path_invalid(&public_path, crate::error::messages::PLAN_PARENT_MISSING)
         })?;
     if !parent.starts_with(&runtime.normalized.working_directory) {
-        return Err(BeadComposeError::OutputOutsideWorkingDirectory { path: public_path });
+        return Err(codes::beads_output_outside_working_dir(
+            public_path.display(),
+        ));
     }
     crate::render::validate_output_destination(&path).map_err(graph_plan_path_error)?;
     Ok((path, public_path))
 }
 
 fn graph_plan_path_error(error: BeadComposeError) -> BeadComposeError {
-    match error {
-        BeadComposeError::OutputPathInvalid { path, rule } => {
-            BeadComposeError::GraphPlanPathInvalid { path, rule }
+    match (error.code(), error.detail::<PathRule>()) {
+        (Some(code), Some(PathRule { path, rule })) if code == codes::BEADS_OUTPUT_PATH_INVALID => {
+            graph_plan_path_invalid(path, rule)
         }
-        BeadComposeError::OutputPathSymlink { path } => BeadComposeError::GraphPlanPathInvalid {
-            path,
-            rule: crate::error::messages::PLAN_SYMLINK.into(),
-        },
-        error => error,
+        (Some(code), Some(PathRule { path, .. })) if code == codes::BEADS_OUTPUT_PATH_SYMLINK => {
+            graph_plan_path_invalid(path, crate::error::messages::PLAN_SYMLINK)
+        }
+        _ => error,
     }
 }
 
@@ -793,7 +792,7 @@ mod presentation_tests {
         )
         .unwrap_err();
         assert_eq!(
-            (graph_error.code(), error.code()),
+            (crate::error_code(&graph_error), crate::error_code(&error)),
             ("BEADS_BD_CAPTURE_FAILED", "BEADS_BD_CAPTURE_FAILED")
         );
         assert!(
@@ -837,17 +836,16 @@ mod presentation_tests {
             compare_only: false,
             applied_changes: Vec::new(),
         };
-        let failure = BeadComposeError::ProcessCaptureFailed {
-            executable: "bd".into(),
-            source: Box::new(crate::runner::controlled_capture_failure()),
-        };
+        let failure = crate::codes::beads_bd_capture_failed("bd", "controlled capture failure")
+            .with_source(crate::runner::controlled_capture_failure());
         let pending = [crate::GraphChange::AddNode {
             step: crate::StepId::new("first").unwrap(),
         }];
         let error = partial_error(failure, &[], &pending, None, 0, 1, &runtime);
-        let BeadComposeError::GraphApplyPartial { details } = error else {
-            panic!("expected uncertain partial write")
-        };
+        let details = error
+            .detail::<crate::GraphApplyPartial>()
+            .expect("expected uncertain partial write")
+            .clone();
         assert!(details.outcome_uncertain);
         assert_eq!(details.pending, pending);
         assert!(details.to_string().contains("0 confirmed changes applied"));
@@ -896,16 +894,14 @@ mod presentation_tests {
         let pending = [crate::GraphChange::AddNode {
             step: crate::StepId::new("new").unwrap(),
         }];
-        let error = BeadComposeError::ProcessCaptureFailed {
-            executable: "bd".into(),
-            source: Box::new(crate::runner::controlled_capture_failure()),
-        };
+        let error = crate::codes::beads_bd_capture_failed("bd", "controlled capture failure")
+            .with_source(crate::runner::controlled_capture_failure());
 
-        let BeadComposeError::GraphApplyPartial { details } =
-            partial_error(error, &applied, &pending, Some(1), 1, 2, &runtime)
-        else {
-            panic!("expected partial create failure")
-        };
+        let partial = partial_error(error, &applied, &pending, Some(1), 1, 2, &runtime);
+        let details = partial
+            .detail::<crate::GraphApplyPartial>()
+            .expect("expected partial create failure")
+            .clone();
         assert_eq!(details.failed_operation, messages::APPLY_CREATE_STEP);
     }
 
@@ -954,7 +950,7 @@ mod presentation_tests {
                 applied_changes: Vec::new(),
             };
             let error = check_dirty(&mut runtime).unwrap_err();
-            assert_eq!(error.code(), code);
+            assert_eq!(crate::error_code(&error), code);
             assert_eq!(
                 runtime.stages[0].outcome,
                 BeadStageOutcome::Failed { code: code.into() }
@@ -1079,11 +1075,11 @@ mod presentation_tests {
                 Some(&paths),
             )
             .unwrap_err();
-        assert!(matches!(
-            error,
-            BeadComposeError::ProcessArgumentInvalid { .. }
-        ));
-        let wire = serde_json::to_string(&(error, runtime.stages)).unwrap();
+        assert_eq!(
+            error.code(),
+            Some(crate::codes::BEADS_PROCESS_ARGUMENT_INVALID)
+        );
+        let wire = serde_json::to_string(&(crate::ErrorJson(&error), runtime.stages)).unwrap();
         assert!(wire.contains(public.to_string_lossy().as_ref()), "{wire}");
         assert!(!wire.contains(".sc-compose-input-"), "{wire}");
     }

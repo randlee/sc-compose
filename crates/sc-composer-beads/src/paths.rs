@@ -6,29 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
-/// The spelling the engine's public path display gives a canonical Windows
-/// path: `\\?\C:\x` becomes `C:\x` and `\\?\UNC\server\share\x` becomes
-/// `\\server\share\x`; every other spelling is unchanged.
-#[cfg(any(windows, test))]
-pub(crate) fn without_verbatim_prefix(text: &str) -> std::borrow::Cow<'_, str> {
-    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
-        return std::borrow::Cow::Owned(format!(r"\\{rest}"));
-    }
-    match text.strip_prefix(r"\\?\") {
-        Some(rest)
-            if rest.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
-                && rest.as_bytes().get(1) == Some(&b':') =>
-        {
-            std::borrow::Cow::Borrowed(rest)
-        }
-        _ => std::borrow::Cow::Borrowed(text),
-    }
-}
-
-#[cfg(windows)]
-pub(crate) fn public_path_display(path: &Path) -> String {
-    without_verbatim_prefix(&path.to_string_lossy()).into_owned()
-}
+#[cfg(not(all(not(windows), test)))]
+pub(crate) use sc_composer::public_path_display;
 
 /// Owned form of [`public_path_display`] for storing in user-visible errors.
 pub(crate) fn public_path_buf(path: &Path) -> PathBuf {
@@ -60,17 +39,12 @@ impl Presented {
     }
 }
 
-#[cfg(all(not(windows), not(test)))]
-pub(crate) fn public_path_display(path: &Path) -> String {
-    path.to_string_lossy().into_owned()
-}
-
 /// Test seam: non-Windows canonical paths never carry a verbatim prefix, so a
 /// test can install a marker that `public_path_display` prepends. Any error
 /// path that bypasses `public_path_display` then lacks the marker.
 #[cfg(all(not(windows), test))]
 pub(crate) fn public_path_display(path: &Path) -> String {
-    let displayed = path.to_string_lossy().into_owned();
+    let displayed = sc_composer::public_path_display(path);
     PUBLIC_PATH_MARKER.with(|marker| match marker.borrow().as_deref() {
         Some(marker) => format!("{marker}{displayed}"),
         None => displayed,
@@ -115,33 +89,20 @@ mod tests {
 
     use super::{Presented, public_path_display};
 
-    #[cfg(windows)]
-    #[test]
-    fn public_path_display_strips_windows_verbatim_prefix() {
-        assert_eq!(
-            public_path_display(Path::new(r"\\?\C:\Users\test\sample.formula.toml")),
-            r"C:\Users\test\sample.formula.toml"
-        );
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn public_path_display_converts_verbatim_unc_to_unc() {
-        let separator = std::path::MAIN_SEPARATOR;
-        let path = format!(
-            "{separator}{separator}?{separator}UNC{separator}server{separator}share{separator}f"
-        );
-        assert_eq!(
-            public_path_display(Path::new(&path)),
-            format!("{separator}{separator}server{separator}share{separator}f")
-        );
-    }
-
     #[test]
     fn public_path_display_preserves_non_verbatim_paths() {
         assert_eq!(
             public_path_display(Path::new("plain.formula.toml")),
             "plain.formula.toml"
+        );
+    }
+
+    #[test]
+    fn public_path_display_is_the_composer_rule() {
+        let path = Path::new("plain.formula.toml");
+        assert_eq!(
+            public_path_display(path),
+            sc_composer::public_path_display(path)
         );
     }
 

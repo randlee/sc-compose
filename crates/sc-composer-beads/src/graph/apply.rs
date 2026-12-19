@@ -5,7 +5,7 @@ use super::{
     GraphDependencyType, InputSnapshot, PendingCreate, PlanKey, Runtime, Value, graph_plan_path,
     partial_error, process_failure_cause, repour, short_cause, take_changes, write,
 };
-use crate::error::messages;
+use crate::error::{GraphCommand, graph_apply_failed, graph_apply_unconfirmed, messages};
 
 struct Progress {
     done: Vec<crate::GraphChange>,
@@ -202,11 +202,11 @@ impl PendingCreate {
     }
 
     fn unconfirmed(&self, command: Vec<String>, cause: &str) -> BeadComposeError {
-        BeadComposeError::GraphApplyUnconfirmed {
+        graph_apply_unconfirmed(
             command,
-            cause: short_cause(cause),
-            ids: self.graph.known_ids().into_iter().collect(),
-        }
+            short_cause(cause),
+            &self.graph.known_ids().into_iter().collect::<Vec<_>>(),
+        )
     }
 
     fn create(&mut self, runtime: &mut Runtime<'_>, preview: bool) -> Result<(), BeadComposeError> {
@@ -230,11 +230,11 @@ impl PendingCreate {
         let command = runtime.last_argv();
         if output.exit_status != Some(0) {
             let presented_output = presented.output(&output);
-            return Err(BeadComposeError::GraphApplyFailed {
+            return Err(graph_apply_failed(GraphCommand {
                 command,
                 status: output.exit_status,
                 cause: short_cause(&process_failure_cause(&presented_output)),
-            });
+            }));
         }
         if preview {
             return Ok(());
