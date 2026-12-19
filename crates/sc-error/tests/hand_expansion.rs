@@ -42,8 +42,8 @@ mod by_hand {
         sc_error::Error::new(
             GRAPH_CYCLE,
             &[
-                &node as &dyn::core::fmt::Display,
-                &edge as &dyn::core::fmt::Display,
+                &node as &dyn ::core::fmt::Display,
+                &edge as &dyn ::core::fmt::Display,
             ],
         )
     }
