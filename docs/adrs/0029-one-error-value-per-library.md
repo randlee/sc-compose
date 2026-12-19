@@ -136,7 +136,6 @@ impl Error {
     pub fn with_source(self, source: impl Into<Box<dyn StdError + Send + Sync>>) -> Self;
     pub fn with_detail<T: Any + Send + Sync>(self, detail: T) -> Self;
     pub fn with_class(self, class: Class) -> Self;
-    pub fn with_severity(self, severity: Severity) -> Self;
     pub fn with_message(self, message: impl Display) -> Self;
     pub fn detail<T: Any>(&self) -> Option<&T>;
     pub fn code(&self) -> Option<Code>;
@@ -225,7 +224,7 @@ status and exception types are kept exactly.
   row next to `ctor_matches`. It replaces a runtime `<missing:name>` marker as the
   way an undeclared name is found.
 - Restored from the first draft's Appendix A (still binding):
-  - (P1) `Error` is `{ code: Option<Code>, class, severity, args: Vec<String>, message: String, source: Option<Arc<dyn Error + Send + Sync>>, details: Vec<Arc<dyn Any + Send + Sync>> }`; class and severity are resolved at build and `args` are kept only for `hint()`; the layout is private.
+  - (P1) `Error` is `{ code: Option<Code>, class, args: Vec<String>, message: String, source: Option<Arc<dyn Error + Send + Sync>>, details: Vec<Arc<dyn Any + Send + Sync>> }`; class is resolved at build, severity is the code's row severity (`Error` when uncoded), and `args` are kept only for `hint()`; the layout is private.
   - (P8) The macro emits bare `pub` items; a `pub` item in a private module that no consumer uses raises `dead_code`, so a test that includes generated items wraps the call in a `mod` (and a shared test helper is declared `pub mod`); the libraries expose `codes` as `pub`, which raises none.
   - (P15) `with_source` replaces the source, it does not append; several causes nest through `with_source(inner_error)`.
   - (P22) Workspace lints apply (`unsafe_code = forbid`, pedantic) and `sc-error` has `#![deny(missing_docs)]`; generated constructors carry `#[allow(clippy::needless_pass_by_value, reason = "generated; callers pass temporaries")]`.
@@ -423,14 +422,15 @@ keeps its own class, which the catalog, `Code::class()` and every site without
 `ExtractError` has no family class (its code's class is its class). The
 `ERR_EXTRACT_INVALID_REQUEST` row is declared with class Config, as in v1.9.0.
 
-**Severity per site.** The row severity is the default. v1.9.0 chooses the
-severity at the call site for validation and lint codes (`ERR_VAL_UNDECLARED_TOKEN`,
-`ERR_VAL_UNBOUND_VARIABLE`, `ERR_VAL_EXTRA_INPUT`, `ERR_JSON_MODE_CONTRACT`,
-and the template-lint sites) and uses one fixed value for the rest
-(`ERR_VAL_MISSING_FRONTMATTER` is always a Warning). The policy sites in
-`validation/diagnostics.rs` (`:58`, `:224`, `:264`) and `template_lint.rs`
-(`:119-140`) call `with_severity(..)`; every other site relies on the row.
-`CATALOG` keeps the row severity as the documented default.
+**Severity per site.** The row severity is the only severity `Error` carries
+(amended 2026-12-19, finding comp-phase-aa.87: `with_severity` and the per-error
+severity field had no caller). v1.9.0 chooses the severity at the call site for
+validation and lint codes (`ERR_VAL_UNDECLARED_TOKEN`, `ERR_VAL_UNBOUND_VARIABLE`,
+`ERR_VAL_EXTRA_INPUT`, `ERR_JSON_MODE_CONTRACT`, and the template-lint sites) and
+uses one fixed value for the rest (`ERR_VAL_MISSING_FRONTMATTER` is always a
+Warning). Those per-site values live on sc-composer's `Diagnostic`, which the
+policy sites in `validation/diagnostics.rs` and `template_lint.rs` build with
+`Diagnostic::new(severity, code, message)`. `CATALOG` keeps the row severity.
 
 ### D3. One outcome table per adapter
 
