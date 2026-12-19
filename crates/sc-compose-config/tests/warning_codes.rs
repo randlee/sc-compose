@@ -79,10 +79,12 @@ fn codes_all_has_six_unique_rows() {
 fn config_rows_are_in_the_registry() {
     let registry = include_str!("../../../docs/error-code-registry.md");
     for code in sc_compose_config::codes::ALL {
-        assert!(
-            registry.contains(&format!("| `{}` |", code.wire())),
-            "{} is missing from the error-code registry",
-            code.wire()
-        );
+        let prefix = format!("| `{}` |", code.wire());
+        let row = registry
+            .lines()
+            .find(|line| line.starts_with(&prefix))
+            .unwrap_or_else(|| panic!("{} is missing from the error-code registry", code.wire()));
+        let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+        assert_eq!(cells[2].trim_matches('`'), code.class().name(), "{row}");
     }
 }

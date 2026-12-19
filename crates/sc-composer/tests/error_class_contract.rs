@@ -42,7 +42,7 @@ fn every_code_keeps_its_v190_class() {
     }
 }
 
-/// Registry entries retain their declared v1.9.0 class.
+/// Registry class columns match the class on each composer code row.
 #[test]
 fn error_code_registry_agrees_with_the_class_table() {
     let registry = include_str!("../../../docs/error-code-registry.md");
@@ -53,21 +53,10 @@ fn error_code_registry_agrees_with_the_class_table() {
             .find(|line| line.starts_with(&prefix))
             .unwrap_or_else(|| panic!("{} missing from the registry", code.wire()));
         let cells: Vec<&str> = row.split('|').map(str::trim).collect();
-        let family = cells[2];
+        let class = cells[2].trim_matches('`');
         if !code.wire().starts_with("ERR_") {
             assert_eq!(code.class(), codes::NOTICE, "{row}");
-            continue;
         }
-        let expected = match family {
-            "`ResolveError`" => codes::RESOLVE,
-            "`IncludeError`" => codes::INCLUDE,
-            "`ValidationError`" | "`TemplateLint`" => codes::VALIDATION,
-            "`RenderError`" | "`OutputCheckError`" => codes::RENDER,
-            "`ConfigError`" => codes::CONFIG,
-            "`ExtractError`" if *code == codes::ERR_EXTRACT_INVALID_REQUEST => codes::CONFIG,
-            "`ExtractError`" => codes::EXTRACT,
-            other => panic!("unmapped registry family {other} in {row}"),
-        };
-        assert_eq!(code.class(), expected, "{row}");
+        assert_eq!(class, code.class().name(), "{row}");
     }
 }

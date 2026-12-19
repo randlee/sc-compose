@@ -1,0 +1,909 @@
+{
+  "classes": [
+    {
+      "name": "REQUEST"
+    },
+    {
+      "name": "EXECUTION"
+    },
+    {
+      "name": "ADAPTER"
+    }
+  ],
+  "crate": "sc-composer-beads",
+  "errors": [
+    {
+      "class": "REQUEST",
+      "code": "BEADS_REQUEST_READ_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it.",
+      "message": "could not read Beads request `{path}`: {source}; check that the request path exists and is a readable UTF-8 file",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        },
+        {
+          "name": "source"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_DIRECT_REQUEST_INVALID",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "invalid direct-pour request: {message}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "message"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_DIRECT_STAGING_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Check the reported path, source includes, and filesystem permissions, then retry.",
+      "message": "cannot prepare private formula staging at `{path}`: {source}; check directory permissions",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        },
+        {
+          "name": "source"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_DIRECT_SOURCE_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Check the reported path, source includes, and filesystem permissions, then retry.",
+      "message": "cannot locate formula source `{path}`: {source}; check the source path and permissions",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        },
+        {
+          "name": "source"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_DIRECT_SNAPSHOT_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Check the reported path, source includes, and filesystem permissions, then retry.",
+      "message": "cannot snapshot formula source `{path}`: {source}; check source includes and destination permissions",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        },
+        {
+          "name": "source"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_REQUEST_DESERIALIZATION_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "invalid Beads composition request: {message}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "message"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_RELATION_ENDPOINT_INVALID",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "endpoint `{value}` must have a step: or bead: prefix (ADR-0023)",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "value"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_RELATION_RULE_INVALID",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Correct the named relation sidecar or supply the required Beads variables, then retry.",
+      "message": "invalid relation rules in `{path}` ({reason}): {detail}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        },
+        {
+          "name": "reason"
+        },
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_UNKNOWN_SCHEMA",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "unsupported Beads composition schema `{actual}`",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "actual"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_FORMULA_NOT_FILE",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "formula path is not a file: {path}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_FORMULA_EXTENSION_UNSUPPORTED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "unsupported formula extension: {path}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_TEMPLATE_PATH_INVALID",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "invalid template path: {path}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_OUTPUT_PATH_INVALID",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Choose a rendered_formula path whose parent directory exists inside working_directory.",
+      "message": "invalid rendered_formula output path `{path}`: {rule}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        },
+        {
+          "name": "rule"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_OUTPUT_PATH_INVALID",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Choose a writable graph plan path beside rendered_formula.",
+      "message": "invalid graph plan output path `{path}`: {rule}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        },
+        {
+          "name": "rule"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": true
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_TEMPLATE_OUTSIDE_WORKING_DIR",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "template path escapes working directory: {path}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_OUTPUT_OUTSIDE_WORKING_DIR",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "output path escapes working directory: {path}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_OUTPUT_PATH_SYMLINK",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "rendered output path is a symbolic link: {path}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_PATH_NOT_UTF8",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "Beads composition paths must be valid UTF-8: {path}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_VARIABLE_KEY_INVALID",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "invalid Beads variable key `{key}`",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "key"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_VARIABLE_KEY_DUPLICATE",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "duplicate Beads variable key `{key}`",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "key"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_VARIABLE_VALUE_INVALID",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "invalid Beads variable value for `{key}`: {value}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "key"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_FORMULA_NAME_REQUIRED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "formula name is required for pour operations",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_POUR_AUTH_REQUIRED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "persistent Beads creation requires explicit authorization",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "REQUEST",
+      "code": "BEADS_POUR_AUTH_INVALID",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "persistent Beads creation authorization is invalid",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_BD_UNAVAILABLE",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "Beads executable is unavailable: {executable}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "executable"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_BD_CAPTURE_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "failed to capture Beads process `{executable}`: {source}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "executable"
+        },
+        {
+          "name": "source"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_PROCESS_ARGUMENT_INVALID",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "invalid argument for Beads executable `{executable}`: {message}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "executable"
+        },
+        {
+          "name": "message"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_PROCESS_OUTPUT_LIMIT",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "Beads {stage} output exceeded the {limit_bytes}-byte capture limit",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "stage"
+        },
+        {
+          "name": "limit_bytes"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_RENDER_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "formula rendering failed: {message}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "message"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_COOK_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "Beads formula validation failed: {cause}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "cause"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_WHERE_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "active Beads registry resolution failed",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_FORMULA_OUTSIDE_ACTIVE_REGISTRY",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "formula is outside the active Beads registry: {path}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_FORMULA_REGISTRY_AMBIGUOUS",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "active Beads registry has ambiguous formula `{formula_name}`",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "formula_name"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_PREVIEW_POUR_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "Beads pour preview failed",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_POUR_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "",
+      "message": "persistent Beads pour failed",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_PARENT_NOT_FOUND",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Create the parent or name an existing bead.",
+      "message": "graph parent `{parent}` does not exist; create it or name an existing bead",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "parent"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_ID_INVALID",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Correct the identifier according to the named field's grammar.",
+      "message": "invalid graph {field} `{value}`; follow ADR-0023: {rule}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "field"
+        },
+        {
+          "name": "value"
+        },
+        {
+          "name": "rule"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_SCOPE_MISMATCH",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Make compose_variables agree with the top-level parent and ref.",
+      "message": "graph scope {field} disagrees with `{value}`; make compose_variables agree with the top-level parent/ref",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "field"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_FORMULA_UNSUPPORTED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Express the unsupported construct in the template or use registry pour.",
+      "message": "unsupported graph formula: {reason}; express the construct in the template or use registry pour",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "reason"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_RELATION_INVALID",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Correct the relation at the reported zero-based index.",
+      "message": "invalid graph relation {index}: {reason}; correct the relation",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "index"
+        },
+        {
+          "name": "reason"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_CONFLICT",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Inspect the named bead ownership or use a new ref.",
+      "message": "graph bead `{id}` conflicts: {reason}; inspect its ownership or use a new ref",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "id"
+        },
+        {
+          "name": "reason"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_CONFLICT",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "The existing graph conflicts because {reason}: {changes}. Run sc-compose bead repour FORMULA --root ROOT (or sc-compose bead repour --request REQUEST for an attachment) with the original target to apply the intended revision.",
+      "message": "graph plan changed ({reason}): {changes}; run sc-compose bead repour to apply these changes",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "reason"
+        },
+        {
+          "name": "changes"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": true
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_EDGE_CONFLICT",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Inspect the existing edge or change the relation.",
+      "message": "graph edge {from} -> {to} has type `{existing}`, requested `{requested}`; inspect the edge or change the relation",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "from"
+        },
+        {
+          "name": "to"
+        },
+        {
+          "name": "existing"
+        },
+        {
+          "name": "requested"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_EDGE_MISSING",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "For each missing edge, run bd dep add <from> <to> --type <type>, then retry.",
+      "message": "graph edges missing; repair then retry: {commands}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "commands"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_READ_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Fix the bd read or preview failure and retry; no graph write was attempted.",
+      "message": "graph read failed ({status}): {cause}; {command}; fix bd and retry, nothing was written",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "command"
+        },
+        {
+          "name": "status"
+        },
+        {
+          "name": "cause"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_DIRTY",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Run bd dolt commit or use --allow-uncommitted.",
+      "message": "database has uncommitted changes; run bd dolt commit or use --allow-uncommitted.",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_DIRTY_UNKNOWN",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "Run bd dolt commit or use --allow-uncommitted.",
+      "message": "database cleanliness is unknown: {cause}; run bd dolt commit or use --allow-uncommitted.",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "cause"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_APPLY_PARTIAL",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "{recovery}",
+      "message": "graph apply partially completed: {details}; reconcile and rerun repour",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "details"
+        },
+        {
+          "name": "recovery"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_APPLY_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "{recovery}",
+      "message": "graph apply failed ({status}): {cause}; {command}; {recovery}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "command"
+        },
+        {
+          "name": "status"
+        },
+        {
+          "name": "cause"
+        },
+        {
+          "name": "recovery"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXECUTION",
+      "code": "BEADS_GRAPH_APPLY_UNCONFIRMED",
+      "crate": "sc-composer-beads",
+      "description": "",
+      "hint": "bd exited 0, so beads may have been created. Reconcile before pouring again: run bd show on the listed ids (bd list when none are listed); a retry can create a second molecule.",
+      "message": "graph apply unconfirmed: {cause}; {command}; bd exited 0, so beads may have been created; {reconcile}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "command"
+        },
+        {
+          "name": "cause"
+        },
+        {
+          "name": "reconcile"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "ADAPTER",
+      "code": "BEADS_RECEIPT_DESERIALIZATION_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "An adapter could not deserialize a receipt returned by this library.",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "ADAPTER",
+      "code": "BEADS_OUTPUT_SERIALIZATION_FAILED",
+      "crate": "sc-composer-beads",
+      "description": "An adapter could not serialize a value it returns to its caller.",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer_beads::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    }
+  ],
+  "schema": "sc-error/catalog/1",
+  "version": "1.9.0"
+}

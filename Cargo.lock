@@ -835,6 +835,7 @@ dependencies = [
  "pyo3",
  "sc-compose-config",
  "sc-composer-beads",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",

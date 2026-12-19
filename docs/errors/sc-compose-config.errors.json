@@ -1,0 +1,108 @@
+{
+  "classes": [
+    {
+      "name": "NOTICE"
+    }
+  ],
+  "crate": "sc-compose-config",
+  "errors": [
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_FILE_UNPARSABLE",
+      "crate": "sc-compose-config",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_compose_config::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_FILE_UNREADABLE",
+      "crate": "sc-compose-config",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_compose_config::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_UNKNOWN_KEY",
+      "crate": "sc-compose-config",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_compose_config::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_ROOT_MISSING",
+      "crate": "sc-compose-config",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_compose_config::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_ROOT_NOT_FOLDER",
+      "crate": "sc-compose-config",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_compose_config::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_INVALID_VALUE",
+      "crate": "sc-compose-config",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_compose_config::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    }
+  ],
+  "schema": "sc-error/catalog/1",
+  "version": "1.9.0"
+}

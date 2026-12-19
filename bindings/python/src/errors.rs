@@ -292,6 +292,34 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn committed_python_overlay_matches_the_class_table() {
+        use crate::catalog_json::{CLASS_OVERRIDDEN, assert_snapshot, errors_path, overlay_value};
+        let codes = codes::ALL.iter().chain(sc_compose_config::codes::ALL);
+        let omitted: Vec<_> = CLASS_OVERRIDDEN
+            .iter()
+            .copied()
+            .filter(|wire| codes::ALL.iter().any(|code| code.wire() == *wire))
+            .collect();
+        let entries: Vec<_> = codes
+            .filter(|code| !CLASS_OVERRIDDEN.contains(&code.wire()))
+            .map(|code| {
+                let name = exception_table::CLASS_EXCEPTION
+                    .iter()
+                    .find_map(|(class, name)| (*class == code.class()).then_some(*name))
+                    .unwrap_or(exception_table::BASE);
+                (code.wire(), serde_json::json!(name))
+            })
+            .collect();
+        assert_snapshot(
+            &errors_path(
+                env!("CARGO_MANIFEST_DIR"),
+                "sc-compose-py.python.overlay.json",
+            ),
+            &overlay_value("sc-compose-py", "python_exception", &entries, &omitted),
+        );
+    }
+
     /// Every code raises the v1.9.0 exception class (warnings raise none).
     #[test]
     fn every_code_keeps_its_v190_python_exception() {

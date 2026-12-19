@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Error catalog files docs/errors/*.errors.json and schemas/catalog-1.json for documentation tools (ADR-0029 D7).
 
 - Diagnostic deserialization no longer accepts the six moved `WARN_CONFIG_*` wires; these codes live in `sc-compose-config`.
 

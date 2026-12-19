@@ -1,0 +1,44 @@
+{
+  "schema": "sc-error/catalog/1",
+  "crate": "demo",
+  "version": "0.1.0",
+  "classes": [
+    {
+      "name": "INPUT"
+    }
+  ],
+  "errors": [
+    {
+      "code": "DEMO_INPUT_INVALID",
+      "crate": "demo",
+      "module": "demo::codes",
+      "class": "INPUT",
+      "severity": "error",
+      "message": "invalid input {name}",
+      "hint": "inspect {name}",
+      "description": "The named input could not be used.",
+      "placeholders": [
+        {
+          "name": "name"
+        }
+      ],
+      "shares_wire": false
+    },
+    {
+      "code": "DEMO_INPUT_INVALID",
+      "crate": "demo",
+      "module": "demo::codes",
+      "class": "INPUT",
+      "severity": "error",
+      "message": "missing input {name}",
+      "hint": "inspect {name}",
+      "description": "The named input could not be used.",
+      "placeholders": [
+        {
+          "name": "name"
+        }
+      ],
+      "shares_wire": true
+    }
+  ]
+}
