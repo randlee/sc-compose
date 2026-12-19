@@ -4,9 +4,11 @@ architect = "arch-comp"
 integration_branch = "integrate/phase-aa"
 base = "develop"
 ceiling = "aggressive"
-# Caps = production lines at develop bfcfa8e2 (sc-lint 0.8.9). No crate may
-# grow; targets after the prototype are set by Rand. sc-error is counted on
-# its own, outside these totals (it moves to the sc-observability repository).
+# Caps = production lines at develop 7ab93a75ab81ced88407e38c2f877953f92c25a4
+# (sc-lint 0.8.9, measured 2026-12-19; every crate equals its cap). No crate may
+# grow. Files holding an error_codes! call are excluded data (ADR-0029 D2).
+# sc-error is counted on its own, outside these totals (it moves to the
+# sc-observability repository).
 [reduce]
 sc-composer = 12440
 sc-composer-beads = 6890

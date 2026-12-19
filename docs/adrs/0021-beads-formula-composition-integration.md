@@ -122,31 +122,9 @@ pub enum BeadOutcome {
     Failed { code: String },
 }
 
-pub enum BeadComposeError {
-    RequestDeserializationFailed { message: String },
-    UnknownSchema { actual: String },
-    FormulaPathNotFile { path: PathBuf },
-    FormulaExtensionUnsupported { path: PathBuf },
-    TemplatePathInvalid { path: PathBuf },
-    TemplateOutsideWorkingDirectory { path: PathBuf },
-    OutputOutsideWorkingDirectory { path: PathBuf },
-    OutputPathSymlink { path: PathBuf },
-    PathNotUtf8 { path: PathBuf },
-    BeadVariableKeyInvalid { key: String },
-    BeadVariableKeyDuplicate { key: String },
-    FormulaNameRequired,
-    PourAuthorizationRequired,
-    PourAuthorizationInvalid,
-    BdUnavailable { executable: PathBuf },
-    ProcessOutputLimitExceeded { stage: BeadStage, limit_bytes: usize },
-    RenderFailed { message: String },
-    CookFailed { exit_status: Option<i32> },
-    ActiveRegistryResolutionFailed { exit_status: Option<i32> },
-    FormulaOutsideActiveRegistry { path: PathBuf },
-    FormulaRegistryAmbiguous { formula_name: String },
-    PreviewPourFailed { exit_status: Option<i32> },
-    PourFailed { exit_status: Option<i32> },
-}
+/// ADR-0029 (phase aa): the one shared error value. Each condition below is a
+/// row of `sc_composer_beads::codes` (wire code, class, message, recovery hint).
+pub type BeadComposeError = sc_error::Error;
 ```
 
 `BeadStageReceipt` records every attempted process stage and bounded output
@@ -160,10 +138,10 @@ resumed. Cap termination kills that group or Job Object respectively.
 Validation failures that occur before spawning `bd` return `Err(BeadComposeError)`
 without a process-stage receipt; adapters expose the corresponding refused
 error code in their diagnostic envelope.
-`BeadComposeError::code()` returns one stable machine-readable code per variant.
+`Error::code()` returns the condition's `sc_error::Code` row and `sc_composer_beads::error_code(&Error)` its stable machine-readable wire string, one per condition.
 Codes and triggers: docs/error-code-registry.md § Beads Composition Codes.
 
-The `BeadComposeError` variants, their stable codes, `BeadStageReceipt`, and
+The `sc_composer_beads::codes` rows (the conditions of the former `BeadComposeError` variants, ADR-0029), their stable codes, `BeadStageReceipt`, and
 `BeadOutcome` are the single definition consumed by R.1, R.2, and R.3. A
 surface may add presentation fields around this contract but may not rename,
 split, or silently collapse these conditions.
