@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
+use sc_composer::{RecoveryHint, RecoveryHintKind};
 
 use crate::CommandError;
 use crate::cli::{Cli, Command, ExamplesSubcommand, TemplatesSubcommand};
@@ -97,7 +97,7 @@ pub(crate) fn observe_command(
         diagnostic_code: result
             .as_ref()
             .err()
-            .and_then(|error| error.diagnostic_code.map(|code| code.as_str().to_owned())),
+            .and_then(|error| error.code.map(|code| code.wire().to_owned())),
         diagnostic_message: result.as_ref().err().and_then(|error| {
             error
                 .diagnostics
@@ -143,7 +143,7 @@ fn run_templates_command(
 fn append_requires_render() -> CommandError {
     CommandError::coded_with_hints(
         anyhow::anyhow!("--append is only supported by sc-compose render"),
-        DiagnosticCode::ErrConfigMode,
+        sc_composer::codes::ERR_CONFIG_MODE,
         vec![RecoveryHint::new(RecoveryHintKind::RunCommand {
             command: "sc-compose render ... --append <file>".into(),
         })],

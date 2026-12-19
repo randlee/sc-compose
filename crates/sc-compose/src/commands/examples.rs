@@ -1,7 +1,5 @@
 use anyhow::anyhow;
-use sc_composer::{
-    CompositionObserver, DiagnosticCode, RecoveryHint, RecoveryHintKind, to_forward_slash,
-};
+use sc_composer::{CompositionObserver, RecoveryHint, RecoveryHintKind, to_forward_slash};
 
 use crate::CommandError;
 use crate::cli::ExamplesArgs;
@@ -82,7 +80,7 @@ fn example_not_found(store: &TemplateStore, name: &str) -> CommandError {
     };
     CommandError::coded_with_hints(
         anyhow!("example pack `{name}` was not found; did you mean `{suggestion}`?"),
-        DiagnosticCode::ErrConfigPackNotFound,
+        sc_composer::codes::ERR_CONFIG_PACK_NOT_FOUND,
         vec![RecoveryHint::new(RecoveryHintKind::RunCommand {
             command: "sc-compose examples list".to_owned(),
         })],
@@ -115,10 +113,7 @@ mod injected_settings_tests {
         };
         let error = super::examples_store(&context).unwrap_err();
         assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
-        assert_eq!(
-            error.diagnostic_code,
-            Some(sc_composer::DiagnosticCode::ErrConfigParse)
-        );
+        assert_eq!(error.code, Some(sc_composer::codes::ERR_CONFIG_PARSE));
         assert!(matches!(&error.recovery_hints[0].kind,
             sc_composer::RecoveryHintKind::ReviewConfiguration { key }
                 if key == "set SC_COMPOSE_DATA_DIR"));

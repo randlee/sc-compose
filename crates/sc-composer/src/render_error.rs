@@ -19,7 +19,11 @@ impl fmt::Display for RenderCause {
 }
 impl StdError for RenderCause {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        self.original.source()
+        self.original.source().and_then(|source| {
+            source
+                .downcast_ref::<Self>()
+                .map_or_else(|| source.source(), Self::source)
+        })
     }
 }
 
@@ -176,6 +180,22 @@ mod tests {
         assert_eq!(after.column, before.column);
         assert!(error.message().contains("source.j2:7"));
         assert!(error.source().unwrap().to_string().contains("source.j2:7"));
+    }
+
+    #[test]
+    fn relocated_engine_cause_is_not_duplicated_after_repeated_relocation() {
+        let error = Renderer::new()
+            .render_named("inline", "{{ broken", ())
+            .unwrap_err();
+        let error = super::relocate(error, "source.j2:7");
+        for error in [error.clone(), super::relocate(error, "source.j2:7")] {
+            let cause = error.source().unwrap();
+            assert!(cause.to_string().contains("source.j2:7"));
+            assert!(
+                cause.source().is_none(),
+                "duplicate engine error in cause chain"
+            );
+        }
     }
 
     #[test]

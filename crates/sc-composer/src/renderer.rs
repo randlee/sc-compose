@@ -393,7 +393,8 @@ impl Renderer {
                 .variable_delimiters(open, close)
                 .build()
                 .map_err(|error| {
-                    sc_error::Error::uncoded(codes::RENDER, error.to_string()).with_source(error)
+                    sc_error::Error::uncoded(codes::RENDER, "template rendering failed")
+                        .with_source(error)
                 })?;
             env.set_syntax(syntax);
             Ok(())

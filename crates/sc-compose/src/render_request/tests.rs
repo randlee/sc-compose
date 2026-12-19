@@ -102,8 +102,8 @@ fn stdin_source_rejects_double_read() {
         .read_with(|| panic!("second reader must not run"))
         .unwrap_err();
     assert_eq!(
-        error.diagnostic_code,
-        Some(sc_composer::DiagnosticCode::ErrRenderStdinDoubleRead)
+        error.code,
+        Some(sc_composer::codes::ERR_RENDER_STDIN_DOUBLE_READ)
     );
 }
 

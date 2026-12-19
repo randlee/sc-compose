@@ -2,14 +2,14 @@ use std::fmt;
 
 use anyhow::{Error, anyhow};
 use sc_composer::{
-    ComposeError, Diagnostic, DiagnosticCode, DiagnosticSeverity, RecoveryHint, RecoveryHintKind,
-    WriteError,
+    ComposeError, Diagnostic, DiagnosticSeverity, RecoveryHint, RecoveryHintKind, WriteError,
 };
+use sc_error::Code;
 
 #[derive(Debug)]
 pub(crate) struct CommandError {
     pub(crate) exit_code: i32,
-    pub(crate) diagnostic_code: Option<DiagnosticCode>,
+    pub(crate) code: Option<Code>,
     pub(crate) diagnostics: Vec<Diagnostic>,
     pub(crate) recovery_hints: Vec<RecoveryHint>,
     pub(crate) error: Error,
@@ -20,7 +20,7 @@ impl CommandError {
     pub(crate) fn usage(error: Error) -> Self {
         Self {
             exit_code: crate::exit_codes::USAGE_FAIL,
-            diagnostic_code: None,
+            code: None,
             diagnostics: Vec::new(),
             recovery_hints: Vec::new(),
             error,
@@ -29,18 +29,18 @@ impl CommandError {
     }
 
     /// A failure with a stable code; the exit status comes from the code's class.
-    pub(crate) fn coded(error: Error, code: DiagnosticCode) -> Self {
+    pub(crate) fn coded(error: Error, code: Code) -> Self {
         Self::coded_with_hints(error, code, Vec::new())
     }
 
     pub(crate) fn coded_with_hints(
         error: Error,
-        diagnostic_code: DiagnosticCode,
+        diagnostic_code: Code,
         recovery_hints: Vec<RecoveryHint>,
     ) -> Self {
         Self {
-            exit_code: class_exit(diagnostic_code.class()),
-            diagnostic_code: Some(diagnostic_code),
+            exit_code: exit_for(diagnostic_code.class()),
+            code: Some(diagnostic_code),
             diagnostics: vec![Diagnostic::new(
                 DiagnosticSeverity::Error,
                 diagnostic_code,
@@ -53,16 +53,15 @@ impl CommandError {
     }
 
     pub(crate) fn compose(error: ComposeError) -> Self {
-        let checked = std::error::Error::source(&error)
-            .is_some_and(<dyn std::error::Error>::is::<sc_composer::OutputCheckError>);
+        let checked = error.detail::<sc_composer::OutputCheckError>().is_some();
         Self {
-            exit_code: class_exit(error.class()),
-            diagnostic_code: error.code(),
-            diagnostics: error.diagnostics(),
+            exit_code: exit_for(error.class()),
+            code: error.code(),
+            diagnostics: sc_composer::diagnostics(&error),
             recovery_hints: if checked {
                 Vec::new()
             } else {
-                error.recovery_hints().to_vec()
+                sc_composer::recovery_hints(&error).to_vec()
             },
             error: anyhow!(error),
             show_allowed_roots: true,
@@ -75,7 +74,7 @@ impl CommandError {
     }
 
     pub(crate) fn render_write(error: Error) -> Self {
-        Self::coded(error, DiagnosticCode::ErrRenderWrite)
+        Self::coded(error, sc_composer::codes::ERR_RENDER_WRITE)
     }
 
     pub(crate) fn write_output(error: WriteError) -> Self {
@@ -84,8 +83,8 @@ impl CommandError {
         let error = anyhow!(error);
         diagnostic.message = format!("{error:#}");
         Self {
-            exit_code: class_exit(diagnostic.code.class()),
-            diagnostic_code: Some(diagnostic.code),
+            exit_code: exit_for(diagnostic.code.class()),
+            code: Some(diagnostic.code),
             diagnostics: vec![diagnostic],
             recovery_hints,
             error,
@@ -94,15 +93,20 @@ impl CommandError {
     }
 }
 
-impl From<sc_composer::ConfigError> for CommandError {
-    fn from(error: sc_composer::ConfigError) -> Self {
-        Self::compose(error.into())
+impl From<sc_error::Error> for CommandError {
+    fn from(error: sc_error::Error) -> Self {
+        Self::compose(error)
     }
 }
 
 impl fmt::Display for CommandError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if matches!(self.error.downcast_ref::<ComposeError>(), Some(ComposeError::Validation(error)) if !error.diagnostics().is_empty())
+        if self
+            .error
+            .downcast_ref::<ComposeError>()
+            .is_some_and(|error| {
+                error.class() == sc_composer::codes::VALIDATION && !self.diagnostics.is_empty()
+            })
         {
             for (index, diagnostic) in self.diagnostics.iter().enumerate() {
                 if index > 0 {
@@ -114,8 +118,8 @@ impl fmt::Display for CommandError {
                     crate::commands::compose::format_diagnostic(diagnostic)
                 )?;
             }
-        } else if let Some(code) = self.diagnostic_code {
-            write!(f, "{}: {:#}", code.as_str(), self.error)?;
+        } else if let Some(code) = self.code {
+            write!(f, "{}: {:#}", code.wire(), self.error)?;
         } else {
             write!(f, "{:#}", self.error)?;
         }
@@ -144,10 +148,15 @@ fn format_recovery_hint(hint: &RecoveryHint) -> String {
 /// Return the include chain of a render error raised inside an included file,
 /// formatted like validation diagnostics, so text output names it too.
 fn located_render_include_chain(error: &Error) -> Option<String> {
-    let ComposeError::Render(render) = error.downcast_ref::<ComposeError>()? else {
+    let error = error.downcast_ref::<ComposeError>()?;
+    if error.class() != sc_composer::codes::RENDER {
         return None;
-    };
-    let chain = &render.location()?.include_chain;
+    }
+    let chain = &error
+        .detail::<sc_composer::RenderLocation>()?
+        .source
+        .as_ref()?
+        .include_chain;
     (chain.len() > 1).then(|| sc_composer::include_chain_text(chain))
 }
 
@@ -205,32 +214,84 @@ mod write_error_tests {
     }
 }
 
+pub(crate) fn exit_for(class: sc_error::Class) -> i32 {
+    crate::exit_codes::CLASS_EXIT
+        .iter()
+        .find_map(|(known, exit)| (*known == class).then_some(*exit))
+        .unwrap_or(crate::exit_codes::VALIDATION_OR_RENDER_FAIL)
+}
+
 #[cfg(test)]
 mod exit_class_tests {
-    use super::class_exit;
-    use sc_composer::{DiagnosticCode, ErrorClass, ErrorClass::*};
-
-    const V190: &[(&str, ErrorClass, i32, Option<&str>)] =
+    use super::exit_for;
+    #[derive(Debug)]
+    enum V190Class {
+        Resolve,
+        Include,
+        Validation,
+        Render,
+        Config,
+        Extract,
+        Notice,
+    }
+    use V190Class::*;
+    const V190: &[(&str, V190Class, i32, Option<&str>)] =
         include!("../../sc-composer/tests/data/error_class_v190.in");
 
     #[test]
     fn every_code_keeps_its_v190_exit_status() {
-        assert_eq!(V190.len(), DiagnosticCode::ALL.len());
-        for (code, (wire, _, exit, _)) in DiagnosticCode::ALL.iter().zip(V190) {
-            assert_eq!(code.as_str(), *wire);
-            assert_eq!(class_exit(code.class()), *exit, "{wire}");
+        let codes: Vec<_> = sc_composer::codes::ALL
+            .iter()
+            .chain(sc_compose_config::codes::ALL)
+            .collect();
+        assert_eq!(codes.len(), 96);
+        assert_eq!(V190.len(), 96);
+        for (wire, _, exit, _) in V190 {
+            let code = codes
+                .iter()
+                .find(|code| code.wire() == *wire)
+                .unwrap_or_else(|| panic!("missing {wire}"));
+            assert_eq!(exit_for(code.class()), *exit, "{wire}");
         }
     }
-}
-
-/// Exit status for each diagnostic class.
-const fn class_exit(class: sc_composer::ErrorClass) -> i32 {
-    use sc_composer::ErrorClass;
-    match class {
-        ErrorClass::Resolve | ErrorClass::Config => crate::exit_codes::USAGE_FAIL,
-        ErrorClass::Include | ErrorClass::Validation | ErrorClass::Render | ErrorClass::Extract => {
-            crate::exit_codes::VALIDATION_OR_RENDER_FAIL
+    #[test]
+    fn beads_codes_keep_the_v190_exit_rule() {
+        for code in sc_composer_beads::codes::ALL {
+            let expected = if code.class() == sc_composer_beads::codes::REQUEST {
+                3
+            } else {
+                2
+            };
+            assert_eq!(exit_for(code.class()), expected, "{}", code.wire());
         }
-        ErrorClass::Notice => crate::exit_codes::SUCCESS,
+    }
+    #[test]
+    fn wires_are_unique_across_crates() {
+        assert!(
+            sc_error::duplicate_wires(&[
+                sc_composer::codes::ALL,
+                sc_compose_config::codes::ALL,
+                sc_composer_beads::codes::ALL
+            ])
+            .is_empty()
+        );
+    }
+    #[test]
+    fn uncovered_classes_have_an_exit() {
+        let classes: Vec<_> = sc_composer::codes::CLASSES
+            .iter()
+            .chain(sc_composer_beads::codes::CLASSES)
+            .chain(sc_compose_config::codes::CLASSES)
+            .copied()
+            .collect();
+        assert!(sc_error::uncovered_classes(crate::exit_codes::CLASS_EXIT, &classes).is_empty());
+    }
+    #[test]
+    fn exit_for_unknown_class_falls_back_to_validation() {
+        static OTHER: sc_error::ClassRow = sc_error::ClassRow { name: "OTHER" };
+        assert_eq!(
+            exit_for(sc_error::Class::new(&OTHER)),
+            crate::exit_codes::VALIDATION_OR_RENDER_FAIL
+        );
     }
 }

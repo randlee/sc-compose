@@ -14,7 +14,7 @@ fn templates_store(
 ) -> Result<TemplateStore, CommandError> {
     TemplateStore::from_settings(&context.settings, StoreKind::Templates).ok_or_else(|| {
         store_root_error(
-            anyhow!(sc_composer::fill(
+            anyhow!(sc_error::fill(
                 crate::messages::FAILED_TO_DETERMINE,
                 &[&"platform user-data directory"],
             )),
@@ -96,10 +96,7 @@ mod injected_settings_tests {
         };
         let error = super::templates_store(&context).unwrap_err();
         assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
-        assert_eq!(
-            error.diagnostic_code,
-            Some(sc_composer::DiagnosticCode::ErrConfigParse)
-        );
+        assert_eq!(error.code, Some(sc_composer::codes::ERR_CONFIG_PARSE));
         assert!(matches!(&error.recovery_hints[0].kind,
             sc_composer::RecoveryHintKind::ReviewConfiguration { key }
                 if key == "set SC_COMPOSE_TEMPLATE_DIR"));

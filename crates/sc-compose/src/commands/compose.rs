@@ -3,8 +3,8 @@ use crate::cli::{LintArgs, Mode, RenderArgs, ResolveArgs, ValidateArgs};
 use crate::commands::{emit, emit_with};
 use crate::render_request::{RequestBlocks, build_request, build_root, read_block_pair};
 use anyhow::anyhow;
+use sc_composer::CompositionObserver;
 use sc_composer::to_forward_slash;
-use sc_composer::{CompositionObserver, DiagnosticCode};
 
 pub(crate) fn run_lint(
     args: &LintArgs,
@@ -102,7 +102,7 @@ pub(crate) fn run_resolve(
     if matches!(args.common.mode, Mode::File) {
         return Err(CommandError::coded(
             anyhow!("resolve is only supported in profile mode"),
-            DiagnosticCode::ErrConfigMode,
+            sc_composer::codes::ERR_CONFIG_MODE,
         ));
     }
     let (mut request, _) = build_request(&args.common, RequestBlocks::default(), None)?;

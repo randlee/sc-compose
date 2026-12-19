@@ -4,8 +4,8 @@ use std::sync::LazyLock;
 use crate::observability::service_name;
 use sc_composer::to_forward_slash;
 use sc_composer::{
-    CompositionObserver, DiagnosticCode, IncludeOutcomeEvent, RenderOutcomeEvent,
-    ResolveAttemptEvent, ResolveOutcomeEvent, ValidationOutcomeEvent,
+    CompositionObserver, IncludeOutcomeEvent, RenderOutcomeEvent, ResolveAttemptEvent,
+    ResolveOutcomeEvent, ValidationOutcomeEvent,
 };
 use sc_observability::v2::Logger;
 use sc_observability::{
@@ -162,11 +162,11 @@ macro_rules! fields {
 }
 
 fn code_diagnostic(
-    code: Option<DiagnosticCode>,
+    code: Option<sc_error::Code>,
     message: &str,
     fields: &Map<String, Value>,
 ) -> Option<Diagnostic> {
-    code.map(|code| event_diagnostic(code.as_str(), message, fields))
+    code.map(|code| event_diagnostic(code.wire(), message, fields))
 }
 
 fn event_diagnostic(code: &str, message: &str, fields: &Map<String, Value>) -> Diagnostic {
@@ -200,7 +200,7 @@ fn composer_diagnostic(diagnostic: &sc_composer::Diagnostic) -> Diagnostic {
             json!(sc_composer::to_forward_slash_all(&diagnostic.include_chain)),
         );
     }
-    event_diagnostic(diagnostic.code.as_str(), &diagnostic.message, &details)
+    event_diagnostic(diagnostic.code.wire(), &diagnostic.message, &details)
 }
 
 impl Drop for CliObserver {
@@ -230,7 +230,7 @@ impl CompositionObserver for CliObserver {
         let fields = fields! {
             "attempted_paths" => sc_composer::to_forward_slash_all(&event.attempted_paths),
             "resolved_path" => event.resolved_path.as_deref().map(to_forward_slash),
-            "diagnostic_code" => event.code.map(DiagnosticCode::as_str),
+            "diagnostic_code" => event.code.map(sc_error::Code::wire),
         };
         let diagnostic = code_diagnostic(event.code, "resolve failed", &fields);
         self.emit_record(labels, level, message, diagnostic, fields);
@@ -249,7 +249,7 @@ impl CompositionObserver for CliObserver {
         let fields = fields! {
             "resolved_files" => sc_composer::to_forward_slash_all(&event.resolved_files),
             "include_chain" => sc_composer::to_forward_slash_all(&event.include_chain),
-            "diagnostic_code" => event.code.map(DiagnosticCode::as_str),
+            "diagnostic_code" => event.code.map(sc_error::Code::wire),
         };
         let diagnostic = code_diagnostic(event.code, "include expansion failed", &fields);
         self.emit_record(labels, level, message, diagnostic, fields);
@@ -262,7 +262,7 @@ impl CompositionObserver for CliObserver {
         let fields = fields! {
             "warning_count" => warnings,
             "error_count" => event.errors.len(),
-            "diagnostic_code" => first.map(|diagnostic| diagnostic.code.as_str()),
+            "diagnostic_code" => first.map(|diagnostic| diagnostic.code.wire()),
             "diagnostic_message" => first.map(|diagnostic| &diagnostic.message),
         };
         self.emit_record(
@@ -294,7 +294,7 @@ impl CompositionObserver for CliObserver {
         let failed = event.code.is_some();
         let fields = fields! {
             "rendered_bytes" => event.rendered_bytes,
-            "diagnostic_code" => event.code.map(DiagnosticCode::as_str),
+            "diagnostic_code" => event.code.map(sc_error::Code::wire),
         };
         let diagnostic = code_diagnostic(event.code, "render failed", &fields);
         self.emit_record(
@@ -460,9 +460,7 @@ mod tests {
         RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent, VALIDATE_COMPLETED,
         VALIDATE_FAILED, ValidationOutcomeEvent, schema_version, service_name,
     };
-    use sc_composer::{
-        CompositionObserver, Diagnostic, DiagnosticCode, DiagnosticSeverity, IncludeOutcomeEvent,
-    };
+    use sc_composer::{CompositionObserver, Diagnostic, DiagnosticSeverity, IncludeOutcomeEvent};
     use sc_observability::{ActionName, OutcomeLabel, TargetCategory};
 
     #[test]
@@ -510,7 +508,7 @@ mod tests {
         observer.on_validation_outcome(&ValidationOutcomeEvent {
             warnings: vec![Diagnostic::new(
                 DiagnosticSeverity::Warning,
-                DiagnosticCode::ErrValExtraInput,
+                sc_composer::codes::ERR_VAL_EXTRA_INPUT,
                 "unused variable",
             )],
             errors: Vec::new(),
@@ -680,7 +678,7 @@ mod tests {
                 PathBuf::from("template.md.j2"),
                 PathBuf::from("partials/header.md.j2"),
             ],
-            code: Some(DiagnosticCode::ErrIncludeNotFound),
+            code: Some(sc_composer::codes::ERR_INCLUDE_NOT_FOUND),
         });
 
         observer.shutdown();
@@ -803,7 +801,7 @@ mod tests {
         observer.on_resolve_outcome(&ResolveOutcomeEvent {
             resolved_path: None,
             attempted_paths: vec![PathBuf::from("missing.md.j2")],
-            code: Some(DiagnosticCode::ErrResolveNotFound),
+            code: Some(sc_composer::codes::ERR_RESOLVE_NOT_FOUND),
         });
         observer.on_include_outcome(&IncludeOutcomeEvent {
             resolved_files: vec![PathBuf::from("partials/header.md.j2")],
@@ -814,13 +812,13 @@ mod tests {
             warnings: Vec::new(),
             errors: vec![Diagnostic::new(
                 DiagnosticSeverity::Error,
-                DiagnosticCode::ErrValMissingRequired,
+                sc_composer::codes::ERR_VAL_MISSING_REQUIRED,
                 "name is required",
             )],
         });
         observer.on_render_outcome(&RenderOutcomeEvent {
             rendered_bytes: None,
-            code: Some(DiagnosticCode::ErrRenderWrite),
+            code: Some(sc_composer::codes::ERR_RENDER_WRITE),
         });
 
         observer.shutdown();

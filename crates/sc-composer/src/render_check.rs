@@ -36,6 +36,7 @@ pub fn check_composed_output(
         let error = error.with_failing_pass(result.failing_pass);
         crate::validation::validation_error(error.diagnostics.clone())
             .with_class(crate::codes::VALIDATION)
+            .with_detail(error.clone())
             .with_source(error)
     })
 }
@@ -550,6 +551,36 @@ mod tests {
         OutputFormat, RenderCheckMeta, RenderCheckReport, check_rendered_output,
         check_rendered_output_with_meta,
     };
+
+    #[test]
+    fn composed_output_failure_retains_typed_detail_and_source() {
+        use std::error::Error as _;
+        let root = tempfile::tempdir().unwrap();
+        let template = root.path().join("payload.json.j2");
+        std::fs::write(&template, "{}").unwrap();
+        let request = crate::ComposeRequest::file(
+            template.clone(),
+            crate::ConfiningRoot::new(root.path()).unwrap(),
+            crate::ComposePolicy::default(),
+        );
+        let result = crate::ComposeResult {
+            rendered_text: "{".to_owned(),
+            resolve_result: crate::ResolveResult {
+                resolved_path: template,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let error = super::check_composed_output(&request, &result, true).unwrap_err();
+        let detail = error.detail::<super::OutputCheckError>().unwrap();
+        let source = error
+            .source()
+            .unwrap()
+            .downcast_ref::<super::OutputCheckError>()
+            .unwrap();
+        assert_eq!(detail.diagnostics, source.diagnostics);
+        assert_eq!(crate::diagnostics(&error), detail.diagnostics);
+    }
 
     #[test]
     fn parser_accepts_json_document_shapes_and_whitespace() {

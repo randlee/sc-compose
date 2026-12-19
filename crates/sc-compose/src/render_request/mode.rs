@@ -1,8 +1,7 @@
 use crate::messages::FAILED_TO_CANONICALIZE;
 use anyhow::{Context, anyhow};
 use sc_composer::{
-    ComposeMode, ConfiningRoot, DiagnosticCode, ProfileKind, RecoveryHint, RecoveryHintKind,
-    RuntimeKind,
+    ComposeMode, ConfiningRoot, ProfileKind, RecoveryHint, RecoveryHintKind, RuntimeKind,
 };
 
 use crate::CommandError;
@@ -22,15 +21,15 @@ pub(super) fn build_mode(args: &CommonArgs) -> Result<ComposeMode, CommandError>
 
 pub(crate) fn build_root(root: &std::path::Path) -> Result<ConfiningRoot, CommandError> {
     ConfiningRoot::new(root)
-        .with_context(|| sc_composer::fill(FAILED_TO_CANONICALIZE, &[&root.display()]))
-        .map_err(|error| CommandError::coded(error, DiagnosticCode::ErrConfigParse))
+        .with_context(|| sc_error::fill(FAILED_TO_CANONICALIZE, &[&root.display()]))
+        .map_err(|error| CommandError::coded(error, sc_composer::codes::ERR_CONFIG_PARSE))
 }
 
 pub(super) fn required_file_path(args: &CommonArgs) -> Result<std::path::PathBuf, CommandError> {
     args.file.clone().ok_or_else(|| {
         CommandError::coded_with_hints(
             anyhow!("--file is required in file mode"),
-            DiagnosticCode::ErrConfigMode,
+            sc_composer::codes::ERR_CONFIG_MODE,
             vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
                 key: "pass --file when --mode file is selected".to_owned(),
             })],
@@ -48,7 +47,7 @@ pub(super) fn required_profile_name(
         .ok_or_else(|| {
             CommandError::coded_with_hints(
                 anyhow!("--agent/--agent-type is required in profile mode"),
-                DiagnosticCode::ErrConfigMode,
+                sc_composer::codes::ERR_CONFIG_MODE,
                 vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
                     key: "pass --agent or --agent-type when --mode profile is selected".to_owned(),
                 })],
@@ -57,7 +56,7 @@ pub(super) fn required_profile_name(
     sc_composer::ProfileName::new(name).map_err(|error| {
         CommandError::coded_with_hints(
             anyhow!("invalid profile name: {error}"),
-            DiagnosticCode::ErrConfigParse,
+            sc_composer::codes::ERR_CONFIG_PARSE,
             vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
                 key: "use an alphanumeric profile name with . _ or - only".to_owned(),
             })],

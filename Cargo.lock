@@ -732,6 +732,7 @@ dependencies = [
  "sc-compose-reports",
  "sc-composer",
  "sc-composer-beads",
+ "sc-error",
  "sc-observability",
  "sc-observability-types",
  "serde",

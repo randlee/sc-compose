@@ -21,7 +21,7 @@ mod render_request;
 use anyhow::{Result, anyhow};
 use clap::error::ErrorKind;
 use mimalloc::MiMalloc;
-use sc_composer::{Diagnostic, DiagnosticCode};
+use sc_composer::Diagnostic;
 use serde::Serialize;
 use std::io::Write as _;
 
@@ -101,7 +101,7 @@ fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
 
     let command_error = CommandError::coded(
         anyhow!(rendered.trim_end().to_owned()),
-        DiagnosticCode::ErrConfigParse,
+        sc_composer::codes::ERR_CONFIG_PARSE,
     );
     if wants_json {
         report_error(&command_error, true, None)
@@ -122,7 +122,7 @@ where
     let context = match config_context::CommandContext::load(cli) {
         Ok(context) => context,
         Err(error) => {
-            let error = CommandError::coded(error, DiagnosticCode::ErrConfigParse);
+            let error = CommandError::coded(error, sc_composer::codes::ERR_CONFIG_PARSE);
             return report_error(&error, wants_json, None);
         }
     };
@@ -239,10 +239,8 @@ fn report_error(
 ) -> i32 {
     let mut diagnostics = error.diagnostics.clone();
     let is_escape = |diagnostic: &Diagnostic| {
-        matches!(
-            diagnostic.code,
-            DiagnosticCode::ErrResolveEscape | DiagnosticCode::ErrIncludeEscape
-        )
+        diagnostic.code == sc_composer::codes::ERR_RESOLVE_ESCAPE
+            || diagnostic.code == sc_composer::codes::ERR_INCLUDE_ESCAPE
     };
     let escaped = error.show_allowed_roots && diagnostics.iter().any(is_escape);
     let roots = context
@@ -288,10 +286,7 @@ mod serialization_failure_regression {
             error.exit_code,
             crate::exit_codes::VALIDATION_OR_RENDER_FAIL
         );
-        assert_eq!(
-            error.diagnostic_code,
-            Some(sc_composer::DiagnosticCode::ErrRenderWrite)
-        );
+        assert_eq!(error.code, Some(sc_composer::codes::ERR_RENDER_WRITE));
         assert!(error.error.downcast_ref::<serde_json::Error>().is_some());
     }
 }
@@ -322,10 +317,7 @@ mod json_write_failure_tests {
             error.exit_code,
             crate::exit_codes::VALIDATION_OR_RENDER_FAIL
         );
-        assert_eq!(
-            error.diagnostic_code,
-            Some(sc_composer::DiagnosticCode::ErrRenderWrite)
-        );
+        assert_eq!(error.code, Some(sc_composer::codes::ERR_RENDER_WRITE));
         assert_eq!(
             error.error.downcast_ref::<std::io::Error>().unwrap().kind(),
             std::io::ErrorKind::BrokenPipe
