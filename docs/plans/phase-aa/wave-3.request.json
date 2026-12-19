@@ -2,14 +2,17 @@
  "schema": "sc-compose/beads/v1",
  "operation": "pour",
  "working_directory": "/Users/randlee/github/sc-compose",
- "template": ".atm-bd/hexide-bd-lite/formulas/hexide-wave.formula.toml.j2",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2",
  "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-aa-3.formula.toml",
  "formula_name": "hexide-wave",
  "compose_variables": {
   "phase": "aa",
   "wave": "3",
-  "branch": "integrate/phase-aa-3",
+  "branch": "wave/phase-aa-3",
   "base_commit": "TBD-at-pour",
+  "parent_branch": "wave/phase-aa-2",
+  "trunk": "integrate/phase-aa",
+  "stack": 0,
   "phase_lead": "team-lead",
   "work": [
    {
@@ -27,7 +30,7 @@
    {
     "id": "w3_3",
     "title": "W3.3 beads wheel: export lists from the linked catalog, parity test (ADR-0029 D3)",
-    "description": "CROSS-WAVE NEED w2_8 (beads prototype cherry-pick landed). W3.3 beads wheel EXPORT LISTS FROM THE LINKED CATALOG [ANC-004; ADR-0029 D3]. Needs w2_8 (cherry-pick 6602f679 already registers each graph code as a module attribute by looping `codes::GRAPH_CODES`, lib.rs native module, and keeps the `BeadComposeError` single exception: no CLASS_EXCEPTION table is built, a one-row table has no consumer). Python-only deltas on top, no Rust line:\n- `bindings/sc-composer-beads-python/python/sc_composer_beads/__init__.py`: the 14 hand-kept `BEADS_GRAPH_*` names in `__all__` are replaced by `[name for name in dir(_native) if name.startswith(\"BEADS_GRAPH_\")]` (the schema constant `BEADS_SCHEMA_V1` and API names stay explicit).\n- `python/sc_composer_beads/_native.pyi:1-18` keeps its constants (typing contract).\n- New test `tests/test_pyi_parity.py`: the `BEADS_GRAPH_*` names in `_native.pyi` equal those on the built `_native` module and those in `sc_composer_beads.__all__`, both directions; `tests/test_public_exports.py` updated to read the same sets (no second hand list).\nProduction Rust lines 0, `line_budget` 0. Gates: `maturin develop` + `python3 -m pytest bindings/sc-composer-beads-python/tests`. Contract unchanged (same names, same exception). CITES: ANC-004, ADR-0029 D3.\n\nBead rules: docs/plans/phase-aa/intent.md, Bead rules (applies in full).",
+    "description": "CROSS-WAVE NEED w2_8a (beads prototype cherry-pick landed). W3.3 beads wheel EXPORT LISTS FROM THE LINKED CATALOG [ANC-004; ADR-0029 D3]. Needs w2_8a (cherry-pick 6602f679 already registers each graph code as a module attribute by looping `codes::GRAPH_CODES`, lib.rs native module, and keeps the `BeadComposeError` single exception: no CLASS_EXCEPTION table is built, a one-row table has no consumer). Python-only deltas on top, no Rust line:\n- `bindings/sc-composer-beads-python/python/sc_composer_beads/__init__.py`: the 14 hand-kept `BEADS_GRAPH_*` names in `__all__` are replaced by `[name for name in dir(_native) if name.startswith(\"BEADS_GRAPH_\")]` (the schema constant `BEADS_SCHEMA_V1` and API names stay explicit).\n- `python/sc_composer_beads/_native.pyi:1-18` keeps its constants (typing contract).\n- New test `tests/test_pyi_parity.py`: the `BEADS_GRAPH_*` names in `_native.pyi` equal those on the built `_native` module and those in `sc_composer_beads.__all__`, both directions; `tests/test_public_exports.py` updated to read the same sets (no second hand list).\nProduction Rust lines 0, `line_budget` 0. Gates: `maturin develop` + `python3 -m pytest bindings/sc-composer-beads-python/tests`. Contract unchanged (same names, same exception). CITES: ANC-004, ADR-0029 D3.\n\nBead rules: docs/plans/phase-aa/intent.md, Bead rules (applies in full).",
     "dev": "compl",
     "module": "sc-composer-beads-python",
     "paths": "bindings/sc-composer-beads-python/python, bindings/sc-composer-beads-python/tests",

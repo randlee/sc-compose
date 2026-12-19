@@ -16,12 +16,13 @@
       "3"
     ],
     "final_wave_beads": [
-      "TBD-last-wave-3-dev-bead-ids"
+      "w3_4",
+      "w3_6"
     ],
     "integration_branch": "integrate/phase-aa",
     "base": "develop",
     "base_commit": "7d196b7bf6a8737e3ecec456f9dc1d3f3e66d10e",
-    "report_bead": "TBD-phase-report-bead",
+    "report_bead": "hexide_wave_report",
     "hexide_bd_repo": "/Users/randlee/github/hexide-bd"
   },
   "bead_variables": {},
