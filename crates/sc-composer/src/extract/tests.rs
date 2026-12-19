@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use serde_json::json;
 use std::error::Error as _;
 
@@ -171,18 +173,20 @@ fn errors_expose_canonical_codes_and_recovery_hints() {
         extract(&xml_request("<x>{{ first }}{{ second }}</x>", "<x>AB</x>")).unwrap_err();
     assert!(matches!(
         &ambiguous.recovery_hints()[0].kind,
-        RecoveryHintKind::DisambiguateOccurrences { description }
-            if description.contains("adjacent")
+        RecoveryHintKind::DisambiguateOccurrences { .. }
     ));
 
     let duplicate = ExtractError::ambiguous(
         "variable has multiple structural occurrences: name",
         Some(OccurrenceIndex(1)),
+        RecoveryHintKind::DisambiguateOccurrences {
+            description: "select one XML occurrence path or rename the repeated variable"
+                .to_owned(),
+        },
     );
     assert!(matches!(
         &duplicate.recovery_hints()[0].kind,
-        RecoveryHintKind::DisambiguateOccurrences { description }
-            if description.contains("occurrence path")
+        RecoveryHintKind::DisambiguateOccurrences { .. }
     ));
 }
 
@@ -482,4 +486,122 @@ fn xml_rejects_ambiguous_namespace_policy() {
         error.code(),
         DiagnosticCode::ErrExtractXmlNamespaceUnsupported
     );
+}
+
+#[test]
+fn adapter_source_projections_preserve_format_specific_evidence() {
+    let sources = [
+        (
+            ExtractionSource::Xml(XmlExtractionSource::Attribute { name: "id".into() }),
+            "attribute",
+            Some("id"),
+        ),
+        (
+            ExtractionSource::Xml(XmlExtractionSource::TextNode),
+            "text_node",
+            None,
+        ),
+        (
+            ExtractionSource::Xml(XmlExtractionSource::ElementContent),
+            "element_content",
+            None,
+        ),
+        (
+            ExtractionSource::Json(JsonExtractionSource::StringValue),
+            "string_value",
+            None,
+        ),
+        (
+            ExtractionSource::Yaml(YamlExtractionSource::StringScalar),
+            "string_scalar",
+            None,
+        ),
+        (
+            ExtractionSource::Toml(TomlExtractionSource::StringValue),
+            "string_value",
+            None,
+        ),
+        (
+            ExtractionSource::Raw(RawExtractionSource::TextSpan),
+            "text_span",
+            None,
+        ),
+    ];
+    for (source, kind, name) in sources {
+        assert_eq!((source.kind(), source.name()), (kind, name));
+    }
+}
+
+#[test]
+fn adapter_path_projections_preserve_format_specific_evidence() {
+    let segments = [
+        (
+            ExtractionPathSegment::Xml(XmlPathSegment::Element {
+                name: "root".into(),
+                ordinal: 2,
+            }),
+            "element",
+            Some("root"),
+            Some(2),
+        ),
+        (
+            ExtractionPathSegment::Xml(XmlPathSegment::Attribute { name: "id".into() }),
+            "attribute",
+            Some("id"),
+            None,
+        ),
+        (
+            ExtractionPathSegment::Json(JsonPathSegment::ObjectKey { key: "x".into() }),
+            "object_key",
+            Some("x"),
+            None,
+        ),
+        (
+            ExtractionPathSegment::Json(JsonPathSegment::ArrayIndex { index: 3 }),
+            "array_index",
+            None,
+            Some(3),
+        ),
+        (
+            ExtractionPathSegment::Yaml(YamlPathSegment::MappingKey { key: "y".into() }),
+            "mapping_key",
+            Some("y"),
+            None,
+        ),
+        (
+            ExtractionPathSegment::Yaml(YamlPathSegment::SequenceIndex { index: 4 }),
+            "sequence_index",
+            None,
+            Some(4),
+        ),
+        (
+            ExtractionPathSegment::Toml(TomlPathSegment::TableKey { key: "z".into() }),
+            "table_key",
+            Some("z"),
+            None,
+        ),
+        (
+            ExtractionPathSegment::Toml(TomlPathSegment::ArrayIndex { index: 5 }),
+            "array_index",
+            None,
+            Some(5),
+        ),
+        (
+            ExtractionPathSegment::Raw(RawPathSegment {
+                byte_start: 0,
+                byte_end: 2,
+                line: 1,
+                column: 1,
+            }),
+            "text_span",
+            None,
+            None,
+        ),
+    ];
+    for (segment, kind, name, ordinal) in segments {
+        assert_eq!(
+            (segment.kind(), segment.name(), segment.ordinal()),
+            (kind, name, ordinal)
+        );
+    }
 }

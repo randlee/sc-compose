@@ -32,8 +32,6 @@ reports/archive/
 .sc-compose/
 .sc/*
 !.sc/sc-lint/
-!.sc/sc-lint/targets/
-!.sc/sc-lint/targets/*.toml
 !.sc/plan-anchor/
 !.sc/hexide/
 .serena/

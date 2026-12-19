@@ -268,7 +268,7 @@ jobs:
           key: ${{ runner.os }}-test-cargo-build-target-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Run workspace tests
-        run: cargo test --workspace --features sc-compose/external-lint-cli-tests
+        run: cargo test --workspace
         env:
           BD_EXECUTABLE: ${{ steps.beads.outputs.bd-path }}
 
@@ -332,9 +332,8 @@ jobs:
         uses: ./.github/actions/setup-beads
 
       - name: Run workspace tests
-        # setup-sc-lint has no Linux ARM64 release. Cargo's feature-gated test
-        # targets keep its CLI-dependent integration tests in the lint-bearing
-        # matrix while this job exercises every remaining workspace test natively.
+        # This job runs the workspace test suite natively without the managed
+        # sc-lint setup, which has no Linux ARM64 release.
         run: cargo test --workspace
         env:
           BD_EXECUTABLE: ${{ steps.beads.outputs.bd-path }}
@@ -376,7 +375,7 @@ jobs:
               ;;
           esac
           python -m pip install --force-reinstall "${wheel}"
-          (cd bindings/python && python -m pytest tests/test_smoke.py)
+          (cd bindings/python && python -m pytest tests)
 
       - name: Show sccache stats
         if: always()
@@ -434,9 +433,9 @@ jobs:
         run: |
           python -c "from pathlib import Path; import subprocess, sys; wheel = next(Path('dist').glob('*.whl')); subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--force-reinstall', str(wheel)])"
 
-      - name: Run Python smoke tests
+      - name: Run Python tests
         working-directory: bindings/python
-        run: python -m pytest tests/test_smoke.py
+        run: python -m pytest tests
 
       - name: Show sccache stats
         if: always()

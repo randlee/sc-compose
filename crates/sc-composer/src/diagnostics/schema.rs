@@ -1,28 +1,38 @@
-use std::fmt;
-
 use serde::{Deserialize, Serialize};
 
-/// Severity assigned to a diagnostic record.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum DiagnosticSeverity {
-    /// Fatal condition.
-    Error,
-    /// Non-fatal condition requiring user attention.
-    Warning,
-    /// Informational diagnostic.
-    Info,
+use super::code_table::{ALL_CODES, CODE_ROWS};
+
+crate::wire_enum! {
+    /// Severity assigned to a diagnostic record.
+    pub enum DiagnosticSeverity {
+        /// Fatal condition.
+        Error = "error",
+        /// Non-fatal condition requiring user attention.
+        Warning = "warning",
+        /// Informational diagnostic.
+        Info = "info",
+    }
 }
 
-impl fmt::Display for DiagnosticSeverity {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let severity = match self {
-            Self::Error => "error",
-            Self::Warning => "warning",
-            Self::Info => "info",
-        };
-        f.write_str(severity)
-    }
+/// Error class owning a diagnostic code. Adapters map it to their own outcome
+/// (CLI exit status, Python exception class). `Notice` is for warnings and
+/// informational codes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ErrorClass {
+    /// Template or profile resolution.
+    Resolve,
+    /// Include expansion.
+    Include,
+    /// Input or template validation.
+    Validation,
+    /// Rendering or output writing.
+    Render,
+    /// Configuration, request or usage.
+    Config,
+    /// Structured extraction.
+    Extract,
+    /// Non-fatal warning or information.
+    Notice,
 }
 
 /// Canonical stable diagnostic code.
@@ -68,6 +78,20 @@ pub enum DiagnosticCode {
     WarnConfigUnknownFrontmatterKey,
     /// `--all` was requested for a template without stacked headers.
     WarnConfigSinglePassAllFallback,
+    /// A private Beads staging directory could not be removed.
+    WarnBeadsStagingCleanup,
+    /// A configuration file could not be parsed.
+    WarnConfigFileUnparsable,
+    /// A configuration file could not be read.
+    WarnConfigFileUnreadable,
+    /// A configuration key is not supported.
+    WarnConfigUnknownKey,
+    /// A configured root is missing.
+    WarnConfigRootMissing,
+    /// A configured root is not a directory.
+    WarnConfigRootNotFolder,
+    /// A configuration value is invalid.
+    WarnConfigInvalidValue,
     /// A template uses a redundant frontmatter/YAML safety filter chain.
     WarnLintRedundantFilterChain,
     /// A JSON template uses the manually quoted legacy interpolation shape.
@@ -165,6 +189,8 @@ pub enum DiagnosticCode {
     ErrExtractJsonAmbiguous,
     /// A template expression is outside the supported known-template subset.
     ErrExtractTemplateUnsupported,
+    /// Static raw text differs from the known template.
+    ErrExtractRawStaticMismatch,
     /// A rendered XML element name differs from the known template.
     ErrExtractXmlElementMismatch,
     /// A rendered XML attribute shape differs from the known template.
@@ -214,106 +240,19 @@ pub enum DiagnosticCode {
 }
 
 impl DiagnosticCode {
+    /// Canonical list of every stable diagnostic code.
+    pub const ALL: &[Self] = &ALL_CODES;
+
     /// Return the stable string representation of the code.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::ErrResolveNotFound => "ERR_RESOLVE_NOT_FOUND",
-            Self::ErrResolveEscape => "ERR_RESOLVE_ESCAPE",
-            Self::ErrResolveAmbiguous => "ERR_RESOLVE_AMBIGUOUS",
-            Self::ErrIncludeEscape => "ERR_INCLUDE_ESCAPE",
-            Self::ErrIncludeNotFound => "ERR_INCLUDE_NOT_FOUND",
-            Self::ErrIncludePermissionDenied => "ERR_INCLUDE_PERMISSION_DENIED",
-            Self::ErrIncludeIsADirectory => "ERR_INCLUDE_IS_A_DIRECTORY",
-            Self::ErrIncludeFilesystemLoop => "ERR_INCLUDE_FILESYSTEM_LOOP",
-            Self::ErrIncludeCycle => "ERR_INCLUDE_CYCLE",
-            Self::ErrIncludeDepth => "ERR_INCLUDE_DEPTH",
-            Self::ErrIncludeDynamicUnresolved => "ERR_INCLUDE_DYNAMIC_UNRESOLVED",
-            Self::ErrValObjectShape => "ERR_VAL_OBJECT_SHAPE",
-            Self::ErrValNestedArrayUnsupported => "ERR_VAL_NESTED_ARRAY_UNSUPPORTED",
-            Self::ErrValDuplicate => "ERR_VAL_DUPLICATE",
-            Self::WarnValConflictingDefaultSections => "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
-            Self::WarnConfigUnknownFrontmatterKey => "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
-            Self::WarnConfigSinglePassAllFallback => "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK",
-            Self::WarnLintRedundantFilterChain => "WARN_LINT_REDUNDANT_FILTER_CHAIN",
-            Self::WarnJsonLegacyEscapeMode => "WARN_JSON_LEGACY_ESCAPE_MODE",
-            Self::WarnJsonQuotedPlaceholder => "WARN_JSON_QUOTED_PLACEHOLDER",
-            Self::ErrJsonModeContract => "ERR_JSON_MODE_CONTRACT",
-            Self::ErrJsonModeIncludeConflict => "ERR_JSON_MODE_INCLUDE_CONFLICT",
-            Self::ErrValEmpty => "ERR_VAL_EMPTY",
-            Self::ErrValMissingFrontmatter => "ERR_VAL_MISSING_FRONTMATTER",
-            Self::ErrValMissingRequired => "ERR_VAL_MISSING_REQUIRED",
-            Self::ErrValMissingNestedField => "ERR_VAL_MISSING_NESTED_FIELD",
-            Self::ErrValShapeMismatch => "ERR_VAL_SHAPE_MISMATCH",
-            Self::ErrValArrayShapeMismatch => "ERR_VAL_ARRAY_SHAPE_MISMATCH",
-            Self::ErrValUndeclaredToken => "ERR_VAL_UNDECLARED_TOKEN",
-            Self::ErrValExtraInput => "ERR_VAL_EXTRA_INPUT",
-            Self::ErrValUnboundVariable => "ERR_VAL_UNBOUND_VARIABLE",
-            Self::InfoValDefaultUsed => "INFO_VAL_DEFAULT_USED",
-            Self::ErrRenderStdinDoubleRead => "ERR_RENDER_STDIN_DOUBLE_READ",
-            Self::ErrRenderTemplate => "ERR_RENDER_TEMPLATE",
-            Self::ErrRenderRaised => "ERR_RENDER_RAISED",
-            Self::ErrRenderWrite => "ERR_RENDER_WRITE",
-            Self::ErrRenderAppendNotObject => "ERR_RENDER_APPEND_NOT_OBJECT",
-            Self::ErrRenderAppendNoFinalNewline => "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
-            Self::ErrConfigReadonly => "ERR_CONFIG_READONLY",
-            Self::ErrConfigMode => "ERR_CONFIG_MODE",
-            Self::ErrJsonEscapeModeNonJson => "ERR_JSON_ESCAPE_MODE_NON_JSON",
-            Self::ErrJsonLegacyNonString => "ERR_JSON_LEGACY_NON_STRING",
-            Self::ErrRenderJsonMalformed => "ERR_RENDER_JSON_MALFORMED",
-            Self::ErrRenderJsonDepthLimit => "ERR_RENDER_JSON_DEPTH_LIMIT",
-            Self::ErrConfigRead => "ERR_CONFIG_READ",
-            Self::ErrConfigParse => "ERR_CONFIG_PARSE",
-            Self::ErrConfigVarfile => "ERR_CONFIG_VARFILE",
-            Self::ErrConfigPackNotFound => "ERR_CONFIG_PACK_NOT_FOUND",
-            Self::ErrConfigHelpTopicNotFound => "ERR_CONFIG_HELP_TOPIC_NOT_FOUND",
-            Self::ErrConfigPackNotRenderable => "ERR_CONFIG_PACK_NOT_RENDERABLE",
-            Self::ErrConfigTemplateExists => "ERR_CONFIG_TEMPLATE_EXISTS",
-            Self::ErrExtractInvalidRequest => "ERR_EXTRACT_INVALID_REQUEST",
-            Self::ErrExtractMalformed => "ERR_EXTRACT_MALFORMED",
-            Self::ErrExtractUnsupported => "ERR_EXTRACT_UNSUPPORTED",
-            Self::ErrExtractAmbiguous => "ERR_EXTRACT_AMBIGUOUS",
-            Self::WarnExtractNotObserved => "WARN_EXTRACT_NOT_OBSERVED",
-            Self::WarnExtractLowConfidence => "WARN_EXTRACT_LOW_CONFIDENCE",
-            Self::WarnExtractDirtyPrefixStripped => "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED",
-            Self::ErrExtractJsonMalformed => "ERR_EXTRACT_JSON_MALFORMED",
-            Self::ErrExtractJsonDuplicateKey => "ERR_EXTRACT_JSON_DUPLICATE_KEY",
-            Self::ErrExtractJsonPathMissing => "ERR_EXTRACT_JSON_PATH_MISSING",
-            Self::ErrExtractJsonShapeMismatch => "ERR_EXTRACT_JSON_SHAPE_MISMATCH",
-            Self::ErrExtractJsonValueUnsupported => "ERR_EXTRACT_JSON_VALUE_UNSUPPORTED",
-            Self::ErrExtractJsonAmbiguous => "ERR_EXTRACT_JSON_AMBIGUOUS",
-            Self::ErrExtractTemplateUnsupported => "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
-            other => other.extract_format_code(),
-        }
+        CODE_ROWS[self as usize].0
     }
 
-    const fn extract_format_code(self) -> &'static str {
-        match self {
-            Self::ErrExtractXmlElementMismatch => "ERR_EXTRACT_XML_ELEMENT_MISMATCH",
-            Self::ErrExtractXmlAttributeMismatch => "ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH",
-            Self::ErrExtractXmlChildStructureMismatch => "ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH",
-            Self::ErrExtractXmlStaticMismatch => "ERR_EXTRACT_XML_STATIC_MISMATCH",
-            Self::ErrExtractXmlControlFlowUnsupported => "ERR_EXTRACT_XML_CONTROL_FLOW_UNSUPPORTED",
-            Self::ErrExtractXmlDynamicElementName => "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME",
-            Self::ErrExtractXmlNamespaceUnsupported => "ERR_EXTRACT_XML_NAMESPACE_UNSUPPORTED",
-            Self::ErrExtractFormatUnsupported => "ERR_EXTRACT_FORMAT_UNSUPPORTED",
-            Self::ErrExtractYamlMalformed => "ERR_EXTRACT_YAML_MALFORMED",
-            Self::ErrExtractYamlDuplicateKey => "ERR_EXTRACT_YAML_DUPLICATE_KEY",
-            Self::ErrExtractYamlAliasUnsupported => "ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED",
-            Self::ErrExtractYamlDocumentStream => "ERR_EXTRACT_YAML_DOCUMENT_STREAM",
-            Self::ErrExtractYamlPathMissing => "ERR_EXTRACT_YAML_PATH_MISSING",
-            Self::ErrExtractYamlShapeMismatch => "ERR_EXTRACT_YAML_SHAPE_MISMATCH",
-            Self::ErrExtractYamlValueUnsupported => "ERR_EXTRACT_YAML_VALUE_UNSUPPORTED",
-            Self::ErrExtractYamlAmbiguous => "ERR_EXTRACT_YAML_AMBIGUOUS",
-            Self::ErrExtractTomlMalformed => "ERR_EXTRACT_TOML_MALFORMED",
-            Self::ErrExtractInputLimit => "ERR_EXTRACT_INPUT_LIMIT",
-            Self::ErrExtractTomlDuplicateKey => "ERR_EXTRACT_TOML_DUPLICATE_KEY",
-            Self::ErrExtractTomlPathMissing => "ERR_EXTRACT_TOML_PATH_MISSING",
-            Self::ErrExtractTomlShapeMismatch => "ERR_EXTRACT_TOML_SHAPE_MISMATCH",
-            Self::ErrExtractTomlValueUnsupported => "ERR_EXTRACT_TOML_VALUE_UNSUPPORTED",
-            Self::ErrExtractTomlAmbiguous => "ERR_EXTRACT_TOML_AMBIGUOUS",
-            _ => unreachable!(),
-        }
+    /// Return the error class that owns this code.
+    #[must_use]
+    pub const fn class(self) -> ErrorClass {
+        CODE_ROWS[self as usize].1
     }
 }
 
@@ -335,7 +274,6 @@ mod tests {
             );
         }
     }
-
     #[test]
     #[expect(
         clippy::too_many_lines,
@@ -377,6 +315,13 @@ mod tests {
                 WarnConfigSinglePassAllFallback,
                 "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK",
             ),
+            (WarnBeadsStagingCleanup, "WARN_BEADS_STAGING_CLEANUP"),
+            (WarnConfigFileUnparsable, "WARN_CONFIG_FILE_UNPARSABLE"),
+            (WarnConfigFileUnreadable, "WARN_CONFIG_FILE_UNREADABLE"),
+            (WarnConfigUnknownKey, "WARN_CONFIG_UNKNOWN_KEY"),
+            (WarnConfigRootMissing, "WARN_CONFIG_ROOT_MISSING"),
+            (WarnConfigRootNotFolder, "WARN_CONFIG_ROOT_NOT_FOLDER"),
+            (WarnConfigInvalidValue, "WARN_CONFIG_INVALID_VALUE"),
             (
                 WarnLintRedundantFilterChain,
                 "WARN_LINT_REDUNDANT_FILTER_CHAIN",
@@ -447,6 +392,10 @@ mod tests {
                 "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
             ),
             (
+                ErrExtractRawStaticMismatch,
+                "ERR_EXTRACT_RAW_STATIC_MISMATCH",
+            ),
+            (
                 ErrExtractXmlElementMismatch,
                 "ERR_EXTRACT_XML_ELEMENT_MISMATCH",
             ),
@@ -513,7 +462,15 @@ mod tests {
             (ErrExtractTomlAmbiguous, "ERR_EXTRACT_TOML_AMBIGUOUS"),
         ];
 
-        assert_eq!(codes.len(), 88);
+        assert_eq!(codes.len(), 96);
+        assert_eq!(
+            DiagnosticCode::ALL,
+            codes
+                .iter()
+                .map(|(code, _)| *code)
+                .collect::<Vec<_>>()
+                .as_slice()
+        );
         for (code, spelling) in codes {
             assert_eq!(code.as_str(), spelling);
             assert_eq!(

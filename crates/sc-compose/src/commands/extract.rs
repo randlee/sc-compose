@@ -1,19 +1,23 @@
+use crate::messages::{FAILED_TO_READ, USE_A_VALID};
 use std::fmt::Write as _;
 use std::path::Path;
 
 use anyhow::anyhow;
 use sc_composer::{
     Diagnostic, DiagnosticCode, DiagnosticSeverity, ExtractError, ExtractionDiagnostic,
-    ExtractionDiagnosticKind, ExtractionPathSegment, ExtractionReport, ExtractionSource,
-    RawExtractionSource, RawPathSegment, RecoveryHint, RecoveryHintKind, XmlExtractionSource,
-    XmlPathSegment,
+    ExtractionPathSegment, ExtractionReport, ExtractionSource, RawPathSegment, RecoveryHint,
+    RecoveryHintKind, XmlPathSegment,
 };
 
+use crate::CommandError;
 use crate::cli::ExtractArgs;
-use crate::path_utils::to_forward_slash;
-use crate::{CommandError, print_json};
+use crate::commands::emit;
+use sc_composer::to_forward_slash;
 
-pub(crate) fn run_extract(args: &ExtractArgs) -> Result<i32, CommandError> {
+pub(crate) fn run_extract(
+    args: &ExtractArgs,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
     let template = read_input(&args.template, "template")?;
     let rendered = read_input(&args.rendered, "rendered output")?;
     let include = parse_filter(&args.include, "include")?;
@@ -25,21 +29,32 @@ pub(crate) fn run_extract(args: &ExtractArgs) -> Result<i32, CommandError> {
         &include,
         &exclude,
     );
-    let report = sc_composer::extract(&request).map_err(|error| extract_error(&error))?;
+    let report = sc_composer::extract(&request).map_err(extract_error)?;
 
-    if args.json {
-        emit_json(args, &report).map_err(json_output_error)?;
-    } else {
-        emit_text(args, &report);
-    }
-
-    Ok(crate::exit_codes::SUCCESS)
+    let (payload, diagnostics) = extract_payload(args, &report);
+    emit(
+        context,
+        &payload,
+        &diagnostics,
+        crate::exit_codes::SUCCESS,
+        || emit_text(args, &report),
+    )
+    .map_err(|error| {
+        if context.json {
+            json_output_error(error)
+        } else {
+            error
+        }
+    })
 }
 
 fn read_input(path: &Path, label: &str) -> Result<String, CommandError> {
     std::fs::read_to_string(path).map_err(|error| {
-        CommandError::usage_with_code_and_hints(
-            anyhow!(error).context(format!("failed to read {label} file {}", path.display())),
+        CommandError::coded_with_hints(
+            anyhow!(error).context(sc_composer::fill(
+                FAILED_TO_READ,
+                &[&label, &path.display()],
+            )),
             DiagnosticCode::ErrConfigRead,
             vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
                 path: path.to_owned(),
@@ -56,11 +71,11 @@ fn parse_filter(
         .iter()
         .map(|name| {
             sc_composer::VariableName::new(name).map_err(|error| {
-                CommandError::usage_with_code_and_hints(
+                CommandError::coded_with_hints(
                     anyhow!("invalid {filter_name} variable `{name}`: {error}"),
                     DiagnosticCode::ErrExtractInvalidRequest,
                     vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                        key: format!("use a valid {filter_name} variable name"),
+                        key: sc_composer::fill(USE_A_VALID, &[&filter_name]),
                     })],
                 )
             })
@@ -68,101 +83,77 @@ fn parse_filter(
         .collect()
 }
 
-fn extract_error(error: &ExtractError) -> CommandError {
+fn extract_error(error: ExtractError) -> CommandError {
     let code = error.code();
-    let message = extract_error_message(error);
-    CommandError {
-        exit_code: match error {
-            ExtractError::InvalidRequest { .. } => crate::exit_codes::USAGE_FAIL,
-            ExtractError::MalformedXml { .. }
-            | ExtractError::UnsupportedSyntax { .. }
-            | ExtractError::AmbiguousStructure { .. }
-            | ExtractError::FormatError { .. } => crate::exit_codes::VALIDATION_OR_RENDER_FAIL,
-        },
-        diagnostic_code: Some(code),
-        diagnostics: vec![Diagnostic::new(DiagnosticSeverity::Error, code, &message)],
-        recovery_hints: error.recovery_hints().to_vec(),
-        error: anyhow!(message),
-    }
+    let recovery_hints = error.recovery_hints().to_vec();
+    CommandError::coded_with_hints(anyhow::Error::new(error), code, recovery_hints)
 }
 
-fn json_output_error(error: anyhow::Error) -> CommandError {
-    CommandError::usage_with_code_and_hints(
-        error.context("failed to write JSON output"),
-        DiagnosticCode::ErrRenderWrite,
-        vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+fn json_output_error(mut error: CommandError) -> CommandError {
+    error.error = error.error.context("failed to write JSON output");
+    error
+        .recovery_hints
+        .push(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
             key: "JSON output destination (stdout)".to_owned(),
-        })],
-    )
+        }));
+    error
 }
 
-fn extract_error_message(error: &ExtractError) -> String {
-    match error {
-        ExtractError::InvalidRequest { message, .. } => message.clone(),
-        ExtractError::MalformedXml { diagnostic, .. }
-        | ExtractError::UnsupportedSyntax { diagnostic, .. }
-        | ExtractError::AmbiguousStructure { diagnostic, .. }
-        | ExtractError::FormatError { diagnostic, .. } => diagnostic.message.clone(),
-    }
-}
-
-fn emit_json(
+fn extract_payload(
     args: &ExtractArgs,
     report: &ExtractionReport<ExtractionPathSegment, ExtractionSource>,
-) -> anyhow::Result<()> {
+) -> (serde_json::Value, Vec<Diagnostic>) {
     let warnings = report
         .diagnostics
         .iter()
         .map(extraction_diagnostic_json)
         .collect::<Vec<_>>();
-    print_json(
-        serde_json::json!({
-            "template": to_forward_slash(&args.template),
-            "rendered": to_forward_slash(&args.rendered),
-            "format": args.format.as_str(),
-            "values": report
-                .values
-                .iter()
-                .map(|(name, value)| (name.to_string(), value.clone()))
-                .collect::<std::collections::BTreeMap<_, _>>(),
-            "occurrences": report.occurrences.iter().map(extraction_occurrence_json).collect::<Vec<_>>(),
-            "confidence": report.confidence,
-            "warnings": warnings,
-        }),
-        report
-            .diagnostics
-            .iter()
-            .map(extraction_diagnostic)
-            .collect(),
-    )
+    let payload = serde_json::json!({
+        "template": to_forward_slash(&args.template),
+        "rendered": to_forward_slash(&args.rendered),
+        "format": sc_composer::ExtractFormat::from(args.format),
+        "values": report.values.iter().map(|(name, value)| (name.to_string(), value.clone())).collect::<std::collections::BTreeMap<_, _>>(),
+        "occurrences": report.occurrences.iter().map(extraction_occurrence_json).collect::<Vec<_>>(),
+        "confidence": report.confidence,
+        "warnings": warnings,
+    });
+    let diagnostics = report
+        .diagnostics
+        .iter()
+        .map(extraction_diagnostic)
+        .collect();
+    (payload, diagnostics)
 }
 
 fn emit_text(
     args: &ExtractArgs,
     report: &ExtractionReport<ExtractionPathSegment, ExtractionSource>,
-) {
-    println!("template: {}", to_forward_slash(&args.template));
-    println!("rendered: {}", to_forward_slash(&args.rendered));
-    println!("format: {}", args.format.as_str());
-    println!("confidence: {:.4}", report.confidence);
+) -> Result<(), CommandError> {
+    crate::checked_println!("template: {}", to_forward_slash(&args.template));
+    crate::checked_println!("rendered: {}", to_forward_slash(&args.rendered));
+    crate::checked_println!(
+        "format: {}",
+        sc_composer::ExtractFormat::from(args.format).as_str()
+    );
+    crate::checked_println!("confidence: {:.4}", report.confidence);
     if report.values.is_empty() {
-        println!("values: <none>");
+        crate::checked_println!("values: <none>");
     } else {
-        println!("values:");
+        crate::checked_println!("values:");
         for (name, value) in &report.values {
-            println!("  {name}: {}", bounded_text(value));
+            crate::checked_println!("  {name}: {}", bounded_text(value));
         }
     }
     if report.occurrences.is_empty() {
-        println!("occurrences: <none>");
+        crate::checked_println!("occurrences: <none>");
     } else {
-        println!("occurrences:");
+        crate::checked_println!("occurrences:");
         for occurrence in &report.occurrences {
-            println!(
+            crate::checked_println!(
                 "  {} at {} ({}) = {}",
                 occurrence.variable,
                 format_path(&occurrence.path),
-                format_source(&occurrence.source),
+                occurrence.source.kind(),
                 occurrence
                     .rendered_text
                     .as_deref()
@@ -171,13 +162,14 @@ fn emit_text(
         }
     }
     if report.diagnostics.is_empty() {
-        println!("warnings: <none>");
+        crate::checked_println!("warnings: <none>");
     } else {
-        println!("warnings:");
+        crate::checked_println!("warnings:");
         for diagnostic in &report.diagnostics {
-            println!("  {}: {}", diagnostic.code.as_str(), diagnostic.message);
+            crate::checked_println!("  {}: {}", diagnostic.code.as_str(), diagnostic.message);
         }
     }
+    Ok(())
 }
 
 fn bounded_text(value: &str) -> String {
@@ -224,18 +216,6 @@ fn format_path(path: &[ExtractionPathSegment]) -> String {
     formatted
 }
 
-fn format_source(source: &ExtractionSource) -> &'static str {
-    match source {
-        ExtractionSource::Xml(XmlExtractionSource::Attribute { .. }) => "attribute",
-        ExtractionSource::Xml(XmlExtractionSource::TextNode) => "text_node",
-        ExtractionSource::Xml(XmlExtractionSource::ElementContent) => "element_content",
-        ExtractionSource::Json(sc_composer::JsonExtractionSource::StringValue)
-        | ExtractionSource::Toml(sc_composer::TomlExtractionSource::StringValue) => "string_value",
-        ExtractionSource::Yaml(sc_composer::YamlExtractionSource::StringScalar) => "string_scalar",
-        ExtractionSource::Raw(RawExtractionSource::TextSpan) => "text_span",
-    }
-}
-
 fn extraction_occurrence_json(
     occurrence: &sc_composer::ExtractionOccurrence<ExtractionPathSegment, ExtractionSource>,
 ) -> serde_json::Value {
@@ -248,72 +228,44 @@ fn extraction_occurrence_json(
 }
 
 fn path_segment_json(segment: &ExtractionPathSegment) -> serde_json::Value {
-    match segment {
-        ExtractionPathSegment::Xml(XmlPathSegment::Element { name, ordinal }) => {
-            serde_json::json!({"kind": "element", "name": name, "ordinal": ordinal})
-        }
-        ExtractionPathSegment::Xml(XmlPathSegment::Attribute { name }) => {
-            serde_json::json!({"kind": "attribute", "name": name})
-        }
-        ExtractionPathSegment::Json(sc_composer::JsonPathSegment::ObjectKey { key }) => {
-            serde_json::json!({"kind": "object_key", "key": key})
-        }
-        ExtractionPathSegment::Json(sc_composer::JsonPathSegment::ArrayIndex { index })
-        | ExtractionPathSegment::Toml(sc_composer::TomlPathSegment::ArrayIndex { index }) => {
-            serde_json::json!({"kind": "array_index", "index": index})
-        }
-        ExtractionPathSegment::Yaml(sc_composer::YamlPathSegment::MappingKey { key }) => {
-            serde_json::json!({"kind": "mapping_key", "key": key})
-        }
-        ExtractionPathSegment::Yaml(sc_composer::YamlPathSegment::SequenceIndex { index }) => {
-            serde_json::json!({"kind": "sequence_index", "index": index})
-        }
-        ExtractionPathSegment::Toml(sc_composer::TomlPathSegment::TableKey { key }) => {
-            serde_json::json!({"kind": "table_key", "key": key})
-        }
-        ExtractionPathSegment::Raw(RawPathSegment {
-            byte_start,
-            byte_end,
-            line,
-            column,
-        }) => serde_json::json!({
-            "kind": "text_span",
-            "byte_start": byte_start,
-            "byte_end": byte_end,
-            "line": line,
-            "column": column,
-        }),
+    let mut value = serde_json::json!({"kind": segment.kind()});
+    if let Some(name) = segment.name() {
+        let key = if matches!(segment.kind(), "element" | "attribute") {
+            "name"
+        } else {
+            "key"
+        };
+        value[key] = serde_json::json!(name);
     }
+    if let Some(index) = segment.ordinal() {
+        let key = if segment.kind() == "element" {
+            "ordinal"
+        } else {
+            "index"
+        };
+        value[key] = serde_json::json!(index);
+    }
+    if let ExtractionPathSegment::Raw(span) = segment {
+        value["byte_start"] = serde_json::json!(span.byte_start);
+        value["byte_end"] = serde_json::json!(span.byte_end);
+        value["line"] = serde_json::json!(span.line);
+        value["column"] = serde_json::json!(span.column);
+    }
+    value
 }
 
 fn source_json(source: &ExtractionSource) -> serde_json::Value {
-    match source {
-        ExtractionSource::Xml(XmlExtractionSource::Attribute { name }) => {
-            serde_json::json!({"kind": "attribute", "name": name})
-        }
-        ExtractionSource::Xml(XmlExtractionSource::TextNode) => {
-            serde_json::json!({"kind": "text_node"})
-        }
-        ExtractionSource::Xml(XmlExtractionSource::ElementContent) => {
-            serde_json::json!({"kind": "element_content"})
-        }
-        ExtractionSource::Json(sc_composer::JsonExtractionSource::StringValue)
-        | ExtractionSource::Toml(sc_composer::TomlExtractionSource::StringValue) => {
-            serde_json::json!({"kind": "string_value"})
-        }
-        ExtractionSource::Yaml(sc_composer::YamlExtractionSource::StringScalar) => {
-            serde_json::json!({"kind": "string_scalar"})
-        }
-        ExtractionSource::Raw(RawExtractionSource::TextSpan) => {
-            serde_json::json!({"kind": "text_span"})
-        }
+    let mut value = serde_json::json!({"kind": source.kind()});
+    if let Some(name) = source.name() {
+        value["name"] = serde_json::json!(name);
     }
+    value
 }
 
 fn extraction_diagnostic_json(diagnostic: &ExtractionDiagnostic) -> serde_json::Value {
     serde_json::json!({
         "code": diagnostic.code.as_str(),
-        "kind": diagnostic_kind(diagnostic.kind),
+        "kind": diagnostic.kind,
         "message": diagnostic.message,
         "occurrence": diagnostic.occurrence.map(|index| index.0),
     })
@@ -327,29 +279,46 @@ fn extraction_diagnostic(diagnostic: &ExtractionDiagnostic) -> Diagnostic {
     )
 }
 
-fn diagnostic_kind(kind: ExtractionDiagnosticKind) -> &'static str {
-    match kind {
-        ExtractionDiagnosticKind::Unsupported => "unsupported",
-        ExtractionDiagnosticKind::Ambiguous => "ambiguous",
-        ExtractionDiagnosticKind::NotObserved => "not_observed",
-        ExtractionDiagnosticKind::Malformed => "malformed",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::json_output_error;
-    use crate::exit_codes::USAGE_FAIL;
+    use crate::exit_codes::VALIDATION_OR_RENDER_FAIL;
     use anyhow::anyhow;
     use sc_composer::DiagnosticCode;
 
     #[test]
     fn json_output_error_preserves_diagnostic_and_recovery_metadata() {
-        let error = json_output_error(anyhow!("stdout is closed"));
+        let error = json_output_error(crate::CommandError::render_write(anyhow!(
+            "stdout is closed"
+        )));
 
-        assert_eq!(error.exit_code, USAGE_FAIL);
+        assert_eq!(error.exit_code, VALIDATION_OR_RENDER_FAIL);
         assert_eq!(error.diagnostic_code, Some(DiagnosticCode::ErrRenderWrite));
         assert_eq!(error.diagnostics[0].code, DiagnosticCode::ErrRenderWrite);
         assert_eq!(error.recovery_hints.len(), 1);
+    }
+
+    #[test]
+    fn extract_conversion_retains_library_cause_once() {
+        use std::error::Error as _;
+        let error = sc_composer::extract(&sc_composer::ExtractRequest::new(
+            r#"{"value": {{ value }}}"#,
+            r#"{"value": 7}"#,
+            sc_composer::ExtractFormat::Json,
+            &[],
+            &[],
+        ))
+        .unwrap_err();
+        let code = error.code();
+        let cause = error.source().unwrap().to_string();
+        let converted = super::extract_error(error);
+        assert_eq!(converted.diagnostic_code, Some(code));
+        let chain = converted
+            .error
+            .chain()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>();
+        assert_eq!(chain.iter().filter(|item| *item == &cause).count(), 1);
+        assert_eq!(chain.len(), 2);
     }
 }

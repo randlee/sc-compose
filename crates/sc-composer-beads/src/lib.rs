@@ -6,15 +6,18 @@
 
 /// Versioned Beads request and receipt contract types.
 pub mod contract;
+mod direct;
 /// Stable Beads composition error types and codes.
 pub mod error;
 mod error_json;
 /// Render-to-`bd` operation staging.
 pub mod execute;
 mod expressions;
+mod formula;
 mod graph;
 mod paths;
 mod pour;
+mod relation_rules;
 /// Fixed-delimiter formula rendering.
 pub mod render;
 mod request;
@@ -24,6 +27,12 @@ pub mod revision;
 pub mod runner;
 mod snapshot;
 
+#[cfg(test)]
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
+#[cfg(test)]
+mod repour_tests;
+
 #[doc(inline)]
 pub use contract::{
     BEADS_SCHEMA_V1, BeadComposeReceipt, BeadComposeRequest, BeadDependencyType, BeadDiagnostic,
@@ -31,23 +40,22 @@ pub use contract::{
     BeadGraphNode, BeadGraphProvenance, BeadId, BeadNodeAction, BeadOperation, BeadOutcome,
     BeadPourMode, BeadRelation, BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt,
     DependencyName, FormulaName, GraphDependencyType, GraphEndpoint, GraphRef, MissingEdge,
-    PROVENANCE_KEY, PourAuthorization, RefusedBeadComposeReceipt, RequestParseOutcome,
-    Sha256Digest, StepId, parse_relations, parse_request, parse_request_for_operation,
-    parse_request_with_outcome,
+    PROVENANCE_KEY, PourAuthorization, ReceiptOutput, RefusedBeadComposeReceipt,
+    RequestParseOutcome, Sha256Digest, StepId, parse_relations, parse_request,
+    parse_request_for_operation, parse_request_with_outcome,
+};
+#[doc(inline)]
+pub use direct::{
+    DirectPourInput, DirectPourOutcome, PLAN_PATH_FIELD, RENDERED_FORMULA_FIELD, run_direct_pour,
 };
 #[doc(inline)]
 pub use error::{
     BeadComposeError, BeadErrorClass, GraphConflictReason, GraphFormulaUnsupportedReason,
-    GraphIdField, GraphRelationInvalidReason,
+    GraphIdField, GraphRelationInvalidReason, RelationRuleInvalidReason,
 };
+pub use error_json::cleanup_diagnostics;
 #[doc(inline)]
-pub use execute::{
-    execute_bead_request, execute_bead_request_with_diagnostics, execute_bead_request_with_options,
-    execute_bead_request_with_options_and_diagnostics,
-    execute_bead_request_with_options_and_runner, execute_bead_request_with_runner,
-    execute_graph_revision, execute_graph_revision_with_options,
-    execute_graph_revision_with_options_and_runner, execute_graph_revision_with_runner,
-};
+pub use execute::{ExecuteInput, ExecuteOutcome, execute};
 #[doc(inline)]
 pub use revision::{
     ExistingGraphTarget, GraphApplyPartial, GraphChange, GraphField, GraphRevisionOptions,
@@ -55,3 +63,6 @@ pub use revision::{
 };
 #[doc(inline)]
 pub use runner::{CommandSpec, ProcessOutput, ProcessRunner, StdProcessRunner};
+
+#[cfg(test)]
+mod wire_enum_tests;

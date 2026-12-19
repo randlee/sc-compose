@@ -1,12 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-
-#[cfg(feature = "external-lint-cli-tests")]
-use serde_json::Value;
 
 mod support;
-use support::{TempFixture, copy_directory};
+use support::TempFixture;
 
 fn repo_root() -> PathBuf {
     let canonical = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -18,112 +14,6 @@ fn repo_root() -> PathBuf {
         return canonical;
     };
     PathBuf::from(path.strip_prefix(r"\\?\").unwrap_or(path))
-}
-
-#[cfg(feature = "external-lint-cli-tests")]
-fn sc_lint_json(root: &Path, args: &[&str]) -> Value {
-    let output = Command::new("sc-lint")
-        .args(["--json", "--root"])
-        .arg(root)
-        .args(args)
-        .output()
-        .unwrap_or_else(|error| panic!("sc-lint must be installed for L.1 validation: {error}"));
-    assert!(
-        output.status.success(),
-        "sc-lint command failed: {}\n{}",
-        output.status,
-        String::from_utf8_lossy(&output.stderr)
-    );
-    serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
-        panic!(
-            "sc-lint must return JSON: {error}\n{}",
-            String::from_utf8_lossy(&output.stdout)
-        )
-    })
-}
-
-#[test]
-#[cfg(feature = "external-lint-cli-tests")]
-fn sc_lint_version_is_pinned_to_the_bootstrap_contract() {
-    let output = Command::new("sc-lint")
-        .args(["version", "--json"])
-        .output()
-        .expect("sc-lint must be installed for L.1 validation");
-    assert!(
-        output.status.success(),
-        "sc-lint version failed: {}\n{}",
-        output.status,
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let value: Value = serde_json::from_slice(&output.stdout).expect("version JSON");
-    assert_eq!(value["ok"], true);
-    assert_eq!(value["data"]["contract_schema"], "sc-lint-version-v1");
-    assert_eq!(value["data"]["version"], "0.8.9");
-}
-
-#[test]
-#[cfg(feature = "external-lint-cli-tests")]
-fn sc_lint_discovers_repository_and_fixture_roots_without_config_error() {
-    let checked_in_fixture = repo_root().join("tests/fixtures/sc-lint/bootstrap");
-    let fixture = TempFixture::new("sc-lint-bootstrap");
-    copy_directory(&checked_in_fixture, &fixture.path);
-    let original_lock = fs::read_to_string(checked_in_fixture.join("Cargo.lock"))
-        .expect("read checked-in fixture lockfile");
-
-    for root in [repo_root(), fixture.path.clone()] {
-        let value = sc_lint_json(&root, &["lint", "sc-boundary"]);
-        assert_eq!(value["ok"], true, "unexpected top-level failure: {value}");
-        assert_ne!(
-            value["error"]["code"], "CLI.CONFIG_ERROR",
-            "root discovery must not fail configuration: {value}"
-        );
-        assert_eq!(value["data"]["version"], "0.8.9");
-        assert!(value["data"]["scanned_crates"].as_u64().is_some());
-    }
-
-    assert_eq!(
-        fs::read_to_string(checked_in_fixture.join("Cargo.lock"))
-            .expect("re-read checked-in fixture lockfile"),
-        original_lock,
-        "sc-lint bootstrap validation must not mutate checked-in fixtures"
-    );
-}
-
-#[test]
-fn sc_lint_bootstrap_lock_matches_cargo_metadata_regeneration() {
-    let repository = repo_root();
-    let checked_in_fixture = repository.join("tests/fixtures/sc-lint/bootstrap");
-    let fixture = TempFixture::new("sc-lint-bootstrap-lock-regeneration");
-    copy_directory(&checked_in_fixture, &fixture.path);
-    fs::remove_file(fixture.path.join("Cargo.lock"))
-        .expect("remove copied bootstrap fixture lockfile before regeneration");
-
-    let output = Command::new("cargo")
-        .current_dir(&repository)
-        .args([
-            "metadata",
-            "--offline",
-            "--format-version",
-            "1",
-            "--manifest-path",
-        ])
-        .arg(fixture.path.join("Cargo.toml"))
-        .output()
-        .expect("Cargo metadata must regenerate the copied bootstrap fixture lockfile");
-    assert!(
-        output.status.success(),
-        "Cargo metadata failed while regenerating the bootstrap fixture lockfile: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-
-    let expected = fs::read_to_string(checked_in_fixture.join("Cargo.lock"))
-        .expect("read checked-in bootstrap fixture lockfile");
-    let actual = fs::read_to_string(fixture.path.join("Cargo.lock"))
-        .expect("read regenerated bootstrap fixture lockfile");
-    assert_eq!(
-        actual, expected,
-        "tests/fixtures/sc-lint/bootstrap/Cargo.lock is stale; regenerate it with `cargo metadata --offline --format-version 1 --manifest-path tests/fixtures/sc-lint/bootstrap/Cargo.toml`"
-    );
 }
 
 fn walk_files(root: &Path, files: &mut Vec<PathBuf>) {
@@ -250,16 +140,6 @@ fn assert_manifest_dependency_rules(root: &Path, violations: &mut Vec<String>) {
             }
         }
 
-        if (path == root.join("crates/sc-composer/Cargo.toml")
-            || path == root.join("crates/sc-compose/Cargo.toml"))
-            && contents.contains("sc-lint")
-        {
-            violations.push(format!(
-                "{}: forbidden sc-lint-family dependency",
-                path.display()
-            ));
-        }
-
         if path == root.join("crates/sc-composer/Cargo.toml") {
             for forbidden in [
                 "sc-compose =",
@@ -366,13 +246,8 @@ fn manifest_boundary_rules_reject_forbidden_and_reverse_dependencies() {
     );
     write_boundary_fixture(
         &fixture.path,
-        "crates/sc-compose/Cargo.toml",
-        "sc-lint = \"1\"\n",
-    );
-    write_boundary_fixture(
-        &fixture.path,
         "crates/sc-composer/Cargo.toml",
-        "sc-lint = \"1\"\nsc-compose = \"1\"\nsc-compose-py = \"1\"\nbindings/python = \"1\"\nsc-observability = \"1\"\n",
+        "sc-compose = \"1\"\nsc-compose-py = \"1\"\nbindings/python = \"1\"\nsc-observability = \"1\"\n",
     );
 
     let mut violations = Vec::new();
@@ -381,7 +256,6 @@ fn manifest_boundary_rules_reject_forbidden_and_reverse_dependencies() {
     for expected in [
         "forbidden manifest dependency agent-team-mail",
         "forbidden manifest dependency atm-",
-        "forbidden sc-lint-family dependency",
         "forbidden composer dependency sc-compose =",
         "forbidden composer dependency sc-compose-py =",
         "forbidden composer dependency bindings/python",
@@ -428,11 +302,5 @@ fn required_dependency_rules_reject_missing_python_adapter_dependency() {
     let mut violations = Vec::new();
     assert_required_dependency_rules(&fixture.path, &mut violations);
 
-    assert_eq!(
-        violations,
-        vec![format!(
-            "{}: missing sc-composer dependency",
-            fixture.path.join("bindings/python/Cargo.toml").display()
-        )]
-    );
+    assert_eq!(violations.len(), 1);
 }

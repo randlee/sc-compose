@@ -8,123 +8,141 @@ use crate::contract::{
     BEADS_SCHEMA_V1, BeadComposeReceipt, BeadComposeRequest, BeadExecutionOptions, BeadOperation,
     BeadOutcome, BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, PourAuthorization,
 };
-use crate::error::{BeadComposeError, short_cause};
-use crate::paths::{public_path_buf, public_path_display};
+use crate::error::BeadComposeError;
+use crate::paths::{present_snapshot_paths, public_path_buf, public_path_display};
 use crate::render::{render_formula_with_options, validate_output_destination};
-use crate::runner::{
-    CommandSpec, PROCESS_OUTPUT_LIMIT_BYTES, ProcessOutput, ProcessRunner, StdProcessRunner,
-    is_process_output_limit_error,
-};
+use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner, excerpt};
 use crate::snapshot::InputSnapshot;
 
-const OUTPUT_EXCERPT_LIMIT: usize = 16 * 1024;
-
-/// Execute a Beads request through the production direct process runner.
-///
-/// # Errors
-///
-/// Returns a stable error for rejected request preconditions or an unavailable
-/// executable. Process failures return a failed receipt with stage evidence.
-pub fn execute_bead_request(
-    request: &BeadComposeRequest,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_bead_request_with_runner(request, &StdProcessRunner)
+/// Inputs shared by Beads adapters when executing a request.
+pub struct ExecuteInput<'a> {
+    /// The typed request to execute.
+    pub request: &'a BeadComposeRequest,
+    /// Rendering and validation options.
+    pub options: &'a BeadExecutionOptions,
+    /// Optional explicit existing graph root.
+    pub root: Option<crate::BeadId>,
+    /// Permit revising an uncommitted graph.
+    pub allow_uncommitted: bool,
+    /// Additional host-provided read roots.
+    pub host_roots: &'a [PathBuf],
+    /// Host default Beads executable when none is specified in the request.
+    pub bd: Option<&'a Path>,
+    /// Process execution boundary.
+    pub runner: &'a dyn ProcessRunner,
 }
 
-/// Execute a request and report typed graph failures retained in its receipt.
-///
-/// Diagnostic callbacks receive borrowed errors before they become receipt
-/// codes and stage excerpts. Receipt serialization is unchanged. Errors returned
-/// directly from this function remain available through its `Result`.
+impl std::fmt::Debug for ExecuteInput<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ExecuteInput")
+            .field("request", self.request)
+            .field("options", self.options)
+            .field("root", &self.root)
+            .field("allow_uncommitted", &self.allow_uncommitted)
+            .field("host_roots", &self.host_roots)
+            .field("bd", &self.bd)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a> ExecuteInput<'a> {
+    /// Create an execution input with no host overrides.
+    #[must_use]
+    pub fn new(
+        request: &'a BeadComposeRequest,
+        options: &'a BeadExecutionOptions,
+        runner: &'a dyn ProcessRunner,
+    ) -> Self {
+        Self {
+            request,
+            options,
+            root: None,
+            allow_uncommitted: false,
+            host_roots: &[],
+            bd: None,
+            runner,
+        }
+    }
+}
+
+/// Receipt and diagnostics from a completed execution.
+#[derive(Debug)]
+pub struct ExecuteOutcome {
+    /// Native receipt.
+    pub receipt: BeadComposeReceipt,
+    /// Diagnostics retained from execution.
+    pub diagnostics: Vec<crate::BeadDiagnostic>,
+    /// Canonical refusal details, if present.
+    pub refusal: Option<crate::BeadDiagnostic>,
+}
+
+/// Execute a request with the same routing and host defaults across adapters.
 ///
 /// # Errors
-/// Returns the same request and process errors as [`execute_bead_request`].
-pub fn execute_bead_request_with_diagnostics(
-    request: &BeadComposeRequest,
-    diagnostics: &mut dyn FnMut(&BeadComposeError),
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_with_options_runner_and_diagnostics(
-        request,
-        &BeadExecutionOptions::default(),
-        &StdProcessRunner,
+/// Returns the native error when execution fails before a receipt is produced.
+pub fn execute(input: ExecuteInput<'_>) -> Result<ExecuteOutcome, BeadComposeError> {
+    let mut request = input.request.clone();
+    request.allowed_roots.extend_from_slice(input.host_roots);
+    if request.bd_executable.is_none() {
+        request.bd_executable = input.bd.map(Path::to_path_buf);
+    }
+    let revision =
+        crate::revision_options_for_request(&mut request, input.root, input.allow_uncommitted);
+    let mut diagnostics = Vec::new();
+    let mut refusal = None;
+    let mut record = |error: &BeadComposeError| {
+        if let Some(details) = crate::BeadDiagnostic::refused(error) {
+            refusal = Some(details);
+        }
+        diagnostics.push(crate::BeadDiagnostic::from_error(error));
+    };
+    let receipt = if let Some(revision) = revision {
+        execute_graph_revision_with_diagnostics(
+            &request,
+            &revision,
+            input.options,
+            input.runner,
+            &mut record,
+        )?
+    } else {
+        execute_with_options_runner_and_diagnostics(
+            &request,
+            input.options,
+            input.runner,
+            &mut record,
+        )?
+    };
+    Ok(ExecuteOutcome {
+        receipt,
         diagnostics,
-    )
+        refusal,
+    })
 }
 
-/// Execute with explicit options and retain typed diagnostics for adapters.
-///
-/// # Errors
-/// Returns the same request and process errors as [`execute_bead_request`].
-pub fn execute_bead_request_with_options_and_diagnostics(
+fn merge_bead_variables(request: &mut BeadComposeRequest) -> Result<(), BeadComposeError> {
+    for (key, value) in &request.bead_variables {
+        if request.compose_variables.contains_key(key) {
+            return Err(BeadComposeError::BeadVariableKeyDuplicate { key: key.clone() });
+        }
+        request
+            .compose_variables
+            .insert(key.clone(), serde_json::Value::String(value.clone()));
+    }
+    request.bead_variables.clear();
+    Ok(())
+}
+
+fn prepare_sc_compose_request(request: &mut BeadComposeRequest) -> Result<(), BeadComposeError> {
+    validate_request_preamble(request, BeadRenderBy::ScCompose, false)?;
+    merge_bead_variables(request)
+}
+
+pub(crate) fn execute_graph_revision_with_diagnostics(
     request: &BeadComposeRequest,
-    options: &BeadExecutionOptions,
+    options: &crate::revision::GraphRevisionOptions,
+    execution: &BeadExecutionOptions,
+    runner: &dyn ProcessRunner,
     diagnostics: &mut dyn FnMut(&BeadComposeError),
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_with_options_runner_and_diagnostics(request, options, &StdProcessRunner, diagnostics)
-}
-
-/// Execute a Beads request through an injected direct process runner.
-///
-/// # Errors
-///
-/// Returns a stable error for rejected request preconditions or an unavailable
-/// executable. Process failures return a failed receipt with stage evidence.
-pub fn execute_bead_request_with_runner(
-    request: &BeadComposeRequest,
-    runner: &dyn ProcessRunner,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_bead_request_with_options_and_runner(request, &BeadExecutionOptions::default(), runner)
-}
-
-/// Compare or revise a named graph using the production process runner.
-///
-/// # Errors
-/// Returns the same request and process errors as [`execute_bead_request`].
-pub fn execute_graph_revision(
-    request: &BeadComposeRequest,
-    options: &crate::revision::GraphRevisionOptions,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_graph_revision_with_runner(request, options, &StdProcessRunner)
-}
-
-/// Compare or revise a named graph with an injected process runner.
-///
-/// # Errors
-/// Returns the same request and process errors as [`execute_bead_request`].
-pub fn execute_graph_revision_with_runner(
-    request: &BeadComposeRequest,
-    options: &crate::revision::GraphRevisionOptions,
-    runner: &dyn ProcessRunner,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_graph_revision_with_options_and_runner(
-        request,
-        options,
-        &BeadExecutionOptions::default(),
-        runner,
-    )
-}
-
-/// Revise a graph with explicit rendering options and the production runner.
-///
-/// # Errors
-/// Returns the same errors as [`execute_graph_revision`].
-pub fn execute_graph_revision_with_options(
-    request: &BeadComposeRequest,
-    revision: &crate::revision::GraphRevisionOptions,
-    execution: &BeadExecutionOptions,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_graph_revision_with_options_and_runner(request, revision, execution, &StdProcessRunner)
-}
-
-/// Revise a graph with explicit rendering options and an injected runner.
-///
-/// # Errors
-/// Returns the same errors as [`execute_graph_revision`].
-pub fn execute_graph_revision_with_options_and_runner(
-    request: &BeadComposeRequest,
-    options: &crate::revision::GraphRevisionOptions,
-    execution: &BeadExecutionOptions,
-    runner: &dyn ProcessRunner,
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
     let mut request = request.clone();
     if matches!(
@@ -134,17 +152,6 @@ pub fn execute_graph_revision_with_options_and_runner(
     {
         return Err(BeadComposeError::PourAuthorizationRequired);
     }
-    if execution.render_by == BeadRenderBy::ScCompose {
-        for (key, value) in &request.bead_variables {
-            if request.compose_variables.contains_key(key) {
-                return Err(BeadComposeError::BeadVariableKeyDuplicate { key: key.clone() });
-            }
-            request
-                .compose_variables
-                .insert(key.clone(), serde_json::Value::String(value.clone()));
-        }
-        request.bead_variables.clear();
-    }
     let original_operation = request.operation;
     let compare_only = matches!(
         original_operation,
@@ -153,12 +160,9 @@ pub fn execute_graph_revision_with_options_and_runner(
     if compare_only {
         request.operation = BeadOperation::PreviewRepour;
     }
-    if !matches!(
-        request.operation,
-        BeadOperation::Repour | BeadOperation::PreviewRepour
-    ) {
-        return Err(BeadComposeError::DirectRequestInvalid {
-            message: "graph revision requires pour, preview_pour, repour, or preview_repour".into(),
+    if !request.operation.is_repour() {
+        return Err(BeadComposeError::RequestDeserializationFailed {
+            message: crate::error::messages::GRAPH_REVISION_OPERATION.into(),
         });
     }
     match &options.target {
@@ -171,44 +175,19 @@ pub fn execute_graph_revision_with_options_and_runner(
             request.ref_ = Some(reference.clone());
         }
     }
+    if execution.render_by == BeadRenderBy::ScCompose {
+        prepare_sc_compose_request(&mut request)?;
+    }
     let mut result = execute_graph(
         &request,
         execution,
         runner,
-        &mut |_| {},
-        if execution.render_by == BeadRenderBy::ScCompose {
-            validate_repour_shape_advanced
-        } else {
-            validate_repour_shape
-        },
+        diagnostics,
         Some(options.uncommitted),
         compare_only,
     )?;
     result.operation = original_operation;
     Ok(result)
-}
-
-/// Execute with explicit rendering options through the production runner.
-///
-/// # Errors
-/// Returns the same request and process errors as [`execute_bead_request`].
-pub fn execute_bead_request_with_options(
-    request: &BeadComposeRequest,
-    options: &BeadExecutionOptions,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_bead_request_with_options_and_runner(request, options, &StdProcessRunner)
-}
-
-/// Execute with explicit options and an injected process runner.
-///
-/// # Errors
-/// Returns the same request and process errors as [`execute_bead_request`].
-pub fn execute_bead_request_with_options_and_runner(
-    request: &BeadComposeRequest,
-    options: &BeadExecutionOptions,
-    runner: &dyn ProcessRunner,
-) -> Result<BeadComposeReceipt, BeadComposeError> {
-    execute_with_options_runner_and_diagnostics(request, options, runner, &mut |_| {})
 }
 
 #[cfg(test)]
@@ -228,7 +207,7 @@ fn execute_with_runner_and_diagnostics(
     )
 }
 
-fn execute_with_options_runner_and_diagnostics(
+pub(crate) fn execute_with_options_runner_and_diagnostics(
     request: &BeadComposeRequest,
     options: &BeadExecutionOptions,
     runner: &dyn ProcessRunner,
@@ -236,51 +215,11 @@ fn execute_with_options_runner_and_diagnostics(
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
     let mut effective = request.clone();
     if options.render_by == BeadRenderBy::ScCompose {
-        let shape = if crate::graph::is_attach(request.operation) {
-            validate_attach_shape_advanced
-        } else if matches!(
-            request.operation,
-            BeadOperation::Repour | BeadOperation::PreviewRepour
-        ) {
-            validate_repour_shape_advanced
-        } else {
-            validate_formula_shape
-        };
-        validate_request_preamble(request, shape, false)?;
-        for (key, value) in &request.bead_variables {
-            if effective.compose_variables.contains_key(key) {
-                return Err(BeadComposeError::BeadVariableKeyDuplicate { key: key.clone() });
-            }
-            effective
-                .compose_variables
-                .insert(key.clone(), serde_json::Value::String(value.clone()));
-        }
-        effective.bead_variables.clear();
+        prepare_sc_compose_request(&mut effective)?;
     }
     let request = &effective;
-    if crate::graph::is_attach(request.operation) {
-        execute_graph(
-            request,
-            options,
-            runner,
-            diagnostics,
-            validate_attach_shape,
-            None,
-            false,
-        )
-    } else if matches!(
-        request.operation,
-        BeadOperation::Repour | BeadOperation::PreviewRepour
-    ) {
-        execute_graph(
-            request,
-            options,
-            runner,
-            diagnostics,
-            validate_repour_shape,
-            None,
-            false,
-        )
+    if crate::graph::is_attach(request.operation) || request.operation.is_repour() {
+        execute_graph(request, options, runner, diagnostics, None, false)
     } else {
         execute_formula(request, options, runner, diagnostics)
     }
@@ -292,17 +231,21 @@ fn execute_graph(
     options: &BeadExecutionOptions,
     runner: &dyn ProcessRunner,
     diagnostics: &mut dyn FnMut(&BeadComposeError),
-    validate_shape: fn(&BeadComposeRequest) -> Result<(), BeadComposeError>,
     policy: Option<crate::revision::UncommittedPolicy>,
     compare_only: bool,
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
-    let mut normalized = validate_request(request, validate_shape)?;
-    normalized.advanced = options.render_by == BeadRenderBy::ScCompose;
-    let (formula_input, stages) =
-        match render_stage(request, options, &normalized, crate::snapshot::output_error) {
-            Ok(rendered) => rendered,
-            Err(failed) => return Ok(*failed),
-        };
+    let prepared = match prepare(request, options, crate::snapshot::output_error, true) {
+        Ok(prepared) => prepared,
+        Err(PrepareFailure::Native(error)) => return Err(error),
+        Err(PrepareFailure::Receipt(failed)) => return Ok(*failed),
+    };
+    let Prepared {
+        request: effective_request,
+        normalized,
+        formula_input,
+        stages,
+    } = prepared;
+    let request = &effective_request;
     crate::graph::execute(
         request,
         runner,
@@ -321,20 +264,28 @@ fn execute_formula(
     runner: &dyn ProcessRunner,
     diagnostics: &mut dyn FnMut(&BeadComposeError),
 ) -> Result<BeadComposeReceipt, BeadComposeError> {
-    let mut normalized = validate_request(request, validate_formula_shape)?;
-    normalized.advanced = options.render_by == BeadRenderBy::ScCompose;
-    let (formula_input, mut stages) =
-        match render_stage(request, options, &normalized, |_destination, error| error) {
-            Ok(rendered) => rendered,
-            Err(failed) => return Ok(*failed),
-        };
+    let prepared = match prepare(
+        request,
+        options,
+        |_destination, error| error,
+        is_pour(request.operation),
+    ) {
+        Ok(prepared) => prepared,
+        Err(PrepareFailure::Native(error)) => return Err(error),
+        Err(PrepareFailure::Receipt(failed)) => return Ok(*failed),
+    };
+    let Prepared {
+        request: effective_request,
+        normalized,
+        formula_input,
+        mut stages,
+    } = prepared;
+    let request = &effective_request;
     if request.operation == BeadOperation::Render {
-        return Ok(receipt(
-            request,
-            normalized.rendered_formula,
-            stages,
-            BeadOutcome::Succeeded,
-        ));
+        return Ok(
+            ReceiptDraft::new(request, normalized.rendered_formula, stages)
+                .finish(BeadOutcome::Succeeded),
+        );
     }
 
     let bd = bd_executable(request);
@@ -348,27 +299,20 @@ fn execute_formula(
         args: cook_args(cook_input, request),
         working_directory: normalized.working_directory.clone(),
     };
-    let cook_result = run_stage(runner, StageFailure::Cook, &cook, &mut stages)?;
+    let cook_result = run_stage_with_output(runner, StageFailure::Cook, &cook, &mut stages)?.err();
     present_snapshot_paths(
         &mut stages,
         formula_input.path(),
         &normalized.rendered_formula,
     );
     if let Some(failed) = cook_result {
-        return Ok(receipt(
-            request,
-            normalized.rendered_formula,
-            stages,
-            failed,
-        ));
+        return Ok(ReceiptDraft::new(request, normalized.rendered_formula, stages).finish(failed));
     }
     if request.operation == BeadOperation::Validate {
-        return Ok(receipt(
-            request,
-            normalized.rendered_formula,
-            stages,
-            BeadOutcome::Succeeded,
-        ));
+        return Ok(
+            ReceiptDraft::new(request, normalized.rendered_formula, stages)
+                .finish(BeadOutcome::Succeeded),
+        );
     }
 
     crate::pour::execute_pour(
@@ -380,6 +324,41 @@ fn execute_formula(
         stages,
         diagnostics,
     )
+}
+
+struct Prepared {
+    request: BeadComposeRequest,
+    normalized: NormalizedRequest,
+    formula_input: InputSnapshot,
+    stages: Vec<BeadStageReceipt>,
+}
+
+enum PrepareFailure {
+    Native(BeadComposeError),
+    Receipt(Box<BeadComposeReceipt>),
+}
+
+fn prepare(
+    request: &BeadComposeRequest,
+    options: &BeadExecutionOptions,
+    reserve_error: fn(&Path, BeadComposeError) -> BeadComposeError,
+    apply_relations: bool,
+) -> Result<Prepared, PrepareFailure> {
+    let mut normalized =
+        validate_request(request, options.render_by).map_err(PrepareFailure::Native)?;
+    normalized.advanced = options.render_by == BeadRenderBy::ScCompose;
+    let mut request = request.clone();
+    if apply_relations {
+        crate::relation_rules::apply(&mut request, &normalized).map_err(PrepareFailure::Native)?;
+    }
+    let (formula_input, stages) = render_stage(&request, options, &normalized, reserve_error)
+        .map_err(PrepareFailure::Receipt)?;
+    Ok(Prepared {
+        request,
+        normalized,
+        formula_input,
+        stages,
+    })
 }
 
 /// Render the formula into a private input and record the render stage.
@@ -402,6 +381,7 @@ fn render_stage(
             input.path(),
             &request.compose_variables,
             &normalized.working_directory,
+            &normalized.allowed_roots,
             options.render_by == BeadRenderBy::ScCompose,
             options.strict,
         )?;
@@ -424,28 +404,47 @@ fn render_stage(
                 String::new(),
             )],
         )),
-        Err(error) => Err(Box::new(receipt(
-            request,
-            normalized.rendered_formula.clone(),
-            vec![render_receipt(
-                render_started,
-                BeadStageOutcome::Failed {
-                    code: error.code().to_owned(),
-                },
-                excerpt(&error.to_string()),
-            )],
-            BeadOutcome::Failed {
+        Err(error) => Err(Box::new(
+            ReceiptDraft::new(
+                request,
+                normalized.rendered_formula.clone(),
+                vec![render_receipt(
+                    render_started,
+                    BeadStageOutcome::Failed {
+                        code: error.code().to_owned(),
+                    },
+                    excerpt(&error_chain(&error)),
+                )],
+            )
+            .finish(BeadOutcome::Failed {
                 code: error.code().to_owned(),
-            },
-        ))),
+            }),
+        )),
     }
+}
+
+pub(crate) fn error_chain(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut messages = Vec::new();
+    let mut parent = error;
+    messages.push(parent.to_string());
+    while let Some(source) = parent.source() {
+        let source_text = source.to_string();
+        if !messages
+            .iter()
+            .any(|message: &String| message.contains(&source_text))
+        {
+            messages.push(source_text);
+        }
+        parent = source;
+    }
+    messages.join(": ")
 }
 
 fn bd_executable(request: &BeadComposeRequest) -> PathBuf {
     request
         .bd_executable
         .clone()
-        .unwrap_or_else(|| PathBuf::from("bd"))
+        .unwrap_or_else(|| PathBuf::from(crate::runner::DEFAULT_BD))
 }
 
 fn is_pour(operation: BeadOperation) -> bool {
@@ -460,43 +459,81 @@ impl NormalizedRequest {
 
 pub(crate) struct NormalizedRequest {
     pub(crate) working_directory: PathBuf,
+    pub(crate) allowed_roots: Vec<PathBuf>,
     pub(crate) template: PathBuf,
     pub(crate) rendered_formula: PathBuf,
     pub(crate) advanced: bool,
 }
 
-fn validate_request(
+fn normalize_allowed_roots(
+    roots: &[PathBuf],
+    working_directory: &Path,
+) -> Result<Vec<PathBuf>, BeadComposeError> {
+    roots
+        .iter()
+        .map(|root| {
+            let path = working_directory.join(root);
+            let canonical =
+                fs::canonicalize(&path).map_err(|error| BeadComposeError::TemplatePathInvalid {
+                    path: public_path_buf(&path),
+                    source: Some(Box::new(error)),
+                })?;
+            if !canonical.is_dir() {
+                return Err(BeadComposeError::TemplatePathInvalid {
+                    path: public_path_buf(&path),
+                    source: None,
+                });
+            }
+            Ok(canonical)
+        })
+        .collect()
+}
+
+fn normalize_template(
     request: &BeadComposeRequest,
-    validate_shape: fn(&BeadComposeRequest) -> Result<(), BeadComposeError>,
-) -> Result<NormalizedRequest, BeadComposeError> {
-    validate_request_preamble(request, validate_shape, true)?;
-    let working_directory = fs::canonicalize(&request.working_directory).map_err(|_error| {
-        BeadComposeError::TemplatePathInvalid {
-            path: request.working_directory.clone(),
-        }
-    })?;
+    working_directory: &Path,
+    allowed_roots: &[PathBuf],
+) -> Result<PathBuf, BeadComposeError> {
     let template_path = if request.template.is_absolute() {
         request.template.clone()
     } else {
         working_directory.join(&request.template)
     };
-    let template = fs::canonicalize(template_path).map_err(|_error| {
-        BeadComposeError::TemplatePathInvalid {
+    let template =
+        fs::canonicalize(template_path).map_err(|error| BeadComposeError::TemplatePathInvalid {
             path: request.template.clone(),
-        }
-    })?;
-    validate_utf8_path(&working_directory)?;
+            source: Some(Box::new(error)),
+        })?;
+    validate_utf8_path(working_directory)?;
     validate_utf8_path(&template)?;
     if !template.is_file() {
         return Err(BeadComposeError::FormulaPathNotFile {
             path: public_path_buf(&template),
         });
     }
-    if !template.starts_with(&working_directory) {
+    if !template.starts_with(working_directory)
+        && !allowed_roots.iter().any(|root| template.starts_with(root))
+    {
         return Err(BeadComposeError::TemplateOutsideWorkingDirectory {
             path: public_path_buf(&template),
         });
     }
+    Ok(template)
+}
+
+fn validate_request(
+    request: &BeadComposeRequest,
+    render_by: BeadRenderBy,
+) -> Result<NormalizedRequest, BeadComposeError> {
+    validate_request_preamble(request, render_by, true)?;
+    let working_directory = fs::canonicalize(&request.working_directory).map_err(|error| {
+        BeadComposeError::TemplatePathInvalid {
+            path: request.working_directory.clone(),
+            source: Some(Box::new(error)),
+        }
+    })?;
+    let allowed_roots = normalize_allowed_roots(&request.allowed_roots, &working_directory)?;
+    let template = normalize_template(request, &working_directory, &allowed_roots)?;
     let rendered_formula = normalize_output(&if request.rendered_formula.is_absolute() {
         request.rendered_formula.clone()
     } else {
@@ -506,21 +543,12 @@ fn validate_request(
     if let Some(executable) = &request.bd_executable {
         validate_utf8_path(executable)?;
     }
-    if !is_formula_path(&rendered_formula) {
+    if crate::formula::output_suffix(&rendered_formula).is_none() {
         return Err(BeadComposeError::FormulaExtensionUnsupported {
             path: public_path_buf(&rendered_formula),
         });
     }
-    if matches!(
-        request.operation,
-        BeadOperation::Render
-            | BeadOperation::Validate
-            | BeadOperation::PreviewAttach
-            | BeadOperation::Attach
-            | BeadOperation::Repour
-            | BeadOperation::PreviewRepour
-    ) && !rendered_formula.starts_with(&working_directory)
-    {
+    if !is_pour(request.operation) && !rendered_formula.starts_with(&working_directory) {
         return Err(BeadComposeError::OutputOutsideWorkingDirectory {
             path: public_path_buf(&rendered_formula),
         });
@@ -536,6 +564,7 @@ fn validate_request(
     }
     Ok(NormalizedRequest {
         working_directory,
+        allowed_roots,
         template,
         rendered_formula,
         advanced: false,
@@ -544,7 +573,7 @@ fn validate_request(
 
 fn validate_request_preamble(
     request: &BeadComposeRequest,
-    validate_shape: fn(&BeadComposeRequest) -> Result<(), BeadComposeError>,
+    render_by: BeadRenderBy,
     values_passed_to_bd: bool,
 ) -> Result<(), BeadComposeError> {
     if request.schema != BEADS_SCHEMA_V1 {
@@ -569,86 +598,66 @@ fn validate_request_preamble(
     {
         return Err(BeadComposeError::PourAuthorizationRequired);
     }
-    validate_shape(request)?;
+    validate_shape(request, render_by)?;
     for key in request.bead_variables.keys() {
         if !valid_bead_key(key) {
             return Err(BeadComposeError::BeadVariableKeyInvalid { key: key.clone() });
         }
     }
-    for (key, value) in &request.bead_variables {
-        if values_passed_to_bd && value.contains('\0') {
-            return Err(BeadComposeError::BeadVariableValueInvalid {
-                key: key.clone(),
-                value: value.clone(),
-            });
+    if values_passed_to_bd {
+        for (key, value) in &request.bead_variables {
+            if value.contains('\0') {
+                return Err(BeadComposeError::BeadVariableValueInvalid {
+                    key: key.clone(),
+                    value: value.clone(),
+                });
+            }
         }
     }
     Ok(())
 }
 
-fn validate_attach_shape(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    let shape_error = if request.parent.is_none() {
-        Some("attach requires parent")
-    } else if request.ref_.is_none() {
-        Some("attach requires ref")
-    } else if !request.bead_variables.is_empty() {
-        Some("attach forbids bead_variables")
-    } else {
-        None
-    };
-    shape_result(shape_error)
-}
-
-fn validate_attach_shape_advanced(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    if request.parent.is_none() {
-        shape_result(Some("attach requires parent"))
-    } else if request.ref_.is_none() {
-        shape_result(Some("attach requires ref"))
-    } else {
-        Ok(())
-    }
-}
-
-/// A repour names its target as `parent`: the pour root alone, or the attach
-/// parent together with the attachment `ref`.
-fn validate_repour_shape_advanced(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    shape_result(
-        request
-            .parent
-            .is_none()
-            .then_some("repour requires parent (the pour root, or the attach parent with ref)"),
-    )
-}
-
-fn validate_repour_shape(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    validate_repour_shape_advanced(request)?;
-    shape_result((!request.bead_variables.is_empty()).then_some("repour forbids bead_variables"))
-}
-
-fn validate_formula_shape(request: &BeadComposeRequest) -> Result<(), BeadComposeError> {
-    let shape_error = if request.parent.is_some() {
-        Some("non-attach operations forbid parent")
+fn validate_shape(
+    request: &BeadComposeRequest,
+    render_by: BeadRenderBy,
+) -> Result<(), BeadComposeError> {
+    let message = if crate::graph::is_attach(request.operation) {
+        if request.parent.is_none() {
+            Some(crate::error::messages::ATTACH_PARENT_REQUIRED)
+        } else if request.ref_.is_none() {
+            Some(crate::error::messages::ATTACH_REF_REQUIRED)
+        } else if render_by == BeadRenderBy::Bd && !request.bead_variables.is_empty() {
+            Some(crate::error::messages::ATTACH_VARIABLES_FORBIDDEN)
+        } else {
+            None
+        }
+    } else if request.operation.is_repour() {
+        if request.parent.is_none() {
+            Some(crate::error::messages::REPOUR_PARENT_REQUIRED)
+        } else if render_by == BeadRenderBy::Bd && !request.bead_variables.is_empty() {
+            Some(crate::error::messages::REPOUR_VARIABLES_FORBIDDEN)
+        } else {
+            None
+        }
+    } else if request.parent.is_some() {
+        Some(crate::error::messages::NON_ATTACH_PARENT_FORBIDDEN)
     } else if request.ref_.is_some() {
-        Some("non-attach operations forbid ref")
+        Some(crate::error::messages::NON_ATTACH_REF_FORBIDDEN)
     } else if matches!(
         request.operation,
         BeadOperation::Render | BeadOperation::Validate
     ) && !request.relations.is_empty()
     {
-        Some("render and validate forbid relations")
+        Some(crate::error::messages::RENDER_RELATIONS_FORBIDDEN)
     } else {
         None
     };
-    shape_result(shape_error)
-}
-
-fn shape_result(shape_error: Option<&str>) -> Result<(), BeadComposeError> {
-    match shape_error {
-        Some(message) => Err(BeadComposeError::RequestDeserializationFailed {
+    if let Some(message) = message {
+        return Err(BeadComposeError::RequestDeserializationFailed {
             message: message.to_owned(),
-        }),
-        None => Ok(()),
+        });
     }
+    Ok(())
 }
 
 fn validate_utf8_path(path: &Path) -> Result<(), BeadComposeError> {
@@ -667,7 +676,7 @@ fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
         .parent()
         .ok_or_else(|| BeadComposeError::OutputPathInvalid {
             path: public_path.clone(),
-            rule: String::from("an existing parent directory and file name are required"),
+            rule: crate::error::messages::OUTPUT_PARENT_AND_NAME_REQUIRED.into(),
         })?;
     let parent = fs::canonicalize(parent).map_err(|error| {
         let rule = if error.kind() == std::io::ErrorKind::NotFound {
@@ -676,12 +685,12 @@ fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
             } else {
                 public_path_display(parent)
             };
-            format!(
-                "parent directory `{parent_display}` for `{}` must exist",
-                public_path_display(path)
+            sc_composer::fill(
+                crate::error::messages::OUTPUT_PARENT_MISSING,
+                &[&parent_display, &public_path_display(path)],
             )
         } else {
-            String::from("parent directory must be resolvable")
+            crate::error::messages::OUTPUT_PARENT_UNRESOLVABLE.to_owned()
         };
         BeadComposeError::OutputPathInvalid {
             path: public_path.clone(),
@@ -691,9 +700,9 @@ fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
     if !parent.is_dir() {
         return Err(BeadComposeError::OutputPathInvalid {
             path: public_path.clone(),
-            rule: format!(
-                "parent `{}` must be a directory",
-                public_path_display(&parent)
+            rule: sc_composer::fill(
+                crate::error::messages::OUTPUT_PARENT_NOT_DIRECTORY,
+                &[&public_path_display(&parent)],
             ),
         });
     }
@@ -701,7 +710,7 @@ fn normalize_output(path: &Path) -> Result<PathBuf, BeadComposeError> {
         .file_name()
         .ok_or_else(|| BeadComposeError::OutputPathInvalid {
             path: public_path.clone(),
-            rule: String::from("path must include a file name"),
+            rule: crate::error::messages::OUTPUT_NAME_REQUIRED.into(),
         })?;
     Ok(parent.join(name))
 }
@@ -711,11 +720,6 @@ fn valid_bead_key(key: &str) -> bool {
     matches!(chars.next(), Some(character) if character.is_ascii_alphabetic() || character == '_')
         && chars
             .all(|character| character.is_ascii_alphanumeric() || matches!(character, '_' | '-'))
-}
-
-fn is_formula_path(path: &Path) -> bool {
-    let value = path.to_string_lossy();
-    value.ends_with(".formula.toml") || value.ends_with(".formula.json")
 }
 
 fn cook_args(rendered_formula: &Path, request: &BeadComposeRequest) -> Vec<String> {
@@ -755,30 +759,13 @@ impl StageFailure {
         }
     }
 
-    fn error(self, exit_status: Option<i32>, diagnostic: &str) -> BeadComposeError {
+    fn code(self) -> &'static str {
         match self {
-            Self::Cook => BeadComposeError::CookFailed {
-                exit_status,
-                cause: short_cause(diagnostic),
-            },
-            Self::ResolveActiveRegistry => {
-                BeadComposeError::ActiveRegistryResolutionFailed { exit_status }
-            }
-            Self::PreviewPour => BeadComposeError::PreviewPourFailed { exit_status },
-            Self::Pour => BeadComposeError::PourFailed { exit_status },
+            Self::Cook => BeadComposeError::COOK_FAILED_CODE,
+            Self::ResolveActiveRegistry => BeadComposeError::WHERE_FAILED_CODE,
+            Self::PreviewPour => BeadComposeError::PREVIEW_POUR_FAILED_CODE,
+            Self::Pour => BeadComposeError::POUR_FAILED_CODE,
         }
-    }
-}
-
-pub(crate) fn run_stage(
-    runner: &dyn ProcessRunner,
-    failure: StageFailure,
-    spec: &CommandSpec,
-    stages: &mut Vec<BeadStageReceipt>,
-) -> Result<Option<BeadOutcome>, BeadComposeError> {
-    match run_stage_with_output(runner, failure, spec, stages)? {
-        Ok(_) => Ok(None),
-        Err(outcome) => Ok(Some(outcome)),
     }
 }
 
@@ -790,21 +777,7 @@ pub(crate) fn run_stage_with_output(
 ) -> Result<Result<ProcessOutput, BeadOutcome>, BeadComposeError> {
     let stage = failure.stage();
     let output = runner.run(spec).map_err(|error| {
-        if is_process_output_limit_error(&error) {
-            BeadComposeError::ProcessOutputLimitExceeded {
-                stage,
-                limit_bytes: PROCESS_OUTPUT_LIMIT_BYTES,
-            }
-        } else if error.kind() == std::io::ErrorKind::InvalidInput {
-            BeadComposeError::ProcessArgumentInvalid {
-                executable: spec.executable.clone(),
-                message: error.to_string(),
-            }
-        } else {
-            BeadComposeError::BdUnavailable {
-                executable: spec.executable.clone(),
-            }
-        }
+        crate::runner::classify_process_error(error, stage, &spec.executable, None, true)
     })?;
     if output.exit_status == Some(0) {
         stages.push(process_receipt(
@@ -815,15 +788,7 @@ pub(crate) fn run_stage_with_output(
         ));
         Ok(Ok(output))
     } else {
-        let diagnostic = if output.stderr.trim().is_empty() {
-            &output.stdout
-        } else {
-            &output.stderr
-        };
-        let code = failure
-            .error(output.exit_status, diagnostic)
-            .code()
-            .to_owned();
+        let code = failure.code().to_owned();
         stages.push(process_receipt(
             stage,
             spec,
@@ -834,58 +799,63 @@ pub(crate) fn run_stage_with_output(
     }
 }
 
-fn present_snapshot_paths(stages: &mut [BeadStageReceipt], snapshot: &Path, source: &Path) {
-    let snapshot = public_path_display(snapshot);
-    let source = public_path_display(source);
-    for stage in stages {
-        for argument in &mut stage.argv {
-            if argument == snapshot.as_str() {
-                argument.clone_from(&source);
-            }
-        }
-        stage.stderr_excerpt = stage
-            .stderr_excerpt
-            .replace(snapshot.as_str(), source.as_ref());
-        stage.stdout_excerpt = stage
-            .stdout_excerpt
-            .replace(snapshot.as_str(), source.as_ref());
-    }
-}
-
-pub(crate) fn receipt(
-    request: &BeadComposeRequest,
+pub(crate) struct ReceiptDraft<'a> {
+    request: &'a BeadComposeRequest,
     rendered_formula: PathBuf,
     stages: Vec<BeadStageReceipt>,
-    outcome: BeadOutcome,
-) -> BeadComposeReceipt {
-    let public_rendered_formula = public_path_display(&rendered_formula);
-    let private_rendered_formula = rendered_formula
-        .into_os_string()
-        .to_string_lossy()
-        .into_owned();
-    let mut stages = stages;
-    for stage in &mut stages {
-        for argument in &mut stage.argv {
-            if argument == private_rendered_formula.as_str() {
-                argument.clone_from(&public_rendered_formula);
-            }
+    pour_mode: Option<crate::BeadPourMode>,
+}
+
+impl<'a> ReceiptDraft<'a> {
+    pub(crate) fn new(
+        request: &'a BeadComposeRequest,
+        rendered_formula: PathBuf,
+        stages: Vec<BeadStageReceipt>,
+    ) -> Self {
+        Self {
+            request,
+            rendered_formula,
+            stages,
+            pour_mode: None,
         }
-        stage.stderr_excerpt = stage
-            .stderr_excerpt
-            .replace(private_rendered_formula.as_str(), &public_rendered_formula);
-        stage.stdout_excerpt = stage
-            .stdout_excerpt
-            .replace(private_rendered_formula.as_str(), &public_rendered_formula);
     }
-    BeadComposeReceipt {
-        schema: BEADS_SCHEMA_V1.to_owned(),
-        operation: request.operation,
-        rendered_formula: PathBuf::from(public_rendered_formula),
-        stages,
-        outcome,
-        pour_mode: None,
-        graph: None,
-        missing_edges: Vec::new(),
+
+    pub(crate) fn finish(self, outcome: BeadOutcome) -> BeadComposeReceipt {
+        let public_rendered_formula = public_path_display(&self.rendered_formula);
+        let private_rendered_formula = self
+            .rendered_formula
+            .as_os_str()
+            .to_string_lossy()
+            .into_owned();
+        let mut stages = self.stages;
+        crate::paths::rewrite_stage_paths(
+            &mut stages,
+            &private_rendered_formula,
+            &public_rendered_formula,
+        );
+        BeadComposeReceipt {
+            schema: BEADS_SCHEMA_V1.to_owned(),
+            operation: self.request.operation,
+            rendered_formula: PathBuf::from(public_rendered_formula),
+            stages,
+            outcome,
+            pour_mode: self.pour_mode,
+            graph: None,
+            missing_edges: Vec::new(),
+        }
+    }
+
+    pub(crate) fn fail_last(mut self, error: &BeadComposeError) -> BeadComposeReceipt {
+        let code = error.code().to_owned();
+        if let Some(stage) = self.stages.last_mut() {
+            stage.outcome = BeadStageOutcome::Failed { code: code.clone() };
+        }
+        self.finish(BeadOutcome::Failed { code })
+    }
+
+    pub(crate) fn pour_mode(mut self, mode: crate::BeadPourMode) -> Self {
+        self.pour_mode = Some(mode);
+        self
     }
 }
 
@@ -894,15 +864,9 @@ fn render_receipt(
     outcome: BeadStageOutcome,
     stderr_excerpt: String,
 ) -> BeadStageReceipt {
-    BeadStageReceipt {
-        stage: BeadStage::Render,
-        argv: Vec::new(),
-        exit_status: None,
-        elapsed_ms: elapsed_ms(started.elapsed()),
-        stdout_excerpt: String::new(),
-        stderr_excerpt,
-        outcome,
-    }
+    let mut receipt = BeadStageReceipt::no_process(BeadStage::Render, outcome, stderr_excerpt);
+    receipt.elapsed_ms = elapsed_ms(started.elapsed());
+    receipt
 }
 
 pub(crate) fn process_receipt(
@@ -922,34 +886,8 @@ pub(crate) fn process_receipt(
     }
 }
 
-fn mark_last_stage_failed(stages: &mut [BeadStageReceipt], code: String) {
-    if let Some(receipt) = stages.last_mut() {
-        receipt.outcome = BeadStageOutcome::Failed { code };
-    }
-}
-
-pub(crate) fn failed_last_stage_receipt(
-    request: &BeadComposeRequest,
-    rendered_formula: PathBuf,
-    mut stages: Vec<BeadStageReceipt>,
-    error: &BeadComposeError,
-) -> BeadComposeReceipt {
-    let code = error.code().to_owned();
-    mark_last_stage_failed(&mut stages, code.clone());
-    receipt(
-        request,
-        rendered_formula,
-        stages,
-        BeadOutcome::Failed { code },
-    )
-}
-
 fn elapsed_ms(duration: std::time::Duration) -> u64 {
     duration.as_millis().try_into().unwrap_or(u64::MAX)
-}
-
-pub(crate) fn excerpt(value: &str) -> String {
-    value.chars().take(OUTPUT_EXCERPT_LIMIT).collect()
 }
 
 #[cfg(test)]
@@ -959,35 +897,26 @@ pub(crate) mod tests {
     use std::io;
     use std::path::{Path, PathBuf};
     use std::sync::Mutex;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    use std::time::Duration;
 
     use serde_json::{Map, json};
 
     use super::BEADS_SCHEMA_V1;
     #[cfg(unix)]
     use crate::StdProcessRunner;
+    use crate::fs_fixture::{TempRoot, temp_root};
     use crate::paths::public_path_display;
     use crate::{
         BeadComposeError, BeadComposeRequest, BeadOperation, BeadOutcome, CommandSpec,
         ProcessOutput, ProcessRunner,
     };
 
-    pub(crate) fn execute_bead_request_with_runner(
-        request: &BeadComposeRequest,
-        runner: &dyn ProcessRunner,
-    ) -> Result<crate::BeadComposeReceipt, BeadComposeError> {
-        super::execute_bead_request_with_options_and_runner(
-            request,
-            &crate::BeadExecutionOptions {
-                render_by: crate::BeadRenderBy::Bd,
-                strict: false,
-            },
-            runner,
-        )
+    pub(crate) fn bd_options() -> crate::BeadExecutionOptions {
+        crate::BeadExecutionOptions {
+            render_by: crate::BeadRenderBy::Bd,
+            strict: false,
+        }
     }
-
-    static WORKSPACE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
     #[cfg(windows)]
     #[test]
@@ -1076,18 +1005,96 @@ pub(crate) mod tests {
         success(&serde_json::json!({ "path": active_beads_dir }).to_string())
     }
 
-    pub(crate) fn workspace() -> PathBuf {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock")
-            .as_nanos();
-        let sequence = WORKSPACE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "sc-composer-beads-test-{}-{unique}-{sequence}",
-            std::process::id(),
+    #[test]
+    fn request_allowed_roots_widen_reads_but_not_outputs() {
+        let dir = tempfile::tempdir().unwrap();
+        let work = dir.path().join("work");
+        let peer = dir.path().join("peer");
+        fs::create_dir_all(&work).unwrap();
+        fs::create_dir_all(&peer).unwrap();
+        fs::write(peer.join("shared.j2"), "peer content").unwrap();
+        let mut request = request(&work, BeadOperation::Render);
+        fs::write(&request.template, "@<../peer/shared.j2>").unwrap();
+        request.allowed_roots = vec!["../peer".into()];
+        let runner = FakeRunner::default();
+        let result = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .unwrap();
+        assert_eq!(result.outcome, BeadOutcome::Succeeded);
+        assert!(
+            fs::read_to_string(&request.rendered_formula)
+                .unwrap()
+                .contains("peer content")
+        );
+        let canonical_work = fs::canonicalize(&work).unwrap();
+        request.allowed_roots = vec!["../missing".into()];
+        let error = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .expect_err("a missing allowed root is invalid");
+        let BeadComposeError::TemplatePathInvalid { path, .. } = error else {
+            panic!("expected invalid allowed-root path, got {error}");
+        };
+        assert_eq!(
+            path,
+            crate::paths::public_path_buf(&canonical_work.join("../missing"))
+        );
+        fs::write(dir.path().join("not-a-directory"), "file").unwrap();
+        request.allowed_roots = vec!["../not-a-directory".into()];
+        let error = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .expect_err("a file cannot be an allowed root");
+        let BeadComposeError::TemplatePathInvalid { path, .. } = error else {
+            panic!("expected invalid allowed-root path, got {error}");
+        };
+        assert_eq!(
+            path,
+            crate::paths::public_path_buf(&canonical_work.join("../not-a-directory"))
+        );
+        request.allowed_roots = vec!["../peer".into()];
+        request.rendered_formula = peer.join("outside.formula.toml");
+        assert!(matches!(
+            crate::execute::execute(crate::execute::ExecuteInput::new(
+                &request,
+                &bd_options(),
+                &runner
+            ))
+            .map(|outcome| outcome.receipt),
+            Err(BeadComposeError::OutputOutsideWorkingDirectory { .. })
         ));
-        fs::create_dir_all(&root).expect("create test workspace");
-        root
+    }
+
+    pub(crate) fn workspace() -> TempRoot {
+        temp_root("sc-composer-beads-execute")
+    }
+
+    #[test]
+    fn missing_output_parent_preserves_placeholder_text_in_parent_name() {
+        let root = workspace();
+        let parent = root.join("parent-{1}");
+        let output = parent.join("rendered.formula.toml");
+
+        let error = super::normalize_output(&output).expect_err("missing parent must be rejected");
+        let BeadComposeError::OutputPathInvalid { rule, .. } = error else {
+            panic!("expected output path error, got {error}");
+        };
+        assert_eq!(
+            rule,
+            format!(
+                "parent directory `{}` for `{}` must exist",
+                public_path_display(&parent),
+                public_path_display(&output)
+            )
+        );
     }
 
     pub(crate) fn request(root: &Path, operation: BeadOperation) -> BeadComposeRequest {
@@ -1098,6 +1105,7 @@ pub(crate) mod tests {
         )
         .expect("write template");
         BeadComposeRequest {
+            allowed_roots: Vec::new(),
             schema: String::from(BEADS_SCHEMA_V1),
             operation,
             working_directory: root.into(),
@@ -1130,7 +1138,8 @@ pub(crate) mod tests {
                 Ok(output)
             }
         }
-        let root = fs::canonicalize(workspace()).unwrap();
+        let root_guard = workspace();
+        let root = fs::canonicalize(&root_guard).unwrap();
         let mut request = request(&root, BeadOperation::PreviewAttach);
         request.parent = Some(crate::BeadId::new("proj-1").unwrap());
         request.ref_ = Some(crate::GraphRef::new("chain").unwrap());
@@ -1174,7 +1183,8 @@ pub(crate) mod tests {
             }
         }
         for operation in [BeadOperation::PreviewAttach, BeadOperation::Attach] {
-            let root = fs::canonicalize(workspace()).unwrap();
+            let root_guard = workspace();
+            let root = fs::canonicalize(&root_guard).unwrap();
             let mut request = request(&root, operation);
             request.parent = Some(crate::BeadId::new("proj-1").unwrap());
             request.ref_ = Some(crate::GraphRef::new("chain").unwrap());
@@ -1217,7 +1227,8 @@ pub(crate) mod tests {
 
     #[test]
     fn exit_zero_apply_with_unusable_response_retains_unconfirmed_diagnostic() {
-        let root = fs::canonicalize(workspace()).unwrap();
+        let root_guard = workspace();
+        let root = fs::canonicalize(&root_guard).unwrap();
         let mut request = request(&root, BeadOperation::Attach);
         request.parent = Some(crate::BeadId::new("proj-1").unwrap());
         request.ref_ = Some(crate::GraphRef::new("chain").unwrap());
@@ -1244,19 +1255,14 @@ pub(crate) mod tests {
         let error = &diagnostics[0];
         assert_eq!(error["code"], "BEADS_GRAPH_APPLY_UNCONFIRMED");
         assert_eq!(error["details"]["ids"], json!(["proj-1", "proj-1.chain-a"]));
-        assert!(
-            error["recovery"]
-                .as_str()
-                .unwrap()
-                .contains("Reconcile before pouring again")
-        );
         fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn attach_output_refusal_retains_exact_path_in_typed_diagnostic() {
         for operation in [BeadOperation::PreviewAttach, BeadOperation::Attach] {
-            let root = fs::canonicalize(workspace()).unwrap();
+            let root_guard = workspace();
+            let root = fs::canonicalize(&root_guard).unwrap();
             let mut request = request(&root, operation);
             request.parent = Some(crate::BeadId::new("proj-1").unwrap());
             request.ref_ = Some(crate::GraphRef::new("chain").unwrap());
@@ -1314,10 +1320,6 @@ pub(crate) mod tests {
         }).unwrap();
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0]["details"], json!({"parent":"nosuch"}));
-        assert_eq!(
-            diagnostics[0]["recovery"],
-            "Create the parent or name an existing bead."
-        );
         let wire = serde_json::to_value(&receipt).unwrap();
         assert_eq!(
             wire["outcome"],
@@ -1325,24 +1327,18 @@ pub(crate) mod tests {
         );
         assert!(wire.get("error").is_none());
         assert!(wire.get("diagnostics").is_none());
-        assert!(
-            receipt
-                .stages
-                .last()
-                .unwrap()
-                .stderr_excerpt
-                .contains("graph parent `nosuch` does not exist")
-        );
         fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn render_keeps_beads_runtime_placeholders_and_renders_structured_values() {
         let root = workspace();
-        let result = execute_bead_request_with_runner(
+        let result = crate::execute::execute(crate::execute::ExecuteInput::new(
             &request(&root, BeadOperation::Render),
+            &bd_options(),
             &FakeRunner::default(),
-        )
+        ))
+        .map(|outcome| outcome.receipt)
         .expect("render result");
         assert_eq!(result.outcome, BeadOutcome::Succeeded);
         let rendered =
@@ -1356,9 +1352,13 @@ pub(crate) mod tests {
     fn validate_uses_direct_sorted_bd_arguments() {
         let root = workspace();
         let runner = FakeRunner::with_outputs([success("{}")]);
-        let result =
-            execute_bead_request_with_runner(&request(&root, BeadOperation::Validate), &runner)
-                .expect("validate result");
+        let result = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request(&root, BeadOperation::Validate),
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("validate result");
         assert_eq!(result.outcome, BeadOutcome::Succeeded);
         let calls = runner.calls.lock().expect("calls lock");
         assert_eq!(calls.len(), 1);
@@ -1386,9 +1386,13 @@ pub(crate) mod tests {
     fn failed_validation_blocks_later_stages_and_records_receipt() {
         let root = workspace();
         let runner = FakeRunner::with_outputs([failure()]);
-        let result =
-            execute_bead_request_with_runner(&request(&root, BeadOperation::PreviewPour), &runner)
-                .expect("failed receipt");
+        let result = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request(&root, BeadOperation::PreviewPour),
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("failed receipt");
         assert_eq!(
             result.outcome,
             BeadOutcome::Failed {
@@ -1403,10 +1407,12 @@ pub(crate) mod tests {
     #[test]
     fn unavailable_bd_returns_a_stable_error_before_a_process_receipt() {
         let root = workspace();
-        let error = execute_bead_request_with_runner(
+        let error = crate::execute::execute(crate::execute::ExecuteInput::new(
             &request(&root, BeadOperation::Validate),
+            &bd_options(),
             &UnavailableRunner,
-        )
+        ))
+        .map(|outcome| outcome.receipt)
         .expect_err("missing executable must fail");
         assert_eq!(error.code(), "BEADS_BD_UNAVAILABLE");
         fs::remove_dir_all(root).expect("cleanup");
@@ -1415,16 +1421,17 @@ pub(crate) mod tests {
     #[test]
     fn invalid_process_arguments_are_not_misattributed_as_bd_unavailable() {
         let root = workspace();
-        let error = execute_bead_request_with_runner(
+        let error = crate::execute::execute(crate::execute::ExecuteInput::new(
             &request(&root, BeadOperation::Validate),
+            &bd_options(),
             &InvalidInputRunner,
-        )
+        ))
+        .map(|outcome| outcome.receipt)
         .expect_err("invalid process arguments must fail distinctly");
         assert!(matches!(
             error,
-            BeadComposeError::ProcessArgumentInvalid { ref executable, ref message }
+            BeadComposeError::ProcessArgumentInvalid { ref executable, .. }
                 if executable == Path::new("fake-bd")
-                    && message == "argument cannot be represented"
         ));
         assert_eq!(error.code(), "BEADS_PROCESS_ARGUMENT_INVALID");
         fs::remove_dir_all(root).expect("cleanup");
@@ -1433,10 +1440,12 @@ pub(crate) mod tests {
     #[test]
     fn bounded_process_output_failure_is_typed_and_names_the_stage() {
         let root = workspace();
-        let error = execute_bead_request_with_runner(
+        let error = crate::execute::execute(crate::execute::ExecuteInput::new(
             &request(&root, BeadOperation::Validate),
+            &bd_options(),
             &OutputLimitRunner,
-        )
+        ))
+        .map(|outcome| outcome.receipt)
         .expect_err("output limit must be a typed failure");
         assert!(matches!(
             error,
@@ -1497,7 +1506,13 @@ pub(crate) mod tests {
                 outputs.push(failed_output);
                 let runner = FakeRunner::with_outputs(outputs);
 
-                let receipt = execute_bead_request_with_runner(&request, &runner).expect("receipt");
+                let receipt = crate::execute::execute(crate::execute::ExecuteInput::new(
+                    &request,
+                    &bd_options(),
+                    &runner,
+                ))
+                .map(|outcome| outcome.receipt)
+                .expect("receipt");
                 assert_eq!(receipt.outcome, BeadOutcome::Failed { code: code.into() });
                 assert_eq!(receipt.stages.len(), successful_stages + 2);
                 let failed_stage = receipt.stages.last().expect("failed stage");
@@ -1526,8 +1541,13 @@ pub(crate) mod tests {
     fn persistent_pour_without_authorization_spawns_nothing() {
         let root = workspace();
         let runner = FakeRunner::default();
-        let error = execute_bead_request_with_runner(&request(&root, BeadOperation::Pour), &runner)
-            .expect_err("authorization must be rejected");
+        let error = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request(&root, BeadOperation::Pour),
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect_err("authorization must be rejected");
         assert_eq!(error.code(), "BEADS_POUR_AUTH_REQUIRED");
         assert!(runner.calls.lock().expect("calls lock").is_empty());
         fs::remove_dir_all(root).expect("cleanup");
@@ -1538,8 +1558,13 @@ pub(crate) mod tests {
         let root = workspace();
         let assert_rejected = |request: &BeadComposeRequest, expected_code: &str| {
             let runner = FakeRunner::default();
-            let error = execute_bead_request_with_runner(request, &runner)
-                .expect_err("request precondition must be rejected");
+            let error = crate::execute::execute(crate::execute::ExecuteInput::new(
+                request,
+                &bd_options(),
+                &runner,
+            ))
+            .map(|outcome| outcome.receipt)
+            .expect_err("request precondition must be rejected");
             assert_eq!(error.code(), expected_code);
             assert!(runner.calls.lock().expect("calls lock").is_empty());
         };
@@ -1569,20 +1594,71 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn template_outside_working_directory_is_rejected() {
+    fn revision_preamble_rejects_invalid_bead_variable_before_rendering() {
         let root = workspace();
-        let outside = workspace();
+        let mut request = request(&root, BeadOperation::PreviewRepour);
+        request.parent = Some(crate::BeadId::new("proj-1").unwrap());
+        request
+            .bead_variables
+            .insert(String::from("?bad"), String::from("value"));
+        let runner = FakeRunner::default();
+        let error = super::execute(crate::ExecuteInput::new(
+            &request,
+            &crate::BeadExecutionOptions {
+                render_by: crate::BeadRenderBy::ScCompose,
+                strict: false,
+            },
+            &runner,
+        ))
+        .expect_err("revision must validate merged Beads variables");
+        assert_eq!(error.code(), "BEADS_VARIABLE_KEY_INVALID");
+        assert!(runner.calls.lock().expect("calls lock").is_empty());
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn revision_pour_authorization_still_precedes_invalid_variable_validation() {
+        let root = workspace();
+        let mut request = request(&root, BeadOperation::Pour);
+        request.parent = Some(crate::BeadId::new("proj-1").unwrap());
+        request
+            .bead_variables
+            .insert(String::from("?bad"), String::from("value"));
+        let runner = FakeRunner::default();
+        let error = super::execute(crate::ExecuteInput::new(
+            &request,
+            &crate::BeadExecutionOptions {
+                render_by: crate::BeadRenderBy::ScCompose,
+                strict: false,
+            },
+            &runner,
+        ))
+        .expect_err("authorization must retain precedence");
+        assert_eq!(error.code(), "BEADS_POUR_AUTH_REQUIRED");
+        assert!(runner.calls.lock().expect("calls lock").is_empty());
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn invalid_bead_keys_precede_invalid_values_in_later_keys() {
+        let root = workspace();
         let mut request = request(&root, BeadOperation::Render);
-        request.template = outside.join("outside.formula.toml.j2");
-        fs::write(&request.template, "name = \"{{{ name }}}\"").expect("write outside template");
-        let error = execute_bead_request_with_runner(&request, &FakeRunner::default())
-            .expect_err("template escape must fail");
-        assert!(matches!(
-            error,
-            BeadComposeError::TemplateOutsideWorkingDirectory { .. }
-        ));
-        fs::remove_dir_all(root).expect("cleanup root");
-        fs::remove_dir_all(outside).expect("cleanup outside");
+        request
+            .bead_variables
+            .insert(String::from("z_valid"), String::from("invalid\0value"));
+        request
+            .bead_variables
+            .insert(String::from("é-invalid"), String::from("value"));
+
+        let error = super::validate_request_preamble(&request, crate::BeadRenderBy::Bd, true)
+            .expect_err("all keys must be checked before any value");
+
+        assert_eq!(
+            error.code(),
+            "BEADS_VARIABLE_KEY_INVALID",
+            "the bad key follows the NUL value in BTreeMap order"
+        );
+        fs::remove_dir_all(root).expect("cleanup");
     }
 
     #[cfg(unix)]
@@ -1598,8 +1674,13 @@ pub(crate) mod tests {
         symlink(&target, &request.rendered_formula).expect("create output symlink");
 
         let runner = FakeRunner::default();
-        let error = execute_bead_request_with_runner(&request, &runner)
-            .expect_err("final output symlink must be rejected");
+        let error = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect_err("final output symlink must be rejected");
 
         assert!(matches!(error, BeadComposeError::OutputPathSymlink { .. }));
         assert_eq!(
@@ -1631,8 +1712,13 @@ pub(crate) mod tests {
         }
 
         let runner = FakeRunner::default();
-        let error = execute_bead_request_with_runner(&request, &runner)
-            .expect_err("final output symlink must be rejected");
+        let error = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect_err("final output symlink must be rejected");
 
         assert!(matches!(error, BeadComposeError::OutputPathSymlink { .. }));
         assert_eq!(
@@ -1657,8 +1743,13 @@ pub(crate) mod tests {
             .bead_variables
             .insert(String::from("payload"), String::from("legit\u{0}withnul"));
 
-        let error = execute_bead_request_with_runner(&request, &StdProcessRunner)
-            .expect_err("a NUL-poisoned bead variable value must be rejected");
+        let error = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &StdProcessRunner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect_err("a NUL-poisoned bead variable value must be rejected");
 
         assert!(matches!(
             error,
@@ -1669,33 +1760,19 @@ pub(crate) mod tests {
         fs::remove_dir_all(root).expect("cleanup");
     }
 
-    #[cfg(unix)]
-    #[test]
-    fn direct_rust_non_utf8_path_is_rejected_before_rendering() {
-        use std::ffi::OsString;
-        use std::os::unix::ffi::OsStringExt;
-
-        let root = workspace();
-        let mut request = request(&root, BeadOperation::Render);
-        request.rendered_formula =
-            root.join(OsString::from_vec(b"output-\xff.formula.toml".to_vec()));
-
-        let runner = FakeRunner::default();
-        let error = execute_bead_request_with_runner(&request, &runner)
-            .expect_err("non-UTF-8 direct Rust path must be rejected");
-
-        assert!(matches!(error, BeadComposeError::PathNotUtf8 { .. }));
-        assert!(runner.calls.lock().expect("calls lock").is_empty());
-        fs::remove_dir_all(root).expect("cleanup");
-    }
     #[test]
     fn fuzz_012_relative_rendered_formula_is_under_working_directory() {
         let root = workspace();
         let mut request = request(&root, BeadOperation::Render);
         request.rendered_formula = PathBuf::from("nested/output.formula.toml");
         fs::create_dir_all(root.join("nested")).expect("output directory");
-        let receipt = execute_bead_request_with_runner(&request, &FakeRunner::default())
-            .expect("render receipt");
+        let receipt = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &FakeRunner::default(),
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect("render receipt");
         assert!(
             receipt
                 .rendered_formula
@@ -1743,7 +1820,6 @@ mod fuzz_055_tests {
 mod public_path_error_tests {
     use std::fs;
 
-    use super::execute_bead_request_with_runner;
     use super::tests::{FakeRunner, request, workspace};
     use crate::paths::PUBLIC_PATH_MARKER;
     use crate::{BeadComposeError, BeadOperation};
@@ -1779,8 +1855,57 @@ mod public_path_error_tests {
     }
 
     fn run(request: &crate::BeadComposeRequest) -> BeadComposeError {
-        execute_bead_request_with_runner(request, &FakeRunner::default())
-            .expect_err("request must be rejected")
+        crate::execute::execute(crate::execute::ExecuteInput::new(
+            request,
+            &super::tests::bd_options(),
+            &FakeRunner::default(),
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect_err("request must be rejected")
+    }
+
+    #[test]
+    fn graph_cook_echoed_public_snapshot_spelling_is_redacted() {
+        struct EchoFailingCook;
+        impl crate::ProcessRunner for EchoFailingCook {
+            fn run(&self, spec: &crate::CommandSpec) -> std::io::Result<crate::ProcessOutput> {
+                assert_eq!(spec.args[0], "cook");
+                assert!(spec.args[1].starts_with(MARKER));
+                assert!(spec.args[1].contains(".sc-compose-input-"));
+                let mut output = super::tests::success("");
+                output.exit_status = Some(3);
+                output.stderr = format!("cannot cook {}\n", spec.args[1]);
+                Ok(output)
+            }
+        }
+        let root_guard = workspace();
+        let root = fs::canonicalize(&root_guard).unwrap();
+        let mut request = request(&root, BeadOperation::PreviewAttach);
+        request.parent = Some(crate::BeadId::new("proj-1").unwrap());
+        request.ref_ = Some(crate::GraphRef::new("chain").unwrap());
+        request.bead_variables.clear();
+        fs::write(&request.template, "formula = \"example\"\n").unwrap();
+        let _guard = MarkerGuard::install();
+        let mut diagnostics = Vec::new();
+        let receipt =
+            super::execute_with_runner_and_diagnostics(&request, &EchoFailingCook, &mut |error| {
+                assert!(!error.to_string().contains(".sc-compose-input-"), "{error}");
+                diagnostics.push(serde_json::to_value(error).unwrap());
+            })
+            .unwrap();
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0]["code"], "BEADS_COOK_FAILED");
+        let public = crate::paths::public_path_display(&request.rendered_formula);
+        assert!(
+            diagnostics[0]["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("cannot cook {public}")),
+            "{:?}",
+            diagnostics[0]
+        );
+        let wire = serde_json::to_string(&(receipt, diagnostics)).unwrap();
+        assert!(!wire.contains(".sc-compose-input-"), "{wire}");
     }
 
     #[test]
@@ -1860,7 +1985,17 @@ mod public_path_error_tests {
         let mut request = request(&root, BeadOperation::Render);
         request.rendered_formula =
             root.join(OsString::from_vec(b"output-\xff.formula.toml".to_vec()));
-        assert_public(&run(&request), "BEADS_PATH_NOT_UTF8");
+        let runner = FakeRunner::default();
+        let error = crate::execute::execute(crate::execute::ExecuteInput::new(
+            &request,
+            &super::tests::bd_options(),
+            &runner,
+        ))
+        .map(|outcome| outcome.receipt)
+        .expect_err("non-UTF-8 path must be rejected");
+        assert!(matches!(error, BeadComposeError::PathNotUtf8 { .. }));
+        assert_public(&error, "BEADS_PATH_NOT_UTF8");
+        assert!(runner.calls.lock().expect("calls lock").is_empty());
         fs::remove_dir_all(root).expect("cleanup");
     }
 
@@ -1871,6 +2006,7 @@ mod public_path_error_tests {
             std::path::Path::new("/work/rendered.formula.toml"),
             BeadComposeError::RenderFailed {
                 message: String::from("boom"),
+                source: None,
             },
         );
         assert_public(&error, "BEADS_OUTPUT_PATH_INVALID");

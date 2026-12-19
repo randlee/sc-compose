@@ -1,15 +1,17 @@
 //! Typed request preflight; protocol classification never parses serializer prose.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use std::marker::PhantomData;
 
 use serde::de::{IgnoredAny, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use crate::error::messages;
 use crate::{
     BeadComposeError, BeadComposeRequest, BeadDiagnostic, BeadId, BeadOperation, BeadOutcome,
     BeadRelation, BeadStage, BeadStageOutcome, BeadStageReceipt, GraphRef, PourAuthorization,
-    RefusedBeadComposeReceipt, RequestParseOutcome, StepId,
+    RefusedBeadComposeReceipt, RequestParseOutcome,
 };
 
 #[derive(Default)]
@@ -18,35 +20,46 @@ pub(crate) struct BeadVariables {
     pub(crate) duplicate: Option<String>,
 }
 
+struct FirstDuplicateVisitor<V> {
+    expectation: &'static str,
+    value: PhantomData<V>,
+}
+
+impl<'de, V> Visitor<'de> for FirstDuplicateVisitor<V>
+where
+    V: Deserialize<'de>,
+{
+    type Value = (BTreeMap<String, V>, Option<String>);
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.expectation)
+    }
+
+    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+    where
+        A: MapAccess<'de>,
+    {
+        let mut values = BTreeMap::new();
+        let mut duplicate = None;
+        while let Some((key, value)) = map.next_entry::<String, V>()? {
+            if values.insert(key.clone(), value).is_some() && duplicate.is_none() {
+                duplicate = Some(key);
+            }
+        }
+        Ok((values, duplicate))
+    }
+}
+
 impl<'de> Deserialize<'de> for BeadVariables {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        struct VariablesVisitor;
-        impl<'de> Visitor<'de> for VariablesVisitor {
-            type Value = BeadVariables;
-
-            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                formatter.write_str("a JSON object of string Beads variables")
-            }
-
-            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-            where
-                A: MapAccess<'de>,
-            {
-                let mut parsed = BeadVariables::default();
-                while let Some((key, value)) = map.next_entry::<String, String>()? {
-                    if parsed.values.insert(key.clone(), value).is_some()
-                        && parsed.duplicate.is_none()
-                    {
-                        parsed.duplicate = Some(key);
-                    }
-                }
-                Ok(parsed)
-            }
-        }
-        deserializer.deserialize_map(VariablesVisitor)
+        let (values, duplicate) = deserializer.deserialize_map(FirstDuplicateVisitor {
+            expectation: messages::EXPECT_VARIABLES,
+            value: PhantomData,
+        })?;
+        Ok(Self { values, duplicate })
     }
 }
 
@@ -71,34 +84,14 @@ fn request_error(error: &serde_json::Error) -> BeadComposeError {
 }
 
 fn duplicate_top_level_key(input: &str) -> Result<Option<String>, BeadComposeError> {
-    struct Keys;
-    impl<'de> Visitor<'de> for Keys {
-        type Value = Option<String>;
-        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            formatter.write_str("a JSON object")
-        }
-        fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-        where
-            A: MapAccess<'de>,
-        {
-            let mut seen = BTreeSet::new();
-            let mut duplicate = None;
-            while let Some((key, _)) = map.next_entry::<String, IgnoredAny>()? {
-                if !seen.insert(key.clone()) && duplicate.is_none() {
-                    duplicate = Some(key);
-                }
-            }
-            Ok(duplicate)
-        }
-    }
     let mut deserializer = serde_json::Deserializer::from_str(input);
     deserializer
-        .deserialize_map(Keys)
+        .deserialize_map(FirstDuplicateVisitor::<IgnoredAny> {
+            expectation: messages::EXPECT_OBJECT,
+            value: PhantomData,
+        })
+        .map(|(_, duplicate)| duplicate)
         .map_err(|error| request_error(&error))
-}
-
-pub(crate) fn parse_request(input: &str) -> Result<BeadComposeRequest, BeadComposeError> {
-    parse_request_as(input, None)
 }
 
 /// Parse with `operation` (the CLI subcommand) overriding the request file's
@@ -111,7 +104,7 @@ pub(crate) fn parse_request_as(
     // duplicate is an exact decoded key, independent of serde's display format.
     if let Some(key) = duplicate_top_level_key(input)? {
         return Err(BeadComposeError::RequestDeserializationFailed {
-            message: format!("duplicate field `{key}`"),
+            message: sc_composer::msg!(messages::DUPLICATE_FIELD, key),
         });
     }
     let preflight: RequestPreflight =
@@ -127,11 +120,8 @@ pub(crate) fn parse_request_as(
         PourAuthorization::try_from(token)?;
     }
     // Request shape and authorization take precedence over identifier grammar.
-    let shape = request_shape_as(input, operation)?;
-    let attach_family = matches!(
-        shape.operation,
-        BeadOperation::Attach | BeadOperation::PreviewAttach
-    );
+    let shape = request_shape(input, operation)?;
+    let attach_family = crate::graph::is_attach(shape.operation);
     let identifiers = (|| {
         if let Some(parent) = preflight.parent.as_str() {
             BeadId::new(parent)?;
@@ -153,22 +143,7 @@ pub(crate) fn parse_request_as(
         }
         return Err(error);
     }
-    let mut request = deserialize_request(input, operation)?;
-    if let Some(operation) = operation {
-        request.operation = operation;
-    }
-    Ok(request)
-}
-
-fn request_shape_as(
-    input: &str,
-    operation: Option<BeadOperation>,
-) -> Result<BeadComposeRequest, BeadComposeError> {
-    let mut shape = request_shape(input, operation)?;
-    if let Some(operation) = operation {
-        shape.operation = operation;
-    }
-    Ok(shape)
+    deserialize_request(input, operation)
 }
 
 fn request_shape(
@@ -212,32 +187,25 @@ pub(crate) fn parse_request_with_outcome(
             let Some(diagnostic) = BeadDiagnostic::graph_id_invalid(&error) else {
                 return Err(error);
             };
-            let shape = request_shape_as(input, operation)?;
-            if !matches!(
-                shape.operation,
-                BeadOperation::Attach | BeadOperation::PreviewAttach
-            ) {
+            let shape = request_shape(input, operation)?;
+            if !crate::graph::is_attach(shape.operation) {
                 return Err(error);
             }
             let rendered_formula = refused_formula_path(&shape)?;
-            let receipt = crate::execute::receipt(
+            let receipt = crate::execute::ReceiptDraft::new(
                 &shape,
                 rendered_formula,
-                vec![BeadStageReceipt {
-                    stage: BeadStage::Validate,
-                    argv: Vec::new(),
-                    exit_status: None,
-                    elapsed_ms: 0,
-                    stdout_excerpt: String::new(),
-                    stderr_excerpt: crate::execute::excerpt(&error.to_string()),
-                    outcome: BeadStageOutcome::Failed {
+                vec![BeadStageReceipt::no_process(
+                    BeadStage::Validate,
+                    BeadStageOutcome::Failed {
                         code: error.code().into(),
                     },
-                }],
-                BeadOutcome::Refused {
-                    code: error.code().into(),
-                },
-            );
+                    crate::runner::excerpt(&error.to_string()),
+                )],
+            )
+            .finish(BeadOutcome::Refused {
+                code: error.code().into(),
+            });
             Ok(RequestParseOutcome::Refused(RefusedBeadComposeReceipt {
                 receipt,
                 error: diagnostic,
@@ -249,19 +217,11 @@ pub(crate) fn parse_request_with_outcome(
 fn refused_formula_path(
     request: &BeadComposeRequest,
 ) -> Result<std::path::PathBuf, BeadComposeError> {
-    let path = if request.rendered_formula.is_absolute() {
-        request.rendered_formula.clone()
-    } else if request.working_directory.is_absolute() {
-        request.working_directory.join(&request.rendered_formula)
-    } else {
-        std::env::current_dir()
-            .map_err(|source| BeadComposeError::RequestReadFailed {
-                path: request.working_directory.clone(),
-                source,
-            })?
-            .join(&request.working_directory)
-            .join(&request.rendered_formula)
-    };
+    let path = std::path::absolute(request.working_directory.join(&request.rendered_formula))
+        .map_err(|source| BeadComposeError::RequestReadFailed {
+            path: request.working_directory.clone(),
+            source,
+        })?;
     // Refusal requires no filesystem validation: normalize lexically so missing
     // templates or output directories cannot mask the native identifier error.
     let mut normalized = std::path::PathBuf::new();
@@ -324,10 +284,7 @@ fn deserialize_request(
                     .and_then(|name| serde_json::from_value(name.clone()).ok())
             });
             if let (Some(name), Some(effective)) = (legacy_name, effective)
-                && !matches!(
-                    effective,
-                    BeadOperation::Attach | BeadOperation::PreviewAttach
-                )
+                && !crate::graph::is_attach(effective)
             {
                 value
                     .as_object_mut()
@@ -349,15 +306,7 @@ fn validate_endpoint_prefixes(relations: &Value) -> Result<(), BeadComposeError>
         for relation in relations {
             for field in ["from", "to"] {
                 if let Some(value) = relation.get(field).and_then(Value::as_str) {
-                    if let Some(step) = value.strip_prefix("step:") {
-                        StepId::new(step)?;
-                    } else if let Some(bead) = value.strip_prefix("bead:") {
-                        BeadId::new(bead)?;
-                    } else {
-                        return Err(BeadComposeError::RelationEndpointInvalid {
-                            value: value.to_owned(),
-                        });
-                    }
+                    crate::BeadEndpoint::try_from(value.to_owned())?;
                 }
             }
         }
@@ -365,7 +314,11 @@ fn validate_endpoint_prefixes(relations: &Value) -> Result<(), BeadComposeError>
     Ok(())
 }
 
-pub(crate) fn parse_relations(value: Value) -> Result<Vec<BeadRelation>, BeadComposeError> {
+/// Parse relation JSON, preserving request endpoint errors.
+///
+/// # Errors
+/// Returns an invalid-endpoint or request-deserialization error for malformed data.
+pub fn parse_relations(value: Value) -> Result<Vec<BeadRelation>, BeadComposeError> {
     validate_endpoint_prefixes(&value)?;
     serde_json::from_value(value).map_err(|error| request_error(&error))
 }

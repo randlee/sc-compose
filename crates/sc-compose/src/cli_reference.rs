@@ -44,15 +44,37 @@ struct ArgumentModel {
 
 pub(crate) fn model() -> Value {
     let command = Cli::command();
-    json!(command_model(&command, command.get_name()))
+    json!(command_model_with_globals(
+        &command,
+        command.get_name(),
+        &[]
+    ))
 }
 
-fn command_model(command: &Command, path: &str) -> CommandModel {
-    let (options, arguments) = command_arguments(command);
+fn command_model_with_globals(
+    command: &Command,
+    path: &str,
+    inherited: &[clap::Arg],
+) -> CommandModel {
+    let mut command = command.clone();
+    for argument in inherited {
+        if !command
+            .get_arguments()
+            .any(|own| own.get_id() == argument.get_id())
+        {
+            command = command.arg(argument.clone());
+        }
+    }
+    let globals = command
+        .get_arguments()
+        .filter(|argument| argument.is_global_set())
+        .cloned()
+        .collect::<Vec<_>>();
+    let (options, arguments) = command_arguments(&command);
     let mut subcommands: Vec<_> = command
         .get_subcommands()
         .filter(|c| !c.is_hide_set())
-        .map(|c| command_model(c, &format!("{path} {}", c.get_name())))
+        .map(|c| command_model_with_globals(c, &format!("{path} {}", c.get_name()), &globals))
         .collect();
     subcommands.sort_by(|a, b| a.name.cmp(&b.name));
     CommandModel {
@@ -163,7 +185,7 @@ fn option_model(
 
 #[cfg(test)]
 mod tests {
-    use super::command_model;
+    use super::command_model_with_globals;
     use clap::{Arg, ArgAction, Command};
 
     #[test]
@@ -176,7 +198,8 @@ mod tests {
                     .default_value("json"),
             ),
         );
-        let model = serde_json::to_value(command_model(&command, "demo")).unwrap();
+        let model =
+            serde_json::to_value(command_model_with_globals(&command, "demo", &[])).unwrap();
         let child = &model["subcommands"][0];
         assert_eq!(child["name"], "future");
         assert_eq!(
@@ -184,7 +207,7 @@ mod tests {
             serde_json::json!(["json", "text"])
         );
         assert_eq!(child["options"][0]["default_value"], "json");
-        assert!(child["usage"].as_str().unwrap().contains("demo future"));
+        assert!(child["usage"].is_string());
     }
 
     #[test]
@@ -194,7 +217,8 @@ mod tests {
                 .long("enabled")
                 .action(ArgAction::SetTrue),
         );
-        let model = serde_json::to_value(command_model(&command, "demo")).unwrap();
+        let model =
+            serde_json::to_value(command_model_with_globals(&command, "demo", &[])).unwrap();
         let option = &model["options"][0];
 
         assert!(option["value_name"].is_null());

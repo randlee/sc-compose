@@ -7,9 +7,6 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 
@@ -17,72 +14,19 @@ use serde_json::Value;
 #[path = "../../../test-support/fake_exec.rs"]
 pub mod fake_exec;
 
-// macOS can report the same wall-clock timestamp for parallel test threads.
-// Keep fixture paths unique within a test process so one fixture's Drop cannot
-// remove another test's current directory or subprocess executable.
-static TEMP_ROOT_COUNTER: AtomicU64 = AtomicU64::new(0);
-
-pub fn temp_root(label: &str) -> PathBuf {
-    temp_root_with_prefix(label, "sc-compose-test")
-}
-
-fn temp_root_with_prefix(label: &str, prefix: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let sequence = TEMP_ROOT_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let root = std::env::temp_dir().join(format!(
-        "{prefix}-{label}-{}-{nanos}-{sequence}",
-        std::process::id()
-    ));
-    fs::create_dir(&root).unwrap();
-    root
-}
+#[path = "../../../test-support/fs_fixture.rs"]
+pub mod fs_fixture;
+pub use fs_fixture::{TempRoot, temp_root, write_file};
 
 pub struct TempFixture {
-    pub path: PathBuf,
-}
-
-#[derive(Clone, Copy)]
-pub struct CheckedInFixture<'a> {
-    pub group: &'a str,
-    pub name: &'a str,
-    pub target: &'a str,
-}
-
-#[derive(Clone, Copy)]
-pub struct FakeCargoOptions {
-    pub xwin_available: bool,
-    pub test_failure: bool,
-    pub fail_closed: bool,
+    pub path: TempRoot,
 }
 
 impl TempFixture {
     pub fn new(label: &str) -> Self {
         Self {
-            path: temp_root_with_prefix(label, "sc-compose-fixture"),
+            path: temp_root(label),
         }
-    }
-
-    pub fn from_checked_in_fixture(spec: CheckedInFixture<'_>) -> Self {
-        let fixture_root = Self::new(&format!("{}-{}", spec.group, spec.name));
-        let source = repo_root()
-            .join("tests/fixtures/sc-lint")
-            .join(spec.group)
-            .join(spec.name);
-        copy_directory(&source, &fixture_root.path);
-
-        let target_dir = fixture_root.path.join(".sc/sc-lint/targets");
-        fs::create_dir_all(&target_dir).unwrap();
-        fs::copy(
-            repo_root()
-                .join(".sc/sc-lint/targets")
-                .join(format!("{}.toml", spec.target)),
-            target_dir.join(format!("{}.toml", spec.target)),
-        )
-        .unwrap();
-        fixture_root
     }
 
     pub fn path_with_fake_tools(&self) -> String {
@@ -97,28 +41,43 @@ impl TempFixture {
     }
 }
 
-impl Drop for TempFixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
-
-pub fn write_file(path: &Path, contents: &str) {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).unwrap();
-    }
-    fs::write(path, contents).unwrap();
-}
-
 pub struct ScComposeCommand {
     command: Command,
+    stdin: Option<Stdio>,
     log_root: TempFixture,
+    _env_root: TempFixture,
+    env_root_path: PathBuf,
 }
 
 #[path = "../../../test-support/bounded_command.rs"]
 pub(crate) mod bounded_command;
 
 impl ScComposeCommand {
+    pub fn render_file(root: impl AsRef<Path>, file: impl AsRef<OsStr>) -> Self {
+        Self::file_command("render", root, file)
+    }
+
+    pub fn validate_file(root: impl AsRef<Path>, file: impl AsRef<OsStr>) -> Self {
+        Self::file_command("validate", root, file)
+    }
+
+    fn file_command(operation: &str, root: impl AsRef<Path>, file: impl AsRef<OsStr>) -> Self {
+        let mut command = sc_compose();
+        command
+            .args([operation, "--mode", "file", "--root"])
+            .arg(root.as_ref())
+            .arg("--file")
+            .arg(file);
+        command
+    }
+
+    pub fn run(&mut self) -> std::process::Output {
+        match self.stdin.take() {
+            Some(stdin) => bounded_command::run_command_with_stdin(&mut self.command, stdin),
+            None => bounded_command::run_command(&mut self.command),
+        }
+    }
+
     pub fn log_root_path(&self) -> &Path {
         &self.log_root.path
     }
@@ -152,7 +111,7 @@ impl ScComposeCommand {
     }
 
     pub fn stdin(&mut self, cfg: Stdio) -> &mut Self {
-        self.command.stdin(cfg);
+        self.stdin = Some(cfg);
         self
     }
 
@@ -162,290 +121,65 @@ impl ScComposeCommand {
     }
 
     pub fn status(&mut self) -> std::io::Result<std::process::ExitStatus> {
-        self.command.status()
-    }
-
-    pub fn output(&mut self) -> std::io::Result<std::process::Output> {
-        self.command.output()
-    }
-
-    #[allow(
-        clippy::unnecessary_wraps,
-        reason = "matches the test command's output interface"
-    )]
-    pub fn bounded_output(&mut self) -> std::io::Result<std::process::Output> {
-        Ok(bounded_command::run_command(&mut self.command))
+        match self.stdin.take() {
+            Some(stdin) => bounded_command::try_run_command_with_stdin(&mut self.command, stdin),
+            None => bounded_command::try_run_command(&mut self.command),
+        }
+        .map(|output| output.status)
     }
 }
 
 pub fn sc_compose() -> ScComposeCommand {
     let log_root = TempFixture::new("sc-compose-logs");
+    let env_root = TempFixture::new("sc-compose-env");
+    let env_root_path = env_root.path.to_path_buf();
+    sc_compose_in(log_root, env_root, env_root_path)
+}
+
+fn sc_compose_in(
+    log_root: TempFixture,
+    env_root: TempFixture,
+    env_root_path: PathBuf,
+) -> ScComposeCommand {
+    fs::create_dir_all(&env_root_path).expect("create isolated environment root");
+    let home = env_root_path.join("home");
+    let xdg_config_home = env_root_path.join("xdg-config");
+    let appdata = env_root_path.join("appdata");
+    let local_appdata = env_root_path.join("local-appdata");
+    let xdg_data_home = env_root_path.join("xdg-data");
+    fs::create_dir_all(&home).expect("create isolated HOME");
+    fs::create_dir_all(&xdg_config_home).expect("create isolated XDG_CONFIG_HOME");
+    fs::create_dir_all(&appdata).expect("create isolated APPDATA");
+    fs::create_dir_all(&local_appdata).expect("create isolated LOCALAPPDATA");
+    fs::create_dir_all(&xdg_data_home).expect("create isolated XDG_DATA_HOME");
+    fs::create_dir_all(env_root_path.join(".sc")).expect("create isolated project config root");
     let mut command = Command::new(env!("CARGO_BIN_EXE_sc-compose"));
-    command.env("SC_LOG_ROOT", &log_root.path);
-    ScComposeCommand { command, log_root }
-}
-
-/// Put the verified release binary and installed wheel interpreter on PATH.
-pub fn installed_sc_lint_path(prefix: Option<&Path>) -> std::ffi::OsString {
-    let scripts =
-        repo_root()
-            .join(".sc-lint/venv")
-            .join(if cfg!(windows) { "Scripts" } else { "bin" });
-    let python = scripts.join(if cfg!(windows) {
-        "python.exe"
-    } else {
-        "python3"
-    });
-    assert!(
-        python.is_file(),
-        "run just setup to install the pinned sc-lint wheel: {}",
-        python.display()
-    );
-    let install: Value = serde_json::from_slice(
-        &fs::read(repo_root().join(".sc-lint/install.json")).expect("sc-lint install input"),
-    )
-    .expect("sc-lint install input JSON");
-    let version = install["minimum_version"]
-        .as_str()
-        .expect("configured sc-lint version");
-    let result = Command::new(&python)
-        .env_remove("PYTHONPATH")
-        .args([
-            "-I",
-            "-c",
-            "import importlib.metadata, sys; assert importlib.metadata.version('sc-lint') == sys.argv[1]",
-            version,
-        ])
-        .output()
-        .expect("run the managed sc-lint interpreter");
-    assert!(
-        result.status.success(),
-        "the managed interpreter must contain sc-lint {version}: {}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    let binary_name = if cfg!(windows) {
-        "sc-lint.exe"
-    } else {
-        "sc-lint"
-    };
-    let binary = std::env::var_os("SC_LINT_BIN")
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("PATH").and_then(|path| {
-                std::env::split_paths(&path)
-                    .map(|directory| directory.join(binary_name))
-                    .find(|candidate| candidate.is_file())
-            })
-        })
-        .expect("set SC_LINT_BIN or put the pinned sc-lint executable on PATH");
-    let result = Command::new(&binary)
-        .arg("--version")
-        .output()
-        .unwrap_or_else(|error| {
-            panic!(
-                "cannot run sc-lint executable {}: {error}",
-                binary.display()
-            )
-        });
-    assert!(
-        result.status.success()
-            && String::from_utf8_lossy(&result.stdout).trim() == format!("sc-lint {version}"),
-        "the selected sc-lint executable {} must be version {version}; got {}",
-        binary.display(),
-        String::from_utf8_lossy(&result.stdout).trim()
-    );
-    let mut paths = Vec::new();
-    if let Some(prefix) = prefix {
-        paths.push(prefix.to_path_buf());
-    }
-    paths.push(
-        binary
-            .parent()
-            .expect("sc-lint binary directory")
-            .to_path_buf(),
-    );
-    paths.push(scripts);
-    if let Some(existing) = std::env::var_os("PATH") {
-        paths.extend(std::env::split_paths(&existing));
-    }
-    std::env::join_paths(paths).expect("managed sc-lint PATH")
-}
-
-pub fn sc_lint_just_root(required_files: &[&str]) -> PathBuf {
-    try_sc_lint_just_root(required_files).unwrap_or_else(|| {
-        panic!(
-            "sc-lint Python utilities are unavailable; run the setup-sc-lint action or set SC_LINT_SOURCE_ROOT"
-        )
-    })
-}
-
-pub fn try_sc_lint_just_root(required_files: &[&str]) -> Option<PathBuf> {
-    let source_root = std::env::var_os("SC_LINT_SOURCE_ROOT").map(PathBuf::from);
-    let checkout_root = repo_root();
-    try_sc_lint_just_root_in(&checkout_root, source_root.as_deref(), required_files)
-}
-
-/// Finds pinned sc-lint Python utilities only from explicit or checkout-local
-/// sources, never from ancestor directories on the developer machine.
-pub fn try_sc_lint_just_root_in(
-    checkout_root: &Path,
-    source_root: Option<&Path>,
-    required_files: &[&str],
-) -> Option<PathBuf> {
-    source_root
-        .map(|root| root.join(".just"))
-        .into_iter()
-        .chain(std::iter::once(checkout_root.join(".just")))
-        .find(|candidate| {
-            required_files
-                .iter()
-                .all(|file| candidate.join(file).is_file())
-        })
-}
-
-pub fn materialize_sc_lint_runtime(root: &Path, required_files: &[&str]) {
-    let source = sc_lint_just_root(required_files);
-    materialize_sc_lint_runtime_from(root, &source, required_files, false);
-}
-
-pub fn materialize_sc_lint_runtime_with_config(root: &Path, required_files: &[&str]) {
-    let source = sc_lint_just_root(required_files);
-    materialize_sc_lint_runtime_from(root, &source, required_files, true);
-}
-
-fn materialize_sc_lint_runtime_from(
-    root: &Path,
-    source: &Path,
-    required_files: &[&str],
-    include_config: bool,
-) {
-    let destination = root.join(".just");
-    fs::create_dir_all(&destination).unwrap();
-    for file in required_files {
-        fs::copy(source.join(file), destination.join(file))
-            .unwrap_or_else(|error| panic!("materialize sc-lint utility {file}: {error}"));
-    }
-    if include_config {
-        let config = source.join("lint-config.toml");
-        if config.is_file() {
-            fs::copy(config, destination.join("lint-config.toml"))
-                .expect("materialize sc-lint lint config");
+    command
+        .stdin(Stdio::null())
+        .env("SC_LOG_ROOT", &log_root.path)
+        .env("HOME", &home)
+        .env("USERPROFILE", &home)
+        .env("XDG_CONFIG_HOME", &xdg_config_home)
+        .env("APPDATA", &appdata)
+        .env("LOCALAPPDATA", &local_appdata)
+        .env("XDG_DATA_HOME", &xdg_data_home)
+        .env_remove("SC_COMPOSE_DATA_DIR")
+        .env_remove("SC_COMPOSE_TEMPLATE_DIR");
+    for (key, _) in std::env::vars_os() {
+        if key
+            .to_str()
+            .is_some_and(|name| name.starts_with("SC_COMPOSE__"))
+        {
+            command.env_remove(key);
         }
     }
-}
-
-pub const SC_LINT_PYTHON_TOOLS: &[&str] = &[
-    "lint_cargo_deny.py",
-    "lint_cargo_shear.py",
-    "check_version_sync.py",
-    "lint_manifests.py",
-    "lint_codespell.py",
-    "run_pytests.py",
-    "lint_sc_boundary.py",
-    "lint_sc_portability.py",
-    "lint_line_counts.py",
-    "lint_identity_literals.py",
-];
-
-// Serialize rustc shim compilation so concurrent tests do not race on its output path.
-static FAKE_CARGO_COMPILE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
-pub fn write_fake_cargo(root: &Path, options: FakeCargoOptions) {
-    let bin = root.join("fake-bin");
-    fs::create_dir_all(&bin).expect("fake tools directory");
-    #[cfg(unix)]
-    {
-        let xwin_code = if options.xwin_available { "0" } else { "1" };
-        let test_branch = if options.test_failure {
-            "if [ \"$1\" = \"test\" ]; then\n  printf '%s\\n' '{\"findings\":[{\"rule_id\":\"CI-TEST-FINDING-001\",\"path\":\"tests/fixture\",\"message\":\"workspace test failed\"}]}' >&2\n  exit 1\nfi\n"
-        } else {
-            ""
-        };
-        let fallback = if options.fail_closed {
-            "exit 1"
-        } else {
-            "exit 0"
-        };
-        let cargo = bin.join("cargo");
-        fake_exec::install(
-            &cargo,
-            &format!(
-                "#!/bin/sh\nif [ \"$1\" = \"xwin\" ] && {{ [ \"$2\" = \"--version\" ] || [ \"$2\" = \"check\" ]; }}; then\n  exit {xwin_code}\nfi\n{test_branch}{fallback}\n"
-            ),
-        );
-    }
-
-    #[cfg(windows)]
-    {
-        let xwin_code = if options.xwin_available { "0" } else { "1" };
-        let source = bin.join("fake-cargo.rs");
-        let executable = bin.join("cargo.exe");
-        fs::write(
-            &source,
-            format!(
-                "fn main() {{\n    let mut args = std::env::args().skip(1);\n    let first = args.next();\n    let second = args.next();\n    if first.as_deref() == Some(\"xwin\") && matches!(second.as_deref(), Some(\"--version\") | Some(\"check\")) {{\n        std::process::exit({xwin_code});\n    }}\n    if {test_failure} && first.as_deref() == Some(\"test\") {{\n        eprintln!(\"{{{{\\\"findings\\\":[{{{{\\\"rule_id\\\":\\\"CI-TEST-FINDING-001\\\",\\\"path\\\":\\\"tests/fixture\\\",\\\"message\\\":\\\"workspace test failed\\\"}}}}]}}}}\");\n        std::process::exit(1);\n    }}\n    std::process::exit({fallback});\n}}\n",
-                xwin_code = xwin_code,
-                test_failure = options.test_failure,
-                fallback = i32::from(options.fail_closed),
-            ),
-        )
-        .expect("fake cargo source");
-        let _guard = FAKE_CARGO_COMPILE_LOCK
-            .get_or_init(|| Mutex::new(()))
-            .lock()
-            .expect("fake cargo compile lock");
-        let status = Command::new("rustc")
-            .args([
-                "--edition",
-                "2021",
-                source.to_str().expect("fake cargo source path"),
-                "-o",
-                executable.to_str().expect("fake cargo executable path"),
-            ])
-            .status()
-            .expect("compile fake cargo");
-        assert!(status.success(), "fake cargo compilation failed: {status}");
-        fs::remove_file(source).expect("remove fake cargo source");
-    }
-}
-
-#[cfg(windows)]
-pub fn write_fake_windows_python(root: &Path, stdout: &str, stderr: &str, exit_code: i32) {
-    let bin = root.join("fake-bin");
-    fs::create_dir_all(&bin).unwrap();
-    let source = bin.join("fake-python.rs");
-    let executable = bin.join("python.exe");
-    let program = format!(
-        "fn main() {{ print!(\"{{}}\", {stdout:?}); eprint!(\"{{}}\", {stderr:?}); std::process::exit({exit_code}); }}"
-    );
-    fs::write(&source, program).unwrap();
-    let status = Command::new("rustc")
-        .args(["--edition", "2021"])
-        .arg(&source)
-        .arg("-o")
-        .arg(&executable)
-        .status()
-        .unwrap();
-    assert!(status.success(), "fake Python compilation failed: {status}");
-    fs::copy(&executable, bin.join("python3.exe")).unwrap();
-    fs::remove_file(source).unwrap();
-}
-
-pub fn write_fake_cargo_deny(root: &Path) {
-    let bin = root.join("fake-bin");
-    fs::create_dir_all(&bin).expect("fake tools directory");
-    #[cfg(unix)]
-    {
-        fake_exec::install(
-            &bin.join("cargo-deny"),
-            "#!/bin/sh\nif [ \"${1:-}\" = \"--version\" ]; then\n  echo 'cargo-deny 0.20.1'\nfi\nexit 0\n",
-        );
-    }
-
-    #[cfg(windows)]
-    {
-        fs::write(bin.join("cargo-deny.cmd"), "@echo off\r\nexit /b 0\r\n")
-            .expect("fake cargo-deny");
+    command.current_dir(&env_root_path);
+    ScComposeCommand {
+        command,
+        stdin: None,
+        log_root,
+        _env_root: env_root,
+        env_root_path,
     }
 }
 
@@ -457,6 +191,23 @@ pub fn parse_stdout(output: &std::process::Output) -> Value {
             String::from_utf8_lossy(&output.stderr)
         )
     })
+}
+
+pub fn json_ok(output: &std::process::Output) -> Value {
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    let value = parse_stdout(output);
+    assert_envelope(&value);
+    value
+}
+
+pub fn json_err(output: &std::process::Output, exit: i32, code: &str) -> Value {
+    assert_eq!(output.status.code(), Some(exit), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    let value = parse_stdout(output);
+    assert_envelope(&value);
+    assert_first_code(&value, code);
+    value
 }
 
 pub fn assert_envelope(value: &Value) {
@@ -624,20 +375,15 @@ pub fn render_report_summary(root: &Path, vars_path: &str, output_path: &str) {
     if let Some(parent) = root.join(output_path).parent() {
         fs::create_dir_all(parent).unwrap();
     }
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(root)
-        .arg("--file")
-        .arg("examples/report-evidence-summary.html.j2")
-        .arg("--var-file")
-        .arg(root.join(vars_path))
-        .arg("--output")
-        .arg(root.join(output_path))
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(
+        root,
+        "examples/report-evidence-summary.html.j2",
+    )
+    .arg("--var-file")
+    .arg(root.join(vars_path))
+    .arg("--output")
+    .arg(root.join(output_path))
+    .run();
     assert!(output.status.success(), "{output:?}");
 }
 
@@ -695,7 +441,7 @@ pub fn finalize_report(
     for artifact in artifacts {
         command.arg("--artifact").arg(artifact);
     }
-    let output = command.output().unwrap();
+    let output = command.run();
     assert!(output.status.success(), "{output:?}");
 }
 
@@ -712,5 +458,108 @@ pub fn create_symlink_if_supported(target: &Path, link: &Path) -> bool {
         Ok(()) => true,
         Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => false,
         Err(_) => false,
+    }
+}
+
+pub fn extract_fixture(name: &str, ext: &str) -> (PathBuf, PathBuf) {
+    let root = repo_root().join("crates/sc-composer/tests/fixtures/reverse-extract");
+    (
+        root.join(format!("{name}.{ext}.j2")),
+        root.join(format!("{name}.{ext}")),
+    )
+}
+
+pub fn extract_run(
+    template: impl AsRef<OsStr>,
+    rendered: impl AsRef<OsStr>,
+    format: Option<&str>,
+    json: bool,
+) -> std::process::Output {
+    let mut command = sc_compose();
+    command.arg("extract").arg(template).arg(rendered);
+    if let Some(format) = format {
+        command.arg("--format").arg(format);
+    }
+    if json {
+        command.arg("--json");
+    }
+    command.run()
+}
+
+pub const EXTRACT_FAILURES: &[(&str, &str)] = &[
+    ("malformed", "ERR_EXTRACT_MALFORMED"),
+    ("unsupported-filter", "ERR_EXTRACT_TEMPLATE_UNSUPPORTED"),
+];
+
+pub const XML_DIRTY_PREFIX_REJECTIONS: &[(&str, &str)] = &[
+    ("xml-dirty-prefix-multiple-root", "ERR_EXTRACT_MALFORMED"),
+    ("xml-dirty-prefix-malformed-suffix", "ERR_EXTRACT_MALFORMED"),
+    (
+        "xml-dirty-prefix-unterminated-comment",
+        "ERR_EXTRACT_MALFORMED",
+    ),
+    ("xml-dirty-prefix-unterminated-pi", "ERR_EXTRACT_MALFORMED"),
+    ("xml-dirty-prefix-ambiguous", "ERR_EXTRACT_MALFORMED"),
+    ("xml-dirty-prefix-post-root", "ERR_EXTRACT_MALFORMED"),
+    ("xml-dirty-prefix-doctype", "ERR_EXTRACT_UNSUPPORTED"),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::{TempFixture, json_ok, normalize_path_str, sc_compose, sc_compose_in};
+
+    #[test]
+    fn sc_compose_defaults_to_isolated_env_root() {
+        let mut command = sc_compose();
+        let env_root = std::fs::canonicalize(&command.env_root_path).unwrap();
+        let output = command.args(["init", "--json"]).run();
+
+        assert!(output.status.success(), "{output:?}");
+        let value = json_ok(&output);
+        assert_eq!(
+            value["payload"]["workspace_root"],
+            normalize_path_str(env_root)
+        );
+    }
+
+    #[test]
+    fn sc_compose_ignores_a_host_ancestor_project_config() {
+        let host_root = TempFixture::new("sc-compose-host-config");
+        std::fs::create_dir_all(host_root.path.join(".sc"))
+            .expect("create host project config directory");
+        std::fs::write(
+            host_root.path.join(".sc/sc-compose.toml"),
+            "host_only_unknown_setting = true\n",
+        )
+        .expect("write host project config");
+        let env_root_path = host_root.path.join("isolated-env");
+        let log_root = TempFixture::new("sc-compose-host-config-logs");
+        let mut command = sc_compose_in(log_root, host_root, env_root_path.clone());
+        let output = command
+            .args(["init", "--root"])
+            .arg(env_root_path.join("new-workspace"))
+            .arg("--json")
+            .run();
+
+        assert!(!output.status.success(), "{output:?}");
+        let envelope: serde_json::Value =
+            serde_json::from_slice(&output.stdout).expect("JSON init response");
+        assert!(
+            envelope["diagnostics"]
+                .as_array()
+                .expect("diagnostics array")
+                .iter()
+                .any(|diagnostic| diagnostic["code"] == "ERR_CONFIG_PARSE"),
+            "expected the nonexistent root to fail configuration parsing: {envelope}"
+        );
+        assert!(
+            envelope["diagnostics"]
+                .as_array()
+                .expect("diagnostics array")
+                .iter()
+                .all(|diagnostic| diagnostic["code"] != "WARN_CONFIG_UNKNOWN_KEY"),
+            "the host ancestor config was loaded: {envelope}"
+        );
+        assert!(env_root_path.join(".sc").is_dir());
     }
 }

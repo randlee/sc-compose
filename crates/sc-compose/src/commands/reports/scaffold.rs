@@ -1,78 +1,80 @@
-use anyhow::anyhow;
-use sc_composer::{CompositionObserver, DiagnosticCode};
+use crate::config_context::CommandContext;
+use sc_composer::CompositionObserver;
 
-use crate::commands::reports::{
-    ReportsIndexArgs, ReportsInitArgs, ReportsSmokeArgs, ReportsVerifyArgs,
-};
+use super::{map_report_error, print_report_result, report_cmd};
+use crate::commands::emit;
+use crate::commands::reports::{ReportsSmokeArgs, RootArgs};
 use crate::exit_codes;
-use crate::path_utils::to_forward_slash;
-use crate::reporting::index::{build_report_index, verify_required_reports};
-use crate::reporting::init::{init_report_scaffold, run_smoke_report};
-use crate::{CommandError, print_diagnostic_messages, print_json};
+use crate::{CommandError, print_diagnostic_messages};
+use sc_compose_reports::{
+    ReportsSmokeOptions, reports_index, reports_init, reports_smoke, reports_verify,
+};
+use sc_composer::to_forward_slash;
 
-pub(crate) fn run_reports_init(args: &ReportsInitArgs) -> Result<i32, CommandError> {
-    let result = init_report_scaffold(&args.root)?;
-    if args.json {
-        print_json(&result, Vec::new()).map_err(CommandError::usage)?;
-    } else {
-        println!(
+pub(crate) fn run_reports_init(
+    args: &RootArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
+    report_cmd(context, reports_init(&args.root), |result| {
+        crate::checked_println!(
             "workspace_root: {}",
             to_forward_slash(&result.workspace_root)
         );
         for path in &result.created_paths {
-            println!("created: {path}");
+            crate::checked_println!("created: {path}");
         }
-    }
-    Ok(exit_codes::SUCCESS)
+        Ok(())
+    })
 }
 
 pub(crate) fn run_reports_smoke(
     args: &ReportsSmokeArgs,
     observer: &mut dyn CompositionObserver,
+    context: &CommandContext,
 ) -> Result<i32, CommandError> {
-    let result = run_smoke_report(
-        &args.root,
-        &args.fixture,
-        &args.vars,
-        args.archive,
-        observer,
-    )?;
-    if args.json {
-        print_json(&result, result.warnings.clone()).map_err(CommandError::usage)?;
-    } else {
-        println!("report_id: {}", result.report_id);
-        println!("kind: {}", result.kind);
-        println!("produced_at: {}", result.produced_at);
-        println!("status: {}", result.status);
-        println!("entrypoint: {}", to_forward_slash(&result.entrypoint));
-        println!("metadata: {}", to_forward_slash(&result.metadata));
-        for artifact in &result.artifacts {
-            println!("artifact: {}", to_forward_slash(artifact));
-        }
-        for artifact in &result.archived_artifacts {
-            println!("archived: {}", to_forward_slash(artifact));
-        }
-        if !result.warnings.is_empty() {
-            print_diagnostic_messages(&result.warnings);
-        }
-    }
-    Ok(exit_codes::SUCCESS)
+    let options = ReportsSmokeOptions {
+        fixture: args.fixture.clone(),
+        vars: args.vars.clone(),
+        archive: args.archive,
+        allowed_roots: context.confining_roots(),
+    };
+    let result = reports_smoke(&args.root, options, observer).map_err(map_report_error)?;
+    emit(
+        context,
+        &result,
+        &result.warnings,
+        exit_codes::SUCCESS,
+        || {
+            print_report_result(
+                (
+                    &result.report.report_id,
+                    &result.report.kind,
+                    &result.report.produced_at,
+                    &result.report.status,
+                ),
+                (
+                    &result.report.entrypoint,
+                    &result.report.metadata,
+                    &result.report.latest_artifacts,
+                    &result.report.archived_artifacts,
+                ),
+            )?;
+            if !result.warnings.is_empty() {
+                print_diagnostic_messages(&result.warnings)?;
+            }
+            Ok(())
+        },
+    )
 }
 
-pub(crate) fn run_reports_index(args: &ReportsIndexArgs) -> Result<i32, CommandError> {
-    let index = build_report_index(&args.root).map_err(|error| {
-        CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-    })?;
-    if args.json {
-        let payload = serde_json::json!({
-            "report_count": index.entries.len(),
-            "entries": index.entries,
-        });
-        print_json(payload, Vec::new()).map_err(CommandError::usage)?;
-    } else {
-        println!("reports: {}", index.entries.len());
+pub(crate) fn run_reports_index(
+    args: &RootArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
+    report_cmd(context, reports_index(&args.root), |index| {
+        crate::checked_println!("reports: {}", index.entries.len());
         for entry in &index.entries {
-            println!(
+            crate::checked_println!(
                 "{} kind={} required={} status={} entrypoint={} metadata={}",
                 entry.report_id,
                 entry.kind,
@@ -81,31 +83,24 @@ pub(crate) fn run_reports_index(args: &ReportsIndexArgs) -> Result<i32, CommandE
                 to_forward_slash(&entry.entrypoint),
                 to_forward_slash(&entry.metadata)
             );
-            if !entry.missing_paths.is_empty() {
-                for missing in &entry.missing_paths {
-                    println!("missing: {}", to_forward_slash(missing));
-                }
+            for missing in &entry.missing_paths {
+                crate::checked_println!("missing: {}", to_forward_slash(missing));
             }
         }
-    }
-    Ok(exit_codes::SUCCESS)
+        Ok(())
+    })
 }
 
-pub(crate) fn run_reports_verify(args: &ReportsVerifyArgs) -> Result<i32, CommandError> {
-    let result = verify_required_reports(&args.root).map_err(|error| {
-        CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-    })?;
-    if args.json {
-        let payload = serde_json::json!({
-            "required_count": result.required_count,
-            "verified_count": result.verified_count,
-        });
-        print_json(payload, Vec::new()).map_err(CommandError::usage)?;
-    } else {
-        println!(
+pub(crate) fn run_reports_verify(
+    args: &RootArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
+    report_cmd(context, reports_verify(&args.root), |result| {
+        crate::checked_println!(
             "verified required reports: {}/{}",
-            result.verified_count, result.required_count
+            result.verified_count,
+            result.required_count
         );
-    }
-    Ok(exit_codes::SUCCESS)
+        Ok(())
+    })
 }

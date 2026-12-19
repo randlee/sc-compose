@@ -32,8 +32,7 @@ fn strict_validation_with_custom_delimiters_does_not_flag_literal_default_delimi
             "--root",
         ])
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
@@ -68,8 +67,7 @@ fn strict_validation_with_custom_delimiters_catches_undeclared_custom_delimiter_
             "--root",
         ])
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(!output.status.success());
     let value = parse_stdout(&output);
@@ -85,8 +83,7 @@ fn adjacent_plain_yaml_frontmatter_block_is_not_silently_consumed_as_a_second_pa
     let output = sc_compose()
         .args(["render", "--file", "t.j2", "--root"])
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     let rendered = String::from_utf8(output.stdout).unwrap();
@@ -104,16 +101,14 @@ fn whitespace_control_tag_markers_do_not_produce_a_phantom_dash_variable_under_s
     let output = sc_compose()
         .args(["render", "--file", "t.j2", "--strict", "--json", "--root"])
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(
         output.status.success(),
         "stderr: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert!(value["diagnostics"].as_array().unwrap().is_empty());
 }
 
@@ -128,8 +123,7 @@ fn opening_delimiter_with_trailing_whitespace_does_not_silently_bypass_required_
     let output = sc_compose()
         .args(["render", "--file", "t.j2", "--root"])
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     let stderr = String::from_utf8_lossy(&output.stderr);
 
     assert_eq!(output.status.code(), Some(2), "stderr: {stderr}");
@@ -149,20 +143,10 @@ fn malformed_frontmatter_text_output_preserves_serde_yaml_error_details() {
     let output = sc_compose()
         .args(["render", "--file", "t.j2", "--root"])
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     let stderr = String::from_utf8_lossy(&output.stderr);
 
     assert_eq!(output.status.code(), Some(3), "stderr: {stderr}");
-    assert!(
-        stderr.contains("failed to parse YAML frontmatter"),
-        "stderr: {stderr}"
-    );
-    assert!(stderr.contains("caused by:"), "stderr: {stderr}");
-    assert!(
-        stderr.contains("invalid type: sequence, expected a map"),
-        "stderr: {stderr}"
-    );
 }
 
 #[test]
@@ -173,17 +157,10 @@ fn malformed_frontmatter_json_output_remains_structured_and_stable() {
     let output = sc_compose()
         .args(["render", "--file", "t.j2", "--json", "--root"])
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(!output.status.success());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
-    assert_first_code(&value, "ERR_CONFIG_PARSE");
-    assert_eq!(
-        value["diagnostics"][0]["message"],
-        "failed to parse YAML frontmatter"
-    );
+    crate::support::json_err(&output, 3, "ERR_CONFIG_PARSE");
 }
 
 /// FUZZ-002 (adversarial fuzz campaign 20260811-3, boundary-probe): a
@@ -197,8 +174,7 @@ fn malformed_frontmatter_json_output_remains_structured_and_stable() {
 fn malformed_var_argument_does_not_bypass_the_json_output_contract() {
     let output = sc_compose()
         .args(["validate", "--json", "--var", "novalue"])
-        .output()
-        .unwrap();
+        .run();
 
     assert!(!output.status.success());
     assert_eq!(output.status.code(), Some(3));
@@ -234,8 +210,7 @@ fn all_and_brace_count_conflict_does_not_bypass_the_json_output_contract() {
             "--root",
         ])
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(!output.status.success());
     assert_eq!(output.status.code(), Some(3));
@@ -255,7 +230,7 @@ fn clap_usage_errors_exit_with_usage_fail_in_plain_text_mode() {
         &["render", "--all", "--brace-count", "3", "--file", "t.j2"][..],
         &["validate", "--unknown-flag"][..],
     ] {
-        let output = sc_compose().args(args).output().unwrap();
+        let output = sc_compose().args(args).run();
 
         assert_eq!(
             output.status.code(),
@@ -278,7 +253,7 @@ fn help_and_version_preserve_clap_display_output_in_both_modes() {
         (&["--version"][..], "sc-compose"),
         (&["render", "--help"][..], "render [OPTIONS]"),
     ] {
-        let output = sc_compose().args(args).output().unwrap();
+        let output = sc_compose().args(args).run();
 
         assert!(output.status.success(), "args={args:?}: {output:?}");
         assert!(

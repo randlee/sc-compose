@@ -3,13 +3,13 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
+use fs_fixture::{TempRoot, temp_root};
 
 use sc_composer_beads::*;
 use serde_json::{Map, json};
-
-static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 struct NoBd;
 impl ProcessRunner for NoBd {
@@ -18,16 +18,10 @@ impl ProcessRunner for NoBd {
     }
 }
 
-struct Case(PathBuf);
+struct Case(TempRoot);
 impl Case {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "sc-escape-{}-{}",
-            std::process::id(),
-            SEQUENCE.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&root).unwrap();
-        Self(fs::canonicalize(root).unwrap())
+        Self(temp_root("beads-single-pass"))
     }
 
     fn render(
@@ -41,9 +35,10 @@ impl Case {
         let output = self.0.join("out.formula.toml");
         fs::write(&template, text).unwrap();
         let request = BeadComposeRequest {
+            allowed_roots: Vec::new(),
             schema: BEADS_SCHEMA_V1.into(),
             operation: BeadOperation::Render,
-            working_directory: self.0.clone(),
+            working_directory: self.0.to_path_buf(),
             template,
             rendered_formula: output.clone(),
             compose_variables: vars,
@@ -59,15 +54,13 @@ impl Case {
             render_by: mode,
             strict: false,
         };
-        let receipt =
-            execute_bead_request_with_options_and_runner(&request, &options, &NoBd).unwrap();
+        let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+            &request, &options, &NoBd,
+        ))
+        .map(|outcome| outcome.receipt)
+        .unwrap();
         assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:?}");
         fs::read_to_string(output).unwrap()
-    }
-}
-impl Drop for Case {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

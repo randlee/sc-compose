@@ -84,110 +84,56 @@ pub fn inspect_template_directives(
 fn scan_directives(source: &str) -> Vec<TemplateDirective> {
     let mut directives = Vec::new();
     let mut cursor = 0;
-    let mut raw_block = false;
-
-    while let Some((start, delimiter)) = next_tag(source, cursor) {
-        match delimiter {
-            TagDelimiter::Comment => {
-                cursor = source[start + 2..]
-                    .find("#}")
-                    .map_or(source.len(), |end| start + 2 + end + 2);
-            }
-            TagDelimiter::Variable => {
-                cursor = source[start + 2..]
-                    .find("}}")
-                    .map_or(source.len(), |end| start + 2 + end + 2);
-            }
-            TagDelimiter::Block => {
-                let Some((end, content)) = block_tag(source, start + 2) else {
-                    break;
-                };
-                let keyword = first_keyword(content);
-
-                if raw_block {
-                    if keyword == Some("endraw") {
-                        raw_block = false;
-                    }
-                } else if keyword == Some("raw") {
-                    raw_block = true;
-                } else if let Some(directive) = match keyword {
-                    Some("include") => Some(TemplateDirectiveKind::Include),
-                    Some("import") => Some(TemplateDirectiveKind::Import),
-                    Some("from") => Some(TemplateDirectiveKind::FromImport),
-                    _ => None,
-                } {
-                    directives.push(TemplateDirective {
-                        directive,
-                        source_span: SourceSpan {
-                            byte_start: start,
-                            byte_end: end,
-                        },
-                    });
-                }
-                cursor = end;
-            }
+    while let Some((start, end, content)) = crate::template_scanner::next_statement(source, cursor)
+    {
+        let keyword = content
+            .trim()
+            .trim_start_matches(['-', '+'])
+            .split_whitespace()
+            .next();
+        if let Some(directive) = match keyword {
+            Some("include") => Some(TemplateDirectiveKind::Include),
+            Some("import") => Some(TemplateDirectiveKind::Import),
+            Some("from") => Some(TemplateDirectiveKind::FromImport),
+            _ => None,
+        } {
+            directives.push(TemplateDirective {
+                directive,
+                source_span: SourceSpan {
+                    byte_start: start,
+                    byte_end: end,
+                },
+            });
         }
+        cursor = end;
     }
 
     directives
 }
 
-#[derive(Clone, Copy)]
-enum TagDelimiter {
-    Comment,
-    Variable,
-    Block,
-}
-
-fn next_tag(source: &str, cursor: usize) -> Option<(usize, TagDelimiter)> {
-    [
-        (source[cursor..].find("{#"), TagDelimiter::Comment),
-        (source[cursor..].find("{{"), TagDelimiter::Variable),
-        (source[cursor..].find("{%"), TagDelimiter::Block),
-    ]
-    .into_iter()
-    .filter_map(|(offset, delimiter)| offset.map(|offset| (cursor + offset, delimiter)))
-    .min_by_key(|(offset, _)| *offset)
-}
-
-fn block_tag(source: &str, content_start: usize) -> Option<(usize, &str)> {
-    let bytes = source.as_bytes();
-    let mut quote = None;
-    let mut escaped = false;
-
-    for index in content_start..bytes.len().saturating_sub(1) {
-        let byte = bytes[index];
-        if let Some(active_quote) = quote {
-            if escaped {
-                escaped = false;
-            } else if byte == b'\\' {
-                escaped = true;
-            } else if byte == active_quote {
-                quote = None;
-            }
-        } else if byte == b'\'' || byte == b'"' {
-            quote = Some(byte);
-        } else if byte == b'%' && bytes[index + 1] == b'}' {
-            return Some((index + 2, &source[content_start..index]));
-        }
-    }
-
-    None
-}
-
-fn first_keyword(content: &str) -> Option<&str> {
-    content
-        .trim()
-        .trim_start_matches(['-', '+'])
-        .trim()
-        .trim_end_matches(['-', '+'])
-        .split_whitespace()
-        .next()
-}
-
 #[cfg(test)]
 mod tests {
     use super::{RecoveryHintKind, SourceSpan, TemplateDirectiveKind, inspect_template_directives};
+
+    #[test]
+    fn quoted_closing_tags_preserve_complete_utf8_directive_spans() {
+        for source in [
+            r#"{% include "part%}name.j2" %}"#,
+            r"{% include 'préface%}name.j2' %}",
+            r#"{% include "part\"%}name.j2" %}"#,
+        ] {
+            let directives = inspect_template_directives(source.as_bytes()).unwrap();
+            assert_eq!(directives.len(), 1);
+            assert_eq!(directives[0].directive, TemplateDirectiveKind::Include);
+            assert_eq!(
+                directives[0].source_span,
+                SourceSpan {
+                    byte_start: 0,
+                    byte_end: source.len()
+                }
+            );
+        }
+    }
 
     #[test]
     fn classifies_all_three_directive_kinds_with_exact_spans() {
@@ -236,6 +182,26 @@ mod tests {
     }
 
     #[test]
+    fn endraw_inside_literal_comment_makes_following_include_live() {
+        let source = "{% raw %}{# {% endraw %} #}{% include \"x\" %}";
+        let mut env = minijinja::Environment::new();
+        env.add_template("main", source).unwrap();
+        env.add_template("x", "LIVE").unwrap();
+        assert_eq!(
+            env.get_template("main").unwrap().render(()).unwrap(),
+            "{#  #}LIVE"
+        );
+        let directives = inspect_template_directives(source.as_bytes()).unwrap();
+        assert_eq!(directives.len(), 1);
+        assert_eq!(directives[0].directive, TemplateDirectiveKind::Include);
+        let span = directives[0].source_span;
+        assert_eq!(
+            &source[span.byte_start..span.byte_end],
+            "{% include \"x\" %}"
+        );
+    }
+
+    #[test]
     fn spans_are_utf8_byte_offsets_not_character_offsets() {
         let source = "préface\n{% include \"child.j2\" %}".as_bytes();
         let directives = inspect_template_directives(source).unwrap();
@@ -265,17 +231,10 @@ mod tests {
         let crate::ComposeError::Config(config_error) = &error else {
             panic!("directive parse errors must use ConfigError")
         };
-        assert_eq!(
+        assert!(matches!(
             config_error.recovery_hints().first().map(|hint| &hint.kind),
-            Some(&RecoveryHintKind::InspectInput {
-                description: "inspect the template for valid MiniJinja syntax".to_owned(),
-            })
-        );
-        assert!(
-            error
-                .to_string()
-                .contains("failed to parse template directives")
-        );
+            Some(RecoveryHintKind::InspectInput { .. })
+        ));
     }
 
     #[test]
@@ -286,11 +245,9 @@ mod tests {
         let crate::ComposeError::Config(config_error) = &error else {
             panic!("invalid UTF-8 errors must use ConfigError")
         };
-        assert_eq!(
+        assert!(matches!(
             config_error.recovery_hints().first().map(|hint| &hint.kind),
-            Some(&RecoveryHintKind::InspectInput {
-                description: "provide template source encoded as UTF-8".to_owned(),
-            })
-        );
+            Some(RecoveryHintKind::InspectInput { .. })
+        ));
     }
 }

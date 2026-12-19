@@ -1,12 +1,13 @@
 //! Frontmatter section normalization, diagnostics, and pass validation.
 
+use crate::messages::{
+    DUPLICATE_EXPLICIT_PASS, INVALID_FRONTMATTER_VARIABLE, INVALID_FRONTMATTER_VARIABLE_2,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
 use crate::error::{ComposeError, ConfigError, RecoveryHint, RecoveryHintKind, ValidationError};
-use crate::types::{
-    InputValue, MetadataValue, VariableName, default_pass_number, input_value_from_yaml,
-};
+use crate::types::{InputValue, MetadataValue, VariableName, input_value_from_yaml};
 
 use super::model::{Frontmatter, RawFrontmatter};
 
@@ -38,17 +39,7 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
         Vec::with_capacity(raw_required_variables.len() + raw_variables.len());
     let mut seen = BTreeSet::new();
     let mut add_required_variable = |variable: String, section_name: &str| {
-        let variable = VariableName::new(variable).map_err(|error| {
-            ConfigError::new(
-                DiagnosticCode::ErrConfigParse,
-                format!("invalid frontmatter variable name: {error}"),
-            )
-            .with_recovery_hint(RecoveryHint::new(
-                RecoveryHintKind::ReviewConfiguration {
-                    key: section_name.to_owned(),
-                },
-            ))
-        })?;
+        let variable = parse_variable_name(&variable, section_name)?;
         if !seen.insert(variable.clone()) {
             return Err(ValidationError::duplicate_variable(&variable).into());
         }
@@ -73,10 +64,7 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
         .collect();
 
     Ok(Frontmatter {
-        pass_number: match pass {
-            Some(0) | None => default_pass_number(),
-            Some(pass_number) => pass_number,
-        },
+        pass_number: crate::types::normalize_pass_number(pass.unwrap_or_default()),
         has_explicit_pass_number: pass.is_some(),
         has_variable_schema,
         declared_variables,
@@ -85,6 +73,18 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
         metadata,
         json_escape_mode,
         diagnostics,
+    })
+}
+
+fn parse_variable_name(name: &str, section: &str) -> Result<VariableName, ConfigError> {
+    VariableName::new(name).map_err(|error| {
+        ConfigError::new(
+            DiagnosticCode::ErrConfigParse,
+            crate::fill(INVALID_FRONTMATTER_VARIABLE, &[&error]),
+        )
+        .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+            key: section.to_owned(),
+        }))
     })
 }
 
@@ -120,14 +120,14 @@ fn parse_default_entry(
     let variable = VariableName::new(name).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!("invalid frontmatter {section_name} variable name: {error}"),
+            crate::fill(INVALID_FRONTMATTER_VARIABLE_2, &[&section_name, &error]),
         )
         .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
             key: section_name.to_owned(),
         }))
     })?;
     let input_value = input_value_from_yaml(value)
-        .map_err(|error| ValidationError::invalid_input_value(error.code(), error.to_string()))?;
+        .map_err(|error| ValidationError::new(error.code(), error.to_string()))?;
     Ok((variable, input_value))
 }
 
@@ -137,12 +137,9 @@ pub(super) fn validate_explicit_pass_numbers(passes: &[Frontmatter]) -> Result<(
         if frontmatter.has_explicit_pass_number()
             && !seen_explicit_pass_numbers.insert(frontmatter.pass_number())
         {
-            return Err(ValidationError::invalid_input_value(
+            return Err(ValidationError::new(
                 DiagnosticCode::ErrConfigParse,
-                format!(
-                    "duplicate explicit pass number in stacked frontmatter: {}",
-                    frontmatter.pass_number()
-                ),
+                crate::fill(DUPLICATE_EXPLICIT_PASS, &[&frontmatter.pass_number()]),
             )
             .into());
         }

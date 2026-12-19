@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
+use crate::messages::{
+    FAILED_TO_HASH, INCLUDE_CYCLE_DETECTED, INCLUDE_DEPTH_EXCEEDED, TEMPLATE_FILE_IS,
+};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -10,23 +13,6 @@ use crate::error::{ComposeError, IncludeError};
 use crate::frontmatter::parse_template_document;
 use crate::types::{ComposePolicy, ConfiningRoot, IncludeDepth};
 use sc_sha::{CanonicalSource, HashInput, TemplateSha256, calculate_hash};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-struct CurrentIncludeDepth(u16);
-
-impl CurrentIncludeDepth {
-    const fn root() -> Self {
-        Self(0)
-    }
-
-    const fn get(self) -> u16 {
-        self.0
-    }
-
-    const fn next(self) -> Self {
-        Self(self.0.saturating_add(1))
-    }
-}
 
 /// Include chain from the root template to one source file, inclusive.
 pub(super) type SourceChain = Arc<[PathBuf]>;
@@ -155,7 +141,6 @@ const MAX_SAFE_INCLUDE_DEPTH: u16 = 128;
 #[derive(Default)]
 pub(super) struct ExpansionState {
     pub(super) resolved_files: Vec<PathBuf>,
-    resolved_seen: BTreeSet<PathBuf>,
     pub(super) frontmatters: Vec<(PathBuf, Vec<crate::frontmatter::Frontmatter>)>,
     pub(super) include_chains: BTreeMap<PathBuf, Vec<PathBuf>>,
     pub(super) source_texts: BTreeMap<PathBuf, String>,
@@ -163,7 +148,6 @@ pub(super) struct ExpansionState {
     pub(super) edges: Vec<sc_sha::ResolvedIncludeEdge>,
     source_hashes: BTreeMap<CanonicalSource, TemplateSha256>,
     occurrence_counts: BTreeMap<CanonicalSource, u32>,
-    pub(super) active_chain: Vec<PathBuf>,
 }
 
 pub(super) fn expand(
@@ -187,7 +171,6 @@ pub(super) fn expand(
         root.as_path(),
         &policy.allowed_roots,
         effective_max_depth,
-        CurrentIncludeDepth::root(),
         &mut Vec::new(),
         &mut state,
     )?;
@@ -200,15 +183,14 @@ fn expand_file(
     root: &Path,
     allowed_roots: &[ConfiningRoot],
     max_depth: IncludeDepth,
-    depth: CurrentIncludeDepth,
     stack: &mut Vec<PathBuf>,
     state: &mut ExpansionState,
 ) -> Result<ExpandedText, ComposeError> {
     let path_buf = path.to_path_buf();
-    if depth.get() > max_depth.get() {
+    if stack.len() > usize::from(max_depth.get()) {
         return Err(IncludeError::new(
             DiagnosticCode::ErrIncludeDepth,
-            format!("include depth exceeded maximum of {}", max_depth.get()),
+            crate::fill(INCLUDE_DEPTH_EXCEEDED, &[&max_depth.get()]),
             stack.clone(),
         )
         .into());
@@ -218,53 +200,47 @@ fn expand_file(
         cycle_stack.push(path_buf.clone());
         return Err(IncludeError::new(
             DiagnosticCode::ErrIncludeCycle,
-            format!("include cycle detected at {}", path.display()),
+            crate::fill(INCLUDE_CYCLE_DETECTED, &[&path.display()]),
             cycle_stack,
         )
         .into());
     }
 
-    let is_new = !state.resolved_seen.contains(&path_buf);
+    let cached = state.source_texts.get(&path_buf).cloned();
+    let is_new = cached.is_none();
     stack.push(path_buf.clone());
-    state.active_chain.clone_from(stack);
 
     if is_new {
         state.resolved_files.push(path_buf.clone());
         state.include_chains.insert(path_buf.clone(), stack.clone());
     }
 
-    let raw = read_and_hash_source(path, root, allowed_roots, stack, state, is_new)?;
-    let parsed = parse_template_document(&raw).map_err(|error| match error {
-        ComposeError::Config(error) => error.into(),
-        other => other,
-    })?;
-    if is_new {
-        state.source_texts.insert(path.to_path_buf(), raw.clone());
-        state
-            .frontmatters
-            .push((path.to_path_buf(), parsed.passes().to_vec()));
-    }
-    if is_new {
-        state.resolved_seen.insert(path_buf);
-    }
-
+    let raw = match cached {
+        Some(raw) => raw,
+        None => read_and_hash_source(path, root, allowed_roots, stack, state)?,
+    };
+    let parsed = parse_template_document(&raw)?;
     // File line of the first body line: the body follows the frontmatter.
     let body_first_line = raw
         .strip_suffix(parsed.body())
         .map_or(1, |head| head.matches('\n').count() + 1);
+    if is_new {
+        state.source_texts.insert(path.to_path_buf(), raw);
+        state
+            .frontmatters
+            .push((path.to_path_buf(), parsed.passes().to_vec()));
+    }
     let chain: SourceChain = stack.clone().into();
     let mut context = ExpansionContext {
         root,
         allowed_roots,
         max_depth,
-        depth,
         stack,
         state,
     };
     let expanded = context.expand_body(parsed.body(), path, &chain, body_first_line)?;
 
     stack.pop();
-    state.active_chain.clone_from(stack);
     Ok(expanded)
 }
 
@@ -272,7 +248,6 @@ struct ExpansionContext<'a> {
     root: &'a Path,
     allowed_roots: &'a [ConfiningRoot],
     max_depth: IncludeDepth,
-    depth: CurrentIncludeDepth,
     stack: &'a mut Vec<PathBuf>,
     state: &'a mut ExpansionState,
 }
@@ -299,21 +274,11 @@ impl ExpansionContext<'_> {
                 }
                 Some(IncludeDirective::Conditional {
                     condition,
-                    candidates,
+                    then_path,
+                    else_path,
                 }) => {
-                    let mut candidates = candidates.into_iter();
-                    let first = self.expand_candidate(
-                        &candidates
-                            .next()
-                            .expect("conditional include has a then candidate"),
-                        path,
-                    )?;
-                    let second = self.expand_candidate(
-                        &candidates
-                            .next()
-                            .expect("conditional include has an else candidate"),
-                        path,
-                    )?;
+                    let first = self.expand_candidate(&then_path, path)?;
+                    let second = self.expand_candidate(&else_path, path)?;
                     expanded.push_synthetic(&format!("{{% if {condition} %}}"), chain, line_number);
                     expanded.push_include(first, line, chain, line_number);
                     expanded.push_synthetic("{% else %}", chain, line_number);
@@ -351,7 +316,6 @@ impl ExpansionContext<'_> {
             self.root,
             self.allowed_roots,
             self.max_depth,
-            self.depth.next(),
             self.stack,
             self.state,
         )
@@ -371,58 +335,19 @@ fn dynamic_include_error(stack: &[PathBuf]) -> ComposeError {
     .into()
 }
 
-fn classify_read_error(path: &Path, error: &std::io::Error) -> (DiagnosticCode, String) {
-    match crate::diagnostics::classify_filesystem_error(path, error) {
-        crate::diagnostics::FilesystemErrorClass::InvalidData => (
-            DiagnosticCode::ErrConfigRead,
-            format!("template file is not valid UTF-8: {}", path.display()),
-        ),
-        crate::diagnostics::FilesystemErrorClass::PermissionDenied => (
-            DiagnosticCode::ErrIncludePermissionDenied,
-            format!("permission denied reading include file: {}", path.display()),
-        ),
-        crate::diagnostics::FilesystemErrorClass::IsADirectory => (
-            DiagnosticCode::ErrIncludeIsADirectory,
-            format!(
-                "include target is a directory, not a file: {}",
-                path.display()
-            ),
-        ),
-        crate::diagnostics::FilesystemErrorClass::FilesystemLoop => (
-            DiagnosticCode::ErrIncludeFilesystemLoop,
-            format!(
-                "include target is a filesystem symlink loop: {}",
-                path.display()
-            ),
-        ),
-        crate::diagnostics::FilesystemErrorClass::NotFound => (
-            DiagnosticCode::ErrIncludeNotFound,
-            format!("include file not found: {}", path.display()),
-        ),
-    }
-}
-
 fn read_and_hash_source(
     path: &Path,
     root: &Path,
     allowed_roots: &[ConfiningRoot],
     stack: &[PathBuf],
     state: &mut ExpansionState,
-    is_new: bool,
 ) -> Result<String, ComposeError> {
-    if !is_new {
-        return state.source_texts.get(path).cloned().ok_or_else(|| {
-            IncludeError::new(
-                DiagnosticCode::ErrConfigRead,
-                format!("cached include source is unavailable: {}", path.display()),
-                stack.to_vec(),
-            )
-            .into()
-        });
-    }
-
     let raw_bytes = std::fs::read(path).map_err(|error| {
-        let (code, message) = classify_read_error(path, &error);
+        let (code, message) = crate::diagnostics::filesystem_failure(
+            path,
+            &error,
+            crate::diagnostics::FilesystemOperation::IncludeRead,
+        );
         IncludeError::new(code, message, stack.to_vec()).with_source(error)
     })?;
     let source = canonical_source(path, root, allowed_roots)?;
@@ -432,7 +357,7 @@ fn read_and_hash_source(
     .map_err(|error| {
         IncludeError::new(
             DiagnosticCode::ErrConfigRead,
-            format!("failed to hash template {}: {error}", path.display()),
+            crate::fill(FAILED_TO_HASH, &[&path.display(), &error]),
             stack.to_vec(),
         )
     })?
@@ -442,7 +367,7 @@ fn read_and_hash_source(
     String::from_utf8(raw_bytes).map_err(|error| {
         IncludeError::new(
             DiagnosticCode::ErrConfigRead,
-            format!("template file is not valid UTF-8: {}", path.display()),
+            crate::fill(TEMPLATE_FILE_IS, &[&path.display()]),
             stack.to_vec(),
         )
         .with_source(error)

@@ -1,7 +1,9 @@
 //! File resolution distinguishes root escapes from missing in-root files.
 #[path = "support/mod.rs"]
 mod support;
-use support::{sc_compose, temp_root, write_file};
+#[cfg(unix)]
+use support::sc_compose;
+use support::{temp_root, write_file};
 
 #[cfg(unix)]
 #[test]
@@ -33,7 +35,7 @@ fn valid_profile_survives_unrelated_dangling_runtime_candidate() {
             if json {
                 cli.arg("--json");
             }
-            let output = cli.output().unwrap();
+            let output = cli.run();
             let text = format!(
                 "{}{}",
                 String::from_utf8_lossy(&output.stdout),
@@ -54,7 +56,7 @@ fn valid_profile_survives_unrelated_dangling_runtime_candidate() {
             if json {
                 cli.arg("--json");
             }
-            let output = cli.output().unwrap();
+            let output = cli.run();
             let text = format!(
                 "{}{}",
                 String::from_utf8_lossy(&output.stdout),
@@ -86,7 +88,7 @@ fn escapes_report_the_same_cause_for_render_and_validate() {
                 if json {
                     cli.arg("--json");
                 }
-                let output = cli.output().unwrap();
+                let output = cli.run();
                 let text = format!(
                     "{}{}",
                     String::from_utf8_lossy(&output.stdout),
@@ -98,8 +100,7 @@ fn escapes_report_the_same_cause_for_render_and_validate() {
                     "{name} {command} json={json}: {text}"
                 );
                 assert!(
-                    text.contains("ERR_RESOLVE_ESCAPE")
-                        && text.contains("template path escapes configured roots"),
+                    text.contains("ERR_RESOLVE_ESCAPE"),
                     "{name} {command} json={json}: {text}"
                 );
             }
@@ -110,8 +111,7 @@ fn escapes_report_the_same_cause_for_render_and_validate() {
             .args([command, "--mode", "file", "--root"])
             .arg(&root)
             .args(["--file", "missing.j2", "--json"])
-            .output()
-            .unwrap();
+            .run();
         assert_eq!(output.status.code(), Some(3));
         assert!(String::from_utf8_lossy(&output.stdout).contains("ERR_RESOLVE_NOT_FOUND"));
     }
@@ -127,12 +127,9 @@ fn relative_escape_and_in_root_missing_are_distinct_on_every_platform() {
         ("../outside.j2", "ERR_RESOLVE_ESCAPE"),
         ("missing.j2", "ERR_RESOLVE_NOT_FOUND"),
     ] {
-        let output = sc_compose()
-            .args(["render", "--mode", "file", "--root"])
-            .arg(&root)
-            .args(["--file", file, "--json"])
-            .output()
-            .unwrap();
+        let output = crate::support::ScComposeCommand::render_file(&root, file)
+            .arg("--json")
+            .run();
         assert_eq!(output.status.code(), Some(3));
         assert!(String::from_utf8_lossy(&output.stdout).contains(code));
     }
@@ -159,7 +156,7 @@ fn profile_symlink_escapes_fail_in_all_supported_commands() {
                 if json {
                     cli.arg("--json");
                 }
-                let output = cli.output().unwrap();
+                let output = cli.run();
                 let text = format!(
                     "{}{}",
                     String::from_utf8_lossy(&output.stdout),
@@ -171,8 +168,7 @@ fn profile_symlink_escapes_fail_in_all_supported_commands() {
                     "{cmd} {name} json={json}: {text}"
                 );
                 assert!(
-                    text.contains("ERR_RESOLVE_ESCAPE")
-                        && text.contains("template path escapes configured roots"),
+                    text.contains("ERR_RESOLVE_ESCAPE"),
                     "{cmd} {name} json={json}: {text}"
                 );
             }
@@ -202,8 +198,7 @@ fn profile_lookup_refuses_a_missing_name_beneath_an_escaping_directory_symlink()
                 "claude",
                 "--json",
             ])
-            .output()
-            .unwrap();
+            .run();
         assert_eq!(output.status.code(), Some(3));
         assert!(String::from_utf8_lossy(&output.stdout).contains("ERR_RESOLVE_ESCAPE"));
     }

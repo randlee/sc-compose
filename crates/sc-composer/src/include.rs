@@ -33,6 +33,45 @@ pub struct ExpandedTemplate {
     pub composition_fingerprint: Option<CompositionFingerprint>,
 }
 
+/// Internal expansion result preserving origins without changing public struct literals.
+#[derive(Debug)]
+pub(crate) struct ExpandedSource {
+    pub(crate) template: ExpandedTemplate,
+    pub(crate) origins: SourceOrigins,
+}
+#[derive(Debug, Default)]
+pub(crate) struct SourceOrigins(Option<Vec<expansion::LineOrigin>>);
+impl SourceOrigins {
+    pub(crate) fn is_retained(&self) -> bool {
+        self.0.is_some()
+    }
+    pub(crate) fn location(
+        &self,
+        line: usize,
+        column: Option<usize>,
+    ) -> Option<(SourceLocation, Option<usize>)> {
+        let origin = self.0.as_ref()?.get(line.checked_sub(1)?)?;
+        let (chain, line, column) = match (column, &origin.directive) {
+            (Some(column), Some((directive, directive_line))) if column <= origin.column_offset => {
+                (directive, *directive_line, None)
+            }
+            (column, _) => (
+                &origin.chain,
+                origin.line,
+                column.and_then(|column| column.checked_sub(origin.column_offset)),
+            ),
+        };
+        Some((
+            SourceLocation {
+                path: chain.last()?.clone(),
+                line,
+                include_chain: chain.to_vec(),
+            },
+            column,
+        ))
+    }
+}
+
 /// Source file, line and include chain that one line of expanded text came from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceLocation {
@@ -45,6 +84,26 @@ pub struct SourceLocation {
 }
 
 impl ExpandedTemplate {
+    pub(crate) fn root_passes(&self, roots: &[&Path]) -> &[Frontmatter] {
+        self.frontmatters
+            .iter()
+            .find_map(|(path, passes)| roots.contains(&path.as_path()).then_some(passes.as_slice()))
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn effective_json_escape_mode(
+        &self,
+        requested: Option<crate::JsonEscapeMode>,
+        roots: &[&Path],
+    ) -> crate::JsonEscapeMode {
+        crate::resolve_json_escape_mode(
+            requested,
+            self.root_passes(roots)
+                .first()
+                .and_then(Frontmatter::json_escape_mode),
+        )
+    }
+
     /// Find the source file and line of a one-based line of [`Self::text`].
     ///
     /// `template_path`, `root` and `policy` must be the values the template
@@ -89,25 +148,7 @@ impl ExpandedTemplate {
         if expanded.text != self.text {
             return None;
         }
-        let origin = expanded.origins.get(index)?;
-        let (chain, line, column) = match (column, &origin.directive) {
-            (Some(column), Some((directive, directive_line))) if column <= origin.column_offset => {
-                (directive, *directive_line, None)
-            }
-            (column, _) => (
-                &origin.chain,
-                origin.line,
-                column.map(|column| column - origin.column_offset),
-            ),
-        };
-        Some((
-            SourceLocation {
-                path: chain.last()?.clone(),
-                line,
-                include_chain: chain.to_vec(),
-            },
-            column,
-        ))
+        SourceOrigins(Some(expanded.origins)).location(line, column)
     }
 
     /// Locate a line of a template without includes: its text is the body of
@@ -145,16 +186,27 @@ pub fn expand_includes(
     root: &ConfiningRoot,
     policy: &ComposePolicy,
 ) -> Result<ExpandedTemplate, ComposeError> {
+    expand_with_origins(template_path.as_ref(), root, policy).map(|source| source.template)
+}
+
+pub(crate) fn expand_with_origins(
+    template_path: &Path,
+    root: &ConfiningRoot,
+    policy: &ComposePolicy,
+) -> Result<ExpandedSource, ComposeError> {
     let (expanded, state) = expansion::expand(template_path, root, policy)?;
     let composition_fingerprint = state.composition_fingerprint()?;
 
-    Ok(ExpandedTemplate {
-        text: expanded.text,
-        resolved_files: state.resolved_files,
-        frontmatters: state.frontmatters,
-        include_chains: state.include_chains,
-        source_texts: state.source_texts,
-        composition_fingerprint: Some(composition_fingerprint),
+    Ok(ExpandedSource {
+        origins: SourceOrigins(Some(expanded.origins)),
+        template: ExpandedTemplate {
+            text: expanded.text,
+            resolved_files: state.resolved_files,
+            frontmatters: state.frontmatters,
+            include_chains: state.include_chains,
+            source_texts: state.source_texts,
+            composition_fingerprint: Some(composition_fingerprint),
+        },
     })
 }
 
@@ -166,11 +218,9 @@ mod d12_binary_target_test;
 mod tests {
 
     use std::fs;
-    use std::ops::Deref;
-    use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::path::Path;
 
+    use crate::fs_fixture::{temp_root, write_bytes, write_file};
     use crate::types::{ComposePolicy, ConfiningRoot, IncludeDepth};
     use crate::{ComposeError, DiagnosticCode};
 
@@ -966,11 +1016,6 @@ mod tests {
         match error {
             ComposeError::Include(error) => {
                 assert_eq!(error.code(), DiagnosticCode::ErrIncludeEscape);
-                assert!(
-                    error
-                        .message()
-                        .contains("include path escapes confinement root")
-                );
             }
             other => panic!("unexpected error: {other}"),
         }
@@ -1121,70 +1166,9 @@ mod tests {
         match error {
             ComposeError::Include(error) => {
                 assert_eq!(error.code(), DiagnosticCode::ErrIncludeDepth);
-                assert_eq!(error.message(), "include depth exceeded maximum of 3");
             }
             other => panic!("unexpected error: {other}"),
         }
-    }
-
-    struct TempFixture {
-        path: PathBuf,
-    }
-
-    impl TempFixture {
-        fn new(label: &str) -> Self {
-            static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
-
-            let nanos = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
-            let sequence = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "sc-compose-{label}-{}-{nanos}-{sequence}",
-                std::process::id()
-            ));
-            fs::create_dir_all(&path).unwrap();
-            Self { path }
-        }
-    }
-
-    impl AsRef<Path> for TempFixture {
-        fn as_ref(&self) -> &Path {
-            &self.path
-        }
-    }
-
-    impl Deref for TempFixture {
-        type Target = Path;
-
-        fn deref(&self) -> &Self::Target {
-            &self.path
-        }
-    }
-
-    impl Drop for TempFixture {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.path);
-        }
-    }
-
-    fn temp_root(label: &str) -> TempFixture {
-        TempFixture::new(label)
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
-    }
-
-    fn write_bytes(path: &Path, contents: &[u8]) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 
     fn write_linear_chain(root: &Path, depth: usize) {

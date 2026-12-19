@@ -1,0 +1,213 @@
+use std::path::PathBuf;
+
+use pyo3::prelude::*;
+use sc_composer_beads::{BeadId, BeadOperation, BeadRenderBy, DirectPourInput, run_direct_pour};
+
+use super::{
+    PyBeadComposeReceipt, coerce_path, load_execution_config, parse_bead_variables,
+    rust_error_to_pyerr, warn_diagnostics,
+};
+
+/// Execute a formula using the direct-pour Beads interface.
+#[pyfunction(signature = (formula, *, variables=None, root=None, dry_run=false, render_by=None, strict=false, allow_uncommitted=false))]
+pub(super) fn pour_formula(
+    formula: &Bound<'_, PyAny>,
+    variables: Option<&Bound<'_, PyAny>>,
+    root: Option<&Bound<'_, PyAny>>,
+    dry_run: bool,
+    render_by: Option<&str>,
+    strict: bool,
+    allow_uncommitted: bool,
+) -> PyResult<PyBeadComposeReceipt> {
+    let py = formula.py();
+    let formula = coerce_path(py, formula, "formula")?;
+    let operand = formula.to_string_lossy().into_owned();
+    let variables = parse_bead_variables(py, variables)?;
+    let parent = root
+        .map(|value| {
+            coerce_path(py, value, "root").and_then(|path| {
+                BeadId::new(path.to_string_lossy().into_owned())
+                    .map_err(|error| rust_error_to_pyerr(py, &error))
+            })
+        })
+        .transpose()?;
+    let working_directory = PathBuf::from(".");
+    let (allowed_roots, bd_executable) = load_execution_config(py, &working_directory)?;
+    let render_by = BeadRenderBy::try_from(render_by.unwrap_or("sc-compose"))
+        .map_err(|message| super::request_error(py, message))?;
+    let input = DirectPourInput {
+        operand,
+        working_directory,
+        variables: variables.into_iter().collect(),
+        operation: BeadOperation::pour(dry_run),
+        parent,
+        render_by,
+        strict,
+        allow_uncommitted,
+        bd_executable,
+        allowed_roots,
+    };
+    project_direct(py, py.detach(|| run_direct_pour(input)))
+}
+
+fn project_direct(
+    py: Python<'_>,
+    result: Result<sc_composer_beads::DirectPourOutcome, sc_composer_beads::BeadComposeError>,
+) -> PyResult<PyBeadComposeReceipt> {
+    let outcome = result.map_err(|error| {
+        if let Some(warning) = error.cleanup_warning() {
+            let _ = warn_diagnostics(py, &[warning]);
+        }
+        rust_error_to_pyerr(py, &error)
+    })?;
+    super::project_receipt(
+        py,
+        outcome.receipt,
+        outcome.refusal.as_ref(),
+        &outcome.ephemeral_paths,
+        &outcome.diagnostics,
+    )
+}
+
+#[cfg(test)]
+#[path = "../../../crates/test-support/bounded_command.rs"]
+mod bounded_command;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sc_composer_beads::{BeadComposeError, BeadDiagnostic, DirectPourOutcome};
+
+    fn success_outcome() -> DirectPourOutcome {
+        DirectPourOutcome {
+            receipt: serde_json::from_value(serde_json::json!({
+                "schema": "sc-compose/beads/v1", "operation": "pour",
+                "rendered_formula": "plan.formula.toml", "stages": [], "outcome": "succeeded"
+            }))
+            .unwrap(),
+            diagnostics: vec![BeadDiagnostic {
+                code: "WARN_BEADS_STAGING_CLEANUP".into(),
+                message: "controlled cleanup failure".into(),
+                details: None,
+                recovery: None,
+            }],
+            refusal: None,
+            ephemeral_paths: vec![],
+        }
+    }
+
+    fn cleanup_failed_error() -> BeadComposeError {
+        BeadComposeError::CleanupFailed {
+            error: Box::new(BeadComposeError::BdUnavailable {
+                executable: "missing-bd".into(),
+            }),
+            path: "staging".into(),
+            cleanup: std::io::Error::other("controlled cleanup failure"),
+        }
+    }
+
+    fn warning_recorder(
+        py: Python<'_>,
+    ) -> (
+        pyo3::Bound<'_, pyo3::types::PyAny>,
+        pyo3::Bound<'_, pyo3::types::PyAny>,
+    ) {
+        let warnings = py.import("warnings").unwrap();
+        let kwargs = pyo3::types::PyDict::new(py);
+        kwargs.set_item("record", true).unwrap();
+        let caught = warnings
+            .call_method("catch_warnings", (), Some(&kwargs))
+            .unwrap();
+        let records = caught.call_method1("__enter__", ()).unwrap();
+        warnings.call_method1("simplefilter", ("always",)).unwrap();
+        (caught, records)
+    }
+
+    fn assert_one_cleanup_warning(records: &pyo3::Bound<'_, pyo3::types::PyAny>) {
+        let emitted = records.cast::<pyo3::types::PyList>().unwrap();
+        assert_eq!(emitted.len(), 1);
+        let message: String = emitted
+            .get_item(0)
+            .unwrap()
+            .getattr("message")
+            .unwrap()
+            .str()
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert!(message.starts_with("WARN_BEADS_STAGING_CLEANUP: "));
+    }
+
+    #[test]
+    fn warnings_as_errors_preserve_direct_outcomes() {
+        const CHILD: &str = "SC_COMPOSE_TEST_WARNING_OUTCOMES_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let outputs: Vec<_> = ["success", "error"]
+                .into_iter()
+                .map(|mode| {
+                    bounded_command::run_command(
+                        std::process::Command::new(std::env::current_exe().unwrap())
+                            .args([
+                                "--exact",
+                                "direct::tests::warnings_as_errors_preserve_direct_outcomes",
+                                "--nocapture",
+                            ])
+                            .env(CHILD, mode)
+                            .env("PYTHONWARNINGS", "error"),
+                    )
+                })
+                .collect();
+            assert!(
+                outputs.iter().all(|output| output.status.success()),
+                "success child: {}\nerror child: {}",
+                String::from_utf8_lossy(&outputs[0].stderr),
+                String::from_utf8_lossy(&outputs[1].stderr)
+            );
+            return;
+        }
+        Python::initialize();
+        Python::attach(|py| {
+            py.import("warnings")
+                .unwrap()
+                .call_method1("warn", ("warning probe",))
+                .unwrap_err();
+            if std::env::var(CHILD).unwrap() == "success" {
+                let projected = project_direct(py, Ok(success_outcome()))
+                    .expect("receipt must survive warning escalation");
+                assert_eq!(projected.outcome.kind, "succeeded");
+                let (caught, records) = warning_recorder(py);
+                let projected = project_direct(py, Ok(success_outcome()))
+                    .expect("receipt must survive recorded warning");
+                assert_eq!(projected.outcome.kind, "succeeded");
+                assert_one_cleanup_warning(&records);
+                caught
+                    .call_method1("__exit__", (py.None(), py.None(), py.None()))
+                    .unwrap();
+            } else {
+                let projected = project_direct(py, Err(cleanup_failed_error()))
+                    .expect_err("original error must survive warning escalation");
+                let code: String = projected
+                    .value(py)
+                    .getattr("code")
+                    .unwrap()
+                    .extract()
+                    .unwrap();
+                assert_eq!(code, "BEADS_BD_UNAVAILABLE");
+                let (caught, records) = warning_recorder(py);
+                let projected = project_direct(py, Err(cleanup_failed_error()))
+                    .expect_err("original error must survive recorded warning");
+                let code: String = projected
+                    .value(py)
+                    .getattr("code")
+                    .unwrap()
+                    .extract()
+                    .unwrap();
+                assert_eq!(code, "BEADS_BD_UNAVAILABLE");
+                assert_one_cleanup_warning(&records);
+                caught
+                    .call_method1("__exit__", (py.None(), py.None(), py.None()))
+                    .unwrap();
+            }
+        });
+    }
+}

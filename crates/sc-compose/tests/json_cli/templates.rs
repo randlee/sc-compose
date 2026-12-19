@@ -20,16 +20,14 @@ fn frontmatter_init_json_uses_diagnostic_envelope() {
         .arg("--file")
         .arg(&path)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(
         output.stderr.is_empty(),
         "--json must not emit console log noise"
     );
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(
         value["payload"]["template_path"],
         normalize_path_str(fs::canonicalize(&path).unwrap())
@@ -51,16 +49,14 @@ fn frontmatter_init_dry_run_json_uses_diagnostic_envelope() {
         .arg(&path)
         .arg("--json")
         .arg("--dry-run")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(
         output.stderr.is_empty(),
         "--json must not emit console log noise"
     );
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["action"], "frontmatter-init");
     assert_eq!(value["payload"]["changed"], false);
     assert_eq!(value["payload"]["would_change"], true);
@@ -83,16 +79,14 @@ fn template_init_json_uses_documented_payload_fields() {
         .arg("1")
         .arg("--var")
         .arg("task=test")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     assert!(
         output.stderr.is_empty(),
         "--json must not emit console log noise"
     );
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(
         value["payload"]["template_path"],
         normalize_path_str(fs::canonicalize(&path).unwrap())
@@ -111,16 +105,14 @@ fn init_json_uses_diagnostic_envelope() {
         .arg("--root")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(
         output.stderr.is_empty(),
         "--json must not emit console log noise"
     );
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(
         value["payload"]["workspace_root"],
         normalize_path_str(fs::canonicalize(&root).unwrap())
@@ -137,13 +129,11 @@ fn init_json_created_files_reflect_actual_files_written() {
         .arg("--root")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(
         value["payload"]["created_files"],
         serde_json::json!([".prompts/", ".gitignore"])
@@ -160,16 +150,14 @@ fn init_dry_run_json_uses_diagnostic_envelope() {
         .arg(&root)
         .arg("--json")
         .arg("--dry-run")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(
         output.stderr.is_empty(),
         "--json must not emit console log noise"
     );
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["action"], "init");
 }
 
@@ -187,17 +175,14 @@ fn frontmatter_init_failure_json_uses_diagnostic_envelope() {
         .arg("--file")
         .arg(&path)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(
         output.stderr.is_empty(),
         "--json must not emit console log noise"
     );
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
-    assert_first_code(&value, "ERR_CONFIG_READONLY");
+    crate::support::json_err(&output, 3, "ERR_CONFIG_READONLY");
 }
 
 #[test]
@@ -211,17 +196,14 @@ fn init_failure_json_uses_diagnostic_envelope() {
         .arg("--root")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(
         output.stderr.is_empty(),
         "--json must not emit console log noise"
     );
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
-    assert_first_code(&value, "ERR_CONFIG_READONLY");
+    crate::support::json_err(&output, 3, "ERR_CONFIG_READONLY");
 }
 
 #[test]
@@ -231,13 +213,11 @@ fn examples_list_json_uses_diagnostic_envelope() {
         .arg("list")
         .arg("--json")
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     let packs = value["payload"]["packs"].as_array().unwrap();
     assert!(packs.iter().any(|pack| pack["name"] == "hello"));
     assert!(packs.iter().any(|pack| pack["name"] == "evidence-report"));
@@ -257,13 +237,11 @@ fn examples_named_render_json_matches_render_schema() {
         .arg("name=Casey")
         .arg("--json")
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["output_path"], "stdout");
     assert_eq!(
         value["payload"]["template"],
@@ -291,13 +269,11 @@ fn examples_named_render_html_dry_run_preserves_html_extension() {
         .arg("--json")
         .arg("--dry-run")
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["would_write"], "sprint-report-html.html");
     assert_eq!(
         value["payload"]["template"],
@@ -325,13 +301,11 @@ fn examples_named_render_report_evidence_summary_json_matches_render_schema() {
         .arg("--json")
         .arg("--dry-run")
         .env("SC_COMPOSE_DATA_DIR", repo_root())
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(
         value["payload"]["would_write"],
         "report-evidence-summary.html"
@@ -359,13 +333,11 @@ fn templates_list_json_uses_diagnostic_envelope() {
         .arg("list")
         .arg("--json")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["packs"][0]["name"], "hello");
 }
 
@@ -382,13 +354,11 @@ fn templates_add_json_uses_diagnostic_envelope() {
         .arg(&source)
         .arg("--json")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["name"], "hello");
     assert_eq!(
         value["payload"]["source"],
@@ -414,8 +384,7 @@ fn templates_add_duplicate_json_reports_template_exists_code() {
         .arg(&source)
         .arg("--json")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
     assert!(first.status.success());
 
     let output = sc_compose()
@@ -424,14 +393,11 @@ fn templates_add_duplicate_json_reports_template_exists_code() {
         .arg(&source)
         .arg("--json")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
-    assert_first_code(&value, "ERR_CONFIG_TEMPLATE_EXISTS");
+    crate::support::json_err(&output, 3, "ERR_CONFIG_TEMPLATE_EXISTS");
 }
 
 #[test]
@@ -446,34 +412,29 @@ fn templates_render_json_reports_pack_not_renderable_code() {
         .arg("ambiguous")
         .arg("--json")
         .env("SC_COMPOSE_TEMPLATE_DIR", &templates_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
-    assert_first_code(&value, "ERR_CONFIG_PACK_NOT_RENDERABLE");
+    crate::support::json_err(&output, 3, "ERR_CONFIG_PACK_NOT_RENDERABLE");
 }
 
 #[test]
 fn init_missing_root_json_reports_config_parse() {
-    let root = temp_root("init-missing-root-json").join("missing");
+    let root_fixture = temp_root("init-missing-root-json");
+    let root = root_fixture.join("missing");
 
     let output = sc_compose()
         .arg("init")
         .arg("--root")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(
         output.stderr.is_empty(),
         "--json must not emit console log noise"
     );
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
-    assert_first_code(&value, "ERR_CONFIG_PARSE");
+    crate::support::json_err(&output, 3, "ERR_CONFIG_PARSE");
 }

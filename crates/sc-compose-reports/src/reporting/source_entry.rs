@@ -1,0 +1,232 @@
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::reporting::mermaid::render_mermaid;
+use crate::reporting::spec::parse_report_spec;
+
+type ParsedMetadata = (BTreeMap<String, Value>, Option<Vec<String>>, String);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceEntry {
+    pub record: SourceEntryRecord,
+    pub raw_source: String,
+    pub body: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SourceEntryRecord {
+    #[serde(serialize_with = "crate::path_utils::serialize_path")]
+    pub source_path: PathBuf,
+    #[serde(serialize_with = "crate::path_utils::serialize_path")]
+    pub output_path: PathBuf,
+    pub metadata: BTreeMap<String, Value>,
+    pub sets: Option<Vec<String>>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SourceEntryError {
+    #[error("failed to read source entry {}", path.display())]
+    Read {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    #[error("invalid metadata in {}", path.display())]
+    InvalidMetadata {
+        path: PathBuf,
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+}
+
+fn invalid_metadata<E: Into<Box<dyn std::error::Error + Send + Sync>>>(
+    path: &Path,
+) -> impl Fn(E) -> SourceEntryError + '_ {
+    move |source| SourceEntryError::InvalidMetadata {
+        path: path.to_path_buf(),
+        source: source.into(),
+    }
+}
+
+impl SourceEntry {
+    pub fn load(
+        absolute_source_path: &Path,
+        source_path: &Path,
+        output_path: PathBuf,
+    ) -> Result<Self, SourceEntryError> {
+        let raw_source = std::fs::read_to_string(absolute_source_path).map_err(|source| {
+            SourceEntryError::Read {
+                path: source_path.to_path_buf(),
+                source,
+            }
+        })?;
+        let (metadata, sets, body) = parse_metadata(source_path, &raw_source)?;
+
+        Ok(Self {
+            record: SourceEntryRecord {
+                source_path: source_path.to_path_buf(),
+                output_path,
+                metadata,
+                sets,
+            },
+            raw_source,
+            body,
+        })
+    }
+}
+
+fn parse_metadata(
+    source_path: &Path,
+    raw_source: &str,
+) -> Result<ParsedMetadata, SourceEntryError> {
+    if source_path.extension().and_then(|value| value.to_str()) == Some("toml")
+        && let Some(spec) = parse_report_spec(raw_source).map_err(invalid_metadata(source_path))?
+    {
+        let metadata = spec
+            .report_metadata()
+            .map_err(invalid_metadata(source_path))?;
+        let body = render_mermaid(&spec).map_err(invalid_metadata(source_path))?;
+        return Ok((metadata, spec.sets(), body));
+    }
+    if let Some((metadata_text, body)) = parse_block_comment_metadata(raw_source)
+        && let Ok(serde_yaml::Value::Mapping(mapping)) = serde_yaml::from_str(metadata_text)
+    {
+        return finalize_metadata(source_path, mapping, body);
+    }
+    if let Some((metadata_text, body)) = parse_comment_prefix_metadata(raw_source)
+        && let Ok(serde_yaml::Value::Mapping(mapping)) = serde_yaml::from_str(&metadata_text)
+    {
+        return finalize_metadata(source_path, mapping, body);
+    }
+    Ok((BTreeMap::new(), None, raw_source.to_owned()))
+}
+
+fn parse_block_comment_metadata(raw_source: &str) -> Option<(&str, String)> {
+    let trimmed = raw_source.trim_start_matches(['\n', '\r', ' ', '\t']);
+    let block = trimmed.strip_prefix("/*")?;
+    let end = block.find("*/")?;
+    let metadata_text = &block[..end];
+    let body = block[end + 2..].trim_start_matches(['\n', '\r']).to_owned();
+    Some((metadata_text, body))
+}
+
+fn parse_comment_prefix_metadata(raw_source: &str) -> Option<(String, String)> {
+    let mut metadata_lines = Vec::new();
+    let mut body_lines = Vec::new();
+    let mut in_metadata = true;
+
+    for line in raw_source.lines() {
+        if in_metadata {
+            if let Some(stripped) = strip_comment_prefix(line) {
+                metadata_lines.push(stripped.to_owned());
+                continue;
+            }
+            in_metadata = false;
+        }
+        body_lines.push(line.to_owned());
+    }
+
+    if metadata_lines.is_empty() {
+        None
+    } else {
+        Some((metadata_lines.join("\n"), body_lines.join("\n")))
+    }
+}
+
+fn strip_comment_prefix(line: &str) -> Option<&str> {
+    let trimmed = line.trim_start();
+    for prefix in ["#", "//", "--", ";"] {
+        if let Some(rest) = trimmed.strip_prefix(prefix) {
+            return Some(rest.strip_prefix(' ').unwrap_or(rest));
+        }
+    }
+    None
+}
+
+fn finalize_metadata(
+    source_path: &Path,
+    mapping: serde_yaml::Mapping,
+    body: String,
+) -> Result<ParsedMetadata, SourceEntryError> {
+    let mut metadata = BTreeMap::new();
+    let mut sets = None;
+    for (key, value) in mapping {
+        let key = key
+            .as_str()
+            .ok_or_else(|| invalid_metadata(source_path)("metadata keys must be strings"))?;
+        if key == "sets" {
+            let serde_yaml::Value::Sequence(sequence) = value else {
+                return Err(invalid_metadata(source_path)(
+                    "metadata field 'sets' must be a YAML sequence of strings",
+                ));
+            };
+            let parsed_sets = sequence
+                .into_iter()
+                .map(|item| {
+                    item.as_str().map(str::to_owned).ok_or_else(|| {
+                        invalid_metadata(source_path)(
+                            "metadata field 'sets' must contain only strings",
+                        )
+                    })
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            sets = Some(parsed_sets);
+            continue;
+        }
+
+        let json_value = serde_json::to_value(value).map_err(invalid_metadata(source_path))?;
+        metadata.insert(key.to_owned(), json_value);
+    }
+
+    Ok((metadata, sets, body))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn semantic_metadata_preserves_the_report_spec_error_and_parser_cause() {
+        use std::error::Error;
+        let error = parse_metadata(Path::new("broken.toml"), "[spec").unwrap_err();
+        let spec = error
+            .source()
+            .unwrap()
+            .downcast_ref::<crate::reporting::spec::ReportSpecError>()
+            .unwrap();
+        assert!(spec.source().unwrap().is::<toml::de::Error>());
+    }
+
+    #[test]
+    fn metadata_mapping_keeps_sets_and_body_while_non_mappings_stay_raw() {
+        let valid = "/*\ntitle: Example\nsets: [publish, review]\n*/\nSELECT 1;\n";
+        let (metadata, sets, body) = parse_metadata(Path::new("query.sql"), valid).unwrap();
+        assert_eq!(metadata["title"], serde_json::json!("Example"));
+        assert_eq!(sets, Some(vec!["publish".to_owned(), "review".to_owned()]));
+        assert_eq!(body, "SELECT 1;\n");
+        for raw in ["/* plain text */\nbody", "/* broken: [ */\nbody"] {
+            let (metadata, sets, body) = parse_metadata(Path::new("query.sql"), raw).unwrap();
+            assert!(metadata.is_empty());
+            assert!(sets.is_none());
+            assert_eq!(body, raw);
+        }
+        let error = parse_metadata(Path::new("query.sql"), "/* {1: value} */\nbody").unwrap_err();
+        assert_eq!(error.to_string(), "invalid metadata in query.sql");
+        assert!(
+            std::error::Error::source(&error)
+                .unwrap()
+                .to_string()
+                .contains("metadata keys must be strings")
+        );
+    }
+
+    #[test]
+    fn markdown_heading_without_mapping_is_preserved_as_body() {
+        let source = "# Title\nBody text\n";
+        let (metadata, sets, body) = parse_metadata(Path::new("readme.md"), source).unwrap();
+        assert!(metadata.is_empty());
+        assert!(sets.is_none());
+        assert_eq!(body, source);
+    }
+}

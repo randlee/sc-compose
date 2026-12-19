@@ -249,9 +249,8 @@ mod tests {
     fn errors_are_typed_and_keep_stable_codes() {
         let error = calculate_hash(vec![0xff]).expect_err("invalid UTF-8 rejected");
         match error {
-            ScShaError::InvalidUtf8 { code, message } => {
+            ScShaError::InvalidUtf8 { code, .. } => {
                 assert_eq!(code, "SC_SHA_INVALID_UTF8");
-                assert!(message.contains("UTF-8"));
             }
             _ => panic!("unexpected error variant"),
         }

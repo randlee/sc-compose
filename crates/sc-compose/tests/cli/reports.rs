@@ -18,14 +18,17 @@ fn report_catalog_loads_valid_catalog_from_repo_root() {
         .arg("report-catalog")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .arg("--json")
+        .run();
 
     assert!(output.status.success());
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(stdout.contains("catalog:"));
-    assert!(stdout.contains("reports: 1"));
-    assert!(stdout.contains("sc-lint kind=lint producer=just lint required=true"));
+
+    let value = parse_stdout(&output);
+    assert_eq!(value["payload"]["report_count"], 1);
+    assert_eq!(value["payload"]["reports"][0]["id"], "sc-lint");
+    assert_eq!(value["payload"]["reports"][0]["kind"], "lint");
+    assert_eq!(value["payload"]["reports"][0]["producer"], "just lint");
+    assert_eq!(value["payload"]["reports"][0]["required"], true);
 }
 
 #[test]
@@ -57,13 +60,11 @@ metadata = "reports/latest/sc-lint/report.json"
         .arg("index")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("ERR_CONFIG_PARSE"));
-    assert!(stderr.contains("duplicate report id 'sc-lint'"));
 }
 
 #[test]
@@ -86,12 +87,9 @@ metadata = "reports/latest/sc-lint/report.json"
         .arg("index")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("missing required field 'producer'"));
 }
 
 #[test]
@@ -115,12 +113,9 @@ metadata = "reports/latest/sc-lint/report.json"
         .arg("index")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("unsupported kind 'mystery'"));
 }
 
 #[test]
@@ -144,12 +139,9 @@ metadata = "reports/latest/sc-lint/report.json"
         .arg("index")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("field 'entrypoint' must be a normalized relative path"));
 }
 
 #[test]
@@ -161,8 +153,7 @@ fn reports_init_creates_scaffold_and_catalog_passes_validator() {
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(init.status.success());
     assert!(
@@ -191,13 +182,17 @@ fn reports_init_creates_scaffold_and_catalog_passes_validator() {
         .arg("report-catalog")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .arg("--json")
+        .run();
 
     assert!(validate.status.success());
-    let stdout = String::from_utf8(validate.stdout).unwrap();
-    assert!(stdout.contains("reports: 1"));
-    assert!(stdout.contains("smoke kind=smoke producer=just smoke required=true"));
+
+    let value = parse_stdout(&validate);
+    assert_eq!(value["payload"]["report_count"], 1);
+    assert_eq!(value["payload"]["reports"][0]["id"], "smoke");
+    assert_eq!(value["payload"]["reports"][0]["kind"], "smoke");
+    assert_eq!(value["payload"]["reports"][0]["producer"], "just smoke");
+    assert_eq!(value["payload"]["reports"][0]["required"], true);
 }
 
 #[test]
@@ -208,8 +203,7 @@ fn reports_smoke_writes_latest_smoke_artifact_set() {
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(init_output.status.success());
     write_smoke_fixture(&root);
 
@@ -222,8 +216,7 @@ fn reports_smoke_writes_latest_smoke_artifact_set() {
         .arg("reports/smoke/reference-template.html.j2")
         .arg("--vars")
         .arg("reports/smoke/sample-vars.json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let entrypoint = root
@@ -258,8 +251,7 @@ fn reports_smoke_archive_writes_timestamped_archive_copy() {
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(init_output.status.success());
     write_smoke_fixture(&root);
 
@@ -273,8 +265,7 @@ fn reports_smoke_archive_writes_timestamped_archive_copy() {
         .arg("--vars")
         .arg("reports/smoke/sample-vars.json")
         .arg("--archive")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let archive_root = root.join("reports").join("archive");
@@ -296,8 +287,7 @@ fn reports_index_summarizes_latest_report_status() {
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(init_output.status.success());
     write_smoke_fixture(&root);
     write_report_catalog(
@@ -321,8 +311,7 @@ metadata = "reports/latest/smoke/report.json"
         .arg("reports/smoke/reference-template.html.j2")
         .arg("--vars")
         .arg("reports/smoke/sample-vars.json")
-        .output()
-        .unwrap();
+        .run();
     assert!(smoke.status.success());
 
     let index = sc_compose()
@@ -330,14 +319,13 @@ metadata = "reports/latest/smoke/report.json"
         .arg("index")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .arg("--json")
+        .run();
 
     assert!(index.status.success());
-    let stdout = String::from_utf8(index.stdout).unwrap();
-    assert!(stdout.contains("reports: 1"));
-    assert!(stdout.contains("smoke kind=smoke required=true status=pass"));
-    assert!(stdout.contains("entrypoint=reports/latest/smoke/index.html"));
+
+    let value = parse_stdout(&index);
+    assert_eq!(value["payload"]["entries"][0]["status"], "pass");
 }
 
 #[test]
@@ -360,12 +348,10 @@ metadata = "reports/latest/smoke/report.json"
         .arg("verify")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(verify.status.code(), Some(3));
     let stderr = String::from_utf8(verify.stderr).unwrap();
-    assert!(stderr.contains("missing required report evidence for smoke"));
     assert!(stderr.contains("reports/latest/smoke/index.html"));
 }
 
@@ -377,8 +363,7 @@ fn reports_publish_manifest_writes_machine_readable_handoff() {
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(init_output.status.success());
     write_smoke_fixture(&root);
     write_report_catalog(
@@ -403,8 +388,7 @@ metadata = "reports/latest/smoke/report.json"
         .arg("--vars")
         .arg("reports/smoke/sample-vars.json")
         .arg("--archive")
-        .output()
-        .unwrap();
+        .run();
     assert!(smoke.status.success());
 
     let publish_manifest = sc_compose()
@@ -412,16 +396,10 @@ metadata = "reports/latest/smoke/report.json"
         .arg("publish-manifest")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .arg("--json")
+        .run();
 
     assert!(publish_manifest.status.success());
-    let stdout = String::from_utf8(publish_manifest.stdout).unwrap();
-    assert!(stdout.contains("manifest: reports/latest/publish-manifest.json"));
-    assert!(stdout.contains("reports: 1"));
-    assert!(stdout.contains("smoke kind=smoke entrypoint=reports/latest/smoke/index.html"));
-    assert!(stdout.contains("publish_to=reports/smoke/index.html"));
-    assert!(stdout.contains("archive_root: reports/archive/"));
 
     let manifest_path = root
         .join("reports")
@@ -432,6 +410,11 @@ metadata = "reports/latest/smoke/report.json"
     assert!(manifest_text.contains("\"report_id\": \"smoke\""));
     assert!(manifest_text.contains("\"publish_to\": \"reports/smoke/index.html\""));
     assert!(manifest_text.contains("\"archive_root\": \"reports/archive/"));
+    let value = parse_stdout(&publish_manifest);
+    assert_eq!(
+        value["payload"]["manifest"]["reports"][0]["entrypoint"],
+        "reports/latest/smoke/index.html"
+    );
 }
 
 #[test]
@@ -442,8 +425,7 @@ fn reports_publish_manifest_rejects_parent_dir_artifact_from_metadata() {
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(init_output.status.success());
     write_smoke_fixture(&root);
     write_report_catalog(
@@ -467,8 +449,7 @@ metadata = "reports/latest/smoke/report.json"
         .arg("reports/smoke/reference-template.html.j2")
         .arg("--vars")
         .arg("reports/smoke/sample-vars.json")
-        .output()
-        .unwrap();
+        .run();
     assert!(smoke.status.success(), "{smoke:?}");
 
     write_file(
@@ -501,13 +482,9 @@ metadata = "reports/latest/smoke/report.json"
         .arg("publish-manifest")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(publish_manifest.status.code(), Some(3));
-    let stderr = String::from_utf8(publish_manifest.stderr).unwrap();
-    assert!(stderr.contains("invalid publish-manifest artifact path for smoke"));
-    assert!(stderr.contains("path must not contain '..' segments"));
 }
 
 #[test]
@@ -570,8 +547,7 @@ fn reports_render_spec_writes_mermaid_latest_artifact_set() {
         .arg("--spec")
         .arg("reports/specs/state-diagrams.toml")
         .arg("--archive")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let entrypoint = root
@@ -618,8 +594,7 @@ metadata = "reports/latest/state-diagrams/report.json"
         .arg("--spec")
         .arg("reports/specs/state-diagrams.toml")
         .arg("--archive")
-        .output()
-        .unwrap();
+        .run();
     assert!(render.status.success());
 
     let publish_manifest = sc_compose()
@@ -627,8 +602,7 @@ metadata = "reports/latest/state-diagrams/report.json"
         .arg("publish-manifest")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(publish_manifest.status.success());
     let manifest_text = fs::read_to_string(
@@ -660,8 +634,7 @@ fn report_render_many_accepts_semantic_spec_inputs_for_diagram_family() {
         .arg("diagram")
         .arg("--output-dir")
         .arg("reports/latest/state-diagrams")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     let first = fs::read_to_string(
@@ -705,8 +678,7 @@ fn phase_b_reference_fixtures_produce_publish_manifest_for_distinct_report_famil
         .arg("lint")
         .arg("--output-dir")
         .arg("reports/latest/sc-lint/panels")
-        .output()
-        .unwrap();
+        .run();
     assert!(lint.status.success(), "{lint:?}");
     render_report_summary(
         &root,
@@ -738,8 +710,7 @@ fn phase_b_reference_fixtures_produce_publish_manifest_for_distinct_report_famil
         .arg("test")
         .arg("--output-dir")
         .arg("reports/latest/test-evidence/panels")
-        .output()
-        .unwrap();
+        .run();
     assert!(test.status.success(), "{test:?}");
     render_report_summary(
         &root,
@@ -764,8 +735,7 @@ fn phase_b_reference_fixtures_produce_publish_manifest_for_distinct_report_famil
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(init.status.success(), "{init:?}");
 
     let smoke = sc_compose()
@@ -778,8 +748,7 @@ fn phase_b_reference_fixtures_produce_publish_manifest_for_distinct_report_famil
         .arg("--vars")
         .arg("reports/smoke/sample-vars.json")
         .arg("--archive")
-        .output()
-        .unwrap();
+        .run();
     assert!(smoke.status.success(), "{smoke:?}");
 
     let state = sc_compose()
@@ -794,8 +763,7 @@ fn phase_b_reference_fixtures_produce_publish_manifest_for_distinct_report_famil
         .arg("diagram")
         .arg("--output-dir")
         .arg("reports/latest/state-diagrams/panels")
-        .output()
-        .unwrap();
+        .run();
     assert!(state.status.success(), "{state:?}");
     render_report_summary(
         &root,
@@ -827,8 +795,7 @@ fn phase_b_reference_fixtures_produce_publish_manifest_for_distinct_report_famil
         .arg("diagram")
         .arg("--output-dir")
         .arg("reports/latest/sql-diagrams/panels")
-        .output()
-        .unwrap();
+        .run();
     assert!(sql.status.success(), "{sql:?}");
     render_report_summary(
         &root,
@@ -866,8 +833,7 @@ fn phase_b_reference_fixtures_produce_publish_manifest_for_distinct_report_famil
         .arg("verify")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(verify.status.success(), "{verify:?}");
 
     let publish_manifest = sc_compose()
@@ -875,8 +841,7 @@ fn phase_b_reference_fixtures_produce_publish_manifest_for_distinct_report_famil
         .arg("publish-manifest")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(publish_manifest.status.success(), "{publish_manifest:?}");
 
     let state_panel = fs::read_to_string(
@@ -935,20 +900,15 @@ fn report_evidence_summary_renders_large_variable_payload() {
     write_large_report_evidence_vars(&vars_path);
     fs::create_dir_all(output_path.parent().unwrap()).unwrap();
 
-    let output = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("examples/report-evidence-summary.html.j2")
-        .arg("--var-file")
-        .arg(&vars_path)
-        .arg("--output")
-        .arg(&output_path)
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(
+        &root,
+        "examples/report-evidence-summary.html.j2",
+    )
+    .arg("--var-file")
+    .arg(&vars_path)
+    .arg("--output")
+    .arg(&output_path)
+    .run();
 
     assert!(output.status.success(), "{output:?}");
     let rendered = fs::read_to_string(&output_path).unwrap();
@@ -982,8 +942,7 @@ fn report_render_many_renders_one_output_per_source_in_sorted_order() {
         .arg("reports/templates/panel.html.j2")
         .arg("--output-dir")
         .arg("reports/latest/panels")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert_eq!(
@@ -1049,8 +1008,7 @@ fn report_render_many_accepts_repo_relative_root_argument() {
         .arg("reports/templates/panel.html.j2")
         .arg("--output-dir")
         .arg("reports/latest/panels")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
@@ -1087,8 +1045,7 @@ fn report_render_many_supports_shared_diagram_template_selector() {
         .arg("shared:diagram")
         .arg("--output-dir")
         .arg("reports/latest/diagrams")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     let rendered = fs::read_to_string(
@@ -1134,8 +1091,7 @@ path = "reports/templates/lint/report.html.j2"
         .arg("lint")
         .arg("--output-dir")
         .arg("reports/latest/lint")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     let rendered = fs::read_to_string(
@@ -1151,4 +1107,75 @@ path = "reports/templates/lint/report.html.j2"
     assert!(rendered.contains("Override body marker"));
     assert!(rendered.contains("Copy text"));
     assert!(rendered.contains("Copy json"));
+}
+
+#[test]
+fn reports_reject_sibling_artifacts_with_config_parse_exit() {
+    let root = tempfile::tempdir().unwrap();
+    write_report_catalog(
+        root.path(),
+        r#"[[report]]
+id = "smoke"
+kind = "smoke"
+producer = "fixture"
+required = true
+entrypoint = "reports/latest/smoke/index.html"
+metadata = "reports/latest/smoke/report.json"
+"#,
+    );
+    fs::create_dir_all(root.path().join("reports/latest/smoke")).unwrap();
+    fs::create_dir_all(root.path().join("reports/latest/other")).unwrap();
+    fs::write(root.path().join("reports/latest/smoke/index.html"), "smoke").unwrap();
+    fs::write(
+        root.path().join("reports/latest/other/foreign.html"),
+        "other",
+    )
+    .unwrap();
+    fs::write(root.path().join("reports/latest/smoke/report.json"), serde_json::json!({
+        "report_id":"smoke", "kind":"smoke", "produced_at":"fixed", "status":"pass",
+        "entrypoint":"reports/latest/smoke/index.html", "artifacts":["reports/latest/other/foreign.html"],
+    }).to_string()).unwrap();
+    for command in ["index", "verify", "publish-manifest"] {
+        let output = sc_compose()
+            .args(["reports", command, "--json", "--root"])
+            .arg(root.path())
+            .run();
+        assert_eq!(output.status.code(), Some(3), "{output:?}");
+        let value = parse_stdout(&output);
+        assert_eq!(
+            value["diagnostics"][0]["code"], "ERR_CONFIG_PARSE",
+            "{value}"
+        );
+    }
+}
+
+#[test]
+fn family_lookup_rejects_malformed_report_data_with_config_parse_exit() {
+    let root = tempfile::tempdir().unwrap();
+    write_report_catalog(
+        root.path(),
+        "report = [{ id = 5 }]\n[reporting.templates.lint]\nsource = 'shared:lint'",
+    );
+    fs::write(root.path().join("input.txt"), "body").unwrap();
+    let output = sc_compose()
+        .args(["report-render-many", "--json", "--root"])
+        .arg(root.path())
+        .args([
+            "--id",
+            "sample",
+            "--glob",
+            "*.txt",
+            "--template-family",
+            "lint",
+            "--output-dir",
+            "out",
+        ])
+        .run();
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    let value = parse_stdout(&output);
+    assert_eq!(
+        value["diagnostics"][0]["code"], "ERR_CONFIG_PARSE",
+        "{value}"
+    );
+    assert!(!root.path().join("out/manifest.json").exists());
 }

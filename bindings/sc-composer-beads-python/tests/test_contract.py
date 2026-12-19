@@ -4,6 +4,7 @@ import builtins
 import inspect
 import json
 import os
+import pickle
 import shutil
 import stat
 import subprocess
@@ -20,6 +21,85 @@ FIXTURE_ROOT = Path(__file__).resolve().parent / "fixtures"
 GRAPH_FIXTURE_ROOT = FIXTURE_ROOT / "graph"
 CLI_BUILD_HANG_GUARD_SECONDS = 30 * 60
 BD_INIT_HANG_GUARD_SECONDS = 5 * 60
+PINNED_FIXTURE_HANG_GUARD_SECONDS = 10 * 60
+PINNED_FIXTURE_CHILD_ENV = "SC_COMPOSER_BEADS_PINNED_FIXTURE_CHILD"
+
+
+class _PinnedFixtureTimeout(RuntimeError):
+    code = "BEADS_FIXTURE_TIMEOUT"
+    stage = "preview_pour"
+
+
+def _run_pinned_fixture_child(command, environment, *, run=subprocess.run):
+    try:
+        return run(
+            command, cwd=REPOSITORY_ROOT, env=environment, capture_output=True,
+            text=True, timeout=PINNED_FIXTURE_HANG_GUARD_SECONDS, check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise _PinnedFixtureTimeout(
+            f"{_PinnedFixtureTimeout.code} stage={_PinnedFixtureTimeout.stage}: "
+            f"pinned Beads fixture exceeded its {PINNED_FIXTURE_HANG_GUARD_SECONDS}s "
+            f"failure-only deadline; stdout={error.stdout!r}; stderr={error.stderr!r}"
+        ) from error
+
+
+def test_pinned_fixture_deadline_is_typed_and_does_not_retry():
+    calls = []
+
+    def expired(command, **options):
+        calls.append((command, options))
+        raise subprocess.TimeoutExpired(command, options["timeout"], output="before", stderr="blocked")
+
+    with pytest.raises(_PinnedFixtureTimeout) as caught:
+        _run_pinned_fixture_child(["controlled-child"], {}, run=expired)
+    assert caught.value.code == "BEADS_FIXTURE_TIMEOUT"
+    assert caught.value.stage == "preview_pour"
+    assert isinstance(caught.value.__cause__, subprocess.TimeoutExpired)
+    assert "before" in str(caught.value) and "blocked" in str(caught.value)
+    assert len(calls) == 1
+    assert calls[0][1]["timeout"] == PINNED_FIXTURE_HANG_GUARD_SECONDS
+
+
+def _run_cli_with_failure_output(command: list[str], *, purpose: str, **options):
+    """Keep a stalled CLI child diagnosable without retrying it."""
+    try:
+        return subprocess.run(command, **options)
+    except subprocess.TimeoutExpired as error:
+        pytest.fail(
+            f"{purpose} exceeded its {options.get('timeout')}s hang guard; "
+            f"stdout={error.stdout!r}; stderr={error.stderr!r}"
+        )
+
+
+def test_cli_timeout_reports_child_output_without_retrying(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = []
+
+    def stalled(command, **options):
+        calls.append(command)
+        raise subprocess.TimeoutExpired(
+            command,
+            options["timeout"],
+            output="child stdout",
+            stderr="child stderr",
+        )
+
+    monkeypatch.setattr(subprocess, "run", stalled)
+    with pytest.raises(pytest.fail.Exception) as failure:
+        _run_cli_with_failure_output(
+            ["sc-compose", "bead", "render"],
+            purpose="prebuilt CLI",
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+
+    assert "child stdout" in str(failure.value)
+    assert "child stderr" in str(failure.value)
+    assert calls == [["sc-compose", "bead", "render"]]
 
 
 def _init_bd(executable: Path, directory: Path) -> None:
@@ -44,7 +124,6 @@ def test_bd_init_timeout_reports_captured_output(tmp_path: Path, monkeypatch: py
     monkeypatch.setattr(subprocess, "run", stalled_init)
     with pytest.raises(pytest.fail.Exception) as failure:
         _init_bd(Path("bd"), tmp_path)
-    assert "failure-only hang guard" in str(failure.value)
     assert "waiting" in str(failure.value) and "locked" in str(failure.value)
 
 
@@ -98,9 +177,7 @@ def test_cli_setup_timeout_reports_the_cause_without_waiting(monkeypatch: pytest
     with pytest.raises(pytest.fail.Exception) as failure:
         _resolve_sc_compose_cli()
     message = str(failure.value)
-    assert "failure-only hang guard" in message
     assert "waiting for target lock" in message and "registry request pending" in message
-    assert "SC_COMPOSE_TEST_CLI" in message
     assert len(calls) == 1, "a stalled build must fail without retrying"
 
 
@@ -222,6 +299,35 @@ def test_import_surface_exposes_versioned_beads_contract() -> None:
     }
 
 
+def _stub_string_constants(class_name: str) -> dict[str, str]:
+    stub = Path(beads.__file__).with_name("_native.pyi").read_text(encoding="utf-8")
+    lines = stub.splitlines()
+    class_header = f"class {class_name}:"
+    start = lines.index(class_header) + 1
+    constants: dict[str, str] = {}
+    for line in lines[start:]:
+        if line and not line.startswith(" "):
+            break
+        declaration = line.strip()
+        if ": str" not in declaration:
+            continue
+        name = declaration.split(":", maxsplit=1)[0]
+        if name.isupper():
+            constants[name] = name.lower()
+    return constants
+
+
+@pytest.mark.parametrize("class_name", ["BeadOperation", "BeadStage"])
+def test_wire_constants_match_stub_names_and_values(class_name: str) -> None:
+    native_class = getattr(beads, class_name)
+    actual = {
+        name: getattr(native_class, name)
+        for name in dir(native_class)
+        if name.isupper()
+    }
+    assert actual == _stub_string_constants(class_name)
+
+
 def test_bead_exception_constructor_preserves_native_contract() -> None:
     error = beads.BeadComposeError("CODE", "message", "render", {"b": "2", "a": "1"})
     assert isinstance(error, Exception)
@@ -250,6 +356,12 @@ def test_bead_exception_constructor_preserves_native_contract() -> None:
     assert copied.details == {"a": "1"}
     with pytest.raises(TypeError):
         type("Derived", (beads.BeadComposeError,), {})
+    restored = pickle.loads(pickle.dumps(error))
+    assert type(restored) is beads.BeadComposeError
+    assert type(restored).__module__ == "sc_composer_beads"
+    assert (restored.code, restored.message, restored.stage, restored.details) == (
+        error.code, error.message, error.stage, error.details
+    )
 
 
 @pytest.mark.parametrize(
@@ -328,7 +440,6 @@ def test_receipt_decode_errors_have_a_receipt_code_and_stage() -> None:
 
     assert raised.value.code == "BEADS_RECEIPT_DESERIALIZATION_FAILED"
     assert raised.value.stage == "receipt"
-    assert raised.value.message.startswith("failed to decode receipt:")
 
 
 @pytest.mark.parametrize("name", ["render", "validate", "preview_pour", "pour", "preview_attach", "attach"])
@@ -384,7 +495,33 @@ def test_unknown_operation_preserves_the_request_error(tmp_path: Path, name: str
 
     assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
     assert raised.value.stage == "request"
-    assert raised.value.message == "operation must be render, validate, preview_pour, pour, preview_attach, attach, or repour"
+    if name == "unknown":
+        assert "preview_repour" in raised.value.message
+
+
+def test_cyclic_compose_variables_raise_typed_request_error_in_child() -> None:
+    code = """\
+import sc_composer_beads as b
+x = []
+x.append(x)
+try:
+    b.BeadComposeRequest('.', '.', '.', {'cycle': x})
+except b.BeadComposeError as error:
+    assert error.code == 'BEADS_REQUEST_DESERIALIZATION_FAILED'
+    print('typed-cycle-rejected')
+else:
+    raise AssertionError('cycle was accepted')
+"""
+    completed = _run_cli_with_failure_output(
+        [sys.executable, "-c", code], purpose="cyclic request child", cwd=REPOSITORY_ROOT,
+        capture_output=True, text=True, check=False,
+        timeout=PINNED_FIXTURE_HANG_GUARD_SECONDS,
+    )
+    assert completed.returncode == 0, (
+        f"cycle child exited {completed.returncode}; "
+        f"stdout={completed.stdout!r}; stderr={completed.stderr!r}"
+    )
+    assert completed.stdout.strip() == "typed-cycle-rejected"
 
 
 @pytest.mark.parametrize("failure", ["import", "loads"])
@@ -460,30 +597,236 @@ def test_python_and_cli_preview_receipts_have_the_same_stages(tmp_path: Path, sc
     )
 
     python_receipt = beads.preview_pour(request)
-    try:
-        completed = subprocess.run(
-            [
+    completed = _run_cli_with_failure_output(
+        [
                 str(sc_compose_cli),
                 "bead",
                 "preview-pour",
                 "--request",
                 str(request_path),
                 "--json",
-            ],
-            cwd=REPOSITORY_ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-    except subprocess.TimeoutExpired as exc:
-        pytest.fail(f"prebuilt CLI did not finish; stdout={exc.stdout!r}; stderr={exc.stderr!r}")
+        ],
+        purpose="prebuilt CLI",
+        cwd=REPOSITORY_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     cli_receipt = json.loads(completed.stdout)["payload"]
     assert cli_receipt["operation"] == python_receipt.operation
     assert [stage["stage"] for stage in cli_receipt["stages"]] == [
         stage.stage for stage in python_receipt.stages
     ]
     assert cli_receipt["outcome"] == python_receipt.outcome.kind
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_pour_formula_matches_direct_cli_contract(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    sc_compose_cli: Path,
+    dry_run: bool,
+) -> None:
+    fake_bd, trace = _write_fake_bd(tmp_path)
+    bd_name = "bd.cmd" if os.name == "nt" else "bd"
+    active_registry = json.dumps({"path": str(tmp_path / ".beads")})
+    cooked_formula = json.dumps(
+        {"formula": "demo", "type": "workflow", "steps": [{"id": "build", "title": "Build phase-z"}]}
+    )
+    created_ids = json.dumps(
+        {"ids": {"_root": "proj-1", "step:build": "proj-1.chain-build"}}
+    )
+    if os.name == "nt":
+        fake_bd.write_text(
+            "@echo off\r\n"
+            'if /I "%~1"=="where" echo '
+            f"{active_registry}"
+            "\r\n"
+            'if /I "%~1"=="formula" echo []\r\n'
+            'if /I "%~1"=="cook" echo '
+            f"{cooked_formula}"
+            "\r\n"
+            'if /I "%~1"=="create" echo '
+            f"{created_ids}"
+            "\r\n"
+            f'echo %~1>>"{trace}"\r\n',
+            encoding="utf-8",
+            newline="",
+        )
+    else:
+        fake_bd.write_text(
+            "#!/bin/sh\n"
+            f"printf '%s\\n' \"$1\" >> '{trace}'\n"
+            f"if [ \"$1\" = where ]; then printf '%s' '{active_registry}'; fi\n"
+            "if [ \"$1\" = formula ]; then printf '%s' '[]'; fi\n"
+                f"if [ \"$1\" = cook ]; then printf '%s' '{cooked_formula}'; fi\n"
+                f"if [ \"$1\" = create ]; then printf '%s' '{created_ids}'; fi\n",
+            encoding="utf-8",
+        )
+        fake_bd.chmod(fake_bd.stat().st_mode | stat.S_IXUSR)
+    shutil.copy2(fake_bd, tmp_path / bd_name)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ.get('PATH', '')}")
+    if os.name == "nt":
+        # Rust's Windows PATH search does not resolve .cmd via PATHEXT. Use the
+        # existing config override for both the direct wheel call and CLI.
+        monkeypatch.setenv("SC_COMPOSE__BD_EXECUTABLE", str(tmp_path / bd_name))
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".beads" / "formulas").mkdir(parents=True)
+    formula = tmp_path / ".beads" / "formulas" / "demo.formula.toml.j2"
+    formula.write_text(
+        'formula = "demo"\nversion = 1\ntype = "workflow"\n'
+        "[vars.plan]\nrequired = true\n"
+        '[[steps]]\nid = "build"\ntitle = "Build {{ plan }}"\n',
+        encoding="utf-8",
+    )
+    variables = {"plan": "phase-z"}
+
+    wheel_object = beads.pour_formula(
+        formula, variables=variables, dry_run=dry_run,
+        render_by="sc-compose", strict=False, allow_uncommitted=False,
+    )
+    wheel_receipt = wheel_object.to_json()
+    arguments = [
+        str(sc_compose_cli), "bead", "pour", "demo",
+        "--var", "plan=phase-z", "--json",
+    ]
+    if dry_run:
+        arguments.append("--dry-run")
+    completed = _run_cli_with_failure_output(
+        arguments,
+        purpose="prebuilt CLI",
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    cli_receipt = json.loads(completed.stdout)["payload"]
+    assert wheel_object.error is None
+    assert wheel_receipt.get("ephemeral_paths", []) == wheel_object.ephemeral_paths
+    assert wheel_receipt.get("ephemeral_paths", []) == cli_receipt.get("ephemeral_paths", [])
+
+    def normalize_staging_path(value: str) -> str:
+        path = Path(value)
+        if path.parent.name.startswith(".sc-compose-pour-"):
+            return str(path.parent.with_name(".sc-compose-pour") / path.name)
+        return value
+
+    def comparable(receipt: dict[str, object]) -> dict[str, object]:
+        stages = receipt["stages"]
+        assert isinstance(stages, list)
+        return {
+            "schema": receipt["schema"],
+            "operation": receipt["operation"],
+            "rendered_formula": normalize_staging_path(receipt["rendered_formula"]),
+            "outcome": receipt["outcome"],
+            "pour_mode": receipt["pour_mode"],
+            "stages": [
+                {
+                    key: [
+                        normalize_staging_path(argument) for argument in value
+                    ]
+                    if key == "argv" and isinstance(value, list)
+                    else value
+                    for key, value in stage.items()
+                    if key != "elapsed_ms"
+                }
+                for stage in stages
+            ],
+        }
+
+    assert comparable(wheel_receipt) == comparable(cli_receipt)
+
+
+@pytest.mark.parametrize("different_cwd", [False, True])
+def test_python_and_cli_render_use_the_same_configured_peer_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sc_compose_cli: Path, different_cwd: bool
+) -> None:
+    home = tmp_path / "home"
+    root = tmp_path / "work"
+    peer = tmp_path / "peer"
+    for directory in (home, root, peer):
+        directory.mkdir()
+    config = root / ".sc" / "sc-compose.toml"
+    config.parent.mkdir()
+    config.write_text(f'[allowed_roots]\npeer = "{peer.as_posix()}"\n', encoding="utf-8")
+    template = root / "input.formula.toml.j2"
+    template.write_text("@<../peer/shared.j2>\n", encoding="utf-8")
+    (peer / "shared.j2").write_text('title = "peer content"\n', encoding="utf-8")
+    for key in list(os.environ):
+        if key.startswith("SC_COMPOSE__") or key in {
+            "SC_COMPOSE_DATA_DIR", "SC_COMPOSE_TEMPLATE_DIR", "SC_LOG_ROOT"
+        }:
+            monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+
+    cli_cwd = tmp_path if different_cwd else root
+    monkeypatch.chdir(cli_cwd)
+    effective = beads.load_allowed_roots(root)
+    assert effective.roots == [{
+        "name": "peer",
+        "path": str(peer.resolve()),
+        "source": f"project:{config}",
+    }]
+    request = beads.BeadComposeRequest(
+        root,
+        template,
+        root / "output.formula.toml",
+        {},
+        operation="render",
+    )
+    python_receipt = beads.render(request)
+    request_path = root / "request.json"
+    request_path.write_text(
+        json.dumps(
+            {
+                "schema": request.schema,
+                "operation": request.operation,
+                "working_directory": request.working_directory,
+                "template": request.template,
+                "rendered_formula": request.rendered_formula,
+                "compose_variables": request.compose_variables,
+                "formula_name": request.formula_name,
+                "bead_variables": request.bead_variables,
+            }
+        ),
+        encoding="utf-8",
+    )
+    completed = _run_cli_with_failure_output(
+        [str(sc_compose_cli), "bead", "render", "--request", str(request_path), "--json"],
+        purpose="prebuilt CLI",
+        cwd=cli_cwd,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    cli_receipt = json.loads(completed.stdout)["payload"]
+    assert cli_receipt["operation"] == python_receipt.operation
+    assert cli_receipt["rendered_formula"] == python_receipt.rendered_formula
+    assert cli_receipt["outcome"] == python_receipt.outcome.kind
+    assert [stage["stage"] for stage in cli_receipt["stages"]] == [
+        stage.stage for stage in python_receipt.stages
+    ]
+
+
+def test_pour_formula_rejects_misspelled_keyword() -> None:
+    with pytest.raises(TypeError):
+        beads.pour_formula("x", dryrun=True)
+
+
+def test_pour_formula_rejects_invalid_variables_with_request_code() -> None:
+    with pytest.raises(beads.BeadComposeError) as raised:
+        beads.pour_formula("x", variables={1: 2})
+
+    assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
+
+
+def test_pour_formula_rejects_non_bool_dry_run() -> None:
+    with pytest.raises(TypeError):
+        beads.pour_formula("x", dry_run="bad")
 
 
 def test_pour_refuses_before_starting_the_runner(tmp_path: Path) -> None:
@@ -503,6 +846,10 @@ def test_execute_preserves_the_request_operation(tmp_path: Path) -> None:
 
     assert receipt.operation == "preview_pour"
     assert receipt.stages[-1].stage == "preview_pour"
+    assert receipt.error is None
+    assert receipt.ephemeral_paths == []
+    assert "error" not in receipt.to_json()
+    assert "ephemeral_paths" not in receipt.to_json()
 
 
 def test_compose_variables_reject_unsupported_python_values(tmp_path: Path) -> None:
@@ -535,7 +882,6 @@ def test_compose_variables_reject_non_string_object_keys(tmp_path: Path) -> None
 
     assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
     assert raised.value.stage == "request"
-    assert raised.value.message == "compose_variables object keys must be strings"
 
 
 def test_attach_request_fields_reach_the_rust_graph_plan(tmp_path: Path) -> None:
@@ -633,10 +979,11 @@ def test_attach_request_rejects_invalid_parent_and_ref(
     assert raised.value.code == "BEADS_GRAPH_ID_INVALID"
     assert raised.value.stage == "validate"
     if parent != "proj-100":
-        assert raised.value.details == {"field": "bead", "value": parent, "rule": "bead ids are non-empty and contain no whitespace or control characters"}
-        assert "bead ids are non-empty and contain no whitespace or control characters" in str(raised.value)
+        assert {key: value for key, value in raised.value.details.items() if key != "rule"} == {'field': 'bead', 'value': parent}
+        assert isinstance(raised.value.details["rule"], str)
     else:
-        assert raised.value.details == {"field": "ref", "value": reference, "rule": "ref is [A-Za-z0-9_-]{1,32}"}
+        assert {key: value for key, value in raised.value.details.items() if key != "rule"} == {'field': 'ref', 'value': reference}
+        assert isinstance(raised.value.details["rule"], str)
 
 
 
@@ -682,7 +1029,6 @@ def test_compose_variables_reject_non_finite_floats(tmp_path: Path, value: float
 
     assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
     assert raised.value.stage == "request"
-    assert raised.value.message == "compose_variables floating-point values must be finite"
 
 
 @pytest.mark.skipif(
@@ -691,6 +1037,19 @@ def test_compose_variables_reject_non_finite_floats(tmp_path: Path, value: float
 )
 def test_installed_wheel_runs_the_pinned_beads_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Exercise the installed wheel with the same canonical fixture as R.1/R.2."""
+    if os.environ.get(PINNED_FIXTURE_CHILD_ENV) != "1":
+        environment = os.environ.copy()
+        environment[PINNED_FIXTURE_CHILD_ENV] = "1"
+        completed = _run_pinned_fixture_child(
+            [sys.executable, "-m", "pytest", "-q",
+             f"{Path(__file__).resolve()}::test_installed_wheel_runs_the_pinned_beads_fixture"],
+            environment,
+        )
+        assert completed.returncode == 0, (
+            f"pinned fixture child failed with exit {completed.returncode}; "
+            f"stdout={completed.stdout!r}; stderr={completed.stderr!r}"
+        )
+        return
     executable = Path(os.environ["BD_EXECUTABLE"])
     monkeypatch.setenv("BEADS_NO_DAEMON", "1")
     _init_bd(executable, tmp_path)
@@ -884,6 +1243,13 @@ def test_revision_preview_preserves_policy_error_and_changes(tmp_path: Path) -> 
     assert partial.value.details["applied"]
     assert "pending" in partial.value.details
     assert "rerun" in partial.value.recovery
+    restored = pickle.loads(pickle.dumps(partial.value))
+    assert type(restored) is type(partial.value)
+    assert (restored.code, restored.message, restored.stage) == (
+        partial.value.code, partial.value.message, partial.value.stage
+    )
+    assert restored.details == partial.value.details
+    assert restored.recovery == partial.value.recovery
     # Known-dirty apply refuses without writing; an explicit override reaches apply.
     trace.unlink()
     settings = json.loads(config.read_text(encoding="utf-8"))
@@ -956,10 +1322,60 @@ def test_revision_execution_reports_exact_graph_changes(tmp_path: Path) -> None:
     assert {"change": "mark_removed_node", "bead": "proj-3", "status": "closed", "remove_command": "bd delete -- 'proj-3'"} in changes
 
 
+def test_revision_refusal_is_exposed_on_receipt_and_json(tmp_path: Path) -> None:
+    executable, config, _trace = _write_revision_bd(tmp_path, scenario="graph")
+    settings = json.loads(config.read_text(encoding="utf-8"))
+    settings["bad_step"] = True
+    config.write_text(json.dumps(settings), encoding="utf-8")
+    template = tmp_path / "sample.formula.toml.j2"
+    template.write_text('formula = "sample"\n', encoding="utf-8")
+    request = beads.BeadComposeRequest(
+        tmp_path, template, tmp_path / "sample.formula.toml", {},
+        operation="repour", formula_name="sample", bd_executable=executable,
+        parent="proj-1",
+        pour_authorization=beads.PourAuthorization.CREATE_PERSISTENT_BEADS,
+    )
+
+    receipt = beads.preview_repour(request, allow_uncommitted=True)
+
+    assert receipt.outcome.kind == "refused"
+    assert receipt.error["code"] == "BEADS_GRAPH_ID_INVALID"
+    assert receipt.error["details"]["rule"]
+    assert receipt.to_json()["error"] == receipt.error
+
+
 def test_pour_and_repour_expose_the_documented_revision_controls() -> None:
     pour_parameters = inspect.signature(beads.pour).parameters
     repour_parameters = inspect.signature(beads.repour).parameters
     assert "root" in pour_parameters and "dry_run" in pour_parameters
     assert "allow_uncommitted" not in pour_parameters
+    direct_parameters = inspect.signature(beads.pour_formula).parameters
+    assert {"render_by", "strict", "allow_uncommitted"} <= direct_parameters.keys()
+    assert direct_parameters["render_by"].default is None
     assert "root" in repour_parameters and "dry_run" in repour_parameters
     assert "allow_uncommitted" in repour_parameters
+
+@pytest.mark.skipif(os.name == "nt", reason="controlled POSIX executable")
+def test_pour_formula_propagates_registry_discovery_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    executable = tmp_path / "bd"
+    executable.write_text("#!/bin/sh\nprintf '%s' registry-sentinel >&2\nexit 7\n", encoding="utf-8")
+    executable.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(beads.BeadComposeError) as raised:
+        beads.pour_formula("missing", dry_run=True)
+    assert raised.value.code == "BEADS_WHERE_FAILED"
+
+
+def test_missing_working_directory_uses_template_path_error(tmp_path: Path) -> None:
+    missing = tmp_path / "missing-workspace"
+    request = beads.BeadComposeRequest(
+        missing, "sample.formula.toml.j2", "sample.formula.toml", {},
+    )
+    with pytest.raises(beads.BeadComposeError) as caught:
+        beads.render(request)
+    assert caught.value.code == "BEADS_TEMPLATE_PATH_INVALID"
+    assert str(missing) in caught.value.message

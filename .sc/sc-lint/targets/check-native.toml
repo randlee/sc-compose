@@ -1,2 +1,0 @@
-command = "check.native"
-report_kind = "lint"

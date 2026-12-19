@@ -1,27 +1,11 @@
 use std::fs;
 
-use sc_composer_beads::{
-    BeadOperation, StdProcessRunner, execute_bead_request_with_runner, parse_request,
-};
+use sc_composer_beads::{BeadOperation, StdProcessRunner, parse_request};
 use serde_json::json;
 
-fn temp_root(label: &str) -> std::path::PathBuf {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
-    let nonce = NEXT_ROOT.fetch_add(1, Ordering::Relaxed);
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time after epoch")
-        .as_nanos();
-    let root = std::env::temp_dir().join(format!(
-        "adr0026-d6-{label}-{}-{timestamp}-{nonce}",
-        std::process::id()
-    ));
-    fs::create_dir_all(&root).expect("temporary root");
-    root
-}
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
+use fs_fixture::{temp_root, write_file};
 
 #[test]
 fn unknown_top_level_annotations_are_ignored_for_every_operation() {
@@ -60,11 +44,11 @@ fn request_template_suffix_is_not_enforced_when_rendered_extension_is_supported(
     let root = temp_root("template-suffix");
     let template = root.join("caller-template.source");
     let rendered_formula = root.join("result.formula.toml");
-    fs::write(&template, "title = \"suffix is caller-owned\"\n").expect("template");
+    write_file(&template, "title = \"suffix is caller-owned\"\n");
     let request = json!({
         "schema": "sc-compose/beads/v1",
         "operation": "render",
-        "working_directory": root,
+        "working_directory": root.to_path_buf(),
         "template": template,
         "rendered_formula": rendered_formula,
         "compose_variables": {},
@@ -74,8 +58,13 @@ fn request_template_suffix_is_not_enforced_when_rendered_extension_is_supported(
     let parsed =
         parse_request(&request.to_string()).expect("request with unconventional template suffix");
 
-    let receipt = execute_bead_request_with_runner(&parsed, &StdProcessRunner)
-        .expect("render with a caller-selected template suffix");
+    let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &parsed,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &StdProcessRunner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .expect("render with a caller-selected template suffix");
 
     assert_eq!(receipt.outcome, sc_composer_beads::BeadOutcome::Succeeded);
     assert_eq!(

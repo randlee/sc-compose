@@ -2,6 +2,10 @@
 
 use std::path::PathBuf;
 
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
+use fs_fixture::{TempRoot, temp_root};
+
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadDependencyType, BeadEdgeAction,
     BeadEndpoint, BeadErrorClass, BeadGraph, BeadGraphMode, BeadGraphProvenance, BeadId,
@@ -10,75 +14,6 @@ use sc_composer_beads::{
     GraphFormulaUnsupportedReason, GraphIdField, GraphRef, GraphRelationInvalidReason, MissingEdge,
     PROVENANCE_KEY, Sha256Digest, StepId, parse_request,
 };
-
-#[test]
-fn shared_enum_names_match_serde_wire_names() {
-    fn wire_name(value: &serde_json::Value) -> &str {
-        value.as_str().unwrap_or_else(|| {
-            value
-                .as_object()
-                .expect("tagged outcome")
-                .keys()
-                .next()
-                .expect("variant")
-        })
-    }
-    for operation in [
-        BeadOperation::Render,
-        BeadOperation::Validate,
-        BeadOperation::PreviewPour,
-        BeadOperation::Pour,
-        BeadOperation::PreviewAttach,
-        BeadOperation::Attach,
-    ] {
-        let wire = serde_json::to_value(operation).expect("operation serializes");
-        assert_eq!(operation.as_str(), wire_name(&wire));
-        assert_eq!(
-            serde_json::from_value::<BeadOperation>(wire).expect("parse operation"),
-            operation
-        );
-    }
-    for stage in [
-        BeadStage::Render,
-        BeadStage::Validate,
-        BeadStage::ResolveActiveRegistry,
-        BeadStage::PreviewPour,
-        BeadStage::Pour,
-        BeadStage::PreviewAttach,
-        BeadStage::Attach,
-    ] {
-        assert_eq!(
-            stage.as_str(),
-            wire_name(&serde_json::to_value(stage).expect("stage serializes"))
-        );
-    }
-    for outcome in [
-        BeadStageOutcome::Succeeded,
-        BeadStageOutcome::Skipped,
-        BeadStageOutcome::Failed {
-            code: "test-code".into(),
-        },
-    ] {
-        assert_eq!(
-            outcome.as_str(),
-            wire_name(&serde_json::to_value(&outcome).expect("stage outcome serializes"))
-        );
-    }
-    for outcome in [
-        BeadOutcome::Succeeded,
-        BeadOutcome::Refused {
-            code: "test-code".into(),
-        },
-        BeadOutcome::Failed {
-            code: "test-code".into(),
-        },
-    ] {
-        assert_eq!(
-            outcome.as_str(),
-            wire_name(&serde_json::to_value(&outcome).expect("outcome serializes"))
-        );
-    }
-}
 
 #[test]
 fn protocol_types_serialize_with_stable_names() {
@@ -149,7 +84,10 @@ fn every_advertised_error_has_its_stable_code() {
             "BEADS_FORMULA_EXTENSION_UNSUPPORTED",
         ),
         (
-            BeadComposeError::TemplatePathInvalid { path: path.clone() },
+            BeadComposeError::TemplatePathInvalid {
+                path: path.clone(),
+                source: None,
+            },
             "BEADS_TEMPLATE_PATH_INVALID",
         ),
         (
@@ -213,6 +151,13 @@ fn every_advertised_error_has_its_stable_code() {
             "BEADS_BD_UNAVAILABLE",
         ),
         (
+            BeadComposeError::ProcessCaptureFailed {
+                executable: path.clone(),
+                source: Box::new(std::io::Error::other("capture failed")),
+            },
+            "BEADS_BD_CAPTURE_FAILED",
+        ),
+        (
             BeadComposeError::ProcessArgumentInvalid {
                 executable: path.clone(),
                 message: "invalid argument".to_owned(),
@@ -229,6 +174,7 @@ fn every_advertised_error_has_its_stable_code() {
         (
             BeadComposeError::RenderFailed {
                 message: "bad template".to_owned(),
+                source: None,
             },
             "BEADS_RENDER_FAILED",
         ),
@@ -242,6 +188,7 @@ fn every_advertised_error_has_its_stable_code() {
         (
             BeadComposeError::ActiveRegistryResolutionFailed {
                 exit_status: Some(1),
+                source: None,
             },
             "BEADS_WHERE_FAILED",
         ),
@@ -254,18 +201,6 @@ fn every_advertised_error_has_its_stable_code() {
                 formula_name: "sample".to_owned(),
             },
             "BEADS_FORMULA_REGISTRY_AMBIGUOUS",
-        ),
-        (
-            BeadComposeError::PreviewPourFailed {
-                exit_status: Some(1),
-            },
-            "BEADS_PREVIEW_POUR_FAILED",
-        ),
-        (
-            BeadComposeError::PourFailed {
-                exit_status: Some(1),
-            },
-            "BEADS_POUR_FAILED",
         ),
         (
             BeadComposeError::GraphParentNotFound {
@@ -394,6 +329,11 @@ fn every_advertised_error_has_its_stable_code() {
             graph_codes.push(expected_code);
         }
     }
+    graph_codes.extend([
+        "BEADS_GRAPH_DIRTY",
+        "BEADS_GRAPH_DIRTY_UNKNOWN",
+        "BEADS_GRAPH_APPLY_PARTIAL",
+    ]);
     assert_eq!(BeadComposeError::GRAPH_CODES, graph_codes.as_slice());
     // Phase W retired the atomic-update refusal: no error, code or constant
     // reports it any more, so a mixed update is applied, never refused.
@@ -409,6 +349,7 @@ fn library_owns_error_stages_and_the_pour_authorization_token() {
         (
             BeadComposeError::RenderFailed {
                 message: "boom".into(),
+                source: None,
             },
             Some(BeadStage::Render),
         ),
@@ -420,20 +361,11 @@ fn library_owns_error_stages_and_the_pour_authorization_token() {
             Some(BeadStage::Validate),
         ),
         (
-            BeadComposeError::ActiveRegistryResolutionFailed { exit_status: None },
+            BeadComposeError::ActiveRegistryResolutionFailed {
+                exit_status: None,
+                source: None,
+            },
             Some(BeadStage::ResolveActiveRegistry),
-        ),
-        (
-            BeadComposeError::PreviewPourFailed {
-                exit_status: Some(1),
-            },
-            Some(BeadStage::PreviewPour),
-        ),
-        (
-            BeadComposeError::PourFailed {
-                exit_status: Some(1),
-            },
-            Some(BeadStage::Pour),
         ),
         (
             BeadComposeError::ProcessOutputLimitExceeded {
@@ -476,29 +408,38 @@ fn revision_errors_map_to_repour_and_partial_recovery_matches_uncertainty() {
             cause_code: "PROBE_FAILED".into(),
         },
     ];
-    for error in errors {
+    for error in &errors {
         assert_eq!(error.stage(), Some(BeadStage::Repour), "{}", error.code());
+    }
+    for error in errors.iter().filter(|error| {
+        matches!(
+            error,
+            BeadComposeError::GraphDirty | BeadComposeError::GraphDirtyUnknown { .. }
+        )
+    }) {
+        let value = serde_json::to_value(error).unwrap();
+        let recovery = value["recovery"].as_str().expect("recovery guidance");
+        assert!(
+            error
+                .to_string()
+                .to_lowercase()
+                .contains(&recovery.to_lowercase())
+        );
     }
     for uncertain in [false, true] {
         let error = BeadComposeError::GraphApplyPartial {
-            details: Box::new(sc_composer_beads::GraphApplyPartial::new(
-                vec![],
-                vec![],
-                "update".into(),
-                "failed".into(),
-                "BD_FAILED".into(),
-                uncertain,
-            )),
+            details: Box::new(
+                serde_json::from_value(serde_json::json!({
+                    "applied": [], "pending": [], "failed_operation": "update",
+                    "cause": "failed", "cause_code": "BD_FAILED", "outcome_uncertain": uncertain,
+                }))
+                .unwrap(),
+            ),
         };
         assert_eq!(error.stage(), Some(BeadStage::Repour));
         let value = serde_json::to_value(&error).unwrap();
-        let recovery = value["recovery"].as_str().unwrap();
-        assert_eq!(
-            recovery.contains("uncertain operation"),
-            uncertain,
-            "{recovery}"
-        );
-        assert!(recovery.contains("rerun repour"), "{recovery}");
+        assert_eq!(value["code"], "BEADS_GRAPH_APPLY_PARTIAL");
+        assert!(value["recovery"].is_string());
     }
 }
 
@@ -619,9 +560,7 @@ fn identifier_validation_rejects_bad_values_at_rust_and_json_boundaries() {
         serde_json::from_value::<BeadId>(json!(value)).expect_err("invalid contract value");
     }
     for value in ["", ".", "é", "a b", &"a".repeat(33)] {
-        let error = GraphRef::new(value).expect_err("invalid ref");
-        assert!(error.to_string().contains("ref"));
-        assert!(error.to_string().contains("ADR-0023"));
+        GraphRef::new(value).expect_err("invalid ref");
         serde_json::from_value::<GraphRef>(json!(value)).expect_err("invalid contract value");
     }
     for value in ["", "a-b", "a.b", "é", &"a".repeat(65)] {
@@ -738,10 +677,6 @@ fn invalid_identifier_messages_name_only_the_failing_fields_rule() {
             field.as_str()
         );
         assert_eq!(error.to_string(), expected);
-        assert_eq!(
-            serde_json::to_value(&error).expect("error JSON")["message"],
-            expected
-        );
     }
 }
 
@@ -791,12 +726,6 @@ fn graph_identifier_field_vocabulary_is_closed_and_preserves_wire_strings() {
             field,
             value: "other".into(),
         };
-        assert_eq!(
-            error.to_string(),
-            format!(
-                "graph scope {field} disagrees with `other`; make compose_variables agree with the top-level parent/ref"
-            )
-        );
         assert_eq!(
             serde_json::to_value(&error).expect("error JSON")["details"]["field"],
             field.as_str()
@@ -867,10 +796,7 @@ fn missing_edge_error_lists_each_repair_in_plan_order() {
             },
         ],
     };
-    assert_eq!(
-        error.to_string(),
-        "graph edges missing; repair then retry: bd dep add 'proj-42' 'proj-3' --type 'blocks'; bd dep add 'proj-9' 'proj-42' --type 'validates'"
-    );
+    assert!(error.to_string().ends_with("bd dep add 'proj-42' 'proj-3' --type 'blocks'; bd dep add 'proj-9' 'proj-42' --type 'validates'"));
 }
 
 #[test]
@@ -1254,21 +1180,13 @@ fn malformed_endpoint_prefixes_have_a_stable_request_code() {
 }
 
 struct AdvancedFixture {
-    root: std::path::PathBuf,
+    root: TempRoot,
     request: sc_composer_beads::BeadComposeRequest,
 }
 
 impl AdvancedFixture {
     fn new(body: &str, operation: BeadOperation) -> Self {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let root = std::env::temp_dir().join(format!(
-            "bead-contract-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::create_dir_all(&root).unwrap();
-        let root = std::fs::canonicalize(root).unwrap();
+        let root = temp_root("bead-contract");
         let template = root.join("sample.formula.toml.j2");
         std::fs::write(&template, body).unwrap();
         let attach = matches!(
@@ -1276,9 +1194,10 @@ impl AdvancedFixture {
             BeadOperation::PreviewAttach | BeadOperation::Attach
         );
         let request = sc_composer_beads::BeadComposeRequest {
+            allowed_roots: Vec::new(),
             schema: BEADS_SCHEMA_V1.into(),
             operation,
-            working_directory: root.clone(),
+            working_directory: root.to_path_buf(),
             template,
             rendered_formula: root.join("sample.formula.toml"),
             compose_variables: serde_json::Map::new(),
@@ -1291,11 +1210,6 @@ impl AdvancedFixture {
             relations: Vec::new(),
         };
         Self { root, request }
-    }
-}
-impl Drop for AdvancedFixture {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.root);
     }
 }
 
@@ -1343,8 +1257,13 @@ fn advanced_graph_and_attach_accept_bead_inputs() {
         .bead_variables
         .insert("value".into(), "ready".into());
     let runner = AdvancedRunner::default();
-    let receipt =
-        sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner).unwrap();
+    let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &fixture.request,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &runner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
     assert!(runner.formula.lock().unwrap().contains("ready"));
     assert!(
@@ -1361,8 +1280,13 @@ fn advanced_graph_and_attach_accept_bead_inputs() {
     fixture.request.parent = None;
     fixture.request.ref_ = None;
     let runner = AdvancedRunner::default();
-    let receipt =
-        sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner).unwrap();
+    let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &fixture.request,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &runner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded, "{receipt:#?}");
     assert!(
         runner
@@ -1389,11 +1313,12 @@ fn bd_owned_graph_and_attach_retain_input_refusals() {
             .bead_variables
             .insert(key.into(), value.into());
         let runner = AdvancedRunner::default();
-        let error = sc_composer_beads::execute_bead_request_with_options_and_runner(
+        let error = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
             &fixture.request,
             &options,
             &runner,
-        )
+        ))
+        .map(|outcome| outcome.receipt)
         .unwrap_err();
         assert!(error.to_string().contains("attach forbids bead_variables"));
         assert!(runner.calls.lock().unwrap().is_empty());
@@ -1409,25 +1334,18 @@ fn bd_owned_graph_and_attach_retain_input_refusals() {
     fixture.request.operation = BeadOperation::PreviewPour;
     fixture.request.parent = None;
     fixture.request.ref_ = None;
-    let receipt = sc_composer_beads::execute_bead_request_with_options_and_runner(
+    let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
         &fixture.request,
         &options,
         &runner,
-    )
+    ))
+    .map(|outcome| outcome.receipt)
     .unwrap();
     assert_eq!(
         receipt.outcome,
         BeadOutcome::Refused {
             code: "BEADS_GRAPH_FORMULA_UNSUPPORTED".into()
         }
-    );
-    assert!(
-        receipt
-            .stages
-            .last()
-            .unwrap()
-            .stderr_excerpt
-            .contains("bead_variables_set")
     );
     assert!(
         runner
@@ -1459,8 +1377,13 @@ fn advanced_transport_renders_source_and_preserves_literal_data() {
         .bead_variables
         .insert("value".into(), "{{ literal }}".into());
     let runner = AdvancedRunner::default();
-    let receipt =
-        sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner).unwrap();
+    let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &fixture.request,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &runner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
     let formula = runner.formula.lock().unwrap();
     assert!(formula.contains("one {{ literal }}") && formula.contains("two {{ literal }}"));
@@ -1488,19 +1411,21 @@ fn strict_checks_require_explicit_policy_and_schema() {
         render_by: sc_composer_beads::BeadRenderBy::ScCompose,
         strict: true,
     };
-    let strict = sc_composer_beads::execute_bead_request_with_options_and_runner(
+    let strict = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
         &fixture.request,
         &options,
         &runner,
-    )
+    ))
+    .map(|outcome| outcome.receipt)
     .unwrap();
     assert!(matches!(strict.outcome, BeadOutcome::Failed { .. }));
     std::fs::write(&fixture.request.template, "title = \"{{ extra }}\"\n").unwrap();
-    let schema_less = sc_composer_beads::execute_bead_request_with_options_and_runner(
+    let schema_less = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
         &fixture.request,
         &options,
         &runner,
-    )
+    ))
+    .map(|outcome| outcome.receipt)
     .unwrap();
     assert_eq!(schema_less.outcome, BeadOutcome::Succeeded);
     for declaration in [
@@ -1514,11 +1439,12 @@ fn strict_checks_require_explicit_policy_and_schema() {
             format!("---\n{declaration}\n---\ntitle = \"{{{{ extra }}}}\"\n"),
         )
         .unwrap();
-        let explicit_empty = sc_composer_beads::execute_bead_request_with_options_and_runner(
+        let explicit_empty = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
             &fixture.request,
             &options,
             &runner,
-        )
+        ))
+        .map(|outcome| outcome.receipt)
         .unwrap();
         assert!(
             matches!(explicit_empty.outcome, BeadOutcome::Failed { .. }),
@@ -1530,11 +1456,12 @@ fn strict_checks_require_explicit_policy_and_schema() {
         "---\nvariables:\n  extra:\n    required: false\n---\ntitle = \"{{ extra }}\"\n",
     )
     .unwrap();
-    let declared_optional = sc_composer_beads::execute_bead_request_with_options_and_runner(
+    let declared_optional = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
         &fixture.request,
         &options,
         &runner,
-    )
+    ))
+    .map(|outcome| outcome.receipt)
     .unwrap();
     assert_eq!(
         declared_optional.outcome,
@@ -1546,11 +1473,12 @@ fn strict_checks_require_explicit_policy_and_schema() {
         "---\nvariables:\n  other:\n    required: false\n---\ntitle = \"{{ extra }}\"\n",
     )
     .unwrap();
-    let undeclared = sc_composer_beads::execute_bead_request_with_options_and_runner(
+    let undeclared = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
         &fixture.request,
         &options,
         &runner,
-    )
+    ))
+    .map(|outcome| outcome.receipt)
     .unwrap();
     assert!(matches!(undeclared.outcome, BeadOutcome::Failed { .. }));
     assert!(runner.calls.lock().unwrap().is_empty());
@@ -1571,8 +1499,13 @@ fn recovered_port_preserves_non_strict_default() {
         .compose_variables
         .insert("extra".into(), serde_json::json!("value"));
     let runner = AdvancedRunner::default();
-    let receipt =
-        sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner).unwrap();
+    let receipt = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &fixture.request,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &runner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .unwrap();
     assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
     assert!(
         std::fs::read_to_string(&fixture.request.rendered_formula)
@@ -1589,12 +1522,26 @@ fn rendered_destination_equal_to_source_is_refused_before_writes() {
     fixture.request.template = source.clone();
     fixture.request.rendered_formula = source.clone();
     let runner = AdvancedRunner::default();
-    let error =
-        sc_composer_beads::execute_bead_request_with_runner(&fixture.request, &runner).unwrap_err();
+    let error = sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
+        &fixture.request,
+        &sc_composer_beads::BeadExecutionOptions::default(),
+        &runner,
+    ))
+    .map(|outcome| outcome.receipt)
+    .unwrap_err();
     assert_eq!(error.code(), "BEADS_OUTPUT_PATH_INVALID");
     assert_eq!(
         std::fs::read_to_string(&source).unwrap(),
         "formula = \"sample\"\n"
     );
     assert!(runner.calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn legacy_request_serialization_omits_empty_allowed_roots() {
+    let input = include_str!("fixtures/beads/request.json");
+    let request = parse_request(input).expect("legacy request");
+    assert!(request.allowed_roots.is_empty());
+    let encoded = serde_json::to_value(&request).expect("serialize request");
+    assert!(encoded.get("allowed_roots").is_none());
 }

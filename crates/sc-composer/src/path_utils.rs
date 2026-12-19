@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Normalize a path string to forward slashes for stable JSON and diagnostics.
 #[must_use]
@@ -7,4 +7,162 @@ pub fn to_forward_slash(path: &Path) -> String {
     let verbatim_prefix: String = ['\\', '\\', '?', '\\'].iter().collect();
     let path = path.strip_prefix(&verbatim_prefix).unwrap_or(&path);
     path.replace('\\', "/")
+}
+
+/// Normalize paths to forward slashes, preserving their input order.
+#[must_use]
+pub fn to_forward_slash_all(paths: &[PathBuf]) -> Vec<String> {
+    paths.iter().map(|path| to_forward_slash(path)).collect()
+}
+
+/// Plan an output path using an explicit path or the caller's profile id.
+#[must_use]
+pub fn derived_output_path(
+    request: &crate::ComposeRequest,
+    explicit: Option<&Path>,
+    id: &str,
+) -> PathBuf {
+    if let Some(path) = explicit {
+        return path.to_path_buf();
+    }
+    match &request.mode {
+        crate::ComposeMode::File { template_path } => strip_j2_suffix(template_path),
+        crate::ComposeMode::Profile { name, .. } => request
+            .root
+            .as_path()
+            .join(".prompts")
+            .join(format!("{name}-{id}.md")),
+    }
+}
+
+fn strip_j2_suffix(path: &Path) -> PathBuf {
+    let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+        return path.to_path_buf();
+    };
+    let Some(stripped) = file_name.strip_suffix(".j2") else {
+        return path.to_path_buf();
+    };
+
+    let mut rebuilt = path.to_path_buf();
+    rebuilt.set_file_name(stripped);
+    rebuilt
+}
+
+/// Choose a readable path spelling while preserving Windows filesystem identity.
+///
+/// Existing Windows paths use their canonical spelling, removing a verbatim
+/// prefix only when the shorter spelling resolves to the same canonical path.
+/// Missing Windows paths use lexical display; other platforms are unchanged.
+#[must_use]
+pub fn display_path(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        if let Ok(canonical) = path.canonicalize() {
+            return canonical_display_with(&canonical, Path::canonicalize);
+        }
+        lexical_display(path)
+    }
+    #[cfg(not(windows))]
+    path.to_path_buf()
+}
+
+#[cfg(windows)]
+fn canonical_display_with(
+    path: &Path,
+    canonicalize: impl FnOnce(&Path) -> std::io::Result<PathBuf>,
+) -> PathBuf {
+    let shortened = lexical_display(path);
+    if shortened.as_path() != path && canonicalize(&shortened).ok().as_deref() == Some(path) {
+        shortened
+    } else {
+        path.to_path_buf()
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn lexical_display(path: &Path) -> PathBuf {
+    path.to_path_buf()
+}
+
+#[cfg(windows)]
+pub(crate) fn lexical_display(path: &Path) -> PathBuf {
+    use std::ffi::OsString;
+    use std::path::{Component, Prefix};
+    let mut components = path.components();
+    let Some(Component::Prefix(prefix)) = components.next() else {
+        return path.to_path_buf();
+    };
+    let mut shortened = match prefix.kind() {
+        Prefix::VerbatimDisk(drive) => PathBuf::from(format!("{}:\\", char::from(drive))),
+        Prefix::VerbatimUNC(server, share) => {
+            let mut prefix = OsString::from(r"\\");
+            prefix.push(server);
+            prefix.push(r"\");
+            prefix.push(share);
+            prefix.push(r"\");
+            PathBuf::from(prefix)
+        }
+        _ => return path.to_path_buf(),
+    };
+    for component in components {
+        if !matches!(component, Component::RootDir) {
+            shortened.push(component.as_os_str());
+        }
+    }
+    shortened
+}
+
+#[cfg(all(test, windows))]
+mod display_tests {
+    use super::*;
+    use crate::fs_fixture::temp_root;
+
+    #[test]
+    fn canonical_disk_path_round_trips() {
+        let temp = temp_root("display-canonical-path");
+        let file = temp.join("outside.md");
+        std::fs::write(&file, "outside").unwrap();
+        let canonical = file.canonicalize().unwrap();
+        let displayed = display_path(&canonical);
+        assert!(!displayed.to_string_lossy().starts_with(r"\\?\"));
+        assert_eq!(displayed.canonicalize().unwrap(), canonical);
+    }
+
+    #[test]
+    fn missing_disk_path_shortens_only_the_verbatim_prefix() {
+        let root = temp_root("display-missing-path");
+        let canonical = root.canonicalize().unwrap();
+        let missing = canonical.join("missing").join("leaf.md");
+        assert!(!missing.exists());
+        assert_eq!(
+            display_path(&missing),
+            display_path(&canonical).join("missing").join("leaf.md")
+        );
+        assert!(
+            !display_path(&missing)
+                .to_string_lossy()
+                .starts_with(r"\\?\")
+        );
+    }
+
+    #[test]
+    fn lexical_unc_display_retains_the_missing_suffix() {
+        assert_eq!(
+            lexical_display(Path::new(r"\\?\UNC\server\share\missing\leaf.md")),
+            Path::new(r"\\server\share\missing\leaf.md")
+        );
+    }
+
+    #[test]
+    fn generated_unc_path_requires_a_matching_round_trip() {
+        let canonical = Path::new(r"\\?\UNC\server\share\outside.md");
+        let displayed = canonical_display_with(canonical, |path| {
+            assert_eq!(path, Path::new(r"\\server\share\outside.md"));
+            Ok(canonical.to_path_buf())
+        });
+        assert_eq!(displayed, Path::new(r"\\server\share\outside.md"));
+        let retained =
+            canonical_display_with(canonical, |_| Err(std::io::Error::other("controlled")));
+        assert_eq!(retained, canonical);
+    }
 }

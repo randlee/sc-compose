@@ -14,6 +14,30 @@ pub struct DiagnosticEnvelope<T> {
 }
 
 impl<T> DiagnosticEnvelope<T> {
+    /// Attach causes and hints to the first error diagnostic, if present.
+    ///
+    /// A cause already printed at the end of its message is removed there so
+    /// the structured cause is presented exactly once.
+    pub fn attach_error_details(
+        diagnostics: &mut [Diagnostic],
+        causes: &[String],
+        hints: &[String],
+    ) {
+        if let Some(diagnostic) = diagnostics
+            .iter_mut()
+            .find(|d| d.severity == super::DiagnosticSeverity::Error)
+        {
+            for cause in causes.iter().rev() {
+                let suffix = format!(": {cause}");
+                while let Some(message) = diagnostic.message.strip_suffix(&suffix) {
+                    diagnostic.message = message.to_owned();
+                }
+            }
+            diagnostic.cause = (!causes.is_empty()).then(|| causes.to_vec());
+            diagnostic.hints = (!hints.is_empty()).then(|| hints.to_vec());
+        }
+    }
+
     /// Create a versioned diagnostics envelope for a payload.
     #[must_use]
     pub fn new(payload: T, diagnostics: Vec<Diagnostic>) -> Self {
@@ -33,6 +57,37 @@ mod tests {
         DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticCode, DiagnosticEnvelope,
         DiagnosticSeverity,
     };
+
+    #[test]
+    fn error_details_are_optional_and_do_not_duplicate_cause() {
+        let mut diagnostics = vec![
+            Diagnostic::new(
+                DiagnosticSeverity::Warning,
+                DiagnosticCode::WarnConfigUnknownKey,
+                "warning",
+            ),
+            Diagnostic::new(
+                DiagnosticSeverity::Error,
+                DiagnosticCode::ErrConfigRead,
+                "open failed: missing: missing",
+            ),
+        ];
+        DiagnosticEnvelope::<serde_json::Value>::attach_error_details(
+            &mut diagnostics,
+            &["missing".to_owned()],
+            &["inspect".to_owned()],
+        );
+        let envelope = DiagnosticEnvelope::new(json!({}), diagnostics);
+        let value = serde_json::to_value(&envelope).unwrap();
+        assert!(value["diagnostics"][0].get("cause").is_none());
+        assert!(value["diagnostics"][0].get("hints").is_none());
+        assert_eq!(value["diagnostics"][1]["message"], "open failed");
+        assert_eq!(value["diagnostics"][1]["cause"], json!(["missing"]));
+        assert_eq!(value["diagnostics"][1]["hints"], json!(["inspect"]));
+        let restored: DiagnosticEnvelope<serde_json::Value> =
+            serde_json::from_value(value).unwrap();
+        assert_eq!(restored, envelope);
+    }
 
     #[test]
     fn public_diagnostics_facade_names_remain_stable() {

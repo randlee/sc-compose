@@ -1,3 +1,4 @@
+use crate::messages::INCLUDE_PATH_ESCAPES;
 use std::path::{Path, PathBuf};
 
 use super::super::path_containment::{Canonicalization, canonicalize_within_roots};
@@ -36,43 +37,20 @@ pub(super) fn canonicalize_include(
     match canonicalize_within_roots(candidate, &root, allowed_roots) {
         Ok(Canonicalization::Existing(canonical)) => Ok(canonical),
         Ok(Canonicalization::Missing { candidate, source }) => {
-            let (code, message) =
-                match crate::diagnostics::classify_filesystem_error(&candidate, &source) {
-                    crate::diagnostics::FilesystemErrorClass::IsADirectory => (
-                        DiagnosticCode::ErrIncludeIsADirectory,
-                        format!(
-                            "include target is a directory, not a file: {}",
-                            candidate.display()
-                        ),
-                    ),
-                    crate::diagnostics::FilesystemErrorClass::FilesystemLoop => (
-                        DiagnosticCode::ErrIncludeFilesystemLoop,
-                        format!(
-                            "include path is a filesystem symlink loop: {}",
-                            candidate.display()
-                        ),
-                    ),
-                    crate::diagnostics::FilesystemErrorClass::PermissionDenied => (
-                        DiagnosticCode::ErrIncludePermissionDenied,
-                        format!(
-                            "permission denied resolving include: {}",
-                            candidate.display()
-                        ),
-                    ),
-                    _ => (
-                        DiagnosticCode::ErrIncludeNotFound,
-                        format!("include file not found: {}", candidate.display()),
-                    ),
-                };
+            let (code, message) = crate::diagnostics::filesystem_failure(
+                &candidate,
+                &source,
+                crate::diagnostics::FilesystemOperation::IncludePath,
+            );
             Err(IncludeError::new(code, message, stack.to_vec())
                 .with_source(source)
                 .into())
         }
         Err(escape) => Err(IncludeError::new(
             DiagnosticCode::ErrIncludeEscape,
-            format!(
-                "include path escapes confinement root: {}",
-                escape.candidate.display()
+            crate::fill(
+                INCLUDE_PATH_ESCAPES,
+                &[&crate::path_utils::display_path(&escape.candidate).display()],
             ),
             stack.to_vec(),
         )

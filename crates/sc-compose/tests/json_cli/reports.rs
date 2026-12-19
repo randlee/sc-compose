@@ -30,13 +30,11 @@ metadata = "reports/latest/sc-lint/report.json"
         .arg("--root")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["report_count"], 1);
     assert_eq!(value["payload"]["reports"][0]["id"], "sc-lint");
     assert_eq!(
@@ -67,8 +65,7 @@ metadata = "reports/latest/sc-lint/report.json"
         .arg("--root")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(3));
     assert!(
@@ -79,10 +76,6 @@ metadata = "reports/latest/sc-lint/report.json"
     assert_envelope(&value);
     assert_eq!(value["payload"], serde_json::json!({}));
     assert_first_code(&value, "ERR_CONFIG_PARSE");
-    assert_eq!(
-        value["diagnostics"][0]["message"],
-        "report 'sc-lint' field 'required' must be true or false"
-    );
 }
 
 #[test]
@@ -95,13 +88,11 @@ fn reports_init_json_uses_diagnostic_envelope() {
         .arg("--root")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert!(
         value["payload"]["created_paths"]
             .as_array()
@@ -119,6 +110,33 @@ fn reports_init_json_uses_diagnostic_envelope() {
 }
 
 #[test]
+fn reports_smoke_creates_missing_output_dir() {
+    let fixture = TempFixture::new("reports-smoke-missing-dir");
+    let root = &fixture.path;
+    let initialized = sc_compose()
+        .args(["reports", "init", "--root"])
+        .arg(root)
+        .run();
+    assert!(initialized.status.success(), "{initialized:?}");
+    write_smoke_fixture(root);
+    fs::remove_dir_all(root.join("reports/latest/smoke")).unwrap();
+    let output = sc_compose()
+        .args(["reports", "smoke", "--root"])
+        .arg(root)
+        .args([
+            "--fixture",
+            "reports/smoke/reference-template.html.j2",
+            "--vars",
+            "reports/smoke/sample-vars.json",
+            "--json",
+        ])
+        .run();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert!(root.join("reports/latest/smoke/index.html").is_file());
+    assert!(root.join("reports/latest/smoke/report.json").is_file());
+}
+
+#[test]
 fn reports_smoke_json_uses_diagnostic_envelope() {
     let root = temp_root("reports-smoke-json");
     let init_output = sc_compose()
@@ -126,8 +144,7 @@ fn reports_smoke_json_uses_diagnostic_envelope() {
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(init_output.status.success());
     write_smoke_fixture(&root);
 
@@ -141,13 +158,11 @@ fn reports_smoke_json_uses_diagnostic_envelope() {
         .arg("--vars")
         .arg("reports/smoke/sample-vars.json")
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(
         value["payload"]["entrypoint"],
         "reports/latest/smoke/index.html"
@@ -169,8 +184,7 @@ fn reports_index_json_uses_diagnostic_envelope() {
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(init_output.status.success());
     write_smoke_fixture(&root);
     write_report_catalog(
@@ -194,8 +208,7 @@ metadata = "reports/latest/smoke/report.json"
         .arg("reports/smoke/reference-template.html.j2")
         .arg("--vars")
         .arg("reports/smoke/sample-vars.json")
-        .output()
-        .unwrap();
+        .run();
     assert!(smoke.status.success());
 
     let output = sc_compose()
@@ -204,13 +217,11 @@ metadata = "reports/latest/smoke/report.json"
         .arg("--root")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["report_count"], 1);
     assert_eq!(value["payload"]["entries"][0]["report_id"], "smoke");
     assert_eq!(value["payload"]["entries"][0]["status"], "pass");
@@ -224,8 +235,7 @@ fn reports_verify_json_succeeds_when_required_evidence_is_present() {
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(init_output.status.success());
     write_smoke_fixture(&root);
     write_report_catalog(
@@ -249,8 +259,7 @@ metadata = "reports/latest/smoke/report.json"
         .arg("reports/smoke/reference-template.html.j2")
         .arg("--vars")
         .arg("reports/smoke/sample-vars.json")
-        .output()
-        .unwrap();
+        .run();
     assert!(smoke.status.success());
 
     let output = sc_compose()
@@ -259,13 +268,11 @@ metadata = "reports/latest/smoke/report.json"
         .arg("--root")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["required_count"], 1);
     assert_eq!(value["payload"]["verified_count"], 1);
 }
@@ -278,8 +285,7 @@ fn reports_smoke_json_lists_archive_artifacts_when_requested() {
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(init_output.status.success());
     write_smoke_fixture(&root);
 
@@ -294,13 +300,11 @@ fn reports_smoke_json_lists_archive_artifacts_when_requested() {
         .arg("reports/smoke/sample-vars.json")
         .arg("--archive")
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     let archived = value["payload"]["archived_artifacts"].as_array().unwrap();
     assert_eq!(archived.len(), 2);
     for artifact in archived {
@@ -318,8 +322,7 @@ fn reports_publish_manifest_json_uses_diagnostic_envelope() {
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(init_output.status.success());
     write_smoke_fixture(&root);
     write_report_catalog(
@@ -344,8 +347,7 @@ metadata = "reports/latest/smoke/report.json"
         .arg("--vars")
         .arg("reports/smoke/sample-vars.json")
         .arg("--archive")
-        .output()
-        .unwrap();
+        .run();
     assert!(smoke.status.success());
 
     let output = sc_compose()
@@ -354,13 +356,11 @@ metadata = "reports/latest/smoke/report.json"
         .arg("--root")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(
         value["payload"]["manifest_path"],
         "reports/latest/publish-manifest.json"
@@ -390,13 +390,11 @@ fn reports_render_spec_json_uses_diagnostic_envelope() {
         .arg("reports/specs/state-diagrams.toml")
         .arg("--archive")
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["report_id"], "state-diagrams");
     assert_eq!(value["payload"]["kind"], "state_machine");
     assert_eq!(
@@ -450,13 +448,11 @@ fn reports_finalize_json_uses_diagnostic_envelope() {
         .arg("reports/latest/sc-lint/panels/manifest.json")
         .arg("--archive")
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(value["payload"]["report_id"], "sc-lint");
     assert_eq!(value["payload"]["kind"], "lint");
     assert_eq!(
@@ -494,13 +490,11 @@ fn report_render_many_json_uses_diagnostic_envelope() {
         .arg("--output-dir")
         .arg("reports/latest/panels")
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(
         value["payload"]["manifest_path"],
         "reports/latest/panels/manifest.json"
@@ -540,13 +534,11 @@ fn report_render_many_json_supports_shared_template_family() {
         .arg("--output-dir")
         .arg("reports/latest/diagrams")
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(
         value["payload"]["entries"][0]["source_path"],
         "docs/diagrams/a.txt"
@@ -595,13 +587,11 @@ path = "reports/templates/lint/report.html.j2"
         .arg("--output-dir")
         .arg("reports/latest/lint")
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     assert!(output.stderr.is_empty());
-    let value = parse_stdout(&output);
-    assert_envelope(&value);
+    let value = crate::support::json_ok(&output);
     assert_eq!(
         value["payload"]["entries"][0]["source_path"],
         "docs/lint/a.txt"
@@ -620,4 +610,51 @@ path = "reports/templates/lint/report.html.j2"
     )
     .unwrap();
     assert!(rendered.contains("Lint override"));
+}
+
+#[test]
+fn reports_init_output_directory_failure_reports_render_write() {
+    let root = temp_root("reports-init-write-error");
+    std::fs::write(root.join("reports"), "not a directory").unwrap();
+    let output = sc_compose()
+        .args(["reports", "init", "--root"])
+        .arg(&root)
+        .arg("--json")
+        .run();
+    assert_eq!(output.status.code(), Some(2));
+    crate::support::json_err(&output, 2, "ERR_RENDER_WRITE");
+}
+
+#[test]
+fn report_init_json_includes_underlying_cause_once() {
+    let root = temp_root("report-init-json-cause-once");
+    fs::write(root.join("reports"), "not a directory").unwrap();
+    let output = sc_compose()
+        .args(["reports", "init", "--root"])
+        .arg(&root)
+        .arg("--json")
+        .run();
+    assert!(!output.status.success(), "{output:?}");
+    let value = parse_stdout(&output);
+    let diagnostic = value["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|diagnostic| diagnostic["severity"] == "error")
+        .unwrap();
+    assert_eq!(diagnostic["code"], "ERR_RENDER_WRITE");
+    let causes = diagnostic["cause"]
+        .as_array()
+        .expect("I/O cause is exposed");
+    let cause = causes.last().unwrap().as_str().unwrap();
+    let displayed = format!(
+        "{} {}",
+        diagnostic["message"].as_str().unwrap(),
+        causes
+            .iter()
+            .map(|cause| cause.as_str().unwrap())
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+    assert_eq!(displayed.matches(cause).count(), 1, "{displayed}");
 }

@@ -1,9 +1,11 @@
 //! Workspace bootstrap helper.
 
-use std::collections::BTreeMap;
+use crate::messages::{
+    FAILED_TO_CANONICALIZE, FAILED_TO_CREATE, FAILED_TO_READ, FAILED_TO_SCAN, FAILED_TO_UPDATE,
+};
 use std::path::{Path, PathBuf};
 
-use crate::types::{ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot};
+use crate::types::{ComposePolicy, ComposeRequest, ConfiningRoot};
 use crate::{ComposeError, ConfigError, Diagnostic, DiagnosticCode, InitResult};
 
 /// Bootstrap the repository workspace for composed outputs.
@@ -16,7 +18,7 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
     let canonical_root = std::fs::canonicalize(root).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!("failed to canonicalize workspace root: {}", root.display()),
+            crate::fill(FAILED_TO_CANONICALIZE, &[&root.display()]),
         )
         .with_source(error)
     })?;
@@ -24,11 +26,10 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
     let gitignore = canonical_root.join(".gitignore");
     let templates = scan_templates(&canonical_root)?;
 
-    let prompts_dir_missing = !prompts_dir.exists();
-    let mut current_gitignore = read_optional_text_file(&gitignore)?;
-    let gitignore_updated = !current_gitignore
-        .lines()
-        .any(|line| line.trim() == ".prompts/");
+    let state = read_init_state(&canonical_root)?;
+    let prompts_dir_missing = state.prompts_missing;
+    let gitignore_updated = state.gitignore_updated();
+    let mut current_gitignore = state.gitignore;
 
     if !dry_run && !prompts_dir_missing && !gitignore_updated {
         return Err(ConfigError::new(
@@ -42,7 +43,7 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
         std::fs::create_dir_all(&prompts_dir).map_err(|error| {
             ConfigError::new(
                 DiagnosticCode::ErrConfigReadonly,
-                format!("failed to create prompts dir: {}", prompts_dir.display()),
+                crate::fill(FAILED_TO_CREATE, &[&prompts_dir.display()]),
             )
             .with_source(error)
         })?;
@@ -56,7 +57,7 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
         std::fs::write(&gitignore, current_gitignore).map_err(|error| {
             ConfigError::new(
                 DiagnosticCode::ErrConfigReadonly,
-                format!("failed to update gitignore: {}", gitignore.display()),
+                crate::fill(FAILED_TO_UPDATE, &[&gitignore.display()]),
             )
             .with_source(error)
         })?;
@@ -64,7 +65,16 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
 
     let (recommendations, validation_passed) = validate_templates(&templates, &canonical_root);
 
+    let mut created = Vec::new();
+    if !dry_run && prompts_dir_missing {
+        created.push(".prompts/".to_owned());
+    }
+    if !dry_run && gitignore_updated {
+        created.push(".gitignore".to_owned());
+    }
+
     Ok(InitResult {
+        created,
         prompts_dir,
         gitignore_updated,
         scanned_templates: templates,
@@ -77,22 +87,14 @@ fn validate_templates(templates: &[PathBuf], canonical_root: &Path) -> (Vec<Diag
     let mut recommendations = Vec::new();
     let mut validation_passed = true;
     for template in templates {
-        let request = ComposeRequest {
-            runtime: None,
-            mode: ComposeMode::File {
-                template_path: template
-                    .strip_prefix(canonical_root)
-                    .unwrap_or(template)
-                    .to_path_buf(),
-            },
-            root: ConfiningRoot::from_path_buf(canonical_root.to_path_buf()),
-            vars_input: BTreeMap::default(),
-            vars_env: BTreeMap::default(),
-            vars_defaults: BTreeMap::default(),
-            guidance_block: None,
-            user_prompt: None,
-            policy: ComposePolicy::default(),
-        };
+        let request = ComposeRequest::file(
+            template
+                .strip_prefix(canonical_root)
+                .unwrap_or(template)
+                .to_path_buf(),
+            ConfiningRoot::from_path_buf(canonical_root.to_path_buf()),
+            ComposePolicy::default(),
+        );
         match crate::validate(&request) {
             Ok(report) => {
                 validation_passed &= report.ok;
@@ -100,11 +102,7 @@ fn validate_templates(templates: &[PathBuf], canonical_root: &Path) -> (Vec<Diag
             }
             Err(error) => {
                 validation_passed = false;
-                recommendations.push(Diagnostic::new(
-                    crate::DiagnosticSeverity::Error,
-                    error.code().unwrap_or(DiagnosticCode::ErrConfigParse),
-                    error.to_string(),
-                ));
+                recommendations.extend(error.diagnostics());
             }
         }
     }
@@ -123,7 +121,7 @@ pub fn read_optional_text_file(path: &Path) -> Result<String, ComposeError> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
         Err(error) => Err(ConfigError::new(
             DiagnosticCode::ErrConfigRead,
-            format!("failed to read text file: {}", path.display()),
+            crate::fill(FAILED_TO_READ, &[&path.display()]),
         )
         .with_source(error)
         .into()),
@@ -131,59 +129,80 @@ pub fn read_optional_text_file(path: &Path) -> Result<String, ComposeError> {
 }
 
 fn scan_templates(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
-    let mut templates = Vec::new();
-    scan_templates_recursive(root, root, &mut templates)?;
-    Ok(templates)
+    crate::template_walk::discover(
+        root,
+        &crate::is_j2_template,
+        crate::template_walk::Scope::Init,
+    )
+    .map_err(|error| {
+        ConfigError::new(
+            DiagnosticCode::ErrConfigRead,
+            crate::fill(FAILED_TO_SCAN, &[&error.path.display()]),
+        )
+        .with_source(error.source)
+        .into()
+    })
 }
 
-fn scan_templates_recursive(
-    root: &Path,
-    current: &Path,
-    templates: &mut Vec<PathBuf>,
-) -> Result<(), ComposeError> {
-    for entry in std::fs::read_dir(current).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            format!("failed to read directory: {}", current.display()),
-        )
-        .with_source(error)
-    })? {
-        let entry = entry.map_err(|error| {
-            ConfigError::new(
-                DiagnosticCode::ErrConfigParse,
-                format!("failed to read directory entry in {}", current.display()),
-            )
-            .with_source(error)
-        })?;
-        let path = entry.path();
-        if path == root.join(".git") || path == root.join("target") {
-            continue;
-        }
-        if path.is_dir() {
-            scan_templates_recursive(root, &path, templates)?;
-        } else if path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| {
-                Path::new(name)
-                    .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("j2"))
-            })
-        {
-            templates.push(path);
-        }
+struct InitState {
+    prompts_missing: bool,
+    gitignore: String,
+}
+impl InitState {
+    fn gitignore_updated(&self) -> bool {
+        !self
+            .gitignore
+            .lines()
+            .any(|line| line.trim() == ".prompts/")
     }
-    Ok(())
+    fn planned_changes(&self, root: &Path) -> Vec<PathBuf> {
+        let mut changes = Vec::new();
+        if self.prompts_missing {
+            changes.push(root.join(".prompts"));
+        }
+        if self.gitignore_updated() {
+            changes.push(root.join(".gitignore"));
+        }
+        changes
+    }
+}
+fn read_init_state(root: &Path) -> Result<InitState, ComposeError> {
+    let prompts_missing = !root.join(".prompts").exists();
+    let gitignore = read_optional_text_file(&root.join(".gitignore"))?;
+    Ok(InitState {
+        prompts_missing,
+        gitignore,
+    })
+}
+/// List workspace initialization changes without performing writes.
+///
+/// # Errors
+/// Returns [`ComposeError`] if the existing ignore file cannot be read.
+pub fn planned_init_changes(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
+    Ok(read_init_state(root)?.planned_changes(root))
 }
 
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
 
+    use crate::fs_fixture::{temp_root, write_file};
     use crate::init_workspace;
     use crate::{ComposeError, DiagnosticCode};
+
+    #[test]
+    fn directory_scan_io_failure_uses_read_code_json() {
+        let root = temp_root("init_workspace_scan_read_error");
+        let file_root = root.join("not-a-directory");
+        write_file(&file_root, "file contents");
+
+        let error = init_workspace(&file_root, true).unwrap_err();
+        assert!(error.message().contains("failed to scan"), "{error}");
+        let json =
+            serde_json::to_value(crate::DiagnosticEnvelope::new((), error.diagnostics())).unwrap();
+        assert_eq!(json["diagnostics"][0]["code"], "ERR_CONFIG_READ");
+        assert!(!root.join(".prompts").exists());
+    }
 
     #[test]
     fn dry_run_scans_templates_without_modifying_workspace() {
@@ -192,6 +211,7 @@ mod tests {
 
         let result = init_workspace(&root, true).unwrap();
 
+        assert!(result.created.is_empty());
         assert_eq!(result.scanned_templates.len(), 1);
         assert!(!root.join(".prompts").exists());
         assert!(!root.join(".gitignore").exists());
@@ -204,6 +224,7 @@ mod tests {
 
         let result = init_workspace(&root, false).unwrap();
 
+        assert_eq!(result.created, [".prompts/", ".gitignore"]);
         assert!(result.prompts_dir.exists());
         assert!(result.gitignore_updated);
         assert!(
@@ -211,6 +232,19 @@ mod tests {
                 .unwrap()
                 .contains(".prompts/")
         );
+    }
+
+    #[test]
+    fn created_reports_only_changed_workspace_paths() {
+        let root = temp_root("init_workspace_partial");
+        fs::create_dir(root.join(".prompts")).unwrap();
+        assert_eq!(
+            init_workspace(&root, false).unwrap().created,
+            [".gitignore"]
+        );
+        let root = temp_root("init_workspace_existing_ignore");
+        write_file(&root.join(".gitignore"), ".prompts/\n");
+        assert_eq!(init_workspace(&root, false).unwrap().created, [".prompts/"]);
     }
 
     #[test]
@@ -240,27 +274,8 @@ mod tests {
         match error {
             ComposeError::Config(error) => {
                 assert_eq!(error.code(), DiagnosticCode::ErrConfigRead);
-                assert!(error.message().contains("failed to read text file"));
             }
             other => panic!("unexpected error: {other}"),
         }
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 }

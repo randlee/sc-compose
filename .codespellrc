@@ -1,4 +1,4 @@
 [codespell]
-skip = ./.git,./target,./.just/logs,./Cargo.lock,./artifacts
+skip = ./.git,./target,./.just/logs,./Cargo.lock,./artifacts,./examples/benchmark-summary.html.j2,./examples/benchmark-run-report.html.j2,./docs/examples/benchmark-report/benchmark-summary.html,./docs/examples/benchmark-report/benchmark-run-report.html
 ignore-words = .codespellignore
 quiet-level = 2

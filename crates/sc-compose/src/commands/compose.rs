@@ -1,145 +1,170 @@
-use std::collections::BTreeMap;
-use std::path::Path;
-
-use crate::cli::{Mode, RenderArgs, ResolveArgs, ValidateArgs};
-use crate::commands::template_lint::lint_request;
-use crate::path_utils::to_forward_slash;
-use crate::render_request::build_request;
-use crate::{CommandError, print_json};
+use crate::CommandError;
+use crate::cli::{LintArgs, Mode, RenderArgs, ResolveArgs, ValidateArgs};
+use crate::commands::{emit, emit_with};
+use crate::render_request::{RequestBlocks, build_request, build_root, read_block_pair};
 use anyhow::anyhow;
+use sc_composer::to_forward_slash;
 use sc_composer::{CompositionObserver, DiagnosticCode};
+
+pub(crate) fn run_lint(
+    args: &LintArgs,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
+    let policy = sc_composer::ComposePolicy {
+        allowed_roots: context.confining_roots(),
+        ..sc_composer::ComposePolicy::default()
+    };
+    let root = if args.templates.is_empty() {
+        sc_composer::ConfiningRoot::from_path_buf(args.root.clone())
+    } else {
+        build_root(&args.root)?
+    };
+    let report =
+        sc_composer::lint(&args.templates, &root, &policy).map_err(CommandError::compose)?;
+    let exit = match &report {
+        sc_composer::LintReport::Named(named) => validation_exit(named.valid),
+        sc_composer::LintReport::Repository(repository) => repository.exit_status,
+    };
+    emit(
+        context,
+        &report,
+        report.diagnostics(),
+        exit,
+        || match &report {
+            sc_composer::LintReport::Named(named) => {
+                if named.diagnostics.is_empty() {
+                    print_static_valid()
+                } else {
+                    print_diagnostics(&named.diagnostics)
+                }
+            }
+            sc_composer::LintReport::Repository(repository) => {
+                let outcome = match repository.outcome {
+                    sc_composer::RepositoryLintOutcome::Passed => "Pass",
+                    sc_composer::RepositoryLintOutcome::Failed => "Failed",
+                    sc_composer::RepositoryLintOutcome::ConfigError => "ConfigError",
+                };
+                crate::checked_println!(
+                    "template-contracts: {outcome} ({} findings; report {})",
+                    repository.findings_count,
+                    repository.report
+                );
+                Ok(())
+            }
+        },
+    )
+}
 
 #[path = "compose_output.rs"]
 mod compose_output;
-#[path = "compose_render.rs"]
-mod compose_render;
-#[path = "compose_request.rs"]
-mod compose_request;
 
-use compose_output::{emit_single_pass_all_warning, format_diagnostic, single_pass_all_warning};
-pub(crate) use compose_render::execute_render;
-use compose_render::execute_render_with_expanded;
-use compose_request::{
-    build_multi_pass_render_request, build_render_request, build_validate_request,
-    parse_pass_input_groups, preflight_template,
-};
+pub(crate) use compose_output::execute_render;
+pub(crate) use compose_output::format_diagnostic;
 
 pub(crate) fn run_render(
     args: &RenderArgs,
     observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    if args.all {
-        let pass_inputs = parse_pass_input_groups("render")?;
-        let request = build_multi_pass_render_request(args, &pass_inputs)?;
-        let (resolve_result, expanded, root_passes) = preflight_template(&request)?;
-        if root_passes.len() <= 1 {
-            emit_single_pass_all_warning(observer);
-            return compose_render::execute_render_with_expanded(
-                &request,
-                &args.render,
-                observer,
-                resolve_result,
-                expanded,
-                vec![single_pass_all_warning()],
-            );
-        } else if pass_inputs.len() != root_passes.len() {
-            return Err(CommandError::usage_with_code(
-                anyhow!(
-                    "--all requires exactly {} --pass N groups for this template, got {}",
-                    root_passes.len(),
-                    pass_inputs.len()
-                ),
-                DiagnosticCode::ErrConfigParse,
-            ));
-        }
-        return execute_render_with_expanded(
-            &request,
-            &args.render,
-            observer,
-            resolve_result,
-            expanded,
-            Vec::new(),
-        );
+    let passes = args.all.then_some(context.passes.as_slice());
+    let (mut request, policy) =
+        build_request(&args.common, read_block_pair(&args.render)?, passes)?;
+    context.apply_roots(&mut request);
+    let delimiters = args
+        .brace_count
+        .map(|count| {
+            (
+                "{".repeat(usize::from(count)),
+                "}".repeat(usize::from(count)),
+            )
+        })
+        .or_else(|| {
+            args.variable_delimiters
+                .as_ref()
+                .map(|pair| (pair[0].clone(), pair[1].clone()))
+        });
+    let result = if args.all {
+        sc_composer::compose_multi_pass(&request, &policy, observer)
+    } else if let Some((open, close)) = delimiters {
+        sc_composer::compose_with_delimiters(&request, &open, &close, observer)
+    } else {
+        sc_composer::compose_with_observer(&request, observer)
     }
-
-    if args.brace_count.is_some() || args.variable_delimiters.is_some() {
-        let request = build_render_request(args)?;
-        return compose_render::execute_custom_delimiter_render(&request, args, observer);
-    }
-
-    let request = build_render_request(args)?;
-    compose_render::execute_render(&request, &args.render, observer)
+    .map_err(CommandError::compose)?;
+    compose_output::finish_render(&request, &args.render, &result, context)
 }
 
 pub(crate) fn run_resolve(
     args: &ResolveArgs,
     observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     if matches!(args.common.mode, Mode::File) {
-        return Err(CommandError::usage_with_code(
+        return Err(CommandError::coded(
             anyhow!("resolve is only supported in profile mode"),
             DiagnosticCode::ErrConfigMode,
         ));
     }
-    let request = build_request(
-        &args.common,
-        (None, None),
-        std::collections::BTreeMap::default(),
-    )?;
+    let (mut request, _) = build_request(&args.common, RequestBlocks::default(), None)?;
+    context.apply_roots(&mut request);
     let result = sc_composer::resolve_profile_with_observer(&request, observer)
         .map_err(CommandError::compose)?;
-    if args.json {
-        let payload = serde_json::json!({
-            "resolved_path": to_forward_slash(&result.resolved_path),
-            "search_trace": result
-                .attempted_paths
-                .iter()
-                .map(|path| to_forward_slash(path))
-                .collect::<Vec<_>>(),
-            "found": true,
-        });
-        print_json(payload, Vec::new()).map_err(CommandError::usage)?;
-    } else {
-        println!("{}", result.resolved_path.display());
+    let payload = serde_json::json!({
+        "resolved_path": to_forward_slash(&result.resolved_path),
+        "search_trace": sc_composer::to_forward_slash_all(&result.attempted_paths),
+        "found": true,
+    });
+    emit(context, &payload, &[], crate::exit_codes::SUCCESS, || {
+        crate::checked_println!("{}", result.resolved_path.display());
         for path in result.attempted_paths {
-            println!("searched: {}", path.display());
+            crate::checked_println!("searched: {}", path.display());
         }
-    }
-    Ok(crate::exit_codes::SUCCESS)
+        Ok(())
+    })
 }
 
 pub(crate) fn run_validate(
     args: &ValidateArgs,
     observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let request = if args.all {
-        let pass_inputs = parse_pass_input_groups("validate")?;
-        let request = build_validate_request(args, &pass_inputs)?;
-        let (_, _, root_passes) = preflight_template(&request)?;
-        if root_passes.len() <= 1 {
-            emit_single_pass_all_warning(observer);
-        }
-        (request, root_passes.len() <= 1)
+    let pass_inputs = args.all.then_some(context.passes.as_slice());
+    let (mut request, policy) = build_request(&args.common, RequestBlocks::default(), pass_inputs)?;
+    context.apply_roots(&mut request);
+    let report = if args.all {
+        sc_composer::validate_multi_pass(&request, &policy, observer)
     } else {
-        (
-            build_request(&args.common, (None, None), BTreeMap::default())?,
-            false,
-        )
-    };
-    let (request, single_pass_fallback) = request;
-    let mut report =
-        sc_composer::validate_with_observer(&request, observer).map_err(CommandError::compose)?;
-    if single_pass_fallback {
-        report.warnings.push(single_pass_all_warning());
+        sc_composer::validate_with_observer(&request, observer)
     }
+    .map_err(CommandError::compose)?;
     let lint_diagnostics = if args.lint {
-        lint_request(&request)?
+        sc_composer::lint_request(&request).map_err(CommandError::compose)?
     } else {
         Vec::new()
     };
     let lint_failed = lint_diagnostics
         .iter()
         .any(|diagnostic| diagnostic.severity == sc_composer::DiagnosticSeverity::Error);
+    if args.check_render {
+        if args.all {
+            request = policy
+                .bind_resolved(&request, observer)
+                .map_err(CommandError::compose)?;
+        }
+        let checked =
+            sc_composer::checked_validate_report(&request, &report, observer, lint_diagnostics)
+                .map_err(CommandError::compose)?;
+        return emit_with(
+            context,
+            || report_payload(&checked, checked.permits_emission()),
+            checked.diagnostics(),
+            validation_exit(checked.permits_emission()),
+            || {
+                crate::checked_print!("{}", checked_validation_text_output(&checked));
+                Ok(())
+            },
+        );
+    }
     let mut diagnostics = report
         .warnings
         .iter()
@@ -147,165 +172,70 @@ pub(crate) fn run_validate(
         .cloned()
         .collect::<Vec<_>>();
     diagnostics.extend(lint_diagnostics);
-    if args.check_render {
-        return run_checked_validate(
-            &request,
-            &report.resolve_result.resolved_path,
-            args,
-            observer,
-            diagnostics,
-        );
-    }
+    present_static_validation(&request, &report, &diagnostics, lint_failed, context)
+}
+
+fn present_static_validation(
+    request: &sc_composer::ComposeRequest,
+    report: &sc_composer::ValidationReport,
+    diagnostics: &[sc_composer::Diagnostic],
+    lint_failed: bool,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
     let render_report = sc_composer::RenderCheckReport::StaticOnly {
         meta: sc_composer::RenderCheckMeta::for_request(
-            &request,
+            request,
             &report.resolve_result.resolved_path,
-        ),
-        diagnostics: diagnostics.clone(),
+        )?,
+        diagnostics: diagnostics.to_vec(),
     };
-    if args.json {
-        let mut payload = serde_json::to_value(render_report)
-            .map_err(|error| CommandError::usage(anyhow!(error)))?;
-        payload["valid"] = serde_json::Value::Bool(report.ok);
-        print_json(payload, diagnostics).map_err(CommandError::usage)?;
-    } else if diagnostics.is_empty() {
-        println!("valid (static_only)");
-    } else {
-        for diagnostic in &diagnostics {
-            println!("{}", format_diagnostic(diagnostic));
-        }
-    }
-    Ok(if report.ok && !lint_failed {
+    emit_with(
+        context,
+        || report_payload(&render_report, report.ok),
+        diagnostics,
+        validation_exit(report.ok && !lint_failed),
+        || {
+            if diagnostics.is_empty() {
+                print_static_valid()
+            } else {
+                print_diagnostics(diagnostics)
+            }
+        },
+    )
+}
+
+const fn validation_exit(ok: bool) -> i32 {
+    if ok {
         crate::exit_codes::SUCCESS
     } else {
         crate::exit_codes::VALIDATION_OR_RENDER_FAIL
-    })
-}
-
-fn run_checked_validate(
-    request: &sc_composer::ComposeRequest,
-    resolved_path: &Path,
-    args: &ValidateArgs,
-    observer: &mut dyn CompositionObserver,
-    mut diagnostics: Vec<sc_composer::Diagnostic>,
-) -> Result<i32, CommandError> {
-    let meta = sc_composer::RenderCheckMeta::for_request(request, resolved_path);
-    let report = match sc_composer::compose_with_observer(request, observer) {
-        Ok(result) => {
-            let checked =
-                sc_composer::check_rendered_output_with_meta(meta.clone(), &result.rendered_text)
-                    .map_err(|error| {
-                        let annotated = error.clone().with_failing_pass(result.failing_pass);
-                        diagnostics.extend(annotated.diagnostics.clone());
-                        annotated
-                    });
-            match checked {
-                Ok(_) => build_render_check_report(
-                    meta,
-                    RenderCheckState::RenderChecked {
-                        checked_context: context_summary(&result.variable_sources),
-                    },
-                    diagnostics.clone(),
-                ),
-                Err(_) => build_render_check_report(
-                    meta,
-                    RenderCheckState::RenderInvalid,
-                    diagnostics.clone(),
-                ),
-            }
-        }
-        Err(error) => {
-            let command_error = CommandError::compose(error);
-            diagnostics.extend(command_error.diagnostics.clone());
-            let context_required = command_error.diagnostics.iter().any(|diagnostic| {
-                matches!(
-                    diagnostic.code,
-                    sc_composer::DiagnosticCode::ErrValMissingRequired
-                        | sc_composer::DiagnosticCode::ErrValMissingNestedField
-                        | sc_composer::DiagnosticCode::ErrValShapeMismatch
-                        | sc_composer::DiagnosticCode::ErrValArrayShapeMismatch
-                        | sc_composer::DiagnosticCode::ErrValUnboundVariable
-                )
-            });
-            if context_required {
-                build_render_check_report(
-                    meta,
-                    RenderCheckState::ContextRequired,
-                    diagnostics.clone(),
-                )
-            } else {
-                build_render_check_report(
-                    meta,
-                    RenderCheckState::ContractInvalid,
-                    diagnostics.clone(),
-                )
-            }
-        }
-    };
-    present_checked_validation_report(&report, diagnostics, args.json)?;
-    Ok(checked_validation_exit_code(&report))
-}
-
-#[derive(Debug)]
-enum RenderCheckState {
-    ContractInvalid,
-    ContextRequired,
-    RenderInvalid,
-    RenderChecked { checked_context: String },
-}
-
-/// Build the stable checked-validation report without deciding how to present it.
-fn build_render_check_report(
-    meta: sc_composer::RenderCheckMeta,
-    state: RenderCheckState,
-    diagnostics: Vec<sc_composer::Diagnostic>,
-) -> sc_composer::RenderCheckReport {
-    match state {
-        RenderCheckState::ContractInvalid => {
-            sc_composer::RenderCheckReport::ContractInvalid { meta, diagnostics }
-        }
-        RenderCheckState::ContextRequired => {
-            sc_composer::RenderCheckReport::ContextRequired { meta, diagnostics }
-        }
-        RenderCheckState::RenderInvalid => {
-            sc_composer::RenderCheckReport::RenderInvalid { meta, diagnostics }
-        }
-        RenderCheckState::RenderChecked { checked_context } => {
-            sc_composer::RenderCheckReport::RenderChecked {
-                meta,
-                checked_context,
-                diagnostics,
-            }
-        }
     }
 }
 
-/// Present an already-built checked-validation report in the selected CLI format.
-fn present_checked_validation_report(
-    report: &sc_composer::RenderCheckReport,
-    diagnostics: Vec<sc_composer::Diagnostic>,
-    json: bool,
-) -> Result<(), CommandError> {
-    if json {
-        let payload = checked_validation_json_payload(report)?;
-        print_json(payload, diagnostics).map_err(CommandError::usage)?;
-    } else {
-        print!("{}", checked_validation_text_output(report));
+fn print_static_valid() -> Result<(), CommandError> {
+    crate::checked_println!("valid (static_only)");
+    Ok(())
+}
+
+fn print_diagnostics(diagnostics: &[sc_composer::Diagnostic]) -> Result<(), CommandError> {
+    for diagnostic in diagnostics {
+        crate::checked_println!("{}", format_diagnostic(diagnostic));
     }
     Ok(())
 }
 
-fn checked_validation_json_payload(
+fn report_payload(
     report: &sc_composer::RenderCheckReport,
+    valid: bool,
 ) -> Result<serde_json::Value, CommandError> {
     let mut payload =
         serde_json::to_value(report).map_err(|error| CommandError::usage(anyhow!(error)))?;
-    payload["valid"] = serde_json::Value::Bool(report.permits_emission());
+    payload["valid"] = serde_json::Value::Bool(valid);
     Ok(payload)
 }
 
 fn checked_validation_text_output(report: &sc_composer::RenderCheckReport) -> String {
-    let mut output = format!("state: {}\n", report_state(report));
+    let mut output = format!("state: {}\n", report.state());
     for diagnostic in report.diagnostics() {
         output.push_str(&format_diagnostic(diagnostic));
         output.push('\n');
@@ -313,107 +243,70 @@ fn checked_validation_text_output(report: &sc_composer::RenderCheckReport) -> St
     output
 }
 
-const fn checked_validation_exit_code(report: &sc_composer::RenderCheckReport) -> i32 {
-    if report.permits_emission() {
-        crate::exit_codes::SUCCESS
-    } else {
-        crate::exit_codes::VALIDATION_OR_RENDER_FAIL
-    }
-}
-
-pub(crate) fn context_summary(
-    variable_sources: &BTreeMap<sc_composer::VariableName, sc_composer::VariableSource>,
-) -> String {
-    let mut explicit = Vec::new();
-    let mut environment = Vec::new();
-    let mut template_pack_defaults = Vec::new();
-    let mut root_defaults = Vec::new();
-    let mut included_defaults = Vec::new();
-
-    for (name, source) in variable_sources {
-        match source {
-            sc_composer::VariableSource::ExplicitInput => explicit.push(name.to_string()),
-            sc_composer::VariableSource::Environment => environment.push(name.to_string()),
-            sc_composer::VariableSource::TemplateInputDefault => {
-                template_pack_defaults.push(name.to_string());
-            }
-            sc_composer::VariableSource::FrontmatterDefault => root_defaults.push(name.to_string()),
-            sc_composer::VariableSource::IncludedDefault => {
-                included_defaults.push(name.to_string());
-            }
-            sc_composer::VariableSource::Builtin => {}
-        }
-    }
-
-    format!(
-        "{} explicit caller values{}; {} environment values{}; {} template-pack defaults{}; {} root frontmatter defaults{}; {} included frontmatter defaults{}",
-        explicit.len(),
-        format_context_names(&explicit),
-        environment.len(),
-        format_context_names(&environment),
-        template_pack_defaults.len(),
-        format_context_names(&template_pack_defaults),
-        root_defaults.len(),
-        format_context_names(&root_defaults),
-        included_defaults.len(),
-        format_context_names(&included_defaults),
-    )
-}
-
-fn format_context_names(names: &[String]) -> String {
-    if names.is_empty() {
-        String::new()
-    } else {
-        format!(" ({})", names.join(", "))
-    }
-}
-
-fn report_state(report: &sc_composer::RenderCheckReport) -> &'static str {
-    match report {
-        sc_composer::RenderCheckReport::StaticOnly { .. } => "static_only",
-        sc_composer::RenderCheckReport::ContractInvalid { .. } => "contract_invalid",
-        sc_composer::RenderCheckReport::ContextRequired { .. } => "context_required",
-        sc_composer::RenderCheckReport::RenderInvalid { .. } => "render_invalid",
-        sc_composer::RenderCheckReport::RenderChecked { .. } => "render_checked",
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{
-        RenderCheckState, build_render_check_report, checked_validation_exit_code,
-        checked_validation_json_payload, checked_validation_text_output, report_state,
-    };
+    use super::{report_payload, validation_exit};
     use serde_json::json;
+
+    #[cfg(unix)]
+    #[test]
+    fn checked_validation_text_accepts_native_path_metadata() {
+        use std::os::unix::ffi::OsStringExt as _;
+        let path =
+            std::path::PathBuf::from(std::ffi::OsString::from_vec(b"template-\xff.j2".to_vec()));
+        let report = sc_composer::RenderCheckReport::StaticOnly {
+            meta: sc_composer::RenderCheckMeta::for_template(path),
+            diagnostics: Vec::new(),
+        };
+        super::report_payload(&report, report.permits_emission()).unwrap_err();
+        assert_eq!(
+            super::checked_validation_text_output(&report),
+            "state: static_only\n"
+        );
+    }
 
     #[test]
     fn checked_validation_report_states_preserve_presentation_and_exit_contracts() {
+        let meta = sc_composer::RenderCheckMeta::for_template("payload.json.j2");
         let cases = [
-            (RenderCheckState::ContractInvalid, "contract_invalid", false),
-            (RenderCheckState::ContextRequired, "context_required", false),
-            (RenderCheckState::RenderInvalid, "render_invalid", false),
             (
-                RenderCheckState::RenderChecked {
+                sc_composer::RenderCheckReport::ContractInvalid {
+                    meta: meta.clone(),
+                    diagnostics: Vec::new(),
+                },
+                "contract_invalid",
+                false,
+            ),
+            (
+                sc_composer::RenderCheckReport::ContextRequired {
+                    meta: meta.clone(),
+                    diagnostics: Vec::new(),
+                },
+                "context_required",
+                false,
+            ),
+            (
+                sc_composer::RenderCheckReport::RenderInvalid {
+                    meta: meta.clone(),
+                    diagnostics: Vec::new(),
+                },
+                "render_invalid",
+                false,
+            ),
+            (
+                sc_composer::RenderCheckReport::RenderChecked {
+                    meta: meta.clone(),
                     checked_context: "1 explicit caller values (value)".to_owned(),
+                    diagnostics: Vec::new(),
                 },
                 "render_checked",
                 true,
             ),
         ];
 
-        for (state, expected_state, expected_valid) in cases {
-            let report = build_render_check_report(
-                sc_composer::RenderCheckMeta::for_template("payload.json.j2"),
-                state,
-                Vec::new(),
-            );
-
-            assert_eq!(report_state(&report), expected_state);
-            assert_eq!(
-                checked_validation_text_output(&report),
-                format!("state: {expected_state}\n")
-            );
-            let payload = checked_validation_json_payload(&report).unwrap();
+        for (report, expected_state, expected_valid) in cases {
+            assert_eq!(report.state(), expected_state);
+            let payload = report_payload(&report, report.permits_emission()).unwrap();
             let mut expected_payload = json!({
                 "state": expected_state,
                 "template": "payload.json.j2",
@@ -427,7 +320,7 @@ mod tests {
             }
             assert_eq!(payload, expected_payload);
             assert_eq!(
-                checked_validation_exit_code(&report),
+                validation_exit(report.permits_emission()),
                 if expected_valid {
                     crate::exit_codes::SUCCESS
                 } else {

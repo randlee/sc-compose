@@ -1,7 +1,5 @@
 use std::path::PathBuf;
 
-use crate::types::VariableName;
-
 /// Structured recovery hint attached to configuration or validation failures.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecoveryHint {
@@ -30,11 +28,6 @@ pub enum RecoveryHintKind {
         /// Path to inspect.
         path: PathBuf,
     },
-    /// Suggest supplying a missing variable.
-    ProvideVariable {
-        /// Variable to provide.
-        variable: VariableName,
-    },
     /// Suggest correcting a configuration key.
     ReviewConfiguration {
         /// Configuration key to revisit.
@@ -55,4 +48,25 @@ pub enum RecoveryHintKind {
         /// Description of the unsupported construct and its supported alternative.
         description: String,
     },
+}
+
+impl std::fmt::Display for RecoveryHint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.kind {
+            RecoveryHintKind::RunCommand { command } => write!(f, "run `{command}`"),
+            RecoveryHintKind::InspectPath { path } => write!(f, "inspect path: {}", path.display()),
+            RecoveryHintKind::ReviewConfiguration { key } => {
+                write!(f, "review configuration: {key}")
+            }
+            RecoveryHintKind::InspectInput { description } => {
+                write!(f, "inspect input: {description}")
+            }
+            RecoveryHintKind::DisambiguateOccurrences { description } => {
+                write!(f, "disambiguate occurrences: {description}")
+            }
+            RecoveryHintKind::UnsupportedConstruct { description } => {
+                write!(f, "replace unsupported construct: {description}")
+            }
+        }
+    }
 }

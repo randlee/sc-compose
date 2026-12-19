@@ -15,19 +15,21 @@ fn observability_health_text_reports_process_local_status() {
     let health = sc_compose()
         .arg("observability-health")
         .env("SC_LOG_ROOT", &log_root)
-        .output()
-        .unwrap();
+        .arg("--json")
+        .run();
 
     assert!(health.status.success());
-    let stdout = String::from_utf8_lossy(&health.stdout);
-    assert!(stdout.contains("state: Healthy"));
-    assert!(stdout.contains("query_state: Healthy"));
-    assert!(stdout.contains("maintenance_state: Running"));
-    assert!(stdout.contains("sink jsonl-file: Healthy"));
-    assert!(stdout.contains(&format!(
-        "active_log_path: {}",
-        normalize_path_str(log_root.join("logs").join("sc-compose.log.jsonl"))
-    )));
+
+    let value = parse_stdout(&health);
+    assert_eq!(
+        value["payload"]["logging"]["sink_statuses"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|sink| sink["name"] == "jsonl-file")
+            .unwrap()["state"],
+        "Healthy"
+    );
 }
 
 #[test]
@@ -37,8 +39,7 @@ fn observability_health_json_reports_process_local_status() {
         .arg("observability-health")
         .arg("--json")
         .env("SC_LOG_ROOT", &log_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(health.status.success());
     let value = parse_stdout(&health);
@@ -82,14 +83,7 @@ fn release_smoke_covers_render_pipeline_and_observability_health() {
     );
     write_file(&vars_file, "title: Engineer\n");
 
-    let render = sc_compose()
-        .arg("render")
-        .arg("--mode")
-        .arg("file")
-        .arg("--root")
-        .arg(&root)
-        .arg("--file")
-        .arg("template.md.j2")
+    let render = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--var")
         .arg("name=Casey")
         .arg("--var-file")
@@ -100,8 +94,7 @@ fn release_smoke_covers_render_pipeline_and_observability_health() {
         .arg(&output)
         .env("SC_MOOD", "focused")
         .env("SC_LOG_ROOT", &logs_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(render.status.success());
     assert_eq!(
@@ -114,8 +107,7 @@ fn release_smoke_covers_render_pipeline_and_observability_health() {
         .arg("observability-health")
         .arg("--json")
         .env("SC_LOG_ROOT", &logs_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(health.status.success());
     let value = parse_stdout(&health);
@@ -141,8 +133,7 @@ fn reports_smoke_keeps_observability_health_green_under_logger_12() {
         .arg("init")
         .arg("--root")
         .arg(&root)
-        .output()
-        .unwrap();
+        .run();
     assert!(init.status.success(), "{init:?}");
 
     let smoke = sc_compose()
@@ -156,8 +147,7 @@ fn reports_smoke_keeps_observability_health_green_under_logger_12() {
         .arg("reports/smoke/sample-vars.json")
         .arg("--archive")
         .env("SC_LOG_ROOT", &logs_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(smoke.status.success(), "{smoke:?}");
 
@@ -165,8 +155,7 @@ fn reports_smoke_keeps_observability_health_green_under_logger_12() {
         .arg("observability-health")
         .arg("--json")
         .env("SC_LOG_ROOT", &logs_root)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(health.status.success());
     let value = parse_stdout(&health);

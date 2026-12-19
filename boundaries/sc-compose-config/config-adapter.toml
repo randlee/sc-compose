@@ -16,7 +16,7 @@ constructor = "none"
 roots = []
 
 [dependencies]
-allowed_dependents = ["sc-compose", "sc-compose-py", "sc-composer-beads-python"]
+allowed_dependents = ["sc-compose", "sc-compose-packs", "sc-compose-py", "sc-composer-beads-python"]
 allowed_dependencies = ["sc-config", "serde", "serde_json", "thiserror"]
 forbidden_edges = []
 
@@ -29,4 +29,4 @@ allowed_test_double_paths = []
 forbidden_test_bypasses = []
 
 [status]
-state = "planned"
+state = "active"

@@ -1,11 +1,13 @@
 //! Canonical crate-owned error families.
 
-use crate::diagnostics::DiagnosticCode;
-
-use std::fmt;
+use crate::diagnostics::{DiagnosticCode, ErrorClass};
 
 mod config;
+mod core;
+mod diagnostics;
 mod display;
+pub(crate) use display::append_source_chain;
+pub use display::fill;
 mod include;
 mod recovery;
 mod render;
@@ -19,21 +21,24 @@ pub use render::RenderError;
 pub use resolve::ResolveError;
 pub use validation::ValidationError;
 
-use std::error::Error as StdError;
-
 /// Top-level failure returned from compose, validate, and helper entry points.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ComposeError {
     /// Profile or file resolution failed.
-    Resolve(ResolveError),
+    #[error(transparent)]
+    Resolve(#[from] ResolveError),
     /// Include expansion failed.
-    Include(IncludeError),
+    #[error(transparent)]
+    Include(#[from] IncludeError),
     /// Validation failed.
+    #[error(transparent)]
     Validation(Box<ValidationError>),
     /// Rendering failed.
-    Render(RenderError),
+    #[error(transparent)]
+    Render(#[from] RenderError),
     /// Configuration or parsing failed.
-    Config(ConfigError),
+    #[error(transparent)]
+    Config(#[from] ConfigError),
 }
 
 impl ComposeError {
@@ -48,59 +53,41 @@ impl ComposeError {
             Self::Config(error) => Some(error.code()),
         }
     }
-}
 
-impl fmt::Display for ComposeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    /// Return the failing family's human-readable message.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        self.family().1
+    }
+
+    /// Return the recovery hints of families that carry them.
+    #[must_use]
+    pub fn recovery_hints(&self) -> &[RecoveryHint] {
+        self.family().2
+    }
+
+    /// Return the class of the failing family. It equals `code().class()`
+    /// except for codes some families reuse (for example `ERR_CONFIG_READ`
+    /// raised by include expansion keeps the include class).
+    #[must_use]
+    pub fn class(&self) -> ErrorClass {
+        self.family().0
+    }
+
+    fn family(&self) -> (ErrorClass, &str, &[RecoveryHint]) {
         match self {
-            Self::Resolve(error) => fmt::Display::fmt(error, f),
-            Self::Include(error) => fmt::Display::fmt(error, f),
-            Self::Validation(error) => fmt::Display::fmt(error, f),
-            Self::Render(error) => fmt::Display::fmt(error, f),
-            Self::Config(error) => fmt::Display::fmt(error, f),
+            Self::Resolve(e) => (ErrorClass::Resolve, e.message(), &[]),
+            Self::Include(e) => (ErrorClass::Include, e.message(), &[]),
+            Self::Validation(e) => (ErrorClass::Validation, e.message(), e.recovery_hints()),
+            Self::Render(e) => (ErrorClass::Render, e.message(), &[]),
+            Self::Config(e) => (ErrorClass::Config, e.message(), e.recovery_hints()),
         }
-    }
-}
-
-impl StdError for ComposeError {
-    fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        match self {
-            Self::Resolve(error) => error.source(),
-            Self::Include(error) => error.source(),
-            Self::Validation(error) => error.source(),
-            Self::Render(error) => error.source(),
-            Self::Config(error) => error.source(),
-        }
-    }
-}
-
-impl From<ResolveError> for ComposeError {
-    fn from(value: ResolveError) -> Self {
-        Self::Resolve(value)
-    }
-}
-
-impl From<IncludeError> for ComposeError {
-    fn from(value: IncludeError) -> Self {
-        Self::Include(value)
     }
 }
 
 impl From<ValidationError> for ComposeError {
     fn from(value: ValidationError) -> Self {
         Self::Validation(Box::new(value))
-    }
-}
-
-impl From<RenderError> for ComposeError {
-    fn from(value: RenderError) -> Self {
-        Self::Render(value)
-    }
-}
-
-impl From<ConfigError> for ComposeError {
-    fn from(value: ConfigError) -> Self {
-        Self::Config(value)
     }
 }
 
@@ -119,15 +106,48 @@ mod tests {
     use crate::types::VariableName;
 
     #[test]
-    fn empty_custom_delimiter_error_does_not_duplicate_source_text() {
-        let error = ComposeError::from(Renderer::with_delimiters("", "").unwrap_err());
-        let mut formatted = error.to_string();
-        if let Some(source) = error.source() {
-            formatted.push_str(": ");
-            formatted.push_str(&source.to_string());
+    fn transparent_families_preserve_the_underlying_source_type() {
+        let source = || std::io::Error::from(std::io::ErrorKind::NotFound);
+        let errors = [
+            ComposeError::from(
+                ConfigError::new(DiagnosticCode::ErrConfigRead, "config").with_source(source()),
+            ),
+            ComposeError::from(
+                IncludeError::new(DiagnosticCode::ErrIncludeNotFound, "include", Vec::new())
+                    .with_source(source()),
+            ),
+            ComposeError::from(
+                ResolveError::new(DiagnosticCode::ErrResolveNotFound, "resolve", Vec::new())
+                    .with_source(source()),
+            ),
+        ];
+        for error in errors {
+            let cause = error.source().unwrap();
+            assert_eq!(
+                cause.downcast_ref::<std::io::Error>().unwrap().kind(),
+                std::io::ErrorKind::NotFound
+            );
+            assert!(cause.source().is_none());
         }
+        let validation = ComposeError::from(ValidationError::new(
+            DiagnosticCode::ErrValEmpty,
+            "validation",
+        ));
+        assert!(validation.source().is_none());
+    }
 
-        assert_eq!(formatted.matches("invalid custom delimiters").count(), 1);
+    #[test]
+    fn empty_custom_delimiter_error_has_a_typed_render_variant() {
+        let error = ComposeError::from(
+            Renderer::with_delimiters(
+                "",
+                "",
+                crate::TemplateEscapeMode::Json(crate::JsonEscapeMode::Auto),
+            )
+            .unwrap_err(),
+        );
+        assert!(matches!(error, ComposeError::Render(_)));
+        assert_eq!(error.code(), None);
     }
 
     #[test]
@@ -140,7 +160,7 @@ mod tests {
         }
 
         assert!(!formatted.is_empty());
-        assert!(formatted.contains("render failed"));
+        assert!(error.source().is_some());
     }
 
     #[test]
@@ -154,10 +174,6 @@ mod tests {
 
         assert_eq!(error.code(), DiagnosticCode::ErrResolveNotFound);
         assert_eq!(error.attempted_paths().len(), 1);
-        assert!(error.to_string().contains("template not found"));
-        assert!(error.to_string().contains("caused by:"));
-        assert!(error.to_string().contains("missing"));
-        assert!(error.to_string().contains("backtrace"));
         assert!(error.source().is_some());
     }
 
@@ -172,10 +188,6 @@ mod tests {
 
         assert_eq!(error.code(), DiagnosticCode::ErrIncludeEscape);
         assert_eq!(error.include_chain().len(), 1);
-        assert!(error.to_string().contains("include escaped root"));
-        assert!(error.to_string().contains("caused by:"));
-        assert!(error.to_string().contains("escape"));
-        assert!(error.to_string().contains("backtrace"));
         assert!(error.source().is_some());
     }
 
@@ -186,8 +198,6 @@ mod tests {
 
         assert_eq!(error.code(), DiagnosticCode::ErrValDuplicate);
         assert_eq!(error.recovery_hints().len(), 1);
-        assert!(error.to_string().contains("duplicate frontmatter variable"));
-        assert!(error.to_string().contains("backtrace"));
         assert!(error.source().is_none());
     }
 
@@ -195,7 +205,6 @@ mod tests {
     fn render_error_constructor_roundtrip_and_display() {
         let error = RenderError::render(std::io::Error::other("render failed"));
         assert_eq!(error.code(), None);
-        assert!(error.to_string().contains("template rendering failed"));
         assert!(error.source().is_some());
     }
 
@@ -212,10 +221,6 @@ mod tests {
 
         assert_eq!(error.code(), DiagnosticCode::ErrConfigParse);
         assert!(error.recovery_hints().is_empty());
-        assert!(error.to_string().contains("config parse failed"));
-        assert!(error.to_string().contains("caused by:"));
-        assert!(error.to_string().contains("parse"));
-        assert!(error.to_string().contains("backtrace"));
         assert!(error.source().is_some());
     }
 
@@ -267,14 +272,7 @@ mod tests {
 
         assert_eq!(error.code(), DiagnosticCode::ErrValMissingRequired);
         assert_eq!(error.diagnostics(), diagnostics.as_slice());
-        assert!(error.to_string().contains("templates/root.md.j2:12:4"));
-        assert!(
-            error
-                .to_string()
-                .contains("include_chain=partials/child.md.j2")
-        );
         assert_eq!(error.recovery_hints().len(), 1);
-        assert!(error.to_string().contains("backtrace"));
     }
 
     #[test]
@@ -301,5 +299,36 @@ mod tests {
         assert!(matches!(validation, ComposeError::Validation(_)));
         assert!(matches!(render, ComposeError::Render(_)));
         assert!(matches!(config, ComposeError::Config(_)));
+    }
+}
+
+#[cfg(test)]
+mod display_regressions {
+    use super::{ComposeError, ConfigError};
+    use crate::DiagnosticCode;
+
+    #[test]
+    fn normal_error_display_omits_debugging_sections() {
+        let error = ConfigError::new(DiagnosticCode::ErrConfigRead, "cannot read configuration")
+            .with_source(std::io::Error::other("controlled read failure"));
+        assert_eq!(error.to_string(), "cannot read configuration");
+        assert!(format!("{error:?}").contains("backtrace"));
+    }
+
+    #[test]
+    fn config_diagnostics_preserve_the_underlying_cause_once() {
+        let error = ComposeError::from(
+            ConfigError::new(DiagnosticCode::ErrConfigRead, "cannot read configuration")
+                .with_source(std::io::Error::other("controlled read failure")),
+        );
+        let diagnostics = error.diagnostics();
+        assert_eq!(
+            diagnostics[0]
+                .message
+                .matches("controlled read failure")
+                .count(),
+            1
+        );
+        assert!(diagnostics[0].message.contains("cannot read configuration"));
     }
 }

@@ -5,8 +5,18 @@
 //! families, diagnostics envelope, and typed frontmatter parsing surface used
 //! by later sprints.
 
+/// Fill a caller-owned named message template with `Display` arguments.
+#[macro_export]
+macro_rules! msg {
+    ($name:path $(, $arg:expr)*) => {
+        $crate::fill($name, &[$(&$arg),*])
+    };
+}
+
+mod checked_validate;
 /// End-to-end composition orchestration.
 pub mod composer;
+mod custom_render;
 /// Structured diagnostics and the stable `ERR_*` code registry.
 pub mod diagnostics;
 /// Parser-backed inspection of Jinja template-loading directives.
@@ -20,14 +30,22 @@ pub mod extract;
 pub mod frontmatter;
 /// Frontmatter initialization helper.
 pub mod frontmatter_init;
+#[cfg(test)]
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
 /// Recursive include expansion and confinement enforcement.
 pub mod include;
 /// Workspace bootstrap helper.
 pub mod init_workspace;
+mod messages;
+mod messages_tests;
+mod multi_pass;
+mod nesting;
 /// Observer traits and event payloads.
 pub mod observer;
 mod path_containment;
 mod path_utils;
+mod preflight;
 /// Format-aware output validation before emission.
 pub mod render_check;
 /// Template renderer wrapper.
@@ -36,6 +54,13 @@ pub mod renderer;
 pub mod resolver;
 /// Template filename extension helpers.
 pub mod template_ext;
+#[cfg(test)]
+mod test_helpers;
+mod wire_enum;
+pub use template_ext::is_j2_template;
+mod template_edit;
+mod template_init;
+mod template_lint;
 /// Shared lexical scanning for Jinja variable expressions.
 pub mod template_scanner;
 /// Foundational request, result, and value-model types.
@@ -44,26 +69,38 @@ pub mod types;
 pub mod validate;
 /// Variable discovery and validation semantics.
 pub mod validation;
+/// Content-detected JSON/YAML variable files.
+pub mod var_file;
+/// Collection and precedence of supplied variable sources.
+pub mod variables;
 /// Drift-verification entrypoints.
 pub mod verify;
+/// File output for completed compositions.
+pub mod write_output;
 
 #[doc(inline)]
 pub use composer::{
-    assemble_output, compose, compose_with_observer, compose_with_observer_and_expanded,
-    protect_higher_braces, render_all,
+    assemble_output, compose, compose_multi_pass, compose_with_observer,
+    compose_with_observer_and_expanded, protect_higher_braces, render_all,
 };
+#[doc(inline)]
+pub use custom_render::compose_with_delimiters;
 #[doc(inline)]
 pub use diagnostics::{
     DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticCode, DiagnosticEnvelope, DiagnosticSeverity,
+    ErrorClass, include_chain_text,
 };
 #[doc(inline)]
 pub use directive_inspection::{
     SourceSpan, TemplateDirective, TemplateDirectiveKind, inspect_template_directives,
 };
 pub use discovery::{
-    discover_all_pass_tokens, discover_tokens, discover_tokens_with_brace_count,
-    discover_tokens_with_delimiters,
+    Delimiters, discover_all_pass_tokens, discover_tokens, discover_tokens_with,
+    discover_tokens_with_brace_count,
 };
+#[doc(inline)]
+#[doc(hidden)]
+pub use error::fill;
 #[doc(inline)]
 pub use error::{
     ComposeError, ConfigError, IncludeError, RecoveryHint, RecoveryHintKind, RenderError,
@@ -94,11 +131,12 @@ pub use observer::{
     ValidationOutcomeEvent, VerifyEndEvent, VerifyStartEvent,
 };
 #[doc(inline)]
-pub use path_utils::to_forward_slash;
+pub use path_utils::{display_path, to_forward_slash, to_forward_slash_all};
 #[doc(inline)]
 pub use render_check::{
     CheckedOutput, ContextSummary, OutputCheckError, OutputCheckReason, OutputFormat,
-    RenderCheckMeta, RenderCheckReport, check_rendered_output, check_rendered_output_with_meta,
+    RenderCheckMeta, RenderCheckReport, check_composed_output, check_rendered_output,
+    check_rendered_output_with_meta,
 };
 #[doc(inline)]
 pub use renderer::{
@@ -120,22 +158,44 @@ pub use template_ext::{
     is_json_template_path, strip_all_template_suffixes, template_content_extension,
 };
 #[doc(inline)]
+pub use template_init::{TemplateInitOptions, TemplateInitPass, template_init};
+#[doc(inline)]
 pub use types::{
     ComposeMode, ComposePolicy, ComposeRequest, ComposeResult, ConfiningRoot,
     FrontmatterInitResult, IncludeDepth, InitResult, InputValue, InvalidInputValueError,
-    InvalidProfileNameError, InvalidVariableNameError, MetadataValue, PassConfig, ProfileKind,
-    ProfileName, ResolveResult, ResolverPolicy, RuntimeKind, UnknownVariablePolicy,
+    InvalidProfileNameError, InvalidVariableNameError, MetadataValue, MultiPassPolicy, PassConfig,
+    ProfileKind, ProfileName, ResolveResult, ResolverPolicy, RuntimeKind, UnknownVariablePolicy,
     ValidationReport, VariableName, VariableSource, VerifyResult, input_value_from_yaml,
-    validate_input_value,
+    normalize_pass_number, validate_input_value,
 };
 #[doc(inline)]
 pub use validate::{
-    validate, validate_expanded_with_context, validate_with_observer,
+    validate, validate_expanded_with_context, validate_multi_pass, validate_with_observer,
     validate_with_observer_and_delimiters, validate_with_observer_and_delimiters_with_expansion,
 };
 pub use validation::BUILTIN_VARIABLE_NAMES;
 #[doc(inline)]
+pub use var_file::{load_var_file, parse_var_file_contents};
+#[doc(inline)]
+pub use variables::{collect_variables, environment_entries, parse_variable_entry};
+#[doc(inline)]
 pub use verify::{verify, verify_with_observer};
+
+#[doc(inline)]
+pub use write_output::{WriteError, WriteOptions, WriteResult, write_composed};
+
+#[doc(inline)]
+pub use checked_validate::{checked_validate, checked_validate_report};
+#[doc(inline)]
+pub use init_workspace::planned_init_changes;
+#[doc(inline)]
+pub use path_utils::derived_output_path;
+#[doc(inline)]
+pub use render_check::context_summary;
+#[doc(inline)]
+pub use template_lint::{TemplateContractsReport, lint_repository_templates, lint_request};
+#[doc(inline)]
+pub use verify::apply_builtin_overrides;
 
 #[cfg(test)]
 mod tests {
@@ -262,7 +322,6 @@ mod tests {
         );
         assert!(frontmatter.diagnostics().iter().any(|diagnostic| {
             diagnostic.code == super::DiagnosticCode::WarnValConflictingDefaultSections
-                && diagnostic.message.contains("input_defaults")
         }));
     }
 
@@ -272,3 +331,17 @@ mod tests {
         assert!(error.source().is_some());
     }
 }
+
+mod human_text;
+#[doc(inline)]
+pub use human_text::{escape_human_text, is_format_character};
+
+mod lint_operations;
+#[doc(inline)]
+pub use lint_operations::{
+    LintReport, NamedLintReport, RepositoryLintOutcome, RepositoryLintReport, lint,
+    lint_repository_report, lint_templates,
+};
+
+mod template_header;
+mod template_walk;

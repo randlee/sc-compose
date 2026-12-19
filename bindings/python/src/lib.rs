@@ -1,8 +1,22 @@
+#![allow(
+    clippy::needless_pass_by_value,
+    reason = "PyO3 extracted arguments use owned PyRef values."
+)]
+
+mod config;
 mod convert;
 mod enums;
 mod errors;
+mod exception_table;
 mod functions;
+mod packs;
+mod reports;
 mod types;
+mod wire;
+
+#[cfg(test)]
+#[path = "../../../crates/test-support/fs_fixture.rs"]
+mod fs_fixture;
 
 use pyo3::prelude::*;
 use pyo3::types::PyList;
@@ -20,5 +34,7 @@ fn native(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     enums::register(module)?;
     types::register(module)?;
     functions::register(module)?;
+    packs::register(module)?;
+    reports::register(module)?;
     Ok(())
 }

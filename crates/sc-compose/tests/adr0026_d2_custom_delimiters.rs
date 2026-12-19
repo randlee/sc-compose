@@ -30,7 +30,7 @@ fn custom_and_default_engine_errors_keep_template_diagnostics() {
                 if json {
                     cmd.arg("--json");
                 }
-                let output = cmd.output().unwrap();
+                let output = cmd.run();
                 let text = format!(
                     "{}{}",
                     String::from_utf8_lossy(&output.stdout),
@@ -66,19 +66,12 @@ fn custom_and_default_engine_errors_keep_template_diagnostics() {
 fn invalid_delimiters_remain_configuration_errors() {
     let root = temp_root("adr0026-d2-invalid-delimiters");
     write_file(&root.join("template.j2"), "hello\n");
-    let output = sc_compose()
-        .args(["render", "--mode", "file", "--root"])
-        .arg(&root)
-        .args([
-            "--file",
-            "template.j2",
-            "--variable-delimiters",
-            "",
-            "",
-            "--json",
-        ])
-        .output()
-        .unwrap();
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.j2")
+        .arg("--variable-delimiters")
+        .arg("")
+        .arg("")
+        .arg("--json")
+        .run();
     assert_eq!(output.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&output.stdout).contains("ERR_CONFIG_PARSE"));
 }
@@ -92,19 +85,12 @@ fn custom_include_errors_preserve_source_chain_and_unbound_code() {
         ("<< missing.field >>", "ERR_VAL_UNBOUND_VARIABLE"),
     ] {
         write_file(&root.join("child.md"), &format!("first\n{source}\n"));
-        let output = sc_compose()
-            .args(["render", "--mode", "file", "--root"])
-            .arg(&root)
-            .args([
-                "--file",
-                "template.j2",
-                "--variable-delimiters",
-                "<<",
-                ">>",
-                "--json",
-            ])
-            .output()
-            .unwrap();
+        let output = crate::support::ScComposeCommand::render_file(&root, "template.j2")
+            .arg("--variable-delimiters")
+            .arg("<<")
+            .arg(">>")
+            .arg("--json")
+            .run();
         assert_eq!(output.status.code(), Some(2));
         let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         let diagnostic = &value["diagnostics"][0];
@@ -122,21 +108,37 @@ fn custom_include_errors_preserve_source_chain_and_unbound_code() {
 fn custom_delimiter_output_write_failure_remains_a_write_error() {
     let root = temp_root("adr0026-d2-custom-write");
     write_file(&root.join("template.j2"), "hello\n");
-    let output = sc_compose()
-        .args(["render", "--mode", "file", "--root"])
-        .arg(&root)
-        .args([
-            "--file",
-            "template.j2",
-            "--variable-delimiters",
-            "<<",
-            ">>",
-            "--output",
-        ])
+    let output = crate::support::ScComposeCommand::render_file(&root, "template.j2")
+        .arg("--variable-delimiters")
+        .arg("<<")
+        .arg(">>")
+        .arg("--output")
         .arg(&root)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stdout).contains("ERR_RENDER_WRITE"));
+}
+
+#[test]
+fn custom_delimiters_use_filename_and_included_defaults() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    write_file(
+        &root.join("root.md.j2"),
+        "<< TEMPLATE_NAME >>\n@<child.md.j2>",
+    );
+    write_file(
+        &root.join("child.md.j2"),
+        "---\ndefaults:\n  child: included\n---\n<< child | default('missing') >>",
+    );
+    let output = crate::support::ScComposeCommand::render_file(root, "root.md.j2")
+        .arg("--variable-delimiters")
+        .arg("<<")
+        .arg(">>")
+        .arg("--json")
+        .run();
+    assert!(output.status.success(), "{output:?}");
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(envelope["payload"]["body"], "root.md.j2\nincluded");
 }

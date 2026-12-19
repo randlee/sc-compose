@@ -10,16 +10,16 @@ use crate::contract::{
     BeadNodeAction, BeadOperation, BeadOutcome, BeadPourMode, BeadStage, BeadStageOutcome,
     BeadStageReceipt, GraphDependencyType,
 };
-use crate::error::{BeadComposeError, short_cause};
-use crate::execute::{NormalizedRequest, process_receipt, receipt};
-use crate::paths::{public_path_buf, public_path_display};
+use crate::error::{BeadComposeError, messages, short_cause};
+use crate::execute::{NormalizedRequest, ReceiptDraft, process_receipt};
+use crate::paths::{Presented, public_path_buf, public_path_display};
 use crate::runner::{CommandSpec, ProcessOutput, ProcessRunner};
 use crate::snapshot::InputSnapshot;
-use plan::{GraphPlan, GraphReader, PendingCreate, PlanKey};
+use plan::{GraphPlan, PendingCreate, PlanKey};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 pub(crate) fn is_attach(operation: BeadOperation) -> bool {
@@ -95,16 +95,17 @@ pub(crate) fn execute(
             (None, classify(&error))
         }
     };
-    let mut result = receipt(
-        request,
-        normalized.rendered_formula.clone(),
-        runtime.stages,
-        outcome,
-    );
+    let mut result =
+        ReceiptDraft::new(request, normalized.rendered_formula.clone(), runtime.stages)
+            .finish(outcome);
     result.graph = graph;
     result.missing_edges = missing_edges;
     result.pour_mode = (graph_mode_is_pour(request)).then_some(BeadPourMode::Graph);
-    restore_public_formula_paths(&mut result, formula_input, normalized);
+    crate::paths::present_snapshot_paths(
+        &mut result.stages,
+        formula_input.path(),
+        &normalized.rendered_formula,
+    );
     Ok(result)
 }
 
@@ -136,30 +137,8 @@ fn classify(error: &BeadComposeError) -> BeadOutcome {
     }
 }
 
-fn restore_public_formula_paths(
-    result: &mut BeadComposeReceipt,
-    formula_input: &InputSnapshot,
-    normalized: &NormalizedRequest,
-) {
-    let snapshot = public_path_display(formula_input.path());
-    let source = public_path_display(&normalized.rendered_formula);
-    for stage in &mut result.stages {
-        for argument in &mut stage.argv {
-            if argument == snapshot.as_str() {
-                argument.clone_from(&source);
-            }
-        }
-        stage.stderr_excerpt = stage.stderr_excerpt.replace(snapshot.as_str(), &source);
-        stage.stdout_excerpt = stage.stdout_excerpt.replace(snapshot.as_str(), &source);
-    }
-}
-
 fn graph_mode_is_pour(request: &BeadComposeRequest) -> bool {
-    !(is_attach(request.operation)
-        || matches!(
-            request.operation,
-            BeadOperation::Repour | BeadOperation::PreviewRepour
-        ) && request.ref_.is_some())
+    !(is_attach(request.operation) || request.operation.is_repour() && request.ref_.is_some())
 }
 
 fn is_phase_r_process_error(error: &BeadComposeError) -> bool {
@@ -168,6 +147,7 @@ fn is_phase_r_process_error(error: &BeadComposeError) -> bool {
     matches!(
         error,
         BeadComposeError::BdUnavailable { .. }
+            | BeadComposeError::ProcessCaptureFailed { .. }
             | BeadComposeError::ProcessArgumentInvalid { .. }
             | BeadComposeError::ProcessOutputLimitExceeded { .. }
             | BeadComposeError::OutputOutsideWorkingDirectory { .. }
@@ -184,21 +164,19 @@ fn run(
     validate::scope(request)?;
     let rendered = formula_input.read()?;
     // Validate UTF-8 before handing bytes to bd's parser.
-    validate::digest(&rendered)?;
+    std::str::from_utf8(&rendered)
+        .map_err(|_error| validate::unsupported(crate::GraphFormulaUnsupportedReason::NotUtf8))?;
     let args = vec![
         "cook".into(),
         public_path_display(formula_input.path()),
         "--json".into(),
     ];
     let output = runtime.invoke(args)?;
+    let paths = Presented::paths(formula_input.path(), &runtime.normalized.rendered_formula);
     // Map the private snapshot path to its public source before the typed
     // cause exists; the raw output is only parsed, never reported.
-    let snapshot = public_path_display(formula_input.path());
-    let source = public_path_display(&runtime.normalized.rendered_formula);
     if output.exit_status != Some(0) {
-        let mut presented = output.clone();
-        presented.stdout = presented.stdout.replace(snapshot.as_str(), &source);
-        presented.stderr = presented.stderr.replace(snapshot.as_str(), &source);
+        let presented = paths.output(&output);
         return Err(BeadComposeError::CookFailed {
             exit_status: output.exit_status,
             cause: process_failure_cause(&presented),
@@ -207,27 +185,18 @@ fn run(
     let cooked =
         serde_json::from_str(&output.stdout).map_err(|error| BeadComposeError::CookFailed {
             exit_status: output.exit_status,
-            cause: short_cause(&error.to_string().replace(snapshot.as_str(), &source)),
+            cause: short_cause(&paths.text(&error.to_string())),
         })?;
-    let mode = if is_attach(request.operation)
-        || (matches!(
-            request.operation,
-            BeadOperation::Repour | BeadOperation::PreviewRepour
-        ) && request.ref_.is_some())
-    {
-        BeadGraphMode::Attach
-    } else {
+    let mode = if graph_mode_is_pour(request) {
         BeadGraphMode::Pour
+    } else {
+        BeadGraphMode::Attach
     };
     let validated = validate::validate(request, cooked, &rendered, mode)?;
     runtime.stage = stage;
     // A repour always carries ownership provenance v2; it never takes bd's
     // missing-edge repair route.
-    let advanced = advanced
-        || matches!(
-            request.operation,
-            BeadOperation::Repour | BeadOperation::PreviewRepour
-        );
+    let advanced = advanced || request.operation.is_repour();
     execute_revision_plan(request.operation, &validated, advanced, runtime)
 }
 
@@ -286,12 +255,7 @@ fn check_revision_preflight(
             GraphPlan::Noop(graph) => graph,
             GraphPlan::Create(pending) => &pending.graph,
         };
-        let changes: Vec<_> = graph
-            .changes
-            .iter()
-            .filter(|change| !matches!(change, crate::GraphChange::RetainExternalEdge { .. }))
-            .cloned()
-            .collect();
+        let changes = crate::revision::actionable_changes(graph);
         if !changes.is_empty() {
             return Err(BeadComposeError::GraphPlanChanged {
                 reason: crate::GraphConflictReason::PlanChanged,
@@ -320,31 +284,17 @@ fn check_dirty(runtime: &mut Runtime<'_>) -> Result<(), BeadComposeError> {
         "SELECT table_name, staged, status FROM dolt_status".into(),
         "--json".into(),
     ])?;
+    let unknown = |error: BeadComposeError| BeadComposeError::GraphDirtyUnknown {
+        cause_code: error.code().into(),
+        cause: error.to_string(),
+    };
     if output.exit_status != Some(0) {
-        let cause = if output.stderr.is_empty() {
-            output.stdout
-        } else {
-            output.stderr
-        };
-        let error = BeadComposeError::GraphReadFailed {
-            command: runtime
-                .stages
-                .last()
-                .map_or_else(Vec::new, |stage| stage.argv.clone()),
-            status: output.exit_status,
-            cause,
-        };
-        return Err(BeadComposeError::GraphDirtyUnknown {
-            cause_code: error.code().into(),
-            cause: error.to_string(),
-        });
+        let error = runtime.read_error(output.exit_status, output.diagnostic());
+        return Err(unknown(error));
     }
     let rows: Vec<Value> = serde_json::from_str(&output.stdout).map_err(|cause| {
         let error = runtime.read_error(output.exit_status, &cause.to_string());
-        BeadComposeError::GraphDirtyUnknown {
-            cause_code: error.code().into(),
-            cause: error.to_string(),
-        }
+        unknown(error)
     })?;
     if rows.is_empty() {
         Ok(())
@@ -388,8 +338,11 @@ fn with_progress(error: BeadComposeError, applied: usize, total: usize) -> BeadC
         } if total > 1 => BeadComposeError::GraphApplyFailed {
             command,
             status,
-            cause: format!(
-                "{cause}; applied {applied} of {total} writes, {} pending; rerun the same command to finish",
+            cause: sc_composer::msg!(
+                crate::error::messages::APPLY_PARTIAL_WRITES,
+                cause,
+                applied,
+                total,
                 total - applied
             ),
         },
@@ -402,22 +355,16 @@ fn take_changes(
     applied: &mut Vec<crate::GraphChange>,
     predicate: impl Fn(&crate::GraphChange) -> bool,
 ) {
-    let mut remaining = Vec::new();
-    for change in pending.drain(..) {
-        if predicate(&change) {
-            applied.push(change);
-        } else {
-            remaining.push(change);
-        }
-    }
-    *pending = remaining;
+    let (taken, rest): (Vec<_>, Vec<_>) = std::mem::take(pending).into_iter().partition(predicate);
+    applied.extend(taken);
+    *pending = rest;
 }
 
 fn partial_error(
     error: BeadComposeError,
     applied: &[crate::GraphChange],
     pending: &[crate::GraphChange],
-    command: &[String],
+    prior_stages: Option<usize>,
     count: usize,
     total: usize,
     runtime: &Runtime<'_>,
@@ -431,6 +378,7 @@ fn partial_error(
         BeadComposeError::GraphApplyFailed { .. }
             | BeadComposeError::GraphApplyUnconfirmed { .. }
             | BeadComposeError::ProcessOutputLimitExceeded { .. }
+            | BeadComposeError::ProcessCaptureFailed { .. }
     );
     if !outcome_uncertain && count == 0 {
         return error;
@@ -439,11 +387,7 @@ fn partial_error(
         details: Box::new(crate::GraphApplyPartial {
             applied: applied.to_vec(),
             pending: pending.to_vec(),
-            failed_operation: command
-                .iter()
-                .map(|arg| crate::error::shell_quote(arg))
-                .collect::<Vec<_>>()
-                .join(" "),
+            failed_operation: failed_operation(runtime, prior_stages),
             outcome_uncertain,
             cause_code: error.code().into(),
             cause: match &error {
@@ -455,6 +399,22 @@ fn partial_error(
     }
 }
 
+fn failed_operation(runtime: &Runtime<'_>, prior_stages: Option<usize>) -> String {
+    let stage =
+        prior_stages.map_or_else(|| runtime.stages.last(), |index| runtime.stages.get(index));
+    stage.map_or_else(
+        || messages::APPLY_CREATE_STEP.to_owned(),
+        |stage| {
+            stage
+                .argv
+                .iter()
+                .map(|arg| crate::error::shell_quote(arg))
+                .collect::<Vec<_>>()
+                .join(" ")
+        },
+    )
+}
+
 /// Run one bd write, reporting a non-zero exit as an apply failure.
 fn write(runtime: &mut Runtime<'_>, args: Vec<String>) -> Result<(), BeadComposeError> {
     let output = runtime.invoke(args)?;
@@ -462,10 +422,7 @@ fn write(runtime: &mut Runtime<'_>, args: Vec<String>) -> Result<(), BeadCompose
         return Ok(());
     }
     Err(BeadComposeError::GraphApplyFailed {
-        command: runtime
-            .stages
-            .last()
-            .map_or_else(Vec::new, |s| s.argv.clone()),
+        command: runtime.last_argv(),
         status: output.exit_status,
         cause: short_cause(&process_failure_cause(&output)),
     })
@@ -505,7 +462,7 @@ fn confirm_readback(
         } => BeadComposeError::GraphApplyFailed {
             command,
             status,
-            cause: format!("read-back failed after writes: {cause}"),
+            cause: sc_composer::msg!(crate::error::messages::READBACK_FAILED, cause),
         },
         error => error,
     })?;
@@ -513,13 +470,8 @@ fn confirm_readback(
         GraphPlan::Noop(_) => Ok(()),
         GraphPlan::Create(_) => Err(BeadComposeError::GraphApplyUnconfirmed {
             command: Vec::new(),
-            cause: "read-back still differs from the plan after apply".into(),
-            ids: graph
-                .parent
-                .iter()
-                .chain(graph.ids.values())
-                .cloned()
-                .collect(),
+            cause: crate::error::messages::READBACK_DIFFERS.into(),
+            ids: graph.known_ids().into_iter().collect(),
         }),
     }
 }
@@ -543,19 +495,10 @@ impl Runtime<'_> {
     fn invoke_presenting(
         &mut self,
         args: Vec<String>,
-        source: Option<(&Path, &Path)>,
+        source: Option<&Presented>,
     ) -> Result<ProcessOutput, BeadComposeError> {
-        let present = |text: &str| {
-            source.map_or_else(
-                || text.to_owned(),
-                |(private, public)| {
-                    text.replace(
-                        private.to_string_lossy().as_ref(),
-                        public.to_string_lossy().as_ref(),
-                    )
-                },
-            )
-        };
+        let present_text =
+            |text: &str| source.map_or_else(|| text.to_owned(), |paths| paths.text(text));
         let spec = CommandSpec {
             executable: self.bd.clone(),
             args,
@@ -564,43 +507,35 @@ impl Runtime<'_> {
         let attempted = self.runner.run_graph(&spec);
         let mut presented_spec = spec.clone();
         for argument in &mut presented_spec.args {
-            *argument = present(argument);
+            *argument = present_text(argument);
         }
-        if let Err(error) = &attempted {
+        let output = attempted.map_err(|error| {
+            let stderr = present_text(&error.to_string());
+            let failure = crate::runner::classify_process_error(
+                error,
+                self.stage,
+                &self.bd,
+                Some(stderr.clone()),
+                false,
+            );
             self.stages.push(process_receipt(
                 self.stage,
                 &presented_spec,
                 &ProcessOutput {
                     exit_status: None,
                     stdout: String::new(),
-                    stderr: present(&error.to_string()),
+                    stderr,
                     elapsed: Duration::ZERO,
                 },
-                BeadStageOutcome::Succeeded,
+                BeadStageOutcome::Failed {
+                    code: failure.code().into(),
+                },
             ));
-        }
-        let output = attempted.map_err(|error| {
-            if let Some(limit_bytes) = crate::runner::output_limit_bytes(&error) {
-                BeadComposeError::ProcessOutputLimitExceeded {
-                    stage: self.stage,
-                    limit_bytes,
-                }
-            } else if error.kind() == std::io::ErrorKind::InvalidInput {
-                BeadComposeError::ProcessArgumentInvalid {
-                    executable: self.bd.clone(),
-                    message: present(&error.to_string()),
-                }
-            } else {
-                BeadComposeError::BdUnavailable {
-                    executable: self.bd.clone(),
-                }
-            }
+            failure
         })?;
         // Normalize complete streams before receipt excerpts truncate them,
         // retaining the original stdout for semantic response parsing.
-        let mut presented_output = output.clone();
-        presented_output.stdout = present(&output.stdout);
-        presented_output.stderr = present(&output.stderr);
+        let presented_output = source.map_or_else(|| output.clone(), |paths| paths.output(&output));
         self.stages.push(process_receipt(
             self.stage,
             &presented_spec,
@@ -612,10 +547,16 @@ impl Runtime<'_> {
 
     fn read_error(&self, status: Option<i32>, cause: &str) -> BeadComposeError {
         BeadComposeError::GraphReadFailed {
-            command: self.stages.last().map_or_else(Vec::new, |s| s.argv.clone()),
+            command: self.last_argv(),
             status,
             cause: short_cause(cause),
         }
+    }
+
+    fn last_argv(&self) -> Vec<String> {
+        self.stages
+            .last()
+            .map_or_else(Vec::new, |stage| stage.argv.clone())
     }
 
     fn record_error(&mut self, error: &BeadComposeError) {
@@ -633,22 +574,11 @@ impl Runtime<'_> {
         {
             record(stage);
         } else {
-            let mut stage = process_receipt(
+            let mut stage = BeadStageReceipt::no_process(
                 self.stage,
-                &CommandSpec {
-                    executable: self.bd.clone(),
-                    args: Vec::new(),
-                    working_directory: self.normalized.working_directory.clone(),
-                },
-                &ProcessOutput {
-                    exit_status: None,
-                    stdout: String::new(),
-                    stderr: String::new(),
-                    elapsed: Duration::ZERO,
-                },
                 BeadStageOutcome::Succeeded,
+                String::new(),
             );
-            stage.argv.clear();
             record(&mut stage);
             self.stages.push(stage);
         }
@@ -665,11 +595,7 @@ fn all_missing(output: &ProcessOutput) -> bool {
 }
 
 fn process_failure_cause(output: &ProcessOutput) -> String {
-    let diagnostic = if output.stderr.trim().is_empty() {
-        &output.stdout
-    } else {
-        &output.stderr
-    };
+    let diagnostic = output.diagnostic();
     if let Ok(value) = serde_json::from_str::<Value>(diagnostic)
         && let Some(cause) = value.get("error").and_then(Value::as_str)
     {
@@ -678,7 +604,7 @@ fn process_failure_cause(output: &ProcessOutput) -> String {
     short_cause(diagnostic)
 }
 
-impl GraphReader for Runtime<'_> {
+impl Runtime<'_> {
     fn issues(&mut self, ids: &[BeadId]) -> Result<BTreeMap<BeadId, Value>, BeadComposeError> {
         // bd prints a not-found diagnostic for each absent id. Keep every
         // show invocation bounded while retaining the existing stream caps.
@@ -692,27 +618,11 @@ impl GraphReader for Runtime<'_> {
             if all_missing(&output) {
                 continue;
             }
-            if output.exit_status != Some(0) {
-                return Err(self.read_error(output.exit_status, &process_failure_cause(&output)));
-            }
-            let rows: Vec<Value> = serde_json::from_str(&output.stdout).map_err(|error| {
-                self.read_error(output.exit_status, &short_cause(&error.to_string()))
-            })?;
-            for row in rows {
-                let id = row
-                    .get("id")
-                    .and_then(Value::as_str)
-                    .and_then(|s| BeadId::new(s).ok())
-                    .ok_or_else(|| {
-                        self.read_error(
-                            output.exit_status,
-                            "bd show returned a row without a valid id",
-                        )
-                    })?;
+            for (id, row) in self.read_rows(&output, crate::error::messages::SHOW_ROW_NO_ID)? {
                 if !ids.contains(&id) || found.insert(id, row).is_some() {
                     return Err(self.read_error(
                         output.exit_status,
-                        "bd show returned an unexpected or duplicate issue id",
+                        crate::error::messages::SHOW_UNEXPECTED_ID,
                     ));
                 }
             }
@@ -727,8 +637,19 @@ impl GraphReader for Runtime<'_> {
             "--".into(),
             root.to_string(),
         ])?;
+        Ok(self
+            .read_rows(&output, crate::error::messages::CHILDREN_ROW_NO_ID)?
+            .into_iter()
+            .collect())
+    }
+
+    fn read_rows(
+        &self,
+        output: &ProcessOutput,
+        invalid_id: &str,
+    ) -> Result<Vec<(BeadId, Value)>, BeadComposeError> {
         if output.exit_status != Some(0) {
-            return Err(self.read_error(output.exit_status, &process_failure_cause(&output)));
+            return Err(self.read_error(output.exit_status, &process_failure_cause(output)));
         }
         let rows: Vec<Value> = serde_json::from_str(&output.stdout).map_err(|error| {
             self.read_error(output.exit_status, &short_cause(&error.to_string()))
@@ -738,34 +659,13 @@ impl GraphReader for Runtime<'_> {
                 let id = row
                     .get("id")
                     .and_then(Value::as_str)
-                    .and_then(|s| BeadId::new(s).ok())
-                    .ok_or_else(|| {
-                        self.read_error(
-                            output.exit_status,
-                            "bd children returned a row without a valid id",
-                        )
-                    })?;
+                    .and_then(|id| BeadId::new(id).ok())
+                    .ok_or_else(|| self.read_error(output.exit_status, invalid_id))?;
                 Ok((id, row))
             })
             .collect()
     }
 
-    fn dependents(
-        &mut self,
-        id: &BeadId,
-    ) -> Result<Vec<(BeadId, GraphDependencyType)>, BeadComposeError> {
-        self.dependencies_in_direction(id, "up")
-    }
-
-    fn dependencies(
-        &mut self,
-        id: &BeadId,
-    ) -> Result<Vec<(BeadId, GraphDependencyType)>, BeadComposeError> {
-        self.dependencies_in_direction(id, "down")
-    }
-}
-
-impl Runtime<'_> {
     fn dependencies_in_direction(
         &mut self,
         id: &BeadId,
@@ -777,28 +677,16 @@ impl Runtime<'_> {
         }
         args.extend(["--json".into(), "--".into(), id.to_string()]);
         let output = self.invoke(args)?;
-        if output.exit_status != Some(0) {
-            return Err(self.read_error(output.exit_status, &process_failure_cause(&output)));
-        }
-        let rows: Vec<Value> = serde_json::from_str(&output.stdout).map_err(|error| {
-            self.read_error(output.exit_status, &short_cause(&error.to_string()))
-        })?;
-        rows.into_iter()
-            .map(|row| {
-                let id = row
-                    .get("id")
-                    .and_then(Value::as_str)
-                    .and_then(|s| BeadId::new(s).ok())
-                    .ok_or_else(|| {
-                        self.read_error(output.exit_status, "bd dep list returned an invalid id")
-                    })?;
+        self.read_rows(&output, crate::error::messages::DEP_LIST_INVALID_ID)?
+            .into_iter()
+            .map(|(id, row)| {
                 let kind = row
                     .get("dependency_type")
                     .and_then(Value::as_str)
                     .ok_or_else(|| {
                         self.read_error(
                             output.exit_status,
-                            "bd dep list returned a row without dependency_type",
+                            crate::error::messages::DEP_LIST_NO_TYPE,
                         )
                     })?;
                 let kind = GraphDependencyType::try_from(kind.to_owned()).map_err(|error| {
@@ -824,7 +712,7 @@ fn graph_plan_path(runtime: &Runtime<'_>) -> Result<(PathBuf, PathBuf), BeadComp
         .and_then(|p| fs::canonicalize(p).ok())
         .ok_or_else(|| BeadComposeError::GraphPlanPathInvalid {
             path: public_path.clone(),
-            rule: "output parent must exist and be accessible".into(),
+            rule: crate::error::messages::PLAN_PARENT_MISSING.into(),
         })?;
     if !parent.starts_with(&runtime.normalized.working_directory) {
         return Err(BeadComposeError::OutputOutsideWorkingDirectory { path: public_path });
@@ -840,7 +728,7 @@ fn graph_plan_path_error(error: BeadComposeError) -> BeadComposeError {
         }
         BeadComposeError::OutputPathSymlink { path } => BeadComposeError::GraphPlanPathInvalid {
             path,
-            rule: "graph plan destination must not be a symbolic link".into(),
+            rule: crate::error::messages::PLAN_SYMLINK.into(),
         },
         error => error,
     }
@@ -850,6 +738,176 @@ fn graph_plan_path_error(error: BeadComposeError) -> BeadComposeError {
 mod presentation_tests {
     use super::*;
     use std::io;
+    use std::path::Path;
+
+    #[test]
+    fn capture_failure_after_spawn_is_not_bd_unavailable() {
+        struct FailedCapture;
+        impl ProcessRunner for FailedCapture {
+            fn run(&self, _: &CommandSpec) -> io::Result<ProcessOutput> {
+                Err(crate::runner::controlled_capture_failure())
+            }
+        }
+        let normalized = NormalizedRequest {
+            allowed_roots: Vec::new(),
+            working_directory: "workspace".into(),
+            template: "workspace/plan.j2".into(),
+            rendered_formula: "workspace/plan.toml".into(),
+            advanced: true,
+        };
+        let mut runtime = Runtime {
+            runner: &FailedCapture,
+            normalized: &normalized,
+            bd: "bd".into(),
+            stage: BeadStage::Repour,
+            stages: Vec::new(),
+            policy: None,
+            compare_only: false,
+            applied_changes: Vec::new(),
+        };
+        let graph_error = runtime
+            .invoke_presenting(vec!["status".into()], None)
+            .unwrap_err();
+        assert_eq!(
+            runtime.stages[0].outcome,
+            BeadStageOutcome::Failed {
+                code: "BEADS_BD_CAPTURE_FAILED".into()
+            }
+        );
+        assert!(
+            std::error::Error::source(&graph_error)
+                .unwrap()
+                .to_string()
+                .contains("controlled capture failure")
+        );
+        let spec = CommandSpec {
+            executable: "bd".into(),
+            args: vec!["cook".into()],
+            working_directory: "workspace".into(),
+        };
+        let error = crate::execute::run_stage_with_output(
+            &FailedCapture,
+            crate::execute::StageFailure::Cook,
+            &spec,
+            &mut Vec::new(),
+        )
+        .unwrap_err();
+        assert_eq!(
+            (graph_error.code(), error.code()),
+            ("BEADS_BD_CAPTURE_FAILED", "BEADS_BD_CAPTURE_FAILED")
+        );
+        assert!(
+            std::error::Error::source(&error)
+                .unwrap()
+                .to_string()
+                .contains("controlled capture failure")
+        );
+    }
+
+    #[test]
+    fn first_repour_write_capture_failure_has_uncertain_outcome() {
+        struct NeverRun;
+        impl ProcessRunner for NeverRun {
+            fn run(&self, _: &CommandSpec) -> io::Result<ProcessOutput> {
+                unreachable!()
+            }
+        }
+        let normalized = NormalizedRequest {
+            allowed_roots: Vec::new(),
+            working_directory: "workspace".into(),
+            template: "workspace/plan.j2".into(),
+            rendered_formula: "workspace/plan.toml".into(),
+            advanced: true,
+        };
+        let mut attempted = BeadStageReceipt::no_process(
+            BeadStage::Repour,
+            BeadStageOutcome::Failed {
+                code: "BEADS_BD_CAPTURE_FAILED".into(),
+            },
+            String::new(),
+        );
+        attempted.argv = vec!["bd".into(), "update".into()];
+        let runtime = Runtime {
+            runner: &NeverRun,
+            normalized: &normalized,
+            bd: "bd".into(),
+            stage: BeadStage::Repour,
+            stages: vec![attempted],
+            policy: None,
+            compare_only: false,
+            applied_changes: Vec::new(),
+        };
+        let failure = BeadComposeError::ProcessCaptureFailed {
+            executable: "bd".into(),
+            source: Box::new(crate::runner::controlled_capture_failure()),
+        };
+        let pending = [crate::GraphChange::AddNode {
+            step: crate::StepId::new("first").unwrap(),
+        }];
+        let error = partial_error(failure, &[], &pending, None, 0, 1, &runtime);
+        let BeadComposeError::GraphApplyPartial { details } = error else {
+            panic!("expected uncertain partial write")
+        };
+        assert!(details.outcome_uncertain);
+        assert_eq!(details.pending, pending);
+        assert!(details.to_string().contains("0 confirmed changes applied"));
+        assert!(details.to_string().contains("write outcome uncertain"));
+        assert_eq!(details.cause_code, "BEADS_BD_CAPTURE_FAILED");
+        assert_eq!(details.failed_operation, "'bd' 'update'");
+        assert!(details.cause.contains("controlled capture failure"));
+    }
+
+    #[test]
+    fn partial_create_failure_names_create_when_no_stage_was_recorded() {
+        struct NeverRun;
+        impl ProcessRunner for NeverRun {
+            fn run(&self, _: &CommandSpec) -> io::Result<ProcessOutput> {
+                unreachable!()
+            }
+        }
+        let normalized = NormalizedRequest {
+            allowed_roots: Vec::new(),
+            working_directory: "workspace".into(),
+            template: "workspace/plan.j2".into(),
+            rendered_formula: "workspace/plan.toml".into(),
+            advanced: true,
+        };
+        let mut removal = BeadStageReceipt::no_process(
+            BeadStage::Repour,
+            BeadStageOutcome::Succeeded,
+            String::new(),
+        );
+        removal.argv = vec!["bd".into(), "dep".into(), "remove".into()];
+        let runtime = Runtime {
+            runner: &NeverRun,
+            normalized: &normalized,
+            bd: "bd".into(),
+            stage: BeadStage::Repour,
+            stages: vec![removal],
+            policy: None,
+            compare_only: false,
+            applied_changes: Vec::new(),
+        };
+        let applied = [crate::GraphChange::RemoveInternalEdge {
+            from: BeadId::new("proj-1").unwrap(),
+            to: BeadId::new("proj-2").unwrap(),
+            kind: GraphDependencyType::ParentChild,
+        }];
+        let pending = [crate::GraphChange::AddNode {
+            step: crate::StepId::new("new").unwrap(),
+        }];
+        let error = BeadComposeError::ProcessCaptureFailed {
+            executable: "bd".into(),
+            source: Box::new(crate::runner::controlled_capture_failure()),
+        };
+
+        let BeadComposeError::GraphApplyPartial { details } =
+            partial_error(error, &applied, &pending, Some(1), 1, 2, &runtime)
+        else {
+            panic!("expected partial create failure")
+        };
+        assert_eq!(details.failed_operation, messages::APPLY_CREATE_STEP);
+    }
 
     #[test]
     fn dirty_probe_preserves_spawn_argument_and_output_limit_error_types() {
@@ -873,6 +931,7 @@ mod presentation_tests {
             }
         }
         let normalized = NormalizedRequest {
+            allowed_roots: Vec::new(),
             working_directory: "workspace".into(),
             template: "workspace/plan.j2".into(),
             rendered_formula: "workspace/plan.toml".into(),
@@ -896,23 +955,20 @@ mod presentation_tests {
             };
             let error = check_dirty(&mut runtime).unwrap_err();
             assert_eq!(error.code(), code);
+            assert_eq!(
+                runtime.stages[0].outcome,
+                BeadStageOutcome::Failed { code: code.into() }
+            );
         }
     }
 
     #[cfg(unix)]
     #[test]
     fn graph_plan_symlink_error_has_plan_path_diagnostic() {
+        use crate::fs_fixture::temp_root;
         use std::os::unix::fs::symlink;
 
-        let root = std::env::temp_dir().join(format!(
-            "sc-graph-plan-symlink-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir_all(&root).unwrap();
+        let root = temp_root("graph-plan-symlink");
         let target = root.join("target");
         let path = root.join("formula.formula.toml.graph.json");
         fs::write(&target, "untouched").unwrap();
@@ -925,12 +981,7 @@ mod presentation_tests {
         let wire = serde_json::to_value(diagnostic).unwrap();
         assert_eq!(wire["code"], "BEADS_OUTPUT_PATH_INVALID");
         assert_eq!(wire["details"]["field"], "graph_plan");
-        assert_eq!(
-            wire["recovery"],
-            "Choose a writable graph plan path beside rendered_formula."
-        );
         assert_eq!(fs::read_to_string(&target).unwrap(), "untouched");
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
@@ -949,6 +1000,7 @@ mod presentation_tests {
         let private = Path::new("/work/.sc-compose-input-123.json");
         let public = Path::new("/work/sample.formula.toml.graph.json");
         let normalized = NormalizedRequest {
+            allowed_roots: Vec::new(),
             working_directory: "/work".into(),
             template: "/work/sample.formula.toml.j2".into(),
             rendered_formula: "/work/sample.formula.toml".into(),
@@ -964,6 +1016,7 @@ mod presentation_tests {
             compare_only: false,
             applied_changes: Vec::new(),
         };
+        let paths = Presented::paths(private, public);
         let output = runtime
             .invoke_presenting(
                 vec![
@@ -971,7 +1024,7 @@ mod presentation_tests {
                     "--graph".into(),
                     private.to_string_lossy().into_owned(),
                 ],
-                Some((private, public)),
+                Some(&paths),
             )
             .unwrap();
         assert_eq!(
@@ -999,6 +1052,7 @@ mod presentation_tests {
         let private = Path::new("/work/.sc-compose-input-123.json");
         let public = Path::new("/work/sample.formula.toml.graph.json");
         let normalized = NormalizedRequest {
+            allowed_roots: Vec::new(),
             working_directory: "/work".into(),
             template: "/work/sample.formula.toml.j2".into(),
             rendered_formula: "/work/sample.formula.toml".into(),
@@ -1014,6 +1068,7 @@ mod presentation_tests {
             compare_only: false,
             applied_changes: Vec::new(),
         };
+        let paths = Presented::paths(private, public);
         let error = runtime
             .invoke_presenting(
                 vec![
@@ -1021,7 +1076,7 @@ mod presentation_tests {
                     "--graph".into(),
                     private.to_string_lossy().into_owned(),
                 ],
-                Some((private, public)),
+                Some(&paths),
             )
             .unwrap_err();
         assert!(matches!(

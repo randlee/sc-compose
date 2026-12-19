@@ -1,5 +1,9 @@
 //! Construction of the caller-owned sc-sha composition manifest.
 
+use crate::messages::{
+    ALLOWED_ROOT, CANNOT_DERIVE_A, INCLUDE_PATH_IS, INVALID_CANONICAL_INCLUDE,
+    RESOLVED_INCLUDE_MANIFEST,
+};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -33,19 +37,15 @@ impl ExpansionState {
         let source_sha = calculate_composition_hash(&manifest).map_err(|error| {
             ComposeError::from(IncludeError::new(
                 DiagnosticCode::ErrConfigRead,
-                format!("resolved include manifest is invalid: {error}"),
-                self.active_chain.clone(),
+                crate::fill(RESOLVED_INCLUDE_MANIFEST, &[&error]),
+                Vec::new(),
             ))
         })?;
 
         Ok(CompositionFingerprint {
             source_sha,
             manifest,
-            resolved_files: self
-                .resolved_files
-                .iter()
-                .map(Clone::clone)
-                .collect::<Vec<_>>(),
+            resolved_files: self.resolved_files.clone(),
         })
     }
 }
@@ -66,20 +66,17 @@ pub(super) fn canonical_source(
         let relative = path.strip_prefix(allowed.as_path()).map_err(|_error| {
             IncludeError::new(
                 DiagnosticCode::ErrConfigRead,
-                format!("cannot derive a canonical source for {}", path.display()),
+                crate::fill(CANNOT_DERIVE_A, &[&path.display()]),
                 Vec::new(),
             )
         })?;
-        let mut prefixed = PathBuf::from(format!("allowed-root-{index}"));
+        let mut prefixed = PathBuf::from(crate::fill(ALLOWED_ROOT, &[&index]));
         prefixed.push(relative);
         prefixed
     } else {
         return Err(IncludeError::new(
             DiagnosticCode::ErrIncludeEscape,
-            format!(
-                "include path is outside the configured source roots: {}",
-                path.display()
-            ),
+            crate::fill(INCLUDE_PATH_IS, &[&path.display()]),
             Vec::new(),
         ));
     };
@@ -90,7 +87,7 @@ pub(super) fn canonical_source(
         .map_err(|error| {
             IncludeError::new(
                 DiagnosticCode::ErrConfigRead,
-                format!("invalid canonical include source: {error}"),
+                crate::fill(INVALID_CANONICAL_INCLUDE, &[&error]),
                 Vec::new(),
             )
         })

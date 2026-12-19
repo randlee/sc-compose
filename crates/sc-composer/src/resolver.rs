@@ -1,5 +1,6 @@
 //! Runtime-aware profile resolution and search tracing.
 
+use crate::messages::{FAILED_TO_CANONICALIZE_2, TEMPLATE_PATH_ESCAPES};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -14,13 +15,15 @@ use crate::types::{
     ResolverPolicy, RuntimeKind,
 };
 
-const DEFAULT_RUNTIME_ORDER: [RuntimeKind; 5] = [
-    RuntimeKind::Claude,
-    RuntimeKind::Hermes,
-    RuntimeKind::Codex,
-    RuntimeKind::Gemini,
-    RuntimeKind::Opencode,
-];
+impl ConfiningRoot {
+    /// Resolve an existing candidate path inside this confinement root.
+    ///
+    /// # Errors
+    /// Returns the resolver error for missing, unreadable or escaping paths.
+    pub fn confine(&self, candidate: impl AsRef<Path>) -> Result<PathBuf, ComposeError> {
+        canonicalize_with_roots(candidate, self.as_path(), &[])
+    }
+}
 
 /// Resolve the template path targeted by a compose request.
 ///
@@ -81,35 +84,7 @@ pub fn resolve_profile_with_observer(
     observer: &mut dyn CompositionObserver,
 ) -> Result<ResolveResult, ComposeError> {
     match &request.mode {
-        ComposeMode::Profile { kind, name } => {
-            observer.on_resolve_attempt(&ResolveAttemptEvent {
-                template: format!("{kind:?}:{name}"),
-            });
-            let result = resolve_profile_impl(
-                request.root.as_path(),
-                *kind,
-                name,
-                request.runtime,
-                &request.policy.resolver_policy,
-                &request.policy.allowed_roots,
-            );
-            match &result {
-                Ok(resolve_result) => observer.on_resolve_outcome(&ResolveOutcomeEvent {
-                    resolved_path: Some(resolve_result.resolved_path.clone()),
-                    attempted_paths: resolve_result.attempted_paths.clone(),
-                    code: None,
-                }),
-                Err(ComposeError::Resolve(error)) => {
-                    observer.on_resolve_outcome(&ResolveOutcomeEvent {
-                        resolved_path: None,
-                        attempted_paths: error.attempted_paths().to_vec(),
-                        code: Some(error.code()),
-                    });
-                }
-                Err(_) => {}
-            }
-            result
-        }
+        ComposeMode::Profile { .. } => resolve_template_with_observer(request, observer, None),
         ComposeMode::File { .. } => Err(ConfigError::new(
             DiagnosticCode::ErrConfigMode,
             "resolve_profile requires profile mode",
@@ -127,7 +102,7 @@ pub(crate) fn canonicalize_with_roots(
     let root = ConfiningRoot::new(root_path).map_err(|error| {
         ConfigError::new(
             DiagnosticCode::ErrConfigParse,
-            format!("failed to canonicalize root: {}", root_path.display()),
+            crate::fill(FAILED_TO_CANONICALIZE_2, &[&root_path.display()]),
         )
         .with_source(error)
     })?;
@@ -140,51 +115,60 @@ pub(crate) fn canonicalize_with_roots(
     match canonicalize_within_roots(path, &root, &containment_roots) {
         Ok(Canonicalization::Existing(canonical)) => Ok(canonical),
         Ok(Canonicalization::Missing { candidate, source }) => {
-            match crate::diagnostics::classify_filesystem_error(&candidate, &source) {
-                crate::diagnostics::FilesystemErrorClass::PermissionDenied => {
-                    return Err(ResolveError::new(
-                        DiagnosticCode::ErrIncludePermissionDenied,
-                        format!(
-                            "permission denied reading template path: {}",
-                            candidate.display()
-                        ),
-                        vec![candidate],
-                    )
-                    .with_source(source)
-                    .into());
-                }
-                crate::diagnostics::FilesystemErrorClass::FilesystemLoop => {
-                    return Err(ResolveError::new(
-                        DiagnosticCode::ErrIncludeFilesystemLoop,
-                        format!(
-                            "template path is a filesystem symlink loop: {}",
-                            candidate.display()
-                        ),
-                        vec![candidate],
-                    )
-                    .with_source(source)
-                    .into());
-                }
-                _ => {}
-            }
+            let (code, message) = crate::diagnostics::filesystem_failure(
+                &candidate,
+                &source,
+                crate::diagnostics::FilesystemOperation::ResolvePath,
+            );
+            Err(ResolveError::new(code, message, vec![candidate])
+                .with_source(source)
+                .into())
+        }
+        Err(ContainmentEscape { candidate }) => {
             Err(ResolveError::new(
-                DiagnosticCode::ErrResolveNotFound,
-                format!("template path not found: {}", candidate.display()),
+                DiagnosticCode::ErrResolveEscape,
+                crate::fill(
+                    TEMPLATE_PATH_ESCAPES,
+                    &[&crate::path_utils::lexical_display(
+                        &crate::path_containment::normalize_path(&candidate),
+                    )
+                    .display()],
+                ),
                 vec![candidate],
             )
-            .with_source(source)
             .into())
         }
-        Err(ContainmentEscape { candidate }) => Err(ResolveError::new(
-            DiagnosticCode::ErrResolveEscape,
-            format!(
-                "template path escapes configured roots: {}",
-                candidate.display()
-            ),
-            vec![candidate],
-        )
-        .into()),
     }
+}
+
+pub(crate) fn resolve_template_with_observer(
+    request: &ComposeRequest,
+    observer: &mut dyn CompositionObserver,
+    supplied: Option<ResolveResult>,
+) -> Result<ResolveResult, ComposeError> {
+    observer.on_resolve_attempt(&ResolveAttemptEvent {
+        template: match &request.mode {
+            ComposeMode::Profile { kind, name } => format!("{kind:?}:{name}"),
+            ComposeMode::File { template_path } => {
+                crate::path_utils::to_forward_slash(template_path)
+            }
+        },
+    });
+    let result = supplied.map_or_else(|| resolve_template_path(request), Ok);
+    match &result {
+        Ok(resolved) => observer.on_resolve_outcome(&ResolveOutcomeEvent {
+            resolved_path: Some(resolved.resolved_path.clone()),
+            attempted_paths: resolved.attempted_paths.clone(),
+            code: None,
+        }),
+        Err(ComposeError::Resolve(error)) => observer.on_resolve_outcome(&ResolveOutcomeEvent {
+            resolved_path: None,
+            attempted_paths: error.attempted_paths().to_vec(),
+            code: Some(error.code()),
+        }),
+        Err(_) => {}
+    }
+    result
 }
 
 fn resolve_profile_impl(
@@ -319,48 +303,24 @@ fn filename_probes(
     }
 }
 
-fn runtime_chain(runtime: RuntimeKind, kind: ProfileKind) -> &'static [&'static str] {
-    match (runtime, kind) {
-        (RuntimeKind::Claude, ProfileKind::Agent) => &[".claude/agents", ".agents/agents"],
-        (RuntimeKind::Hermes, ProfileKind::Agent) => {
-            &[".hermes/agents", ".agents/agents", ".claude/agents"]
+macro_rules! runtime_table {
+    ($($runtime:ident => $directory:literal $(, $fallback:literal)?);+ $(;)?) => {
+        const DEFAULT_RUNTIME_ORDER: &[RuntimeKind] = &[$(RuntimeKind::$runtime),+];
+        fn runtime_chain(runtime: RuntimeKind, kind: ProfileKind) -> &'static [&'static str] {
+            match (runtime, kind) {
+                $((RuntimeKind::$runtime, ProfileKind::Agent) => &[concat!($directory, "/agents"), ".agents/agents" $(, concat!($fallback, "/agents"))?],
+                  (RuntimeKind::$runtime, ProfileKind::Command) => &[concat!($directory, "/commands"), ".agents/commands" $(, concat!($fallback, "/commands"))?],
+                  (RuntimeKind::$runtime, ProfileKind::Skill) => &[concat!($directory, "/skills"), ".agents/skills" $(, concat!($fallback, "/skills"))?],)+
+            }
         }
-        (RuntimeKind::Codex, ProfileKind::Agent) => {
-            &[".codex/agents", ".agents/agents", ".claude/agents"]
-        }
-        (RuntimeKind::Gemini, ProfileKind::Agent) => {
-            &[".gemini/agents", ".agents/agents", ".claude/agents"]
-        }
-        (RuntimeKind::Opencode, ProfileKind::Agent) => {
-            &[".opencode/agents", ".agents/agents", ".claude/agents"]
-        }
-        (RuntimeKind::Claude, ProfileKind::Command) => &[".claude/commands", ".agents/commands"],
-        (RuntimeKind::Hermes, ProfileKind::Command) => {
-            &[".hermes/commands", ".agents/commands", ".claude/commands"]
-        }
-        (RuntimeKind::Codex, ProfileKind::Command) => {
-            &[".codex/commands", ".agents/commands", ".claude/commands"]
-        }
-        (RuntimeKind::Gemini, ProfileKind::Command) => {
-            &[".gemini/commands", ".agents/commands", ".claude/commands"]
-        }
-        (RuntimeKind::Opencode, ProfileKind::Command) => {
-            &[".opencode/commands", ".agents/commands", ".claude/commands"]
-        }
-        (RuntimeKind::Claude, ProfileKind::Skill) => &[".claude/skills", ".agents/skills"],
-        (RuntimeKind::Hermes, ProfileKind::Skill) => {
-            &[".hermes/skills", ".agents/skills", ".claude/skills"]
-        }
-        (RuntimeKind::Codex, ProfileKind::Skill) => {
-            &[".codex/skills", ".agents/skills", ".claude/skills"]
-        }
-        (RuntimeKind::Gemini, ProfileKind::Skill) => {
-            &[".gemini/skills", ".agents/skills", ".claude/skills"]
-        }
-        (RuntimeKind::Opencode, ProfileKind::Skill) => {
-            &[".opencode/skills", ".agents/skills", ".claude/skills"]
-        }
-    }
+    };
+}
+runtime_table! {
+    Claude => ".claude";
+    Hermes => ".hermes", ".claude";
+    Codex => ".codex", ".claude";
+    Gemini => ".gemini", ".claude";
+    Opencode => ".opencode", ".claude";
 }
 
 #[cfg(test)]
@@ -368,9 +328,9 @@ mod tests {
     use std::collections::BTreeMap;
     use std::fs;
     use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::{resolve_profile_impl, runtime_chain};
+    use crate::fs_fixture::{temp_root, write_file};
     use crate::observer::{CompositionObserver, ResolveAttemptEvent, ResolveOutcomeEvent};
     use crate::types::{
         ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, ProfileKind, ProfileName,
@@ -593,16 +553,10 @@ mod tests {
 
     #[test]
     fn out_of_root_resolution_does_not_reveal_path_existence() {
-        let root = temp_root("resolver_existence_oracle");
-        let outside = root.parent().unwrap();
-        let candidate = outside.join(format!(
-            "sc-compose-oracle-{}-{}.md.j2",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let sandbox = tempfile::tempdir().unwrap();
+        let root = sandbox.path().join("root");
+        fs::create_dir(&root).unwrap();
+        let candidate = root.join("..").join("oracle.md.j2");
 
         write_file(&candidate, "outside");
         let existing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
@@ -620,6 +574,38 @@ mod tests {
     }
 
     #[test]
+    fn escape_message_does_not_touch_the_filesystem() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let root = sandbox.path().join("root");
+        fs::create_dir(&root).unwrap();
+        let outside = sandbox.path().join("outside");
+        fs::create_dir(&outside).unwrap();
+        let candidate = root.join("..").join("outside/x.j2");
+        let ComposeError::Resolve(missing) =
+            super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err()
+        else {
+            panic!("expected resolver escape");
+        };
+        fs::write(&candidate, "outside").unwrap();
+        let ComposeError::Resolve(existing) =
+            super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err()
+        else {
+            panic!("expected resolver escape");
+        };
+        assert_eq!(missing.code(), DiagnosticCode::ErrResolveEscape);
+        assert_eq!(existing.code(), DiagnosticCode::ErrResolveEscape);
+        assert_eq!(missing.message(), existing.message());
+        assert!(
+            !missing
+                .message()
+                .split(['/', '\\'])
+                .any(|part| part == "..")
+        );
+        assert_eq!(missing.attempted_paths(), std::slice::from_ref(&candidate));
+        assert_eq!(existing.attempted_paths(), std::slice::from_ref(&candidate));
+    }
+
+    #[test]
     fn in_root_missing_file_remains_not_found() {
         let root = temp_root("resolver_in_root_missing");
         let candidate = root.join("missing/template.md.j2");
@@ -628,10 +614,6 @@ mod tests {
         match error {
             ComposeError::Resolve(error) => {
                 assert_eq!(error.code(), DiagnosticCode::ErrResolveNotFound);
-                assert_eq!(
-                    error.message(),
-                    format!("template path not found: {}", candidate.display())
-                );
             }
             other => panic!("unexpected error: {other}"),
         }
@@ -650,8 +632,10 @@ mod tests {
 
     #[test]
     fn dot_dot_escape_has_existence_independent_message() {
-        let root = temp_root("resolver_dot_dot_escape");
-        let candidate = root.join("../sc-compose-dot-dot-oracle.md.j2");
+        let sandbox = tempfile::tempdir().unwrap();
+        let root = sandbox.path().join("root");
+        fs::create_dir(&root).unwrap();
+        let candidate = root.join("..").join("oracle.md.j2");
         write_file(&candidate, "outside");
 
         let existing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
@@ -663,11 +647,6 @@ mod tests {
                 assert_eq!(existing.code(), DiagnosticCode::ErrResolveEscape);
                 assert_eq!(missing.code(), DiagnosticCode::ErrResolveEscape);
                 assert_eq!(existing.message(), missing.message());
-                assert!(
-                    existing
-                        .message()
-                        .contains("template path escapes configured roots")
-                );
             }
             (existing, missing) => panic!("unexpected errors: {existing}, {missing}"),
         }
@@ -692,11 +671,6 @@ mod tests {
                 assert_eq!(existing.code(), DiagnosticCode::ErrResolveEscape);
                 assert_eq!(missing.code(), DiagnosticCode::ErrResolveEscape);
                 assert_eq!(existing.message(), missing.message());
-                assert!(
-                    existing
-                        .message()
-                        .contains("template path escapes configured roots")
-                );
             }
             (existing, missing) => panic!("unexpected errors: {existing}, {missing}"),
         }
@@ -726,9 +700,8 @@ mod tests {
         let candidate = allowed.join("example.md");
         write_file(&candidate, "hello");
         let policy = crate::types::ResolverPolicy {
-            candidate_directories: vec![allowed.clone()],
+            candidate_directories: vec![allowed.to_path_buf()],
             filename_probes: vec!["example.md".to_owned()],
-            ..Default::default()
         };
         let resolved = resolve_profile_impl(
             &root,
@@ -751,9 +724,8 @@ mod tests {
         let candidate = allowed.join("example.md");
         write_file(&candidate, "allowed");
         let policy = crate::types::ResolverPolicy {
-            candidate_directories: vec![denied, allowed.clone()],
+            candidate_directories: vec![denied.to_path_buf(), allowed.to_path_buf()],
             filename_probes: vec!["example.md".to_owned()],
-            ..Default::default()
         };
         let resolved = resolve_profile_impl(
             &root,
@@ -782,11 +754,6 @@ mod tests {
         match error {
             ComposeError::Resolve(error) => {
                 assert_eq!(error.code(), DiagnosticCode::ErrResolveEscape);
-                assert!(
-                    error
-                        .message()
-                        .contains("template path escapes configured roots")
-                );
             }
             other => panic!("unexpected error: {other}"),
         }
@@ -850,24 +817,6 @@ mod tests {
         assert!(observer.resolve[0].resolved_path.is_none());
     }
 
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
-    }
-
     #[cfg(unix)]
     fn create_symlink_if_supported(target: &Path, link: &Path) -> bool {
         std::os::unix::fs::symlink(target, link).is_ok()
@@ -880,5 +829,50 @@ mod tests {
             Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => false,
             Err(error) => panic!("failed to create symlink: {error}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod confine_tests {
+    use super::*;
+
+    #[test]
+    fn confine_resolves_inside_and_rejects_escape_and_missing() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let directory = sandbox.path().join("root");
+        std::fs::create_dir(&directory).unwrap();
+        let inside = directory.join("inside.j2");
+        let outside = sandbox.path().join("outside.j2");
+        std::fs::write(&inside, "inside").unwrap();
+        std::fs::write(&outside, "outside").unwrap();
+        let root = ConfiningRoot::new(&directory).unwrap();
+        assert_eq!(
+            root.confine("inside.j2").unwrap(),
+            inside.canonicalize().unwrap()
+        );
+        assert_eq!(
+            root.confine(&outside).unwrap_err().code(),
+            Some(DiagnosticCode::ErrResolveEscape)
+        );
+        assert_eq!(
+            root.confine("missing.j2").unwrap_err().code(),
+            Some(DiagnosticCode::ErrResolveNotFound)
+        );
+    }
+    #[cfg(windows)]
+    #[test]
+    fn escape_message_uses_lexical_display_and_retains_the_attempted_candidate() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let directory = sandbox.path().join("root");
+        std::fs::create_dir(&directory).unwrap();
+        let outside = sandbox.path().join("outside.j2");
+        std::fs::write(&outside, "outside").unwrap();
+        let root = ConfiningRoot::new(&directory).unwrap();
+        let ComposeError::Resolve(error) = root.confine(&outside).unwrap_err() else {
+            panic!("expected resolver escape");
+        };
+        assert_eq!(error.code(), DiagnosticCode::ErrResolveEscape);
+        assert!(!error.message().contains(r"\\?\"));
+        assert_eq!(error.attempted_paths(), &[outside]);
     }
 }

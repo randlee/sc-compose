@@ -9,10 +9,73 @@ pub(crate) enum FilesystemErrorClass {
     NotFound,
 }
 
-pub(crate) fn classify_filesystem_error(
+#[derive(Clone, Copy)]
+pub(crate) enum FilesystemOperation {
+    IncludeRead,
+    IncludePath,
+    ResolvePath,
+}
+
+pub(crate) fn filesystem_failure(
     path: &Path,
     error: &std::io::Error,
-) -> FilesystemErrorClass {
+    operation: FilesystemOperation,
+) -> (crate::DiagnosticCode, String) {
+    let class = classify_filesystem_error(path, error);
+    (
+        filesystem_error_code(class, operation),
+        filesystem_error_message(path, class, operation),
+    )
+}
+
+const fn filesystem_error_code(
+    class: FilesystemErrorClass,
+    operation: FilesystemOperation,
+) -> crate::DiagnosticCode {
+    use crate::DiagnosticCode as Code;
+    match (class, operation) {
+        (FilesystemErrorClass::PermissionDenied, _) => Code::ErrIncludePermissionDenied,
+        (FilesystemErrorClass::FilesystemLoop, _) => Code::ErrIncludeFilesystemLoop,
+        (FilesystemErrorClass::InvalidData, FilesystemOperation::IncludeRead) => {
+            Code::ErrConfigRead
+        }
+        (
+            FilesystemErrorClass::IsADirectory,
+            FilesystemOperation::IncludeRead | FilesystemOperation::IncludePath,
+        ) => Code::ErrIncludeIsADirectory,
+        (_, FilesystemOperation::ResolvePath) => Code::ErrResolveNotFound,
+        _ => Code::ErrIncludeNotFound,
+    }
+}
+
+fn filesystem_error_message(
+    path: &Path,
+    class: FilesystemErrorClass,
+    operation: FilesystemOperation,
+) -> String {
+    use FilesystemErrorClass as Class;
+    use FilesystemOperation as Op;
+    let label = match (class, operation) {
+        (Class::InvalidData, Op::IncludeRead) => "template file is not valid UTF-8",
+        (Class::PermissionDenied, Op::IncludeRead) => "permission denied reading include file",
+        (Class::PermissionDenied, Op::IncludePath) => "permission denied resolving include",
+        (Class::PermissionDenied, Op::ResolvePath) => "permission denied reading template path",
+        (Class::FilesystemLoop, Op::IncludeRead) => "include target is a filesystem symlink loop",
+        (Class::FilesystemLoop, Op::IncludePath) => "include path is a filesystem symlink loop",
+        (Class::FilesystemLoop, Op::ResolvePath) => "template path is a filesystem symlink loop",
+        (Class::IsADirectory, Op::IncludeRead | Op::IncludePath) => {
+            "include target is a directory, not a file"
+        }
+        (_, Op::ResolvePath) => "template path not found",
+        _ => "include file not found",
+    };
+    format!(
+        "{label}: {}",
+        crate::path_utils::display_path(path).display()
+    )
+}
+
+fn classify_filesystem_error(path: &Path, error: &std::io::Error) -> FilesystemErrorClass {
     if path.is_dir() {
         return FilesystemErrorClass::IsADirectory;
     }
@@ -68,10 +131,12 @@ fn is_filesystem_loop(error: &std::io::Error) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{FilesystemErrorClass, classify_filesystem_error};
+    use crate::fs_fixture::temp_root;
 
     #[test]
     fn classifies_stable_io_error_categories() {
-        let missing = std::env::temp_dir().join("sc-compose-diagnostics-missing");
+        let directory = temp_root("filesystem-error-class");
+        let missing = directory.join("missing");
         assert_eq!(
             classify_filesystem_error(
                 &missing,

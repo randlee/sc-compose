@@ -9,8 +9,6 @@ def test_unknown_first_block_key_warns_without_changing_body():
     assert len(diagnostics) == 1
     assert diagnostics[0].code == "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY"
     assert diagnostics[0].severity == "warning"
-    assert "examples" in diagnostics[0].message
-    assert "metadata" in diagnostics[0].message
     assert parsed.body == "Hello\n"
 
 

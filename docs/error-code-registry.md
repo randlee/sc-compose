@@ -52,6 +52,7 @@ table is kept as history; do not emit these codes.
 | `WARN_CONFIG_UNKNOWN_KEY` | `ConfigError` | warning | an unknown configuration key is ignored; the message names the key (ADR-0027 D4) | `sc-compose-config` (ADR-0027) |
 | `WARN_CONFIG_ROOT_MISSING` | `ConfigError` | warning | an allowed root does not exist and is skipped; the message names the entry and its source (ADR-0027 D4) | `sc-compose-config` (ADR-0027) |
 | `WARN_CONFIG_ROOT_NOT_FOLDER` | `ConfigError` | warning | an allowed root is not a folder and is skipped; the message names the entry and its source (ADR-0027 D4) | `sc-compose-config` (ADR-0027) |
+| `WARN_BEADS_STAGING_CLEANUP` | `BeadDiagnostic` | warning | a private direct-pour staging directory could not be removed; the operation outcome is unchanged | `sc-composer-beads` direct pour |
 | `WARN_CONFIG_INVALID_VALUE` | `ConfigError` | warning | an optional override key (ADR-0027 D5) has an invalid value and the built-in default applies | `sc-compose-config` (ADR-0027) |
 | `ERR_VAL_EMPTY` | `ValidationError` | error | template body is empty where composition requires content | validation pipeline |
 | `ERR_VAL_MISSING_FRONTMATTER` | `ValidationError` | warning | a root or included template file references variables but has no frontmatter block | validation pipeline |
@@ -207,6 +208,7 @@ matches on `BeadComposeError` need a wildcard arm because the enum is
 | `BEADS_DIRECT_SNAPSHOT_FAILED` | execution | direct-pour source snapshot cannot be captured or written | direct pour |
 | `BEADS_REQUEST_DESERIALIZATION_FAILED` | request | the request JSON is malformed or has the wrong shape (line and column refer to the request file) | request parser |
 | `BEADS_RELATION_ENDPOINT_INVALID` | request | a relation endpoint lacks the `step:` or `bead:` prefix (a prefixed id that fails its grammar is `BEADS_GRAPH_ID_INVALID`) | request parser |
+| `BEADS_RELATION_RULE_INVALID` | request | a formula relation sidecar is unreadable or contains an invalid option, variable, or placeholder | relation-rule expansion |
 | `BEADS_UNKNOWN_SCHEMA` | request | the request `schema` is not `sc-compose/beads/v1` | request parser |
 | `BEADS_FORMULA_NOT_FILE` | request | the formula path is not a regular file | path normalization |
 | `BEADS_FORMULA_EXTENSION_UNSUPPORTED` | request | the rendered formula extension is not `.formula.toml` or `.formula.json` | path normalization |
@@ -223,6 +225,7 @@ matches on `BeadComposeError` need a wildcard arm because the enum is
 | `BEADS_POUR_AUTH_REQUIRED` | request | persistent bead creation was requested without `pour_authorization` | request validation |
 | `BEADS_POUR_AUTH_INVALID` | request | `pour_authorization` is not the accepted token | request validation |
 | `BEADS_BD_UNAVAILABLE` | execution | the `bd` executable cannot be started | process runner |
+| `BEADS_BD_CAPTURE_FAILED` | execution | capture or waiting fails after `bd` starts | process runner |
 | `BEADS_PROCESS_ARGUMENT_INVALID` | execution | an argument cannot be passed to `bd` | process runner |
 | `BEADS_PROCESS_OUTPUT_LIMIT` | execution | `bd` output exceeds the capture limit | process runner |
 | `BEADS_RENDER_FAILED` | execution | the formula cannot be rendered, including a `{{{ variable }}}` with no caller value and no frontmatter default | formula renderer |

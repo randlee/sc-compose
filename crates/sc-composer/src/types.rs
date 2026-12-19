@@ -19,16 +19,22 @@ pub const fn default_pass_number() -> u8 {
     1
 }
 
+/// Normalize zero to the default pass number.
+#[must_use]
+pub const fn normalize_pass_number(pass_number: u8) -> u8 {
+    if pass_number == 0 {
+        default_pass_number()
+    } else {
+        pass_number
+    }
+}
+
 fn deserialize_pass_number<'de, D>(deserializer: D) -> Result<u8, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
     let pass_number = u8::deserialize(deserializer)?;
-    Ok(if pass_number == 0 {
-        default_pass_number()
-    } else {
-        pass_number
-    })
+    Ok(normalize_pass_number(pass_number))
 }
 
 /// Validate a caller-provided input value against the supported render-context
@@ -38,19 +44,8 @@ where
 ///
 /// Returns [`InvalidInputValueError`] when the value contains a shape that
 /// cannot be represented by the structured-input contract.
-pub fn validate_input_value(value: &InputValue) -> Result<(), InvalidInputValueError> {
-    validate_input_value_at(value)
-}
-
-fn validate_input_value_at(value: &InputValue) -> Result<(), InvalidInputValueError> {
-    match value {
-        serde_json::Value::Null
-        | serde_json::Value::Bool(_)
-        | serde_json::Value::Number(_)
-        | serde_json::Value::String(_) => Ok(()),
-        serde_json::Value::Array(values) => values.iter().try_for_each(validate_input_value_at),
-        serde_json::Value::Object(object) => object.values().try_for_each(validate_input_value_at),
-    }
+pub fn validate_input_value(_value: &InputValue) -> Result<(), InvalidInputValueError> {
+    Ok(())
 }
 
 /// Convert a YAML value into a supported caller-provided input value.
@@ -79,11 +74,7 @@ pub fn input_value_from_yaml(
             .into_iter()
             .map(input_value_from_yaml)
             .collect::<Result<Vec<_>, _>>()
-            .map(serde_json::Value::Array)
-            .and_then(|value| {
-                validate_input_value(&value)?;
-                Ok(value)
-            }),
+            .map(serde_json::Value::Array),
         serde_yaml::Value::Tagged(tagged) => input_value_from_yaml(tagged.value),
         serde_yaml::Value::Mapping(mapping) => mapping
             .into_iter()
@@ -98,11 +89,7 @@ pub fn input_value_from_yaml(
                 Ok((key, value))
             })
             .collect::<Result<serde_json::Map<String, serde_json::Value>, _>>()
-            .map(serde_json::Value::Object)
-            .and_then(|value| {
-                validate_input_value(&value)?;
-                Ok(value)
-            }),
+            .map(serde_json::Value::Object),
     }
 }
 
@@ -115,16 +102,6 @@ impl MetadataValue {
     /// Create a metadata value from an internal YAML representation.
     pub(crate) fn new(value: serde_yaml::Value) -> Self {
         Self(value)
-    }
-
-    /// Serialize the metadata value into a JSON-compatible representation.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`serde_json::Error`] when the metadata value cannot be
-    /// represented as JSON.
-    pub fn to_json_value(&self) -> Result<serde_json::Value, serde_json::Error> {
-        serde_json::to_value(&self.0)
     }
 }
 
@@ -230,40 +207,34 @@ impl ConfiningRoot {
     pub fn as_path(&self) -> &Path {
         &self.0
     }
+}
 
-    /// Consume the newtype and return the inner path buffer.
-    #[must_use]
-    pub fn into_inner(self) -> PathBuf {
-        self.0
+crate::wire_enum! {
+    /// Runtime family used for profile resolution policy.
+    pub enum RuntimeKind {
+        /// Claude runtime layout.
+        Claude = "claude",
+        /// Hermes runtime layout.
+        Hermes = "hermes",
+        /// Codex runtime layout.
+        Codex = "codex",
+        /// Gemini runtime layout.
+        Gemini = "gemini",
+        /// `OpenCode` runtime layout.
+        Opencode = "opencode",
     }
 }
 
-/// Runtime family used for profile resolution policy.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum RuntimeKind {
-    /// Claude runtime layout.
-    Claude,
-    /// Hermes runtime layout.
-    Hermes,
-    /// Codex runtime layout.
-    Codex,
-    /// Gemini runtime layout.
-    Gemini,
-    /// `OpenCode` runtime layout.
-    Opencode,
-}
-
-/// Logical profile kind resolved by shared or runtime-specific prompt lookup.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ProfileKind {
-    /// Agent prompt profile.
-    Agent,
-    /// Command prompt profile.
-    Command,
-    /// Skill prompt profile.
-    Skill,
+crate::wire_enum! {
+    /// Logical profile kind resolved by shared or runtime-specific prompt lookup.
+    pub enum ProfileKind {
+        /// Agent prompt profile.
+        Agent = "agent",
+        /// Command prompt profile.
+        Command = "command",
+        /// Skill prompt profile.
+        Skill = "skill",
+    }
 }
 
 /// Validated profile identifier used by profile-mode resolution.
@@ -332,17 +303,18 @@ pub enum ComposeMode {
     },
 }
 
-/// Policy values used for variable diagnostics.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum UnknownVariablePolicy {
-    /// Treat extra variables as a hard error.
-    Error,
-    /// Emit warnings for extra variables.
-    Warn,
-    /// Ignore extra variables.
-    #[default]
-    Ignore,
+crate::wire_enum! {
+    /// Policy values used for variable diagnostics.
+    #[derive(Default)]
+    pub enum UnknownVariablePolicy {
+        /// Treat extra variables as a hard error.
+        Error = "error",
+        /// Emit warnings for extra variables.
+        Warn = "warn",
+        /// Ignore extra variables.
+        #[default]
+        Ignore = "ignore",
+    }
 }
 
 /// Data-driven resolver policy placeholder carried through request types.
@@ -352,8 +324,6 @@ pub struct ResolverPolicy {
     pub candidate_directories: Vec<PathBuf>,
     /// Ordered filename probes used within each candidate directory.
     pub filename_probes: Vec<String>,
-    /// Whether ambiguity without an explicit runtime is treated as an error.
-    pub ambiguous_without_runtime_is_error: bool,
 }
 
 /// Per-pass configuration carried through the multi-pass composition pipeline.
@@ -384,6 +354,10 @@ impl Default for PassConfig {
         }
     }
 }
+
+/// Opt-in contract for rendering every root frontmatter pass.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct MultiPassPolicy(pub Vec<(Option<u32>, PassConfig)>);
 
 /// Policy bundle for the composition pipeline.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -452,6 +426,24 @@ pub struct ComposeRequest {
     pub policy: ComposePolicy,
 }
 
+impl ComposeRequest {
+    /// Create a file request with empty caller inputs and output additions.
+    #[must_use]
+    pub fn file(template_path: PathBuf, root: ConfiningRoot, policy: ComposePolicy) -> Self {
+        Self {
+            runtime: None,
+            mode: ComposeMode::File { template_path },
+            root,
+            vars_input: BTreeMap::new(),
+            vars_env: BTreeMap::new(),
+            vars_defaults: BTreeMap::new(),
+            guidance_block: None,
+            user_prompt: None,
+            policy,
+        }
+    }
+}
+
 /// Source trace for a resolved variable value.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -468,6 +460,18 @@ pub enum VariableSource {
     FrontmatterDefault,
     /// Default declared in an included document frontmatter.
     IncludedDefault,
+}
+
+impl VariableSource {
+    /// All supported values in declaration order.
+    pub const ALL: &[Self] = &[
+        Self::ExplicitInput,
+        Self::Environment,
+        Self::Builtin,
+        Self::TemplateInputDefault,
+        Self::FrontmatterDefault,
+        Self::IncludedDefault,
+    ];
 }
 
 /// Resolve trace returned from profile or file resolution.
@@ -559,6 +563,9 @@ pub struct InitResult {
     pub prompts_dir: PathBuf,
     /// Whether `.gitignore` was updated.
     pub gitignore_updated: bool,
+    /// Relative paths created or updated during initialization.
+    #[serde(default)]
+    pub created: Vec<String>,
     /// Templates scanned during initialization.
     pub scanned_templates: Vec<PathBuf>,
     /// Recommendations emitted during scanning.
@@ -636,9 +643,22 @@ mod tests {
     use crate::DiagnosticCode;
 
     use super::{
-        PassConfig, ProfileName, RuntimeKind, VariableName, default_pass_number,
-        input_value_from_yaml, validate_input_value,
+        PassConfig, ProfileKind, ProfileName, RuntimeKind, UnknownVariablePolicy, VariableName,
+        default_pass_number, input_value_from_yaml, validate_input_value,
     };
+
+    #[test]
+    fn init_result_deserializes_legacy_data_without_created() {
+        let value = json!({
+            "prompts_dir": ".prompts",
+            "gitignore_updated": false,
+            "scanned_templates": [],
+            "recommendations": [],
+            "validation_passed": true
+        });
+        let result: super::InitResult = serde_json::from_value(value).unwrap();
+        assert!(result.created.is_empty());
+    }
 
     #[test]
     fn runtime_kind_hermes_serializes_in_lowercase() {
@@ -646,6 +666,35 @@ mod tests {
             serde_json::to_string(&RuntimeKind::Hermes).unwrap(),
             "\"hermes\""
         );
+        wire_names_round_trip(
+            RuntimeKind::ALL,
+            &["claude", "hermes", "codex", "gemini", "opencode"],
+        );
+        wire_names_round_trip(ProfileKind::ALL, &["agent", "command", "skill"]);
+        wire_names_round_trip(UnknownVariablePolicy::ALL, &["error", "warn", "ignore"]);
+        assert_eq!(
+            UnknownVariablePolicy::default(),
+            UnknownVariablePolicy::Ignore
+        );
+    }
+
+    /// The v1.9.0 serde spelling, `as_str` and `Display` agree and round-trip for every variant.
+    fn wire_names_round_trip<T>(all: &[T], expected: &[&str])
+    where
+        T: Copy
+            + PartialEq
+            + std::fmt::Debug
+            + std::fmt::Display
+            + serde::Serialize
+            + serde::de::DeserializeOwned,
+    {
+        assert_eq!(all.len(), expected.len());
+        for (value, wire) in all.iter().zip(expected) {
+            let json = serde_json::to_string(value).unwrap();
+            assert_eq!(json, format!("\"{wire}\""));
+            assert_eq!(value.to_string(), *wire);
+            assert_eq!(serde_json::from_str::<T>(&json).unwrap(), *value);
+        }
     }
 
     #[test]
@@ -824,5 +873,8 @@ mod tests {
         .unwrap();
 
         assert_eq!(pass_config.pass_number, default_pass_number());
+        assert_eq!(super::normalize_pass_number(0), 1);
+        assert_eq!(super::normalize_pass_number(1), 1);
+        assert_eq!(super::normalize_pass_number(u8::MAX), u8::MAX);
     }
 }

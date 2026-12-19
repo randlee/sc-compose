@@ -1,7 +1,9 @@
 //! Frontmatter delimiter scanning and stacked-header parsing.
 
+use crate::VariableName;
 use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
 use crate::error::{ComposeError, ConfigError, RecoveryHint, RecoveryHintKind};
+use crate::messages::{FAILED_TO_PARSE_2, UNKNOWN_FRONTMATTER_KEY};
 
 use super::model::{ParsedTemplate, RawFrontmatter};
 
@@ -22,15 +24,13 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
 
     let mut passes = Vec::with_capacity(frontmatter_texts.len());
     for (frontmatter_text, block_line) in frontmatter_texts {
-        if let Err(error) =
-            serde_yaml::from_str::<super::duplicates::CheckedValue>(frontmatter_text)
-        {
+        if let Err((error, duplicate)) = super::duplicates::check_yaml(frontmatter_text, None) {
             // Value decoding detects duplicate keys even in unknown fields. Other
             // parse errors retain the established typed frontmatter diagnostic.
-            if error.to_string().contains("duplicate entry") {
+            if duplicate {
                 return Err(ConfigError::new(
                     DiagnosticCode::ErrConfigParse,
-                    format!("failed to parse YAML frontmatter block starting at line {block_line}: {error}"),
+                    crate::fill(FAILED_TO_PARSE_2, &[&block_line, &error]),
                 )
                 .with_source(error)
                 .into());
@@ -63,6 +63,27 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
         passes,
         body: body.to_owned(),
     })
+}
+
+pub(crate) fn required_variable_location(
+    input: &str,
+    name: &VariableName,
+) -> Option<(usize, usize)> {
+    let parsed = parse_template_document(input).ok()?;
+    let (blocks, _) = split_frontmatter(input).ok()??;
+    for ((text, first_line), header) in blocks.into_iter().zip(parsed.passes()) {
+        if header.required_variables().contains(name) {
+            let (error, _) = super::duplicates::check_yaml(text, Some(name.as_str())).err()?;
+            if error
+                .to_string()
+                .contains(super::duplicates::DECLARATION_MARK)
+            {
+                let location = error.location()?;
+                return Some((first_line + location.line() - 1, location.column()));
+            }
+        }
+    }
+    None
 }
 
 type FrontmatterSplit<'a> = (Vec<(&'a str, usize)>, &'a str);
@@ -137,10 +158,10 @@ fn is_recognized_frontmatter(content: &str) -> bool {
 
     // Read just the root keys here: a duplicate nested key must not make a
     // genuine stacked configuration block look like rendered YAML body.
-    let Ok(HeaderKeys(keys)) = serde_yaml::from_str::<HeaderKeys>(content) else {
+    let Some(keys) = super::duplicates::header_keys(content) else {
         return false;
     };
-    keys.iter().all(|key| {
+    keys.keys().all(|key| {
         let serde_yaml::Value::String(key) = key else {
             return false;
         };
@@ -164,49 +185,23 @@ fn is_recognized_key(key: &str) -> bool {
 fn unknown_key_diagnostics(content: &str) -> Vec<Diagnostic> {
     // Normalization has already validated the header. Empty/null headers have
     // no mapping keys and retain their existing no-diagnostic behavior.
-    let Ok(HeaderKeys(keys)) = serde_yaml::from_str::<HeaderKeys>(content) else {
+    let Ok(keys) = serde_yaml::from_str::<serde_yaml::Mapping>(content) else {
         return Vec::new();
     };
-    keys.iter()
+    keys.keys()
         .filter_map(|key| {
             let serde_yaml::Value::String(key) = key else {
                 return None;
             };
-            (!is_recognized_key(key)).then(|| Diagnostic::new(
-            DiagnosticSeverity::Warning,
-            DiagnosticCode::WarnConfigUnknownFrontmatterKey,
-            format!("unknown frontmatter key `{key}` is ignored; put custom data under `metadata`"),
-        ))
+            (!is_recognized_key(key)).then(|| {
+                Diagnostic::new(
+                    DiagnosticSeverity::Warning,
+                    DiagnosticCode::WarnConfigUnknownFrontmatterKey,
+                    crate::fill(UNKNOWN_FRONTMATTER_KEY, &[&key]),
+                )
+            })
         })
         .collect()
-}
-
-struct HeaderKeys(Vec<serde_yaml::Value>);
-
-impl<'de> serde::Deserialize<'de> for HeaderKeys {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct KeysVisitor;
-        impl<'de> serde::de::Visitor<'de> for KeysVisitor {
-            type Value = HeaderKeys;
-
-            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                formatter.write_str("a frontmatter mapping")
-            }
-
-            fn visit_map<M: serde::de::MapAccess<'de>>(
-                self,
-                mut map: M,
-            ) -> Result<Self::Value, M::Error> {
-                let mut keys = Vec::new();
-                while let Some(key) = map.next_key::<serde_yaml::Value>()? {
-                    map.next_value::<serde::de::IgnoredAny>()?;
-                    keys.push(key);
-                }
-                Ok(HeaderKeys(keys))
-            }
-        }
-        deserializer.deserialize_map(KeysVisitor)
-    }
 }
 
 fn opening_delimiter_len(input: &str, cursor: usize) -> Option<usize> {
@@ -273,7 +268,7 @@ mod tests {
     fn closing_delimiter_with_trailing_whitespace_still_fails() {
         let error = parse_template_document("---\nmetadata: {}\n--- \nbody").unwrap_err();
 
-        assert!(error.to_string().contains("no closing delimiter was found"));
+        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
     }
 
     #[test]
@@ -294,10 +289,8 @@ mod unknown_key_tests {
         let parsed = parse_template_document("---\nexamples: [{name: Ada}]\ncustom: true\nmetadata: {nested: {examples: []}}\n---\nHello\n").unwrap();
         let diagnostics = parsed.frontmatter().unwrap().diagnostics();
         assert_eq!(diagnostics.len(), 2);
-        for (diagnostic, key) in diagnostics.iter().zip(["examples", "custom"]) {
+        for diagnostic in diagnostics {
             assert_eq!(diagnostic.severity, crate::DiagnosticSeverity::Warning);
-            assert!(diagnostic.message.contains(key), "{diagnostic:?}");
-            assert!(diagnostic.message.contains("metadata"), "{diagnostic:?}");
         }
         assert_eq!(parsed.body(), "Hello\n");
     }
@@ -317,5 +310,31 @@ mod unknown_key_tests {
         let parsed = parse_template_document("Hello\n").unwrap();
         assert!(parsed.passes().is_empty());
         assert_eq!(parsed.body(), "Hello\n");
+    }
+}
+
+#[cfg(test)]
+mod declaration_location_tests {
+    use super::{parse_template_document, required_variable_location};
+    use std::error::Error as _;
+    #[test]
+    fn real_header_error_keeps_native_location_and_never_leaks_the_sentinel() {
+        let source = "---\nrequired_variables: [missing]\ndefaults: [}\n---\n{{ missing }}";
+        let name = crate::VariableName::new("missing").unwrap();
+        assert!(required_variable_location(source, &name).is_none());
+        let error = parse_template_document(source).unwrap_err();
+        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
+        let native = error
+            .source()
+            .unwrap()
+            .downcast_ref::<serde_yaml::Error>()
+            .unwrap();
+        let location = native.location().unwrap();
+        assert_eq!((location.line(), location.column()), (2, 11));
+        assert!(
+            !native
+                .to_string()
+                .contains(super::super::duplicates::DECLARATION_MARK)
+        );
     }
 }

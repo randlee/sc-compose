@@ -1,5 +1,5 @@
 from os import PathLike
-from typing import Any, Literal
+from typing import Any, Literal, Mapping, Sequence
 
 
 class ScComposeError(Exception):
@@ -9,6 +9,11 @@ class ScComposeError(Exception):
     diagnostic_kind: str | None
     diagnostic_message: str | None
     diagnostic_occurrence: int | None
+
+
+class EffectiveRoots:
+    roots: list[dict[str, str]]
+    warnings: list[dict[str, str]]
 
 
 class ScRenderError(ScComposeError): ...
@@ -46,6 +51,11 @@ class UnknownVariablePolicy:
     IGNORE: str
 
 
+class JsonEscapeMode:
+    AUTO: str
+    LEGACY: str
+
+
 class VariableSource:
     EXPLICIT_INPUT: str
     ENVIRONMENT: str
@@ -63,9 +73,13 @@ class DiagnosticSeverity:
 
 class DiagnosticCode:
     ERR_RESOLVE_NOT_FOUND: str
+    ERR_RESOLVE_ESCAPE: str
     ERR_RESOLVE_AMBIGUOUS: str
     ERR_INCLUDE_ESCAPE: str
     ERR_INCLUDE_NOT_FOUND: str
+    ERR_INCLUDE_PERMISSION_DENIED: str
+    ERR_INCLUDE_IS_A_DIRECTORY: str
+    ERR_INCLUDE_FILESYSTEM_LOOP: str
     ERR_INCLUDE_CYCLE: str
     ERR_INCLUDE_DEPTH: str
     ERR_INCLUDE_DYNAMIC_UNRESOLVED: str
@@ -73,28 +87,64 @@ class DiagnosticCode:
     ERR_VAL_NESTED_ARRAY_UNSUPPORTED: str
     ERR_VAL_DUPLICATE: str
     WARN_VAL_CONFLICTING_DEFAULT_SECTIONS: str
+    WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY: str
+    WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK: str
+    WARN_BEADS_STAGING_CLEANUP: str
+    WARN_CONFIG_FILE_UNPARSABLE: str
+    WARN_CONFIG_FILE_UNREADABLE: str
+    WARN_CONFIG_UNKNOWN_KEY: str
+    WARN_CONFIG_ROOT_MISSING: str
+    WARN_CONFIG_ROOT_NOT_FOLDER: str
+    WARN_CONFIG_INVALID_VALUE: str
+    WARN_LINT_REDUNDANT_FILTER_CHAIN: str
+    WARN_JSON_LEGACY_ESCAPE_MODE: str
+    WARN_JSON_QUOTED_PLACEHOLDER: str
+    ERR_JSON_MODE_CONTRACT: str
+    ERR_JSON_MODE_INCLUDE_CONFLICT: str
     ERR_VAL_EMPTY: str
     ERR_VAL_MISSING_FRONTMATTER: str
     ERR_VAL_MISSING_REQUIRED: str
     ERR_VAL_MISSING_NESTED_FIELD: str
     ERR_VAL_SHAPE_MISMATCH: str
+    ERR_VAL_ARRAY_SHAPE_MISMATCH: str
     ERR_VAL_UNDECLARED_TOKEN: str
     ERR_VAL_EXTRA_INPUT: str
     ERR_VAL_UNBOUND_VARIABLE: str
     INFO_VAL_DEFAULT_USED: str
     ERR_RENDER_STDIN_DOUBLE_READ: str
+    ERR_RENDER_TEMPLATE: str
+    ERR_RENDER_RAISED: str
     ERR_RENDER_WRITE: str
+    ERR_RENDER_APPEND_NOT_OBJECT: str
+    ERR_RENDER_APPEND_NO_FINAL_NEWLINE: str
     ERR_CONFIG_READONLY: str
     ERR_CONFIG_MODE: str
+    ERR_JSON_ESCAPE_MODE_NON_JSON: str
+    ERR_JSON_LEGACY_NON_STRING: str
+    ERR_RENDER_JSON_MALFORMED: str
+    ERR_RENDER_JSON_DEPTH_LIMIT: str
+    ERR_CONFIG_READ: str
     ERR_CONFIG_PARSE: str
     ERR_CONFIG_VARFILE: str
     ERR_CONFIG_PACK_NOT_FOUND: str
+    ERR_CONFIG_HELP_TOPIC_NOT_FOUND: str
     ERR_CONFIG_PACK_NOT_RENDERABLE: str
     ERR_CONFIG_TEMPLATE_EXISTS: str
     ERR_EXTRACT_INVALID_REQUEST: str
     ERR_EXTRACT_MALFORMED: str
     ERR_EXTRACT_UNSUPPORTED: str
+    ERR_EXTRACT_AMBIGUOUS: str
+    WARN_EXTRACT_NOT_OBSERVED: str
+    WARN_EXTRACT_LOW_CONFIDENCE: str
+    WARN_EXTRACT_DIRTY_PREFIX_STRIPPED: str
+    ERR_EXTRACT_JSON_MALFORMED: str
+    ERR_EXTRACT_JSON_DUPLICATE_KEY: str
+    ERR_EXTRACT_JSON_PATH_MISSING: str
+    ERR_EXTRACT_JSON_SHAPE_MISMATCH: str
+    ERR_EXTRACT_JSON_VALUE_UNSUPPORTED: str
+    ERR_EXTRACT_JSON_AMBIGUOUS: str
     ERR_EXTRACT_TEMPLATE_UNSUPPORTED: str
+    ERR_EXTRACT_RAW_STATIC_MISMATCH: str
     ERR_EXTRACT_XML_ELEMENT_MISMATCH: str
     ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH: str
     ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH: str
@@ -102,14 +152,7 @@ class DiagnosticCode:
     ERR_EXTRACT_XML_CONTROL_FLOW_UNSUPPORTED: str
     ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME: str
     ERR_EXTRACT_XML_NAMESPACE_UNSUPPORTED: str
-    ERR_EXTRACT_AMBIGUOUS: str
     ERR_EXTRACT_FORMAT_UNSUPPORTED: str
-    ERR_EXTRACT_JSON_MALFORMED: str
-    ERR_EXTRACT_JSON_DUPLICATE_KEY: str
-    ERR_EXTRACT_JSON_PATH_MISSING: str
-    ERR_EXTRACT_JSON_SHAPE_MISMATCH: str
-    ERR_EXTRACT_JSON_VALUE_UNSUPPORTED: str
-    ERR_EXTRACT_JSON_AMBIGUOUS: str
     ERR_EXTRACT_YAML_MALFORMED: str
     ERR_EXTRACT_YAML_DUPLICATE_KEY: str
     ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED: str
@@ -125,9 +168,6 @@ class DiagnosticCode:
     ERR_EXTRACT_TOML_SHAPE_MISMATCH: str
     ERR_EXTRACT_TOML_VALUE_UNSUPPORTED: str
     ERR_EXTRACT_TOML_AMBIGUOUS: str
-    WARN_EXTRACT_NOT_OBSERVED: str
-    WARN_EXTRACT_LOW_CONFIDENCE: str
-    WARN_EXTRACT_DIRTY_PREFIX_STRIPPED: str
 
 
 class VariableName:
@@ -172,6 +212,7 @@ class ComposePolicy:
         max_include_depth: int = 32,
         allowed_roots: list[str | PathLike[str] | ConfiningRoot] | None = None,
         passes: list[PassConfig] | None = None,
+        json_escape_mode: str | None = None,
     ) -> None: ...
     @property
     def strict_undeclared_variables(self) -> bool: ...
@@ -187,6 +228,8 @@ class ComposePolicy:
     def resolver_policy(self) -> ResolverPolicy: ...
     @property
     def passes(self) -> list[PassConfig]: ...
+    @property
+    def json_escape_mode(self) -> str | None: ...
 
 
 class PassConfig:
@@ -337,6 +380,17 @@ class ValidationReport:
     def errors(self) -> list[Diagnostic]: ...
     @property
     def resolve_result(self) -> ResolveResult: ...
+    @property
+    def check_state(self) -> str | None: ...
+
+
+class LintReport:
+    @property
+    def schema_version(self) -> str: ...
+    @property
+    def payload(self) -> dict[str, Any]: ...
+    @property
+    def diagnostics(self) -> list[dict[str, Any]]: ...
 
 
 class VerifyResult:
@@ -433,6 +487,17 @@ class FrontmatterInitResult:
     def would_change(self) -> bool: ...
 
 
+class WriteResult:
+    @property
+    def output_path(self) -> str | None: ...
+    @property
+    def bytes_written(self) -> int | None: ...
+    @property
+    def would_change(self) -> bool | None: ...
+    @property
+    def appended(self) -> bool: ...
+
+
 class InitResult:
     @property
     def prompts_dir(self) -> str: ...
@@ -461,11 +526,21 @@ BUILTIN_VARIABLE_NAMES: list[str]
 # checked-render contract: a JSON template (by extension) whose output is not
 # one complete JSON document raises ScRenderError ERR_RENDER_JSON_MALFORMED.
 def compose(request: ComposeRequest) -> ComposeResult: ...
+def compose_multi_pass(
+    request: ComposeRequest,
+    *,
+    passes: Sequence[dict[str, Any]] = (),
+) -> ComposeResult: ...
+
+
 def compose_file(request: ComposeRequest) -> ComposeResult: ...
-def validate(request: ComposeRequest) -> ValidationReport: ...
+def validate(request: ComposeRequest, *, check_render: bool = False, passes: Sequence[Mapping[str, Any]] | None = None) -> ValidationReport: ...
 def verify(
     request: ComposeRequest,
     deployed_path: str | PathLike[str],
+    *,
+    passes: Sequence[Mapping[str, Any]] | None = None,
+    builtin_vars: Sequence[tuple[str, str]] = (),
 ) -> VerifyResult: ...
 def resolve_template_path(request: ComposeRequest) -> ResolveResult: ...
 def resolve_profile(request: ComposeRequest) -> ResolveResult: ...
@@ -500,7 +575,29 @@ def frontmatter_init(
     force: bool = False,
     dry_run: bool = False,
 ) -> FrontmatterInitResult: ...
+def collect_variables(
+    *,
+    var: Sequence[str] = (),
+    env_prefix: str | None = None,
+    env: Mapping[str, str] | None = None,
+) -> dict[str, Any]: ...
+def load_var_file(path: str | PathLike[str]) -> dict[str, Any]: ...
+def template_init(
+    path: str | PathLike[str],
+    passes: Sequence[tuple[int, Mapping[str, str]]],
+    *,
+    force: bool = False,
+    dry_run: bool = False,
+) -> FrontmatterInitResult: ...
+def write_composed(
+    result: ComposeResult,
+    *,
+    output: str | PathLike[str] | None = None,
+    dry_run: bool = False,
+    append: bool = False,
+) -> WriteResult: ...
 def init_workspace(root: str | PathLike[str], dry_run: bool = False) -> InitResult: ...
+def load_allowed_roots(start: str | PathLike[str]) -> EffectiveRoots: ...
 def validate_input_value(value: Any) -> None: ...
 def input_value_from_yaml(input: str) -> Any: ...
 def to_forward_slash(path: str | PathLike[str]) -> str: ...
@@ -509,3 +606,159 @@ def discover_tokens_with_brace_count(
     text: str, brace_count: int
 ) -> list[VariableName]: ...
 def discover_all_pass_tokens(parsed: ParsedTemplate) -> dict[int, list[VariableName]]: ...
+
+
+class TemplateMeta:
+    @property
+    def name(self) -> str: ...
+    @property
+    def path(self) -> str: ...
+    @property
+    def description(self) -> str | None: ...
+    @property
+    def version(self) -> str | None: ...
+
+
+class Example:
+    @property
+    def name(self) -> str: ...
+    @property
+    def path(self) -> str: ...
+    @property
+    def description(self) -> str | None: ...
+    @property
+    def version(self) -> str | None: ...
+    @property
+    def required_variables(self) -> list[str] | None: ...
+    @property
+    def sample_vars(self) -> str | None: ...
+
+
+class TemplatePack:
+    @property
+    def root(self) -> str: ...
+    @property
+    def template_path(self) -> str: ...
+    @property
+    def input_defaults(self) -> dict[str, Any]: ...
+
+
+class TemplateAddResult:
+    @property
+    def name(self) -> str: ...
+    @property
+    def source(self) -> str: ...
+    @property
+    def destination(self) -> str: ...
+    @property
+    def changed(self) -> bool: ...
+
+
+def list_examples(*, data_dir: str | PathLike[str] | None = None) -> list[Example]: ...
+def suggest_example(name: str, *, data_dir: str | PathLike[str] | None = None) -> str | None: ...
+def get_example(name: str, *, data_dir: str | PathLike[str] | None = None) -> TemplatePack | None: ...
+def list_templates(*, templates_dir: str | PathLike[str] | None = None) -> list[TemplateMeta]: ...
+def get_template(name: str, *, templates_dir: str | PathLike[str] | None = None) -> TemplatePack | None: ...
+def add_template(source: str | PathLike[str], *, name: str | None = None, templates_dir: str | PathLike[str] | None = None) -> TemplateAddResult: ...
+def lint_templates(templates: Sequence[str | PathLike[str]] = (), *, root: str | PathLike[str] = ".") -> LintReport: ...
+
+
+class ReportsInitResult:
+    @property
+    def workspace_root(self) -> str: ...
+    @property
+    def created_paths(self) -> list[str]: ...
+
+
+class ReportsSmokeResult:
+    @property
+    def report_id(self) -> str: ...
+    @property
+    def kind(self) -> str: ...
+    @property
+    def produced_at(self) -> str: ...
+    @property
+    def status(self) -> str: ...
+    @property
+    def entrypoint(self) -> str: ...
+    @property
+    def metadata(self) -> str: ...
+    @property
+    def artifacts(self) -> list[str]: ...
+    @property
+    def archived_artifacts(self) -> list[str]: ...
+    @property
+    def warnings(self) -> list[dict[str, Any]]: ...
+
+
+class ReportIndex:
+    @property
+    def report_count(self) -> int: ...
+    @property
+    def entries(self) -> list[dict[str, Any]]: ...
+
+
+class ReportVerifyResult:
+    @property
+    def required_count(self) -> int: ...
+    @property
+    def verified_count(self) -> int: ...
+
+
+class ReportCatalog:
+    @property
+    def catalog_path(self) -> str: ...
+    @property
+    def report_count(self) -> int: ...
+    @property
+    def reports(self) -> list[dict[str, Any]]: ...
+
+
+class RenderManyResult:
+    @property
+    def output_count(self) -> int: ...
+    @property
+    def manifest_path(self) -> str: ...
+    @property
+    def entries(self) -> list[dict[str, Any]]: ...
+    @property
+    def generated_outputs(self) -> list[str]: ...
+
+
+class MaterializedReport:
+    @property
+    def report_id(self) -> str: ...
+    @property
+    def kind(self) -> str: ...
+    @property
+    def produced_at(self) -> str: ...
+    @property
+    def status(self) -> str: ...
+    @property
+    def entrypoint(self) -> str: ...
+    @property
+    def metadata(self) -> str: ...
+    @property
+    def artifacts(self) -> list[str]: ...
+    @property
+    def archived_artifacts(self) -> list[str]: ...
+
+
+class PublishManifestResult:
+    @property
+    def manifest_path(self) -> str: ...
+    @property
+    def report_count(self) -> int: ...
+    @property
+    def manifest(self) -> dict[str, Any]: ...
+
+
+def reports_init(root: str | PathLike[str]) -> ReportsInitResult: ...
+def reports_smoke(root: str | PathLike[str], *, fixture: str | PathLike[str], vars: str | PathLike[str], archive: bool = False) -> ReportsSmokeResult: ...
+def reports_index(root: str | PathLike[str]) -> ReportIndex: ...
+def reports_verify(root: str | PathLike[str]) -> ReportVerifyResult: ...
+def report_catalog(root: str | PathLike[str]) -> ReportCatalog: ...
+def report_render_many(root: str | PathLike[str], *, id: str, glob: str, output_dir: str | PathLike[str], template: str | None = None, family: str | None = None) -> RenderManyResult: ...
+def reports_finalize(root: str | PathLike[str], *, report_id: str, kind: str, status: str = "pass", entrypoint: str | PathLike[str], artifacts: Sequence[str | PathLike[str]] = (), archive: bool = False) -> MaterializedReport: ...
+def reports_render_spec(root: str | PathLike[str], *, spec_path: str | PathLike[str], archive: bool = False) -> ReportsSmokeResult: ...
+def reports_publish_manifest(root: str | PathLike[str]) -> PublishManifestResult: ...

@@ -26,6 +26,11 @@ class BeadComposeError(Exception):
     recovery: str | None
 
 
+class EffectiveRoots:
+    roots: list[dict[str, str]]
+    warnings: list[dict[str, str]]
+
+
 class BeadOperation:
     RENDER: str
     VALIDATE: str
@@ -86,6 +91,8 @@ class BeadComposeReceipt:
     pour_mode: str | None
     graph: Any | None
     missing_edges: list[dict[str, str]]
+    error: dict[str, Any] | None
+    ephemeral_paths: list[str]
 
 
 class BeadComposeRequest:
@@ -123,10 +130,12 @@ class BeadComposeRequest:
 
 
 def execute(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
+def load_allowed_roots(start: str | PathLike[str]) -> EffectiveRoots: ...
 def render(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
 def validate(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
 def preview_pour(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False, root: str | None = None) -> BeadComposeReceipt: ...
 def pour(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False, root: str | None = None, dry_run: bool = False) -> BeadComposeReceipt: ...
+def pour_formula(formula: str | PathLike[str], *, variables: Mapping[str, str] | None = None, root: str | PathLike[str] | None = None, dry_run: bool = False, render_by: str | None = None, strict: bool = False, allow_uncommitted: bool = False) -> BeadComposeReceipt: ...
 def preview_attach(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
 def attach(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
 

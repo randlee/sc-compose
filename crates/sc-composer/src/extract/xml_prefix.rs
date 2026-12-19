@@ -1,6 +1,7 @@
 //! Bounded normalization of the approved rendered-XML preamble.
 
 use super::ExtractError;
+use super::xml::{malformed_hint, unsupported_hint};
 
 pub(super) struct NormalizedXml {
     pub(super) source: String,
@@ -29,6 +30,7 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractE
             let Some(end) = source[cursor + 4..].find("-->") else {
                 return Err(ExtractError::malformed(
                     "XML preamble contains an unterminated comment".to_owned(),
+                    malformed_hint(),
                 ));
             };
             retained_start.get_or_insert(cursor);
@@ -41,6 +43,7 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractE
             let Some(end) = source[cursor + 2..].find("?>") else {
                 return Err(ExtractError::malformed(
                     "XML preamble contains an unterminated processing instruction".to_owned(),
+                    malformed_hint(),
                 ));
             };
             let declaration = source[cursor..].starts_with("<?xml")
@@ -50,6 +53,7 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractE
             if declaration && saw_prolog {
                 return Err(ExtractError::malformed(
                     "XML declaration must be first in the retained prolog".to_owned(),
+                    malformed_hint(),
                 ));
             }
             retained_start.get_or_insert(cursor);
@@ -61,6 +65,7 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractE
         if source[cursor..].starts_with("<!") {
             return Err(ExtractError::unsupported(
                 "XML DTD or declaration markup is outside the reversible extraction subset",
+                unsupported_hint(),
             ));
         }
 
@@ -72,6 +77,7 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractE
         {
             return Err(ExtractError::malformed(
                 "XML preamble contains ambiguous or malformed markup".to_owned(),
+                malformed_hint(),
             ));
         }
         let start = retained_start.unwrap_or(cursor);
@@ -88,5 +94,6 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractE
 
     Err(ExtractError::malformed(
         "XML input has no root element".to_owned(),
+        malformed_hint(),
     ))
 }

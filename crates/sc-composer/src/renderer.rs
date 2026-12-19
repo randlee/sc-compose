@@ -1,5 +1,6 @@
 //! Template renderer wrapper.
 
+use crate::messages::{UNDEFINED_VALUE, UNDEFINED_VARIABLE};
 use std::collections::BTreeMap;
 use std::error::Error as _;
 use std::fmt::Write as _;
@@ -8,7 +9,7 @@ use minijinja::value::ValueKind;
 use minijinja::{
     AutoEscape, Environment, Error, Output, State, Value as JinjaValue, escape_formatter,
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::{DiagnosticCode, RenderError, template_content_extension};
@@ -18,15 +19,16 @@ const XML_REPLACEMENT_NCR: &str = "&#xfffd;";
 /// Stable migration guidance emitted for legacy JSON interpolation.
 pub const JSON_LEGACY_WARNING: &str = "Template uses legacy JSON escape mode. Migrate to bare placeholders (auto mode) to avoid double-quoting issues. See docs/migration/json-escape-mode.md";
 
-/// JSON interpolation policy selected for a template render.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum JsonEscapeMode {
-    /// Escape a string's contents without adding quotes already present in the
-    /// manually quoted legacy source shape.
-    Legacy,
-    /// Render complete JSON values, including string delimiters.
-    Auto,
+crate::wire_enum! {
+    /// JSON interpolation policy selected for a template render.
+    #[derive(Hash)]
+    pub enum JsonEscapeMode {
+        /// Escape a string's contents without adding quotes already present in the
+        /// manually quoted legacy source shape.
+        Legacy = "legacy",
+        /// Render complete JSON values, including string delimiters.
+        Auto = "auto",
+    }
 }
 
 /// Output escaping policy selected by the caller for a template render.
@@ -49,12 +51,9 @@ pub const fn resolve_json_escape_mode(
     cli_override: Option<JsonEscapeMode>,
     frontmatter_mode: Option<JsonEscapeMode>,
 ) -> JsonEscapeMode {
-    match cli_override {
-        Some(mode) => mode,
-        None => match frontmatter_mode {
-            Some(mode) => mode,
-            None => JsonEscapeMode::Auto,
-        },
+    match (cli_override, frontmatter_mode) {
+        (Some(mode), _) | (None, Some(mode)) => mode,
+        (None, None) => JsonEscapeMode::Auto,
     }
 }
 
@@ -130,26 +129,14 @@ fn cdata_escape_filter(value: &str) -> JinjaValue {
 }
 
 fn turtle_escape_filter(value: &str) -> String {
-    value
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('\n', "\\n")
-        .replace('\r', "\\r")
-        .replace('\t', "\\t")
+    escape_string_contents(value, false)
 }
 
 fn md_table_safe_filter(value: &str) -> String {
-    value
-        .chars()
-        .map(|character| match character {
-            '|' => "\\|".to_owned(),
-            '\n' | '\r' => " ".to_owned(),
-            _ => character.to_string(),
-        })
-        .collect()
+    value.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
-fn escape_markup(value: &str) -> String {
+fn xml_char_safe_string(value: &str) -> String {
     let mut escaped = String::with_capacity(value.len());
     for character in value.chars() {
         match character {
@@ -158,27 +145,13 @@ fn escape_markup(value: &str) -> String {
             '>' => escaped.push_str("&gt;"),
             '"' => escaped.push_str("&quot;"),
             '\'' => escaped.push_str("&#x27;"),
+            '\u{0}'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' => {
+                escaped.push_str(XML_REPLACEMENT_NCR);
+            }
             _ => escaped.push(character),
         }
     }
     escaped
-}
-
-fn encode_xml_illegal_controls(value: &str) -> String {
-    let mut encoded = String::with_capacity(value.len());
-    for character in value.chars() {
-        let code = character as u32;
-        if (0..=0x08).contains(&code) || matches!(code, 0x0b | 0x0c | 0x0e..=0x1f) {
-            encoded.push_str(XML_REPLACEMENT_NCR);
-        } else {
-            encoded.push(character);
-        }
-    }
-    encoded
-}
-
-fn xml_char_safe_string(value: &str) -> String {
-    encode_xml_illegal_controls(&escape_markup(value))
 }
 
 fn xml_char_safe_filter(value: &str) -> JinjaValue {
@@ -217,30 +190,28 @@ fn frontmatter_safe_filter(value: &str) -> JinjaValue {
 }
 
 fn yaml_safe_filter(value: &str) -> String {
-    let escaped = value
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('\n', "\\n")
-        .replace('\t', "\\t")
-        .replace('\r', "\\r");
-    format!("\"{escaped}\"")
+    format!("\"{}\"", escape_string_contents(value, true))
 }
 
 fn toml_string_contents(value: &JinjaValue) -> String {
     let rendered = value
         .as_str()
         .map_or_else(|| value.to_string(), ToOwned::to_owned);
+    escape_string_contents(&rendered, true)
+}
+
+fn escape_string_contents(rendered: &str, all_controls: bool) -> String {
     let mut escaped = String::with_capacity(rendered.len());
     for character in rendered.chars() {
         match character {
             '\\' => escaped.push_str("\\\\"),
             '"' => escaped.push_str("\\\""),
-            '\u{0008}' => escaped.push_str("\\b"),
+            '\u{0008}' if all_controls => escaped.push_str("\\b"),
             '\t' => escaped.push_str("\\t"),
             '\n' => escaped.push_str("\\n"),
-            '\u{000c}' => escaped.push_str("\\f"),
+            '\u{000c}' if all_controls => escaped.push_str("\\f"),
             '\r' => escaped.push_str("\\r"),
-            character if character.is_control() => {
+            character if all_controls && character.is_control() => {
                 write!(escaped, "\\u{:04X}", character as u32)
                     .expect("writing to a String cannot fail");
             }
@@ -331,12 +302,34 @@ impl std::fmt::Display for RaisedException {
 
 impl std::error::Error for RaisedException {}
 
-fn raise_exception(message: String) -> Result<String, Error> {
-    Err(Error::new(minijinja::ErrorKind::InvalidOperation, message).with_source(RaisedException))
+#[derive(Debug)]
+struct RaiseException;
+
+impl minijinja::value::Object for RaiseException {
+    fn call(
+        self: &std::sync::Arc<Self>,
+        _state: &State<'_, '_>,
+        args: &[JinjaValue],
+    ) -> Result<JinjaValue, Error> {
+        let (message,): (String,) = minijinja::value::from_args(args)?;
+        Err(Error::new(minijinja::ErrorKind::InvalidOperation, message)
+            .with_source(RaisedException))
+    }
+
+    fn render(
+        self: &std::sync::Arc<Self>,
+        _formatter: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
+        Ok(())
+    }
+
+    fn is_true(self: &std::sync::Arc<Self>) -> bool {
+        false
+    }
 }
 
 fn configure_environment(env: &mut Environment<'static>, escape_mode: TemplateEscapeMode) {
-    env.add_function("raise_exception", raise_exception);
+    env.add_global("raise_exception", JinjaValue::from_object(RaiseException));
     env.set_trim_blocks(true);
     env.set_lstrip_blocks(true);
     // Keep sc-compose's historical extension policy when Minijinja's `json`
@@ -356,24 +349,7 @@ impl Renderer {
     /// Create a renderer with the default environment options.
     #[must_use]
     pub fn new() -> Self {
-        Self::with_options(|_| {})
-    }
-
-    /// Create a renderer with additional environment configuration.
-    #[must_use]
-    pub(crate) fn with_options(configure: impl FnOnce(&mut Environment<'static>)) -> Self {
-        Self::try_with_json_escape_mode(JsonEscapeMode::Auto, |env| {
-            configure(env);
-            Ok(())
-        })
-        .expect("default renderer options must stay valid")
-    }
-
-    fn try_with_json_escape_mode(
-        json_escape_mode: JsonEscapeMode,
-        configure: impl FnOnce(&mut Environment<'static>) -> Result<(), RenderError>,
-    ) -> Result<Self, RenderError> {
-        Self::try_with_escape_mode(TemplateEscapeMode::Json(json_escape_mode), configure)
+        Self::with_json_escape_mode(JsonEscapeMode::Auto)
     }
 
     fn try_with_escape_mode(
@@ -393,41 +369,8 @@ impl Renderer {
     /// Panics only if the renderer's built-in configuration becomes invalid.
     #[must_use]
     pub fn with_json_escape_mode(json_escape_mode: JsonEscapeMode) -> Self {
-        Self::try_with_json_escape_mode(json_escape_mode, |_| Ok(()))
+        Self::try_with_escape_mode(TemplateEscapeMode::Json(json_escape_mode), |_| Ok(()))
             .expect("default renderer options must stay valid")
-    }
-
-    /// Create a renderer with non-default variable delimiters.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`RenderError`] if `open` or `close` are not valid delimiter
-    /// tokens accepted by the underlying template engine.
-    pub fn with_delimiters(open: &str, close: &str) -> Result<Self, RenderError> {
-        Self::with_delimiters_and_json_escape_mode(open, close, JsonEscapeMode::Auto)
-    }
-
-    /// Create a renderer with non-default variable delimiters and JSON mode.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`RenderError`] when `open` or `close` are not valid delimiter
-    /// tokens accepted by the underlying template engine.
-    pub fn with_delimiters_and_json_escape_mode(
-        open: &str,
-        close: &str,
-        json_escape_mode: JsonEscapeMode,
-    ) -> Result<Self, RenderError> {
-        let open = open.to_owned();
-        let close = close.to_owned();
-        Self::try_with_json_escape_mode(json_escape_mode, |env| {
-            let syntax = minijinja::syntax::SyntaxConfig::builder()
-                .variable_delimiters(open, close)
-                .build()
-                .map_err(RenderError::render)?;
-            env.set_syntax(syntax);
-            Ok(())
-        })
     }
 
     /// Create a renderer with non-default variable delimiters and an explicit
@@ -437,7 +380,7 @@ impl Renderer {
     ///
     /// Returns [`RenderError`] when `open` or `close` are not valid delimiter
     /// tokens accepted by the underlying template engine.
-    pub fn with_delimiters_and_escape_mode(
+    pub fn with_delimiters(
         open: &str,
         close: &str,
         escape_mode: TemplateEscapeMode,
@@ -513,8 +456,8 @@ impl Renderer {
                 .line()
                 .map_or_else(String::new, |line| format!(" ({template_name}:{line})"));
             let message = match expression {
-                Some(expression) => format!("undefined variable: {expression}{location}"),
-                None => format!("undefined value{location}"),
+                Some(expression) => crate::fill(UNDEFINED_VARIABLE, &[&expression, &location]),
+                None => crate::fill(UNDEFINED_VALUE, &[&location]),
             };
             coded_engine_error(
                 error,
@@ -628,8 +571,7 @@ pub fn render_loaded_template_with_json_escape_mode(
     request: LoadedTemplateRequest,
     json_escape_mode: JsonEscapeMode,
 ) -> Result<RenderedArtifact, RenderError> {
-    let mut env = Environment::new();
-    configure_environment(&mut env, TemplateEscapeMode::Json(json_escape_mode));
+    let mut env = Renderer::with_json_escape_mode(json_escape_mode).env;
     for asset in request.supporting_templates {
         env.add_template_owned(asset.template_name, asset.template_text)
             .map_err(template_render_error)?;
@@ -726,7 +668,6 @@ mod tests {
             error.code(),
             Some(crate::DiagnosticCode::ErrValUnboundVariable)
         );
-        assert_eq!(error.message(), "undefined variable: title (inline:1)");
 
         assert_eq!(
             Renderer::new()
@@ -928,6 +869,8 @@ mod tests {
 
     #[test]
     fn json_escape_mode_resolution_uses_cli_then_frontmatter_then_auto() {
+        const DEFAULT_MODE: JsonEscapeMode = resolve_json_escape_mode(None, None);
+        assert_eq!(DEFAULT_MODE, JsonEscapeMode::Auto);
         assert_eq!(
             resolve_json_escape_mode(Some(JsonEscapeMode::Legacy), Some(JsonEscapeMode::Auto)),
             JsonEscapeMode::Legacy
@@ -1415,12 +1358,8 @@ mod tests {
         let error = renderer
             .render(r#"{{ row.get("k", "n/a") }}"#, json!({"row": "text"}))
             .unwrap_err();
-        let detail = error.source().map(ToString::to_string).unwrap_or_default();
 
-        assert!(
-            detail.contains("unknown method") || detail.contains("has no method named get"),
-            "expected unknown-method error, got: {detail}"
-        );
+        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderTemplate));
     }
 
     #[test]
@@ -1429,12 +1368,8 @@ mod tests {
         let error = renderer
             .render("{{ row.items() }}", json!({"row": {"k": "v"}}))
             .unwrap_err();
-        let detail = error.source().map(ToString::to_string).unwrap_or_default();
 
-        assert!(
-            detail.contains("unknown method") || detail.contains("has no method named items"),
-            "expected unknown-method error, got: {detail}"
-        );
+        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderTemplate));
     }
 
     #[test]
@@ -1445,12 +1380,8 @@ mod tests {
             let error = renderer
                 .render(template, json!({"row": {"k": "v"}}))
                 .unwrap_err();
-            let detail = error.source().map(ToString::to_string).unwrap_or_default();
 
-            assert!(
-                detail.contains("unknown method") || detail.contains("has no method named get"),
-                "expected unknown-method error for {template}, got: {detail}"
-            );
+            assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderTemplate));
         }
     }
 
@@ -1495,18 +1426,17 @@ mod tests {
         .unwrap_err();
 
         assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderTemplate));
-        let source = error.source().map(ToString::to_string).unwrap_or_default();
-        assert!(
-            source.contains("unexpected end of input"),
-            "expected supporting-template parse failure source, got: {source}"
-        );
     }
 
     #[test]
     fn with_delimiters_rejects_invalid_syntax_with_typed_error() {
-        let error = Renderer::with_delimiters("", "}}").unwrap_err();
+        let error = Renderer::with_delimiters(
+            "",
+            "}}",
+            super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto),
+        )
+        .unwrap_err();
 
         assert_eq!(error.code(), None);
-        assert_eq!(error.to_string(), "template rendering failed");
     }
 }

@@ -1,37 +1,32 @@
+#![cfg(test)]
+
 //! Line origins of expanded template text (ADR-0026 D10).
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::fs_fixture::{TempRoot, temp_root, write_file};
 use crate::types::{ComposePolicy, ConfiningRoot};
 
 use super::{ExpandedTemplate, SourceLocation, expand_includes};
 
 struct Fixture {
+    _root: TempRoot,
     root: PathBuf,
 }
 
 impl Fixture {
     fn new(label: &str) -> Self {
-        static NEXT_ID: AtomicU64 = AtomicU64::new(0);
-        let root = std::env::temp_dir().join(format!(
-            "sc-compose-source-location-{label}-{}-{}",
-            std::process::id(),
-            NEXT_ID.fetch_add(1, Ordering::Relaxed)
-        ));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap();
+        let root = temp_root(label);
         Self {
             root: root.canonicalize().unwrap(),
+            _root: root,
         }
     }
 
     fn write(&self, name: &str, contents: &str) -> PathBuf {
         let path = self.root.join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, contents).unwrap();
+        write_file(&path, contents);
         path
     }
 
@@ -65,12 +60,6 @@ impl Fixture {
                 (name, location.line)
             })
             .collect()
-    }
-}
-
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 

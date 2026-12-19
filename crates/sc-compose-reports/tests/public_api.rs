@@ -1,0 +1,639 @@
+use sc_compose_reports::{report_catalog, reports_index, reports_init, reports_verify};
+use sc_composer::DiagnosticCode;
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+static NEXT: AtomicU64 = AtomicU64::new(0);
+struct Scratch(PathBuf);
+impl Scratch {
+    fn new() -> Self {
+        loop {
+            let n = NEXT.fetch_add(1, Ordering::Relaxed);
+            let path =
+                std::env::temp_dir().join(format!("sc-reports-api-{}-{n}", std::process::id()));
+            match fs::create_dir(&path) {
+                Ok(()) => return Self(path),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => panic!("create scratch directory: {error}"),
+            }
+        }
+    }
+}
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).expect("remove scratch directory");
+    }
+}
+
+#[test]
+fn scaffold_catalog_and_missing_evidence_are_available_from_library() {
+    let root = Scratch::new();
+    let init = reports_init(&root.0).expect("initialize reports");
+    assert!(!init.created_paths.is_empty());
+    let catalog = report_catalog(&root.0).expect("read generated catalog");
+    assert_eq!(catalog.reports.len(), 1);
+    assert_eq!(catalog.reports[0].id, "smoke");
+    let catalog_json = serde_json::to_value(&catalog).expect("serialize catalog");
+    assert_eq!(catalog_json["report_count"], 1);
+    assert_eq!(catalog_json["reports"][0]["id"], "smoke");
+    let index = reports_index(&root.0).expect("build index");
+    let index_json = serde_json::to_value(index).expect("serialize index");
+    assert_eq!(index_json["report_count"], 1);
+    assert_eq!(index_json["entries"][0]["report_id"], "smoke");
+    let error = reports_verify(&root.0).expect_err("smoke evidence is absent");
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+}
+
+#[test]
+fn missing_template_is_rejected_before_creating_output() {
+    use sc_compose_reports::{SourceSetDefinition, report_render_many};
+    let root = Scratch::new();
+    let options = SourceSetDefinition {
+        glob: "input/*.txt".into(),
+        template: None,
+        output_dir: "out".into(),
+    };
+    let error = report_render_many(&root.0, &options).expect_err("missing template must fail");
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    assert!(!root.0.join("out").exists());
+}
+
+#[test]
+fn finalize_refuses_traversal_and_absolute_report_ids_before_writing() {
+    use sc_compose_reports::{ReportsFinalizeOptions, reports_finalize};
+    let root = Scratch::new();
+    for (id, entrypoint) in [
+        (
+            "demo".to_owned(),
+            PathBuf::from("reports/latest/demo/../../outside"),
+        ),
+        (
+            "../escape".to_owned(),
+            PathBuf::from("reports/latest/../escape/index.html"),
+        ),
+        (
+            root.0.join("absolute").display().to_string(),
+            root.0.join("absolute/index.html"),
+        ),
+    ] {
+        let error = reports_finalize(
+            &root.0,
+            ReportsFinalizeOptions {
+                report_id: id,
+                kind: "custom".into(),
+                status: "pass".into(),
+                entrypoint,
+                artifacts: Vec::new(),
+                archive: false,
+            },
+        )
+        .expect_err("unsafe output must be rejected");
+        assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+        assert!(!root.0.join("reports/latest/demo/report.json").exists());
+    }
+}
+
+#[test]
+fn finalize_rejects_escaping_artifacts_even_without_archive() {
+    use sc_compose_reports::{ReportsFinalizeOptions, reports_finalize};
+    let root = Scratch::new();
+    let options = ReportsFinalizeOptions {
+        report_id: "demo".into(),
+        kind: "custom".into(),
+        status: "pass".into(),
+        entrypoint: "reports/latest/demo/index.html".into(),
+        artifacts: vec!["reports/latest/demo/../../escape.txt".into()],
+        archive: false,
+    };
+    reports_finalize(&root.0, options).expect_err("unsafe artifact must fail");
+    assert!(!root.0.join("reports/latest/demo/report.json").exists());
+}
+
+#[test]
+fn duplicate_render_outputs_are_rejected_before_creating_output() {
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
+    let root = Scratch::new();
+    fs::create_dir(root.0.join("docs")).unwrap();
+    fs::write(root.0.join("docs/a.md"), "first").unwrap();
+    fs::write(root.0.join("docs/a.txt"), "second").unwrap();
+    fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
+    let options = SourceSetDefinition {
+        glob: "docs/*".into(),
+        template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+        output_dir: "out".into(),
+    };
+    let error = report_render_many(&root.0, &options).expect_err("duplicate output must fail");
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    assert!(!root.0.join("out").exists());
+}
+
+#[test]
+fn glob_treats_metacharacters_in_workspace_as_literal() {
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
+    let scratch = Scratch::new();
+    let root = scratch.0.join("repo[1]");
+    fs::create_dir(&root).unwrap();
+    fs::create_dir(root.join("docs")).unwrap();
+    fs::write(root.join("docs/a.txt"), "hello").unwrap();
+    fs::write(root.join("panel.html.j2"), "{{ body }}").unwrap();
+    let options = SourceSetDefinition {
+        glob: "docs/*.txt".into(),
+        template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+        output_dir: "out".into(),
+    };
+    let result = report_render_many(&root, &options).unwrap();
+    assert_eq!(result.entries.len(), 1);
+    assert_eq!(
+        fs::read_to_string(root.join("out/docs/a.html")).unwrap(),
+        "hello"
+    );
+}
+
+#[test]
+fn render_many_rejects_escaping_output_directory() {
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
+    let root = Scratch::new();
+    fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
+    for output_dir in [PathBuf::from("nested/../escape"), root.0.join("absolute")] {
+        let options = SourceSetDefinition {
+            glob: "*.txt".into(),
+            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+            output_dir,
+        };
+        report_render_many(&root.0, &options).expect_err("unsafe output directory must fail");
+    }
+}
+
+#[test]
+fn render_spec_rejects_traversal_before_writing() {
+    use sc_compose_reports::{ReportsRenderSpecOptions, reports_render_spec};
+    let root = Scratch::new();
+    fs::write(root.0.join("spec.toml"), "[spec]\nkind = 'state_machine'\nid = '../outside'\ntitle = 'Test'\n[[states]]\nid = 'open'\n").unwrap();
+    let error = reports_render_spec(
+        &root.0,
+        ReportsRenderSpecOptions {
+            spec_path: "spec.toml".into(),
+            archive: false,
+        },
+    )
+    .expect_err("unsafe report ID");
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    assert!(!root.0.join("reports/outside/index.mmd").exists());
+}
+
+#[test]
+fn repo_html_template_escapes_source_body() {
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
+    let root = Scratch::new();
+    fs::create_dir(root.0.join("docs")).unwrap();
+    fs::write(root.0.join("docs/a.txt"), "<script>alert(1)</script>").unwrap();
+    fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
+    report_render_many(
+        &root.0,
+        &SourceSetDefinition {
+            glob: "docs/*.txt".into(),
+            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+            output_dir: "out".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read_to_string(root.0.join("out/docs/a.html")).unwrap(),
+        "&lt;script&gt;alert(1)&lt;/script&gt;"
+    );
+}
+
+#[test]
+fn repo_template_can_extend_builtin_with_same_relative_path() {
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
+    let root = Scratch::new();
+    fs::create_dir(root.0.join("docs")).unwrap();
+    fs::create_dir(root.0.join("base")).unwrap();
+    fs::write(root.0.join("docs/a.txt"), "test").unwrap();
+    fs::write(
+        root.0.join("base/report.html.j2"),
+        "{% extends \"base/report.html.j2\" %}{% block report_header %}custom header{% endblock %}",
+    )
+    .unwrap();
+    report_render_many(
+        &root.0,
+        &SourceSetDefinition {
+            glob: "docs/*.txt".into(),
+            template: Some(TemplateChoice::Selector("base/report.html.j2".into())),
+            output_dir: "out".into(),
+        },
+    )
+    .unwrap();
+    let rendered = fs::read_to_string(root.0.join("out/docs/a.html")).unwrap();
+    assert!(rendered.contains("data-template-family=\"base\""));
+    assert!(rendered.contains("custom header"));
+}
+
+#[test]
+fn catalog_rejects_report_id_traversal() {
+    let root = Scratch::new();
+    reports_init(&root.0).unwrap();
+    let path = root.0.join("reports/catalog/reports.toml");
+    let text = fs::read_to_string(&path)
+        .unwrap()
+        .replace("id = \"smoke\"", "id = \"../..\"");
+    fs::write(path, text).unwrap();
+    let error = report_catalog(&root.0).expect_err("catalog ID traversal must be refused");
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+}
+
+fn verify_invalid_metadata(report_id: &str, absolute: bool) {
+    let root = Scratch::new();
+    reports_init(&root.0).unwrap();
+    let latest = root.0.join("reports/latest/smoke");
+    fs::create_dir_all(&latest).unwrap();
+    fs::write(latest.join("index.html"), "ok").unwrap();
+    let artifact = if absolute {
+        latest.join("index.html").display().to_string()
+    } else {
+        "reports/latest/smoke/index.html".to_owned()
+    };
+    let metadata = serde_json::json!({"report_id":report_id,"kind":"smoke","produced_at":"fixed","status":"pass","entrypoint":"reports/latest/smoke/index.html","artifacts":[artifact]});
+    fs::write(
+        latest.join("report.json"),
+        serde_json::to_vec(&metadata).unwrap(),
+    )
+    .unwrap();
+    let error = reports_verify(&root.0).expect_err("invalid metadata must be rejected");
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+}
+
+#[test]
+fn verify_rejects_mismatched_metadata_id() {
+    verify_invalid_metadata("other", false);
+}
+
+#[test]
+fn verify_rejects_absolute_artifacts() {
+    verify_invalid_metadata("smoke", true);
+}
+
+#[test]
+fn report_error_displays_the_underlying_cause() {
+    let root = Scratch::new();
+    let error = report_catalog(&root.0).expect_err("missing catalog");
+    assert!(
+        error.to_string().contains("failed to read report catalog"),
+        "{error}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn verify_reports_evidence_lookup_errors() {
+    use std::os::unix::fs::symlink;
+    let root = Scratch::new();
+    reports_init(&root.0).unwrap();
+    let latest = root.0.join("reports/latest/smoke");
+    fs::create_dir_all(&latest).unwrap();
+    symlink("index.html", latest.join("index.html")).unwrap();
+    let error = reports_index(&root.0).expect_err("symlink loop must be reported as I/O error");
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    assert!(
+        error
+            .to_string()
+            .contains("failed to inspect report evidence"),
+        "{error}"
+    );
+}
+
+#[test]
+fn report_compose_error_displays_the_original_message() {
+    let root = Scratch::new();
+    let original: sc_composer::ComposeError =
+        sc_composer::load_var_file(&root.0.join("missing.json"))
+            .expect_err("missing var file")
+            .into();
+    let expected = original.to_string();
+    let error = sc_compose_reports::ReportsError::Compose(Box::new(original));
+    assert_eq!(error.to_string(), expected);
+}
+
+#[test]
+fn scaffold_output_directory_failure_is_render_write() {
+    let root = Scratch::new();
+    fs::write(root.0.join("reports"), "not a directory").unwrap();
+    let error = reports_init(&root.0).unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
+}
+
+#[test]
+fn finalize_output_directory_failure_is_render_write() {
+    use sc_compose_reports::{ReportsFinalizeOptions, reports_finalize};
+    let root = Scratch::new();
+    fs::write(root.0.join("reports"), "not a directory").unwrap();
+    let error = reports_finalize(
+        &root.0,
+        ReportsFinalizeOptions {
+            report_id: "demo".into(),
+            kind: "custom".into(),
+            status: "pass".into(),
+            entrypoint: "reports/latest/demo/index.html".into(),
+            artifacts: Vec::new(),
+            archive: false,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
+}
+
+#[test]
+fn finalize_copy_failure_is_render_write() {
+    use sc_compose_reports::{ReportsFinalizeOptions, reports_finalize};
+    let root = Scratch::new();
+    let error = reports_finalize(
+        &root.0,
+        ReportsFinalizeOptions {
+            report_id: "demo".into(),
+            kind: "custom".into(),
+            status: "pass".into(),
+            entrypoint: "reports/latest/demo/missing.html".into(),
+            artifacts: Vec::new(),
+            archive: true,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
+}
+
+#[test]
+fn render_many_output_directory_failure_is_render_write() {
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
+    let root = Scratch::new();
+    fs::create_dir(root.0.join("input")).unwrap();
+    fs::write(root.0.join("input/a.txt"), "data").unwrap();
+    fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
+    fs::write(root.0.join("out"), "not a directory").unwrap();
+    let error = report_render_many(
+        &root.0,
+        &SourceSetDefinition {
+            glob: "input/*.txt".into(),
+            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+            output_dir: "out".into(),
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
+}
+
+#[test]
+fn publish_manifest_output_directory_failure_is_render_write() {
+    use sc_compose_reports::reports_publish_manifest;
+    let root = Scratch::new();
+    fs::create_dir_all(root.0.join("reports/catalog")).unwrap();
+    fs::write(root.0.join("reports/catalog/reports.toml"), "report = []\n").unwrap();
+    fs::write(root.0.join("reports/latest"), "not a directory").unwrap();
+    let error = reports_publish_manifest(&root.0).unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
+}
+
+#[test]
+fn render_many_invalid_glob_is_config_error() {
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
+    let root = Scratch::new();
+    fs::write(root.0.join("panel.html.j2"), "{{ body }}").unwrap();
+    let error = report_render_many(
+        &root.0,
+        &SourceSetDefinition {
+            glob: "[".into(),
+            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+            output_dir: "out".into(),
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+}
+
+#[test]
+fn reports_init_write_error_chain_names_cause_once() {
+    use std::error::Error;
+    let root = Scratch::new();
+    fs::write(root.0.join("reports"), "not a directory").unwrap();
+    let error = reports_init(&root.0).expect_err("write must fail");
+    assert!(matches!(
+        &error,
+        sc_compose_reports::ReportsError::Failed { .. }
+    ));
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrRenderWrite));
+    let mut messages = vec![error.to_string()];
+    let mut cause = error.source();
+    let mut io_message = None;
+    while let Some(current) = cause {
+        messages.push(current.to_string());
+        if let Some(io_error) = current.downcast_ref::<std::io::Error>() {
+            io_message = Some(io_error.to_string());
+        }
+        cause = current.source();
+    }
+    let io_message = io_message.expect("source chain must contain the original I/O error");
+    assert_eq!(messages.join(": ").matches(&io_message).count(), 1);
+}
+
+fn malformed_family_error(configuration: &str) -> sc_compose_reports::ReportsError {
+    use sc_compose_reports::{SourceSetDefinition, TemplateChoice, report_render_many};
+    let root = Scratch::new();
+    fs::create_dir_all(root.0.join("reports/catalog")).unwrap();
+    fs::write(root.0.join("reports/catalog/reports.toml"), configuration).unwrap();
+    fs::write(root.0.join("input.txt"), "report body").unwrap();
+    let error = report_render_many(
+        &root.0,
+        &SourceSetDefinition {
+            glob: "*.txt".into(),
+            template: Some(TemplateChoice::Family("lint".into())),
+            output_dir: "out".into(),
+        },
+    )
+    .unwrap_err();
+    assert!(matches!(
+        &error,
+        sc_compose_reports::ReportsError::Failed { .. }
+    ));
+    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    error
+}
+
+#[test]
+fn render_many_family_override_with_wrong_shape_is_config_error() {
+    for configuration in [
+        "[reporting]\ntemplates = { lint = 'x' }",
+        "reporting = 'wrong shape'",
+    ] {
+        malformed_family_error(configuration);
+    }
+}
+
+#[test]
+fn render_many_family_source_type_error_is_toml_parse() {
+    use std::error::Error;
+    let error = malformed_family_error("[reporting.templates.lint]\nsource = 5");
+    let mut cause: Option<&(dyn Error + 'static)> = Some(&error);
+    let mut parsed = false;
+    while let Some(current) = cause {
+        parsed |= current.downcast_ref::<Box<toml::de::Error>>().is_some();
+        cause = current.source();
+    }
+    assert!(
+        parsed,
+        "typed catalog parse cause must be retained: {error}"
+    );
+}
+
+#[test]
+fn scaffold_files_equal_their_source_assets() {
+    let root = Scratch::new();
+    reports_init(&root.0).unwrap();
+    for (relative, expected) in [
+        (
+            "reports/catalog/reports.toml",
+            include_bytes!("../assets/scaffold/reports.toml").as_slice(),
+        ),
+        (
+            "reports/smoke/reference-template.html.j2",
+            include_bytes!("../assets/scaffold/reference-template.html.j2").as_slice(),
+        ),
+        (
+            "reports/smoke/sample-vars.json",
+            include_bytes!("../assets/scaffold/sample-vars.json").as_slice(),
+        ),
+    ] {
+        assert_eq!(fs::read(root.0.join(relative)).unwrap(), expected);
+    }
+}
+
+#[test]
+fn family_lookup_rejects_malformed_report_shape() {
+    for configuration in [
+        "report = [{ id = 5 }]\n[reporting.templates.lint]\nsource = 'shared:lint'",
+        "report = 'wrong shape'\n[reporting.templates.lint]\nsource = 'shared:lint'",
+    ] {
+        malformed_family_error(configuration);
+        let root = Scratch::new();
+        fs::create_dir_all(root.0.join("reports/catalog")).unwrap();
+        fs::write(root.0.join("reports/catalog/reports.toml"), configuration).unwrap();
+        assert_eq!(
+            report_catalog(&root.0).unwrap_err().code(),
+            Some(DiagnosticCode::ErrConfigParse)
+        );
+    }
+}
+
+#[test]
+fn catalog_commands_ignore_unrelated_malformed_template_override() {
+    let root = Scratch::new();
+    reports_init(&root.0).unwrap();
+    let catalog_path = root.0.join("reports/catalog/reports.toml");
+    let mut catalog = fs::read_to_string(&catalog_path).unwrap();
+    catalog.push_str("\n[reporting]\ntemplates = { lint = 'x' }\n");
+    fs::write(catalog_path, catalog).unwrap();
+    fs::write(root.0.join("reports/latest/smoke/index.html"), "smoke").unwrap();
+    let metadata = serde_json::json!({
+        "report_id":"smoke", "kind":"smoke", "produced_at":"fixed", "status":"pass",
+        "entrypoint":"reports/latest/smoke/index.html", "artifacts":["reports/latest/smoke/index.html"],
+    });
+    fs::write(
+        root.0.join("reports/latest/smoke/report.json"),
+        metadata.to_string(),
+    )
+    .unwrap();
+    assert_eq!(report_catalog(&root.0).unwrap().reports[0].id, "smoke");
+    assert_eq!(reports_index(&root.0).unwrap().entries.len(), 1);
+    let verified = reports_verify(&root.0).unwrap();
+    assert_eq!(verified.required_count, 1);
+    assert_eq!(verified.verified_count, 1);
+}
+
+#[test]
+fn index_and_verify_reject_artifacts_in_another_report_root() {
+    let root = Scratch::new();
+    reports_init(&root.0).unwrap();
+    fs::write(root.0.join("reports/latest/smoke/index.html"), "smoke").unwrap();
+    fs::create_dir_all(root.0.join("reports/latest/other")).unwrap();
+    fs::write(
+        root.0.join("reports/latest/other/foreign.html"),
+        "other report",
+    )
+    .unwrap();
+    let metadata = serde_json::json!({
+        "report_id":"smoke", "kind":"smoke", "produced_at":"fixed", "status":"pass",
+        "entrypoint":"reports/latest/smoke/index.html", "artifacts":["reports/latest/other/foreign.html"],
+    });
+    fs::write(
+        root.0.join("reports/latest/smoke/report.json"),
+        metadata.to_string(),
+    )
+    .unwrap();
+    for error in [
+        reports_index(&root.0).unwrap_err(),
+        reports_verify(&root.0).unwrap_err(),
+        sc_compose_reports::reports_publish_manifest(&root.0).unwrap_err(),
+    ] {
+        assert!(matches!(
+            &error,
+            sc_compose_reports::ReportsError::Failed { .. }
+        ));
+        assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    }
+}
+
+#[test]
+fn catalog_accepts_template_families_and_custom_kind() {
+    let root = Scratch::new();
+    fs::create_dir_all(root.0.join("reports/catalog")).unwrap();
+    for kind in [
+        "public_api",
+        "cli",
+        "icd",
+        "lint",
+        "test",
+        "smoke",
+        "diagram",
+        "state_machine",
+        "sql_query",
+        "custom",
+    ] {
+        fs::write(
+            root.0.join("reports/catalog/reports.toml"),
+            format!(
+                r#"
+[[report]]
+id = "fixture"
+kind = "{kind}"
+producer = "test"
+required = false
+entrypoint = "reports/latest/fixture/index.html"
+metadata = "reports/latest/fixture/report.json"
+"#
+            ),
+        )
+        .unwrap();
+        let catalog =
+            report_catalog(&root.0).unwrap_or_else(|error| panic!("kind {kind}: {error}"));
+        assert_eq!(catalog.reports.len(), 1);
+        assert_eq!(catalog.reports[0].kind, kind);
+    }
+}
+
+#[test]
+fn batch_path_normalization_preserves_order_and_empty_input() {
+    assert_eq!(
+        sc_composer::to_forward_slash_all(&[
+            PathBuf::from(r"reports\latest\second.html"),
+            PathBuf::from("reports/latest/first.html"),
+            PathBuf::from(r"\\?\C:\reports\third.html"),
+        ]),
+        [
+            "reports/latest/second.html",
+            "reports/latest/first.html",
+            "C:/reports/third.html"
+        ]
+    );
+    assert!(sc_composer::to_forward_slash_all(&[]).is_empty());
+}

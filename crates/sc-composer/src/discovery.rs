@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::frontmatter::ParsedTemplate;
+use crate::frontmatter::{Frontmatter, ParsedTemplate};
 use crate::types::VariableName;
 
 mod identifiers;
@@ -10,7 +10,7 @@ mod scanner;
 mod scope;
 
 use identifiers::collect_identifiers;
-use scanner::{Delimiter, ExpressionDelimiters, walk_template};
+use scanner::{Delimiter, walk_template};
 use scope::{
     LoopScope, parse_bare_for_loop_over, parse_for_loop_scope, parse_macro_scope, parse_set_scope,
     parse_with_scope,
@@ -68,18 +68,22 @@ pub(crate) fn discover_tokens_for(
     )
 }
 
-/// Discover template variable tokens using caller-provided expression
-/// delimiters.
+/// Expression delimiters used for template variable discovery.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Delimiters<'a> {
+    /// Opening expression delimiter.
+    pub open: &'a str,
+    /// Closing expression delimiter.
+    pub close: &'a str,
+}
+
+/// Discover template variable tokens using caller-provided expression delimiters.
 #[must_use]
-pub fn discover_tokens_with_delimiters(
-    text: &str,
-    open_delimiter: &str,
-    close_delimiter: &str,
-) -> BTreeSet<VariableName> {
+pub fn discover_tokens_with(text: &str, delimiters: Delimiters<'_>) -> BTreeSet<VariableName> {
     discover_delimited_tokens(
         text,
-        open_delimiter,
-        close_delimiter,
+        delimiters.open,
+        delimiters.close,
         ScanMode::WholeStatement,
     )
 }
@@ -98,8 +102,7 @@ pub(crate) fn discover_delimited_tokens(
     let mut tokens = BTreeSet::new();
     let mut scopes = vec![LoopScope::default()];
     let mut scope_kinds = vec![ScopeKind::Root];
-    let expression_delimiters =
-        ExpressionDelimiters::with_delimiters(open_delimiter, close_delimiter);
+    let expression_delimiters = (open_delimiter, close_delimiter);
     walk_template(
         text,
         &expression_delimiters,
@@ -221,7 +224,7 @@ fn mask_leading_identifier(arguments: &str) -> String {
 
 /// Return whether `text` contains a bare-identifier loop over `variable`.
 pub(crate) fn has_bare_for_loop_over(text: &str, variable: &str) -> bool {
-    let expression_delimiters = ExpressionDelimiters::with_delimiters("{{", "}}");
+    let expression_delimiters = ("{{", "}}");
     let mut found = false;
     walk_template(
         text,
@@ -245,24 +248,21 @@ pub(crate) fn has_bare_for_loop_over(text: &str, variable: &str) -> bool {
 pub fn discover_all_pass_tokens(
     parsed: &ParsedTemplate,
 ) -> BTreeMap<usize, BTreeSet<VariableName>> {
-    discover_all_pass_tokens_for(parsed, ScanMode::WholeStatement)
+    discover_all_pass_tokens_for(parsed.passes(), parsed.body(), ScanMode::WholeStatement)
 }
 
 /// Per-pass discovery with an explicit compatibility or argument-only scan.
 pub(crate) fn discover_all_pass_tokens_for(
-    parsed: &ParsedTemplate,
+    passes: &[Frontmatter],
+    body: &str,
     mode: ScanMode,
 ) -> BTreeMap<usize, BTreeSet<VariableName>> {
-    parsed
-        .passes()
+    passes
         .iter()
         .map(|frontmatter| {
             let pass_number = usize::from(frontmatter.pass_number());
             let brace_count = pass_number + 1;
-            (
-                pass_number,
-                discover_tokens_for(parsed.body(), brace_count, mode),
-            )
+            (pass_number, discover_tokens_for(body, brace_count, mode))
         })
         .collect()
 }
@@ -270,8 +270,8 @@ pub(crate) fn discover_all_pass_tokens_for(
 #[cfg(test)]
 mod tests {
     use super::{
-        discover_all_pass_tokens, discover_tokens, discover_tokens_with_brace_count,
-        discover_tokens_with_delimiters, has_bare_for_loop_over,
+        discover_all_pass_tokens, discover_tokens, discover_tokens_with,
+        discover_tokens_with_brace_count, has_bare_for_loop_over,
     };
     use crate::parse_template_document;
 
@@ -539,8 +539,13 @@ mod tests {
 
     #[test]
     fn custom_delimiters_are_scanned_without_matching_standard_expressions() {
-        let tokens =
-            discover_tokens_with_delimiters("{{ standard }} [[ custom.value ]]", "[[", "]]");
+        let tokens = discover_tokens_with(
+            "{{ standard }} [[ custom.value ]]",
+            super::Delimiters {
+                open: "[[",
+                close: "]]",
+            },
+        );
 
         assert_eq!(
             tokens,
