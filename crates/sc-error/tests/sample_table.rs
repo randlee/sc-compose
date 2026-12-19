@@ -64,33 +64,17 @@ fn rows_carry_declared_data() {
 }
 
 #[test]
-fn catalog_matches_all_row_for_row() {
-    let catalog = codes::CATALOG;
-    assert_eq!(catalog.crate_name, "sc-error");
-    assert_eq!(catalog.version, env!("CARGO_PKG_VERSION"));
-    assert_eq!(catalog.classes, ["GRAPH", "POUR"]);
-    assert_eq!(catalog.errors.len(), codes::ALL.len());
-    for (row, code) in catalog.errors.iter().zip(codes::ALL) {
-        assert_eq!(row.code, code.wire());
-        assert_eq!(row.shares_wire, code.shares_wire());
-        assert_eq!(row.class, code.class().name());
-        assert_eq!(row.severity, code.severity());
-        assert_eq!(row.message, code.message());
-        assert_eq!(row.hint, code.hint());
-        assert_eq!(row.placeholders, code.params());
-        assert!(row.module.ends_with("::codes"), "{}", row.module);
-    }
-}
-
-#[test]
 fn catalog_row_is_full_data_for_one_code() {
     let row = &codes::CATALOG.errors[3];
-    assert_eq!(row.code, "DEMO_NOTICE_SKIPPED");
-    assert_eq!(row.class, "GRAPH");
-    assert_eq!(row.severity.as_str(), "info");
-    assert_eq!(row.message, "skipped {count} nodes ({count} total)");
-    assert_eq!(row.placeholders, ["count"]);
-    assert_eq!(row.hint, "");
+    assert_eq!(row.code.wire(), "DEMO_NOTICE_SKIPPED");
+    assert_eq!(row.code.class(), codes::GRAPH);
+    assert_eq!(row.code.severity().as_str(), "info");
+    assert_eq!(row.code.message(), "skipped {count} nodes ({count} total)");
+    assert_eq!(row.code.params(), ["count"]);
+    assert_eq!(row.code.hint(), "");
+    assert!(row.module.ends_with("::codes"), "{}", row.module);
+    assert_eq!(row.description, "");
+    assert_eq!(codes::CATALOG.classes, codes::CLASSES);
 }
 
 #[test]
@@ -184,11 +168,20 @@ fn shared_wire_variant_has_its_own_class_severity_message_and_catalog_text() {
     assert_eq!(err.message(), "invalid staged path p");
     assert_eq!(codes::demo_path_invalid("p").class(), codes::POUR);
     let (row, plain) = (&codes::CATALOG.errors[6], &codes::CATALOG.errors[5]);
-    assert_eq!(row.code, plain.code);
+    assert_eq!(row.code.wire(), plain.code.wire());
+    assert_ne!(row.code, plain.code);
+    assert_eq!(row.code.class(), codes::GRAPH);
+    assert_eq!(row.code.severity(), Severity::Warning);
+    assert_eq!(row.code.message(), "invalid staged path {path}");
+    assert_eq!(row.code.params(), ["path"]);
+    assert_eq!(row.code.hint(), "restage");
+    assert!(row.code.shares_wire());
+    assert!(row.module.ends_with("::codes"), "{}", row.module);
     assert_eq!(
         row.description,
         "Variant of DEMO_PATH_INVALID raised while staging."
     );
+    assert_eq!(plain.module, row.module);
     assert_eq!(plain.description, "");
 }
 

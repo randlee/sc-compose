@@ -4,19 +4,20 @@
 fn every_composer_row_renders_without_missing_markers() {
     for row in crate::codes::CATALOG.errors {
         let values: Vec<&dyn std::fmt::Display> = row
-            .placeholders
+            .code
+            .params()
             .iter()
             .map(|name| name as &dyn std::fmt::Display)
             .collect();
         assert!(
-            !sc_error::fill(row.message, &values).contains("<missing:"),
+            !sc_error::fill(row.code.message(), &values).contains("<missing:"),
             "{}",
-            row.code
+            row.code.wire()
         );
         assert!(
-            !sc_error::fill(row.hint, &values).contains("<missing:"),
+            !sc_error::fill(row.code.hint(), &values).contains("<missing:"),
             "{}",
-            row.code
+            row.code.wire()
         );
     }
     let pairs: Vec<_> = crate::codes::CLASSES
