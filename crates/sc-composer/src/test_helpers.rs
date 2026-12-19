@@ -70,3 +70,9 @@ pub(crate) fn assert_lacks_code(diagnostics: &[Diagnostic], code: sc_error::Code
         "unexpected diagnostic code {code:?} in {diagnostics:#?}"
     );
 }
+
+pub(crate) fn attempted_paths(error: &crate::ComposeError) -> &[PathBuf] {
+    error
+        .detail::<crate::AttemptedPaths>()
+        .map_or(&[], |paths| paths.0.as_slice())
+}

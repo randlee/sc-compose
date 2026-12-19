@@ -334,15 +334,10 @@ mod tests {
     use super::{resolve_profile_impl, runtime_chain};
     use crate::fs_fixture::{temp_root, write_file};
     use crate::observer::{CompositionObserver, ResolveAttemptEvent, ResolveOutcomeEvent};
+    use crate::test_helpers::attempted_paths;
     use crate::types::{
         ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, ProfileKind, ProfileName,
     };
-
-    fn attempted_paths(error: &crate::ComposeError) -> &[PathBuf] {
-        error
-            .detail::<crate::AttemptedPaths>()
-            .map_or(&[], |paths| paths.0.as_slice())
-    }
 
     #[test]
     fn resolver_run_time_codes_are_resolve_class() {
@@ -853,6 +848,8 @@ mod tests {
 #[cfg(test)]
 mod confine_tests {
     use super::*;
+    #[cfg(windows)]
+    use crate::test_helpers::attempted_paths;
 
     #[test]
     fn confine_resolves_inside_and_rejects_escape_and_missing() {

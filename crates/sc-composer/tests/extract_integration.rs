@@ -1018,7 +1018,7 @@ fn raw_text_mismatch_diagnostics_preserve_utf8_candidate_byte_spans() {
     .unwrap_err();
     assert!(json.detail::<sc_composer::ExtractionDiagnostic>().is_some());
     assert_eq!(
-        json.code().map(|code| code.wire()),
+        json.code().map(sc_error::Code::wire),
         Some("ERR_EXTRACT_JSON_SHAPE_MISMATCH")
     );
 
@@ -1029,7 +1029,7 @@ fn raw_text_mismatch_diagnostics_preserve_utf8_candidate_byte_spans() {
     .unwrap_err();
     assert!(yaml.detail::<sc_composer::ExtractionDiagnostic>().is_some());
     assert_eq!(
-        yaml.code().map(|code| code.wire()),
+        yaml.code().map(sc_error::Code::wire),
         Some("ERR_EXTRACT_YAML_SHAPE_MISMATCH")
     );
 
@@ -1040,7 +1040,7 @@ fn raw_text_mismatch_diagnostics_preserve_utf8_candidate_byte_spans() {
     .unwrap_err();
     assert!(xml.detail::<sc_composer::ExtractionDiagnostic>().is_some());
     assert_eq!(
-        xml.code().map(|code| code.wire()),
+        xml.code().map(sc_error::Code::wire),
         Some("ERR_EXTRACT_XML_STATIC_MISMATCH")
     );
 }

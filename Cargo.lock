@@ -763,7 +763,6 @@ dependencies = [
  "serde_json",
  "strsim",
  "tempfile",
- "thiserror",
 ]
 
 [[package]]
