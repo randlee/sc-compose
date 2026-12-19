@@ -1017,6 +1017,10 @@ fn raw_text_mismatch_diagnostics_preserve_utf8_candidate_byte_spans() {
     ))
     .unwrap_err();
     assert!(json.detail::<sc_composer::ExtractionDiagnostic>().is_some());
+    assert_eq!(
+        json.code().map(|code| code.wire()),
+        Some("ERR_EXTRACT_JSON_SHAPE_MISMATCH")
+    );
 
     let yaml = extract(&yaml_request(
         "profile:\n  name: \"prefix-{{ id }}-suffix\"\n",
@@ -1024,6 +1028,10 @@ fn raw_text_mismatch_diagnostics_preserve_utf8_candidate_byte_spans() {
     ))
     .unwrap_err();
     assert!(yaml.detail::<sc_composer::ExtractionDiagnostic>().is_some());
+    assert_eq!(
+        yaml.code().map(|code| code.wire()),
+        Some("ERR_EXTRACT_YAML_SHAPE_MISMATCH")
+    );
 
     let xml = extract(&request(
         "<root><profile><name>prefix-{{ id }}-suffix</name></profile></root>",
@@ -1031,6 +1039,10 @@ fn raw_text_mismatch_diagnostics_preserve_utf8_candidate_byte_spans() {
     ))
     .unwrap_err();
     assert!(xml.detail::<sc_composer::ExtractionDiagnostic>().is_some());
+    assert_eq!(
+        xml.code().map(|code| code.wire()),
+        Some("ERR_EXTRACT_XML_STATIC_MISMATCH")
+    );
 }
 
 #[test]
