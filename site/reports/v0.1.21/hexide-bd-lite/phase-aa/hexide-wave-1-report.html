@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Phase aa wave 1 hexide-review report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase aa wave 1 hexide-review report</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-1 hexide-bd-reviewer-aggressive</a></th><td>6</td><td>0</td><td>0</td><td>1</td><td>0</td><td>5</td><td></td><td>-13</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-1 quality-mgr comp-qa (QA bead comp-ibiya)</a></th><td>3</td><td>0</td><td>0</td><td>1</td><td>0</td><td>2</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-1 hexide-bd-architect arch-comp</a></th><td>9</td><td>0</td><td>0</td><td>2</td><td>0</td><td>7</td><td>2</td><td>-1</td><td></td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer-aggressive <span class="status status-info">aggressive</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer-aggressive&quot;,&quot;mode&quot;:&quot;aggressive&quot;,&quot;scope&quot;:[&quot;crates/sc-error&quot;,&quot;crates/sc-compose/tests/error_contract.rs&quot;,&quot;crates/sc-compose/tests/fixtures/error_contract_cases.json&quot;,&quot;crates/sc-compose/tests/fixtures/error_contract_v190.json&quot;],&quot;frozen_head&quot;:&quot;5e747ecd1876b0619c2f7fb9ffaa00fef7ca6535&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:548,&quot;limit&quot;:603}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-aa.59&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-error/src/macros.rs:244&quot;,&quot;summary&quot;:&quot;B-1: error_codes! does not enforce that CLASS is declared in the same call&#x27;s classes block&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_16 not closed)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.60&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-compose/tests/fixtures/error_contract_v190.json:29&quot;,&quot;summary&quot;:&quot;B-2: fixture bakes the macOS &#x27;/private&#x27; temp-root spelling; the contract test will not match on ubuntu or windows&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;duplicate of comp-phase-aa.56 (fix comp-ueb4m.triage1-w2_17 open)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.61&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/macros.rs:5&quot;,&quot;summary&quot;:&quot;B-3: CatalogRow re-states every CodeRow field, so the macro writes each row&#x27;s facts twice&quot;,&quot;net_line_delta&quot;:-12,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_16 not closed)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.62&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/macros.rs:72&quot;,&quot;summary&quot;:&quot;B-4: the placeholder grammar is implemented twice with no agreement test&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_16 not closed)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.63&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/Cargo.toml:11&quot;,&quot;summary&quot;:&quot;B-5: crates.io readme for sc-error is the sc-compose repo README&quot;,&quot;net_line_delta&quot;:-1,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_16 not closed)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.64&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-compose/tests/error_contract.rs:216&quot;,&quot;summary&quot;:&quot;B-6: argv, code, unix_only and expect_exit are stored in both fixture files and asserted equal&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_17 not closed)&quot;}],&quot;net_line_delta&quot;:-13}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>5e747ecd1876b0619c2f7fb9ffaa00fef7ca6535</code> · scope crates/sc-error, crates/sc-compose/tests/error_contract.rs, crates/sc-compose/tests/fixtures/error_contract_cases.json, crates/sc-compose/tests/fixtures/error_contract_v190.json · net line delta -13</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-error</th><td>548</td><td>603</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-aa.59</th><td>important</td><td><code>crates/sc-error/src/macros.rs:244</code></td><td>B-1: error_codes! does not enforce that CLASS is declared in the same call&#x27;s classes block</td><td>0</td><td>open (fix comp-ueb4m.triage1-w2_16 not closed)</td></tr>
+      <tr><th scope="row">comp-phase-aa.60</th><td>important</td><td><code>crates/sc-compose/tests/fixtures/error_contract_v190.json:29</code></td><td>B-2: fixture bakes the macOS &#x27;/private&#x27; temp-root spelling; the contract test will not match on ubuntu or windows</td><td>0</td><td>duplicate of comp-phase-aa.56 (fix comp-ueb4m.triage1-w2_17 open)</td></tr>
+      <tr><th scope="row">comp-phase-aa.61</th><td>minor</td><td><code>crates/sc-error/src/macros.rs:5</code></td><td>B-3: CatalogRow re-states every CodeRow field, so the macro writes each row&#x27;s facts twice</td><td>-12</td><td>open (fix comp-ueb4m.triage1-w2_16 not closed)</td></tr>
+      <tr><th scope="row">comp-phase-aa.62</th><td>minor</td><td><code>crates/sc-error/src/macros.rs:72</code></td><td>B-4: the placeholder grammar is implemented twice with no agreement test</td><td>0</td><td>open (fix comp-ueb4m.triage1-w2_16 not closed)</td></tr>
+      <tr><th scope="row">comp-phase-aa.63</th><td>minor</td><td><code>crates/sc-error/Cargo.toml:11</code></td><td>B-5: crates.io readme for sc-error is the sc-compose repo README</td><td>-1</td><td>open (fix comp-ueb4m.triage1-w2_16 not closed)</td></tr>
+      <tr><th scope="row">comp-phase-aa.64</th><td>minor</td><td><code>crates/sc-compose/tests/error_contract.rs:216</code></td><td>B-6: argv, code, unix_only and expect_exit are stored in both fixture files and asserted equal</td><td>0</td><td>open (fix comp-ueb4m.triage1-w2_17 not closed)</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr comp-qa (QA bead comp-ibiya) <span class="status status-info">quality</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr comp-qa (QA bead comp-ibiya)&quot;,&quot;mode&quot;:&quot;quality&quot;,&quot;scope&quot;:[&quot;7ab93a75ab81ced88407e38c2f877953f92c25a4...5e747ecd1876b0619c2f7fb9ffaa00fef7ca6535&quot;],&quot;frozen_head&quot;:&quot;5e747ecd1876b0619c2f7fb9ffaa00fef7ca6535&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:548,&quot;limit&quot;:603}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-aa.56&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-compose/tests/error_contract.rs:75&quot;,&quot;summary&quot;:&quot;normalise() replaces the raw root before the canonical root, so the fixture holds /private&lt;ROOT&gt; (135 strings, 23 cases) and fails on Linux and Windows.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_17 not closed)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.57&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/macros.rs:237&quot;,&quot;summary&quot;:&quot;error_codes! row CLASS is not checked against the call&#x27;s classes block; a same-named Class const from another module compiles (ADR-0029 D2 unenforced).&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;duplicate of comp-phase-aa.59 (fix comp-ueb4m.triage1-w2_16 open)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.58&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-compose/tests/error_contract.rs:187&quot;,&quot;summary&quot;:&quot;table_exit assertion is a tautology (expected value comes from the same fixture) and the 79-entry coverage object has no consumer.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_17 not closed)&quot;}],&quot;net_line_delta&quot;:0}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>5e747ecd1876b0619c2f7fb9ffaa00fef7ca6535</code> · scope 7ab93a75ab81ced88407e38c2f877953f92c25a4...5e747ecd1876b0619c2f7fb9ffaa00fef7ca6535 · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-error</th><td>548</td><td>603</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-aa.56</th><td>blocking</td><td><code>crates/sc-compose/tests/error_contract.rs:75</code></td><td>normalise() replaces the raw root before the canonical root, so the fixture holds /private&lt;ROOT&gt; (135 strings, 23 cases) and fails on Linux and Windows.</td><td>0</td><td>open (fix comp-ueb4m.triage1-w2_17 not closed)</td></tr>
+      <tr><th scope="row">comp-phase-aa.57</th><td>minor</td><td><code>crates/sc-error/src/macros.rs:237</code></td><td>error_codes! row CLASS is not checked against the call&#x27;s classes block; a same-named Class const from another module compiles (ADR-0029 D2 unenforced).</td><td>0</td><td>duplicate of comp-phase-aa.59 (fix comp-ueb4m.triage1-w2_16 open)</td></tr>
+      <tr><th scope="row">comp-phase-aa.58</th><td>minor</td><td><code>crates/sc-compose/tests/error_contract.rs:187</code></td><td>table_exit assertion is a tautology (expected value comes from the same fixture) and the 79-entry coverage object has no consumer.</td><td>0</td><td>open (fix comp-ueb4m.triage1-w2_17 not closed)</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;crates/sc-error&quot;,&quot;crates/sc-compose/tests/error_contract.rs&quot;],&quot;frozen_head&quot;:&quot;5e747ecd1876b0619c2f7fb9ffaa00fef7ca6535&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;crates/sc-error&quot;,&quot;lines&quot;:548,&quot;limit&quot;:603}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-aa.56&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-compose/tests/error_contract.rs:75&quot;,&quot;summary&quot;:&quot;normalise() replaces the raw root before the canonical root, so the fixture holds &#x27;/private&lt;ROOT&gt;&#x27; (135 strings, 23 cases) and fails on Linux and Windows.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_17)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.60&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-compose/tests/fixtures/error_contract_v190.json:29&quot;,&quot;summary&quot;:&quot;Same defect as .56, found by the reviewer: fixture bakes the macOS &#x27;/private&#x27; temp-root spelling.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;duplicate of .56 (fix comp-ueb4m.triage1-w2_17)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.58&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-compose/tests/error_contract.rs:187&quot;,&quot;summary&quot;:&quot;table_exit assertion is a tautology and the 79-entry coverage object has no reader.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_17)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.64&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-compose/tests/error_contract.rs:216&quot;,&quot;summary&quot;:&quot;argv, code, unix_only and expect_exit are stored in both fixture files and asserted equal.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_17)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.57&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/macros.rs:237&quot;,&quot;summary&quot;:&quot;Row CLASS is not checked against the call&#x27;s classes block; a same-named foreign Class compiles.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;duplicate of .59 (fix comp-ueb4m.triage1-w2_16)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.59&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-error/src/macros.rs:244&quot;,&quot;summary&quot;:&quot;error_codes! does not enforce that CLASS is declared in the same call (ADR-0029 D2 rule is documentation only).&quot;,&quot;net_line_delta&quot;:12,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_16)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.61&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/macros.rs:5&quot;,&quot;summary&quot;:&quot;CatalogRow re-states every CodeRow field, so the macro writes each row&#x27;s facts twice.&quot;,&quot;net_line_delta&quot;:-12,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_16)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.62&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/macros.rs:72&quot;,&quot;summary&quot;:&quot;Placeholder grammar is implemented twice (const scanner, fill) with no agreement test.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_16)&quot;},{&quot;id&quot;:&quot;comp-phase-aa.63&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/Cargo.toml:11&quot;,&quot;summary&quot;:&quot;crates.io readme for sc-error is the sc-compose repo README.&quot;,&quot;net_line_delta&quot;:-1,&quot;outcome&quot;:&quot;open (fix comp-ueb4m.triage1-w2_16)&quot;}],&quot;net_line_delta&quot;:-1,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-aa.56&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-ueb4m.triage1-w2_17&quot;,&quot;reason&quot;:&quot;Real cross-platform defect, blocking: both reviewers found it. Canonical root first; one authorised re-capture from the 09672ed4 build, shown by script diff to change only &#x27;/private&lt;ROOT&gt;&#x27; to &#x27;&lt;ROOT&gt;&#x27; and the removed fields.&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.60&quot;,&quot;call&quot;:&quot;duplicate&quot;,&quot;fix_bead&quot;:&quot;comp-ueb4m.triage1-w2_17&quot;,&quot;reason&quot;:&quot;Same defect and fix as .56.&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.58&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-ueb4m.triage1-w2_17&quot;,&quot;reason&quot;:&quot;Drop table_exit; the coverage object gets one consumer (case ids exist, every case listed under its code, coverage codes belong to the pinned v1.9.0 tables: a subset check, because 63 of the 142 pinned codes have no CLI case or named test).&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.64&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-ueb4m.triage1-w2_17&quot;,&quot;reason&quot;:&quot;One source per field: the snapshot keeps id, exit and json; inputs live only in cases.json.&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.57&quot;,&quot;call&quot;:&quot;duplicate&quot;,&quot;fix_bead&quot;:&quot;comp-ueb4m.triage1-w2_16&quot;,&quot;reason&quot;:&quot;Same gap as .59.&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.59&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-ueb4m.triage1-w2_16&quot;,&quot;reason&quot;:&quot;Real macro gap. The per-row assertion must read the CLASSES const the same call emits: the reviewer&#x27;s `&amp;[$(stringify!($class)),+]` form does not compile inside the row repetition (checked with rustc). Name-based, documented.&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.61&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-ueb4m.triage1-w2_16&quot;,&quot;reason&quot;:&quot;One source of truth: Catalog.errors becomes CatalogEntry { code, module, description } over the Code getters; ADR-0029 D1/D7 amended in PR #1240; macro stops emitting CatalogRow; the row-for-row test is deleted because the duplicate it compared no longer exists.&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.62&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-ueb4m.triage1-w2_16&quot;,&quot;reason&quot;:&quot;Differential test of the two scanners, on the set of placeholder names each finds; the literal form in the finding is unsatisfiable on the fill table (plain template with a declared param, extra arguments).&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.63&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-ueb4m.triage1-w2_16&quot;,&quot;reason&quot;:&quot;Delete the readme line (-1): sc-error leaves this repository.&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;hexide wave 1 caught a cross-platform fixture defect that QA also found, plus one real macro gap; three findings were cheap one-source-of-truth cleanups; no ceremony findings.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>5e747ecd1876b0619c2f7fb9ffaa00fef7ca6535</code> · scope crates/sc-error, crates/sc-compose/tests/error_contract.rs · net line delta -1</p>
+  <p class="section-summary">hexide wave 1 caught a cross-platform fixture defect that QA also found, plus one real macro gap; three findings were cheap one-source-of-truth cleanups; no ceremony findings.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">crates/sc-error</th><td>548</td><td>603</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-aa.56</th><td>blocking</td><td><code>crates/sc-compose/tests/error_contract.rs:75</code></td><td>normalise() replaces the raw root before the canonical root, so the fixture holds &#x27;/private&lt;ROOT&gt;&#x27; (135 strings, 23 cases) and fails on Linux and Windows.</td><td>0</td><td>open (fix comp-ueb4m.triage1-w2_17)</td></tr>
+      <tr><th scope="row">comp-phase-aa.60</th><td>important</td><td><code>crates/sc-compose/tests/fixtures/error_contract_v190.json:29</code></td><td>Same defect as .56, found by the reviewer: fixture bakes the macOS &#x27;/private&#x27; temp-root spelling.</td><td>0</td><td>duplicate of .56 (fix comp-ueb4m.triage1-w2_17)</td></tr>
+      <tr><th scope="row">comp-phase-aa.58</th><td>minor</td><td><code>crates/sc-compose/tests/error_contract.rs:187</code></td><td>table_exit assertion is a tautology and the 79-entry coverage object has no reader.</td><td>0</td><td>open (fix comp-ueb4m.triage1-w2_17)</td></tr>
+      <tr><th scope="row">comp-phase-aa.64</th><td>minor</td><td><code>crates/sc-compose/tests/error_contract.rs:216</code></td><td>argv, code, unix_only and expect_exit are stored in both fixture files and asserted equal.</td><td>0</td><td>open (fix comp-ueb4m.triage1-w2_17)</td></tr>
+      <tr><th scope="row">comp-phase-aa.57</th><td>minor</td><td><code>crates/sc-error/src/macros.rs:237</code></td><td>Row CLASS is not checked against the call&#x27;s classes block; a same-named foreign Class compiles.</td><td>0</td><td>duplicate of .59 (fix comp-ueb4m.triage1-w2_16)</td></tr>
+      <tr><th scope="row">comp-phase-aa.59</th><td>important</td><td><code>crates/sc-error/src/macros.rs:244</code></td><td>error_codes! does not enforce that CLASS is declared in the same call (ADR-0029 D2 rule is documentation only).</td><td>12</td><td>open (fix comp-ueb4m.triage1-w2_16)</td></tr>
+      <tr><th scope="row">comp-phase-aa.61</th><td>minor</td><td><code>crates/sc-error/src/macros.rs:5</code></td><td>CatalogRow re-states every CodeRow field, so the macro writes each row&#x27;s facts twice.</td><td>-12</td><td>open (fix comp-ueb4m.triage1-w2_16)</td></tr>
+      <tr><th scope="row">comp-phase-aa.62</th><td>minor</td><td><code>crates/sc-error/src/macros.rs:72</code></td><td>Placeholder grammar is implemented twice (const scanner, fill) with no agreement test.</td><td>0</td><td>open (fix comp-ueb4m.triage1-w2_16)</td></tr>
+      <tr><th scope="row">comp-phase-aa.63</th><td>minor</td><td><code>crates/sc-error/Cargo.toml:11</code></td><td>crates.io readme for sc-error is the sc-compose repo README.</td><td>-1</td><td>open (fix comp-ueb4m.triage1-w2_16)</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-aa.56</th><td>fix</td><td>comp-ueb4m.triage1-w2_17</td><td>Real cross-platform defect, blocking: both reviewers found it. Canonical root first; one authorised re-capture from the 09672ed4 build, shown by script diff to change only &#x27;/private&lt;ROOT&gt;&#x27; to &#x27;&lt;ROOT&gt;&#x27; and the removed fields.</td></tr>
+      <tr><th scope="row">comp-phase-aa.60</th><td>duplicate</td><td>comp-ueb4m.triage1-w2_17</td><td>Same defect and fix as .56.</td></tr>
+      <tr><th scope="row">comp-phase-aa.58</th><td>fix</td><td>comp-ueb4m.triage1-w2_17</td><td>Drop table_exit; the coverage object gets one consumer (case ids exist, every case listed under its code, coverage codes belong to the pinned v1.9.0 tables: a subset check, because 63 of the 142 pinned codes have no CLI case or named test).</td></tr>
+      <tr><th scope="row">comp-phase-aa.64</th><td>fix</td><td>comp-ueb4m.triage1-w2_17</td><td>One source per field: the snapshot keeps id, exit and json; inputs live only in cases.json.</td></tr>
+      <tr><th scope="row">comp-phase-aa.57</th><td>duplicate</td><td>comp-ueb4m.triage1-w2_16</td><td>Same gap as .59.</td></tr>
+      <tr><th scope="row">comp-phase-aa.59</th><td>fix</td><td>comp-ueb4m.triage1-w2_16</td><td>Real macro gap. The per-row assertion must read the CLASSES const the same call emits: the reviewer&#x27;s `&amp;[$(stringify!($class)),+]` form does not compile inside the row repetition (checked with rustc). Name-based, documented.</td></tr>
+      <tr><th scope="row">comp-phase-aa.61</th><td>fix</td><td>comp-ueb4m.triage1-w2_16</td><td>One source of truth: Catalog.errors becomes CatalogEntry { code, module, description } over the Code getters; ADR-0029 D1/D7 amended in PR #1240; macro stops emitting CatalogRow; the row-for-row test is deleted because the duplicate it compared no longer exists.</td></tr>
+      <tr><th scope="row">comp-phase-aa.62</th><td>fix</td><td>comp-ueb4m.triage1-w2_16</td><td>Differential test of the two scanners, on the set of placeholder names each finds; the literal form in the finding is unsatisfiable on the fill table (plain template with a declared param, extra arguments).</td></tr>
+      <tr><th scope="row">comp-phase-aa.63</th><td>fix</td><td>comp-ueb4m.triage1-w2_16</td><td>Delete the readme line (-1): sc-error leaves this repository.</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

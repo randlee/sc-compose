@@ -1,0 +1,42 @@
+{
+ "reviewer": "quality-mgr comp-qa (QA bead comp-ibiya)",
+ "mode": "quality",
+ "scope": [
+  "7ab93a75ab81ced88407e38c2f877953f92c25a4...5e747ecd1876b0619c2f7fb9ffaa00fef7ca6535"
+ ],
+ "frozen_head": "5e747ecd1876b0619c2f7fb9ffaa00fef7ca6535",
+ "crates": [
+  {
+   "crate": "sc-error",
+   "lines": 548,
+   "limit": 603
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-aa.56",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/error_contract.rs:75",
+   "summary": "normalise() replaces the raw root before the canonical root, so the fixture holds /private<ROOT> (135 strings, 23 cases) and fails on Linux and Windows.",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-ueb4m.triage1-w2_17 not closed)"
+  },
+  {
+   "id": "comp-phase-aa.57",
+   "severity": "minor",
+   "location": "crates/sc-error/src/macros.rs:237",
+   "summary": "error_codes! row CLASS is not checked against the call's classes block; a same-named Class const from another module compiles (ADR-0029 D2 unenforced).",
+   "net_line_delta": 0,
+   "outcome": "duplicate of comp-phase-aa.59 (fix comp-ueb4m.triage1-w2_16 open)"
+  },
+  {
+   "id": "comp-phase-aa.58",
+   "severity": "minor",
+   "location": "crates/sc-compose/tests/error_contract.rs:187",
+   "summary": "table_exit assertion is a tautology (expected value comes from the same fixture) and the 79-entry coverage object has no consumer.",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-ueb4m.triage1-w2_17 not closed)"
+  }
+ ],
+ "net_line_delta": 0
+}

@@ -1,0 +1,69 @@
+{
+ "reviewer": "hexide-bd-reviewer-aggressive",
+ "mode": "aggressive",
+ "scope": [
+  "crates/sc-error",
+  "crates/sc-compose/tests/error_contract.rs",
+  "crates/sc-compose/tests/fixtures/error_contract_cases.json",
+  "crates/sc-compose/tests/fixtures/error_contract_v190.json"
+ ],
+ "frozen_head": "5e747ecd1876b0619c2f7fb9ffaa00fef7ca6535",
+ "crates": [
+  {
+   "crate": "sc-error",
+   "lines": 548,
+   "limit": 603
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-aa.59",
+   "severity": "important",
+   "location": "crates/sc-error/src/macros.rs:244",
+   "summary": "B-1: error_codes! does not enforce that CLASS is declared in the same call's classes block",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-ueb4m.triage1-w2_16 not closed)"
+  },
+  {
+   "id": "comp-phase-aa.60",
+   "severity": "important",
+   "location": "crates/sc-compose/tests/fixtures/error_contract_v190.json:29",
+   "summary": "B-2: fixture bakes the macOS '/private' temp-root spelling; the contract test will not match on ubuntu or windows",
+   "net_line_delta": 0,
+   "outcome": "duplicate of comp-phase-aa.56 (fix comp-ueb4m.triage1-w2_17 open)"
+  },
+  {
+   "id": "comp-phase-aa.61",
+   "severity": "minor",
+   "location": "crates/sc-error/src/macros.rs:5",
+   "summary": "B-3: CatalogRow re-states every CodeRow field, so the macro writes each row's facts twice",
+   "net_line_delta": -12,
+   "outcome": "open (fix comp-ueb4m.triage1-w2_16 not closed)"
+  },
+  {
+   "id": "comp-phase-aa.62",
+   "severity": "minor",
+   "location": "crates/sc-error/src/macros.rs:72",
+   "summary": "B-4: the placeholder grammar is implemented twice with no agreement test",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-ueb4m.triage1-w2_16 not closed)"
+  },
+  {
+   "id": "comp-phase-aa.63",
+   "severity": "minor",
+   "location": "crates/sc-error/Cargo.toml:11",
+   "summary": "B-5: crates.io readme for sc-error is the sc-compose repo README",
+   "net_line_delta": -1,
+   "outcome": "open (fix comp-ueb4m.triage1-w2_16 not closed)"
+  },
+  {
+   "id": "comp-phase-aa.64",
+   "severity": "minor",
+   "location": "crates/sc-compose/tests/error_contract.rs:216",
+   "summary": "B-6: argv, code, unix_only and expect_exit are stored in both fixture files and asserted equal",
+   "net_line_delta": 0,
+   "outcome": "open (fix comp-ueb4m.triage1-w2_17 not closed)"
+  }
+ ],
+ "net_line_delta": -13
+}
