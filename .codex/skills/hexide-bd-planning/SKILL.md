@@ -32,7 +32,7 @@ Names and phase fields: `references/naming.md`; record lookup: `references/recor
 3. The planner creates the integration branch and worktree off the trunk or the branch the user names.
 4. Supply the `required_variables` from `hexide-wave-end.formula.toml.j2` to every hexide-wave-end pour; `hexide_root` is the Hexide records checkout (README.md, docs/adrs/), distinct from project `records_root`. Use sc-compose to render `.atm-bd/phase-<x>.toml` from `<harness>/skills/hexide-bd-lite/references/phase.toml.j2`; never hand-edit the generated file.
 
-Wave-0 scratch build may start beside planning on integration; see `hexide-bd`.
+Wave-0 build may start beside planning on integration; see `hexide-bd`.
 
 ## Step 3 — Intent and anchors
 
