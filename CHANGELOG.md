@@ -7,6 +7,8 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Added the `sc-error` shared error crate, version 0.1.0.
+
 - Rust `ExtractFormat` and Beads `PourAuthorization` expose `ALL` and `Display` for their wire names.
 - Rust `Settings::allowed_root_paths`, `BeadOperation::{pour, repour}`, and composer `lint` with `LintReport` share adapter operations.
 
