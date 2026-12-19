@@ -17,6 +17,9 @@ Amended 2026-12-19 (arch-comp, Rand review; one line per change in `docs/plans/p
 Publishing and Consequences); `error_codes!` checks placeholders at compile time (D1); five decisions of the
 first draft's Appendix A are restored under D1.
 
+Amended 2026-12-19 (arch-comp, wave 1 triage of comp-phase-aa.57, .59 and .61): `CATALOG` no longer repeats
+each row's facts (D1, D7), and the macro checks at compile time that a row's class is declared in the same call (D1).
+
 ## Rulings by Rand
 
 - **RULED (semver; decision bead comp-phase-aa.2, closed).** requirements.md
@@ -154,11 +157,11 @@ pub fn duplicate_wires(lists: &[&[Code]]) -> Vec<&'static str>;
 
 // ---- macros.rs
 pub struct Catalog { pub crate_name: &'static str, pub version: &'static str,
-    pub classes: &'static [&'static str], pub errors: &'static [CatalogRow] }
-pub struct CatalogRow { pub code: &'static str, pub module: &'static str, pub class: &'static str,
-    pub severity: Severity, pub message: &'static str, pub placeholders: &'static [&'static str],
-    pub hint: &'static str, pub description: &'static str, pub shares_wire: bool }
-// macro sc_error::error_codes! { .. } (#[macro_export]); hidden sc_error::__private::{ctor_matches, last, placeholders_match}
+    pub classes: &'static [Class], pub errors: &'static [CatalogEntry] }   // classes is CLASSES
+pub struct CatalogEntry { pub code: Code, pub module: &'static str, pub description: &'static str }
+// wire, class, severity, message, hint, placeholders (params) and shares_wire are read through the Code
+// getters; the macro writes each of them once, into the CodeRow. There is no CatalogRow.
+// macro sc_error::error_codes! { .. } (#[macro_export]); hidden sc_error::__private::{class_declared, ctor_matches, last, placeholders_match}
 ```
 
 The first draft differed in five places, all settled by the prototype: `IntoArgs` is `&[&dyn Display]`; `hint()`
@@ -261,7 +264,9 @@ sc_error::error_codes! {
 - `param` names are the placeholders and fix the constructor's parameter
   order. Each is `impl Display`, so a wrong argument count is a compile error.
 - `CLASS` must be declared in the same call's `classes` block; a class from
-  another crate is reached with `with_class` on a constructor result.
+  another crate is reached with `with_class` on a constructor result. A const
+  assertion per row checks the class name against `CLASSES` (E0080). The check is
+  by name: a foreign `Class` with the same name as a declared one passes.
 - `Severity` is `Error`, `Warning` or `Info`; `hint` may be `""`.
 - `description` is an optional keyed clause, catalog-only, `""` when absent. It
   is not in `CodeRow` and costs nothing at run time. It is keyed so that
@@ -532,9 +537,13 @@ merge overlays in its Phase F (new docli work; today docli reads
 - **Source.** `error_codes!` emits a `CATALOG` constant per crate (`Catalog`,
   D1). It writes no files during compilation and has no serde: the consumer
   serializes. `crate_name` and `version` come from `env!("CARGO_PKG_*")` at
-  the call site and `module` from `module_path!()`. A row with `shares WIRE`
-  appears with the same `code` and `shares_wire: true`; the consumer groups on
-  it (one base row per code).
+  the call site and `module` from `module_path!()`. `CATALOG.errors` holds one
+  `CatalogEntry { code: Code, module, description }` per row; the consumer reads
+  wire (`code.wire()`), class, severity, message, hint, placeholders (`params()`)
+  and `shares_wire` through the `Code` getters, so no fact is written twice.
+  `CATALOG.classes` is `CLASSES`. A row with `shares WIRE` appears with the same
+  wire and `shares_wire() == true`; the consumer groups on it (one base row per
+  code).
 - **Files.** One committed file per crate, `docs/errors/<crate>.errors.json`,
   and one overlay file per adapter, keyed by code, generated from the class tables
   (`CLASS_EXIT`, `CLASS_EXCEPTION`); codes raised at a `with_class` site have no overlay
@@ -548,7 +557,7 @@ merge overlays in its Phase F (new docli work; today docli reads
   version, classes `[{name, description}]`, and errors `[{code, crate,
   module, class, severity, message, placeholders: [{name, type?,
   description?}], hint, description (markdown), since, deprecated?}]`.
-  Built in phase aa: everything `CatalogRow` holds (class names only,
+  Built in phase aa: everything `CatalogEntry` and the `Code` getters hold (class names only,
   placeholder names only, `description`). `since`, `deprecated`, class
   descriptions and placeholder types and descriptions are not built; each is
   an additive optional key later and stays at `/1` (D2).

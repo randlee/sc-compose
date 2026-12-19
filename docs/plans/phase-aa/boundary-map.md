@@ -23,7 +23,7 @@ Sources (measured):
 
 | Contract item | Where | Bead | Settled by |
 |---|---|---|---|
-| `sc_error::{Error, ErrorFields, Class, ClassRow, Code, CodeRow, Severity, fill, uncovered_classes, duplicate_wires, Catalog, CatalogRow, error_codes!}` | new `crates/sc-error` (548 production lines, 6 src files, 6 test files) | `w1_1` | ADR-0029 D1, D2 (the P1, P8, P15, P22, P29 decisions are restated under D1) |
+| `sc_error::{Error, ErrorFields, Class, ClassRow, Code, CodeRow, Severity, fill, uncovered_classes, duplicate_wires, Catalog, CatalogEntry, error_codes!}` | new `crates/sc-error` (548 production lines, 6 src files, 6 test files) | `w1_1` | ADR-0029 D1, D2 (the P1, P8, P15, P22, P29 decisions are restated under D1) |
 | `Catalog` const emitted by every `error_codes!` call | same crate | `w1_1` | P19, D7 |
 | Workspace member | `Cargo.toml`, `Cargo.lock` | `w1_1` | prototype diff vs develop is exactly these two files plus the crate |
 | Test doubles | none needed: the macro's own sample tables (`tests/sample_table.rs`, `tests/error.rs`) are the doubles for later crates' table tests | `w1_1` | |
