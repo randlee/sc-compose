@@ -23,6 +23,7 @@
 - **ANC-006** The phase-z follow-ups are part of this phase.
   - Quote: "the 4 follow-up's should be included in a /hexide-bd phase-<next>"
   - Check: comp-ciq8l, comp-p2i9j, comp-gy4re, comp-hnh2v.2 are wave-1 beads
+  - Amended 2026-12-19 (Rand, "Agree"): comp-gy4re and comp-hnh2v.2 are related to this phase, not wave-1 beads; comp-ciq8l and comp-p2i9j landed on develop. The original quote and check above stand as written.
 
 - **ANC-007** The release is a minor version bump.
   - Quote: "we will do a minor++ version bump for sc-compoe repo"

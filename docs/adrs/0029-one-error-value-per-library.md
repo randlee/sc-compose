@@ -5,6 +5,9 @@
 Accepted (2026-12-18, by Rand Lee: "approve"). Proposed by arch-comp the same day. Supersedes
 ADR-0028 D1-D3 where they differ. Implementation: phase aa.
 
+Scope ruled 2026-12-19 (Rand, comp-phase-aa.3: "option a"): `sc-compose-config` is in this phase
+(it declares the six `WARN_CONFIG_*` rows); `sc-sha` and its adapters are out.
+
 Amended 2026-12-18 (arch-comp) to match the measured prototypes, which replace the first draft
 wherever they differ:
 
@@ -364,7 +367,7 @@ from the round-2 plan review and the inventories):
   extract rows. One more sanctioned run-time-code site uses `Error::new`
   with the code held in a variable: sc-composer-beads `error.rs:299`
   (`direct_failure`). Elsewhere `Error::new` appears only in sc-error and in the
-  `error_codes!` expansion; the w2_11 gate greps for it.
+  `error_codes!` expansion; the wave-2 landing checks grep for it.
 - An error v1.9.0 reports with no code (a render error from
   `Renderer::with_delimiters`): `Error::uncoded(class: Class, message: impl
   Display) -> Error`; `code()` returns `None`, the severity is `Error`, the
@@ -430,13 +433,14 @@ and the template-lint sites) and uses one fixed value for the rest
   match in `commands/bead.rs` (`bead_error_exit_code`) is removed. Its test asserts
   `uncovered_classes(CLASS_EXIT classes, composer CLASSES + beads CLASSES +
   config CLASSES)` is empty.
-- The compose wheel holds one `CLASS_EXCEPTION` table, covering the same three `CLASSES`
-  lists (same assertion). The beads wheel raises one exception, `BeadComposeError`, and
+- The compose wheel holds one `CLASS_EXCEPTION` table, covering the composer and config `CLASSES`
+  lists (it does not link beads; same assertion). Both `NOTICE` classes have a row in each adapter table
+  (`CLASS_EXIT`: exit 0; `CLASS_EXCEPTION`: the base exception), so `uncovered_classes` needs no by-name pin. The beads wheel raises one exception, `BeadComposeError`, and
   has no table. No `error_codes()` function is built (no consumer): the
   wheel's code names are its `DiagnosticCode` class attributes, checked against the
   `.pyi` stub by the existing Rust test `diagnostic_code_stub_matches_the_core_registry`.
   The beads wheel's hand-kept `BEADS_GRAPH_*` list in `__init__.py` is replaced by the
-  names found on the built module, with a parity test against its `.pyi` (w3_3).
+  names found on the built module, with a parity test against its `.pyi` (w2_8a).
 - External structural consumers read `Error` through its getters and details,
   not variants: `command_error.rs` (the downcast, the variant match, the
   render `location`/`include_chain`, `OutputCheckError` through the source
@@ -447,8 +451,10 @@ and the template-lint sites) and uses one fixed value for the rest
 ### D4. One helper per rule
 
 `sc_error::fill` is the only message formatter; `msg!` and beads `fill!` go.
-`public_path_display` (sc-composer) is the only verbatim-prefix rule; beads
-`paths.rs` calls it.
+`public_path_display` (sc-composer) is the only verbatim-prefix display rule; it is built on
+`lexical_display` (`path_utils.rs`, the rule `display_path` already uses) and beads `paths.rs` calls it.
+`to_forward_slash` keeps its own prefix strip because it produces forward-slash text, not a display
+path; the Windows test `public_path_display_agrees_with_lexical_display` pins the agreement.
 
 ### D5. Contract
 

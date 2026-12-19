@@ -35,7 +35,6 @@
     "hexide_root": "/Users/randlee/github/hexide",
     "records_root": "/Users/randlee/github/sc-compose/docs",
     "dev_beads": [
-      "w3_3",
       "w3_4",
       "w3_6"
     ],

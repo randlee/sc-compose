@@ -14,7 +14,7 @@ pub struct RenderLocation { pub template_name: Option<String>, pub line: Option<
 pub struct ValidationDiagnostics(pub Vec<Diagnostic>);   // diagnostics(&Error) -> Vec<Diagnostic>
 pub fn error_location(&Error) -> Option<usize>;  pub fn error_column(&Error) -> Option<usize>;
 pub fn include_chain(&Error) -> &[PathBuf];      pub fn recovery_hints(&Error) -> &[RecoveryHint];
-pub fn diagnostics(&Error) -> Vec<Diagnostic>;   pub fn public_path_display(&Path) -> String; // W2.3
+pub fn diagnostics(&Error) -> Vec<Diagnostic>;   pub fn public_path_display(&Path) -> String; // w2_4, built on path_utils.rs lexical_display
 pub struct Diagnostic { pub code: sc_error::Code, .. }   // serde writes the wire; reads via codes::ALL, unknown wire = serde error
 pub struct ExtractionDiagnostic { pub code: sc_error::Code, .. }
 // WriteError, OutputCheckError, InvalidInputValueError stay; their code field becomes sc_error::Code.
@@ -60,17 +60,16 @@ Baseline: `sc-lint lint line-counts --json` on the plan-head tree, sc-composer p
 
 | bead | counted | x factor | budget |
 |---|---|---|---|
-| w2_3 path_display.rs 9 + lib.rs 2 | +11 | 1.10-1.20 = 12.1-13.2 | +13 |
-| w2_4 details.rs 107 + lib.rs 4 + Include pick 13 - move; 12440 -> 12544 (codes.rs excluded) | +104 | 1.10-1.20 = 114.4-124.8 | +120 |
+| w2_4 details.rs 107 + lib.rs 4 + Include pick 13 - move; 12440 -> 12544 (codes.rs excluded), plus public_path_display (measured +11 as a standalone file, upper bound for the smaller design) | +104 +11 = +115 | 1.10-1.20 = 126.5-138.0 | +133 (= +120 and +13 merged) |
 | w2_5_sub_2 resolve/io conversions -37, +5 with_class | -32 | 0.80-0.90 = -25.6 to -28.8 | -27 |
 | w2_5_sub_3 validation/config conversions -49, +2 with_class, +6 with_severity | -41 | 0.80-0.90 = -32.8 to -36.9 | -35 |
 | w2_5_sub_4 render_error.rs 87, renderer.rs +20, composer.rs +10 | +117 | 1.10-1.20 = 128.7-140.4 | +135 |
 | w2_5_sub_5 extract/error.rs 314 -> 185 | -129 | 0.80-0.90 = -103.2 to -116.1 | -110 |
-| w2_5_sub_6 tests, sub-7 merge | 0 | | 0 |
+| w2_5_sub_6 tests; the merge is the coordinator's | 0 | | 0 |
 | w2_5 coordinator = sum of its children (-27 -35 +135 -110) | | | -37 |
 | w2_7 deletions 12544 -> 11832 | -712 | 0.80-0.90 = -569.6 to -640.8 | -600 |
 
-Wave total for sc-composer: 13 + 120 - 37 - 600 = -504 production lines. codes.rs is an excluded data file (sc-lint.toml exclusion added by w2_4); `schema.rs` is not excluded. The include pick is counted once, in w2_4.
+Wave total for sc-composer: 133 - 37 - 600 = -504 production lines. codes.rs is an excluded data file (sc-lint.toml exclusion added by w2_13); `schema.rs` is not excluded. The include pick is counted once, in w2_4.
 
 ## 7. Internal production sites by file:line (generated)
 Production lines in crates/sc-composer/src that construct or consume a family error, ErrorSpec, with_recovery_hint, with_include_chain, source or fill. Each is converted by the sub-bead owning its file group (W2.5). Test code is converted by W2.5.5.

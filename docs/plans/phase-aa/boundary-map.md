@@ -27,7 +27,7 @@ Sources (measured):
 | `Catalog` const emitted by every `error_codes!` call | same crate | `w1_1` | P19, D7 |
 | Workspace member | `Cargo.toml`, `Cargo.lock` | `w1_1` | prototype diff vs develop is exactly these two files plus the crate |
 | Test doubles | none needed: the macro's own sample tables (`tests/sample_table.rs`, `tests/error.rs`) are the doubles for later crates' table tests | `w1_1` | |
-| Boundary files | none edited in `w1_1` (the prototype passed `just lint "" windows`, incl. `sc-boundary`, with none) | | see Open decisions |
+| Boundary files | `boundaries/sc-error/shared-library.toml` (no dependencies, CLAUDE.md rule 17) | `w1_1` | R14 |
 
 Nothing links `sc-error` after `w1_1`. All later beads wait for it by name: `Error`,
 `Class`, `Code`, `error_codes!`, `Error::{from_code, uncoded, with_class, with_severity,
@@ -104,7 +104,7 @@ Contract change: `BeadComposeError`, `BeadErrorClass`, `BeadCode` rows, `*_CODE`
 `spec()` become `codes.rs` + alias; `error_json(&Error)` and `error_stage(&Error)` are free
 functions; the crate's own `fill!` and `paths.rs` verbatim-prefix rule go (D4). Edge into
 composer: `render.rs:101 compose_failure(ComposeError)` reads composer's `diagnostics()`.
-Prototype `scratch/phase-aa-beads` commits `f67f1ef5 56f9dff9`: 52 rows (50 wires, 2 `shares` rows), beads 6890 -> 6736 (-154), beads wheel -3, CLI -1; `error_json` is the `ErrorJson` `Serialize` wrapper. It is cherry-picked once by w2_8a, which lands before the composer chain.
+Prototype `scratch/phase-aa-beads` commits `f67f1ef5 56f9dff9`: 52 rows (50 wires, 2 `shares` rows), beads 6890 -> 6736 (-154), beads wheel -3, CLI -1; `error_json` is the `ErrorJson` `Serialize` wrapper. The library, wheel and boundary file are cherry-picked once by the beads sprint w2_8a (after w2_4 and w2_5); the five CLI paths of the prototype are applied once by w2_13.
 
 ### 2.3 sc-compose-reports (cap 2352)
 
@@ -168,18 +168,19 @@ built: no consumer), checked against the `.pyi` stub by the existing Rust test. 
 `lib.rs` 668 (14 `BeadComposeError` references; mapping fn; uncoded `PREVIEW_POUR_FAILED`
 style sites at `:267,321`), hand-kept lists `_native.pyi:5-18` and `__init__.py:7-8` (15 names
 each of the 50 wires). Contract change: the `BEADS_GRAPH_*` export list is read from the built
-module (w3_3) and checked against the `.pyi`; no `error_codes()` function and no class table (one
+module (w2_8a) and checked against the `.pyi`; no `error_codes()` function and no class table (one
 exception, `BeadComposeError`). Waits for beads.
 
 ### 2.9 Repository files shared by several beads
 
 | File | Edited by | Note |
 |---|---|---|
-| `Cargo.toml` (`[workspace.dependencies] sc-error`, members) | `w1_1` (member), first dependent bead (dependency line `sc-error = { path = "crates/sc-error", version = "1.9" }`, caret, ADR-0029 D1), version bead (1.10.0) | one owner per edit |
+| `Cargo.toml` (`[workspace.dependencies] sc-error`, members) | `w1_1` (member and the dependency line `sc-error = { path = "crates/sc-error", version = "1.9" }`, caret, ADR-0029 D1), version bead w3_4 (1.10.0; leaves the caret line) | one owner per edit |
+| `boundaries/sc-error/shared-library.toml` | `w1_1` | contract-crate registry file |
 | `boundaries/<crate>/*.toml` `allowed_dependencies` += `"sc-error"` | each crate's own conversion bead: `sc-composer/public-facade.toml` (prototype edited it, 3+1 lines), `sc-composer-beads/host-neutral-library.toml`, `sc-compose-config/config-adapter.toml`, `sc-compose-reports/reports.toml`, `sc-compose-packs/template-packs.toml`, `sc-compose/cli-facade.toml`, `sc-compose-py/python-adapter.toml`, `sc-composer-beads-python/python-adapter.toml` | `allowed_dependents` of those files are unchanged |
 | `CLAUDE.md` | no code bead (rule 5 of intent.md); record bead comp-phase-aa.46 carries the exact new line for rule 14 | rules 2, 3, 11, 13, 15, 16 already name `sc-error`; rule 4 is a prohibition and unchanged; rule 14 (config) gains `sc-error` |
 | `CHANGELOG.md` | every bead adds its own lines under `[Unreleased]` | one line per removed or changed public item |
-| `sc-lint.toml` `[line_counts.exclusions]` | the bead that creates a `codes.rs` adds its entry (composer, beads, config); the bead that deletes an excluded data file removes its entry (`messages.rs`, `code_table.rs`, `extract/error/rows.rs`, beads `messages.rs`, per-crate `messages.rs`) | beads' old `error/codes.rs` entry is replaced by the new path in w2_8a |
+| `sc-lint.toml` `[line_counts.exclusions]` | `w2_13`, the one owner: adds the composer, beads and config `codes.rs` entries, replaces beads' old `error/codes.rs` entry, removes the `code_table.rs` entry; `messages.rs` and `extract/error/rows.rs` entries stay | one owner in wave 2 |
 
 ## 3. Dependency edges
 
@@ -222,7 +223,7 @@ Cut constraints from the inventories (facts for the cutter, not decisions):
    `bindings/python/src/errors.rs`, packs `lib.rs`, reports `render_many.rs` and
    `tests/public_api.rs`.
 4. Hand-kept code lists: the compose wheel's `.pyi` stays checked by its existing Rust test; the
-   beads wheel's `__init__.py` list is read from the built module and checked by a parity test (w3_3).
+   beads wheel's `__init__.py` list is read from the built module and checked by a parity test (w2_8a).
 
 ## 4. Superseded work
 
@@ -234,22 +235,22 @@ is arch-comp's provisional ruling, reversible).
 
 ## 5. Decisions
 
-Owner decisions (beads, plan proceeds on the recommended branch):
+Owner decisions:
 
 | Bead | Decision | Recommended |
 |---|---|---|
 | comp-phase-aa.2 (closed) | semver: Rand ruled the minor bump 1.10.0 (2026-12-18) | requirements section 6 gains a named exception in ADR-0010 style (comp-phase-aa.14); w3_4 waits for it |
 | comp-phase-aa.20 (closed) | `ConfigWarning` shape | keep the enum; `code()` returns `sc_error::Code` |
-| comp-phase-aa.3 | scope: sc-sha, its adapters, sc-compose-config vs CLAUDE.md rules 8, 14, 17 | config in, sc-sha out |
+| comp-phase-aa.3 (closed) | scope: sc-sha, its adapters, sc-compose-config vs CLAUDE.md rules 8, 14, 17 | Rand 2026-12-19: option a, config in, sc-sha and its adapters out |
 
-Provisional architect rulings (reversible within the phase; owner may overrule):
+Architect rulings (reversible within the phase; owner may overrule):
 
 | Question | Ruling |
 |---|---|
-| Who declares the six `WARN_CONFIG_*` rows | sc-compose-config, class `NOTICE`; `ConfigWarning` keeps its enum with `code() -> sc_error::Code`; composer rows and CLI mapping removed (waits for comp-phase-aa.3) |
-| `release/publish-artifacts.toml` registers `sc-error` first in `publish_order` | it is a repo-owned manifest that sc-publish reads, not a generated file (no sc-publish template writes it; checked at plan time); w3_4 adds the `[[crates]]` entry and renumbers the following `publish_order` values. `release/sc-publish-install.json` is installed and is not edited. |
-| `boundaries/sc-error/<name>.toml` | added by the first dependent bead |
-| comp-gy4re, comp-hnh2v.2 | related to wave 1, not gating |
+| Who declares the six `WARN_CONFIG_*` rows | sc-compose-config, class `NOTICE`; `ConfigWarning` keeps its enum with `code() -> sc_error::Code`; composer rows and CLI mapping removed (comp-phase-aa.3 closed: scope a) |
+| `release/publish-artifacts.toml` registers `sc-error` first in `publish_order` | it is generated from `release/sc-publish-install.json` (README.sc-publish.md, `plugins/sc-publish/install.py`): w3_4 edits the `crates` array of `release/sc-publish-install.json` (add `sc-error` first, add 1 to the following `publish_order` values) and regenerates the toml; the toml is never hand-edited |
+| `boundaries/sc-error/shared-library.toml` | added by `w1_1` |
+| comp-gy4re, comp-hnh2v.2 | related to this phase, not wave-1 beads (ANC-006 amended by Rand 2026-12-19, "Agree") |
 | Contract fixture placement | wave 1 (`w1_2`), so it predates any conversion |
 
 ## 6. Baseline records amended in this phase (not after)
