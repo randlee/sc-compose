@@ -86,6 +86,16 @@ import '.sc-lint/justfile'
 # Keep the legacy entrypoint on the maintained, portable lint profile.
 lint-ci-consumer: lint
 
+# Dev, QA and phase-end gate: windows-scope lint (all 15 steps), then `just test` (tests + test-evidence report).
+gate:
+    just lint "" windows
+    just test
+
+# Run the real-bd suite against the CI-pinned bd; fails instead of skipping when BD_EXECUTABLE is unset.
+real-bd:
+    if [ -z "${BD_EXECUTABLE:-}" ]; then echo "error: BD_EXECUTABLE is unset; set it to the CI-pinned bd binary (version default in .github/actions/setup-beads/action.yml)" >&2; exit 1; fi
+    {{python}} scripts/test_real_bd.py
+
 # Run the local, isolated real-bd integration suite with installed bd and Dolt.
 integration:
     cargo build -j 1 -p sc-compose
