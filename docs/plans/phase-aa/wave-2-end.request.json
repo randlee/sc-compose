@@ -12,10 +12,20 @@
     "mode": "aggressive",
     "qa": "comp-qa",
     "reduce": [
-      "sc-composer"
+      "sc-composer",
+      "sc-compose-reports",
+      "sc-compose-packs",
+      "sc-compose-config",
+      "sc-compose",
+      "python"
     ],
     "scope": [
-      "crates/sc-composer"
+      "crates/sc-composer",
+      "crates/sc-compose-reports",
+      "crates/sc-compose-packs",
+      "crates/sc-compose-config",
+      "crates/sc-compose",
+      "bindings/python"
     ],
     "base_commit": "7d196b7bf6a8737e3ecec456f9dc1d3f3e66d10e",
     "architect": "arch-comp",
@@ -27,7 +37,13 @@
       "w2_3",
       "w2_4",
       "w2_5",
-      "w2_7"
+      "w2_7",
+      "w2_9",
+      "w2_10",
+      "w2_11",
+      "w2_12",
+      "w2_13",
+      "w2_14"
     ],
     "review_step": "hexide_wave_review_2"
   },
