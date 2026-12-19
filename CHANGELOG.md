@@ -7,6 +7,8 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Diagnostic deserialization no longer accepts the six moved `WARN_CONFIG_*` wires; these codes live in `sc-compose-config`.
+
 - Added the `sc-error` shared error crate, version 0.1.0.
 
 - Rust `ExtractFormat` and Beads `PourAuthorization` expose `ALL` and `Display` for their wire names.

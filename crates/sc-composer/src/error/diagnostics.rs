@@ -10,12 +10,19 @@ impl ComposeError {
             ComposeError::Validation(validation) if !validation.diagnostics().is_empty() => {
                 return validation.diagnostics().to_vec();
             }
-            ComposeError::Resolve(resolve) => (resolve.code(), resolve.message()),
-            ComposeError::Validation(validation) => (validation.code(), validation.message()),
+            ComposeError::Resolve(resolve) => (resolve.code(), resolve.message().to_owned()),
+            ComposeError::Validation(validation) => {
+                (validation.code(), validation.message().to_owned())
+            }
             ComposeError::Include(include) => {
+                let code = include.code().map(super::diagnostic_code);
                 return vec![
-                    Diagnostic::new(DiagnosticSeverity::Error, include.code(), include.message())
-                        .with_include_chain(include.include_chain().to_vec()),
+                    Diagnostic::new(
+                        DiagnosticSeverity::Error,
+                        code.unwrap_or(DiagnosticCode::ErrRenderWrite),
+                        include.message(),
+                    )
+                    .with_include_chain(crate::details::include_chain(include).to_vec()),
                 ];
             }
             ComposeError::Render(render) => return vec![render_diagnostic(render)],

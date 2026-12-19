@@ -15,7 +15,7 @@ mod resolve;
 mod validation;
 
 pub use config::ConfigError;
-pub use include::IncludeError;
+pub(crate) use include::{diagnostic_code, error_class};
 pub use recovery::{RecoveryHint, RecoveryHintKind};
 pub use render::RenderError;
 pub use resolve::ResolveError;
@@ -29,7 +29,7 @@ pub enum ComposeError {
     Resolve(#[from] ResolveError),
     /// Include expansion failed.
     #[error(transparent)]
-    Include(#[from] IncludeError),
+    Include(#[from] sc_error::Error),
     /// Validation failed.
     #[error(transparent)]
     Validation(Box<ValidationError>),
@@ -44,10 +44,10 @@ pub enum ComposeError {
 impl ComposeError {
     /// Return the stable diagnostic code when one is available.
     #[must_use]
-    pub const fn code(&self) -> Option<DiagnosticCode> {
+    pub fn code(&self) -> Option<DiagnosticCode> {
         match self {
             Self::Resolve(error) => Some(error.code()),
-            Self::Include(error) => Some(error.code()),
+            Self::Include(error) => error.code().map(diagnostic_code),
             Self::Validation(error) => Some(error.code()),
             Self::Render(error) => error.code(),
             Self::Config(error) => Some(error.code()),
@@ -56,7 +56,7 @@ impl ComposeError {
 
     /// Return the failing family's human-readable message.
     #[must_use]
-    pub fn message(&self) -> &str {
+    pub fn message(&self) -> std::borrow::Cow<'_, str> {
         self.family().1
     }
 
@@ -74,13 +74,17 @@ impl ComposeError {
         self.family().0
     }
 
-    fn family(&self) -> (ErrorClass, &str, &[RecoveryHint]) {
+    fn family(&self) -> (ErrorClass, std::borrow::Cow<'_, str>, &[RecoveryHint]) {
         match self {
-            Self::Resolve(e) => (ErrorClass::Resolve, e.message(), &[]),
-            Self::Include(e) => (ErrorClass::Include, e.message(), &[]),
-            Self::Validation(e) => (ErrorClass::Validation, e.message(), e.recovery_hints()),
-            Self::Render(e) => (ErrorClass::Render, e.message(), &[]),
-            Self::Config(e) => (ErrorClass::Config, e.message(), e.recovery_hints()),
+            Self::Resolve(e) => (ErrorClass::Resolve, e.message().into(), &[]),
+            Self::Include(e) => (error_class(e.class()), e.message().into(), &[]),
+            Self::Validation(e) => (
+                ErrorClass::Validation,
+                e.message().into(),
+                e.recovery_hints(),
+            ),
+            Self::Render(e) => (ErrorClass::Render, e.message().into(), &[]),
+            Self::Config(e) => (ErrorClass::Config, e.message().into(), e.recovery_hints()),
         }
     }
 }
@@ -97,10 +101,12 @@ mod tests {
     use std::path::PathBuf;
 
     use super::{
-        ComposeError, ConfigError, IncludeError, RecoveryHint, RecoveryHintKind, RenderError,
-        ResolveError, ValidationError,
+        ComposeError, ConfigError, RecoveryHint, RecoveryHintKind, RenderError, ResolveError,
+        ValidationError,
     };
     use crate::Diagnostic;
+    use crate::codes;
+    use crate::details::{include_chain, include_error};
     use crate::diagnostics::{DiagnosticCode, DiagnosticSeverity};
     use crate::renderer::Renderer;
     use crate::types::VariableName;
@@ -113,8 +119,7 @@ mod tests {
                 ConfigError::new(DiagnosticCode::ErrConfigRead, "config").with_source(source()),
             ),
             ComposeError::from(
-                IncludeError::new(DiagnosticCode::ErrIncludeNotFound, "include", Vec::new())
-                    .with_source(source()),
+                include_error(codes::err_include_not_found("include"), &[]).with_source(source()),
             ),
             ComposeError::from(
                 ResolveError::new(DiagnosticCode::ErrResolveNotFound, "resolve", Vec::new())
@@ -179,15 +184,14 @@ mod tests {
 
     #[test]
     fn include_error_constructor_roundtrip_and_display() {
-        let error = IncludeError::new(
-            DiagnosticCode::ErrIncludeEscape,
-            "include escaped root",
-            vec![std::path::PathBuf::from("parent.md.j2")],
+        let error = include_error(
+            codes::err_include_escape("include escaped root"),
+            &[std::path::PathBuf::from("parent.md.j2")],
         )
         .with_source(std::io::Error::other("escape"));
 
-        assert_eq!(error.code(), DiagnosticCode::ErrIncludeEscape);
-        assert_eq!(error.include_chain().len(), 1);
+        assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
+        assert_eq!(include_chain(&error).len(), 1);
         assert!(error.source().is_some());
     }
 
@@ -276,17 +280,44 @@ mod tests {
     }
 
     #[test]
+    fn every_declared_code_renders_and_keeps_its_v190_wire_and_class() {
+        for code in codes::ALL {
+            let args: Vec<&dyn std::fmt::Display> =
+                code.params().iter().map(|_| &"x" as _).collect();
+            let error = sc_error::Error::new(*code, &args);
+            let text = error.message();
+            assert!(!text.contains("<missing:"), "{}: {text}", code.wire());
+            let legacy = super::diagnostic_code(*code);
+            assert_eq!(legacy.as_str(), code.wire());
+            assert_eq!(
+                super::error_class(code.class()),
+                legacy.class(),
+                "{}",
+                code.wire()
+            );
+        }
+    }
+
+    #[test]
+    fn single_message_rows_keep_their_v190_wording() {
+        assert_eq!(
+            codes::err_include_cycle("<path>").message(),
+            "include cycle detected at <path>"
+        );
+        assert_eq!(
+            codes::err_include_depth("<max_depth>").message(),
+            "include depth exceeded maximum of <max_depth>"
+        );
+    }
+
+    #[test]
     fn compose_error_from_conversions_cover_all_variants() {
         let resolve = ComposeError::from(ResolveError::new(
             DiagnosticCode::ErrResolveNotFound,
             "resolve",
             Vec::new(),
         ));
-        let include = ComposeError::from(IncludeError::new(
-            DiagnosticCode::ErrIncludeEscape,
-            "include",
-            Vec::new(),
-        ));
+        let include = ComposeError::from(codes::err_include_escape("include"));
         let validation = ComposeError::from(ValidationError::new(
             DiagnosticCode::ErrValEmpty,
             "validation",

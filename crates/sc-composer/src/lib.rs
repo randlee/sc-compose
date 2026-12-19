@@ -14,9 +14,13 @@ macro_rules! msg {
 }
 
 mod checked_validate;
+pub mod codes;
+#[cfg(test)]
+mod codes_tests;
 /// End-to-end composition orchestration.
 pub mod composer;
 mod custom_render;
+mod details;
 /// Structured diagnostics and the stable `ERR_*` code registry.
 pub mod diagnostics;
 /// Parser-backed inspection of Jinja template-loading directives.
@@ -86,6 +90,11 @@ pub use composer::{
 #[doc(inline)]
 pub use custom_render::compose_with_delimiters;
 #[doc(inline)]
+pub use details::{
+    AttemptedPaths, IncludeChain, RecoveryHints, RenderLocation, ValidationDiagnostics,
+    diagnostics, error_column, error_location, include_chain, recovery_hints,
+};
+#[doc(inline)]
 pub use diagnostics::{
     DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticCode, DiagnosticEnvelope, DiagnosticSeverity,
     ErrorClass, include_chain_text,
@@ -103,8 +112,8 @@ pub use discovery::{
 pub use error::fill;
 #[doc(inline)]
 pub use error::{
-    ComposeError, ConfigError, IncludeError, RecoveryHint, RecoveryHintKind, RenderError,
-    ResolveError, ValidationError,
+    ComposeError, ConfigError, RecoveryHint, RecoveryHintKind, RenderError, ResolveError,
+    ValidationError,
 };
 #[doc(inline)]
 pub use extract::{
@@ -130,6 +139,7 @@ pub use observer::{
     PassEndEvent, PassStartEvent, RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent,
     ValidationOutcomeEvent, VerifyEndEvent, VerifyStartEvent,
 };
+pub use path_utils::public_path_display;
 #[doc(inline)]
 pub use path_utils::{display_path, to_forward_slash, to_forward_slash_all};
 #[doc(inline)]

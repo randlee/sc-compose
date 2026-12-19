@@ -1,33 +1,23 @@
-use std::path::PathBuf;
+use sc_error::{Class, Code};
 
-use super::core::{ErrorCore, error_accessors};
-use crate::diagnostics::DiagnosticCode;
+use crate::diagnostics::{DiagnosticCode, ErrorClass};
 
-/// Canonical include-processing error family.
-#[derive(Debug, thiserror::Error)]
-#[error(transparent)]
-pub struct IncludeError {
-    core: ErrorCore<Vec<PathBuf>>,
+// Bridge to the enums the other families still use; removed with them.
+pub(crate) fn diagnostic_code(code: Code) -> DiagnosticCode {
+    *DiagnosticCode::ALL
+        .iter()
+        .find(|candidate| candidate.as_str() == code.wire())
+        .expect("every declared code has a DiagnosticCode")
 }
 
-impl IncludeError {
-    /// Create a new include error.
-    #[must_use]
-    pub(crate) fn new(
-        code: DiagnosticCode,
-        message: impl Into<String>,
-        include_chain: Vec<PathBuf>,
-    ) -> Self {
-        Self {
-            core: ErrorCore::new(code, message, include_chain),
-        }
-    }
-
-    /// Return the include chain captured for the failure.
-    #[must_use]
-    pub fn include_chain(&self) -> &[PathBuf] {
-        &self.core.details
+pub(crate) fn error_class(class: Class) -> ErrorClass {
+    match class.name() {
+        "RESOLVE" => ErrorClass::Resolve,
+        "INCLUDE" => ErrorClass::Include,
+        "VALIDATION" => ErrorClass::Validation,
+        "RENDER" => ErrorClass::Render,
+        "CONFIG" => ErrorClass::Config,
+        "EXTRACT" => ErrorClass::Extract,
+        _ => ErrorClass::Notice,
     }
 }
-
-error_accessors!(IncludeError);
