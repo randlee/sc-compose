@@ -1,4 +1,4 @@
-# Phase aa anchors (proposed; Rand locks)
+# Phase aa anchors (locked by Rand, 2026-12-18)
 
 - **ANC-001** One general error tool: libraries and ATM use the same sc-error crate, and ATM receives sc-composer errors as its own error type with no conversion.
   - Quote: "I am thinking this would be a general error tool. that way when sc-composer crate is used in atm, we could have atm use the same tool and it would pick up sc-composer errors as well as it's own."

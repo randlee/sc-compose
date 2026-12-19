@@ -1,4 +1,4 @@
-# Phase aa: intent (proposal, not poured)
+# Phase aa: intent (plan approved by Rand, 2026-12-18)
 
 Status: proposal by arch-comp, 2026-12-18. Nothing is planned in beads or
 poured until Rand approves ADR-0029 and this outline. Then

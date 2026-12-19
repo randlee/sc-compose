@@ -20,10 +20,17 @@
     "pass": [],
     "fail": []
    },
-   "status": "proposed",
+   "status": "locked",
    "version": 1,
    "beads": [],
-   "history": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
    "exclude": [],
    "promoted_to": null,
    "question_overrides": {}
@@ -45,10 +52,17 @@
     "pass": [],
     "fail": []
    },
-   "status": "proposed",
+   "status": "locked",
    "version": 1,
    "beads": [],
-   "history": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
    "exclude": [],
    "promoted_to": null,
    "question_overrides": {}
@@ -70,10 +84,17 @@
     "pass": [],
     "fail": []
    },
-   "status": "proposed",
+   "status": "locked",
    "version": 1,
    "beads": [],
-   "history": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
    "exclude": [],
    "promoted_to": null,
    "question_overrides": {}
@@ -95,10 +116,17 @@
     "pass": [],
     "fail": []
    },
-   "status": "proposed",
+   "status": "locked",
    "version": 1,
    "beads": [],
-   "history": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
    "exclude": [],
    "promoted_to": null,
    "question_overrides": {}
@@ -120,10 +148,17 @@
     "pass": [],
     "fail": []
    },
-   "status": "proposed",
+   "status": "locked",
    "version": 1,
    "beads": [],
-   "history": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
    "exclude": [],
    "promoted_to": null,
    "question_overrides": {}
@@ -145,10 +180,17 @@
     "pass": [],
     "fail": []
    },
-   "status": "proposed",
+   "status": "locked",
    "version": 1,
    "beads": [],
-   "history": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
    "exclude": [],
    "promoted_to": null,
    "question_overrides": {}
@@ -170,10 +212,17 @@
     "pass": [],
     "fail": []
    },
-   "status": "proposed",
+   "status": "locked",
    "version": 1,
    "beads": [],
-   "history": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
    "exclude": [],
    "promoted_to": null,
    "question_overrides": {}
@@ -195,10 +244,17 @@
     "pass": [],
     "fail": []
    },
-   "status": "proposed",
+   "status": "locked",
    "version": 1,
    "beads": [],
-   "history": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
    "exclude": [],
    "promoted_to": null,
    "question_overrides": {}
@@ -220,10 +276,17 @@
     "pass": [],
     "fail": []
    },
-   "status": "proposed",
+   "status": "locked",
    "version": 1,
    "beads": [],
-   "history": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
    "exclude": [],
    "promoted_to": null,
    "question_overrides": {}
