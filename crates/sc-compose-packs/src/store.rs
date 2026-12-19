@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{PackError, PackErrorKind, Result, ctx, pack_error, pack_error_kind};
 
-macro_rules! pack_error { ($($arg:tt)*) => { crate::pack_error(PackErrorKind::InvalidName, format!($($arg)*)) }; }
+macro_rules! pack_error { ($($arg:tt)*) => { crate::pack_error(PackErrorKind::InvalidName, &format!($($arg)*)) }; }
 use sc_composer::{InputValue, VariableName, is_j2_template};
 use serde::Deserialize;
 
@@ -361,7 +361,7 @@ fn example_name_collision_error(name: &str, mut paths: Vec<PathBuf>) -> PackErro
     paths.sort();
     pack_error(
         PackErrorKind::Collision,
-        sc_error::fill(
+        &sc_error::fill(
             EXAMPLE_PACK_NAME,
             &[
                 &name,
@@ -401,7 +401,7 @@ fn validate_manifest_defaults(
                 .map_err(|error| {
                     pack_error(
                         PackErrorKind::Manifest,
-                        sc_error::fill(INVALID_TEMPLATE_JSON, &[&key, &error]),
+                        &sc_error::fill(INVALID_TEMPLATE_JSON, &[&key, &error]),
                     )
                 })
         })
@@ -428,7 +428,7 @@ fn resolve_template_entrypoint(path: &Path) -> Result<PathBuf> {
             } else {
                 "keep exactly one root .j2 file"
             };
-            Err(crate::pack_error(PackErrorKind::NotRenderable, format!(
+            Err(crate::pack_error(PackErrorKind::NotRenderable, &format!(
                 "template pack {} is not renderable because it has {count} root-level `*.j2` files",
                 path.display()
             )).with_detail(sc_composer::RecoveryHints(vec![sc_composer::RecoveryHint::new(
@@ -557,9 +557,10 @@ mod failure_regressions {
 
     #[test]
     fn rollback_failure_retains_original_copy_cause() {
-        let original = pack_error(PackErrorKind::Io, "copy operation".into()).with_source(
-            io::Error::new(io::ErrorKind::PermissionDenied, "copy denied"),
-        );
+        let original = pack_error(PackErrorKind::Io, "copy operation").with_source(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "copy denied",
+        ));
         let destination = std::path::Path::new("controlled-destination");
         let error = finish_import(Err(original), destination, || {
             Err(io::Error::other("cleanup denied"))

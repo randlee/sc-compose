@@ -72,11 +72,7 @@ fn kind_hints(kind: PackErrorKind) -> Vec<RecoveryHint> {
     }
 }
 
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "designed signature; callers pass formatted messages"
-)]
-fn pack_error(kind: PackErrorKind, message: String) -> PackError {
+fn pack_error(kind: PackErrorKind, message: &str) -> PackError {
     kind_code(kind)(&message)
         .with_detail(kind)
         .with_detail(RecoveryHints(kind_hints(kind)))
@@ -92,7 +88,7 @@ fn ctx<'a, E: std::error::Error + Send + Sync + 'static>(
         } else {
             PackErrorKind::Manifest
         };
-        pack_error(kind, sc_error::fill(template, args)).with_source(error)
+        pack_error(kind, &sc_error::fill(template, args)).with_source(error)
     }
 }
 
@@ -110,7 +106,7 @@ mod error_tests {
         assert_eq!(pack_error_kind(&error), Some(PackErrorKind::Io));
         assert!(pack_error_kind(&codes::err_config_parse("foreign")).is_none());
 
-        let original = pack_error(PackErrorKind::Collision, "collision".to_owned());
+        let original = pack_error(PackErrorKind::Collision, "collision");
         let rollback = codes::err_config_pack_not_renderable("cleanup failed")
             .with_detail(PackErrorKind::Collision)
             .with_source(original);
