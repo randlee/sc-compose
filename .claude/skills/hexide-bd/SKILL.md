@@ -32,7 +32,7 @@ Run the CLI check in `.atm-bd/hexide-bd-base/resources/installation-and-troubles
 
 ## Scope
 
-- **Wave 0** (scratch): beside planning, one agent per module, all parallel on one worktree, to a fixed contract.
+- **Wave 0**: beside planning, one agent per module, all parallel on one worktree, to a fixed contract.
 - **Wave 1 onward**: `/hexide-bd --lite` or `/hexide-bd --swarm` after plan reaches trunk and trunk merges into integration; see `hexide-bd-planning`, `../hexide-bd-planning/references/start-and-transition.md`.
 
 ## Roles
