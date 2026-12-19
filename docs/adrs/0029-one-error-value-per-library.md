@@ -12,6 +12,7 @@ prototype gate in wave 1 passes.
 |---|---|
 | Reduce through architecture, not dedupe | 2026-12-15: "you are trying to remove code without making architecture more efficient" |
 | Scope of this proposal | 2026-12-18: "an efficient design proposal that will have maximum impact w/ respect to code maintainence and consistent error handling following https://github.com/randlee/hexide principals" |
+| Version: minor bump for the repo | 2026-12-18: "we will do a minor++ version bump for sc-compoe repo" |
 | Crate name `sc-error` | 2026-12-18: "sc-error approved" |
 | Accepted, with the crate moving into the sc-observability repository | 2026-12-18: "moving the crate into the sc-observability repository"; "approve" |
 | One general error tool, shared with ATM | 2026-12-18: "I am thinking this would be a general error tool. that way when sc-composer crate is used in atm, we could have atm use the same tool and it would pick up sc-composer errors as well as it's own." |
@@ -162,10 +163,9 @@ branch. Measured with sc-lint 0.8.9 against develop.
 - CLAUDE.md gains a boundary rule: `sc-error` depends on nothing in this repo;
   any crate may depend on it.
 - About 2,300 production lines are expected to go (to be measured by the
-  prototype). Row text moves into excluded data files; counts are reported
-  with and without exclusions.
+  prototype). The `error_codes!` rows count
+  toward budgets (D2).
 - Removed public types (families, report error enums, `BeadErrorClass`,
-  `DiagnosticCode`) are
-  breaking for library callers: one CHANGELOG line each. Per prior ruling,
-  sc-composer-beads takes no major bump; sc-composer API breaks need Rand's
-  call on the version.
+  `DiagnosticCode`) break library callers: one CHANGELOG line each. The repo
+  releases them as a minor bump, 1.9.0 to 1.10.0 (Rand, 2026-12-18); no
+  crate takes a major bump.
