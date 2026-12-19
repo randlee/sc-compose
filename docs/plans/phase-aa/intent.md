@@ -1,8 +1,8 @@
 # Phase aa: intent (plan approved by Rand, 2026-12-18)
 
-Status: proposal by arch-comp, 2026-12-18. Nothing is planned in beads or
-poured until Rand approves ADR-0029 and this outline. Then
-`/hexide-bd-planning` runs (anchors, plan.toml, checks, plan review).
+Status: anchors locked and plan approved by Rand, 2026-12-18. After the
+prototype passes, arch-comp drafts the hexide errors-as-values record with
+sc-error as its reference implementation (Rand: "yes").
 
 ## Goal
 
