@@ -1,6 +1,6 @@
 # Composer conversion contract (phase aa, wave 2)
 
-Rule (Rand): where a prototype exists the commit is the spec. The Include slice is `26f16be6` (branch scratch/phase-aa-composer-include, built on sc-error v1 `080332a8`; v2 is `0e085661`). Everything else is specified here by file:line.
+Rule (Rand): where a prototype exists the commit is the spec. The Include slice is the final prototype `f7dd164c 8fca2307 4de217bb` (branch scratch/phase-aa-composer-include, onto w1_1). Everything else is specified here by file:line.
 
 ## 1. Public shape after wave 2 (sc-composer)
 
@@ -33,11 +33,11 @@ pub struct ExtractionDiagnostic { pub code: sc_error::Code, .. }
 | verify.rs:79 | ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READ / ERR_CONFIG_PARSE (run-time) | CONFIG |
 | template_edit.rs:23,26 | ERR_RESOLVE_NOT_FOUND | CONFIG |
 | render_check.rs:39 | ERR_RENDER_JSON_MALFORMED / ERR_RENDER_JSON_DEPTH_LIMIT (inside the validation error) | VALIDATION |
-| renderer.rs:464 (FOUND IN THIS PLAN, not in the ADR table) | ERR_VAL_UNBOUND_VARIABLE | RENDER (v1.9.0 raised it as RenderError: exit 2, ScRenderError) |
-Each is +1 line. Architect confirms the 15th (renderer.rs:464) at triage.
+| renderer.rs:464 | ERR_VAL_UNBOUND_VARIABLE | RENDER (v1.9.0 raised it as RenderError: exit 2, ScRenderError) |
+Each is +1 line. renderer.rs:464 is the 15th site (ADR-0029 D2 table, with_class(RENDER)); the ADR table and the w2_5.sub-4 bead carry it.
 
 ## 3. with_severity sites (code row default differs)
-validation/diagnostics.rs:58 (ERR_VAL_UNDECLARED_TOKEN, `strict_undeclared_variables`), :224 (ERR_VAL_UNBOUND_VARIABLE via `policy_target`), :264 (ERR_VAL_EXTRA_INPUT via `policy_target`); template_lint.rs:119-140 (ERR_JSON_MODE_CONTRACT Error / WARN_JSON_LEGACY_ESCAPE_MODE Warning by `JsonEscapeMode`). All other Warn/Info rows use the row severity; ERR_VAL_MISSING_FRONTMATTER is Warning at validation/diagnostics.rs:360 via `with_severity(Warning)` (row is Error, v1.9.0 passed `DiagnosticSeverity::Warning`).
+validation/diagnostics.rs:58 (ERR_VAL_UNDECLARED_TOKEN, `strict_undeclared_variables`), :224 (ERR_VAL_UNBOUND_VARIABLE via `policy_target`), :264 (ERR_VAL_EXTRA_INPUT via `policy_target`); template_lint.rs:119-140 (ERR_JSON_MODE_CONTRACT Error / WARN_JSON_LEGACY_ESCAPE_MODE Warning by `JsonEscapeMode`). All other Warn/Info rows use the row severity; ERR_VAL_MISSING_FRONTMATTER is Warning at validation/diagnostics.rs:289-297 via `with_severity(Warning)` (row is Error, v1.9.0 passed `DiagnosticSeverity::Warning`).
 
 ## 4. Run-time code selection (`Error::from_code(code, detail)`)
 diagnostics/filesystem.rs:31-49 (`filesystem_error_code`, stays a const fn over row consts), verify.rs:73-79, template_edit.rs:60-66, renderer.rs:484-496, validation/required_paths.rs:40-54,103-119, extract/error/rows.rs (`ErrorSpec.code: sc_error::Code`).
@@ -52,11 +52,26 @@ diagnostics/filesystem.rs:31-49 (`filesystem_error_code`, stays a const fn over 
 | fill (doc-hidden) | `sc_error::fill` (never panics; `<missing:name>`) |
 | accessors `.location() .column() .include_chain() .recovery_hints() .diagnostics() .attempted_paths() .backtrace()` | `error_location .. diagnostics` free functions; `attempted_paths` read via `Error::detail::<AttemptedPaths>()`; `backtrace` removed |
 | `RenderError` Display "template rendering failed" | Display is the row message (behaviour change, not contract) |
-| Diagnostic deserialize of the six moved WARN_CONFIG_* wires | unknown wire is a serde error (CHANGELOG: those six wires live in sc-compose-config) |
+| Diagnostic deserialize of the six moved WARN_CONFIG_* wires (no product code deserializes a Diagnostic; the only call is the test at diagnostics/envelope.rs:88) | unknown wire is a serde error (CHANGELOG: those six wires live in sc-compose-config) |
 Migration mapping lives in these CHANGELOG lines only.
 
-## 6. Budget arithmetic (production lines, prototype 26f16be6 measurements)
-Rows: `3 + 1.5 x 90` = 138 (codes.rs). Typed details 9 each x 4 = 36; free fns 4 each x 5 = 20; ErrorExt 12; Diagnostic serde helpers 20; Cargo/facade 4: W2.4 = 230, budget 255 (110%+). Include slice: -19 final shape (prototype: -23 on 12 sites incl imports, bridge +24 removed); budget -16. Resolve/io group: 28 sites x -2 = -56, +5 with_class = -51, budget -45. Validation group: 25 sites x -2 = -50, +3 with_class, +6 with_severity, +9 detail = -32, budget -28. Render group: 3 sites x -2, RenderLocation/RenderCause rework +40, +2 with_class = +36, budget +40. Extract: ExtractError (extract/error.rs prod ~300) replaced by ~60 = -240, budget -200. W2.7 deletes error/core.rs 81, error/display.rs fill ~25, error/{config,include,resolve,validation}.rs 157, error.rs family enum ~200, error/diagnostics.rs 54, error/render.rs ~200 = ~-700, budget -600. Wave total about -520 production lines; schema.rs, code_table.rs, messages.rs are excluded data files.
+## 6. Budget arithmetic (production lines, counted with sc-lint 0.8.9)
+Baseline: `sc-lint lint line-counts --json` on the plan-head tree, sc-composer production 12440. Each figure below was counted on a scratch copy of the files with the designed change applied, then multiplied by 0.80-0.90 (removal) or 1.10-1.20 (growth); the bead text carries the same arithmetic.
+
+| bead | counted | x factor | budget |
+|---|---|---|---|
+| w2_3 path_display.rs 9 + lib.rs 2 | +11 | 1.10-1.20 = 12.1-13.2 | +13 |
+| w2_4 codes.rs 93 + details.rs 76 + lib.rs 4 | +173 | 1.10-1.20 = 190.3-207.6 | +200 |
+| w2_5.sub-1 Include prototype `f7dd164c 8fca2307 4de217bb`, 12440 -> 12451 | +11 | 1.10-1.20 = 12.1-13.2 | +13 |
+| w2_5.sub-2 resolve/io conversions -37, +5 with_class | -32 | 0.80-0.90 = -25.6 to -28.8 | -27 |
+| w2_5.sub-3 validation/config conversions -49, +2 with_class, +6 with_severity | -41 | 0.80-0.90 = -32.8 to -36.9 | -35 |
+| w2_5.sub-4 render_error.rs 131, render_check -2, +2 with_class | +131 | 1.10-1.20 = 144.1-157.2 | +150 |
+| w2_5.sub-5 extract/error.rs 314 -> 185 | -129 | 0.80-0.90 = -103.2 to -116.1 | -110 |
+| w2_5.sub-6 tests, sub-7 merge | 0 | | 0 |
+| w2_5 coordinator = sum of its children | | | -9 |
+| w2_7 deletions 12440 -> 11738 | -702 | 0.80-0.90 = -561.6 to -631.8 | -600 |
+
+Wave total for sc-composer: 13 + 200 - 9 - 600 = -396 production lines. codes.rs rows count as production here; `schema.rs` is not an excluded file (only `messages.rs`, `extract/error/rows.rs` and `diagnostics/code_table.rs` are, and `code_table.rs` is deleted by w2_7). The 10-row Include prototype table in codes.rs is inside the w2_4 count if comp-jgv1z is answered with option (a) or (b) ordering; its sub-1 measure of +11 already includes it, so a double count of at most 12 lines remains until that decision.
 
 ## 7. Internal production sites by file:line (generated)
 Production lines in crates/sc-composer/src that construct or consume a family error, ErrorSpec, with_recovery_hint, with_include_chain, source or fill. Each is converted by the sub-bead owning its file group (W2.5). Test code is converted by W2.5.5.

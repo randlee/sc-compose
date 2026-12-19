@@ -366,8 +366,8 @@ from the round-2 plan review and the inventories):
 
 **Family class (with_class).** v1.9.0 reports the class of the family that
 carries a code, not always the code's own class, and the CLI exit and the
-Python exception both follow the family. The inventories found 14 sites in
-sc-composer where they differ, 11 of which change exit status or exception
+Python exception both follow the family. The inventories found 15 sites in
+sc-composer where they differ, 12 of which change exit status or exception
 type if the code's class were used. `Error::with_class(self, class)` is set at
 exactly these sites, and `class()` returns it before the row's class. The row
 keeps its own class, which the catalog, `Code::class()` and every site without
@@ -382,6 +382,7 @@ keeps its own class, which the catalog, `Code::class()` and every site without
 | Config | `ERR_VAL_OBJECT_SHAPE` (Validation) | `var_file/validate.rs:23` |
 | Config | `ERR_RESOLVE_NOT_FOUND` (Resolve) | `verify.rs:79`, `template_edit.rs:23`, `:26` |
 | Validation | `ERR_RENDER_JSON_MALFORMED`, `ERR_RENDER_JSON_DEPTH_LIMIT` (Render) | `render_check.rs:39` (the wheel's checked path reads the code's class, as in v1.9.0 `checked_compose_error_to_pyerr`) |
+| Render | `ERR_VAL_UNBOUND_VARIABLE` (Validation) | `renderer.rs:464` (v1.9.0 raised it as a render error: exit 2, `ScRenderError`) |
 
 `ExtractError` has no family class (its code's class is its class). The
 `ERR_EXTRACT_INVALID_REQUEST` row is declared with class Config, as in v1.9.0.
