@@ -12,6 +12,7 @@ The wave formula (`hexide-wave.formula.toml.j2`) writes `needs` only to steps of
 | w2_13 | w1_2 | `crates/sc-compose/tests/error_contract.rs` reader and fixture, kept green |
 | w3_6 | w2_13 | `crate::exit_codes::CLASS_EXIT` and the CLI crate |
 | w3_6 | w2_14 | `exception_table::CLASS_EXCEPTION` and the compose wheel |
+| w3_4 | w3_6 | step 7 of w3_4 recreates the `docs/errors/*.errors.json` files and runs the `committed_` tests that w3_6 writes (`bd dep add comp-8w1v3 comp-q6qpc`; w3_4 is off the critical path) |
 | comp-phase-aa.15 | w2_8a | the record describes the beads codes |
 | comp-phase-aa.15 | w2_13 | the record states the CLI class table and the request-parse exit 3 exception (not on the critical path) |
 | comp-phase-aa.16 | w2_7 | the record describes the composer after the deletion |
@@ -20,7 +21,7 @@ The wave formula (`hexide-wave.formula.toml.j2`) writes `needs` only to steps of
 | comp-phase-aa.19 | w2_7, w2_8a, w2_12 | the registry class column, beads rows and the config rows' test (not on the critical path) |
 | comp-phase-aa.46 | w1_1, w2_12 | the sc-error and config entries |
 
-Record beads do not block a code bead; there is no edge from w3_4 to w3_6 or to comp-phase-aa.14: the version bump lands last by landing sequence, after w3_6 and .14 (requirements section 6 exception). The wave-end review checks that .14-.19 and .46 landed. w2_15 (comp-ueb4m.1) is in `wave-2.request.json` (its edges are its `needs`; each wave-2 review bead depends on it, as on every dev bead).
+Record beads do not block a code bead; there is no edge from w3_4 to comp-phase-aa.14: the version bump lands after .14 by landing sequence (requirements section 6 exception); w3_4 has the one edge to w3_6 above. The wave-end review checks that .14-.19 and .46 landed. w2_15 (comp-ueb4m.1) is in `wave-2.request.json` (its edges are its `needs`; each wave-2 review bead depends on it, as on every dev bead).
 
 ```
 bd dep add <blocked> <blocker>    # one line per table row, after the pours

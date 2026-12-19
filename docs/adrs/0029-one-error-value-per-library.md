@@ -12,6 +12,11 @@ Amended 2026-12-18 (arch-comp) to match the measured prototypes (branches and co
 `docs/plans/phase-aa/intent.md`, Bead rules 1), which replace the first draft wherever they
 differ. The remaining-composer conversion is cut in wave 2 from them; it does not reopen D1 or D2.
 
+Amended 2026-12-19 (arch-comp, Rand review; one line per change in `docs/plans/phase-aa/intent.md`, section
+'Rand review 2026-12-19'): `sc-error` starts at version 0.1.0 and versions independently of the workspace (D1,
+Publishing and Consequences); `error_codes!` checks placeholders at compile time (D1); five decisions of the
+first draft's Appendix A are restored under D1.
+
 ## Rulings by Rand
 
 - **RULED (semver; decision bead comp-phase-aa.2, closed).** requirements.md
@@ -153,7 +158,7 @@ pub struct Catalog { pub crate_name: &'static str, pub version: &'static str,
 pub struct CatalogRow { pub code: &'static str, pub module: &'static str, pub class: &'static str,
     pub severity: Severity, pub message: &'static str, pub placeholders: &'static [&'static str],
     pub hint: &'static str, pub description: &'static str, pub shares_wire: bool }
-// macro sc_error::error_codes! { .. } (#[macro_export]); hidden sc_error::__private::{ctor_matches, last}
+// macro sc_error::error_codes! { .. } (#[macro_export]); hidden sc_error::__private::{ctor_matches, last, placeholders_match}
 ```
 
 The first draft differed in five places, all settled by the prototype: `IntoArgs` is `&[&dyn Display]`; `hint()`
@@ -178,10 +183,12 @@ status and exception types are kept exactly.
 - `sc-error` inherits the workspace `rust-version` (`rust-version.workspace =
   true`), as every crate here does; it sets no toolchain floor of its own.
 - Published manifests that depend on `sc-error` use a caret requirement
-  (`sc-error = "1.9"`), not the `=` pin that sc-sha uses. `Class` and `Code`
+  (`sc-error = "0.1"`), not the `=` pin that sc-sha uses. `Class` and `Code`
   identity is by row address, so every consumer in a build must resolve to one
   copy of `sc-error`; an exact pin would let two compatible versions build two
-  copies. A breaking change to `sc-error` is then a major version of it.
+  copies. A breaking change to `sc-error` is then a minor version of it (0.2) until it reaches 1.0, a major one after.
+  The manifest writes `sc-error = { path = "crates/sc-error", version = "0.1" }` in the repository's existing style
+  (path and version together, as for `sc-sha`); the crate's own manifest sets `version = "0.1.0"`, not `version.workspace`.
 - No `Class` or `Code` crosses a `cdylib` or other dynamic boundary: adapters
   send wire strings (`Code::wire()`, `Class::name()`), never the values. The
   wheels are a single extension module with one copy of each crate.
@@ -191,13 +198,33 @@ status and exception types are kept exactly.
 - Publishing. The crate name `sc-error` is checked on crates.io before the
   first publish; the first publish and the crates.io trusted-publisher setup
   for this repository's workflow are done once, by the release owner, before
-  the release that first lists it. Until `sc-error` moves to the
-  sc-observability repository it publishes in lockstep with the workspace
-  (first in `publish_order`). After the move it versions on its own: this
-  repository's manifests then depend on the published caret requirement, the
-  lockstep entry is removed from this repository's release manifests, and
-  `sc-error` leaves the release set of sc-compose. The move is that
-  repository's work (D6) and is its own change here.
+  the release that first lists it. `sc-error` versions independently of the
+  workspace from the start, at 0.1.0 (Rand 2026-12-19: "I would start sc-error
+  version at 0.1.0 and we will align w/ sc-observability when we move"): the
+  1.10.0 bump leaves it unchanged and it is its own entry of the release set
+  (first in `publish_order`). When it moves to the sc-observability repository
+  its version is aligned with that repository's, this repository's manifests
+  depend on the published caret requirement, the entry is removed from this
+  repository's release manifests, and `sc-error` leaves the release set of
+  sc-compose. The move is that repository's work (D6) and is its own change
+  here. The repository's release checks (`release_artifacts.py
+  verify-version-lockstep`, `verify-version`) require every release-set crate to
+  inherit the workspace version; reconciling them is decision bead
+  comp-phase-aa.55.
+- Compile-time placeholder check. `error_codes!` rejects a row at compile time
+  (E0080) when a `{identifier}` in its message or hint is not one of its declared
+  params, or when a declared param appears in neither text. The scan is
+  `fill`'s placeholder rule (`{`, `[A-Za-z_][A-Za-z0-9_]*`, `}`; `{{` and `}}`
+  are literal braces; `{}` and text such as `{1,32}` are not placeholders), done by
+  `sc_error::__private::placeholders_match`, a `const fn` the macro asserts once per
+  row next to `ctor_matches`. It replaces a runtime `<missing:name>` marker as the
+  way an undeclared name is found.
+- Restored from the first draft's Appendix A (still binding):
+  - (P1) `Error` is `{ code: Option<Code>, class, severity, args: Vec<String>, message: String, source: Option<Arc<dyn Error + Send + Sync>>, details: Vec<Arc<dyn Any + Send + Sync>> }`; class and severity are resolved at build and `args` are kept only for `hint()`; the layout is private.
+  - (P8) The macro emits bare `pub` items; a `pub` item in a private module that no consumer uses raises `dead_code`, so a test that includes generated items wraps the call in a `mod` (and a shared test helper is declared `pub mod`); the libraries expose `codes` as `pub`, which raises none.
+  - (P15) `with_source` replaces the source, it does not append; several causes nest through `with_source(inner_error)`.
+  - (P22) Workspace lints apply (`unsafe_code = forbid`, pedantic) and `sc-error` has `#![deny(missing_docs)]`; generated constructors carry `#[allow(clippy::needless_pass_by_value, reason = "generated; callers pass temporaries")]`.
+  - (P29) `duplicate_wires` allows a repeated wire only when the later row has `shares_wire`, and reports a flagged row with no earlier row (an orphan).
 
 ### D2. Each library declares its errors once with `error_codes!`
 
@@ -477,7 +504,7 @@ converted by the adapter that knows its type; `Debug` never prints a detail.
 
 ## Prototype gate
 
-Settled by the prototypes (sc-error `f15ee556 356958b0 699cd4e7 2decea00`, 474 production lines by sc-lint 0.8.9;
+Settled by the prototypes (sc-error `f15ee556 356958b0 699cd4e7 2decea00`, 474 production lines by sc-lint 0.8.9, 548 with the compile-time placeholder check of D1;
 Include family `f7dd164c 8fca2307 4de217bb`, -2.0 lines per site, CLI output byte-identical over 7
 Include codes). `sc-error` lands first as its own contract bead (wave 1): its API
 is settled by measurement, nothing depends on it yet, and every later bead needs
@@ -487,7 +514,7 @@ crates are counted per crate with sc-lint 0.8.9, the files the change deletes or
 replaces counting as production before and after; `sc-error` is counted on its
 own (it leaves this repository, D1).
 
-Go for waves 2-3: `cargo test --workspace` and the real-bd suite (pinned bd) pass;
+Go for waves 2-3: `cargo test --workspace` and the real-bd suite (bd 1.3.4) pass;
 the contract table (D5) matches; `sc-error` names nothing from any one repo
 (ANC-009). No-go: the phase stops after wave 1 and the failure is reported;
 `sc-error` stays as an unused crate.
@@ -556,8 +583,9 @@ merge overlays in its Phase F (new docli work; today docli reads
   `DiagnosticCode`) and `ConfigWarning::code()`'s changed return type break library callers: one
   CHANGELOG line each. The repo releases them as a minor bump, 1.9.0 to
   1.10.0 (Rand, 2026-12-18); no crate takes a major bump.
-- The `sc-error` workspace dependency is a caret requirement (D1), not an
-  exact pin; the version bump bead leaves it unchanged unless `sc-error`'s own
+- The `sc-error` workspace dependency is a caret requirement on its own
+  version, `0.1` (D1), not an exact pin; the 1.10.0 version bump leaves
+  `sc-error` at 0.1.0 and its dependency line unchanged unless `sc-error`'s own
   version changes.
 - The baseline records that state the old error shape are amended in this
   phase, not after it (boundary map, section 6).

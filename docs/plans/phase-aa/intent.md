@@ -15,9 +15,9 @@ wave never wait on them.
 
 | Wave | Delivers | Needs | Gate |
 |---|---|---|---|
-| 1 | W1.1 `crates/sc-error` and its boundary file (contract bead, 474 production lines, budget 521); W1.2 the v1.9.0 error contract fixture and CLI reader test (budget 0). Disjoint paths: they run in parallel. | none | `just gate` on each; fixture test passes on the base before any conversion; sc-error names nothing repo-specific (ANC-009) |
+| 1 | W1.1 `crates/sc-error` and its boundary file (contract bead, 548 production lines, budget 603: the 474 of the prototype plus 74 for the compile-time placeholder check; version 0.1.0); W1.2 the v1.9.0 error contract fixture and CLI reader test (budget 0). Disjoint paths: they run in parallel. | none | `just gate` on each; fixture test passes on the base before any conversion; sc-error names nothing repo-specific (ANC-009) |
 | 2 | sc-composer (w2_4 codes, details, `public_path_display`, Include pick; w2_5 conversion; w2_7 removal); the beads sprint w2_8a (library, wheel, export list); reports w2_9; packs w2_10; config w2_12; CLI w2_13; python wheel w2_14; the wave-2 top layer and landing checks w2_15; record beads .15-.19 and .46. Wave 2 lands as one unit, never bead by bead: the workspace is not expected to compile in between. | w1_1 (for w2_4, w2_8a, w2_12) | Wave-2 landing checks, owned by w2_15 alone: its criteria in `wave-2.request.json` are the one list, the first is `just gate`. w2_15 is the top layer of the wave-2 stack and leaves it green (Green point): a failure is fixed in that top layer or by the owning bead's dev on its layer; lower layers may be red |
-| 3 | Error catalog for docli (w3_6); version 1.10.0 (no publish; w3_4, last); requirements section 6 exception (comp-phase-aa.14). | w2_13, w2_14 (for w3_6) | wave-end; phase-end with pinned-bd run and `just gate`; the last bead to land (w3_4) runs the per-crate sc-lint run against plan.toml caps |
+| 3 | Error catalog for docli (w3_6); version 1.10.0 (no publish; w3_4, last); requirements section 6 exception (comp-phase-aa.14). | w2_13, w2_14 (for w3_6) | wave-end; phase-end with the bd 1.3.4 real-bd run and `just gate`; the last bead to land (w3_4) runs the per-crate sc-lint run against plan.toml caps |
 
 Beads of waves 2 and 3 are in `wave-2.request.json` and `wave-3.request.json`; each cites
 this file, ADR-0029 and the anchors. Phase landing beads: `phase-end.request.json`
@@ -43,8 +43,8 @@ records comp-phase-aa.14 .15 .16 .17 .18 .19 .46. Edges are the `needs` of the r
 | 1 | w1_1 (sc-error) | `crates/sc-error/**`, root Cargo.toml (member and the one `sc-error` dependency line), `boundaries/sc-error/shared-library.toml` | none |
 | 1 | w1_2 (sc-compose tests) | `crates/sc-compose/tests/error_contract.rs` and fixtures | none |
 | 2 | w2_4 (sc-composer) | `codes.rs`, `details.rs`, `path_utils.rs`, the 20 Include-pick files (listed in the bead, with the next editor of each), its `sc-lint.toml` exclusion line | w1_1 |
-| 2 | w2_5 (sc-composer) | conversion files by group (checklist in the bead), `lib.rs`, `error.rs` | w2_4 |
-| 2 | w2_7 (sc-composer) | deletions: `error/*`, `diagnostics/schema.rs`, `code_table.rs` and its `sc-lint.toml` exclusion line, `messages.rs` consts | w2_5 |
+| 2 | w2_5 (sc-composer) | conversion files by group (checklist in the bead), `lib.rs`, `error.rs`; deletes `error/{core,config,include,resolve,validation,render,diagnostics}.rs`, the legacy enum, `BoxedError` and the family exports (finding .47) | w2_4 |
+| 2 | w2_7 (sc-composer) | deletions: `DiagnosticCode`/`ErrorClass` (`diagnostics/schema.rs`), `code_table.rs` and its `sc-lint.toml` exclusion line, `fill`, `msg!`, `messages.rs` consts, lib.rs exports | w2_5 |
 | 2 | w2_8a (beads sprint: sc-composer-beads, its wheel, its boundary file) | `crates/sc-composer-beads/**`, wheel `src`, `python`, `tests`, its `sc-lint.toml` exclusion swap | w2_4, w2_5, w1_1 |
 | 2 | w2_9 (reports), w2_10 (packs) | each crate, manifest, boundary file | w2_5 |
 | 2 | w2_12 (sc-compose-config) | `crates/sc-compose-config/**`, boundary file, its `sc-lint.toml` exclusion line | w1_1 |
@@ -53,19 +53,19 @@ records comp-phase-aa.14 .15 .16 .17 .18 .19 .46. Edges are the `needs` of the r
 | 2 | w2_15 (sc-compose; top layer of the stack, runs `just gate` first) | no planned file; the fix commits that leave the top of the stack green; evidence log in its PR | w2_13, w2_14, w2_7 |
 | 2 | records .15 .16 .17 .18 .19 .46 | document sections | `post-pour-edges.md` |
 | 3 | w3_6 (catalog; module sc-error, test modules in six crates and two wheels) | `schemas/`, `docs/errors/**`, catalog tests | w2_13, w2_14 |
-| 3 | w3_4 (versions; module release) | manifests, release files | none: lands last by landing sequence, after w3_6 and .14 |
+| 3 | w3_4 (versions; module release) | manifests, release files | w3_6 (edge, finding .51); lands after .14 by landing sequence |
 
-Numbers. Critical path: 6 beads, `w1_1 -> w2_4 -> w2_5 -> w2_8a -> w2_13 -> w3_6`. Width: at most 5 dev beads at once: after w2_5 lands, w2_7, w2_8a, w2_9 and w2_10 (4), plus w2_12 only if it has not finished (it needs only w1_1 and normally runs beside w2_4 and w2_5); then w2_13 and w2_14 (2); then w2_15 (1); wave 1: 2; wave 3: 2 (w3_6 and w3_4, no edge between them). Count: 21 beads (14 dev beads, one sprint each, and 7 records). w2_13 and w2_14 do not wait for w2_7 (they write `sc_error::fill` and compile against w2_5's result); records .16 and .19 follow w2_7.
+Numbers. Critical path: 6 beads, `w1_1 -> w2_4 -> w2_5 -> w2_8a -> w2_13 -> w3_6`; w3_4 follows w3_6 (finding .51) and nothing follows w3_4, so the longest chain through it is 7 beads (inside PLAN-SCOPE-001 below). Width: at most 5 dev beads at once: after w2_5 lands, w2_7, w2_8a, w2_9 and w2_10 (4), plus w2_12 only if it has not finished (it needs only w1_1 and normally runs beside w2_4 and w2_5); then w2_13 and w2_14 (2); then w2_15 (1); wave 1: 2; wave 3: 1 at a time (w3_4 waits for w3_6). Count: 21 beads (14 dev beads, one sprint each, and 7 records). w2_13 and w2_14 do not wait for w2_7 (they write `sc_error::fill` and compile against w2_5's result); records .16 and .19 follow w2_7.
 
 Ruling (PLAN-SCOPE-001): architect ruling under Rand delegation 2026-12-19 ('Your choice'): a chain up to 7 deep is accepted; each edge consumes named code.
 
-`ComposeError` ownership: w2_5 owns the name. It renames the old enum (and its impls and in-file tests) in error.rs to `LegacyComposeError`
-(`pub(crate)`, 0 lines) and adds `pub use sc_error::Error as ComposeError;`; every other bead writes `ComposeError` for `sc_error::Error`;
-w2_7 deletes `LegacyComposeError`.
+`ComposeError` ownership: w2_5 owns the name. It deletes the old enum (with its impls and the family files it orphans, finding .47: -568 lines moved from w2_7)
+and adds `pub use sc_error::Error as ComposeError;`; every other bead writes `ComposeError` for `sc_error::Error`;
+no `LegacyComposeError` exists.
 
 Path check (over the poured `paths` of the requests): within a wave no dev bead shares a path with another, except
 pairs ordered by `needs` that edit one file in turn: sc-composer `lib.rs`, `error.rs`, `messages.rs`, `error/*`, `resolver.rs`,
-`diagnostics/filesystem.rs`, `preflight.rs` (w2_4's pick hunks, then w2_5, then w2_7's deletions; each edits only what its bead names). `CHANGELOG.md` (append-only
+`diagnostics/filesystem.rs`, `preflight.rs` (w2_4's pick hunks, then w2_5 (with the family and `error/*` deletions of finding .47), then w2_7's other deletions; each edits only what its bead names). `CHANGELOG.md` (append-only
 lines), `Cargo.lock` (generated) and `sc-lint.toml` (each `codes.rs` creator or deleter edits its own `[line_counts.exclusions]` line, ADR-0029 D2) are shared by design. Root `Cargo.toml` `sc-error` line and
 `boundaries/sc-error/shared-library.toml` are w1_1's; `bindings/python/src/errors.rs` is w2_14's only (w2_4 restores it from the base after its pick; the pick's one line is written by w2_14); `crates/sc-compose/**` including the five CLI
 paths of the beads prototype is w2_13's only (the beads sprint restores them from the base); `public_path_display` is built on
@@ -157,7 +157,7 @@ otherwise.
    production Rust lines.
 7. Gates. `just gate` (`just lint "" windows`, all 15 steps, then `just test`)
    on every wave-1 bead and on the landing bead of each later wave; the
-   pinned-bd real-bd run (`just real-bd`) where sc-composer-beads or bead CLI
+   real-bd run on bd 1.3.4 (`just real-bd`) where sc-composer-beads or bead CLI
    code changes. Wave 2: per bead only `cargo check -p <crate>` and `cargo test
    -p <crate>` (the workspace is not expected to compile between beads; the wave
    lands as one unit when the wave-2 landing checks (Waves table, Gate) pass, run by w2_15, which needs w2_13, w2_14 and w2_7, so the composer is at its cap-checked size (no `DiagnosticCode`/family type left) when they run). Wave 3: `just lint "" windows`
@@ -249,3 +249,23 @@ Reply to quality-mgr for the gate at b514776b (6 blocking, 4 distinct; 13 import
 - minor: .15 Follows w2_8b, .15->w2_13 edge, two of three beads classes | fixed | Follows w2_8a and w2_13, edge row added; the table row names REQUEST, EXECUTION, ADAPTER through w2_13's CLASS_EXIT.
 - minor: .16 verify grep | fixed | `\b` word-boundary grep.
 - minor: .14/.16/.46 'records check' | fixed | replaced by runnable greps and `just lint "" windows`; .14 ADR-0010 bullet lines are 2566-2571.
+
+## Rand review 2026-12-19
+
+Format: item | change | Rand's words. Applied by the planner in one pass; bead text (`bd update`), the request files, this file, `post-pour-edges.md`, `boundary-map.md` and ADR-0029 were changed together.
+
+- 1 | sc-error is version 0.1.0, independent of the workspace: w1_1 sets `version = "0.1.0"` and the root and every dependency line is the caret `0.1`; w3_4 excludes it from 1.10.0 and keeps it as its own publish entry; ADR-0029 D1/Consequences amended; decision bead comp-phase-aa.55 for the release lockstep checks | "I would start sc-error version at 0.1.0 and we will align w/ sc-observability when we move"
+- 2 | w1_1 adds the `placeholders_match` const fn, a per-row `const _: () = assert!(..)` next to `ctor_matches`, four unit tests and two `compile_fail,E0080` doc tests (no trybuild in the workspace); sc-error 474 -> 548 lines, budget 521 -> 603; ADR D1 paragraph; every plan row passes (only the sc-error test row `DEMO_BAD_PLACEHOLDER` failed, removed in w1_1's test delta) | "add compile-time check"
+- 3 | every bd 1.3.1 pin is 1.3.4: w2_15 changes `.github/actions/setup-beads/action.yml:8` (`default: "1.3.1"` -> `"1.3.4"`), downloads the 1.3.4 release asset, verifies its sha256 and prints `bd version`; intent and ADR say bd 1.3.4 | "we are using bd 1.3.4 today, we should not be baselining tests against stale bd version."
+- 4a | ADR D1 restores P8 (dead_code caveat) | approved 2026-12-19
+- 4b | ADR D1 restores P1 (Error field layout) | approved 2026-12-19
+- 4c | ADR D1 restores P15 (`with_source` replaces) | approved 2026-12-19
+- 4d | ADR D1 restores P22 (lints) | approved 2026-12-19
+- 4e | ADR D1 restores P29 (orphan wire is reported by `duplicate_wires`); boundary-map row cites D1, not Appendix A | approved 2026-12-19
+- 5a (.47) | w2_5 deletes what it orphans (error/{core,config,include,resolve,validation,render,diagnostics}.rs, the legacy enum, BoxedError, family exports; 568 lines from w2_7): w2_5 -37 -> -517, w2_7 -600 -> -120 | approved 2026-12-19
+- 5b (.52) | w2_15 names how it gets bd 1.3.4 and prints `bd version` and the sha256 as evidence | approved 2026-12-19
+- 5c (.50) | w3_4 step 4(iv) regeneration is required; the bootstrapped venv is made with `bootstrap_sc_compose.py --venv <tmpdir>` | approved 2026-12-19
+- 5d (.51) | edge w3_4 -> w3_6 added (`bd dep add comp-8w1v3 comp-q6qpc`); w3_4 has no dependent, the longest chain is 7 beads, inside PLAN-SCOPE-001 | approved 2026-12-19
+- 5e (.48) | w3_6 adds the sc-error dev-dependency, the cargo-shear ignore and the boundary entry to the beads wheel | approved 2026-12-19
+- 5f (.49) | the shared `catalog_json.rs` is declared `pub mod` in every consumer (P8), so it needs no `allow` | approved 2026-12-19
+- 5g (.53, .54) | wording: w2_10's `pack_error!` macro keeps its name with a retargeted body; w2_5 item 7 says ten pick lines and the test row; w3_6 says the count test is folded into the CLI overlay test | approved 2026-12-19

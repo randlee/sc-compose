@@ -9,7 +9,7 @@ Per-site rules for the composer live in ADR-0029 D2; this file points to them.
 Sources (measured):
 
 - sc-error prototype: `scratch/phase-aa-sc-error` commits `f15ee556 356958b0 699cd4e7 2decea00`
-  (474 production lines; no design report ships).
+  (474 production lines before the Rand review of 2026-12-19, 548 after; no design report ships).
 - Include-slice prototype: `scratch/phase-aa-composer-include` commits `f7dd164c 8fca2307 4de217bb`.
 - Beads prototype: `scratch/phase-aa-beads` commits `f67f1ef5 56f9dff9` (parent `2decea00`).
 - Inventories taken at develop `7d196b7b` (`git diff 7d196b7b 7ab93a75ab81ced88407e38c2f877953f92c25a4 -- crates bindings` is empty, so they hold at the plan base): `inv-composer-2.json` (96 composer codes, 14 class
@@ -23,7 +23,7 @@ Sources (measured):
 
 | Contract item | Where | Bead | Settled by |
 |---|---|---|---|
-| `sc_error::{Error, ErrorFields, Class, ClassRow, Code, CodeRow, Severity, fill, uncovered_classes, duplicate_wires, Catalog, CatalogRow, error_codes!}` | new `crates/sc-error` (474 production lines, 6 src files, 5 test files) | `w1_1` | ADR-0029 D1, D2, Appendix A (P1-P29) |
+| `sc_error::{Error, ErrorFields, Class, ClassRow, Code, CodeRow, Severity, fill, uncovered_classes, duplicate_wires, Catalog, CatalogRow, error_codes!}` | new `crates/sc-error` (548 production lines, 6 src files, 6 test files) | `w1_1` | ADR-0029 D1, D2 (the P1, P8, P15, P22, P29 decisions are restated under D1) |
 | `Catalog` const emitted by every `error_codes!` call | same crate | `w1_1` | P19, D7 |
 | Workspace member | `Cargo.toml`, `Cargo.lock` | `w1_1` | prototype diff vs develop is exactly these two files plus the crate |
 | Test doubles | none needed: the macro's own sample tables (`tests/sample_table.rs`, `tests/error.rs`) are the doubles for later crates' table tests | `w1_1` | |
@@ -175,9 +175,9 @@ exception, `BeadComposeError`). Waits for beads.
 
 | File | Edited by | Note |
 |---|---|---|
-| `Cargo.toml` (`[workspace.dependencies] sc-error`, members) | `w1_1` (member and the dependency line `sc-error = { path = "crates/sc-error", version = "1.9" }`, caret, ADR-0029 D1), version bead w3_4 (1.10.0; leaves the caret line) | one owner per edit |
+| `Cargo.toml` (`[workspace.dependencies] sc-error`, members) | `w1_1` (member and the dependency line `sc-error = { path = "crates/sc-error", version = "0.1" }`, caret on the independent 0.1.0, ADR-0029 D1), version bead w3_4 (1.10.0 for the workspace; leaves the caret line and sc-error at 0.1.0) | one owner per edit |
 | `boundaries/sc-error/shared-library.toml` | `w1_1` | contract-crate registry file |
-| `boundaries/<crate>/*.toml` `allowed_dependencies` += `"sc-error"` | each crate's own conversion bead: `sc-composer/public-facade.toml` (prototype edited it, 3+1 lines), `sc-composer-beads/host-neutral-library.toml`, `sc-compose-config/config-adapter.toml`, `sc-compose-reports/reports.toml`, `sc-compose-packs/template-packs.toml`, `sc-compose/cli-facade.toml`, `sc-compose-py/python-adapter.toml`, `sc-composer-beads-python/python-adapter.toml` | `allowed_dependents` of those files are unchanged |
+| `boundaries/<crate>/*.toml` `allowed_dependencies` += `"sc-error"` | each crate's own conversion bead: `sc-composer/public-facade.toml` (prototype edited it, 3+1 lines), `sc-composer-beads/host-neutral-library.toml`, `sc-compose-config/config-adapter.toml`, `sc-compose-reports/reports.toml`, `sc-compose-packs/template-packs.toml`, `sc-compose/cli-facade.toml`, `sc-compose-py/python-adapter.toml`; `sc-composer-beads-python/python-adapter.toml` is w3_6's (its snapshot test is the wheel's only use of `sc-error`) | `allowed_dependents` of those files are unchanged |
 | `CLAUDE.md` | no code bead (rule 5 of intent.md); record bead comp-phase-aa.46 carries the exact new line for rule 14 | rules 2, 3, 11, 13, 15, 16 already name `sc-error`; rule 4 is a prohibition and unchanged; rule 14 (config) gains `sc-error` |
 | `CHANGELOG.md` | every bead adds its own lines under `[Unreleased]` | one line per removed or changed public item |
 | `sc-lint.toml` `[line_counts.exclusions]` | each bead edits its own line (ADR-0029 D2): `w2_4` adds composer `codes.rs`, `w2_12` config `codes.rs`, `w2_8a` replaces beads' old `error/codes.rs` entry by the new `codes.rs`, `w2_7` removes the `code_table.rs` entry; `messages.rs` and `extract/error/rows.rs` entries stay | one line per bead |
