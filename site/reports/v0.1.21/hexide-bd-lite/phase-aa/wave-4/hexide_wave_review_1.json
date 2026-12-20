@@ -1,0 +1,67 @@
+{
+  "reviewer": "hexide-bd-reviewer (launcher, sonnet) for comp-pit42",
+  "mode": "conservative",
+  "scope": [
+    "crates/sc-compose-reports/src/reporting/output/materialization.rs",
+    "crates/sc-compose-reports/src/reporting/output.rs",
+    "crates/sc-compose-reports/src/reporting/render_many.rs",
+    "crates/sc-compose-reports/tests/public_api.rs",
+    "CHANGELOG.md",
+    "crates/sc-compose/tests/error_contract.rs",
+    "crates/sc-composer/src/codes.rs",
+    "crates/sc-composer-beads/src/codes.rs",
+    "crates/sc-compose-config/src/codes.rs",
+    "docs/errors",
+    "release/publish-artifacts.toml",
+    "release/sc-publish-install.json",
+    "release/sc-publish-pin.toml",
+    ".github/scripts/tests/test_release_wheel_contract.py"
+  ],
+  "frozen_head": "7f06636bad44e7424e217dae65861496d5327651",
+  "crates": [
+    {
+      "crate": "sc-compose-reports",
+      "lines": 2133,
+      "limit": 2352
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 5065,
+      "limit": 5120
+    },
+    {
+      "crate": "sc-composer",
+      "lines": 11888,
+      "limit": 12440
+    },
+    {
+      "crate": "sc-composer-beads",
+      "lines": 6537,
+      "limit": 6890
+    },
+    {
+      "crate": "sc-compose-config",
+      "lines": 659,
+      "limit": 672
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-aa.129",
+      "severity": "blocking",
+      "location": "release/sc-publish-install.json:289",
+      "summary": "sc_publish_pin still names kit revision 39b3436c while release/sc-publish-pin.toml names 5ab71358; the CI pin parity test (test_generate_cli_reference.py) fails",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.130",
+      "severity": "important",
+      "location": "crates/sc-composer/src/codes.rs:41",
+      "summary": "New ERR_RENDER_WRITE (line 41) and ERR_CONFIG_PARSE (line 51) catalog descriptions contradict their raise sites (render output/append/stdout writes; frontmatter and non-syntax refusals)",
+      "net_line_delta": 0,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": 0
+}
