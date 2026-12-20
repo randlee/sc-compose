@@ -1,0 +1,82 @@
+{
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "wave 4 (conservative): w4_1 reports, w4_2 Windows normalize, w4_3a/b kit revert and re-vendor, w4_4 catalog descriptions"
+  ],
+  "frozen_head": "7f06636bad44e7424e217dae65861496d5327651",
+  "crates": [
+    {
+      "crate": "sc-composer",
+      "lines": 11888,
+      "limit": 12440
+    },
+    {
+      "crate": "sc-composer-beads",
+      "lines": 6537,
+      "limit": 6890
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 5065,
+      "limit": 5120
+    },
+    {
+      "crate": "sc-compose-reports",
+      "lines": 2133,
+      "limit": 2352
+    },
+    {
+      "crate": "sc-compose-packs",
+      "lines": 577,
+      "limit": 632
+    },
+    {
+      "crate": "sc-compose-config",
+      "lines": 659,
+      "limit": 672
+    },
+    {
+      "crate": "python",
+      "lines": 2592,
+      "limit": 2615
+    },
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 730,
+      "limit": 733
+    },
+    {
+      "crate": "sc-error",
+      "lines": 543,
+      "limit": 603
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-aa.131",
+      "severity": "blocking",
+      "location": "crates/sc-composer-beads/src/codes.rs:62",
+      "summary": "BEADS_POUR_AUTH_INVALID description names create_persistent_beads; only CreatePersistentBeads is accepted",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.132",
+      "severity": "important",
+      "location": "crates/sc-composer/src/codes.rs:28",
+      "summary": "empty descriptions on ERR_VAL_EMPTY/NESTED_ARRAY; four descriptions fit one raise site only",
+      "net_line_delta": 2,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.133",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/codes.rs:64",
+      "summary": "six descriptions incomplete for secondary raise sites",
+      "net_line_delta": 0,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": 2
+}
