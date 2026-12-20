@@ -82,7 +82,10 @@ fn artifact_publish_path_rejects_empty_remainder_at_report_root() {
     assert_eq!(error.class(), sc_composer::codes::CONFIG);
     assert_eq!(
         error.to_string(),
-        "invalid publish-manifest artifact path for smoke reports/latest/smoke"
+        format!(
+            "invalid publish-manifest artifact path for smoke {}",
+            latest_report_root.display()
+        )
     );
 }
 

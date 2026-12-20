@@ -206,9 +206,13 @@ mod tests {
         let error = super::finalize_report_outputs(&root, &request).unwrap_err();
         assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
         assert_eq!(error.class(), sc_composer::codes::CONFIG);
+        let latest_report_root = super::layout::latest_report_root("demo");
         assert_eq!(
             error.to_string(),
-            "invalid report output path outside.txt: artifact must remain under reports/latest/demo"
+            format!(
+                "invalid report output path outside.txt: artifact must remain under {}",
+                latest_report_root.display()
+            )
         );
 
         let valid = FinalizeReportRequest {
@@ -272,7 +276,8 @@ mod tests {
         let archive_destination = missing_root
             .join("reports/archive")
             .join(archive_label)
-            .join("demo/missing.css");
+            .join("demo")
+            .join("missing.css");
         assert_eq!(
             copy_error.to_string(),
             format!(

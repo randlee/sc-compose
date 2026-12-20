@@ -519,7 +519,13 @@ mod tests {
             metadata_error.to_string(),
             "failed to load render-many source entry"
         );
-        assert_source_contains(&metadata_error, "invalid metadata in docs/input.toml");
+        assert_source_contains(
+            &metadata_error,
+            &format!(
+                "invalid metadata in {}",
+                Path::new("docs/input.toml").display()
+            ),
+        );
 
         let template_root = temp_root("render-many-template-error");
         let mut template_request = request("");
