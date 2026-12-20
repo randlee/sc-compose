@@ -1,0 +1,28 @@
+{
+ "reviewer": "arch-comp (hexide-bd-architect)",
+ "mode": "triage",
+ "scope": "phase aa architect final review at the integration head after the develop merge",
+ "frozen_head": "a2814c78d384709fd6de5a7f1425d28420325625",
+ "findings": [
+  {
+   "id": "comp-phase-aa.114",
+   "severity": "important",
+   "file_line": "sc-composer/src/discovery.rs:43",
+   "summary": "deferred decision, labelled phase-ab-carry",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": 0,
+ "triage": [
+  {
+   "finding": "comp-phase-aa.114",
+   "call": "decision",
+   "fix_bead": "",
+   "reason": "deferred to phase ab (wave-2 triage); not a phase-aa defect"
+  }
+ ],
+ "overages": [],
+ "limit_changes": [],
+ "removal_accounting": "crate|estimated|landed|kept|obsolete|pending\ndocs|0|0|0|0|0\nerror-catalog|0|0|0|0|0\nrelease|0|0|0|0|0\nsc-compose|22|29|0|0|0\nsc-compose-config|19|12|0|0|0\nsc-compose-python|28|12|15|0|0\nsc-compose-reports|164|174|0|12|0\nsc-composer|731|89|235|0|400\nsc-composer-beads|51|46|5|0|0\nsc-error|26|8|0|0|13\nunknown|0|0|0|0|0\nmissing crate: 7 ['comp-phase-aa.56', 'comp-phase-aa.60', 'comp-phase-aa.59', 'comp-phase-aa.64', 'comp-phase-aa.62', 'comp-phase-aa.58', 'comp-phase-aa.57']\n",
+ "summary": "No new findings at the final head. The only open finding is .114, a deferred decision now labelled phase-ab-carry. All wave-2 removal findings that landed in wave 3 are closed as landed. Their savings were measured per fix bead and credited to each bead's first finding, so per-finding landed_lines are bead-level, not per finding. Kept and obsolete findings are closed with reasons. Error rows: comp-phase-aa.56 to .60, .62 and .64 (wave 1) have no crate metadata. Merge note: integrate/phase-aa took origin/develop at a2814c78, which kept the reviewed packs record text over the W3.9 wave-branch edit. Critical evaluation: phase aa is bugs-clean and green. The line reduction landed at about half the wave-3 estimates, because I budgeted from unmeasured reviewer estimates."
+}
