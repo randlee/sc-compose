@@ -277,54 +277,54 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn("preflight-secret-plan", result.stdout)
         self.assertIn("registry-status", result.stdout)
 
-    def test_bootstrap_enforces_the_exact_documented_renderer_version(self) -> None:
+    def test_bootstrap_enforces_the_documented_renderer_floor(self) -> None:
         script = SCRIPTS / "bootstrap_sc_compose.py"
         text = script.read_text(encoding="utf-8")
         probe = text[text.index("def installed_version"):text.index("def require_pinned_version")]
-        self.assertEqual(BOOTSTRAP.SC_COMPOSE_VERSION, "1.5.0")
+        self.assertEqual(BOOTSTRAP.SC_COMPOSE_VERSION, "1.9.0")
         self.assertIn('"venv"', text)
-        self.assertIn('f"sc-compose=={SC_COMPOSE_VERSION}"', text)
+        self.assertIn('f"sc-compose>={SC_COMPOSE_VERSION}"', text)
         self.assertIn("from importlib.metadata import version", probe)
         self.assertNotIn("import sc_compose", probe)
-        self.assertIn("if existing != SC_COMPOSE_VERSION", text)
+        self.assertIn("if not meets_floor(existing)", text)
         self.assertIn("install_pinned_wheel(python)", text)
         self.assertIn("require_pinned_version(existing)", text)
         self.assertIn("managed environment has incompatible sc-compose wheel", text)
         self.assertIn("--write-cli", text)
         self.assertIn("write_cli_wrapper", text)
 
-    def test_bootstrap_rejects_every_non_pinned_wheel(self) -> None:
-        with self.assertRaisesRegex(
-            SystemExit,
-            r"found '1\.4\.1'; required exactly 1\.5\.0",
-        ):
-            BOOTSTRAP.require_pinned_version("1.4.1")
-        with self.assertRaisesRegex(
-            SystemExit,
-            r"found '1\.5\.1'; required exactly 1\.5\.0",
-        ):
-            BOOTSTRAP.require_pinned_version("1.5.1")
+    def test_bootstrap_rejects_every_wheel_below_the_floor(self) -> None:
+        for installed in ("1.5.0", "1.8.9", "1.9.0rc1"):
+            with self.subTest(installed=installed), self.assertRaisesRegex(
+                SystemExit,
+                rf"found '{re.escape(installed)}'; required at least 1\.9\.0",
+            ):
+                BOOTSTRAP.require_pinned_version(installed)
 
-    def test_bootstrap_accepts_only_the_pinned_wheel(self) -> None:
-        BOOTSTRAP.require_pinned_version("1.5.0")
+    def test_bootstrap_accepts_the_floor_and_newer_wheels(self) -> None:
+        for installed in ("1.9.0", "1.9.1", "1.10.0", "2.0.0"):
+            with self.subTest(installed=installed):
+                BOOTSTRAP.require_pinned_version(installed)
 
-    def test_bootstrap_replaces_any_existing_non_pinned_wheel(self) -> None:
+    def test_bootstrap_reinstalls_a_wheel_below_the_floor(self) -> None:
         python = Path("/tmp/sc-compose-python")
         with (
-            patch.object(BOOTSTRAP, "installed_version", side_effect=["1.4.1", "1.5.0"]),
+            patch.object(BOOTSTRAP, "installed_version", side_effect=["1.5.0", "1.9.0"]),
             patch.object(BOOTSTRAP, "install_pinned_wheel") as install,
         ):
             BOOTSTRAP.provision_pinned_wheel(python)
         install.assert_called_once_with(python)
 
-    def test_bootstrap_does_not_reinstall_the_exact_pinned_wheel(self) -> None:
+    def test_bootstrap_does_not_reinstall_a_wheel_at_or_above_the_floor(self) -> None:
         python = Path("/tmp/sc-compose-python")
-        with (
-            patch.object(BOOTSTRAP, "installed_version", return_value="1.5.0"),
-            patch.object(BOOTSTRAP, "install_pinned_wheel") as install,
-        ):
-            BOOTSTRAP.provision_pinned_wheel(python)
-        install.assert_not_called()
+        for installed in ("1.9.0", "1.10.0"):
+            with (
+                self.subTest(installed=installed),
+                patch.object(BOOTSTRAP, "installed_version", return_value=installed),
+                patch.object(BOOTSTRAP, "install_pinned_wheel") as install,
+            ):
+                BOOTSTRAP.provision_pinned_wheel(python)
+            install.assert_not_called()
 
     def test_write_cli_wrapper_emits_render_compatible_script(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -349,19 +349,19 @@ class ReleaseScriptTests(unittest.TestCase):
         package_readme = (PACKAGE_ROOT / "README.md").read_text(encoding="utf-8")
 
         self.assertEqual(bootstrap.count('SC_COMPOSE_VERSION = "'), 1)
-        self.assertIn('SC_COMPOSE_VERSION = "1.5.0"', bootstrap)
+        self.assertIn('SC_COMPOSE_VERSION = "1.9.0"', bootstrap)
         self.assertIn("bootstrap_sc_compose.py", ci)
         self.assertNotRegex(ci, r"sc-compose-[0-9]")
         self.assertIn('"$SC_COMPOSE_PYTHON"', ci)
         self.assertIn("bootstrap_sc_compose.py", root_readme)
         self.assertNotRegex(root_readme, r"sc-publish-[0-9]")
-        self.assertIn("exact pinned sc-compose 1.5.0 renderer wheel", package_readme)
+        self.assertIn("sc-compose >=1.9.0 renderer wheel", package_readme)
 
         for path in repository.rglob("*"):
             if not path.is_file() or ".git" in path.parts or "tests" in path.parts:
                 continue
             text = path.read_text(encoding="utf-8", errors="ignore")
-            for found in re.findall(r"sc-compose==([0-9][0-9.]*)", text):
+            for found in re.findall(r"sc-compose(?:==|>=)([0-9][0-9.]*)", text):
                 self.assertEqual(found, BOOTSTRAP.SC_COMPOSE_VERSION, path)
 
     def test_publisher_profiles_use_the_shared_cli_renderer_contract(self) -> None:

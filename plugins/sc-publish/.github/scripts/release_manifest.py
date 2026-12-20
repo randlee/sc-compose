@@ -670,8 +670,10 @@ def check_version_publication(
     }
     unexpected, preserved = [], []
     for crate in manifest["crates"]:
+        if not crate.get("publish", True):
+            continue
         check = _public_registry_checks(
-            manifest["channel_contracts"], "crates_io", crate["package"], version
+            manifest["channel_contracts"], "crates_io", crate["package"], crate.get("version", version)
         )[0]
         if registry_version_state(check["version_lookup_url"]) == "published":
             (preserved if check["channel"] in preserved_channels else unexpected).append(
@@ -791,10 +793,44 @@ def cmd_list_publish_plan(args: object) -> int:
     """Render the ordered plan, retaining the legacy fields unless requested."""
     manifest = load_manifest(Path(args.manifest))
     for crate in manifest["crates"]:
+        if not crate.get("publish", True):
+            continue
         row = f"{crate['package']}|{crate['wait_after_publish_seconds']}"
         if args.include_manifest:
             row += f"|{crate['cargo_toml']}"
         if args.include_visibility:
             row += "|" + str(crate.get("verify_registry_visibility", False)).lower()
+        if args.include_version:
+            row += "|" + crate.get("version", "")
         print(row)
     return 0
+
+
+def _channel_credential_rehearsal(
+    manifest: dict, channel_name: str
+) -> tuple[str, dict[str, str]] | None:
+    """Return a safe channel rehearsal for credentials not safely probed in preflight."""
+    channel = _channel_config(manifest, channel_name)
+    rehearsal_inputs = channel.get("credential_rehearsal_inputs")
+    if rehearsal_inputs is None:
+        return None
+    if not isinstance(rehearsal_inputs, dict) or not all(
+        isinstance(key, str) and isinstance(value, str)
+        for key, value in rehearsal_inputs.items()
+    ):
+        raise SystemExit(
+            f"[channels.{channel_name}].credential_rehearsal_inputs "
+            "must be a string-to-string table"
+        )
+    if "tag" in rehearsal_inputs:
+        raise SystemExit(
+            f"[channels.{channel_name}].credential_rehearsal_inputs must not override tag"
+        )
+    workflow = channel.get("workflow")
+    workflow = channel.get("credential_rehearsal_workflow", workflow)
+    if not isinstance(workflow, str) or not workflow:
+        raise SystemExit(f"[channels.{channel_name}].credential_rehearsal_workflow must be a non-empty string")
+    tag_input = channel.get("credential_rehearsal_tag_input", "tag")
+    if not isinstance(tag_input, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", tag_input) or tag_input in rehearsal_inputs:
+        raise SystemExit(f"[channels.{channel_name}].credential_rehearsal_tag_input must be a unique workflow input identifier")
+    return workflow, rehearsal_inputs

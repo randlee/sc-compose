@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 BINARIES = ('sc-lint', 'sc-lint-boundary', 'sc-lint-portability', 'sc-lint-runtime')
-MATURIN_VERSION = '1.9.4'
+MATURIN_VERSION = '1.16.0'
 SETUP_TIMEOUT_SECONDS = 300
 BUILD_TIMEOUT_SECONDS = 1800
 PROBE_TIMEOUT_SECONDS = 30

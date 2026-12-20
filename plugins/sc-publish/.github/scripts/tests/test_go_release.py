@@ -146,8 +146,10 @@ def test_existing_workflows_gate_irreversible_publication_on_go_verification():
     for job in ("publish", "publish-testpypi", "release"):
         assert "go-verified" in release[job]["needs"]
     assert "build-go-modules" in release["go-verified"]["needs"]
-    tag_step = next(step for step in release["gate-and-tag"]["steps"] if step.get("id") == "release-ref")
-    assert tag_step["run"].index('if [[ "${GO_ENABLED:-false}" == "true" ]]') < tag_step["run"].index("git push")
+    # Go adopters' tag comes from the Go build, so the kit's tag step is skipped for them.
+    tag_step = next(step for step in release["tag-release"]["steps"] if step.get("id") == "release-tag")
+    assert tag_step["if"] == "${{ needs.go-verified.outputs.enabled != 'true' }}"
+    assert "go-verified" in release["tag-release"]["needs"]
     preflight = yaml.safe_load((workflows / "release-preflight.yml").read_text())["jobs"]
     assert "go-verified" in preflight
     assert preflight["build-go-modules"]["if"] == "${{ needs.go-plan.outputs.enabled == 'true' }}"
@@ -264,7 +266,8 @@ def test_non_go_workflow_conditions_admit_normal_publication():
               "needs.release-plan.outputs.has_crates": "true",
               "needs.gate-and-tag.outputs.crates_already_published": "false",
               "needs.build.result": "skipped", "needs.build-python-wheels.result": "success",
-              "needs.build-python-sdists.result": "skipped"}
+              "needs.build-python-sdists.result": "skipped", "needs.release-plan.result": "success",
+              "needs.tag-release.result": "success"}
     def admitted(expression):
         expression = expression.removeprefix("${{").removesuffix("}}").strip()
         expression = re.sub(r"needs\.[A-Za-z0-9_.-]+", lambda match: repr(values[match.group()]), expression)

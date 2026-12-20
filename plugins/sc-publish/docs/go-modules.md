@@ -42,9 +42,8 @@ exercise the native API.
 Every declared target produces exactly `<artifact_prefix>-<target>.zip` with
 `go.mod` at the archive root. Verification refuses missing, empty, duplicate,
 wrong-module or extra Go bundles. The production release tag and all publication
-jobs wait for Go verification. Non-Go consumers retain the existing tag reuse
-and rehearsal behavior; Go consumers require an existing release tag to point
-at exactly the verified build commit.
+jobs wait for Go verification. Every consumer requires an existing release tag
+to point at exactly the build commit.
 
 Production release attaches the verified bundles alongside other manifest
 artifacts. Before creating the GitHub Release it creates or reuses immutable
