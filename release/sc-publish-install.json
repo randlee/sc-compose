@@ -20,7 +20,6 @@
     {"target": "aarch64-pc-windows-msvc", "os": "windows-11-arm", "archive": "zip"}
   ],
   "crates": [
-    {"artifact": "sc-error", "package": "sc-error", "cargo_toml": "crates/sc-error/Cargo.toml", "required": true, "publish": true, "publish_order": 1, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false, "version": "0.1.0"},
     {"artifact": "sc-sha", "package": "sc-sha", "cargo_toml": "crates/sc-sha/Cargo.toml", "required": true, "publish": true, "publish_order": 2, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false},
     {"artifact": "sc-composer", "package": "sc-composer", "cargo_toml": "crates/sc-composer/Cargo.toml", "required": true, "publish": true, "publish_order": 3, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false},
     {"artifact": "sc-composer-beads", "package": "sc-composer-beads", "cargo_toml": "crates/sc-composer-beads/Cargo.toml", "required": true, "publish": true, "publish_order": 4, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false},

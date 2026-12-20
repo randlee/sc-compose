@@ -3680,47 +3680,6 @@ def test_verify_version_lockstep_rejects_python_package_drift(tmp_path: Path) ->
     assert "[project].version mismatch" in result.stderr
 
 
-def explicit_crate_version_fixture(tmp_path: Path, version: str) -> tuple[Path, Path]:
-    workspace, manifest = write_version_lockstep_fixture(tmp_path)
-    crate = tmp_path / "crates/sc-error/Cargo.toml"
-    crate.parent.mkdir(parents=True)
-    crate.write_text(f'[package]\nname = "sc-error"\nversion = "{version}"\n', encoding="utf-8")
-    with manifest.open("a", encoding="utf-8") as output:
-        output.write('\n[[crates]]\nartifact = "sc-error"\npackage = "sc-error"\n'
-                     'cargo_toml = "crates/sc-error/Cargo.toml"\nversion = "0.1.0"\n'
-                     'publish_order = 2\nwait_after_publish_seconds = 0\n')
-    return workspace, manifest
-
-
-def test_verify_version_lockstep_accepts_explicit_crate_version(tmp_path: Path) -> None:
-    result = run_verify_version_lockstep(*explicit_crate_version_fixture(tmp_path, "0.1.0"))
-    assert result.returncode == 0, result.stderr
-    assert "version lockstep verification passed" in result.stdout
-
-
-def test_verify_version_lockstep_rejects_explicit_crate_version_mismatch(tmp_path: Path) -> None:
-    result = run_verify_version_lockstep(*explicit_crate_version_fixture(tmp_path, "0.2.0"))
-    assert result.returncode != 0
-    assert "crates/sc-error/Cargo.toml" in result.stderr
-    assert "must be '0.1.0'" in result.stderr
-
-
-@pytest.mark.parametrize("actual, expected_exit", [("0.1.0", 0), ("0.2.0", 1)])
-def test_verify_version_honors_explicit_crate_version(
-    tmp_path: Path, actual: str, expected_exit: int
-) -> None:
-    workspace, manifest = explicit_crate_version_fixture(tmp_path, actual)
-    result = run_fixture_command(
-        tmp_path, "verify-version", "--workspace-toml", str(workspace),
-        "--version", "1.4.0", manifest=manifest,
-    )
-    assert result.returncode == expected_exit, result.stderr
-    if expected_exit:
-        assert "sc-error: version mismatch: expected 0.1.0, got 0.2.0" in result.stderr
-    else:
-        assert "version verification passed" in result.stdout
-
-
 def test_build_plan_selects_the_manifest_declared_python_upload_tool(tmp_path: Path) -> None:
     maturin_dir = tmp_path / "maturin"
     maturin_dir.mkdir()

@@ -210,8 +210,6 @@ def load_install_values(path: Path) -> dict[str, object]:
         _require_string(crate_value.get("artifact"), f"crates[{position}].artifact")
         _require_string(crate_value.get("package"), f"crates[{position}].package")
         _require_string(crate_value.get("cargo_toml"), f"crates[{position}].cargo_toml")
-        if "version" in crate_value:
-            _require_string(crate_value["version"], f"crates[{position}].version")
         publish = _require_boolean(crate_value.get("publish"), f"crates[{position}].publish")
         if "verify_registry_visibility" in crate_value:
             _require_boolean(
@@ -661,7 +659,6 @@ def template_values(values: dict[str, object]) -> dict[str, object]:
     for crate_value in _require_array(values["crates"], "crates"):
         crate = _require_mapping(crate_value, "crates entry")
         converted = _toml_scalars(crate)
-        converted["has_version"] = "version" in crate
         converted["has_verify_registry_visibility"] = "verify_registry_visibility" in crate
         converted.setdefault("verify_registry_visibility", "false")
         converted_crates.append(converted)

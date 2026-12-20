@@ -54,14 +54,6 @@ os = "windows-11-arm"
 archive = "zip"
 
 [[crates]]
-artifact = "sc-error"
-package = "sc-error"
-cargo_toml = "crates/sc-error/Cargo.toml"
-publish = true
-publish_order = 1
-wait_after_publish_seconds = 30
-version = "0.1.0"
-[[crates]]
 artifact = "sc-sha"
 package = "sc-sha"
 cargo_toml = "crates/sc-sha/Cargo.toml"
