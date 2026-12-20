@@ -13,11 +13,14 @@
     "waves": [
       "1",
       "2",
-      "3"
+      "3",
+      "4"
     ],
     "final_wave_beads": [
-      "w3_4",
-      "w3_6"
+      "w4_1",
+      "w4_2",
+      "w4_3a",
+      "w4_3b"
     ],
     "integration_branch": "integrate/phase-aa",
     "base": "develop",
