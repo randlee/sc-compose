@@ -1,0 +1,32 @@
+{
+  "reviewer": "comp-xbgwy (hexide-bd-reviewer)",
+  "mode": "aggressive",
+  "scope": "sc-compose-packs",
+  "frozen_head": "9d81eb01eb73e62b3f5bf364c3f34a73d9463787",
+  "crates": [
+    {
+      "crate": "sc-compose-packs",
+      "lines": 626,
+      "limit": 632
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-aa.76",
+      "severity": "important",
+      "location": "sc-compose-packs/src/lib.rs:17-80:",
+      "summary": "comp-xbgwy F1: important sc-compose-packs/src/lib.rs:17-80: PackErrorKind detail is a second classification beside the error code, with a pa",
+      "net_line_delta": -48,
+      "outcome": "fix w3_9"
+    },
+    {
+      "id": "comp-phase-aa.77",
+      "severity": "minor",
+      "location": "sc-compose-packs/src/store.rs:190-530:",
+      "summary": "comp-xbgwy F2: minor sc-compose-packs/src/store.rs:190-530: nine error messages stay as inline format! literals outside messages.rs",
+      "net_line_delta": -12,
+      "outcome": "fix w3_9"
+    }
+  ],
+  "net_line_delta": -60
+}

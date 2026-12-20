@@ -1,0 +1,122 @@
+{
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "wave 2: sc-composer, sc-error, sc-compose-config, sc-composer-beads, sc-compose-reports, sc-compose-packs, sc-compose, bindings/python, landing layer"
+  ],
+  "frozen_head": "9d81eb01eb73e62b3f5bf364c3f34a73d9463787",
+  "crates": [
+    {
+      "crate": "sc-composer",
+      "lines": 11924,
+      "limit": 12440
+    },
+    {
+      "crate": "sc-composer-beads",
+      "lines": 6643,
+      "limit": 6890
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 5094,
+      "limit": 5120
+    },
+    {
+      "crate": "sc-compose-reports",
+      "lines": 2307,
+      "limit": 2352
+    },
+    {
+      "crate": "sc-compose-packs",
+      "lines": 626,
+      "limit": 632
+    },
+    {
+      "crate": "sc-compose-config",
+      "lines": 672,
+      "limit": 672
+    },
+    {
+      "crate": "python",
+      "lines": 2604,
+      "limit": 2615
+    },
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 730,
+      "limit": 733
+    },
+    {
+      "crate": "sc-error",
+      "lines": 551,
+      "limit": 603
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-aa.91",
+      "severity": "blocking",
+      "location": "crates/sc-compose/tests/fixtures/error_contract_v190.json:144",
+      "summary": "include_filesystem_loop cause holds macOS errno text; fails on Linux",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.92",
+      "severity": "important",
+      "location": "crates/sc-composer/src/renderer.rs:394",
+      "summary": "with_delimiters render failure message fixed string, v1.9.0 used engine text",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.93",
+      "severity": "important",
+      "location": "crates/sc-composer/src/details.rs:38",
+      "summary": "error_location/error_column return engine line/column, not located source values",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.94",
+      "severity": "minor",
+      "location": "crates/sc-compose-reports/tests/public_api.rs:320",
+      "summary": "vacuous pass-through test",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.95",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/error_json.rs:40",
+      "summary": "ErrorJson key order not pinned",
+      "net_line_delta": 8,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.96",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/paths.rs:98",
+      "summary": "Windows drive-letter case change vs 'unchanged'",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.97",
+      "severity": "minor",
+      "location": "crates/sc-compose-reports/src/reporting/init.rs:41",
+      "summary": "render_write drops failing path text",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.98",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/lib.rs:1",
+      "summary": "removable code and stale text (cleanup)",
+      "net_line_delta": -90,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -82
+}

@@ -1,0 +1,64 @@
+{
+ "reviewer": "comp-zt8be (hexide-bd-reviewer)",
+ "mode": "aggressive",
+ "scope": "sc-composer-beads",
+ "frozen_head": "9d81eb01eb73e62b3f5bf364c3f34a73d9463787",
+ "crates": [
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6643,
+   "limit": 6890
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-aa.78",
+   "severity": "important",
+   "location": "sc-composer-beads/src/execute.rs:721-748:",
+   "summary": "comp-zt8be F1: important sc-composer-beads/src/execute.rs:721-748: StageFailure restates the code-to-stage rows already in error.rs ROW_STAG",
+   "net_line_delta": -26,
+   "outcome": "fix w3_12"
+  },
+  {
+   "id": "comp-phase-aa.79",
+   "severity": "minor",
+   "location": "sc-composer-beads/src/error.rs:217-219,450,398:",
+   "summary": "comp-zt8be F2: minor sc-composer-beads/src/error.rs:217-219,450,398: GraphChanges payload and the GraphIdField detail on scope-mismatch are ",
+   "net_line_delta": -7,
+   "outcome": "fix w3_12"
+  },
+  {
+   "id": "comp-phase-aa.80",
+   "severity": "minor",
+   "location": "sc-composer-beads/src/render.rs:113-115:",
+   "summary": "comp-zt8be F3: minor sc-composer-beads/src/render.rs:113-115: render_failure repeats snapshot::render_error",
+   "net_line_delta": -4,
+   "outcome": "fix w3_12"
+  },
+  {
+   "id": "comp-phase-aa.81",
+   "severity": "minor",
+   "location": "sc-composer-beads/src/runner.rs:394-417:",
+   "summary": "comp-zt8be F4: minor sc-composer-beads/src/runner.rs:394-417: classify_process_error keeps a legacy_limit flag that restates a constant",
+   "net_line_delta": -9,
+   "outcome": "fix w3_12"
+  },
+  {
+   "id": "comp-phase-aa.82",
+   "severity": "minor",
+   "location": "sc-composer-beads/src/error_json.rs:28-47:",
+   "summary": "comp-zt8be F5: minor sc-composer-beads/src/error_json.rs:28-47: ErrorJson hand-writes a four-key serialize_map for fields that derive Serial",
+   "net_line_delta": -5,
+   "outcome": "fix w3_12"
+  },
+  {
+   "id": "comp-phase-aa.83",
+   "severity": "minor",
+   "location": "sc-composer-beads/src/error/messages_tests.rs:1:",
+   "summary": "comp-zt8be F6: minor sc-composer-beads/src/error/messages_tests.rs:1: test-only file lacks #![cfg(test)] so sc-lint counts its 60 test lines",
+   "net_line_delta": 0,
+   "outcome": "fix w3_12"
+  }
+ ],
+ "net_line_delta": -51
+}
