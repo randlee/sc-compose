@@ -7,12 +7,14 @@
   {
    "crate": "sc-compose-reports",
    "production_lines": 2133,
-   "limit": 2352
+   "limit": 2352,
+   "lines": 2133
   },
   {
    "crate": "sc-compose",
    "production_lines": 5065,
-   "limit": 5120
+   "limit": 5120,
+   "lines": 5065
   }
  ],
  "findings": [
