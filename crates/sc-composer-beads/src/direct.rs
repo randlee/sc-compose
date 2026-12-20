@@ -502,7 +502,6 @@ fn active_formulas_with_runner(
                 crate::BeadStage::ResolveActiveRegistry,
                 executable,
                 None,
-                false,
             )
         })?;
     if output.exit_status != Some(0) {

@@ -5,9 +5,7 @@ use crate::contract::{
     BeadComposeReceipt, BeadComposeRequest, BeadOperation, BeadOutcome, BeadStage, BeadStageReceipt,
 };
 use crate::error::{BeadComposeError, where_failed};
-use crate::execute::{
-    NormalizedRequest, ReceiptDraft, StageFailure, append_variables, run_stage_with_output,
-};
+use crate::execute::{NormalizedRequest, ReceiptDraft, append_variables, run_stage_with_output};
 use crate::paths::public_path_buf;
 use crate::runner::{CommandSpec, ProcessRunner};
 use crate::snapshot::InputSnapshot;
@@ -29,19 +27,15 @@ pub(crate) fn execute_pour(
         .as_ref()
         .ok_or_else(codes::beads_formula_name_required)?;
     let where_spec = registry_where_spec(&bd, &normalized.working_directory);
-    let where_output = match run_stage_with_output(
-        runner,
-        StageFailure::ResolveActiveRegistry,
-        &where_spec,
-        &mut stages,
-    )? {
-        Ok(output) => output,
-        Err(outcome) => {
-            return Ok(
-                ReceiptDraft::new(request, normalized.rendered_formula, stages).finish(outcome),
-            );
-        }
-    };
+    let where_output =
+        match run_stage_with_output(runner, codes::BEADS_WHERE_FAILED, &where_spec, &mut stages)? {
+            Ok(output) => output,
+            Err(outcome) => {
+                return Ok(
+                    ReceiptDraft::new(request, normalized.rendered_formula, stages).finish(outcome),
+                );
+            }
+        };
     let active_beads_dir = match active_registry(&where_output.stdout) {
         Ok(path) => path,
         Err(source) => {
@@ -148,9 +142,9 @@ fn run_registry_pour(
         working_directory: normalized.working_directory,
     };
     let failure = if preview {
-        StageFailure::PreviewPour
+        codes::BEADS_PREVIEW_POUR_FAILED
     } else {
-        StageFailure::Pour
+        codes::BEADS_POUR_FAILED
     };
     let outcome = run_stage_with_output(runner, failure, &pour, &mut stages)?
         .err()

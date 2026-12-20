@@ -396,16 +396,10 @@ pub(crate) fn classify_process_error(
     stage: crate::BeadStage,
     executable: &Path,
     presented_message: Option<String>,
-    legacy_limit: bool,
 ) -> crate::BeadComposeError {
     let executable = executable.display();
     if let Some(limit_bytes) = output_limit_bytes(&error) {
-        let limit = if legacy_limit {
-            PROCESS_OUTPUT_LIMIT_BYTES
-        } else {
-            limit_bytes
-        };
-        crate::error::process_output_limit(stage, limit)
+        crate::error::process_output_limit(stage, limit_bytes)
     } else if is_post_spawn_error(&error) {
         crate::codes::beads_bd_capture_failed(executable, &error).with_source(error)
     } else if error.kind() == io::ErrorKind::InvalidInput {
@@ -522,6 +516,16 @@ mod tests {
         let ordinary = std::io::Error::other("ordinary failure");
         assert_eq!(super::output_limit_bytes(&limited), Some(123));
         assert_eq!(super::output_limit_bytes(&ordinary), None);
+        let classified = super::classify_process_error(
+            limited,
+            crate::BeadStage::Validate,
+            std::path::Path::new("bd"),
+            None,
+        );
+        assert_eq!(
+            classified.message(),
+            crate::error::process_output_limit(crate::BeadStage::Validate, 123).message(),
+        );
     }
 
     #[test]

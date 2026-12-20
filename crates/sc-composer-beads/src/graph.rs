@@ -223,7 +223,7 @@ fn execute_revision_plan(
                 before: conflict.existing.clone(),
                 after: conflict.requested.clone(),
             };
-            return graph_plan_changed(crate::GraphConflictReason::PlanChanged, vec![change]);
+            return graph_plan_changed(crate::GraphConflictReason::PlanChanged, &[change]);
         }
         error
     })?;
@@ -257,7 +257,7 @@ fn check_revision_preflight(
         if !changes.is_empty() {
             return Err(graph_plan_changed(
                 crate::GraphConflictReason::PlanChanged,
-                changes,
+                &changes,
             ));
         }
     } else if matches!(
@@ -515,7 +515,6 @@ impl Runtime<'_> {
                 self.stage,
                 &self.bd,
                 Some(stderr.clone()),
-                false,
             );
             self.stages.push(process_receipt(
                 self.stage,
@@ -786,7 +785,7 @@ mod presentation_tests {
         };
         let error = crate::execute::run_stage_with_output(
             &FailedCapture,
-            crate::execute::StageFailure::Cook,
+            codes::BEADS_COOK_FAILED,
             &spec,
             &mut Vec::new(),
         )

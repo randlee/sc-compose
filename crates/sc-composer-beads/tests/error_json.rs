@@ -196,3 +196,12 @@ fn conflict_and_dry_run_recovery_describe_the_actual_operation() {
     let json = serde_json::to_value(sc_composer_beads::ErrorJson(&preview)).unwrap();
     assert!(!json.to_string().contains("earlier writes"));
 }
+
+#[test]
+fn error_json_preserves_key_order_and_null_fields() {
+    let error = sc_composer_beads::codes::beads_unknown_schema("future");
+    assert_eq!(
+        serde_json::to_string(&sc_composer_beads::ErrorJson(&error)).unwrap(),
+        r#"{"code":"BEADS_UNKNOWN_SCHEMA","message":"unsupported Beads composition schema `future`","details":null,"recovery":null}"#,
+    );
+}

@@ -138,6 +138,8 @@ All notable changes to this project will be documented in this file.
 
 - sc-composer no longer exports Delimiters, discover_tokens_with, validate_with_observer_and_delimiters, JSON_LEGACY_WARNING, ObservationEvent or ObservationSink; none had a caller in the CLI, the wheels or atm-core.
 
+- sc-composer-beads no longer exports GraphChanges, a detail that nothing read (the same changes stay in the --json details); `error::graph_plan_changed` now takes `&[GraphChange]` instead of `Vec<GraphChange>`.
+
 ## [1.9.0] - 2026-11-16
 
 ### Added
