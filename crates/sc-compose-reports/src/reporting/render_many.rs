@@ -523,7 +523,7 @@ mod tests {
             &metadata_error,
             &format!(
                 "invalid metadata in {}",
-                Path::new("docs/input.toml").display()
+                Path::new("docs").join("input.toml").display()
             ),
         );
 

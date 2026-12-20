@@ -305,7 +305,9 @@ mod tests {
             create_error.to_string(),
             format!(
                 "failed to write {}",
-                create_root.join("reports/latest/demo").display()
+                create_root
+                    .join(super::layout::latest_report_root("demo"))
+                    .display()
             )
         );
         assert!(
