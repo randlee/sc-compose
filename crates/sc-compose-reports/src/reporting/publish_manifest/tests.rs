@@ -11,6 +11,10 @@ use super::archive::latest_archive_root;
 use super::files::{artifact_publish_path, build_manifest_files};
 use super::model::{PublishManifest, PublishManifestFile, PublishManifestReport};
 
+fn report_metadata_path(root: &Path, report_id: &str) -> PathBuf {
+    root.join(crate::reporting::output::latest_report_root(report_id).join("report.json"))
+}
+
 #[test]
 fn artifact_publish_error_preserves_typed_output_source() {
     use std::error::Error;
@@ -287,7 +291,7 @@ fn publish_manifest_error_messages_and_sources_stay_compatible() {
         &index_error,
         &format!(
             "failed to read report metadata {}",
-            root.join("reports/latest/smoke/report.json").display()
+            report_metadata_path(&root, "smoke").display()
         ),
         sc_composer::codes::ERR_CONFIG_PARSE,
     );
@@ -311,7 +315,7 @@ fn publish_manifest_error_messages_and_sources_stay_compatible() {
     )
     .unwrap();
     let no_cause = crate::reporting::index::build_report_index(&invalid_root).unwrap_err();
-    let expected_path = invalid_root.join("reports/latest/smoke/report.json");
+    let expected_path = report_metadata_path(&invalid_root, "smoke");
     assert_eq!(
         no_cause.to_string(),
         format!(

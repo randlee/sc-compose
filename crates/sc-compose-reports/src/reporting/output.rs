@@ -331,7 +331,9 @@ mod tests {
             write_error.to_string(),
             format!(
                 "failed to write {}",
-                write_root.join("reports/latest/demo/report.json").display()
+                write_root
+                    .join(super::layout::latest_report_root("demo").join("report.json"))
+                    .display()
             )
         );
         assert!(
