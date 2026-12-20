@@ -224,6 +224,8 @@ fn create_dir(path: &Path) {
 fn publish_manifest_error_messages_and_sources_stay_compatible() {
     use std::error::Error;
 
+    const SMOKE_METADATA_PATH: &str = "reports/latest/smoke/report.json";
+
     fn check<E: Error + 'static>(error: &sc_error::Error, message: &str, code: sc_error::Code) {
         assert_eq!(error.to_string(), message);
         assert_eq!(error.code(), Some(code));
@@ -280,7 +282,7 @@ fn publish_manifest_error_messages_and_sources_stay_compatible() {
     fs::create_dir_all(root.join("reports/catalog")).unwrap();
     fs::write(
         root.join(crate::reporting::catalog::REPORT_CATALOG_RELATIVE_PATH),
-        "[[report]]\nid='smoke'\nkind='custom'\nproducer='test'\nrequired=true\nentrypoint='reports/latest/smoke/index.html'\nmetadata='reports/latest/smoke/report.json'\n",
+        format!("[[report]]\nid='smoke'\nkind='custom'\nproducer='test'\nrequired=true\nentrypoint='reports/latest/smoke/index.html'\nmetadata='{SMOKE_METADATA_PATH}'\n"),
     )
     .unwrap();
     fs::create_dir_all(root.join("reports/latest/smoke")).unwrap();
@@ -291,7 +293,7 @@ fn publish_manifest_error_messages_and_sources_stay_compatible() {
         &index_error,
         &format!(
             "failed to read report metadata {}",
-            report_metadata_path(&root, "smoke").display()
+            root.join(SMOKE_METADATA_PATH).display()
         ),
         sc_composer::codes::ERR_CONFIG_PARSE,
     );
@@ -300,7 +302,7 @@ fn publish_manifest_error_messages_and_sources_stay_compatible() {
     fs::create_dir_all(invalid_root.join("reports/catalog")).unwrap();
     fs::write(
         invalid_root.join(crate::reporting::catalog::REPORT_CATALOG_RELATIVE_PATH),
-        "[[report]]\nid='smoke'\nkind='custom'\nproducer='test'\nrequired=true\nentrypoint='reports/latest/smoke/index.html'\nmetadata='reports/latest/smoke/report.json'\n",
+        format!("[[report]]\nid='smoke'\nkind='custom'\nproducer='test'\nrequired=true\nentrypoint='reports/latest/smoke/index.html'\nmetadata='{SMOKE_METADATA_PATH}'\n"),
     )
     .unwrap();
     fs::create_dir_all(invalid_root.join("reports/latest/smoke")).unwrap();
