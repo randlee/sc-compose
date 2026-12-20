@@ -42,8 +42,7 @@ fn write_if_missing(
 ) -> Result<(), CommandError> {
     let path = workspace_root.join(relative);
     if !path.exists() {
-        crate::path_utils::write_creating_parent(&path, contents.as_bytes())
-            .map_err(error::write)?;
+        crate::path_utils::write_creating_parent(&path, contents.as_bytes())?;
         created_paths.push(relative.to_owned());
     }
     Ok(())

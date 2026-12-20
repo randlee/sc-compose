@@ -37,10 +37,7 @@ pub(crate) fn finalize_with_context(
     request: &FinalizeReportRequest,
     context: &str,
 ) -> Result<MaterializedReport, ReportsError> {
-    finalize_report_outputs(root, request).map_err(|error| match error.into_write() {
-        Ok((_, io)) => error::render_write(context.to_owned(), io),
-        Err(other) => error::config(context.to_owned(), other),
-    })
+    finalize_report_outputs(root, request).map_err(|error| error::classify(error, context))
 }
 
 pub fn init_report_scaffold(root: &Path) -> Result<ReportsInitResult, ReportsError> {
@@ -101,8 +98,7 @@ pub fn run_smoke_report(
         .extend_from_slice(allowed_roots);
     let result = compose_with_observer(&request, observer)?;
     let entrypoint = workspace_root.join(SMOKE_ENTRYPOINT_RELATIVE_PATH);
-    crate::path_utils::write_creating_parent(&entrypoint, result.rendered_text.as_bytes())
-        .map_err(error::write)?;
+    crate::path_utils::write_creating_parent(&entrypoint, result.rendered_text.as_bytes())?;
 
     let artifacts = vec![PathBuf::from(SMOKE_ENTRYPOINT_RELATIVE_PATH)];
     let materialized = finalize_with_context(

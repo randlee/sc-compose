@@ -2,24 +2,18 @@ use crate::messages::STATE_AS;
 use crate::reporting::spec::{ReportSpec, SqlQuerySpec, StateMachineSpec};
 use std::collections::BTreeMap;
 
-#[derive(Debug, thiserror::Error)]
-#[error("{message}")]
-pub struct MermaidRenderError {
-    message: String,
-}
-
-pub fn render_mermaid(spec: &ReportSpec) -> Result<String, MermaidRenderError> {
+pub fn render_mermaid(spec: &ReportSpec) -> Result<String, crate::ReportsError> {
     match spec {
         ReportSpec::StateMachine(spec) => render_state_machine(spec),
         ReportSpec::SqlQuery(spec) => render_sql_query(spec),
     }
 }
 
-fn render_state_machine(spec: &StateMachineSpec) -> Result<String, MermaidRenderError> {
+fn render_state_machine(spec: &StateMachineSpec) -> Result<String, crate::ReportsError> {
     if spec.states.is_empty() {
-        return Err(MermaidRenderError {
-            message: "state_machine specs must define at least one state".to_owned(),
-        });
+        return Err(sc_composer::codes::err_config_parse(
+            "state_machine specs must define at least one state",
+        ));
     }
 
     let mut seen = BTreeMap::new();
@@ -74,11 +68,11 @@ fn render_state_machine(spec: &StateMachineSpec) -> Result<String, MermaidRender
     Ok(lines.join("\n"))
 }
 
-fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, MermaidRenderError> {
+fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, crate::ReportsError> {
     if spec.query.tables_read.is_empty() && spec.query.tables_written.is_empty() {
-        return Err(MermaidRenderError {
-            message: "sql_query specs must define at least one read or write table".to_owned(),
-        });
+        return Err(sc_composer::codes::err_config_parse(
+            "sql_query specs must define at least one read or write table",
+        ));
     }
 
     let mut seen = BTreeMap::new();
@@ -134,14 +128,14 @@ fn check_node_id(
     seen: &mut BTreeMap<String, (String, &'static str)>,
     input: &str,
     role: &'static str,
-) -> Result<String, MermaidRenderError> {
+) -> Result<String, crate::ReportsError> {
     let node = sanitize_node_id(input);
     if let Some((previous, previous_role)) = seen.get(&node)
         && (previous != input || *previous_role != role)
     {
-        return Err(MermaidRenderError {
-            message: format!("node IDs {previous:?} and {input:?} collide as {node:?}"),
-        });
+        return Err(sc_composer::codes::err_config_parse(format!(
+            "node IDs {previous:?} and {input:?} collide as {node:?}"
+        )));
     }
     seen.insert(node.clone(), (input.to_owned(), role));
     Ok(node)

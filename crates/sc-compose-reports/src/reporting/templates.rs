@@ -1,5 +1,7 @@
 use crate::messages::{
-    REPO_TEMPLATE, REPORTING_TEMPLATES_MUST, REPORTING_TEMPLATES_MUST_2, TEMPLATE_MUST_END,
+    REPO_TEMPLATE, REPORT_CATALOG_PARSE, REPORT_CATALOG_READ, REPORT_TEMPLATE_FAMILY,
+    REPORT_TEMPLATE_PATH, REPORT_TEMPLATE_READ, REPORTING_TEMPLATES_MUST,
+    REPORTING_TEMPLATES_MUST_2, TEMPLATE_MUST_END,
 };
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -8,7 +10,7 @@ use sc_composer::NamedTemplateAsset;
 use serde_json::Value;
 
 use crate::path_utils::{is_normalized_relative_path, to_forward_slash};
-use crate::reporting::catalog::{CatalogError, REPORT_CATALOG_RELATIVE_PATH};
+use crate::reporting::catalog::REPORT_CATALOG_RELATIVE_PATH;
 use crate::reporting::report_context::ReportTemplateContext;
 
 use super::template_constants::{FAMILIES, TEMPLATES};
@@ -22,26 +24,6 @@ pub struct ResolvedTemplate {
     pub uses_report_context: bool,
 }
 
-#[derive(Debug, thiserror::Error)]
-pub enum TemplateError {
-    #[error(transparent)]
-    Catalog(#[from] CatalogError),
-    #[error("{0}")]
-    InvalidSelector(String),
-    #[error("unknown shared template family '{family}'; supported families: {}", supported.join(", "))]
-    UnknownSharedFamily {
-        family: String,
-        supported: Vec<&'static str>,
-    },
-    #[error("failed to read report template {}", path.display())]
-    ReadTemplate {
-        path: PathBuf,
-        source: std::io::Error,
-    },
-    #[error("invalid report template path {}: {message}", path.display())]
-    InvalidTemplatePath { path: PathBuf, message: String },
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum TemplateSelector {
     Shared { family: String },
@@ -51,7 +33,7 @@ enum TemplateSelector {
 pub fn resolve_template_selector(
     root: &Path,
     selector: &str,
-) -> Result<ResolvedTemplate, TemplateError> {
+) -> Result<ResolvedTemplate, crate::ReportsError> {
     match parse_template_selector(selector)? {
         TemplateSelector::Shared { family } => resolve_shared_family(&family),
         TemplateSelector::RepoPath(path) => resolve_repo_template(root, &path, false),
@@ -61,7 +43,7 @@ pub fn resolve_template_selector(
 pub fn resolve_template_family(
     root: &Path,
     family: &str,
-) -> Result<ResolvedTemplate, TemplateError> {
+) -> Result<ResolvedTemplate, crate::ReportsError> {
     let config_path = root.join(REPORT_CATALOG_RELATIVE_PATH);
     let selector = match std::fs::read_to_string(&config_path) {
         Ok(contents) => lookup_family_selector(&config_path, &contents, family)?,
@@ -69,11 +51,10 @@ pub fn resolve_template_family(
             family: family.to_owned(),
         },
         Err(source) => {
-            return Err(CatalogError::Read {
-                path: config_path,
+            return Err(crate::error::config(
+                sc_error::fill(REPORT_CATALOG_READ, &[&config_path.display()]),
                 source,
-            }
-            .into());
+            ));
         }
     };
 
@@ -83,16 +64,16 @@ pub fn resolve_template_family(
     }
 }
 
-fn parse_template_selector(selector: &str) -> Result<TemplateSelector, TemplateError> {
+fn parse_template_selector(selector: &str) -> Result<TemplateSelector, crate::ReportsError> {
     if selector.is_empty() {
-        return Err(TemplateError::InvalidSelector(
-            "template selector must not be empty".to_owned(),
+        return Err(sc_composer::codes::err_config_parse(
+            "template selector must not be empty",
         ));
     }
     if let Some(family) = selector.strip_prefix("shared:") {
         if family.is_empty() {
-            return Err(TemplateError::InvalidSelector(
-                "shared template selector must include a family name".to_owned(),
+            return Err(sc_composer::codes::err_config_parse(
+                "shared template selector must include a family name",
             ));
         }
         return Ok(TemplateSelector::Shared {
@@ -106,13 +87,15 @@ fn lookup_family_selector(
     catalog_path: &Path,
     contents: &str,
     family: &str,
-) -> Result<TemplateSelector, TemplateError> {
+) -> Result<TemplateSelector, crate::ReportsError> {
     let document = toml::from_str::<
         crate::reporting::catalog::CatalogDocument<crate::reporting::catalog::Reporting>,
     >(contents)
-    .map_err(|source| CatalogError::Parse {
-        path: catalog_path.to_path_buf(),
-        source: Box::new(source),
+    .map_err(|source| {
+        crate::error::config(
+            sc_error::fill(REPORT_CATALOG_PARSE, &[&catalog_path.display()]),
+            source,
+        )
     })?;
     let Some(entry) = document.reporting.templates.get(family) else {
         return Ok(TemplateSelector::Shared {
@@ -121,25 +104,36 @@ fn lookup_family_selector(
     };
     let (source, path) = (entry.source.as_deref(), entry.path.as_deref());
     match (source, path) {
-        (Some(_), Some(_)) => Err(TemplateError::Catalog(CatalogError::Invalid(
-            sc_error::fill(REPORTING_TEMPLATES_MUST, &[&family]),
+        (Some(_), Some(_)) => Err(sc_composer::codes::err_config_parse(sc_error::fill(
+            REPORTING_TEMPLATES_MUST,
+            &[&family],
         ))),
         (Some(source), None) => parse_template_selector(source),
         (None, Some(path)) => Ok(TemplateSelector::RepoPath(PathBuf::from(path))),
-        (None, None) => Err(TemplateError::Catalog(CatalogError::Invalid(
-            sc_error::fill(REPORTING_TEMPLATES_MUST_2, &[&family]),
+        (None, None) => Err(sc_composer::codes::err_config_parse(sc_error::fill(
+            REPORTING_TEMPLATES_MUST_2,
+            &[&family],
         ))),
     }
 }
 
-fn resolve_shared_family(family: &str) -> Result<ResolvedTemplate, TemplateError> {
+fn resolve_shared_family(family: &str) -> Result<ResolvedTemplate, crate::ReportsError> {
     let (name, text) = FAMILIES
         .iter()
         .find(|(name, _)| *name == family)
         .and_then(|(_, template)| TEMPLATES.iter().find(|(name, _)| name == template))
-        .ok_or_else(|| TemplateError::UnknownSharedFamily {
-            family: family.to_owned(),
-            supported: FAMILIES.iter().map(|(name, _)| *name).collect(),
+        .ok_or_else(|| {
+            sc_composer::codes::err_config_parse(sc_error::fill(
+                REPORT_TEMPLATE_FAMILY,
+                &[
+                    &family,
+                    &FAMILIES
+                        .iter()
+                        .map(|(name, _)| *name)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                ],
+            ))
         })?;
     Ok(ResolvedTemplate {
         template_name: (*name).to_owned(),
@@ -154,26 +148,35 @@ fn resolve_repo_template(
     root: &Path,
     template_path: &Path,
     uses_report_context: bool,
-) -> Result<ResolvedTemplate, TemplateError> {
+) -> Result<ResolvedTemplate, crate::ReportsError> {
     if !is_normalized_relative_path(template_path) {
-        return Err(TemplateError::InvalidTemplatePath {
-            path: template_path.to_path_buf(),
-            message: "template path must be a normalized relative path".to_owned(),
-        });
+        return Err(sc_composer::codes::err_config_parse(sc_error::fill(
+            REPORT_TEMPLATE_PATH,
+            &[
+                &template_path.display(),
+                &"template path must be a normalized relative path",
+            ],
+        )));
     }
     let absolute = root.join(template_path);
-    let template_text =
-        std::fs::read_to_string(&absolute).map_err(|source| TemplateError::ReadTemplate {
-            path: absolute.clone(),
+    let template_text = std::fs::read_to_string(&absolute).map_err(|source| {
+        crate::error::config(
+            sc_error::fill(REPORT_TEMPLATE_READ, &[&absolute.display()]),
             source,
-        })?;
+        )
+    })?;
     let output_extension = output_extension_from_name(
         template_path
             .file_name()
             .and_then(|value| value.to_str())
-            .ok_or_else(|| TemplateError::InvalidTemplatePath {
-                path: template_path.to_path_buf(),
-                message: "template path must end in a UTF-8 filename".to_owned(),
+            .ok_or_else(|| {
+                sc_composer::codes::err_config_parse(sc_error::fill(
+                    REPORT_TEMPLATE_PATH,
+                    &[
+                        &template_path.display(),
+                        &"template path must end in a UTF-8 filename",
+                    ],
+                ))
             })?,
     )?;
     Ok(ResolvedTemplate {
@@ -185,9 +188,9 @@ fn resolve_repo_template(
     })
 }
 
-fn output_extension_from_name(file_name: &str) -> Result<String, TemplateError> {
+fn output_extension_from_name(file_name: &str) -> Result<String, crate::ReportsError> {
     let stripped = file_name.strip_suffix(".j2").ok_or_else(|| {
-        TemplateError::InvalidSelector(sc_error::fill(TEMPLATE_MUST_END, &[&file_name]))
+        sc_composer::codes::err_config_parse(sc_error::fill(TEMPLATE_MUST_END, &[&file_name]))
     })?;
     Ok(Path::new(stripped)
         .extension()

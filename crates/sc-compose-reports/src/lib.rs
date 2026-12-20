@@ -93,12 +93,7 @@ pub fn reports_finalize(
     root: &Path,
     options: ReportsFinalizeOptions,
 ) -> Result<MaterializedReport, ReportsError> {
-    reporting::output::finalize_report_outputs(root, &options).map_err(|source| {
-        match source.into_write() {
-            Ok((text, io)) => error::render_write(text, io),
-            Err(other) => error::config(messages::REPORT_FINALIZE_FAILED.to_owned(), other),
-        }
-    })
+    reporting::init::finalize_with_context(root, &options, messages::REPORT_FINALIZE_FAILED)
 }
 /// Render a semantic report spec.
 /// # Errors
@@ -117,21 +112,13 @@ pub fn report_render_many(
     root: &Path,
     source_set: &SourceSetDefinition,
 ) -> Result<RenderManyResult, ReportsError> {
-    reporting::render_many::render_many(root, source_set).map_err(|source| {
-        match source.into_write() {
-            Ok((text, io)) => error::render_write(text, io),
-            Err(other) => error::config(messages::REPORT_RENDER_MANY_FAILED.to_owned(), other),
-        }
-    })
+    reporting::render_many::render_many(root, source_set)
+        .map_err(|source| error::classify(source, messages::REPORT_RENDER_MANY_FAILED))
 }
 /// Publish a report manifest.
 /// # Errors
 /// Returns an error when the manifest cannot be built or written.
 pub fn reports_publish_manifest(root: &Path) -> Result<PublishManifestResult, ReportsError> {
-    reporting::publish_manifest::write_publish_manifest(root).map_err(|source| {
-        match source.into_write() {
-            Ok((text, io)) => error::render_write(text, io),
-            Err(other) => error::config(messages::REPORT_MANIFEST_FAILED.to_owned(), other),
-        }
-    })
+    reporting::publish_manifest::write_publish_manifest(root)
+        .map_err(|source| error::classify(source, messages::REPORT_MANIFEST_FAILED))
 }

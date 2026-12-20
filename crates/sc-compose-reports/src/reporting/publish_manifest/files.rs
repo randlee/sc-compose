@@ -3,12 +3,12 @@ use std::path::{Path, PathBuf};
 use crate::reporting::index::ReportIndexEntry;
 use crate::reporting::output::{latest_report_root, validate_artifact};
 
-use super::error::PublishManifestError;
 use super::model::PublishManifestFile;
+use crate::messages::MANIFEST_ARTIFACT;
 
 pub(super) fn build_manifest_files(
     entry: &ReportIndexEntry,
-) -> Result<Vec<PublishManifestFile>, PublishManifestError> {
+) -> Result<Vec<PublishManifestFile>, crate::ReportsError> {
     let latest_report_root = latest_report_root(&entry.report_id);
     let publish_root = PathBuf::from("reports").join(&entry.report_id);
 
@@ -35,13 +35,12 @@ pub(super) fn artifact_publish_path(
     artifact: &Path,
     latest_report_root: &Path,
     publish_root: &Path,
-) -> Result<PathBuf, PublishManifestError> {
+) -> Result<PathBuf, crate::ReportsError> {
     let relative = validate_artifact(artifact, latest_report_root).map_err(|source| {
-        PublishManifestError::Artifact {
-            report_id: report_id.to_owned(),
-            path: artifact.to_path_buf(),
-            source: Box::new(source),
-        }
+        crate::error::config(
+            sc_error::fill(MANIFEST_ARTIFACT, &[&report_id, &artifact.display()]),
+            source,
+        )
     })?;
     Ok(publish_root.join(relative))
 }

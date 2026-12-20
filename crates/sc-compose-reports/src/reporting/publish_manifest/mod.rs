@@ -1,5 +1,4 @@
 mod archive;
-mod error;
 mod files;
 pub(crate) mod model;
 #[cfg(test)]
