@@ -3,11 +3,13 @@
 use crate::messages::{INVALID_TEMPLATE_INIT, VALUES_COULD_NOT, VALUES_NOT_FOUND};
 use std::path::Path;
 
+use crate::codes;
+use crate::details::ErrorExt;
 use crate::template_header::{TemplateHeader, serialize_header};
 use crate::types::{default_pass_number, normalize_pass_number};
 use crate::{
-    ComposeError, ConfigError, DiagnosticCode, FrontmatterInitResult, RecoveryHint,
-    RecoveryHintKind, VariableName, is_json_template_path,
+    ComposeError, FrontmatterInitResult, RecoveryHint, RecoveryHintKind, VariableName,
+    is_json_template_path,
 };
 
 /// Options for converting literal values into a template.
@@ -36,17 +38,17 @@ impl TemplateInitPass {
     pub fn try_new(
         pass_number: u8,
         pairs: impl IntoIterator<Item = (String, String)>,
-    ) -> Result<Self, ConfigError> {
+    ) -> Result<Self, ComposeError> {
         let variables = pairs
             .into_iter()
             .map(|(name, value)| {
                 VariableName::new(name.clone())
                     .map(|name| (name, value))
                     .map_err(|error| {
-                        ConfigError::new(
-                            DiagnosticCode::ErrConfigParse,
-                            crate::fill(INVALID_TEMPLATE_INIT, &[&name, &error]),
-                        )
+                        codes::err_config_parse(sc_error::fill(
+                            INVALID_TEMPLATE_INIT,
+                            &[&name, &error],
+                        ))
                     })
             })
             .collect::<Result<_, _>>()?;
@@ -95,21 +97,17 @@ pub fn template_init(
 ) -> Result<FrontmatterInitResult, ComposeError> {
     let TemplateInitOptions { force, dry_run } = options;
     if passes.is_empty() {
-        return Err(ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            "template-init requires at least one --pass N group",
-        )
-        .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-            key: "pass one or more --pass N groups followed by --var key=value replacements"
-                .to_owned(),
-        }))
-        .into());
+        return Err(
+            codes::err_config_parse("template-init requires at least one --pass N group")
+                .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+                    key:
+                        "pass one or more --pass N groups followed by --var key=value replacements"
+                            .to_owned(),
+                })),
+        );
     }
-    let edit = crate::template_edit::TemplateEdit::load(
-        path.as_ref(),
-        force,
-        DiagnosticCode::ErrConfigParse,
-    )?;
+    let edit =
+        crate::template_edit::TemplateEdit::load(path.as_ref(), force, codes::ERR_CONFIG_PARSE)?;
     let canonical = &edit.path;
     let contents = &edit.contents;
     let replacements = plan_replacements(passes);
@@ -165,7 +163,7 @@ fn apply_replacements(
     original: &str,
     replacements: &[PlannedReplacement],
     consume_json_string_quotes: bool,
-) -> Result<String, ConfigError> {
+) -> Result<String, ComposeError> {
     let mut missing = Vec::new();
     for replacement in replacements {
         if !original.contains(&replacement.value) {
@@ -173,10 +171,10 @@ fn apply_replacements(
         }
     }
     if !missing.is_empty() {
-        return Err(ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            crate::fill(VALUES_NOT_FOUND, &[&missing.join(", ")]),
-        ));
+        return Err(codes::err_config_parse(sc_error::fill(
+            VALUES_NOT_FOUND,
+            &[&missing.join(", ")],
+        )));
     }
 
     let mut occupied = Vec::<(usize, usize)>::new();
@@ -201,10 +199,10 @@ fn apply_replacements(
     }
 
     if !unavailable.is_empty() {
-        return Err(ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            crate::fill(VALUES_COULD_NOT, &[&unavailable.join(", ")]),
-        ));
+        return Err(codes::err_config_parse(sc_error::fill(
+            VALUES_COULD_NOT,
+            &[&unavailable.join(", ")],
+        )));
     }
 
     planned.sort_by_key(|(start, _, _)| *start);
@@ -262,7 +260,7 @@ fn find_available_spans(
 fn build_stacked_frontmatter(
     passes: &[TemplateInitPass],
     is_json_template: bool,
-) -> Result<String, ConfigError> {
+) -> Result<String, ComposeError> {
     let single_pass_compat =
         passes.len() == 1 && normalize_pass_number(passes[0].pass_number) == default_pass_number();
     if single_pass_compat {
@@ -511,7 +509,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
     }
 
     #[test]
@@ -570,7 +568,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
     }
 
     #[test]

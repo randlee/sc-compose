@@ -149,7 +149,7 @@ fn index_entry(
         if metadata.report_id != report.id {
             return Err(ReportIndexError::InvalidMetadata {
                 path: root.join(&report.metadata),
-                message: sc_composer::fill(REPORT_ID_DOES, &[&metadata.report_id, &report.id]),
+                message: sc_error::fill(REPORT_ID_DOES, &[&metadata.report_id, &report.id]),
             });
         }
         let report_root = latest_report_root(&report.id);

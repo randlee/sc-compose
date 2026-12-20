@@ -7,7 +7,7 @@ use crate::messages::{
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
-use super::{ExtractError, error, raw_text};
+use super::{ComposeError, error, raw_text};
 use crate::types::VariableName;
 
 #[derive(Clone, Copy)]
@@ -25,12 +25,12 @@ impl Format {
             Self::Yaml => &error::YAML,
         }
     }
-    pub(super) fn reject_statements(self, source: &str) -> Result<(), ExtractError> {
+    pub(super) fn reject_statements(self, source: &str) -> Result<(), ComposeError> {
         if source.contains("{%") || source.contains("{#") {
             return Err(self
                 .errors()
                 .template
-                .error(crate::fill(EXTRACTION_DOES_NOT, &[&self.errors().name])));
+                .error(sc_error::fill(EXTRACTION_DOES_NOT, &[&self.errors().name])));
         }
         Ok(())
     }
@@ -120,7 +120,7 @@ pub(super) fn match_document(
     rendered: &Node<'_>,
     format: Format,
     maximum: usize,
-) -> Result<Matched, ExtractError> {
+) -> Result<Matched, ComposeError> {
     let mut matched = Matched {
         captures: Vec::new(),
         compared_values: 0,
@@ -137,7 +137,7 @@ impl Matched {
         template: &Node<'_>,
         rendered: &Node<'_>,
         path: &mut Vec<Segment>,
-    ) -> Result<(), ExtractError> {
+    ) -> Result<(), ComposeError> {
         match (template, rendered) {
             (Node::Map(template), Node::Map(rendered)) => self.map(template, rendered, path)?,
             (Node::List(template), Node::List(rendered)) => self.list(template, rendered, path)?,
@@ -152,7 +152,7 @@ impl Matched {
                 };
                 return Err(self.shape(
                     path,
-                    crate::fill(STRING_CHANGED_TYPE, &[&self.format.errors().name, &kind]),
+                    sc_error::fill(STRING_CHANGED_TYPE, &[&self.format.errors().name, &kind]),
                 ));
             }
             (Node::Null, Node::Null) => self.compared_values += 1,
@@ -162,14 +162,14 @@ impl Matched {
             _ => {
                 return Err(self.shape(
                     path,
-                    crate::fill(VALUE_DOES_NOT, &[&self.format.errors().name]),
+                    sc_error::fill(VALUE_DOES_NOT, &[&self.format.errors().name]),
                 ));
             }
         }
         Ok(())
     }
 
-    fn shape(&self, path: &[Segment], message: impl Into<String>) -> ExtractError {
+    fn shape(&self, path: &[Segment], message: impl Into<String>) -> ComposeError {
         self.format.errors().shape(&format_path(path), message)
     }
 
@@ -178,7 +178,7 @@ impl Matched {
         template: &[(&str, Node<'_>)],
         rendered: &[(&str, Node<'_>)],
         path: &mut Vec<Segment>,
-    ) -> Result<(), ExtractError> {
+    ) -> Result<(), ComposeError> {
         let rendered_by_key = rendered
             .iter()
             .map(|(key, value)| (*key, value))
@@ -196,7 +196,7 @@ impl Matched {
         if rendered.iter().any(|(key, _)| !template_keys.contains(key)) {
             return Err(self.shape(
                 path,
-                crate::fill(
+                sc_error::fill(
                     KEYS_DO_NOT,
                     &[
                         &self.format.errors().name,
@@ -213,7 +213,7 @@ impl Matched {
         template: &[Node<'_>],
         rendered: &[Node<'_>],
         path: &mut Vec<Segment>,
-    ) -> Result<(), ExtractError> {
+    ) -> Result<(), ComposeError> {
         if template.len() != rendered.len() {
             let kind = match self.format {
                 Format::Toml
@@ -229,7 +229,7 @@ impl Matched {
             };
             return Err(self.shape(
                 path,
-                crate::fill(LENGTH_DOES_NOT, &[&self.format.errors().name, &kind]),
+                sc_error::fill(LENGTH_DOES_NOT, &[&self.format.errors().name, &kind]),
             ));
         }
         for (index, (template, rendered)) in template.iter().zip(rendered).enumerate() {
@@ -245,7 +245,7 @@ impl Matched {
         template: &str,
         rendered: &str,
         path: &[Segment],
-    ) -> Result<(), ExtractError> {
+    ) -> Result<(), ComposeError> {
         let errors = self.format.errors();
         let segments = raw_text::parse_raw_text_segments(template)
             .map_err(|error| errors.map_raw_text(error, &format_path(path)))?;
@@ -257,7 +257,7 @@ impl Matched {
         self.compared_values += 1;
         for capture in matched.captures {
             if self.captures.len() >= self.maximum {
-                return Err(errors.input_limit.error(crate::fill(
+                return Err(errors.input_limit.error(sc_error::fill(
                     EXTRACTION_EXCEEDED_THE,
                     &[&self.format.errors().name, &self.maximum],
                 )));
@@ -274,7 +274,7 @@ impl Matched {
         Ok(())
     }
 
-    fn reject_key(&self, key: &str, path: &[Segment]) -> Result<(), ExtractError> {
+    fn reject_key(&self, key: &str, path: &[Segment]) -> Result<(), ComposeError> {
         let errors = self.format.errors();
         let segments = raw_text::parse_raw_text_segments(key)
             .map_err(|error| errors.map_raw_text(error, &format_path(path)))?;
@@ -289,7 +289,7 @@ impl Matched {
             };
             return Err(errors
                 .value
-                .error(crate::fill(PLACEHOLDERS_IN_KEYS, &[&description])));
+                .error(sc_error::fill(PLACEHOLDERS_IN_KEYS, &[&description])));
         }
         Ok(())
     }

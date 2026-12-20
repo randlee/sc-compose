@@ -338,7 +338,10 @@ fn extract_error_text_includes_library_cause() {
         .run();
     assert_eq!(result.status.code(), Some(2));
     let stderr = String::from_utf8(result.stderr).unwrap();
-    assert!(stderr.contains(error.code().as_str()), "{stderr}");
+    assert!(
+        stderr.contains(error.code().expect("coded").wire()),
+        "{stderr}"
+    );
     assert_eq!(stderr.matches(&cause).count(), 1, "{stderr}");
     let result = sc_compose()
         .arg("extract")
@@ -349,7 +352,7 @@ fn extract_error_text_includes_library_cause() {
     assert_eq!(result.status.code(), Some(2));
     let value: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     let diagnostic = &value["diagnostics"][0];
-    assert_eq!(diagnostic["code"], error.code().as_str());
+    assert_eq!(diagnostic["code"], error.code().expect("coded").wire());
     let message = diagnostic["message"].as_str().unwrap();
     assert!(!message.contains(&cause), "{message}");
     let causes = diagnostic["cause"].as_array().unwrap();

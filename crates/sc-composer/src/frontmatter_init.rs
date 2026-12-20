@@ -18,7 +18,7 @@ pub fn frontmatter_init(
     let edit = crate::template_edit::TemplateEdit::load(
         path.as_ref(),
         force,
-        crate::DiagnosticCode::ErrResolveNotFound,
+        crate::codes::ERR_RESOLVE_NOT_FOUND,
     )?;
     let parsed = &edit.parsed;
     let discovered = discover_tokens(parsed.body())
@@ -44,7 +44,7 @@ mod tests {
     use std::path::Path;
 
     use crate::fs_fixture::{temp_root, write_file};
-    use crate::{ComposeError, VariableName, frontmatter_init};
+    use crate::{VariableName, frontmatter_init};
 
     #[test]
     fn dry_run_reports_frontmatter_without_writing_file() {
@@ -74,7 +74,7 @@ mod tests {
         );
 
         let error = frontmatter_init(&template, false, true).unwrap_err();
-        assert!(matches!(error, ComposeError::Config(_)));
+        assert_eq!(error.class(), crate::codes::CONFIG);
     }
 
     #[test]
@@ -104,11 +104,9 @@ mod tests {
 
         let error = frontmatter_init(&missing, false, true).unwrap_err();
 
-        match error {
-            ComposeError::Resolve(error) => {
-                assert_eq!(error.code(), crate::DiagnosticCode::ErrResolveNotFound);
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::RESOLVE);
+            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_NOT_FOUND));
         }
     }
 
@@ -124,11 +122,9 @@ mod tests {
 
         let error = frontmatter_init(&linked, false, true).unwrap_err();
 
-        match error {
-            ComposeError::Resolve(error) => {
-                assert_eq!(error.code(), crate::DiagnosticCode::ErrResolveEscape);
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::RESOLVE);
+            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
         }
     }
 

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use glob::{Pattern, glob};
-use sc_composer::{LoadedTemplateRequest, RenderError, RenderedArtifact, render_loaded_template};
+use sc_composer::{LoadedTemplateRequest, RenderedArtifact, render_loaded_template};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -81,7 +81,7 @@ pub enum RenderManyError {
     #[error("failed to render source entry {}", to_forward_slash(source_path))]
     Render {
         source_path: PathBuf,
-        source: Box<RenderError>,
+        source: Box<sc_error::Error>,
     },
     #[error("failed to load render-many source entry")]
     SourceEntry(#[source] SourceEntryError),
@@ -90,8 +90,12 @@ pub enum RenderManyError {
 }
 
 impl RenderManyError {
-    pub(crate) fn is_write(&self) -> bool {
-        matches!(self, Self::Write(_))
+    pub(crate) fn into_write(self) -> Result<(String, std::io::Error), Self> {
+        let text = self.to_string();
+        match self {
+            Self::Write(error) => Ok((text, error.source)),
+            other => Err(other),
+        }
     }
 }
 
@@ -237,7 +241,7 @@ fn write_manifest(
 fn render_entry(
     entry: &SourceEntry,
     template: &ResolvedTemplate,
-) -> Result<RenderedArtifact, RenderError> {
+) -> Result<RenderedArtifact, sc_error::Error> {
     let context = if template.uses_report_context {
         render_context_map(&context_from_source_entry(entry))
     } else {
@@ -340,12 +344,13 @@ mod tests {
         let mut request = request("template.html.j2");
         request.glob = "[".to_owned();
         let error = crate::report_render_many(&root, &request).unwrap_err();
-        assert_eq!(
-            error.code(),
-            Some(sc_composer::DiagnosticCode::ErrConfigParse)
-        );
+        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        let source = error.source().expect("whole render-many source");
+        let source = source
+            .downcast_ref::<super::RenderManyError>()
+            .expect("typed render-many source");
         assert!(
-            error
+            source
                 .source()
                 .and_then(|cause| cause.downcast_ref::<glob::PatternError>())
                 .is_some()

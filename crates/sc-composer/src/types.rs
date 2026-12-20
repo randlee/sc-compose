@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::diagnostics::Diagnostic;
-use crate::diagnostics::DiagnosticCode;
+
 use crate::renderer::JsonEscapeMode;
 
 /// Caller-provided render input value.
@@ -64,7 +64,7 @@ pub fn input_value_from_yaml(
             match serde_json::from_str::<serde_json::Value>(&value.to_string()) {
                 Ok(serde_json::Value::Number(number)) => Ok(serde_json::Value::Number(number)),
                 _ => Err(InvalidInputValueError::new(
-                    DiagnosticCode::ErrValObjectShape,
+                    crate::codes::ERR_VAL_OBJECT_SHAPE,
                     "expected a JSON-compatible number",
                 )),
             }
@@ -81,7 +81,7 @@ pub fn input_value_from_yaml(
             .map(|(key, value)| {
                 let serde_yaml::Value::String(key) = key else {
                     return Err(InvalidInputValueError::new(
-                        DiagnosticCode::ErrValObjectShape,
+                        crate::codes::ERR_VAL_OBJECT_SHAPE,
                         "expected object/map keys to be strings",
                     ));
                 };
@@ -581,14 +581,14 @@ pub struct InitResult {
 #[derive(Clone, Debug, thiserror::Error)]
 #[error("{message}")]
 pub struct InvalidInputValueError {
-    code: DiagnosticCode,
+    code: sc_error::Code,
     message: String,
 }
 
 impl InvalidInputValueError {
     /// Create a new input-value validation error.
     #[must_use]
-    pub fn new(code: DiagnosticCode, message: impl Into<String>) -> Self {
+    pub fn new(code: sc_error::Code, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
@@ -597,7 +597,7 @@ impl InvalidInputValueError {
 
     /// Return the stable diagnostic code describing the invalid shape.
     #[must_use]
-    pub const fn code(&self) -> DiagnosticCode {
+    pub const fn code(&self) -> sc_error::Code {
         self.code
     }
 
@@ -642,8 +642,6 @@ impl InvalidProfileNameError {
 mod tests {
     use serde_json::json;
     use serde_yaml::from_str;
-
-    use crate::DiagnosticCode;
 
     use super::{
         PassConfig, ProfileKind, ProfileName, RuntimeKind, UnknownVariablePolicy, VariableName,
@@ -841,7 +839,7 @@ mod tests {
 
         let error = input_value_from_yaml(yaml).unwrap_err();
 
-        assert_eq!(error.code(), DiagnosticCode::ErrValObjectShape);
+        assert_eq!(error.code(), crate::codes::ERR_VAL_OBJECT_SHAPE);
     }
 
     #[test]

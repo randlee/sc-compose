@@ -1,25 +1,25 @@
 use crate::messages::{FAILED_TO_CANONICALIZE, FAILED_TO_RESOLVE};
 use std::path::{Path, PathBuf};
 
-use crate::error::ErrorDetail;
+use crate::error;
 
 use crate::ReportsError;
 
 pub fn canonicalize_root(root: &Path) -> Result<PathBuf, ReportsError> {
     std::fs::canonicalize(root).map_err(|error| {
-        ReportsError::config(ErrorDetail::new(error).context(sc_composer::fill(
-            FAILED_TO_CANONICALIZE,
-            &[&root.display()],
-        )))
+        error::config(
+            sc_error::fill(FAILED_TO_CANONICALIZE, &[&root.display()]),
+            error,
+        )
     })
 }
 
 pub fn resolve_relative_path(workspace_root: &Path, path: &Path) -> Result<PathBuf, ReportsError> {
     let joined = workspace_root.join(path);
     std::fs::canonicalize(&joined).map_err(|error| {
-        ReportsError::config(
-            ErrorDetail::new(error)
-                .context(sc_composer::fill(FAILED_TO_RESOLVE, &[&joined.display()])),
+        error::config(
+            sc_error::fill(FAILED_TO_RESOLVE, &[&joined.display()]),
+            error,
         )
     })
 }

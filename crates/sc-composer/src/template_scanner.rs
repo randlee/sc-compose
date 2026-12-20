@@ -430,7 +430,7 @@ mod location_tests {
             assert!(
                 diagnostics
                     .iter()
-                    .any(|item| item.code == crate::DiagnosticCode::WarnLintRedundantFilterChain),
+                    .any(|item| item.code == crate::codes::WARN_LINT_REDUNDANT_FILTER_CHAIN),
                 "{source:?}: {diagnostics:?}"
             );
         }

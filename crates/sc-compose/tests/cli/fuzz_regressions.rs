@@ -52,10 +52,10 @@ fn fuzz_039_human_preview_attach_prints_parent_refusal_reason() {
         .run();
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     let human = String::from_utf8(output.stdout).unwrap();
-    let error = sc_composer_beads::BeadComposeError::GraphParentNotFound {
-        parent: sc_composer_beads::BeadId::new("nosuch").unwrap(),
-    };
-    let envelope = serde_json::to_value(&error).unwrap();
+    let error = sc_composer_beads::error::graph_parent_not_found(
+        &sc_composer_beads::BeadId::new("nosuch").unwrap(),
+    );
+    let envelope = serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap();
     assert!(
         human.contains(&format!("details: {}", envelope["details"])),
         "{human}"

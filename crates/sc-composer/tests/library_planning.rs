@@ -2,10 +2,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use sc_composer::{
-    ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, Diagnostic, DiagnosticCode,
-    DiagnosticSeverity, NoopObserver, ProfileKind, ProfileName, RenderCheckReport,
-    RepositoryLintOutcome, VariableName, apply_builtin_overrides, checked_validate,
-    derived_output_path, lint_repository_templates, lint_request, planned_init_changes,
+    ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, Diagnostic, DiagnosticSeverity,
+    NoopObserver, ProfileKind, ProfileName, RenderCheckReport, RepositoryLintOutcome, VariableName,
+    apply_builtin_overrides, checked_validate, derived_output_path, lint_repository_templates,
+    lint_request, planned_init_changes,
 };
 
 fn request(root: &Path, name: &str, source: &str) -> ComposeRequest {
@@ -53,7 +53,7 @@ fn checked_validation_classifies_all_outcomes_and_retains_supplied_diagnostics()
             .insert(VariableName::new("value").unwrap(), serde_json::json!(1));
         let supplied = Diagnostic::new(
             DiagnosticSeverity::Warning,
-            DiagnosticCode::WarnLintRedundantFilterChain,
+            sc_composer::codes::WARN_LINT_REDUNDANT_FILTER_CHAIN,
             "caller diagnostic",
         );
         let report = checked_validate(
@@ -76,7 +76,10 @@ fn repository_lint_uses_request_analyzer_and_keeps_warnings_nonfatal() {
     let request = request(&root, "auto.json.j2", "{\"value\": \"{{ value }}\"}");
     let diagnostics = lint_request(&request).unwrap();
     assert_eq!(diagnostics.len(), 1);
-    assert_eq!(diagnostics[0].code, DiagnosticCode::ErrJsonModeContract);
+    assert_eq!(
+        diagnostics[0].code,
+        sc_composer::codes::ERR_JSON_MODE_CONTRACT
+    );
     assert_eq!(
         diagnostics[0].path.as_ref().unwrap(),
         &root.join("auto.json.j2")
@@ -117,9 +120,11 @@ fn builtin_overrides_output_paths_and_init_planning_are_callable_without_cli_sta
     );
     let error = apply_builtin_overrides(&mut request, &[("OTHER".to_owned(), "no".to_owned())])
         .unwrap_err();
-    assert_eq!(error.code(), DiagnosticCode::ErrConfigParse);
-    let error: sc_composer::ComposeError = error.into();
-    assert_eq!(error.diagnostics()[0].code, DiagnosticCode::ErrConfigParse);
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+    assert_eq!(
+        sc_composer::diagnostics(&error)[0].code,
+        sc_composer::codes::ERR_CONFIG_PARSE
+    );
     assert_eq!(
         derived_output_path(&request, None, "unused"),
         PathBuf::from("note.md")

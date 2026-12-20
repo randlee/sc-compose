@@ -7,7 +7,11 @@ use crate::contract::{
     BeadGraphNode, BeadGraphProvenance, BeadId, BeadNodeAction, GraphDependencyType, GraphEndpoint,
     MissingEdge, PROVENANCE_KEY, StepId,
 };
-use crate::error::{BeadComposeError, GraphConflictReason, GraphRelationInvalidReason, messages};
+use crate::error::{
+    BeadComposeError, EdgeConflict, GraphCommand, GraphConflictReason, GraphRelationInvalidReason,
+    graph_apply_failed, graph_conflict, graph_edge_conflict, graph_edge_missing,
+    graph_parent_not_found, graph_relation_invalid, messages,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -126,9 +130,7 @@ pub(super) fn plan(
     if let Some(parent) = &v.parent
         && !found.contains_key(parent)
     {
-        return Err(BeadComposeError::GraphParentNotFound {
-            parent: parent.clone(),
-        });
+        return Err(graph_parent_not_found(parent));
     }
     check_relation_endpoints(v, &found)?;
     if v.repour && v.root.is_none() {
@@ -206,10 +208,10 @@ fn check_relation_endpoints(
             if let BeadEndpoint::Bead(id) = ep
                 && !found.contains_key(id)
             {
-                return Err(BeadComposeError::GraphRelationInvalid {
+                return Err(graph_relation_invalid(
                     index,
-                    reason: GraphRelationInvalidReason::BeadNotFound,
-                });
+                    GraphRelationInvalidReason::BeadNotFound,
+                ));
             }
         }
     }
@@ -300,10 +302,7 @@ fn check_ownership(
                 },
             };
             if let Some(reason) = reason {
-                return Err(BeadComposeError::GraphConflict {
-                    id: id.clone(),
-                    reason,
-                });
+                return Err(graph_conflict(id, reason));
             }
         } else {
             missing.insert(step.id.clone());
@@ -584,7 +583,7 @@ fn finish_edges(
     if absent.is_empty() {
         Ok(edges)
     } else {
-        Err(BeadComposeError::GraphEdgeMissing { edges: absent })
+        Err(graph_edge_missing(absent))
     }
 }
 
@@ -644,11 +643,11 @@ fn validate_post_delta_cycles(
         }
     }
     if has_cycle(&edges) {
-        return Err(BeadComposeError::GraphApplyFailed {
+        return Err(graph_apply_failed(GraphCommand {
             command: Vec::new(),
             status: None,
             cause: messages::PLAN_CYCLE.into(),
-        });
+        }));
     }
     Ok(())
 }
@@ -747,12 +746,12 @@ fn check_edge(
     };
     match existing.get(&(from.clone(), to.clone())) {
         Some(actual) if actual == kind => Ok(true),
-        Some(actual) => Err(BeadComposeError::GraphEdgeConflict {
+        Some(actual) => Err(graph_edge_conflict(EdgeConflict {
             from: from.clone(),
             to: to.clone(),
             existing: actual.clone(),
             requested: kind.clone(),
-        }),
+        })),
         None => {
             absent.push(MissingEdge {
                 from: from.clone(),
@@ -797,8 +796,8 @@ mod tests {
             &BTreeMap::from([(id, json!({"metadata": {}}))]),
         )
         .unwrap_err();
-        assert_eq!(error.code(), "BEADS_GRAPH_CONFLICT");
-        assert_eq!(error.class(), crate::BeadErrorClass::Execution);
+        assert_eq!(crate::error_code(&error), "BEADS_GRAPH_CONFLICT");
+        assert_eq!(error.class(), crate::codes::EXECUTION);
     }
 
     fn graph() -> BeadGraph {

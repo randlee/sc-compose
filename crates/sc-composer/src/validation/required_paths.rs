@@ -1,8 +1,8 @@
-use crate::messages::{MISSING_REQUIRED_NESTED, MISSING_REQUIRED_VARIABLE, REQUIRED_NESTED_FIELD};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
+use crate::codes;
+use crate::diagnostics::{Diagnostic, DiagnosticSeverity};
 use crate::discovery::has_bare_for_loop_over;
 use crate::types::{InputValue, VariableName};
 
@@ -40,16 +40,22 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
         let diagnostic = match status {
             RequiredPathStatus::Satisfied => None,
             RequiredPathStatus::MissingTopLevel => Some((
-                DiagnosticCode::ErrValMissingRequired,
-                crate::fill(MISSING_REQUIRED_VARIABLE, &[&variable]),
+                codes::ERR_VAL_MISSING_REQUIRED,
+                codes::err_val_missing_required(variable)
+                    .message()
+                    .to_owned(),
             )),
             RequiredPathStatus::MissingNested { missing_path } => Some((
-                DiagnosticCode::ErrValMissingNestedField,
-                crate::fill(MISSING_REQUIRED_NESTED, &[&missing_path]),
+                codes::ERR_VAL_MISSING_NESTED_FIELD,
+                codes::err_val_missing_nested_field(&missing_path)
+                    .message()
+                    .to_owned(),
             )),
             RequiredPathStatus::ShapeMismatch { at_path } => Some((
-                DiagnosticCode::ErrValShapeMismatch,
-                crate::fill(REQUIRED_NESTED_FIELD, &[&variable, &at_path]),
+                codes::ERR_VAL_SHAPE_MISMATCH,
+                codes::err_val_shape_mismatch(variable, &at_path)
+                    .message()
+                    .to_owned(),
             )),
         };
         if let Some((code, message)) = diagnostic {
@@ -65,13 +71,12 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
 
         if let Some(value) = array_mismatch {
             diagnostics.push(required_path_diagnostic(
-                DiagnosticCode::ErrValArrayShapeMismatch,
+                codes::ERR_VAL_ARRAY_SHAPE_MISMATCH,
                 origin,
                 variable,
-                format!(
-                    "required variable {variable} is consumed as a list via `{{% for %}}` but received {}",
-                    json_type_name(value)
-                ),
+                codes::err_val_array_shape_mismatch(variable, json_type_name(value))
+                    .message()
+                    .to_owned(),
                 include_chain,
                 source,
             ));
@@ -101,7 +106,7 @@ fn json_type_name(value: &serde_json::Value) -> &'static str {
 }
 
 fn required_path_diagnostic(
-    code: DiagnosticCode,
+    code: sc_error::Code,
     origin: &Path,
     variable: &VariableName,
     message: String,
@@ -185,7 +190,28 @@ mod tests {
 
     use crate::fs_fixture::{temp_root, write_file};
     use crate::test_helpers::{assert_has_code, assert_lacks_code, file_request};
-    use crate::{DiagnosticCode, DiagnosticSeverity, validate};
+    use crate::{DiagnosticSeverity, validate};
+
+    #[test]
+    fn required_path_codes_run_time() {
+        let root = temp_root("required-runtime-codes");
+        write_file(
+            &root.join("template.md.j2"),
+            "---\nrequired_variables: [name, user.name, other.id]\n---\nhello\n",
+        );
+        let mut request = file_request(&root, "template.md.j2");
+        request
+            .vars_input
+            .insert(crate::VariableName::new("user").unwrap(), json!({}));
+        request.vars_input.insert(
+            crate::VariableName::new("other").unwrap(),
+            json!("not an object"),
+        );
+        let report = validate(&request).unwrap();
+        assert_has_code(&report.errors, crate::codes::ERR_VAL_MISSING_REQUIRED);
+        assert_has_code(&report.errors, crate::codes::ERR_VAL_MISSING_NESTED_FIELD);
+        assert_has_code(&report.errors, crate::codes::ERR_VAL_SHAPE_MISMATCH);
+    }
 
     #[test]
     fn required_variable_is_satisfied_by_input_defaults_alias() {
@@ -204,7 +230,7 @@ mod tests {
                 .warnings
                 .iter()
                 .any(|diagnostic| diagnostic.severity == DiagnosticSeverity::Info
-                    && diagnostic.code == DiagnosticCode::InfoValDefaultUsed)
+                    && diagnostic.code == crate::codes::INFO_VAL_DEFAULT_USED)
         );
     }
 
@@ -243,7 +269,7 @@ mod tests {
 
         let report = validate(&request).unwrap();
         assert!(!report.ok);
-        assert_has_code(&report.errors, DiagnosticCode::ErrValMissingNestedField);
+        assert_has_code(&report.errors, crate::codes::ERR_VAL_MISSING_NESTED_FIELD);
     }
 
     #[test]
@@ -266,7 +292,7 @@ mod tests {
             report
                 .errors
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValShapeMismatch })
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_SHAPE_MISMATCH })
         );
     }
 
@@ -281,7 +307,7 @@ mod tests {
             assert!(!report.ok, "{label}: {report:?}");
             assert!(
                 report.errors.iter().any(|diagnostic| {
-                    diagnostic.code == DiagnosticCode::ErrValArrayShapeMismatch
+                    diagnostic.code == crate::codes::ERR_VAL_ARRAY_SHAPE_MISMATCH
                 }),
                 "{label}: {report:?}"
             );
@@ -331,12 +357,11 @@ mod tests {
 
         assert!(!report.ok);
         assert!(
-            report
-                .errors
-                .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValMissingNestedField })
+            report.errors.iter().any(|diagnostic| {
+                diagnostic.code == crate::codes::ERR_VAL_MISSING_NESTED_FIELD
+            })
         );
-        assert_lacks_code(&report.errors, DiagnosticCode::ErrValArrayShapeMismatch);
+        assert_lacks_code(&report.errors, crate::codes::ERR_VAL_ARRAY_SHAPE_MISMATCH);
     }
 
     #[test]
@@ -360,7 +385,7 @@ mod tests {
                 !report
                     .errors
                     .iter()
-                    .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValArrayShapeMismatch),
+                    .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_ARRAY_SHAPE_MISMATCH),
                 "unexpected array-shape diagnostic for {label}: {report:?}"
             );
         }
@@ -402,10 +427,9 @@ mod tests {
         let report = validate(&request).unwrap();
         assert!(!report.ok);
         assert!(
-            report
-                .errors
-                .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValMissingNestedField })
+            report.errors.iter().any(|diagnostic| {
+                diagnostic.code == crate::codes::ERR_VAL_MISSING_NESTED_FIELD
+            })
         );
     }
 
@@ -429,7 +453,7 @@ mod tests {
             report
                 .errors
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValShapeMismatch })
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_SHAPE_MISMATCH })
         );
     }
 
@@ -450,7 +474,7 @@ mod tests {
         assert!(!report.ok);
         assert_eq!(
             report.errors[0].code,
-            DiagnosticCode::ErrValMissingNestedField
+            crate::codes::ERR_VAL_MISSING_NESTED_FIELD
         );
     }
 

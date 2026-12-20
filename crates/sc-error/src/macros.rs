@@ -1,6 +1,6 @@
 //! The `error_codes!` macro and the catalog data it emits.
 
-use crate::row::Severity;
+use crate::row::{Class, Code};
 
 /// Catalog data for one crate, emitted as `codes::CATALOG`; no file is written.
 ///
@@ -12,36 +12,38 @@ pub struct Catalog {
     /// Version of that crate.
     pub version: &'static str,
     /// Declared class names, in declaration order.
-    pub classes: &'static [&'static str],
+    pub classes: &'static [Class],
     /// One entry per declared code, in declaration order.
-    pub errors: &'static [CatalogRow],
+    pub errors: &'static [CatalogEntry],
 }
 
-/// Catalog data for one code.
+/// Catalog-only data for one declared code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CatalogRow {
-    /// Wire spelling.
-    pub code: &'static str,
+pub struct CatalogEntry {
+    /// Declared code and its row data.
+    pub code: Code,
     /// Module path of the macro call site, for example `my_crate::codes`.
     pub module: &'static str,
-    /// Class name.
-    pub class: &'static str,
-    /// Severity.
-    pub severity: Severity,
-    /// Message template.
-    pub message: &'static str,
-    /// Placeholder names in declaration order.
-    pub placeholders: &'static [&'static str],
-    /// Hint template.
-    pub hint: &'static str,
     /// Catalog-only documentation text; empty unless the row declares one.
     pub description: &'static str,
-    /// True when this row is a declared variant sharing an earlier row's wire.
-    pub shares_wire: bool,
 }
 
 /// Support for the macro expansion; not public API.
 pub mod private {
+    use crate::row::Class;
+
+    /// True when a class name occurs in the declared class slice.
+    #[must_use]
+    pub const fn class_declared(class: Class, classes: &[Class]) -> bool {
+        let name = class.name();
+        let (mut found, mut index) = (false, 0);
+        while index < classes.len() {
+            found |= is_name(name.as_bytes(), 0, name.len(), classes[index].name());
+            index += 1;
+        }
+        found
+    }
+
     /// Last element; the macro uses it to let an optional `shares` clause override a default.
     #[must_use]
     pub const fn last<T: Copy, const N: usize>(items: [T; N]) -> T {
@@ -176,17 +178,17 @@ pub mod private {
 /// * `param` names are the placeholders, in the order the constructor takes
 ///   them. `message` and `hint` are string literals using `{param}`
 ///   placeholders (see [`fill`](crate::fill)).
-/// * `CLASS` must be declared in the `classes` block of the same call.
+/// * `CLASS` must be declared in the same call (matching foreign class names also pass).
 /// * `Severity` is `Error`, `Warning` or `Info`.
 ///
 /// # Expansion
 ///
 /// Emits bare items at the call site (a library calls it from `src/codes.rs`,
-/// giving `crate::codes::X`): a `Class` const per class; a `Code` const per
-/// row; `ALL: &[Code]`; `CLASSES: &[Class]`; `CATALOG: Catalog`; and one
-/// `pub fn ctor(param: impl Display, ..) -> Error` per row. Each
-/// class and code owns a hidden `static` row inside its const, so identity
-/// is the row address.
+/// giving `crate::codes::X`): a `Class` const per class; a `Code` const per row;
+/// `ALL: &[Code]`; `CLASSES: &[Class]`; `CATALOG: Catalog`; and one constructor
+/// per row. Catalog entries retain only the code, module and description; all
+/// row data is read through the code getters. Each class and code owns a hidden
+/// `static` row inside its const, so identity is the row address.
 ///
 /// # Examples
 ///
@@ -235,6 +237,22 @@ pub mod private {
 /// }
 /// let _ = parse_bad_token();
 /// ```
+///
+/// A row class must be declared in the same call's classes block:
+///
+/// ```compile_fail,E0080
+/// mod other {
+///     sc_error::error_codes! {
+///         classes { OTHER }
+///         OTHER_X as other_x() => OTHER, Error, "x", "";
+///     }
+/// }
+/// use other::OTHER;
+/// sc_error::error_codes! {
+///     classes { PARSE }
+///     OTHER_X as other_x() => OTHER, Error, "x", "";
+/// }
+/// ```
 #[macro_export]
 macro_rules! error_codes {
     (
@@ -273,6 +291,10 @@ macro_rules! error_codes {
                     $crate::__private::placeholders_match($msg, $hint, &[$(stringify!($param)),*]),
                     "every placeholder in message and hint must be a declared param, and every declared param must appear in message or hint",
                 );
+                const _: () = assert!(
+                    $crate::__private::class_declared($cls, CLASSES),
+                    "row class must be declared in this call's classes block",
+                );
                 #[doc = concat!("Builds `", stringify!($name), "`: ", $msg)]
                 #[allow(clippy::needless_pass_by_value, reason = "generated; callers pass temporaries")]
                 pub fn $ctor($($param: impl ::core::fmt::Display),*) -> $crate::Error {
@@ -288,17 +310,11 @@ macro_rules! error_codes {
             pub const CATALOG: $crate::Catalog = $crate::Catalog {
                 crate_name: env!("CARGO_PKG_NAME"),
                 version: env!("CARGO_PKG_VERSION"),
-                classes: &[$(stringify!($class)),+],
-                errors: &[$($crate::CatalogRow {
-                    code: $crate::__private::last([stringify!($name) $(, stringify!($wire))?]),
+                classes: CLASSES,
+                errors: &[$($crate::CatalogEntry {
+                    code: $name,
                     module: module_path!(),
-                    class: stringify!($cls),
-                    severity: $crate::Severity::$sev,
-                    message: $msg,
-                    placeholders: &[$(stringify!($param)),*],
-                    hint: $hint,
                     description: concat!("" $(, $desc)?),
-                    shares_wire: $crate::__private::last([false $(, !stringify!($wire).is_empty())?]),
                 }),*],
             };
     };

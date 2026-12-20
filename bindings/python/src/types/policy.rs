@@ -12,7 +12,7 @@ use crate::convert::{
     extract_var_map, extract_variable_names, json_to_py,
 };
 use crate::enums::{parse_json_escape_mode, parse_profile_kind, parse_unknown_variable_policy};
-use crate::errors::{coded_error, compose_error_to_pyerr, parse_error, validation_error};
+use crate::errors::{compose_error_to_pyerr, parse_error, validation_error};
 
 pub(crate) fn python_string_repr(py: Python<'_>, value: &str) -> PyResult<String> {
     PyString::new(py, value).repr()?.extract()
@@ -115,12 +115,7 @@ impl PyProfileName {
     pub(crate) fn new(value: &str) -> PyResult<Self> {
         sc_composer::ProfileName::new(value)
             .map(|inner| Self { inner })
-            .map_err(|error| {
-                coded_error(
-                    error.to_string(),
-                    sc_composer::DiagnosticCode::ErrConfigMode,
-                )
-            })
+            .map_err(|error| compose_error_to_pyerr(sc_composer::codes::err_config_mode(error)))
     }
 
     fn __str__(&self) -> String {

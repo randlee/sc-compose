@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::error::{RelationRuleInvalidReason as Reason, messages};
+use crate::codes;
+use crate::error::{RelationRuleInvalidReason as Reason, messages, relation_rule_invalid};
 use crate::execute::NormalizedRequest;
 use crate::paths::public_path_buf;
 use crate::{BeadComposeError, BeadComposeRequest, BeadEndpoint, BeadRelation};
@@ -59,9 +60,9 @@ pub(crate) fn apply(
         .chain(normalized.allowed_roots.iter())
         .any(|root| canonical.starts_with(root))
     {
-        return Err(BeadComposeError::TemplateOutsideWorkingDirectory {
-            path: public_path_buf(&canonical),
-        });
+        return Err(codes::beads_template_outside_working_dir(
+            public_path_buf(&canonical).display(),
+        ));
     }
     let contents = fs::read_to_string(&canonical)
         .map_err(|error| invalid(&canonical, Reason::SidecarInvalid, error))?;
@@ -123,7 +124,7 @@ fn expand(
             invalid(
                 path,
                 Reason::UnknownOption,
-                sc_composer::msg!(messages::UNKNOWN_OPTION, option),
+                sc_error::fill(messages::UNKNOWN_OPTION, &[&option]),
             )
         })?)
     };
@@ -150,7 +151,7 @@ fn append_rules(
                 invalid(
                     path,
                     Reason::EachNotList,
-                    sc_composer::msg!(messages::VARIABLE_NOT_LIST, name),
+                    sc_error::fill(messages::VARIABLE_NOT_LIST, &[&name]),
                 )
             };
             raw.as_array()
@@ -189,7 +190,7 @@ fn format_string(
         invalid(
             path,
             Reason::PlaceholderInvalid,
-            sc_composer::msg!(messages::PLACEHOLDER_INVALID, source),
+            sc_error::fill(messages::PLACEHOLDER_INVALID, &[&source]),
         )
     };
     let mut output = String::with_capacity(source.len());
@@ -237,7 +238,7 @@ fn missing_variable(path: &Path, name: &str) -> BeadComposeError {
     invalid(
         path,
         Reason::VariableMissing,
-        sc_composer::msg!(messages::VARIABLE_MISSING, name),
+        sc_error::fill(messages::VARIABLE_MISSING, &[&name]),
     )
 }
 
@@ -248,21 +249,23 @@ fn scalar_value(value: &Value, name: &str, path: &Path) -> RuleResult<String> {
         Value::Null | Value::Array(_) | Value::Object(_) => Err(invalid(
             path,
             Reason::VariableNotScalar,
-            sc_composer::msg!(messages::VARIABLE_NOT_SCALAR, name),
+            sc_error::fill(messages::VARIABLE_NOT_SCALAR, &[&name]),
         )),
     }
 }
 
 fn invalid(path: &Path, reason: Reason, detail: impl std::fmt::Display) -> BeadComposeError {
-    BeadComposeError::RelationRuleInvalid {
-        path: public_path_buf(path),
-        reason,
-        detail: detail.to_string(),
-    }
+    relation_rule_invalid(&public_path_buf(path), reason, &detail.to_string())
 }
 
 #[cfg(test)]
 mod tests {
+    fn reason_of<T>(result: Result<T, BeadComposeError>) -> Option<Reason> {
+        result
+            .err()
+            .and_then(|error| error.detail::<Reason>().copied())
+    }
+
     use super::*;
     use serde_json::json;
 
@@ -334,68 +337,47 @@ mod tests {
     #[test]
     fn reports_selector_variable_and_placeholder_errors() {
         let sidecar = parse(json!({"options":{"A":{"relations":[]}}}));
-        assert!(matches!(
-            expand(&sidecar, &BTreeMap::new(), &path()),
-            Err(BeadComposeError::RelationRuleInvalid {
-                reason: Reason::OptionRequired,
-                ..
-            })
-        ));
+        assert_eq!(
+            reason_of(expand(&sidecar, &BTreeMap::new(), &path())),
+            Some(Reason::OptionRequired)
+        );
         let mut vars = BTreeMap::from([("option".into(), json!("B"))]);
-        assert!(matches!(
-            expand(&sidecar, &vars, &path()),
-            Err(BeadComposeError::RelationRuleInvalid {
-                reason: Reason::UnknownOption,
-                ..
-            })
-        ));
+        assert_eq!(
+            reason_of(expand(&sidecar, &vars, &path())),
+            Some(Reason::UnknownOption)
+        );
         for option in [json!(1), json!(true)] {
             let vars = BTreeMap::from([("option".into(), option)]);
-            assert!(matches!(
-                expand(&sidecar, &vars, &path()),
-                Err(BeadComposeError::RelationRuleInvalid {
-                    reason: Reason::VariableNotScalar,
-                    ..
-                })
-            ));
+            assert_eq!(
+                reason_of(expand(&sidecar, &vars, &path())),
+                Some(Reason::VariableNotScalar)
+            );
         }
         vars.insert("option".into(), json!("A"));
         let sidecar = parse(
             json!({"relations":[{"from":"step:{vars.missing}","to":"step:b","type":"blocks"}]}),
         );
-        assert!(matches!(
-            expand(&sidecar, &vars, &path()),
-            Err(BeadComposeError::RelationRuleInvalid {
-                reason: Reason::VariableMissing,
-                ..
-            })
-        ));
+        assert_eq!(
+            reason_of(expand(&sidecar, &vars, &path())),
+            Some(Reason::VariableMissing)
+        );
         let sidecar = parse(
             json!({"relations":[{"from":"step:{each}","to":"step:b","type":"blocks","each":"missing"}]}),
         );
-        assert!(matches!(
-            expand(&sidecar, &vars, &path()),
-            Err(BeadComposeError::RelationRuleInvalid {
-                reason: Reason::VariableMissing,
-                ..
-            })
-        ));
+        assert_eq!(
+            reason_of(expand(&sidecar, &vars, &path())),
+            Some(Reason::VariableMissing)
+        );
         let sidecar =
             parse(json!({"relations":[{"from":"step:{each}","to":"step:b","type":"blocks"}]}));
-        assert!(matches!(
-            expand(&sidecar, &vars, &path()),
-            Err(BeadComposeError::RelationRuleInvalid {
-                reason: Reason::PlaceholderInvalid,
-                ..
-            })
-        ));
-        assert!(matches!(
-            format_string("{unknown}", &vars, None, &path()),
-            Err(BeadComposeError::RelationRuleInvalid {
-                reason: Reason::PlaceholderInvalid,
-                ..
-            })
-        ));
+        assert_eq!(
+            reason_of(expand(&sidecar, &vars, &path())),
+            Some(Reason::PlaceholderInvalid)
+        );
+        assert_eq!(
+            reason_of(format_string("{unknown}", &vars, None, &path())),
+            Some(Reason::PlaceholderInvalid)
+        );
     }
 
     #[test]
@@ -417,23 +399,17 @@ mod tests {
             ("value".into(), json!({"nested":true})),
             ("items".into(), json!(["ok", 4])),
         ]);
-        assert!(matches!(
-            format_string("{vars[value]}", &variables, None, &path()),
-            Err(BeadComposeError::RelationRuleInvalid {
-                reason: Reason::VariableNotScalar,
-                ..
-            })
-        ));
+        assert_eq!(
+            reason_of(format_string("{vars[value]}", &variables, None, &path())),
+            Some(Reason::VariableNotScalar)
+        );
         let sidecar = parse(
             json!({"relations":[{"from":"step:{each}","to":"step:ok","type":"blocks","each":"items"}]}),
         );
-        assert!(matches!(
-            expand(&sidecar, &variables, &path()),
-            Err(BeadComposeError::RelationRuleInvalid {
-                reason: Reason::EachNotList,
-                ..
-            })
-        ));
+        assert_eq!(
+            reason_of(expand(&sidecar, &variables, &path())),
+            Some(Reason::EachNotList)
+        );
         let empty = BTreeMap::from([("items".into(), json!([]))]);
         assert!(expand(&sidecar, &empty, &path()).unwrap().is_empty());
     }

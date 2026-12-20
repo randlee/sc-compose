@@ -11,8 +11,8 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use crate::{
-    ComposeResult, Diagnostic, DiagnosticCode, DiagnosticSeverity, OutputFormat, RecoveryHint,
-    RecoveryHintKind, check_rendered_output,
+    ComposeResult, Diagnostic, DiagnosticSeverity, OutputFormat, RecoveryHint, RecoveryHintKind,
+    check_rendered_output,
 };
 
 /// Options for persisting or previewing a completed composition.
@@ -47,7 +47,7 @@ pub struct WriteError {
 
 impl WriteError {
     fn new(
-        code: DiagnosticCode,
+        code: sc_error::Code,
         message: impl Into<String>,
         recovery_hints: Vec<RecoveryHint>,
     ) -> Self {
@@ -67,7 +67,7 @@ impl WriteError {
         let diagnostic = error.diagnostics.first().cloned().unwrap_or_else(|| {
             Diagnostic::new(
                 DiagnosticSeverity::Error,
-                DiagnosticCode::ErrRenderJsonMalformed,
+                crate::codes::ERR_RENDER_JSON_MALFORMED,
                 error.to_string(),
             )
         });
@@ -129,7 +129,7 @@ pub fn write_composed(
     let WriteOptions { dry_run, append } = options;
     if append && output.is_none() {
         return Err(WriteError::new(
-            DiagnosticCode::ErrRenderWrite,
+            crate::codes::ERR_RENDER_WRITE,
             "--append requires an output path",
             Vec::new(),
         ));
@@ -174,7 +174,7 @@ pub fn write_composed(
 
 fn write_output(rendered: &str, output: &Path) -> Result<usize, WriteError> {
     fs::write(output, rendered)
-        .map_err(|error| io_error(crate::fill(FAILED_TO_WRITE, &[&output.display()]), error))?;
+        .map_err(|error| io_error(sc_error::fill(FAILED_TO_WRITE, &[&output.display()]), error))?;
     Ok(rendered.len())
 }
 
@@ -200,11 +200,16 @@ fn append_json_record_with_lock(
         .create(true)
         .truncate(false)
         .open(output)
-        .map_err(|error| io_error(crate::fill(FAILED_TO_OPEN, &[&output.display()]), error))?;
+        .map_err(|error| io_error(sc_error::fill(FAILED_TO_OPEN, &[&output.display()]), error))?;
     lock(&file).map_err(|error| io_error("failed to lock append target".to_owned(), error))?;
     let original_len = file
         .metadata()
-        .map_err(|error| io_error(crate::fill(FAILED_TO_INSPECT, &[&output.display()]), error))?
+        .map_err(|error| {
+            io_error(
+                sc_error::fill(FAILED_TO_INSPECT, &[&output.display()]),
+                error,
+            )
+        })?
         .len();
     if original_len > 0 {
         file.seek(SeekFrom::End(-1))
@@ -214,7 +219,7 @@ fn append_json_record_with_lock(
             .map_err(|error| io_error(ACCESS_APPEND_TARGET.to_owned(), error))?;
         if tail[0] != b'\n' {
             return Err(WriteError::new(
-                DiagnosticCode::ErrRenderAppendNoFinalNewline,
+                crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE,
                 "append target must end with a newline",
                 vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
                     path: output.to_path_buf(),
@@ -237,7 +242,7 @@ fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, Wr
         .map_err(WriteError::from_output_check_error)?;
     if !checked.body().trim_start().starts_with('{') {
         return Err(WriteError::new(
-            DiagnosticCode::ErrRenderAppendNotObject,
+            crate::codes::ERR_RENDER_APPEND_NOT_OBJECT,
             "--append requires the rendered output to be a JSON object",
             vec![RecoveryHint::new(RecoveryHintKind::InspectInput {
                 description: "the rendered output; --append requires a JSON object".to_owned(),
@@ -247,8 +252,8 @@ fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, Wr
     let object: std::collections::BTreeMap<String, Box<serde_json::value::RawValue>> =
         serde_json::from_str(checked.body()).map_err(|error| {
             WriteError::new(
-                DiagnosticCode::ErrRenderJsonMalformed,
-                crate::fill(
+                crate::codes::ERR_RENDER_JSON_MALFORMED,
+                sc_error::fill(
                     FAILED_TO_PARSE,
                     &[&crate::path_utils::display_path(template_path).display()],
                 ),
@@ -274,8 +279,8 @@ fn append_failure(
             error,
         ),
         Err(rollback_error) => WriteError::new(
-            DiagnosticCode::ErrRenderWrite,
-            crate::fill(
+            crate::codes::ERR_RENDER_WRITE,
+            sc_error::fill(
                 FAILED_TO_APPEND,
                 &[
                     &rollback_error,
@@ -318,14 +323,14 @@ fn render_would_change(output: &Path, rendered: &str) -> Result<bool, WriteError
         Ok(existing) => Ok(existing != rendered.as_bytes()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(true),
         Err(error) => Err(io_error(
-            crate::fill(FAILED_TO_READ_4, &[&output.display()]),
+            sc_error::fill(FAILED_TO_READ_4, &[&output.display()]),
             error,
         )),
     }
 }
 
 fn io_error(message: String, source: impl StdError + Send + Sync + 'static) -> WriteError {
-    WriteError::new(DiagnosticCode::ErrRenderWrite, message, Vec::new()).with_source(source)
+    WriteError::new(crate::codes::ERR_RENDER_WRITE, message, Vec::new()).with_source(source)
 }
 
 #[cfg(test)]
@@ -488,7 +493,7 @@ mod tests {
 
         assert_eq!(
             error.diagnostic().code,
-            crate::DiagnosticCode::ErrRenderAppendNotObject
+            crate::codes::ERR_RENDER_APPEND_NOT_OBJECT
         );
         assert_eq!(std::fs::read_to_string(&output).unwrap(), "{\"old\":1}\n");
         assert_eq!(error.diagnostic().path, None);
@@ -515,7 +520,7 @@ mod tests {
 
         assert_eq!(
             error.diagnostic().code,
-            crate::DiagnosticCode::ErrRenderJsonMalformed
+            crate::codes::ERR_RENDER_JSON_MALFORMED
         );
         assert_eq!(
             error.diagnostic().path.as_deref(),
@@ -542,7 +547,7 @@ mod tests {
 
         assert_eq!(
             error.diagnostic().code,
-            crate::DiagnosticCode::ErrRenderAppendNoFinalNewline
+            crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE
         );
         assert_eq!(error.diagnostic().path.as_deref(), Some(output.as_path()));
         assert_eq!(
@@ -565,10 +570,7 @@ mod tests {
             Err(Error::other("truncate failed")),
         );
 
-        assert_eq!(
-            error.diagnostic().code,
-            crate::DiagnosticCode::ErrRenderWrite
-        );
+        assert_eq!(error.diagnostic().code, crate::codes::ERR_RENDER_WRITE);
         assert_eq!(error.diagnostic().path.as_ref(), Some(&output));
         assert!(
             error
@@ -617,10 +619,7 @@ mod tests {
             Error::other("append failed"),
             Ok(()),
         );
-        assert_eq!(
-            error.diagnostic().code,
-            crate::DiagnosticCode::ErrRenderWrite
-        );
+        assert_eq!(error.diagnostic().code, crate::codes::ERR_RENDER_WRITE);
         assert!(error.recovery_hints().is_empty());
         assert!(error.to_string().contains("restored append target"));
         assert!(error.source().unwrap().is::<Error>());
@@ -691,10 +690,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(
-            error.diagnostic().code,
-            crate::DiagnosticCode::ErrRenderWrite
-        );
+        assert_eq!(error.diagnostic().code, crate::codes::ERR_RENDER_WRITE);
         let source = error.source().unwrap().downcast_ref::<Error>().unwrap();
         assert_eq!(source.kind(), expected.kind());
         assert_eq!(source.raw_os_error(), expected.raw_os_error());

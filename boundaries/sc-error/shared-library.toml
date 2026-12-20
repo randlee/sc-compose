@@ -4,7 +4,7 @@ owner_crate_path = "sc_error"
 name = "ScErrorSharedLibrary"
 
 [public]
-facade = "Error,ErrorFields,Class,ClassRow,Code,CodeRow,Severity,fill,uncovered_classes,duplicate_wires,Catalog,CatalogRow,error_codes"
+facade = "Error,ErrorFields,Class,ClassRow,Code,CodeRow,Severity,fill,uncovered_classes,duplicate_wires,Catalog,CatalogEntry,error_codes"
 
 [implementation]
 type = "shared_error_library"
@@ -16,7 +16,7 @@ constructor = "none"
 roots = ["Error", "error_codes"]
 
 [dependencies]
-allowed_dependents = []
+allowed_dependents = ["sc-composer", "sc-compose-config", "sc-composer-beads", "sc-compose-reports", "sc-compose-packs", "sc-compose-py", "sc-compose"]
 allowed_dependencies = []
 forbidden_edges = []
 

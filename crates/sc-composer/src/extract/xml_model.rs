@@ -9,7 +9,7 @@ use quick_xml::events::Event;
 use quick_xml::{Reader, XmlVersion};
 use std::collections::BTreeMap;
 
-use super::{ERRORS, ExtractError};
+use super::{ComposeError, ERRORS};
 
 use super::super::pipeline::MAXIMUM_NESTING_DEPTH;
 
@@ -41,14 +41,14 @@ impl XmlDocument {
     }
 }
 
-pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ExtractError> {
+pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ComposeError> {
     let mut reader = configured_reader(source);
     let mut stack: Vec<XmlElement> = Vec::new();
     let mut root = None;
     let mut elements = Vec::new();
     loop {
         let event = reader.read_event().map_err(|error| {
-            super::malformed_with_source(crate::fill(XML_PARSER_REJECTED, &[&error]), error)
+            super::malformed_with_source(sc_error::fill(XML_PARSER_REJECTED, &[&error]), error)
         })?;
         match event {
             Event::Start(element) => {
@@ -95,7 +95,7 @@ pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ExtractError> {
                 reject_post_root_content(root, &stack)?;
             }
             Event::DocType(_) => {
-                return Err(ExtractError::unsupported(
+                return Err(crate::extract::error::unsupported(
                     "XML DTD declarations are outside the reversible extraction subset",
                     super::unsupported_hint(),
                 ));
@@ -111,7 +111,7 @@ fn finish_document(
     has_open_elements: bool,
     root: Option<XmlElementId>,
     elements: Vec<XmlElement>,
-) -> Result<XmlDocument, ExtractError> {
+) -> Result<XmlDocument, ComposeError> {
     if has_open_elements {
         return Err(super::malformed(
             "XML input ended before all elements closed".to_owned(),
@@ -128,44 +128,44 @@ fn configured_reader(source: &str) -> Reader<&[u8]> {
     reader
 }
 
-fn decode_reference(reference: &quick_xml::events::BytesRef<'_>) -> Result<String, ExtractError> {
+fn decode_reference(reference: &quick_xml::events::BytesRef<'_>) -> Result<String, ComposeError> {
     let name = reference
         .decode()
         .map_err(|error| {
-            super::malformed_with_source(crate::fill(INVALID_XML_ENTITY, &[&error]), error)
+            super::malformed_with_source(sc_error::fill(INVALID_XML_ENTITY, &[&error]), error)
         })?
         .into_owned();
     let value = unescape(&format!("&{name};"))
         .map_err(|error| {
-            super::malformed_with_source(crate::fill(INVALID_XML_ENTITY, &[&error]), error)
+            super::malformed_with_source(sc_error::fill(INVALID_XML_ENTITY, &[&error]), error)
         })?
         .into_owned();
     Ok(value)
 }
 
-fn decode_xml_text(bytes: &[u8]) -> Result<String, ExtractError> {
+fn decode_xml_text(bytes: &[u8]) -> Result<String, ComposeError> {
     let raw = std::str::from_utf8(bytes).map_err(|error| {
-        super::malformed_with_source(crate::fill(INVALID_XML_TEXT, &[&error]), error)
+        super::malformed_with_source(sc_error::fill(INVALID_XML_TEXT, &[&error]), error)
     })?;
     unescape(raw)
         .map(std::borrow::Cow::into_owned)
         .map_err(|error| {
-            super::malformed_with_source(crate::fill(INVALID_XML_TEXT_2, &[&error]), error)
+            super::malformed_with_source(sc_error::fill(INVALID_XML_TEXT_2, &[&error]), error)
         })
 }
 
-fn decode_xml_cdata(bytes: &[u8]) -> Result<String, ExtractError> {
+fn decode_xml_cdata(bytes: &[u8]) -> Result<String, ComposeError> {
     std::str::from_utf8(bytes)
         .map(str::to_owned)
         .map_err(|error| {
-            super::malformed_with_source(crate::fill(INVALID_XML_CDATA, &[&error]), error)
+            super::malformed_with_source(sc_error::fill(INVALID_XML_CDATA, &[&error]), error)
         })
 }
 
 fn reject_post_root_content(
     root: Option<XmlElementId>,
     stack: &[XmlElement],
-) -> Result<(), ExtractError> {
+) -> Result<(), ComposeError> {
     if root.is_some() && stack.is_empty() {
         return Err(super::malformed(
             "XML content appeared after the root element".to_owned(),
@@ -174,26 +174,31 @@ fn reject_post_root_content(
     Ok(())
 }
 
-fn decode_name(bytes: &[u8]) -> Result<String, ExtractError> {
+fn decode_name(bytes: &[u8]) -> Result<String, ComposeError> {
     std::str::from_utf8(bytes)
         .map(str::to_owned)
-        .map_err(|error| super::malformed_with_source(crate::fill(XML_NAME_IS, &[&error]), error))
+        .map_err(|error| {
+            super::malformed_with_source(sc_error::fill(XML_NAME_IS, &[&error]), error)
+        })
 }
 
 fn decode_attributes(
     reader: &Reader<&[u8]>,
     element: &quick_xml::events::BytesStart<'_>,
-) -> Result<BTreeMap<String, String>, ExtractError> {
+) -> Result<BTreeMap<String, String>, ComposeError> {
     let mut attributes = BTreeMap::new();
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|error| {
-            super::malformed_with_source(crate::fill(INVALID_XML_ATTRIBUTE, &[&error]), error)
+            super::malformed_with_source(sc_error::fill(INVALID_XML_ATTRIBUTE, &[&error]), error)
         })?;
         let name = decode_name(attribute.key.as_ref())?;
         let value = attribute
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
             .map_err(|error| {
-                super::malformed_with_source(crate::fill(INVALID_XML_ATTRIBUTE_2, &[&error]), error)
+                super::malformed_with_source(
+                    sc_error::fill(INVALID_XML_ATTRIBUTE_2, &[&error]),
+                    error,
+                )
             })?
             .into_owned();
         attributes.insert(name, value);
@@ -206,7 +211,7 @@ fn attach_element(
     root: &mut Option<XmlElementId>,
     elements: &mut Vec<XmlElement>,
     element: XmlElement,
-) -> Result<(), ExtractError> {
+) -> Result<(), ComposeError> {
     let id = XmlElementId(elements.len());
     elements.push(element);
     if let Some(parent) = stack.last_mut() {
@@ -221,7 +226,7 @@ fn attach_element(
     Ok(())
 }
 
-fn attach_text(stack: &mut [XmlElement], value: String) -> Result<(), ExtractError> {
+fn attach_text(stack: &mut [XmlElement], value: String) -> Result<(), ComposeError> {
     if stack.is_empty() {
         if value.trim().is_empty() {
             return Ok(());
@@ -243,11 +248,11 @@ fn attach_text(stack: &mut [XmlElement], value: String) -> Result<(), ExtractErr
     Ok(())
 }
 
-fn validate_parse_depth(depth: usize) -> Result<(), ExtractError> {
+fn validate_parse_depth(depth: usize) -> Result<(), ComposeError> {
     if depth > MAXIMUM_NESTING_DEPTH {
         return Err(ERRORS
             .input_limit
-            .error(crate::fill(XML_NESTING_DEPTH, &[&MAXIMUM_NESTING_DEPTH])));
+            .error(sc_error::fill(XML_NESTING_DEPTH, &[&MAXIMUM_NESTING_DEPTH])));
     }
     Ok(())
 }

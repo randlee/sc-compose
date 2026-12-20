@@ -4,9 +4,8 @@ use std::path::Path;
 
 use anyhow::anyhow;
 use sc_composer::{
-    Diagnostic, DiagnosticCode, DiagnosticSeverity, ExtractError, ExtractionDiagnostic,
-    ExtractionPathSegment, ExtractionReport, ExtractionSource, RawPathSegment, RecoveryHint,
-    RecoveryHintKind, XmlPathSegment,
+    Diagnostic, DiagnosticSeverity, ExtractionDiagnostic, ExtractionPathSegment, ExtractionReport,
+    ExtractionSource, RawPathSegment, RecoveryHint, RecoveryHintKind, XmlPathSegment,
 };
 
 use crate::CommandError;
@@ -51,11 +50,8 @@ pub(crate) fn run_extract(
 fn read_input(path: &Path, label: &str) -> Result<String, CommandError> {
     std::fs::read_to_string(path).map_err(|error| {
         CommandError::coded_with_hints(
-            anyhow!(error).context(sc_composer::fill(
-                FAILED_TO_READ,
-                &[&label, &path.display()],
-            )),
-            DiagnosticCode::ErrConfigRead,
+            anyhow!(error).context(sc_error::fill(FAILED_TO_READ, &[&label, &path.display()])),
+            sc_composer::codes::ERR_CONFIG_READ,
             vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
                 path: path.to_owned(),
             })],
@@ -73,9 +69,9 @@ fn parse_filter(
             sc_composer::VariableName::new(name).map_err(|error| {
                 CommandError::coded_with_hints(
                     anyhow!("invalid {filter_name} variable `{name}`: {error}"),
-                    DiagnosticCode::ErrExtractInvalidRequest,
+                    sc_composer::codes::ERR_EXTRACT_INVALID_REQUEST,
                     vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                        key: sc_composer::fill(USE_A_VALID, &[&filter_name]),
+                        key: sc_error::fill(USE_A_VALID, &[&filter_name]),
                     })],
                 )
             })
@@ -83,10 +79,17 @@ fn parse_filter(
         .collect()
 }
 
-fn extract_error(error: ExtractError) -> CommandError {
-    let code = error.code();
-    let recovery_hints = error.recovery_hints().to_vec();
-    CommandError::coded_with_hints(anyhow::Error::new(error), code, recovery_hints)
+fn extract_error(error: sc_error::Error) -> CommandError {
+    let detail = error.detail::<ExtractionDiagnostic>().cloned();
+    let mut converted = CommandError::compose(error);
+    if let Some(detail) = detail {
+        converted.diagnostics = vec![Diagnostic::new(
+            DiagnosticSeverity::Error,
+            detail.code,
+            detail.message,
+        )];
+    }
+    converted
 }
 
 fn json_output_error(mut error: CommandError) -> CommandError {
@@ -166,7 +169,7 @@ fn emit_text(
     } else {
         crate::checked_println!("warnings:");
         for diagnostic in &report.diagnostics {
-            crate::checked_println!("  {}: {}", diagnostic.code.as_str(), diagnostic.message);
+            crate::checked_println!("  {}: {}", diagnostic.code.wire(), diagnostic.message);
         }
     }
     Ok(())
@@ -264,7 +267,7 @@ fn source_json(source: &ExtractionSource) -> serde_json::Value {
 
 fn extraction_diagnostic_json(diagnostic: &ExtractionDiagnostic) -> serde_json::Value {
     serde_json::json!({
-        "code": diagnostic.code.as_str(),
+        "code": diagnostic.code.wire(),
         "kind": diagnostic.kind,
         "message": diagnostic.message,
         "occurrence": diagnostic.occurrence.map(|index| index.0),
@@ -284,7 +287,6 @@ mod tests {
     use super::json_output_error;
     use crate::exit_codes::VALIDATION_OR_RENDER_FAIL;
     use anyhow::anyhow;
-    use sc_composer::DiagnosticCode;
 
     #[test]
     fn json_output_error_preserves_diagnostic_and_recovery_metadata() {
@@ -293,8 +295,11 @@ mod tests {
         )));
 
         assert_eq!(error.exit_code, VALIDATION_OR_RENDER_FAIL);
-        assert_eq!(error.diagnostic_code, Some(DiagnosticCode::ErrRenderWrite));
-        assert_eq!(error.diagnostics[0].code, DiagnosticCode::ErrRenderWrite);
+        assert_eq!(error.code, Some(sc_composer::codes::ERR_RENDER_WRITE));
+        assert_eq!(
+            error.diagnostics[0].code,
+            sc_composer::codes::ERR_RENDER_WRITE
+        );
         assert_eq!(error.recovery_hints.len(), 1);
     }
 
@@ -312,7 +317,7 @@ mod tests {
         let code = error.code();
         let cause = error.source().unwrap().to_string();
         let converted = super::extract_error(error);
-        assert_eq!(converted.diagnostic_code, Some(code));
+        assert_eq!(converted.code, code);
         let chain = converted
             .error
             .chain()

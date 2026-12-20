@@ -122,12 +122,12 @@ fn lookup_family_selector(
     let (source, path) = (entry.source.as_deref(), entry.path.as_deref());
     match (source, path) {
         (Some(_), Some(_)) => Err(TemplateError::Catalog(CatalogError::Invalid(
-            sc_composer::fill(REPORTING_TEMPLATES_MUST, &[&family]),
+            sc_error::fill(REPORTING_TEMPLATES_MUST, &[&family]),
         ))),
         (Some(source), None) => parse_template_selector(source),
         (None, Some(path)) => Ok(TemplateSelector::RepoPath(PathBuf::from(path))),
         (None, None) => Err(TemplateError::Catalog(CatalogError::Invalid(
-            sc_composer::fill(REPORTING_TEMPLATES_MUST_2, &[&family]),
+            sc_error::fill(REPORTING_TEMPLATES_MUST_2, &[&family]),
         ))),
     }
 }
@@ -177,7 +177,7 @@ fn resolve_repo_template(
             })?,
     )?;
     Ok(ResolvedTemplate {
-        template_name: sc_composer::fill(REPO_TEMPLATE, &[&to_forward_slash(template_path)]),
+        template_name: sc_error::fill(REPO_TEMPLATE, &[&to_forward_slash(template_path)]),
         template_text,
         supporting_templates: supporting_templates(),
         output_extension,
@@ -187,7 +187,7 @@ fn resolve_repo_template(
 
 fn output_extension_from_name(file_name: &str) -> Result<String, TemplateError> {
     let stripped = file_name.strip_suffix(".j2").ok_or_else(|| {
-        TemplateError::InvalidSelector(sc_composer::fill(TEMPLATE_MUST_END, &[&file_name]))
+        TemplateError::InvalidSelector(sc_error::fill(TEMPLATE_MUST_END, &[&file_name]))
     })?;
     Ok(Path::new(stripped)
         .extension()

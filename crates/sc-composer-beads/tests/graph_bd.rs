@@ -1162,7 +1162,10 @@ fn repour_interrupted_at_a_controlled_boundary_completes_on_rerun() {
             fail_at: 2,
         };
         let error = execute_revision_with_runner(&request, &options, &runner).unwrap_err();
-        assert_eq!(error.code(), "BEADS_GRAPH_APPLY_PARTIAL");
+        assert_eq!(
+            sc_composer_beads::error_code(&error),
+            "BEADS_GRAPH_APPLY_PARTIAL"
+        );
         assert_eq!(w.bead_count(), 5, "the create before the cut was applied");
         assert!(w.leftovers().is_empty());
 
@@ -1313,7 +1316,11 @@ fn repour_unknown_database_refuses_until_explicit_override() {
         );
         let before = w.snapshot();
         let error = execute_graph_revision(&request, &refuse).unwrap_err();
-        assert_eq!(error.code(), "BEADS_GRAPH_DIRTY_UNKNOWN", "{error}");
+        assert_eq!(
+            sc_composer_beads::error_code(&error),
+            "BEADS_GRAPH_DIRTY_UNKNOWN",
+            "{error}"
+        );
         assert_eq!(w.snapshot(), before);
         let allow = sc_composer_beads::GraphRevisionOptions::new(
             target,
@@ -1427,9 +1434,12 @@ fn repour_clean_dirty_database_mode() {
         preview.operation = BeadOperation::PreviewRepour;
         let clean = execute_graph_revision(&preview, &refuse);
         if let Err(error) = &clean
-            && error.code() == "BEADS_GRAPH_DIRTY_UNKNOWN"
+            && sc_composer_beads::error_code(error) == "BEADS_GRAPH_DIRTY_UNKNOWN"
         {
-            println!("\nSC_COMPOSE_MODE_UNSUPPORTED: {} {error}", error.code());
+            println!(
+                "\nSC_COMPOSE_MODE_UNSUPPORTED: {} {error}",
+                sc_composer_beads::error_code(error)
+            );
             return;
         }
         assert_eq!(
@@ -1476,7 +1486,11 @@ fn repour_clean_dirty_database_mode() {
             "inspection must preserve dirty state"
         );
         let error = execute_graph_revision(&request, &refuse).unwrap_err();
-        assert_eq!(error.code(), "BEADS_GRAPH_DIRTY", "{error}");
+        assert_eq!(
+            sc_composer_beads::error_code(&error),
+            "BEADS_GRAPH_DIRTY",
+            "{error}"
+        );
         assert_eq!(w.snapshot(), before);
         let allow = GraphRevisionOptions::new(target, UncommittedPolicy::Allow);
         assert_eq!(

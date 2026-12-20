@@ -120,10 +120,7 @@ pub(super) fn decode_yaml_object(
         .map(|(key, value)| {
             (
                 key.as_str().map(str::to_owned).ok_or_else(|| {
-                    crate::ConfigError::new(
-                        crate::DiagnosticCode::ErrConfigVarfile,
-                        "var-file keys must be strings",
-                    )
+                    crate::codes::err_config_varfile("var-file keys must be strings")
                 }),
                 crate::input_value_from_yaml(value),
             )

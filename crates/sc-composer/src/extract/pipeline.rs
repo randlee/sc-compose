@@ -1,6 +1,6 @@
 //! Shared structural extraction sequencing; format adapters retain their parsers and guards.
 
-use super::{ExtractError, ExtractRequest, ExtractionReport, input_limits, structural};
+use super::{ComposeError, ExtractRequest, ExtractionReport, input_limits, structural};
 use crate::messages::TEMPLATE_FRONTMATTER_IS;
 
 pub(super) const MAXIMUM_NESTING_DEPTH: usize = 64;
@@ -8,7 +8,7 @@ pub(super) const MAXIMUM_NESTING_DEPTH: usize = 64;
 pub(super) const MAXIMUM_INPUT_BYTES: usize = 1_048_576;
 pub(super) const MAXIMUM_OCCURRENCES: usize = 10_000;
 
-pub(super) type ValidateValues<T> = fn(&T, &T) -> Result<(), ExtractError>;
+pub(super) type ValidateValues<T> = fn(&T, &T) -> Result<(), ComposeError>;
 
 pub(super) struct FormatSpec<T> {
     pub(super) format: structural::Format,
@@ -18,11 +18,11 @@ pub(super) struct FormatSpec<T> {
 pub(super) fn extract<T, P, S: Clone>(
     request: &ExtractRequest<'_>,
     spec: &FormatSpec<T>,
-    parse: fn(&str, bool) -> Result<T, ExtractError>,
+    parse: fn(&str, bool) -> Result<T, ComposeError>,
     node: for<'a> fn(&'a T) -> structural::Node<'a>,
     map_path: fn(structural::Segment) -> P,
     source: S,
-) -> Result<ExtractionReport<P, S>, ExtractError> {
+) -> Result<ExtractionReport<P, S>, ComposeError> {
     let label = spec.format.errors().name;
     let errors = spec.format.errors();
     input_limits::validate_input_size(
@@ -43,7 +43,7 @@ pub(super) fn extract<T, P, S: Clone>(
         crate::frontmatter::parse_template_document(request.template).map_err(|error| {
             errors
                 .template
-                .error(crate::fill(TEMPLATE_FRONTMATTER_IS, &[&label, &error]))
+                .error(sc_error::fill(TEMPLATE_FRONTMATTER_IS, &[&label, &error]))
         })?;
     let template = parse(parsed.body(), true)?;
     let rendered = parse(request.rendered, false)?;

@@ -732,6 +732,7 @@ dependencies = [
  "sc-compose-reports",
  "sc-composer",
  "sc-composer-beads",
+ "sc-error",
  "sc-observability",
  "sc-observability-types",
  "serde",
@@ -746,6 +747,7 @@ name = "sc-compose-config"
 version = "1.9.0"
 dependencies = [
  "sc-config",
+ "sc-error",
  "serde_json",
  "tempfile",
 ]
@@ -756,11 +758,11 @@ version = "1.9.0"
 dependencies = [
  "sc-compose-config",
  "sc-composer",
+ "sc-error",
  "serde",
  "serde_json",
  "strsim",
  "tempfile",
- "thiserror",
 ]
 
 [[package]]
@@ -772,6 +774,7 @@ dependencies = [
  "sc-compose-packs",
  "sc-compose-reports",
  "sc-composer",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",
@@ -783,6 +786,7 @@ version = "1.9.0"
 dependencies = [
  "glob",
  "sc-composer",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",
@@ -798,6 +802,7 @@ version = "1.9.0"
 dependencies = [
  "minijinja",
  "quick-xml",
+ "sc-error",
  "sc-sha",
  "serde",
  "serde_json",
@@ -815,6 +820,7 @@ version = "1.9.0"
 dependencies = [
  "process-wrap",
  "sc-composer",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",

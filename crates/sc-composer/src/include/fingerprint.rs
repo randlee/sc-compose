@@ -13,8 +13,9 @@ use sc_sha::{
 };
 
 use super::expansion::ExpansionState;
-use crate::error::{ComposeError, IncludeError};
-use crate::{ConfiningRoot, DiagnosticCode};
+use crate::ConfiningRoot;
+use crate::codes;
+use crate::error::ComposeError;
 
 /// Source-composition identity plus the evidence used to calculate it.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,11 +36,8 @@ impl ExpansionState {
             edges: self.edges.clone(),
         };
         let source_sha = calculate_composition_hash(&manifest).map_err(|error| {
-            ComposeError::from(IncludeError::new(
-                DiagnosticCode::ErrConfigRead,
-                crate::fill(RESOLVED_INCLUDE_MANIFEST, &[&error]),
-                Vec::new(),
-            ))
+            codes::err_config_read(sc_error::fill(RESOLVED_INCLUDE_MANIFEST, &[&error]))
+                .with_class(codes::INCLUDE)
         })?;
 
         Ok(CompositionFingerprint {
@@ -55,7 +53,7 @@ pub(super) fn canonical_source(
     path: &Path,
     root: &Path,
     allowed_roots: &[ConfiningRoot],
-) -> Result<CanonicalSource, IncludeError> {
+) -> Result<CanonicalSource, sc_error::Error> {
     let relative = if let Ok(relative) = path.strip_prefix(root) {
         relative.to_path_buf()
     } else if let Some((index, allowed)) = allowed_roots
@@ -64,32 +62,25 @@ pub(super) fn canonical_source(
         .find(|(_, allowed)| path.starts_with(allowed.as_path()))
     {
         let relative = path.strip_prefix(allowed.as_path()).map_err(|_error| {
-            IncludeError::new(
-                DiagnosticCode::ErrConfigRead,
-                crate::fill(CANNOT_DERIVE_A, &[&path.display()]),
-                Vec::new(),
-            )
+            codes::err_config_read(sc_error::fill(CANNOT_DERIVE_A, &[&path.display()]))
+                .with_class(codes::INCLUDE)
         })?;
-        let mut prefixed = PathBuf::from(crate::fill(ALLOWED_ROOT, &[&index]));
+        let mut prefixed = PathBuf::from(sc_error::fill(ALLOWED_ROOT, &[&index]));
         prefixed.push(relative);
         prefixed
     } else {
-        return Err(IncludeError::new(
-            DiagnosticCode::ErrIncludeEscape,
-            crate::fill(INCLUDE_PATH_IS, &[&path.display()]),
-            Vec::new(),
-        ));
+        return Err(codes::err_include_escape(sc_error::fill(
+            INCLUDE_PATH_IS,
+            &[&path.display()],
+        )));
     };
 
     let value = crate::to_forward_slash(&relative);
     CanonicalTemplatePath::try_from(value)
         .map(CanonicalSource::LocalPath)
         .map_err(|error| {
-            IncludeError::new(
-                DiagnosticCode::ErrConfigRead,
-                crate::fill(INVALID_CANONICAL_INCLUDE, &[&error]),
-                Vec::new(),
-            )
+            codes::err_config_read(sc_error::fill(INVALID_CANONICAL_INCLUDE, &[&error]))
+                .with_class(codes::INCLUDE)
         })
 }
 

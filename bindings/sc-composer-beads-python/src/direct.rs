@@ -55,7 +55,7 @@ fn project_direct(
     result: Result<sc_composer_beads::DirectPourOutcome, sc_composer_beads::BeadComposeError>,
 ) -> PyResult<PyBeadComposeReceipt> {
     let outcome = result.map_err(|error| {
-        if let Some(warning) = error.cleanup_warning() {
+        if let Some(warning) = sc_composer_beads::cleanup_warning(&error) {
             let _ = warn_diagnostics(py, &[warning]);
         }
         rust_error_to_pyerr(py, &error)
@@ -97,13 +97,11 @@ mod tests {
     }
 
     fn cleanup_failed_error() -> BeadComposeError {
-        BeadComposeError::CleanupFailed {
-            error: Box::new(BeadComposeError::BdUnavailable {
-                executable: "missing-bd".into(),
-            }),
-            path: "staging".into(),
-            cleanup: std::io::Error::other("controlled cleanup failure"),
-        }
+        sc_composer_beads::error::cleanup_failed(
+            sc_composer_beads::codes::beads_bd_unavailable("missing-bd"),
+            "staging".into(),
+            std::io::Error::other("controlled cleanup failure"),
+        )
     }
 
     fn warning_recorder(

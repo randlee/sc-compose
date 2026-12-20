@@ -1,10 +1,10 @@
 use pyo3::prelude::*;
 use sc_composer::{
-    DiagnosticCode, DiagnosticSeverity, ExtractFormat, JsonEscapeMode, ProfileKind, RuntimeKind,
+    DiagnosticSeverity, ExtractFormat, JsonEscapeMode, ProfileKind, RuntimeKind,
     UnknownVariablePolicy, VariableSource,
 };
 
-use crate::errors::coded_error;
+use crate::errors::compose_error_to_pyerr;
 
 macro_rules! enum_classes {
     ($($wrapper:ident = $name:literal: $core:ident),+ $(,)?) => {
@@ -15,6 +15,11 @@ macro_rules! enum_classes {
         pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             $(module.add_class::<$wrapper>()?;)+
             $(add_values(module, $name, $core::ALL)?;)+
+            module.add_class::<PyDiagnosticCode>()?;
+            let class = module.getattr("DiagnosticCode")?;
+            for code in sc_composer::codes::ALL.iter().chain(sc_compose_config::codes::ALL) {
+                class.setattr(code.wire().to_ascii_uppercase(), code.wire())?;
+            }
             Ok(())
         }
     };
@@ -27,8 +32,10 @@ enum_classes! {
     PyJsonEscapeMode = "JsonEscapeMode": JsonEscapeMode,
     PyVariableSource = "VariableSource": VariableSource,
     PyDiagnosticSeverity = "DiagnosticSeverity": DiagnosticSeverity,
-    PyDiagnosticCode = "DiagnosticCode": DiagnosticCode,
 }
+
+#[pyclass(name = "DiagnosticCode")]
+pub(crate) struct PyDiagnosticCode;
 
 fn add_values<T: serde::Serialize>(
     module: &Bound<'_, PyModule>,
@@ -53,10 +60,9 @@ fn parse_enum<T: serde::de::DeserializeOwned>(
 
 fn parse_mode<T: serde::de::DeserializeOwned>(value: &str, noun: &str) -> PyResult<T> {
     parse_enum(value, || {
-        coded_error(
-            format!("unknown {noun}: {value}"),
-            sc_composer::DiagnosticCode::ErrConfigMode,
-        )
+        compose_error_to_pyerr(sc_composer::codes::err_config_mode(format!(
+            "unknown {noun}: {value}"
+        )))
     })
 }
 
@@ -82,7 +88,7 @@ pub(crate) fn parse_extract_format(value: &str) -> PyResult<ExtractFormat> {
             format!(
                 "unsupported extraction format `{value}`; use `xml`, `json`, `yaml`, `toml`, or `raw`"
             ),
-            sc_composer::DiagnosticCode::ErrExtractFormatUnsupported,
+            Some(sc_composer::codes::ERR_EXTRACT_FORMAT_UNSUPPORTED),
             vec!["set format to `xml`, `json`, `yaml`, `toml`, or `raw`".to_owned()],
         )
     })
@@ -137,9 +143,10 @@ mod tests {
             .lines()
             .filter_map(|line| line.trim().strip_suffix(": str"))
             .collect::<Vec<_>>();
-        let mut canonical_codes = DiagnosticCode::ALL
+        let mut canonical_codes = sc_composer::codes::ALL
             .iter()
-            .map(|code| code.as_str())
+            .chain(sc_compose_config::codes::ALL)
+            .map(|code| code.wire())
             .collect::<Vec<_>>();
         let mut stub_codes = stub_codes;
         canonical_codes.sort_unstable();

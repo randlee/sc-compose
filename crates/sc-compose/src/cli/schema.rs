@@ -550,7 +550,7 @@ fn pass_arg() -> clap::Arg {
         .action(clap::ArgAction::Append)
         .value_parser(lossy_value_parser().try_map(|value| {
             value.parse::<u8>().map_err(|error| {
-                sc_composer::fill(crate::messages::INVALID_PASS_NUMBER, &[&value, &error])
+                sc_error::fill(crate::messages::INVALID_PASS_NUMBER, &[&value, &error])
             })
         }))
         .hide(true)

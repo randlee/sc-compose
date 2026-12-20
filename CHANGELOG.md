@@ -7,6 +7,8 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Diagnostic deserialization no longer accepts the six moved `WARN_CONFIG_*` wires; these codes live in `sc-compose-config`.
+
 - Added the `sc-error` shared error crate, version 0.1.0.
 
 - Rust `ExtractFormat` and Beads `PourAuthorization` expose `ALL` and `Display` for their wire names.
@@ -46,6 +48,28 @@ All notable changes to this project will be documented in this file.
 - `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
 
 ### Changed
+- sc-compose-reports: ReportsError is now sc_error::Error; ErrorDetail removed.
+
+- Removed ConfigError, IncludeError, ResolveError, ValidationError, RenderError, ExtractError; replacement: `sc_composer::ComposeError` (= `sc_error::Error`); construct with `codes::err_*`.
+- Removed ComposeError variants (Config/Include/Resolve/Validation/Render/Extract); replacement: `Error::class()` against `codes::CONFIG` etc.
+- Removed DiagnosticCode, ALL_CODES, CODE_ROWS, `DiagnosticCode::as_str/class/ALL`; replacement: `sc_error::Code` (`code.wire()`, `code.class()`), `codes::ALL`.
+- Removed ErrorClass; replacement: `sc_error::Class` (`codes::RESOLVE` ..).
+- Removed fill (doc-hidden); replacement: `sc_error::fill` (never panics; `<missing:name>`).
+- Removed accessors `.location() .column() .include_chain() .recovery_hints() .diagnostics() .attempted_paths() .backtrace()`; replacement: `error_location .. diagnostics` free functions; `attempted_paths` read via `Error::detail::<AttemptedPaths>()`; `backtrace` removed.
+- Removed `RenderError` Display "template rendering failed"; replacement: Display is the row message (behaviour change, not contract).
+- Removed Diagnostic deserialize of the six moved WARN_CONFIG_* wires (no product code deserializes a Diagnostic; the only call is the test at diagnostics/envelope.rs:88); replacement: unknown wire is a serde error (CHANGELOG: those six wires live in sc-compose-config).
+- Beads `BeadComposeError` variants are replaced by the `sc_error::Error` alias and typed details.
+- Beads `BeadErrorClass` is replaced by `Error::class()` and `codes::{REQUEST, EXECUTION, ADAPTER}`.
+- Beads `*_CODE` constants and `GRAPH_CODES` move to `codes::*`.
+- Beads `BeadComposeError::code()` is replaced by `error_code` or `Error::code()`.
+- Beads `BeadComposeError::stage()` is replaced by `error_stage`.
+- Beads `BeadComposeError::cleanup_warning()` is replaced by the `cleanup_warning` free function.
+- Serialization of `BeadComposeError` is replaced by the `ErrorJson` wrapper.
+- Beads `CleanupFailed::source()` no longer wraps the primary error; the primary error is returned with cleanup details and a warning.
+- Beads I/O sources are shared through `Arc`; downcast the source to `std::io::Error`.
+- On Windows, Beads now displays verbatim paths with a lowercase drive letter in uppercase, matching sc-compose.
+- sc-compose-packs: PackError is now sc_error::Error; PackError::kind() is pack_error_kind(&error).
+- sc-compose-config: `ConfigWarning::code()` returns `sc_error::Code`; the six `WARN_CONFIG_*` rows moved from sc-composer.
 
 - Test-only: the v1.9.0 error contract fixture and its CLI reader.
 

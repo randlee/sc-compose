@@ -103,17 +103,16 @@ fn store(
 }
 
 fn classified_pack_error(error: &PackError) -> PyErr {
-    let mut message = error.to_string();
+    let mut message = error.fields().message.to_owned();
     let mut cause = std::error::Error::source(error);
     while let Some(current) = cause {
         message.push_str(": ");
         message.push_str(&current.to_string());
         cause = current.source();
     }
-    let hints = error
-        .recovery_hints()
-        .into_iter()
-        .map(|hint| hint.to_string())
+    let hints = sc_composer::recovery_hints(error)
+        .iter()
+        .map(ToString::to_string)
         .collect();
     coded_error_with_hints(message, error.code(), hints)
 }
@@ -217,14 +216,13 @@ mod error_chain_tests {
     fn classified_pack_error_keeps_nested_sources_once() {
         Python::initialize();
         Python::attach(|py| {
-            let error = PackError::Rollback {
-                path: "partial".into(),
-                source: Box::new(PackError::Context {
-                    context: "import context".into(),
-                    source: Box::new(std::io::Error::other("original failure")),
-                }),
-                cleanup: std::io::Error::other("cleanup failure"),
-            };
+            let error = sc_composer::codes::err_config_read(
+                "failed to remove partial import partial: cleanup failure",
+            )
+            .with_source(
+                sc_composer::codes::err_config_read("import context")
+                    .with_source(std::io::Error::other("original failure")),
+            );
             let py_error = classified_pack_error(&error);
             let exception = py_error.value(py);
             let text = exception
@@ -242,7 +240,7 @@ mod error_chain_tests {
                     .unwrap()
                     .extract::<String>()
                     .unwrap(),
-                error.code().as_str()
+                error.code().unwrap().wire()
             );
         });
     }

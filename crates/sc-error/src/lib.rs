@@ -36,7 +36,7 @@ mod row;
 pub use check::{duplicate_wires, uncovered_classes};
 pub use error::{Error, ErrorFields};
 pub use fill::fill;
-pub use macros::{Catalog, CatalogRow};
+pub use macros::{Catalog, CatalogEntry};
 pub use row::{Class, ClassRow, Code, CodeRow, Severity};
 
 #[doc(hidden)]

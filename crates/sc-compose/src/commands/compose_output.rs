@@ -224,7 +224,7 @@ mod diagnostic_text_tests {
     fn text_includes_severity_code_message_path_and_chain() {
         let diagnostic = sc_composer::Diagnostic::new(
             sc_composer::DiagnosticSeverity::Error,
-            sc_composer::DiagnosticCode::ErrIncludeNotFound,
+            sc_composer::codes::ERR_INCLUDE_NOT_FOUND,
             "missing include",
         )
         .with_path("child.j2")

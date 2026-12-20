@@ -1,15 +1,15 @@
 //! Template source linting and repository contract scans.
 
-use crate::messages::{FAILED_TO_SCAN, QUOTED_JSON_PLACEHOLDER, QUOTED_JSON_PLACEHOLDER_2};
+use crate::messages::FAILED_TO_SCAN;
 use std::path::{Path, PathBuf};
 
 use crate::{
-    ComposePolicy, ComposeRequest, ConfiningRoot, Diagnostic, DiagnosticCode, DiagnosticSeverity,
-    JsonEscapeMode, expand_includes, is_json_template_path,
+    ComposePolicy, ComposeRequest, ConfiningRoot, Diagnostic, DiagnosticSeverity, JsonEscapeMode,
+    expand_includes, is_json_template_path,
 };
 use serde_json::{Value, json};
 
-use crate::{ComposeError, ConfigError};
+use crate::ComposeError;
 
 /// Analyze a request and its included template sources.
 ///
@@ -69,7 +69,7 @@ fn lint_finding(path: &Path, mode: JsonEscapeMode, diagnostic: &Diagnostic) -> V
         "mode": mode,
         "location": {"line": diagnostic.line, "column": diagnostic.column},
         "diagnostic": diagnostic,
-        "diagnostic_code": diagnostic.code.as_str(),
+        "diagnostic_code": diagnostic.code.wire(),
         "migration_recommendation": crate::JSON_LEGACY_WARNING,
         "context_backed_render": false,
     })
@@ -102,8 +102,8 @@ fn analyze_template_source(
             diagnostics.push(
                 Diagnostic::new(
                     DiagnosticSeverity::Warning,
-                    DiagnosticCode::WarnLintRedundantFilterChain,
-                    "redundant filter chain `frontmatter_safe | yaml_safe`; recommendation: use `yaml_safe` alone",
+                    crate::codes::WARN_LINT_REDUNDANT_FILTER_CHAIN,
+                    crate::codes::warn_lint_redundant_filter_chain().message(),
                 )
                 .with_path(path)
                 .with_location(line, column)
@@ -120,20 +120,26 @@ fn analyze_template_source(
                 match mode {
                     JsonEscapeMode::Legacy => (
                         DiagnosticSeverity::Warning,
-                        DiagnosticCode::WarnJsonLegacyEscapeMode,
-                        crate::JSON_LEGACY_WARNING.to_owned(),
+                        crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE,
+                        crate::codes::warn_json_legacy_escape_mode()
+                            .message()
+                            .to_owned(),
                     ),
                     JsonEscapeMode::Auto => (
                         DiagnosticSeverity::Error,
-                        DiagnosticCode::ErrJsonModeContract,
-                        crate::fill(QUOTED_JSON_PLACEHOLDER, &[&expression]),
+                        crate::codes::ERR_JSON_MODE_CONTRACT,
+                        crate::codes::err_json_mode_contract(expression)
+                            .message()
+                            .to_owned(),
                     ),
                 }
             } else {
                 (
                     DiagnosticSeverity::Warning,
-                    DiagnosticCode::WarnJsonQuotedPlaceholder,
-                    crate::fill(QUOTED_JSON_PLACEHOLDER_2, &[&expression]),
+                    crate::codes::WARN_JSON_QUOTED_PLACEHOLDER,
+                    crate::codes::warn_json_quoted_placeholder(expression)
+                        .message()
+                        .to_owned(),
                 )
             };
             diagnostics.push(
@@ -209,15 +215,11 @@ pub fn lint_repository_templates(
     allowed_roots: &[crate::ConfiningRoot],
 ) -> Result<TemplateContractsReport, ComposeError> {
     let templates = discover_repository_json_templates(root).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigRead,
-            crate::fill(FAILED_TO_SCAN, &[&error.path.display()]),
-        )
-        .with_source(error.source)
+        crate::codes::err_config_read(sc_error::fill(FAILED_TO_SCAN, &[&error.path.display()]))
+            .with_source(error.source)
     })?;
-    let confining_root = ConfiningRoot::new(root).map_err(|error| {
-        ConfigError::new(DiagnosticCode::ErrConfigMode, error.to_string()).with_source(error)
-    })?;
+    let confining_root = ConfiningRoot::new(root)
+        .map_err(|error| crate::codes::err_config_mode(error.to_string()).with_source(error))?;
     let mut report = TemplateContractsAccumulator::default();
     let mut policy = ComposePolicy::default();
     policy.allowed_roots.extend_from_slice(allowed_roots);
@@ -250,7 +252,7 @@ fn lint_repository_template(
     if matches!(mode, JsonEscapeMode::Legacy) && findings.is_empty() {
         let diagnostic = Diagnostic::new(
             DiagnosticSeverity::Warning,
-            DiagnosticCode::WarnJsonLegacyEscapeMode,
+            crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE,
             crate::JSON_LEGACY_WARNING,
         )
         .with_path(template.to_path_buf());
@@ -344,7 +346,6 @@ fn skip_whitespace(source: &str, mut offset: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::{TemplateContractsAccumulator, discover_repository_json_templates, lint_source};
-    use crate::DiagnosticCode;
     use crate::fs_fixture::temp_root;
     use serde_json::json;
     use std::path::Path;
@@ -359,7 +360,7 @@ mod tests {
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(
             diagnostics[0].code,
-            DiagnosticCode::WarnLintRedundantFilterChain
+            crate::codes::WARN_LINT_REDUNDANT_FILTER_CHAIN
         );
         assert_eq!(diagnostics[0].line, Some(2));
         assert_eq!(diagnostics[0].column, Some(19));
@@ -370,7 +371,7 @@ mod tests {
         let path = Path::new(r"\\?\C:\templates\input.json.j2");
         let diagnostic = crate::Diagnostic::new(
             crate::DiagnosticSeverity::Warning,
-            DiagnosticCode::WarnJsonQuotedPlaceholder,
+            crate::codes::WARN_JSON_QUOTED_PLACEHOLDER,
             "quoted placeholder",
         );
         let finding = super::lint_finding(path, crate::JsonEscapeMode::Auto, &diagnostic);
@@ -462,7 +463,7 @@ mod tests {
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].severity, crate::DiagnosticSeverity::Error);
-        assert_eq!(diagnostics[0].code, DiagnosticCode::ErrJsonModeContract);
+        assert_eq!(diagnostics[0].code, crate::codes::ERR_JSON_MODE_CONTRACT);
         assert_eq!(diagnostics[0].line, Some(1));
         assert_eq!(diagnostics[0].column, Some(12));
     }
@@ -481,7 +482,7 @@ mod tests {
             assert!(
                 diagnostics
                     .iter()
-                    .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrJsonModeContract),
+                    .any(|diagnostic| diagnostic.code == crate::codes::ERR_JSON_MODE_CONTRACT),
                 "template lint misclassified {path}: {diagnostics:?}"
             );
         }
@@ -501,7 +502,7 @@ mod tests {
         assert_eq!(diagnostics[0].severity, crate::DiagnosticSeverity::Warning);
         assert_eq!(
             diagnostics[0].code,
-            crate::DiagnosticCode::WarnJsonLegacyEscapeMode
+            crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE
         );
     }
 
@@ -530,10 +531,7 @@ mod tests {
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].severity, crate::DiagnosticSeverity::Error);
-        assert_eq!(
-            diagnostics[0].code,
-            crate::DiagnosticCode::ErrJsonModeContract
-        );
+        assert_eq!(diagnostics[0].code, crate::codes::ERR_JSON_MODE_CONTRACT);
     }
 
     #[test]
@@ -549,7 +547,7 @@ mod tests {
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(
             diagnostics[0].code,
-            DiagnosticCode::WarnJsonQuotedPlaceholder
+            crate::codes::WARN_JSON_QUOTED_PLACEHOLDER
         );
         assert_eq!(diagnostics[0].severity, crate::DiagnosticSeverity::Warning);
     }

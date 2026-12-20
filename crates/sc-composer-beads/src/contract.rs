@@ -7,7 +7,8 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
-use crate::error::{BeadComposeError, GraphIdField, messages};
+use crate::codes;
+use crate::error::{BeadComposeError, GraphIdField, graph_id_invalid, messages};
 
 /// Stable schema identifier for the Beads composition protocol.
 pub const BEADS_SCHEMA_V1: &str = "sc-compose/beads/v1";
@@ -109,7 +110,7 @@ impl TryFrom<&str> for PourAuthorization {
         if value == Self::CreatePersistentBeads.as_str() {
             Ok(Self::CreatePersistentBeads)
         } else {
-            Err(BeadComposeError::PourAuthorizationInvalid)
+            Err(codes::beads_pour_auth_invalid())
         }
     }
 }
@@ -160,9 +161,7 @@ where
 {
     let parsed = crate::request::BeadVariables::deserialize(deserializer)?;
     match parsed.duplicate {
-        Some(key) => Err(D::Error::custom(
-            BeadComposeError::BeadVariableKeyDuplicate { key },
-        )),
+        Some(key) => Err(D::Error::custom(codes::beads_variable_key_duplicate(key))),
         None => Ok(parsed.values),
     }
 }
@@ -170,10 +169,10 @@ where
 /// Parse a JSON request into the stable Beads composition contract.
 ///
 /// This boundary preserves duplicate runtime-variable keys as
-/// [`BeadComposeError::BeadVariableKeyDuplicate`] instead of exposing a
+/// `BEADS_VARIABLE_KEY_DUPLICATE` instead of exposing a
 /// serializer-specific error to adapters. Invalid authorization sentinels return
-/// [`BeadComposeError::PourAuthorizationInvalid`]; unrecognized relation endpoint
-/// prefixes return [`BeadComposeError::RelationEndpointInvalid`].
+/// `BEADS_POUR_AUTH_INVALID`; unrecognized relation endpoint
+/// prefixes return `BEADS_RELATION_ENDPOINT_INVALID`.
 ///
 /// # Errors
 ///
@@ -258,7 +257,7 @@ pub struct ReceiptOutput<'a> {
 ///
 /// # Errors
 ///
-/// Returns [`BeadComposeError::RelationEndpointInvalid`] for an unrecognized
+/// Returns `BEADS_RELATION_ENDPOINT_INVALID` for an unrecognized
 /// endpoint prefix, or a request-deserialization error for other malformed data.
 pub use crate::request::parse_relations;
 
@@ -425,10 +424,7 @@ macro_rules! graph_string {
                 if ($valid)(&value) {
                     Ok(Self(value))
                 } else {
-                    Err(BeadComposeError::GraphIdInvalid {
-                        field: $field,
-                        value,
-                    })
+                    Err(graph_id_invalid($field, &value))
                 }
             }
 
@@ -491,7 +487,7 @@ impl FormulaName {
     ///
     /// # Errors
     ///
-    /// Returns [`BeadComposeError::GraphIdInvalid`] for a name outside the
+    /// Returns `BEADS_GRAPH_ID_INVALID` for a name outside the
     /// portable grammar on an attach operation.
     pub fn for_operation(
         operation: BeadOperation,
@@ -619,7 +615,7 @@ impl TryFrom<String> for BeadEndpoint {
         if let Some(id) = value.strip_prefix("bead:") {
             return BeadId::new(id).map(Self::Bead);
         }
-        Err(BeadComposeError::RelationEndpointInvalid { value })
+        Err(codes::beads_relation_endpoint_invalid(value))
     }
 }
 

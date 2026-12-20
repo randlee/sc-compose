@@ -56,8 +56,13 @@ pub enum OutputError {
 }
 
 impl OutputError {
-    pub(crate) fn is_write(&self) -> bool {
-        matches!(self, Self::CopyFile { .. } | Self::Write(_))
+    pub(crate) fn into_write(self) -> Result<(String, std::io::Error), Self> {
+        let text = self.to_string();
+        match self {
+            Self::CopyFile { source, .. } => Ok((text, source)),
+            Self::Write(error) => Ok((text, error.source)),
+            other => Err(other),
+        }
     }
 }
 
@@ -137,14 +142,12 @@ mod tests {
     #[test]
     fn report_error_chain_contains_io_cause_once() {
         use std::error::Error;
-        let error = crate::classify(
-            OutputError::Write(crate::path_utils::WriteError {
-                path: PathBuf::from("reports"),
-                source: std::io::Error::other("controlled io failure"),
-            }),
-            OutputError::is_write,
-            None,
-        );
+        let original = OutputError::Write(crate::path_utils::WriteError {
+            path: PathBuf::from("reports"),
+            source: std::io::Error::other("controlled io failure"),
+        });
+        let (text, source) = original.into_write().unwrap();
+        let error = crate::error::render_write(text, source);
         let mut messages = vec![error.to_string()];
         let mut cause = error.source();
         assert!(cause.is_some_and(|source| source.downcast_ref::<std::io::Error>().is_some()));
@@ -325,10 +328,11 @@ mod tests {
             };
             assert_eq!(write.path, expected);
             assert!(error.source().unwrap().is::<std::io::Error>());
-            let classified = crate::classify(error, OutputError::is_write, None);
+            let (text, source) = error.into_write().unwrap();
+            let classified = crate::error::render_write(text, source);
             assert_eq!(
                 classified.code(),
-                Some(sc_composer::DiagnosticCode::ErrRenderWrite)
+                Some(sc_composer::codes::ERR_RENDER_WRITE)
             );
         }
     }

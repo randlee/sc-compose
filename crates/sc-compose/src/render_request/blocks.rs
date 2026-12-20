@@ -1,7 +1,6 @@
 use std::io::Read;
 
 use anyhow::anyhow;
-use sc_composer::DiagnosticCode;
 
 use crate::CommandError;
 use crate::cli::RenderBehaviorArgs;
@@ -30,7 +29,7 @@ impl StdinSource {
         if std::mem::replace(&mut self.consumed, true) {
             return Err(CommandError::coded(
                 anyhow!("guidance and prompt cannot both read from stdin"),
-                DiagnosticCode::ErrRenderStdinDoubleRead,
+                sc_composer::codes::ERR_RENDER_STDIN_DOUBLE_READ,
             ));
         }
         read()
@@ -80,11 +79,13 @@ pub(super) fn read_stdin_to_string() -> Result<String, CommandError> {
     let mut input = String::new();
     std::io::stdin()
         .read_to_string(&mut input)
-        .map_err(|error| CommandError::coded(anyhow!(error), DiagnosticCode::ErrConfigParse))?;
+        .map_err(|error| {
+            CommandError::coded(anyhow!(error), sc_composer::codes::ERR_CONFIG_PARSE)
+        })?;
     Ok(input)
 }
 
 fn read_file_to_string(path: &str) -> Result<String, CommandError> {
     std::fs::read_to_string(path)
-        .map_err(|error| CommandError::coded(anyhow!(error), DiagnosticCode::ErrConfigParse))
+        .map_err(|error| CommandError::coded(anyhow!(error), sc_composer::codes::ERR_CONFIG_PARSE))
 }

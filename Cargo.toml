@@ -23,6 +23,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 serde_yaml = { package = "yaml_serde", version = "=0.10.7" }
 quick-xml = "0.41"
+sc-error = { path = "crates/sc-error", version = "0.1" }
 sc-sha = { path = "crates/sc-sha", version = "=1.9.0" }
 sc-compose-reports = { path = "crates/sc-compose-reports", version = "=1.9.0" }
 sc-compose-packs = { path = "crates/sc-compose-packs", version = "=1.9.0" }

@@ -20,7 +20,7 @@ pub(crate) fn filesystem_failure(
     path: &Path,
     error: &std::io::Error,
     operation: FilesystemOperation,
-) -> (crate::DiagnosticCode, String) {
+) -> (sc_error::Code, String) {
     let class = classify_filesystem_error(path, error);
     (
         filesystem_error_code(class, operation),
@@ -31,20 +31,20 @@ pub(crate) fn filesystem_failure(
 const fn filesystem_error_code(
     class: FilesystemErrorClass,
     operation: FilesystemOperation,
-) -> crate::DiagnosticCode {
-    use crate::DiagnosticCode as Code;
+) -> sc_error::Code {
+    use crate::codes as Code;
     match (class, operation) {
-        (FilesystemErrorClass::PermissionDenied, _) => Code::ErrIncludePermissionDenied,
-        (FilesystemErrorClass::FilesystemLoop, _) => Code::ErrIncludeFilesystemLoop,
+        (FilesystemErrorClass::PermissionDenied, _) => Code::ERR_INCLUDE_PERMISSION_DENIED,
+        (FilesystemErrorClass::FilesystemLoop, _) => Code::ERR_INCLUDE_FILESYSTEM_LOOP,
         (FilesystemErrorClass::InvalidData, FilesystemOperation::IncludeRead) => {
-            Code::ErrConfigRead
+            Code::ERR_CONFIG_READ
         }
         (
             FilesystemErrorClass::IsADirectory,
             FilesystemOperation::IncludeRead | FilesystemOperation::IncludePath,
-        ) => Code::ErrIncludeIsADirectory,
-        (_, FilesystemOperation::ResolvePath) => Code::ErrResolveNotFound,
-        _ => Code::ErrIncludeNotFound,
+        ) => Code::ERR_INCLUDE_IS_A_DIRECTORY,
+        (_, FilesystemOperation::ResolvePath) => Code::ERR_RESOLVE_NOT_FOUND,
+        _ => Code::ERR_INCLUDE_NOT_FOUND,
     }
 }
 

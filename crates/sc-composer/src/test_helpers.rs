@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::diagnostics::{Diagnostic, DiagnosticCode};
+use crate::diagnostics::Diagnostic;
 use crate::fs_fixture::{temp_root, write_file};
 use crate::types::{
     ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, InputValue, VariableName,
@@ -57,16 +57,22 @@ pub(crate) fn validate_template(
     validate(&request).expect("validate test template")
 }
 
-pub(crate) fn assert_has_code(diagnostics: &[Diagnostic], code: DiagnosticCode) {
+pub(crate) fn assert_has_code(diagnostics: &[Diagnostic], code: sc_error::Code) {
     assert!(
         diagnostics.iter().any(|diagnostic| diagnostic.code == code),
         "expected diagnostic code {code:?} in {diagnostics:#?}"
     );
 }
 
-pub(crate) fn assert_lacks_code(diagnostics: &[Diagnostic], code: DiagnosticCode) {
+pub(crate) fn assert_lacks_code(diagnostics: &[Diagnostic], code: sc_error::Code) {
     assert!(
         diagnostics.iter().all(|diagnostic| diagnostic.code != code),
         "unexpected diagnostic code {code:?} in {diagnostics:#?}"
     );
+}
+
+pub(crate) fn attempted_paths(error: &crate::ComposeError) -> &[PathBuf] {
+    error
+        .detail::<crate::AttemptedPaths>()
+        .map_or(&[], |paths| paths.0.as_slice())
 }

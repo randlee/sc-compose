@@ -26,11 +26,11 @@ pub(crate) fn resolve_and_expand(
             &request.policy,
         )
         .inspect_err(|error| {
-            if let ComposeError::Include(include_error) = &error {
+            if error.class() == crate::codes::INCLUDE {
                 observer.on_include_outcome(&IncludeOutcomeEvent {
                     resolved_files: Vec::new(),
-                    include_chain: include_error.include_chain().to_vec(),
-                    code: Some(include_error.code()),
+                    include_chain: crate::details::include_chain(error).to_vec(),
+                    code: error.code(),
                 });
             }
         })?

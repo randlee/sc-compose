@@ -43,6 +43,42 @@ pub(crate) struct ValidationState {
 
 pub(crate) use state::{collect_validation_state, inject_builtin_vars};
 
+pub(crate) fn unbound_variable_message(variable: impl std::fmt::Display) -> String {
+    crate::codes::err_val_unbound_variable(format!("unbound variable: {variable}"))
+        .message()
+        .to_owned()
+}
+
+pub(crate) fn missing_frontmatter_message(subject: &str, path: impl std::fmt::Display) -> String {
+    crate::codes::err_val_missing_frontmatter(subject, path)
+        .message()
+        .to_owned()
+}
+
+pub(crate) fn validation_error(diagnostics: Vec<crate::Diagnostic>) -> crate::ComposeError {
+    use crate::details::ErrorExt;
+    let code = diagnostics
+        .first()
+        .map_or(crate::codes::ERR_VAL_EMPTY, |diagnostic| diagnostic.code);
+    let message = diagnostics
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join("\n");
+    let path = diagnostics
+        .iter()
+        .find_map(|diagnostic| diagnostic.path.clone());
+    let mut error = sc_error::Error::from_code(code, &message)
+        .with_message(&message)
+        .with_detail(crate::ValidationDiagnostics(diagnostics));
+    if let Some(path) = path {
+        error = error.with_recovery_hint(crate::RecoveryHint::new(
+            crate::RecoveryHintKind::InspectPath { path },
+        ));
+    }
+    error
+}
+
 pub(crate) fn validate_expanded_with_delimiters(
     request: &ComposeRequest,
     expanded: &ExpandedTemplate,
@@ -93,7 +129,61 @@ mod tests {
     use crate::fs_fixture::{temp_root, write_file};
     use crate::test_helpers::{file_request, file_request_with_policy};
     use crate::types::ComposePolicy;
-    use crate::{DiagnosticCode, parse_template_document, validate};
+    use crate::{parse_template_document, validate};
+
+    #[test]
+    fn validation_policy_severity_matches_v190() {
+        use crate::{DiagnosticSeverity, UnknownVariablePolicy};
+        let root = temp_root("validation-policy-severity");
+        write_file(
+            &root.join("template.md.j2"),
+            "---\nvariables: { known: { required: false } }\n---\n{{ missing }}\n",
+        );
+        for strict in [false, true] {
+            for policy in [
+                UnknownVariablePolicy::Error,
+                UnknownVariablePolicy::Warn,
+                UnknownVariablePolicy::Ignore,
+            ] {
+                let mut request = file_request_with_policy(
+                    &root,
+                    "template.md.j2",
+                    ComposePolicy {
+                        strict_undeclared_variables: strict,
+                        unknown_variable_policy: policy,
+                        ..ComposePolicy::default()
+                    },
+                );
+                request
+                    .vars_input
+                    .insert(crate::VariableName::new("extra").unwrap(), json!("value"));
+                let report = validate(&request).unwrap();
+                let severity = |code| {
+                    report
+                        .errors
+                        .iter()
+                        .chain(&report.warnings)
+                        .find(|item| item.code == code)
+                        .map(|item| item.severity)
+                };
+                assert_eq!(
+                    severity(crate::codes::ERR_VAL_UNDECLARED_TOKEN),
+                    Some(if strict {
+                        DiagnosticSeverity::Error
+                    } else {
+                        DiagnosticSeverity::Warning
+                    })
+                );
+                let expected = match policy {
+                    UnknownVariablePolicy::Error => Some(DiagnosticSeverity::Error),
+                    UnknownVariablePolicy::Warn => Some(DiagnosticSeverity::Warning),
+                    UnknownVariablePolicy::Ignore => None,
+                };
+                assert_eq!(severity(crate::codes::ERR_VAL_UNBOUND_VARIABLE), expected);
+                assert_eq!(severity(crate::codes::ERR_VAL_EXTRA_INPUT), expected);
+            }
+        }
+    }
 
     #[test]
     fn strict_mode_accepts_approved_loop_context_builtins() {
@@ -175,13 +265,13 @@ mod tests {
             report
                 .errors
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUndeclaredToken })
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_UNDECLARED_TOKEN })
         );
         assert!(
             report
                 .errors
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUndeclaredToken })
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_UNDECLARED_TOKEN })
         );
     }
 
@@ -201,13 +291,13 @@ mod tests {
             report
                 .warnings
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUndeclaredToken })
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_UNDECLARED_TOKEN })
         );
         assert_eq!(
             report
                 .warnings
                 .iter()
-                .filter(|diagnostic| diagnostic.code == DiagnosticCode::InfoValDefaultUsed)
+                .filter(|diagnostic| diagnostic.code == crate::codes::INFO_VAL_DEFAULT_USED)
                 .count(),
             1,
             "{report:?}"
@@ -237,7 +327,7 @@ mod tests {
             report
                 .errors
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUndeclaredToken })
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_UNDECLARED_TOKEN })
         );
     }
 
@@ -337,7 +427,7 @@ mod tests {
             !report
                 .warnings
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValUndeclaredToken)
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_UNDECLARED_TOKEN)
         );
 
         let resolve_result = crate::resolve_template_path(&request).unwrap();
@@ -634,7 +724,7 @@ mod tests {
             report
                 .warnings
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUndeclaredToken })
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_UNDECLARED_TOKEN })
         );
     }
 
@@ -692,7 +782,7 @@ mod tests {
                     .errors
                     .iter()
                     .chain(&report.warnings)
-                    .any(|d| d.code == DiagnosticCode::ErrValUndeclaredToken);
+                    .any(|d| d.code == crate::codes::ERR_VAL_UNDECLARED_TOKEN);
                 assert_eq!(
                     undeclared,
                     !strict || live,
@@ -760,7 +850,7 @@ mod tests {
             reported
                 .errors
                 .iter()
-                .filter(|d| d.code == DiagnosticCode::ErrValMissingRequired)
+                .filter(|d| d.code == crate::codes::ERR_VAL_MISSING_REQUIRED)
                 .count(),
             1
         );

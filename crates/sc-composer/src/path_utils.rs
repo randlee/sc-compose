@@ -9,6 +9,12 @@ pub fn to_forward_slash(path: &Path) -> String {
     path.replace('\\', "/")
 }
 
+/// Return a readable lexical path without performing filesystem I/O.
+#[must_use]
+pub fn public_path_display(path: &Path) -> String {
+    lexical_display(path).to_string_lossy().into_owned()
+}
+
 /// Normalize paths to forward slashes, preserving their input order.
 #[must_use]
 pub fn to_forward_slash_all(paths: &[PathBuf]) -> Vec<String> {
@@ -164,5 +170,29 @@ mod display_tests {
         let retained =
             canonical_display_with(canonical, |_| Err(std::io::Error::other("controlled")));
         assert_eq!(retained, canonical);
+    }
+}
+
+#[cfg(test)]
+mod public_display_tests {
+    use super::*;
+
+    #[test]
+    fn public_path_display_leaves_other_spellings_unchanged() {
+        for path in ["plain", "relative/path", ""] {
+            assert_eq!(public_path_display(Path::new(path)), path);
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn public_path_display_agrees_with_lexical_display() {
+        for (input, expected) in [
+            (r"\\?\C:\x", r"C:\x"),
+            (r"\\?\UNC\server\share\x", r"\\server\share\x"),
+        ] {
+            assert_eq!(public_path_display(Path::new(input)), expected);
+            assert_eq!(Path::new(expected), lexical_display(Path::new(input)));
+        }
     }
 }

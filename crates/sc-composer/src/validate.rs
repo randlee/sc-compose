@@ -148,7 +148,7 @@ mod tests {
         ValidationOutcomeEvent,
     };
     use crate::types::{ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot};
-    use crate::{DiagnosticCode, validate_with_observer};
+    use crate::validate_with_observer;
 
     #[derive(Default)]
     struct CapturingObserver {
@@ -212,7 +212,7 @@ mod tests {
         assert_eq!(observer.validation.len(), 1);
         assert_eq!(
             observer.validation[0].errors[0].code,
-            DiagnosticCode::ErrValMissingRequired
+            crate::codes::ERR_VAL_MISSING_REQUIRED
         );
     }
 }

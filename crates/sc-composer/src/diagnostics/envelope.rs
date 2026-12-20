@@ -53,22 +53,44 @@ impl<T> DiagnosticEnvelope<T> {
 mod tests {
     use serde_json::json;
 
-    use crate::{
-        DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticCode, DiagnosticEnvelope,
-        DiagnosticSeverity,
-    };
+    use crate::{DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticEnvelope, DiagnosticSeverity};
+
+    #[test]
+    fn diagnostic_serde_round_trips_wire() {
+        let original = Diagnostic::new(
+            DiagnosticSeverity::Error,
+            crate::codes::ERR_CONFIG_PARSE,
+            "invalid",
+        );
+        let value = serde_json::to_value(&original).unwrap();
+        assert_eq!(value["code"], "ERR_CONFIG_PARSE");
+        let restored: Diagnostic = serde_json::from_value(value).unwrap();
+        assert_eq!(restored, original);
+    }
+
+    #[test]
+    fn diagnostic_unknown_wire_is_a_serde_error() {
+        let original = Diagnostic::new(
+            DiagnosticSeverity::Error,
+            crate::codes::ERR_CONFIG_PARSE,
+            "invalid",
+        );
+        let mut value = serde_json::to_value(original).unwrap();
+        value["code"] = serde_json::json!("WARN_CONFIG_UNKNOWN_KEY");
+        serde_json::from_value::<Diagnostic>(value).unwrap_err();
+    }
 
     #[test]
     fn error_details_are_optional_and_do_not_duplicate_cause() {
         let mut diagnostics = vec![
             Diagnostic::new(
                 DiagnosticSeverity::Warning,
-                DiagnosticCode::WarnConfigUnknownKey,
+                crate::codes::WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY,
                 "warning",
             ),
             Diagnostic::new(
                 DiagnosticSeverity::Error,
-                DiagnosticCode::ErrConfigRead,
+                crate::codes::ERR_CONFIG_READ,
                 "open failed: missing: missing",
             ),
         ];
@@ -95,7 +117,7 @@ mod tests {
 
         let diagnostic = Diagnostic::new(
             DiagnosticSeverity::Info,
-            DiagnosticCode::InfoValDefaultUsed,
+            crate::codes::INFO_VAL_DEFAULT_USED,
             "default used",
         );
         let envelope: DiagnosticEnvelope<()> = DiagnosticEnvelope::new((), vec![diagnostic]);
@@ -126,7 +148,7 @@ mod tests {
             json!({"ok": false}),
             vec![Diagnostic::new(
                 DiagnosticSeverity::Error,
-                DiagnosticCode::ErrConfigParse,
+                crate::codes::ERR_CONFIG_PARSE,
                 "bad config",
             )],
         );

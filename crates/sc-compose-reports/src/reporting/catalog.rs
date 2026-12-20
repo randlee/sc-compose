@@ -92,7 +92,7 @@ pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogErr
         })?;
 
     let reports: Vec<ReportDefinition> = document.report.ok_or_else(|| {
-        CatalogError::Invalid(sc_composer::fill(
+        CatalogError::Invalid(sc_error::fill(
             MUST_DEFINE_ONE,
             &[&REPORT_CATALOG_RELATIVE_PATH],
         ))
@@ -105,7 +105,7 @@ pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogErr
                 .iter()
                 .any(|(kind, _)| *kind == report.kind)
         {
-            return Err(CatalogError::Invalid(sc_composer::fill(
+            return Err(CatalogError::Invalid(sc_error::fill(
                 REPORT_USES_UNSUPPORTED,
                 &[&report.id, &report.kind],
             )));
@@ -115,14 +115,14 @@ pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, CatalogErr
             ("metadata", &report.metadata),
         ] {
             if !is_normalized_relative_path(path) {
-                return Err(CatalogError::Invalid(sc_composer::fill(
+                return Err(CatalogError::Invalid(sc_error::fill(
                     REPORT_FIELD_MUST,
                     &[&report.id, &field],
                 )));
             }
         }
         if !seen_ids.insert(report.id.clone()) {
-            return Err(CatalogError::Invalid(sc_composer::fill(
+            return Err(CatalogError::Invalid(sc_error::fill(
                 DUPLICATE_REPORT_ID,
                 &[&report.id, &REPORT_CATALOG_RELATIVE_PATH],
             )));

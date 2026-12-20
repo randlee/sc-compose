@@ -8,7 +8,7 @@ rust-version.workspace = true
 repository.workspace = true
 homepage.workspace = true
 description = "One shared error value driven by declared code rows, with a macro that writes each error once."
-readme = "../../README.md"
+readme = "README.md"
 keywords = ["error", "error-codes", "diagnostics"]
 categories = ["rust-patterns"]
 
