@@ -110,6 +110,9 @@ fn normalise_json(value: &mut Value, roots: &[String], io_cause: bool) {
                     tokenise_io_cause(item);
                 } else {
                     normalise_json(item, roots, io_cause);
+                    if key == "cause" {
+                        slash_separators(item, cfg!(windows));
+                    }
                 }
             }
         }
@@ -137,6 +140,17 @@ fn tokenise_io_cause(value: &mut Value) {
             }
         }
         _ => panic!("unexpected I/O cause shape: {value}"),
+    }
+}
+
+/// The template engine spells a relative template name with the host separator; the fixture uses `/`.
+fn slash_separators(value: &mut Value, windows: bool) {
+    match value {
+        Value::String(text) if windows => *text = text.replace('\\', "/"),
+        Value::Array(values) => values
+            .iter_mut()
+            .for_each(|item| slash_separators(item, windows)),
+        _ => {}
     }
 }
 
@@ -498,4 +512,23 @@ fn coverage_names_real_cases_and_known_codes() {
             case.code
         );
     }
+}
+
+#[test]
+fn windows_cause_separators_become_forward_slashes() {
+    let mut cause = json!([
+        "invalid operation: x (in examples\\release-checklist.md.j2:16)",
+        "template raised an exception"
+    ]);
+    slash_separators(&mut cause, true);
+    assert_eq!(
+        cause,
+        json!([
+            "invalid operation: x (in examples/release-checklist.md.j2:16)",
+            "template raised an exception"
+        ])
+    );
+    let mut native = json!(["in examples\\a.j2:1"]);
+    slash_separators(&mut native, false);
+    assert_eq!(native, json!(["in examples\\a.j2:1"]));
 }
