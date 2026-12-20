@@ -33,7 +33,7 @@
       "plugins/sc-publish/.github/workflows/release.yml",
       "plugins/sc-publish/.github/workflows/crates-publish.yml"
     ],
-    "base_commit": "7ab93a75ab81ced88407e38c2f877953f92c25a4",
+    "base_commit": "7209dac3d75fb8c9bb6459c1b267fb6ab1aaa50f",
     "architect": "arch-comp",
     "phase_lead": "team-lead",
     "report_bead": "quality_wave_review",

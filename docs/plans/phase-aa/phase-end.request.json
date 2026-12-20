@@ -17,7 +17,9 @@
       "4"
     ],
     "final_wave_beads": [
-      "hexide_wave_report"
+      "w4_1",
+      "w4_2",
+      "w4_3"
     ],
     "integration_branch": "integrate/phase-aa",
     "base": "develop",
