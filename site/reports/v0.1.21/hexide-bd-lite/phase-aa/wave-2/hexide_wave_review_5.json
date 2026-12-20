@@ -1,0 +1,40 @@
+{
+ "reviewer": "comp-wd055 (hexide-bd-reviewer)",
+ "mode": "aggressive",
+ "scope": "sc-compose-config",
+ "frozen_head": "9d81eb01eb73e62b3f5bf364c3f34a73d9463787",
+ "crates": [
+  {
+   "crate": "sc-compose-config",
+   "lines": 673,
+   "limit": 672
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-aa.88",
+   "severity": "important",
+   "location": "Root",
+   "summary": "comp-wd055 F1 important sc-compose-config/src/load.rs:18-22,444-452: private Root duplicates AllowedRoot, copied field by field in finish",
+   "net_line_delta": -11,
+   "outcome": "fix w3_15"
+  },
+  {
+   "id": "comp-phase-aa.89",
+   "severity": "important",
+   "location": "absolute-or-join",
+   "summary": "comp-wd055 F2 important sc-compose-config/src/load.rs:106-110 and lib.rs:69-73: hand-written absolute-or-join branch repeats Path::join",
+   "net_line_delta": -8,
+   "outcome": "fix w3_15"
+  },
+  {
+   "id": "comp-phase-aa.90",
+   "severity": "minor",
+   "location": "default",
+   "summary": "comp-wd055 F3 minor sc-compose-config/src/lib.rs:271-273: log-root default and SC_LOG_ROOT rule written twice, copies already differ",
+   "net_line_delta": 0,
+   "outcome": "fix w3_15"
+  }
+ ],
+ "net_line_delta": -19
+}

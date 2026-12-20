@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-aa wave 3 hexide review</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-aa wave 3 hexide review</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-3 hexide-bd-reviewer (launcher, sonnet) for comp-x85v5</a></th><td>3</td><td>0</td><td>0</td><td>3</td><td>0</td><td>0</td><td></td><td>-2</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-3 quality-mgr</a></th><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>4</td><td></td><td>4</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-3 arch-comp (hexide-bd-architect)</a></th><td>12</td><td>8</td><td>1</td><td>3</td><td>0</td><td>0</td><td>5</td><td>0</td><td></td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer (launcher, sonnet) for comp-x85v5 <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer (launcher, sonnet) for comp-x85v5&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;scope&quot;:[&quot;crates/sc-error&quot;,&quot;crates/sc-composer&quot;,&quot;crates/sc-composer-beads&quot;,&quot;crates/sc-compose&quot;,&quot;crates/sc-compose-config&quot;,&quot;crates/sc-compose-packs&quot;,&quot;crates/sc-compose-reports&quot;,&quot;bindings/python&quot;,&quot;bindings/sc-composer-beads-python&quot;,&quot;docs/errors&quot;,&quot;schemas/catalog-1.json&quot;,&quot;Cargo.toml&quot;,&quot;release/publish-artifacts.toml&quot;],&quot;frozen_head&quot;:&quot;7209dac3d75fb8c9bb6459c1b267fb6ab1aaa50f&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2592,&quot;limit&quot;:2615},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5065,&quot;limit&quot;:5120},{&quot;crate&quot;:&quot;sc-compose-config&quot;,&quot;lines&quot;:659,&quot;limit&quot;:672},{&quot;crate&quot;:&quot;sc-compose-packs&quot;,&quot;lines&quot;:577,&quot;limit&quot;:632},{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;lines&quot;:2133,&quot;limit&quot;:2352},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:11888,&quot;limit&quot;:12440},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6537,&quot;limit&quot;:6890},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:730,&quot;limit&quot;:733}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-aa.123&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-compose-reports/src/reporting/output/materialization.rs:28&quot;,&quot;summary&quot;:&quot;Failed report artifact copy returns ERR_CONFIG_PARSE (exit 3, ScConfigError) instead of ERR_RENDER_WRITE (exit 2); test locks in the wrong code&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;duplicate&quot;},{&quot;id&quot;:&quot;comp-phase-aa.124&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;.github/workflows/release.yml:420&quot;,&quot;summary&quot;:&quot;Release publish/preflight check sc-error at the release version, not its manifest 0.1.0, so reruns and later releases fail on &#x27;already uploaded&#x27;&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;duplicate&quot;},{&quot;id&quot;:&quot;comp-phase-aa.125&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;CHANGELOG.md:73&quot;,&quot;summary&quot;:&quot;1.10.0 notes name replacements (pack_error_kind, discover_tokens_with, Delimiters) that the same release removes&quot;,&quot;net_line_delta&quot;:-2,&quot;outcome&quot;:&quot;duplicate&quot;}],&quot;net_line_delta&quot;:-2}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>7209dac3d75fb8c9bb6459c1b267fb6ab1aaa50f</code> · scope crates/sc-error, crates/sc-composer, crates/sc-composer-beads, crates/sc-compose, crates/sc-compose-config, crates/sc-compose-packs, crates/sc-compose-reports, bindings/python, bindings/sc-composer-beads-python, docs/errors, schemas/catalog-1.json, Cargo.toml, release/publish-artifacts.toml · net line delta -2</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">python</th><td>2592</td><td>2615</td></tr>
+      <tr><th scope="row">sc-compose</th><td>5065</td><td>5120</td></tr>
+      <tr><th scope="row">sc-compose-config</th><td>659</td><td>672</td></tr>
+      <tr><th scope="row">sc-compose-packs</th><td>577</td><td>632</td></tr>
+      <tr><th scope="row">sc-compose-reports</th><td>2133</td><td>2352</td></tr>
+      <tr><th scope="row">sc-composer</th><td>11888</td><td>12440</td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6537</td><td>6890</td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>730</td><td>733</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-aa.123</th><td>blocking</td><td><code>crates/sc-compose-reports/src/reporting/output/materialization.rs:28</code></td><td>Failed report artifact copy returns ERR_CONFIG_PARSE (exit 3, ScConfigError) instead of ERR_RENDER_WRITE (exit 2); test locks in the wrong code</td><td>0</td><td>duplicate</td></tr>
+      <tr><th scope="row">comp-phase-aa.124</th><td>important</td><td><code>.github/workflows/release.yml:420</code></td><td>Release publish/preflight check sc-error at the release version, not its manifest 0.1.0, so reruns and later releases fail on &#x27;already uploaded&#x27;</td><td>0</td><td>duplicate</td></tr>
+      <tr><th scope="row">comp-phase-aa.125</th><td>minor</td><td><code>CHANGELOG.md:73</code></td><td>1.10.0 notes name replacements (pack_error_kind, discover_tokens_with, Delimiters) that the same release removes</td><td>-2</td><td>duplicate</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr <span class="status status-info">quality</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr&quot;,&quot;mode&quot;:&quot;quality&quot;,&quot;scope&quot;:[&quot;wave 3 (conservative): every crate wave 3 changed, catalogs, release files&quot;],&quot;frozen_head&quot;:&quot;7209dac3d75fb8c9bb6459c1b267fb6ab1aaa50f&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:11888,&quot;limit&quot;:12440},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6537,&quot;limit&quot;:6890},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5065,&quot;limit&quot;:5120},{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;lines&quot;:2133,&quot;limit&quot;:2352},{&quot;crate&quot;:&quot;sc-compose-packs&quot;,&quot;lines&quot;:577,&quot;limit&quot;:632},{&quot;crate&quot;:&quot;sc-compose-config&quot;,&quot;lines&quot;:659,&quot;limit&quot;:672},{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2592,&quot;limit&quot;:2615},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:730,&quot;limit&quot;:733},{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:543,&quot;limit&quot;:603}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-aa.119&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-compose-reports/src/reporting/output/materialization.rs:28&quot;,&quot;summary&quot;:&quot;artifact copy failure flipped from ERR_RENDER_WRITE to ERR_CONFIG_PARSE&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-aa.120&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-compose-reports/src/reporting/render_many.rs:475&quot;,&quot;summary&quot;:&quot;Unix strerror text asserted, not cfg(unix) gated&quot;,&quot;net_line_delta&quot;:-2,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-aa.121&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;.github/workflows/crates-publish.yml:75&quot;,&quot;summary&quot;:&quot;publish workflow ignores per-entry crate version (sc-error 0.1.0)&quot;,&quot;net_line_delta&quot;:8,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-aa.122&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;CHANGELOG.md:83&quot;,&quot;summary&quot;:&quot;1.10.0 notes point to removed Delimiters/discover_tokens_with&quot;,&quot;net_line_delta&quot;:-2,&quot;outcome&quot;:&quot;open&quot;}],&quot;net_line_delta&quot;:4}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>7209dac3d75fb8c9bb6459c1b267fb6ab1aaa50f</code> · scope wave 3 (conservative): every crate wave 3 changed, catalogs, release files · net line delta 4</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-composer</th><td>11888</td><td>12440</td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6537</td><td>6890</td></tr>
+      <tr><th scope="row">sc-compose</th><td>5065</td><td>5120</td></tr>
+      <tr><th scope="row">sc-compose-reports</th><td>2133</td><td>2352</td></tr>
+      <tr><th scope="row">sc-compose-packs</th><td>577</td><td>632</td></tr>
+      <tr><th scope="row">sc-compose-config</th><td>659</td><td>672</td></tr>
+      <tr><th scope="row">python</th><td>2592</td><td>2615</td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>730</td><td>733</td></tr>
+      <tr><th scope="row">sc-error</th><td>543</td><td>603</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-aa.119</th><td>blocking</td><td><code>crates/sc-compose-reports/src/reporting/output/materialization.rs:28</code></td><td>artifact copy failure flipped from ERR_RENDER_WRITE to ERR_CONFIG_PARSE</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-aa.120</th><td>blocking</td><td><code>crates/sc-compose-reports/src/reporting/render_many.rs:475</code></td><td>Unix strerror text asserted, not cfg(unix) gated</td><td>-2</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-aa.121</th><td>important</td><td><code>.github/workflows/crates-publish.yml:75</code></td><td>publish workflow ignores per-entry crate version (sc-error 0.1.0)</td><td>8</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-aa.122</th><td>minor</td><td><code>CHANGELOG.md:83</code></td><td>1.10.0 notes point to removed Delimiters/discover_tokens_with</td><td>-2</td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>arch-comp (hexide-bd-architect) <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;arch-comp (hexide-bd-architect)&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:&quot;phase aa wave 3 conservative review comp-x85v5 + QA comp-ad10u + CI on #1244&quot;,&quot;frozen_head&quot;:&quot;7209dac3d75fb8c9bb6459c1b267fb6ab1aaa50f&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;production_lines&quot;:2133,&quot;limit&quot;:2352},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;production_lines&quot;:5065,&quot;limit&quot;:5120}],&quot;findings&quot;:[{&quot;finding&quot;:&quot;comp-phase-aa.119&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-cf0up&quot;,&quot;reason&quot;:&quot;materialization.rs:28 copy failure built with error::config; CHANGELOG [1.10.0] and base 7ab93a75 make it ERR_RENDER_WRITE (exit 2)&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.123&quot;,&quot;call&quot;:&quot;duplicate&quot;,&quot;fix_bead&quot;:&quot;comp-cf0up&quot;,&quot;reason&quot;:&quot;same defect as .119 (materialization.rs:28-36)&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.120&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-cf0up&quot;,&quot;reason&quot;:&quot;render_many.rs:475,493 assert Unix strerror text; fails on Windows&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.122&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-cf0up&quot;,&quot;reason&quot;:&quot;CHANGELOG.md:83,95 name discover_tokens_with/Delimiters, removed at :139&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.125&quot;,&quot;call&quot;:&quot;duplicate&quot;,&quot;fix_bead&quot;:&quot;comp-cf0up&quot;,&quot;reason&quot;:&quot;same defect as .122 (CHANGELOG.md:73-95)&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.121&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-0tg59&quot;,&quot;reason&quot;:&quot;publish/registry/preflight use the tag version for sc-error 0.1.0; per Rand ruling the fix is in sc-publish #278, sc-compose reverts its kit edits (w4_3a) and re-vendors (w4_3b)&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.124&quot;,&quot;call&quot;:&quot;duplicate&quot;,&quot;fix_bead&quot;:&quot;comp-0tg59&quot;,&quot;reason&quot;:&quot;same defect as .121 (release.yml:420-468)&quot;}],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-aa.119&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-cf0up&quot;,&quot;reason&quot;:&quot;materialization.rs:28 copy failure built with error::config; CHANGELOG [1.10.0] and base 7ab93a75 make it ERR_RENDER_WRITE (exit 2)&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.123&quot;,&quot;call&quot;:&quot;duplicate&quot;,&quot;fix_bead&quot;:&quot;comp-cf0up&quot;,&quot;reason&quot;:&quot;same defect as .119 (materialization.rs:28-36)&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.120&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-cf0up&quot;,&quot;reason&quot;:&quot;render_many.rs:475,493 assert Unix strerror text; fails on Windows&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.122&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-cf0up&quot;,&quot;reason&quot;:&quot;CHANGELOG.md:83,95 name discover_tokens_with/Delimiters, removed at :139&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.125&quot;,&quot;call&quot;:&quot;duplicate&quot;,&quot;fix_bead&quot;:&quot;comp-cf0up&quot;,&quot;reason&quot;:&quot;same defect as .122 (CHANGELOG.md:73-95)&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.121&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-0tg59&quot;,&quot;reason&quot;:&quot;publish/registry/preflight use the tag version for sc-error 0.1.0; per Rand ruling the fix is in sc-publish #278, sc-compose reverts its kit edits (w4_3a) and re-vendors (w4_3b)&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.124&quot;,&quot;call&quot;:&quot;duplicate&quot;,&quot;fix_bead&quot;:&quot;comp-0tg59&quot;,&quot;reason&quot;:&quot;same defect as .121 (release.yml:420-468)&quot;},{&quot;finding&quot;:&quot;CI manifest-validation (release_artifacts.py 1011&gt;1000)&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-0tg59&quot;,&quot;reason&quot;:&quot;W3.4 vendored kit edit; reverted to pinned bytes in w4_3a, the cut lands upstream in #278&quot;},{&quot;finding&quot;:&quot;CI sc-lint windows-latest (error_contract.rs:276 native separators)&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-mqq2m&quot;,&quot;reason&quot;:&quot;W3.14 pack cases carry backslash cause text on Windows; test-side normalisation&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.94/.95/.97&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;w3_8/w3_12&quot;,&quot;reason&quot;:&quot;landed at 7209dac3; closed with evidence&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.96&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;fix_bead&quot;:&quot;&quot;,&quot;reason&quot;:&quot;decided by .66&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.98&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;wave-3 fix beads&quot;,&quot;reason&quot;:&quot;landed at 7209dac3&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;wave_rows&quot;:[{&quot;wave&quot;:3,&quot;net_vs_budget&quot;:&quot;triage2 fix beads budget -619; measured: w3_9 -49, w3_10 -80 (corrected), w3_11 -9, w3_12 about -46, w3_13 -12, w3_16 -8; the rest landed near their budgets. Root cause of the shortfall: triage took reviewer estimates unmeasured (mine); several attempts reverted under pre-set bounds&quot;},{&quot;dev_design_questions&quot;:&quot;about 25 this wave, mostly edges of my triage beads (paths, bounds, contract text)&quot;}],&quot;fix_wave&quot;:{&quot;wave&quot;:4,&quot;approved_by&quot;:&quot;Rand 2026-12-19 &#x27;start wave 4&#x27; (decision comp-phase-aa.126)&quot;,&quot;beads&quot;:{&quot;w4_1 comp-cf0up&quot;:0,&quot;w4_2 comp-mqq2m&quot;:0,&quot;w4_3a comp-0tg59&quot;:&quot;kit revert&quot;,&quot;w4_3b comp-sfft5&quot;:&quot;re-vendor after #278&quot;}},&quot;summary&quot;:&quot;Bugs-only triage (conservative last wave). 7 findings -&gt; 4 defects + 2 CI failures, 3 fix groups in wave 4: reports exit-code regression (blocking, contract), Windows test portability (2), release kit per-crate version + 1000-line ceiling. Kit fix moved upstream to sc-publish #278 by Rand ruling (CONTRIBUTING rule 6), so sc-compose reverts its vendored edits and re-vendors after merge; the phase lands only after #278 merges. Critical evaluation: W3.4&#x27;s vendored-kit edit was my plan error (step 8 told the dev to edit vendored files); the reports regression came from the W3.8 design where a test was flipped to match new behaviour, which QA caught.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>7209dac3d75fb8c9bb6459c1b267fb6ab1aaa50f</code> · scope p, h, a, s, e,  , a, a,  , w, a, v, e,  , 3,  , c, o, n, s, e, r, v, a, t, i, v, e,  , r, e, v, i, e, w,  , c, o, m, p, -, x, 8, 5, v, 5,  , +,  , Q, A,  , c, o, m, p, -, a, d, 1, 0, u,  , +,  , C, I,  , o, n,  , #, 1, 2, 4, 4 · net line delta 0</p>
+  <p class="section-summary">Bugs-only triage (conservative last wave). 7 findings -&gt; 4 defects + 2 CI failures, 3 fix groups in wave 4: reports exit-code regression (blocking, contract), Windows test portability (2), release kit per-crate version + 1000-line ceiling. Kit fix moved upstream to sc-publish #278 by Rand ruling (CONTRIBUTING rule 6), so sc-compose reverts its vendored edits and re-vendors after merge; the phase lands only after #278 merges. Critical evaluation: W3.4&#x27;s vendored-kit edit was my plan error (step 8 told the dev to edit vendored files); the reports regression came from the W3.8 design where a test was flipped to match new behaviour, which QA caught.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-compose-reports</th><td></td><td>2352</td></tr>
+      <tr><th scope="row">sc-compose</th><td></td><td>5120</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"></th><td></td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row"></th><td></td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row"></th><td></td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row"></th><td></td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row"></th><td></td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row"></th><td></td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row"></th><td></td><td><code></code></td><td></td><td></td><td>open</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-aa.119</th><td>fix</td><td>comp-cf0up</td><td>materialization.rs:28 copy failure built with error::config; CHANGELOG [1.10.0] and base 7ab93a75 make it ERR_RENDER_WRITE (exit 2)</td></tr>
+      <tr><th scope="row">comp-phase-aa.123</th><td>duplicate</td><td>comp-cf0up</td><td>same defect as .119 (materialization.rs:28-36)</td></tr>
+      <tr><th scope="row">comp-phase-aa.120</th><td>fix</td><td>comp-cf0up</td><td>render_many.rs:475,493 assert Unix strerror text; fails on Windows</td></tr>
+      <tr><th scope="row">comp-phase-aa.122</th><td>fix</td><td>comp-cf0up</td><td>CHANGELOG.md:83,95 name discover_tokens_with/Delimiters, removed at :139</td></tr>
+      <tr><th scope="row">comp-phase-aa.125</th><td>duplicate</td><td>comp-cf0up</td><td>same defect as .122 (CHANGELOG.md:73-95)</td></tr>
+      <tr><th scope="row">comp-phase-aa.121</th><td>fix</td><td>comp-0tg59</td><td>publish/registry/preflight use the tag version for sc-error 0.1.0; per Rand ruling the fix is in sc-publish #278, sc-compose reverts its kit edits (w4_3a) and re-vendors (w4_3b)</td></tr>
+      <tr><th scope="row">comp-phase-aa.124</th><td>duplicate</td><td>comp-0tg59</td><td>same defect as .121 (release.yml:420-468)</td></tr>
+      <tr><th scope="row">CI manifest-validation (release_artifacts.py 1011&gt;1000)</th><td>fix</td><td>comp-0tg59</td><td>W3.4 vendored kit edit; reverted to pinned bytes in w4_3a, the cut lands upstream in #278</td></tr>
+      <tr><th scope="row">CI sc-lint windows-latest (error_contract.rs:276 native separators)</th><td>fix</td><td>comp-mqq2m</td><td>W3.14 pack cases carry backslash cause text on Windows; test-side normalisation</td></tr>
+      <tr><th scope="row">comp-phase-aa.94/.95/.97</th><td>fix</td><td>w3_8/w3_12</td><td>landed at 7209dac3; closed with evidence</td></tr>
+      <tr><th scope="row">comp-phase-aa.96</th><td>declined</td><td></td><td>decided by .66</td></tr>
+      <tr><th scope="row">comp-phase-aa.98</th><td>fix</td><td>wave-3 fix beads</td><td>landed at 7209dac3</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

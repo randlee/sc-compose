@@ -228,6 +228,7 @@ ATM integration is an adapter concern outside this repository.
 
 - An ATM adapter depends on `sc-composer` or `sc-compose`; this repository does
   not depend on ATM crates.
+
 - The adapter constructs `ComposeRequest` values and calls either
   `render_template()` for one-shot usage or the `Renderer` API for
   repeated rendering.
@@ -235,6 +236,16 @@ ATM integration is an adapter concern outside this repository.
   through the library's trait-based observability hooks.
 - `sc-composer` never imports ATM types, mailbox abstractions, spool paths, or
   runtime-management helpers.
+
+### 3.10 sc-error
+
+sc-error is the shared error value crate. It owns Error, Class, Code, Severity,
+fill, the error_codes! macro and the Catalog data the macro emits, plus the
+table-test helpers uncovered_classes and duplicate_wires. It has no
+dependencies and names nothing from sc-compose or ATM; every library and
+adapter in this repository depends on it (CLAUDE.md rule 17). It moves to the
+sc-observability repository when Logger::log_error is built there (ADR-0029
+D1, D6).
 
 ## 4. Module Architecture
 
@@ -295,8 +306,13 @@ ATM integration is an adapter concern outside this repository.
   - returns structured drift-check results for both library callers and the
     CLI wrapper.
 - `error`
-  - defines crate-owned error types and shared recovery-hint structures,
-  - maps lower-level failures into stable public categories.
+  - the library's one `sc_error::error_codes!` call (`codes.rs`: seven classes
+    `Resolve`, `Include`, `Validation`, `Render`, `Config`, `Extract`, `Notice`
+    and every code row), the typed details (`IncludeChain`, `RenderLocation`,
+    `RecoveryHints`, the validation diagnostic list) and the free accessors
+    that read them (`error_location`, `error_column`, `include_chain`,
+    `recovery_hints`, `diagnostics`); maps lower-level failures into stable
+    codes and classes.
 - `diagnostics`
   - defines diagnostic types,
   - defines the JSON diagnostic schema contract.
@@ -542,6 +558,8 @@ Required library surface:
   the runtime-agnostic entry point for callers that already loaded template
   text outside `sc-composer`
 
+ComposeError and RenderError are aliases of sc_error::Error.
+
 Primary render-entrypoint decision:
 
 - `Renderer` is the primary long-lived rendering API because it can retain a
@@ -661,13 +679,8 @@ Compatibility rule:
 - `errors: Vec<Diagnostic>`
 - `resolve_result: ResolveResult`
 
-`ComposeError`
-
-- `Resolve(ResolveError)`
-- `Include(IncludeError)`
-- `Validation(ValidationError)`
-- `Render(RenderError)`
-- `Config(ConfigError)`
+ComposeError is an alias of sc_error::Error; class() is one of Resolve,
+Include, Validation, Render, Config, Extract, Notice.
 
 `FrontmatterInitResult`
 
@@ -912,30 +925,37 @@ Minimal diagnostic record:
 
 ## 11. Error Model (FR-7, FR-8)
 
-`sc-composer` must expose crate-owned canonical public error types.
+`sc-composer` exposes the shared `sc_error::Error` value.
 
-Required error structs:
+Required error classes:
 
-- `ResolveError`
-- `IncludeError`
-- `ValidationError`
-- `RenderError`
-- `ConfigError`
+- Resolve
+- Include
+- Validation
+- Render
+- Config
+- Extract
+- Notice
 
 Error requirements:
 
 - every canonical error carries an underlying `source()` cause chain when one
   exists,
-- include-related errors carry the include chain when applicable,
-- configuration and validation failures may carry structured recovery hints,
+- include-related errors carry the include chain when applicable, available
+  through `include_chain(&Error)`,
+- configuration and validation failures may carry structured recovery hints
+  through `RecoveryHints` and `recovery_hints(&Error)`,
+- validation diagnostics remain available through `diagnostics(&Error)`; source
+  locations are available through `error_location(&Error)` and
+  `error_column(&Error)`,
 - recovery hints must remain structured data rather than prose-only strings.
 
 CLI boundary rule:
 
 - `sc-compose` may wrap library errors with `anyhow` or `eyre` at the command
   boundary,
-- `sc-composer` public APIs must return the canonical error types defined in
-  this document, not `anyhow::Error` or third-party engine error types.
+- `sc-composer` public APIs must return `sc_error::Error`, not
+  `anyhow::Error` or third-party engine error types.
 
 ## 12. Request Lifecycle (FR-2, FR-3, FR-6)
 
@@ -1554,10 +1574,12 @@ Layout rules:
   - examples list and named lookup operate on flat `*.j2` files,
   - templates list and named lookup operate on subdirectories and resolve the
     single root-level `*.j2` entry file when renderable,
-  - `PackError::AlreadyExists` is the structured duplicate-import path,
-  - zero or many root-level `*.j2` files is a `PackError` distinguished by its error code (ADR-0029),
-  - manifest and filesystem read failures are `PackError` read/parse
-    variants (amended 2026-12-14: one error type; comp-hnh2v.127).
+  - `ERR_CONFIG_TEMPLATE_EXISTS` is the structured duplicate-import path,
+  - `ERR_CONFIG_PACK_NOT_RENDERABLE` is raised for zero-or-many root-level
+    `*.j2` files,
+  - manifest parse failures use `ERR_CONFIG_PARSE`, and filesystem read
+    failures use `ERR_CONFIG_READ`,
+  - `PackError` is an alias of `sc_error::Error`.
 
 Command extraction:
 
@@ -1871,45 +1893,45 @@ Exit codes: FR-7b.
 
 ### 18.1 Failure Mode Matrix
 
-Canonical failures must map to stable error families and stable codes.
+Canonical failures must map to stable error classes and stable codes.
 
-| Failure condition | Error type | Stable code |
+| Failure condition | Class | Stable code |
 | --- | --- | --- |
-| Template not found | `ResolveError` | `ERR_RESOLVE_NOT_FOUND` |
-| Template path outside the allowed roots (ADR-0026 D1; implemented on the Phase V candidate at `f3d523e0`, integration pending) | `ResolveError` | `ERR_RESOLVE_ESCAPE` |
-| Ambiguous template match | `ResolveError` | `ERR_RESOLVE_AMBIGUOUS` |
-| Include target not found | `IncludeError` | `ERR_INCLUDE_NOT_FOUND` |
-| Include path or its resolved target (including a dangling symlink target) escapes confinement root | `IncludeError` | `ERR_INCLUDE_ESCAPE` |
-| Include cycle detected | `IncludeError` | `ERR_INCLUDE_CYCLE` |
-| Include depth exceeds limit | `IncludeError` | `ERR_INCLUDE_DEPTH` |
-| Include target cannot be exhaustively enumerated as a static dependency | `IncludeError` | `ERR_INCLUDE_DYNAMIC_UNRESOLVED` |
-| Duplicate frontmatter variable | `ValidationError` | `ERR_VAL_DUPLICATE` |
-| Empty template body | `ValidationError` | `ERR_VAL_EMPTY` |
-| Root template has no frontmatter block | `ValidationError` | `ERR_VAL_MISSING_FRONTMATTER` |
-| Required variable not satisfied after context merge | `ValidationError` | `ERR_VAL_MISSING_REQUIRED` |
-| Undeclared referenced token in strict validation or render mode | `ValidationError` | `ERR_VAL_UNDECLARED_TOKEN` |
-| Extra provided variable when policy is `error` | `ValidationError` | `ERR_VAL_EXTRA_INPUT` |
-| Referenced variable has no merged runtime binding when the unbound-variable policy is `error` | `ValidationError` | `ERR_VAL_UNBOUND_VARIABLE` |
-| Stdin read attempted twice | `RenderError` | `ERR_RENDER_STDIN_DOUBLE_READ` |
-| Output write failure | `RenderError` | `ERR_RENDER_WRITE` |
-| Template syntax or engine evaluation error (ADR-0026 D2; implemented on the Phase V candidate at `f3d523e0`, integration pending) | `RenderError` | `ERR_RENDER_TEMPLATE` |
-| Template called `raise_exception(msg)` (message verbatim, calling file and line) | `RenderError` | `ERR_RENDER_RAISED` |
-| JSON Lines append rendered a non-object value | `RenderError` | `ERR_RENDER_APPEND_NOT_OBJECT` |
-| JSON Lines append target has no final newline | `RenderError` | `ERR_RENDER_APPEND_NO_FINAL_NEWLINE` |
-| Frontmatter rewrite refused on read-only target | `ConfigError` | `ERR_CONFIG_READONLY` |
-| Command or helper invoked in incompatible mode | `ConfigError` | `ERR_CONFIG_MODE` |
-| Text/config file exists but is not readable as valid text | `ConfigError` | `ERR_CONFIG_READ` |
-| Config file missing or malformed | `ConfigError` | `ERR_CONFIG_PARSE` |
-| Invalid var-file shape or unsupported YAML merge key (with source location and explicit-mapping recovery) | `ConfigError` | `ERR_CONFIG_VARFILE` |
-| Malformed object from structured input source | `ValidationError` | `ERR_VAL_OBJECT_SHAPE` |
-| Legacy H2 nested-array restriction (retained code; not emitted for recursive values) | `ValidationError` | `ERR_VAL_NESTED_ARRAY_UNSUPPORTED` |
-| Nested required path expects an object but receives a scalar, or vice versa | `ValidationError` | `ERR_VAL_SHAPE_MISMATCH` |
-| Nested required field absent inside a present object or array member | `ValidationError` | `ERR_VAL_MISSING_NESTED_FIELD` |
-| Example or template pack name not found | `ConfigError` | `ERR_CONFIG_PACK_NOT_FOUND` |
-| Help topic name is not registered | `ConfigError` | `ERR_CONFIG_HELP_TOPIC_NOT_FOUND` |
-| Named pack is not renderable because a bundled example name is ambiguous or a template pack has zero or multiple root-level `*.j2` files | `ConfigError` | `ERR_CONFIG_PACK_NOT_RENDERABLE` |
-| `templates add` target name already exists | `ConfigError` | `ERR_CONFIG_TEMPLATE_EXISTS` |
-| Python Beads adapter cannot serialize a value it returns to its caller (receipt, graph or relations); stage `output`; an adapter-level code, not a `BeadComposeError` variant | Python adapter error (`BeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE`) | `BEADS_OUTPUT_SERIALIZATION_FAILED` |
+| Template not found | `RESOLVE` | `ERR_RESOLVE_NOT_FOUND` |
+| Template path outside the allowed roots (ADR-0026 D1; implemented on the Phase V candidate at `f3d523e0`, integration pending) | `RESOLVE` | `ERR_RESOLVE_ESCAPE` |
+| Ambiguous template match | `RESOLVE` | `ERR_RESOLVE_AMBIGUOUS` |
+| Include target not found | `INCLUDE` | `ERR_INCLUDE_NOT_FOUND` |
+| Include path or its resolved target (including a dangling symlink target) escapes confinement root | `INCLUDE` | `ERR_INCLUDE_ESCAPE` |
+| Include cycle detected | `INCLUDE` | `ERR_INCLUDE_CYCLE` |
+| Include depth exceeds limit | `INCLUDE` | `ERR_INCLUDE_DEPTH` |
+| Include target cannot be exhaustively enumerated as a static dependency | `INCLUDE` | `ERR_INCLUDE_DYNAMIC_UNRESOLVED` |
+| Duplicate frontmatter variable | `VALIDATION` | `ERR_VAL_DUPLICATE` |
+| Empty template body | `VALIDATION` | `ERR_VAL_EMPTY` |
+| Root template has no frontmatter block | `VALIDATION` | `ERR_VAL_MISSING_FRONTMATTER` |
+| Required variable not satisfied after context merge | `VALIDATION` | `ERR_VAL_MISSING_REQUIRED` |
+| Undeclared referenced token in strict validation or render mode | `VALIDATION` | `ERR_VAL_UNDECLARED_TOKEN` |
+| Extra provided variable when policy is `error` | `VALIDATION` | `ERR_VAL_EXTRA_INPUT` |
+| Referenced variable has no merged runtime binding when the unbound-variable policy is `error` | `VALIDATION` | `ERR_VAL_UNBOUND_VARIABLE` |
+| Stdin read attempted twice | `RENDER` | `ERR_RENDER_STDIN_DOUBLE_READ` |
+| Output write failure | `RENDER` | `ERR_RENDER_WRITE` |
+| Template syntax or engine evaluation error (ADR-0026 D2; implemented on the Phase V candidate at `f3d523e0`, integration pending) | `RENDER` | `ERR_RENDER_TEMPLATE` |
+| Template called `raise_exception(msg)` (message verbatim, calling file and line) | `RENDER` | `ERR_RENDER_RAISED` |
+| JSON Lines append rendered a non-object value | `RENDER` | `ERR_RENDER_APPEND_NOT_OBJECT` |
+| JSON Lines append target has no final newline | `RENDER` | `ERR_RENDER_APPEND_NO_FINAL_NEWLINE` |
+| Frontmatter rewrite refused on read-only target | `CONFIG` | `ERR_CONFIG_READONLY` |
+| Command or helper invoked in incompatible mode | `CONFIG` | `ERR_CONFIG_MODE` |
+| Text/config file exists but is not readable as valid text | `CONFIG` | `ERR_CONFIG_READ` |
+| Config file missing or malformed | `CONFIG` | `ERR_CONFIG_PARSE` |
+| Invalid var-file shape or unsupported YAML merge key (with source location and explicit-mapping recovery) | `CONFIG` | `ERR_CONFIG_VARFILE` |
+| Malformed object from structured input source | `VALIDATION` | `ERR_VAL_OBJECT_SHAPE` |
+| Legacy H2 nested-array restriction (retained code; not emitted for recursive values) | `VALIDATION` | `ERR_VAL_NESTED_ARRAY_UNSUPPORTED` |
+| Nested required path expects an object but receives a scalar, or vice versa | `VALIDATION` | `ERR_VAL_SHAPE_MISMATCH` |
+| Nested required field absent inside a present object or array member | `VALIDATION` | `ERR_VAL_MISSING_NESTED_FIELD` |
+| Example or template pack name not found | `CONFIG` | `ERR_CONFIG_PACK_NOT_FOUND` |
+| Help topic name is not registered | `CONFIG` | `ERR_CONFIG_HELP_TOPIC_NOT_FOUND` |
+| Named pack is not renderable because a bundled example name is ambiguous or a template pack has zero or multiple root-level `*.j2` files | `CONFIG` | `ERR_CONFIG_PACK_NOT_RENDERABLE` |
+| `templates add` target name already exists | `CONFIG` | `ERR_CONFIG_TEMPLATE_EXISTS` |
+| Python Beads adapter cannot serialize a value it returns to its caller (receipt, graph or relations); stage `output`; an adapter-level code | `ADAPTER` (`sc_composer_beads::codes::BEADS_OUTPUT_SERIALIZATION_FAILED`) | `BEADS_OUTPUT_SERIALIZATION_FAILED` |
 
 The legacy `ERR_VAL_NESTED_ARRAY_UNSUPPORTED` code is governed by
 [ADR-E1](#61-adr-e1-recursive-structured-input-contract-2026-07-29). It remains
@@ -1962,8 +1984,8 @@ sc-compose -----> sc-composer
 sc-observability -----> sc-observability-types
 ```
 
-- `sc-composer` defines its own `ObservationEvent`, `ObservationSink`, and
-  `CompositionObserver` hook types locally.
+- `sc-composer` defines its own `CompositionObserver` hook trait and event
+  types locally.
 - `sc-observability` depends on `sc-observability-types` and owns `Logger`,
   `LogSink`, file sinks, console sinks, `LoggingHealthReport`,
   `QueryHealthReport`, and `QueryHealthState` through its public re-export
@@ -1978,29 +2000,11 @@ sc-observability -----> sc-observability-types
 
 ### 19.2 Library Injection Pattern
 
-`sc-composer` exposes a caller-provided observer/sink injection path through
-its local `observer` module:
+`sc-composer` exposes a caller-provided observer injection path through its
+local `observer` module:
 
 ```rust
-use sc_composer::observer::{
-    CompositionObserver, ObservationEvent, ObservationSink,
-};
-
-pub enum ObservationEvent {
-    PassStart(PassStartEvent),
-    PassEnd(PassEndEvent),
-    VerifyStart(VerifyStartEvent),
-    VerifyEnd(VerifyEndEvent),
-    ResolveAttempt(ResolveAttemptEvent),
-    ResolveOutcome(ResolveOutcomeEvent),
-    IncludeExpandOutcome(IncludeOutcomeEvent),
-    ValidationOutcome(ValidationOutcomeEvent),
-    RenderOutcome(RenderOutcomeEvent),
-}
-
-pub trait ObservationSink {
-    fn emit(&mut self, event: &ObservationEvent);
-}
+use sc_composer::observer::CompositionObserver;
 
 pub trait CompositionObserver {
     fn on_pass_start(&mut self, event: &PassStartEvent) {}
@@ -2027,21 +2031,20 @@ Required library behavior:
   no-op observer unless a caller supplies an explicit observer.
 - `compose_with_observer(...)` is the public end-to-end observability
   injection entry point.
-- `ObservationSink` and `CompositionObserver` remain the local extension points
-  for embedded hosts that do not opt into the CLI.
-- `ObservationSink::emit()` is the host-facing single-event adapter surface.
-  Internal composition code emits through the typed `CompositionObserver`
-  callbacks rather than routing through `emit()`.
-- The approved minimum library-owned variant set is:
-  - `PassStart`
-  - `PassEnd`
-  - `VerifyStart`
-  - `VerifyEnd`
-  - `ResolveAttempt`
-  - `ResolveOutcome`
-  - `IncludeExpandOutcome`
-  - `ValidationOutcome`
-  - `RenderOutcome`
+- `CompositionObserver` is the local extension point for embedded hosts that
+  do not opt into the CLI. Composition code emits through its typed callbacks.
+  The library defines no single-event sink trait and no event enum; no host
+  needs one (phase aa, arch-comp ruling 2026-12-19).
+- The approved minimum library-owned callback set is:
+  - `on_pass_start`
+  - `on_pass_end`
+  - `on_verify_start`
+  - `on_verify_end`
+  - `on_resolve_attempt`
+  - `on_resolve_outcome`
+  - `on_include_outcome`
+  - `on_validation_outcome`
+  - `on_render_outcome`
 - The observer surface remains object-safe and callable through
   `&mut dyn CompositionObserver`.
 - Command lifecycle events remain CLI-owned and must not be defined in
@@ -2050,8 +2053,8 @@ Required library behavior:
 ### 19.3 CLI Wiring
 
 `sc-compose` constructs `sc-observability::v2::Logger` during CLI startup, wraps it
-in a CLI-owned adapter that implements `sc_composer::observer::ObservationSink`
-or `sc_composer::observer::CompositionObserver`, then passes that adapter into
+in a CLI-owned adapter that implements `sc_composer::observer::CompositionObserver`,
+then passes that adapter into
 `compose_with_observer(...)`.
 
 CLI wiring rules:
@@ -2093,14 +2096,12 @@ The normative public API paths for this design are:
 - `sc_composer::compose`
 - `sc_composer::compose_with_observer`
 - `sc_composer::Renderer`
-- `sc_composer::observer::ObservationEvent`
 - `sc_composer::observer::CompositionObserver`
-- `sc_composer::observer::ObservationSink`
 
 ### 19.5 Event Shape and Emission Points
 
-The composition pipeline emits `ObservationEvent` values through the local
-observer hook layer. The CLI adapter maps those events into concrete logger
+The composition pipeline calls the local `CompositionObserver` hooks with the
+typed event structs. The CLI adapter maps those events into concrete logger
 records with stable `target`, `action`, and `message` fields that describe:
 
 Message rules:

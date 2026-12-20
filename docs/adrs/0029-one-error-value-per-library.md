@@ -17,6 +17,9 @@ Amended 2026-12-19 (arch-comp, Rand review; one line per change in `docs/plans/p
 Publishing and Consequences); `error_codes!` checks placeholders at compile time (D1); five decisions of the
 first draft's Appendix A are restored under D1.
 
+Amended 2026-12-19 (arch-comp, wave 1 triage of comp-phase-aa.57, .59 and .61): `CATALOG` no longer repeats
+each row's facts (D1, D7), and the macro checks at compile time that a row's class is declared in the same call (D1).
+
 ## Rulings by Rand
 
 - **RULED (semver; decision bead comp-phase-aa.2, closed).** requirements.md
@@ -133,7 +136,6 @@ impl Error {
     pub fn with_source(self, source: impl Into<Box<dyn StdError + Send + Sync>>) -> Self;
     pub fn with_detail<T: Any + Send + Sync>(self, detail: T) -> Self;
     pub fn with_class(self, class: Class) -> Self;
-    pub fn with_severity(self, severity: Severity) -> Self;
     pub fn with_message(self, message: impl Display) -> Self;
     pub fn detail<T: Any>(&self) -> Option<&T>;
     pub fn code(&self) -> Option<Code>;
@@ -154,11 +156,11 @@ pub fn duplicate_wires(lists: &[&[Code]]) -> Vec<&'static str>;
 
 // ---- macros.rs
 pub struct Catalog { pub crate_name: &'static str, pub version: &'static str,
-    pub classes: &'static [&'static str], pub errors: &'static [CatalogRow] }
-pub struct CatalogRow { pub code: &'static str, pub module: &'static str, pub class: &'static str,
-    pub severity: Severity, pub message: &'static str, pub placeholders: &'static [&'static str],
-    pub hint: &'static str, pub description: &'static str, pub shares_wire: bool }
-// macro sc_error::error_codes! { .. } (#[macro_export]); hidden sc_error::__private::{ctor_matches, last, placeholders_match}
+    pub classes: &'static [Class], pub errors: &'static [CatalogEntry] }   // classes is CLASSES
+pub struct CatalogEntry { pub code: Code, pub module: &'static str, pub description: &'static str }
+// wire, class, severity, message, hint, placeholders (params) and shares_wire are read through the Code
+// getters; the macro writes each of them once, into the CodeRow. There is no CatalogRow.
+// macro sc_error::error_codes! { .. } (#[macro_export]); hidden sc_error::__private::{class_declared, ctor_matches, last, placeholders_match}
 ```
 
 The first draft differed in five places, all settled by the prototype: `IntoArgs` is `&[&dyn Display]`; `hint()`
@@ -222,7 +224,7 @@ status and exception types are kept exactly.
   row next to `ctor_matches`. It replaces a runtime `<missing:name>` marker as the
   way an undeclared name is found.
 - Restored from the first draft's Appendix A (still binding):
-  - (P1) `Error` is `{ code: Option<Code>, class, severity, args: Vec<String>, message: String, source: Option<Arc<dyn Error + Send + Sync>>, details: Vec<Arc<dyn Any + Send + Sync>> }`; class and severity are resolved at build and `args` are kept only for `hint()`; the layout is private.
+  - (P1) `Error` is `{ code: Option<Code>, class, args: Vec<String>, message: String, source: Option<Arc<dyn Error + Send + Sync>>, details: Vec<Arc<dyn Any + Send + Sync>> }`; class is resolved at build, severity is the code's row severity (`Error` when uncoded), and `args` are kept only for `hint()`; the layout is private.
   - (P8) The macro emits bare `pub` items; a `pub` item in a private module that no consumer uses raises `dead_code`, so a test that includes generated items wraps the call in a `mod` (and a shared test helper is declared `pub mod`); the libraries expose `codes` as `pub`, which raises none.
   - (P15) `with_source` replaces the source, it does not append; several causes nest through `with_source(inner_error)`.
   - (P22) Workspace lints apply (`unsafe_code = forbid`, pedantic) and `sc-error` has `#![deny(missing_docs)]`; generated constructors carry `#[allow(clippy::needless_pass_by_value, reason = "generated; callers pass temporaries")]`.
@@ -261,7 +263,9 @@ sc_error::error_codes! {
 - `param` names are the placeholders and fix the constructor's parameter
   order. Each is `impl Display`, so a wrong argument count is a compile error.
 - `CLASS` must be declared in the same call's `classes` block; a class from
-  another crate is reached with `with_class` on a constructor result.
+  another crate is reached with `with_class` on a constructor result. A const
+  assertion per row checks the class name against `CLASSES` (E0080). The check is
+  by name: a foreign `Class` with the same name as a declared one passes.
 - `Severity` is `Error`, `Warning` or `Info`; `hint` may be `""`.
 - `description` is an optional keyed clause, catalog-only, `""` when absent. It
   is not in `CodeRow` and costs nothing at run time. It is keyed so that
@@ -418,14 +422,15 @@ keeps its own class, which the catalog, `Code::class()` and every site without
 `ExtractError` has no family class (its code's class is its class). The
 `ERR_EXTRACT_INVALID_REQUEST` row is declared with class Config, as in v1.9.0.
 
-**Severity per site.** The row severity is the default. v1.9.0 chooses the
-severity at the call site for validation and lint codes (`ERR_VAL_UNDECLARED_TOKEN`,
-`ERR_VAL_UNBOUND_VARIABLE`, `ERR_VAL_EXTRA_INPUT`, `ERR_JSON_MODE_CONTRACT`,
-and the template-lint sites) and uses one fixed value for the rest
-(`ERR_VAL_MISSING_FRONTMATTER` is always a Warning). The policy sites in
-`validation/diagnostics.rs` (`:58`, `:224`, `:264`) and `template_lint.rs`
-(`:119-140`) call `with_severity(..)`; every other site relies on the row.
-`CATALOG` keeps the row severity as the documented default.
+**Severity per site.** The row severity is the only severity `Error` carries
+(amended 2026-12-19, finding comp-phase-aa.87: `with_severity` and the per-error
+severity field had no caller). v1.9.0 chooses the severity at the call site for
+validation and lint codes (`ERR_VAL_UNDECLARED_TOKEN`, `ERR_VAL_UNBOUND_VARIABLE`,
+`ERR_VAL_EXTRA_INPUT`, `ERR_JSON_MODE_CONTRACT`, and the template-lint sites) and
+uses one fixed value for the rest (`ERR_VAL_MISSING_FRONTMATTER` is always a
+Warning). Those per-site values live on sc-composer's `Diagnostic`, which the
+policy sites in `validation/diagnostics.rs` and `template_lint.rs` build with
+`Diagnostic::new(severity, code, message)`. `CATALOG` keeps the row severity.
 
 ### D3. One outcome table per adapter
 
@@ -532,9 +537,13 @@ merge overlays in its Phase F (new docli work; today docli reads
 - **Source.** `error_codes!` emits a `CATALOG` constant per crate (`Catalog`,
   D1). It writes no files during compilation and has no serde: the consumer
   serializes. `crate_name` and `version` come from `env!("CARGO_PKG_*")` at
-  the call site and `module` from `module_path!()`. A row with `shares WIRE`
-  appears with the same `code` and `shares_wire: true`; the consumer groups on
-  it (one base row per code).
+  the call site and `module` from `module_path!()`. `CATALOG.errors` holds one
+  `CatalogEntry { code: Code, module, description }` per row; the consumer reads
+  wire (`code.wire()`), class, severity, message, hint, placeholders (`params()`)
+  and `shares_wire` through the `Code` getters, so no fact is written twice.
+  `CATALOG.classes` is `CLASSES`. A row with `shares WIRE` appears with the same
+  wire and `shares_wire() == true`; the consumer groups on it (one base row per
+  code).
 - **Files.** One committed file per crate, `docs/errors/<crate>.errors.json`,
   and one overlay file per adapter, keyed by code, generated from the class tables
   (`CLASS_EXIT`, `CLASS_EXCEPTION`); codes raised at a `with_class` site have no overlay
@@ -548,7 +557,7 @@ merge overlays in its Phase F (new docli work; today docli reads
   version, classes `[{name, description}]`, and errors `[{code, crate,
   module, class, severity, message, placeholders: [{name, type?,
   description?}], hint, description (markdown), since, deprecated?}]`.
-  Built in phase aa: everything `CatalogRow` holds (class names only,
+  Built in phase aa: everything `CatalogEntry` and the `Code` getters hold (class names only,
   placeholder names only, `description`). `since`, `deprecated`, class
   descriptions and placeholder types and descriptions are not built; each is
   an additive optional key later and stays at `/1` (D2).

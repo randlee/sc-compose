@@ -77,7 +77,7 @@ This repo is intentionally independent from ATM. Do not introduce
     `sc-composer`, a Beads source/database library, ATM/runtime code, or
     another adapter.
 14. `sc-compose-config` (planned; phase Z) is the configuration adapter (allowed roots). It may
-    depend only on `sc-config` plus approved serde/error dependencies. It must
+    depend only on `sc-error`, `sc-config` plus approved serde/error dependencies. It must
     not depend on `sc-composer`, `sc-composer-beads`, a foreign-language
     adapter, or ATM code; `sc-composer` and `sc-composer-beads` must not depend
     on it. It may be depended on by `sc-compose`, `sc-compose-packs`,

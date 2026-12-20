@@ -1,0 +1,90 @@
+{
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "wave 3 (conservative): every crate wave 3 changed, catalogs, release files"
+  ],
+  "frozen_head": "7209dac3d75fb8c9bb6459c1b267fb6ab1aaa50f",
+  "crates": [
+    {
+      "crate": "sc-composer",
+      "lines": 11888,
+      "limit": 12440
+    },
+    {
+      "crate": "sc-composer-beads",
+      "lines": 6537,
+      "limit": 6890
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 5065,
+      "limit": 5120
+    },
+    {
+      "crate": "sc-compose-reports",
+      "lines": 2133,
+      "limit": 2352
+    },
+    {
+      "crate": "sc-compose-packs",
+      "lines": 577,
+      "limit": 632
+    },
+    {
+      "crate": "sc-compose-config",
+      "lines": 659,
+      "limit": 672
+    },
+    {
+      "crate": "python",
+      "lines": 2592,
+      "limit": 2615
+    },
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 730,
+      "limit": 733
+    },
+    {
+      "crate": "sc-error",
+      "lines": 543,
+      "limit": 603
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-aa.119",
+      "severity": "blocking",
+      "location": "crates/sc-compose-reports/src/reporting/output/materialization.rs:28",
+      "summary": "artifact copy failure flipped from ERR_RENDER_WRITE to ERR_CONFIG_PARSE",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.120",
+      "severity": "blocking",
+      "location": "crates/sc-compose-reports/src/reporting/render_many.rs:475",
+      "summary": "Unix strerror text asserted, not cfg(unix) gated",
+      "net_line_delta": -2,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.121",
+      "severity": "important",
+      "location": ".github/workflows/crates-publish.yml:75",
+      "summary": "publish workflow ignores per-entry crate version (sc-error 0.1.0)",
+      "net_line_delta": 8,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-aa.122",
+      "severity": "minor",
+      "location": "CHANGELOG.md:83",
+      "summary": "1.10.0 notes point to removed Delimiters/discover_tokens_with",
+      "net_line_delta": -2,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": 4
+}

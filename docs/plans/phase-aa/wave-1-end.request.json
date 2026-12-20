@@ -10,7 +10,7 @@
     "wave": "1",
     "branch": "wave/phase-aa-1",
     "mode": "aggressive",
-    "qa": "comp-qa",
+    "qa": "quality-mgr",
     "reduce": [
       "sc-error"
     ],

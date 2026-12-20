@@ -35,6 +35,8 @@ discovery conventions, and diagnostics drift across callers.
 The product layers are:
 
 - Core library: `sc-composer`
+- Shared error value: sc-error (one Error, Class, Code and the error_codes!
+  macro; pure, no dependencies; ADR-0029)
 - Domain library: `sc-composer-beads`
 - Config: `sc-compose-config`
 - Packs: `sc-compose-packs` (template/example packs; pending owner confirmation)
@@ -88,6 +90,8 @@ runtime.
 - `sc-composer` must remain runtime-agnostic.
 - `sc-compose` must be usable as a standalone tool without any external
   orchestration runtime.
+- sc-error depends on nothing in this repository and names nothing from
+  sc-compose or ATM; any crate may depend on it (CLAUDE.md rule 17, ADR-0029).
 - If an external system needs integration-specific behavior, that adaptation
   must live outside this repository rather than inside the core composition
   semantics.
@@ -1267,8 +1271,8 @@ same command payloads as `render` and `render --dry-run`.
 
 - `sc-composer` shall define its minimal observability hook layer locally in
   `sc_composer::observer`.
-- The library hook surface shall remain a local sink/observer abstraction over
-  `ObservationEvent` rather than importing observability contracts from
+- The library hook surface shall remain a local observer abstraction
+  (`CompositionObserver`) rather than importing observability contracts from
   `sc-observability-types`.
 - `Renderer::new()` shall remain a pure renderer constructor with no observer
   dependency.
@@ -2569,6 +2573,14 @@ Boundary rules:
   [ADR-0010](adrs/0010-renderer-delimiter-fallibility-minor-exception.md);
   this exception is limited to that one constructor change and does not weaken
   the general major-version rule.
+- Exception: the 1.10.0 change that makes every library return sc_error::Error
+  and removes the library-specific error types (ADR-0029) ships as a minor
+  release, under the narrow carve-out documented in ADR-0029
+  /adrs/0029-one-error-value-per-library.md (Rand, 2026-12-18: "we will do a
+  minor++ version bump for sc-compoe repo"); this exception is limited to
+  that one change and release, each removed or changed public item is named
+  with its replacement in the CHANGELOG, and it does not weaken the general
+  major-version rule.
 - [ADR-0009](adrs/0009-phase-d-python-binding-parity-sequencing.md) governs
   Phase D delivery sequencing and Python parity scope; it is intentionally out
   of scope for this Section 6 stability policy.

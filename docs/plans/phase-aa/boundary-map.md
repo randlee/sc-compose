@@ -23,14 +23,14 @@ Sources (measured):
 
 | Contract item | Where | Bead | Settled by |
 |---|---|---|---|
-| `sc_error::{Error, ErrorFields, Class, ClassRow, Code, CodeRow, Severity, fill, uncovered_classes, duplicate_wires, Catalog, CatalogRow, error_codes!}` | new `crates/sc-error` (548 production lines, 6 src files, 6 test files) | `w1_1` | ADR-0029 D1, D2 (the P1, P8, P15, P22, P29 decisions are restated under D1) |
+| `sc_error::{Error, ErrorFields, Class, ClassRow, Code, CodeRow, Severity, fill, uncovered_classes, duplicate_wires, Catalog, CatalogEntry, error_codes!}` | new `crates/sc-error` (548 production lines, 6 src files, 6 test files) | `w1_1` | ADR-0029 D1, D2 (the P1, P8, P15, P22, P29 decisions are restated under D1) |
 | `Catalog` const emitted by every `error_codes!` call | same crate | `w1_1` | P19, D7 |
 | Workspace member | `Cargo.toml`, `Cargo.lock` | `w1_1` | prototype diff vs develop is exactly these two files plus the crate |
 | Test doubles | none needed: the macro's own sample tables (`tests/sample_table.rs`, `tests/error.rs`) are the doubles for later crates' table tests | `w1_1` | |
 | Boundary files | `boundaries/sc-error/shared-library.toml` (no dependencies, CLAUDE.md rule 17) | `w1_1` | R14 |
 
 Nothing links `sc-error` after `w1_1`. All later beads wait for it by name: `Error`,
-`Class`, `Code`, `error_codes!`, `Error::{from_code, uncoded, with_class, with_severity,
+`Class`, `Code`, `error_codes!`, `Error::{from_code, uncoded, with_class,
 with_message, with_detail, detail, fields}`, `fill`, `duplicate_wires`,
 `uncovered_classes`, `Catalog`.
 
@@ -72,7 +72,7 @@ Per-site rules the beads must carry (ADR-0029 D2):
   `include/fingerprint.rs:38,67,88`; `resolver.rs:123` (two codes); `frontmatter/normalizer.rs:140`;
   `var_file/validate.rs:23`; `verify.rs:79`; `template_edit.rs:23,26`; `render_check.rs:39`;
   `renderer.rs:464`.
-- Severity per site via `with_severity`: `validation/diagnostics.rs:58,224,264`,
+- Severity per site on sc-composer's `Diagnostic` (no `Error::with_severity`, comp-phase-aa.87): `validation/diagnostics.rs:58,224,264`,
   `template_lint.rs:119-140`; `ERR_VAL_MISSING_FRONTMATTER` is always Warning (row default).
 - Run-time code via `Error::from_code`: `diagnostics/filesystem.rs:31-49`, `verify.rs:73-79`,
   `template_edit.rs:60-66`, `renderer.rs:484-496`, `required_paths.rs:40-54,103-119`, extract rows;

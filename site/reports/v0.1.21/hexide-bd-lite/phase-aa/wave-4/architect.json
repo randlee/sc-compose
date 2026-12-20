@@ -1,0 +1,103 @@
+{
+ "reviewer": "arch-comp (hexide-bd-architect)",
+ "mode": "triage",
+ "scope": "phase aa wave 4: conservative review comp-pit42, QA comp-y0tr7, CI on wave/phase-aa-4",
+ "frozen_head": "a7b2bea324fc861a1a27bcc86eb1fe7b9139d694",
+ "crates": [],
+ "findings": [
+  {
+   "id": "comp-phase-aa.129",
+   "severity": "blocking",
+   "file_line": "release/sc-publish-install.json:289",
+   "summary": "pin revision left at 39b3436c",
+   "net_line_delta": 0
+  },
+  {
+   "id": "comp-phase-aa.130",
+   "severity": "important",
+   "file_line": "sc-composer/src/codes.rs:41,51",
+   "summary": "descriptions from one raise site",
+   "net_line_delta": 0
+  },
+  {
+   "id": "comp-phase-aa.131",
+   "severity": "blocking",
+   "file_line": "sc-composer-beads/src/codes.rs:62",
+   "summary": "wrong remedy token",
+   "net_line_delta": 0
+  },
+  {
+   "id": "comp-phase-aa.132",
+   "severity": "important",
+   "file_line": "sc-composer/src/codes.rs:17,28,41-51",
+   "summary": "same root cause as .130",
+   "net_line_delta": 0
+  },
+  {
+   "id": "comp-phase-aa.133",
+   "severity": "minor",
+   "file_line": "beads/extract codes.rs",
+   "summary": "same root cause; three wrong remedies",
+   "net_line_delta": 0
+  },
+  {
+   "id": "comp-phase-aa.134",
+   "severity": "blocking",
+   "file_line": "sc-compose-reports output.rs:209,276 tests.rs:83 render_many.rs:458",
+   "summary": "tests hard-coded '/'; production native as at 7ab93a75",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": 0,
+ "triage": [
+  {
+   "finding": "comp-phase-aa.129",
+   "call": "fix",
+   "fix_bead": "comp-sfft5",
+   "reason": "pin revision left at 39b3436c"
+  },
+  {
+   "finding": "comp-phase-aa.130",
+   "call": "fix",
+   "fix_bead": "comp-opvkc.docs-w4_4",
+   "reason": "descriptions from one raise site"
+  },
+  {
+   "finding": "comp-phase-aa.131",
+   "call": "fix",
+   "fix_bead": "comp-opvkc.docs-w4_4",
+   "reason": "wrong remedy token"
+  },
+  {
+   "finding": "comp-phase-aa.132",
+   "call": "fix",
+   "fix_bead": "comp-opvkc.docs-w4_4",
+   "reason": "same root cause as .130"
+  },
+  {
+   "finding": "comp-phase-aa.133",
+   "call": "fix",
+   "fix_bead": "comp-opvkc.docs-w4_4",
+   "reason": "same root cause; three wrong remedies"
+  },
+  {
+   "finding": "comp-phase-aa.134",
+   "call": "fix",
+   "fix_bead": "comp-cf0up",
+   "reason": "tests hard-coded '/'; production native as at 7ab93a75"
+  }
+ ],
+ "overages": [],
+ "limit_changes": [],
+ "wave_rows": [
+  {
+   "wave": 4,
+   "net_vs_budget": "all wave-4 beads line_budget 0; production delta 0 (reports fix is a one-call swap; rest tests, catalog rows, vendored kit)"
+  },
+  {
+   "dev_design_questions": 5,
+   "note": "w4_3a paths, manifest entry, w4_3b scope, consumer test pin, Windows spec-vs-test"
+  }
+ ],
+ "summary": "finding|call|fix bead|reason\ncomp-phase-aa.129|fix|comp-sfft5|pin revision left at 39b3436c\ncomp-phase-aa.130|fix|comp-opvkc.docs-w4_4|descriptions from one raise site\ncomp-phase-aa.131|fix|comp-opvkc.docs-w4_4|wrong remedy token\ncomp-phase-aa.132|fix|comp-opvkc.docs-w4_4|same root cause as .130\ncomp-phase-aa.133|fix|comp-opvkc.docs-w4_4|same root cause; three wrong remedies\ncomp-phase-aa.134|fix|comp-cf0up|tests hard-coded '/'; production native as at 7ab93a75\nAll triaged by comp-p9r65. 6 findings, 6 fix calls, 3 fix beads (W4.4 4 findings, w4_3b 1, w4_1 1); no deferrals and no wave 5. Phase aa (waves 1-4) is bugs-clean at a7b2bea3. Critical evaluation: three of the five dev questions came from my own thin beads (w4_3a paths, w4_3b file set, the consumer pin test), and the catalog descriptions needed a second pass because W4.4's brief didn't require every raise site. Windows runtime errors reach CI only, since local xwin checks just compile. Discrepancies: none 1:1 with more than two findings; no closed finding lacks triage_reason."
+}

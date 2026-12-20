@@ -124,8 +124,10 @@ should expect:
   Type names, module paths, and function signatures may differ from the ATM-workspace versions.
   Review `docs/requirements.md` and `docs/architecture.md` for the authoritative API contract.
 - **Error type redesign**: `ComposeError`, `ResolveError`, `IncludeError`, `ValidationError`,
-  `RenderError`, and `ConfigError` have been restructured. Error code strings (`ERR_*`) are
-  now stable; error variant names are not guaranteed to match the prior version.
+  `RenderError`, and `ConfigError` have been restructured. Error code strings
+  (ERR_*, WARN_*, INFO_*, BEADS_*) are stable. Since 1.10.0 every library returns
+  sc_error::Error; the per-library error enums and families are removed
+  (ADR-0029; the CHANGELOG names each replacement).
 - **Observer API**: The observer/sink trait surface is new in this release. ATM adapters
   must implement the new traits. See `docs/atm-adapter-notes.md` for the integration guide.
 - **Logging integration**: `sc-compose` now owns concrete structured logging through
