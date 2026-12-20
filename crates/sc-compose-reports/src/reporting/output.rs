@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use crate::ReportsError;
+use crate::messages::REPORT_SERIALIZE_METADATA;
 use serde::Serialize;
 
 mod layout;
@@ -37,34 +39,10 @@ pub struct FinalizeReportRequest {
     pub archive: bool,
 }
 
-#[derive(Debug, thiserror::Error)]
-pub enum OutputError {
-    #[error("failed to format report timestamp")]
-    TimeFormat(#[source] time::error::Format),
-    #[error("invalid report output path {}: {message}", path.display())]
-    InvalidPath { path: PathBuf, message: String },
-    #[error("failed to copy report artifact {} to {}", from.display(), to.display())]
-    CopyFile {
-        from: PathBuf,
-        to: PathBuf,
-        source: std::io::Error,
-    },
-    #[error(transparent)]
-    Write(#[from] crate::path_utils::WriteError),
-    #[error("failed to serialize report metadata")]
-    SerializeMetadata(#[source] serde_json::Error),
-}
-
-impl OutputError {
-    pub(crate) fn is_write(&self) -> bool {
-        matches!(self, Self::CopyFile { .. } | Self::Write(_))
-    }
-}
-
 pub fn finalize_report_outputs(
     root: &Path,
     request: &FinalizeReportRequest,
-) -> Result<MaterializedReport, OutputError> {
+) -> Result<MaterializedReport, ReportsError> {
     let latest_report_root =
         layout::validated_report_root(&request.entrypoint, &request.report_id)?;
     let metadata_path = latest_report_root.join("report.json");
@@ -89,7 +67,8 @@ pub fn finalize_report_outputs(
     let metadata = metadata::build(request, produced_at.clone(), &latest_artifacts);
     crate::path_utils::write_creating_parent(
         &root.join(&metadata_path),
-        &serde_json::to_vec_pretty(&metadata).map_err(OutputError::SerializeMetadata)?,
+        &serde_json::to_vec_pretty(&metadata)
+            .map_err(|source| crate::error::config(REPORT_SERIALIZE_METADATA.to_owned(), source))?,
     )?;
     let archived_artifacts = if request.archive {
         materialization::archive_artifacts(
@@ -117,7 +96,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use super::{FinalizeReportRequest, OutputError, finalize_report_outputs};
+    use super::{FinalizeReportRequest, finalize_report_outputs};
     use crate::fs_fixture::{temp_root, write_file as fixture_write_file};
 
     fn latest_request(archive: bool) -> FinalizeReportRequest {
@@ -137,14 +116,13 @@ mod tests {
     #[test]
     fn report_error_chain_contains_io_cause_once() {
         use std::error::Error;
-        let error = crate::classify(
-            OutputError::Write(crate::path_utils::WriteError {
-                path: PathBuf::from("reports"),
-                source: std::io::Error::other("controlled io failure"),
-            }),
-            OutputError::is_write,
-            None,
+        let error = crate::error::write(
+            Path::new("reports"),
+            std::io::Error::other("controlled io failure"),
         );
+        assert_eq!(error.code(), Some(sc_composer::codes::ERR_RENDER_WRITE));
+        assert_eq!(error.class(), sc_composer::codes::RENDER);
+        assert_eq!(error.to_string(), "failed to write reports");
         let mut messages = vec![error.to_string()];
         let mut cause = error.source();
         assert!(cause.is_some_and(|source| source.downcast_ref::<std::io::Error>().is_some()));
@@ -225,10 +203,17 @@ mod tests {
             artifacts: vec![PathBuf::from("outside.txt")],
             archive: false,
         };
-        assert!(matches!(
-            super::finalize_report_outputs(&root, &request),
-            Err(OutputError::InvalidPath { .. })
-        ));
+        let error = super::finalize_report_outputs(&root, &request).unwrap_err();
+        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.class(), sc_composer::codes::CONFIG);
+        let latest_report_root = super::layout::latest_report_root("demo");
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "invalid report output path outside.txt: artifact must remain under {}",
+                latest_report_root.display()
+            )
+        );
 
         let valid = FinalizeReportRequest {
             artifacts: vec![
@@ -276,19 +261,60 @@ mod tests {
         let mut missing = latest_request(true);
         missing.artifacts[1] = PathBuf::from("reports/latest/demo/missing.css");
         write_file(&missing_root, &missing.artifacts[0], "entrypoint");
-        assert!(matches!(
-            finalize_report_outputs(&missing_root, &missing),
-            Err(OutputError::CopyFile { .. })
-        ));
+        let copy_error = finalize_report_outputs(&missing_root, &missing).unwrap_err();
+        assert_eq!(
+            copy_error.code(),
+            Some(sc_composer::codes::ERR_RENDER_WRITE)
+        );
+        assert_eq!(copy_error.class(), sc_composer::codes::RENDER);
+        let archive_label = fs::read_dir(missing_root.join("reports/archive"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .file_name();
+        let archive_destination = missing_root
+            .join("reports/archive")
+            .join(archive_label)
+            .join("demo")
+            .join("missing.css");
+        assert_eq!(
+            copy_error.to_string(),
+            format!(
+                "failed to copy report artifact {} to {}",
+                missing_root.join(&missing.artifacts[1]).display(),
+                archive_destination.display()
+            )
+        );
+        assert!(
+            std::error::Error::source(&copy_error)
+                .unwrap()
+                .is::<std::io::Error>()
+        );
 
         let create_root = temp_root("create-error");
         fs::write(create_root.join("reports"), "not-a-directory").unwrap();
         let create_request = latest_request(false);
         let create_error = finalize_report_outputs(&create_root, &create_request).unwrap_err();
-        assert!(matches!(&create_error, OutputError::Write(_)));
-        if let OutputError::Write(error) = create_error {
-            assert_eq!(error.path, create_root.join("reports/latest/demo"));
-        }
+        assert_eq!(
+            create_error.code(),
+            Some(sc_composer::codes::ERR_RENDER_WRITE)
+        );
+        assert_eq!(create_error.class(), sc_composer::codes::RENDER);
+        assert_eq!(
+            create_error.to_string(),
+            format!(
+                "failed to write {}",
+                create_root
+                    .join(super::layout::latest_report_root("demo"))
+                    .display()
+            )
+        );
+        assert!(
+            std::error::Error::source(&create_error)
+                .unwrap()
+                .is::<std::io::Error>()
+        );
 
         let write_root = temp_root("write-error");
         let write_request = latest_request(false);
@@ -296,13 +322,25 @@ mod tests {
         write_file(&write_root, &write_request.artifacts[1], "style");
         fs::create_dir_all(write_root.join("reports/latest/demo/report.json")).unwrap();
         let write_error = finalize_report_outputs(&write_root, &write_request).unwrap_err();
-        assert!(matches!(&write_error, OutputError::Write(_)));
-        if let OutputError::Write(error) = write_error {
-            assert_eq!(
-                error.path,
-                write_root.join("reports/latest/demo/report.json")
-            );
-        }
+        assert_eq!(
+            write_error.code(),
+            Some(sc_composer::codes::ERR_RENDER_WRITE)
+        );
+        assert_eq!(write_error.class(), sc_composer::codes::RENDER);
+        assert_eq!(
+            write_error.to_string(),
+            format!(
+                "failed to write {}",
+                write_root
+                    .join(super::layout::latest_report_root("demo").join("report.json"))
+                    .display()
+            )
+        );
+        assert!(
+            std::error::Error::source(&write_error)
+                .unwrap()
+                .is::<std::io::Error>()
+        );
     }
 
     #[test]
@@ -320,16 +358,13 @@ mod tests {
                 root.join(archive)
             };
             let error = super::materialization::archive_artifacts(&root, archive, &[]).unwrap_err();
-            let OutputError::Write(write) = &error else {
-                panic!("expected a write error: {error}");
-            };
-            assert_eq!(write.path, expected);
-            assert!(error.source().unwrap().is::<std::io::Error>());
-            let classified = crate::classify(error, OutputError::is_write, None);
+            assert_eq!(error.code(), Some(sc_composer::codes::ERR_RENDER_WRITE));
+            assert_eq!(error.class(), sc_composer::codes::RENDER);
             assert_eq!(
-                classified.code(),
-                Some(sc_composer::DiagnosticCode::ErrRenderWrite)
+                error.to_string(),
+                format!("failed to write {}", expected.display())
             );
+            assert!(error.source().unwrap().is::<std::io::Error>());
         }
     }
 
@@ -340,28 +375,58 @@ mod tests {
             .format(&time::macros::format_description!("[hour]"))
             .unwrap_err();
         let errors = [
-            OutputError::TimeFormat(format_error),
-            OutputError::InvalidPath {
-                path: PathBuf::from("bad"),
-                message: "outside root".to_owned(),
-            },
-            OutputError::Write(crate::path_utils::WriteError {
-                path: PathBuf::from("dir"),
-                source: std::io::Error::other("create"),
-            }),
-            OutputError::CopyFile {
-                from: PathBuf::from("from"),
-                to: PathBuf::from("to"),
-                source: std::io::Error::other("copy"),
-            },
-            OutputError::Write(crate::path_utils::WriteError {
-                path: PathBuf::from("metadata"),
-                source: std::io::Error::other("write"),
-            }),
-            OutputError::SerializeMetadata(serialize_error),
+            crate::error::config(crate::messages::REPORT_TIME_FORMAT.to_owned(), format_error),
+            super::layout::validate_report_id("bad/id").unwrap_err(),
+            crate::error::write(Path::new("dir"), std::io::Error::other("create")),
+            crate::error::render_write(
+                sc_error::fill(crate::messages::REPORT_COPY_ARTIFACT, &[&"from", &"to"]),
+                std::io::Error::other("copy"),
+            ),
+            crate::error::write(Path::new("metadata"), std::io::Error::other("write")),
+            crate::error::config(
+                crate::messages::REPORT_SERIALIZE_METADATA.to_owned(),
+                serialize_error,
+            ),
         ];
-        for error in errors {
-            assert!(!error.to_string().is_empty());
+        let expected = [
+            (
+                "failed to format report timestamp",
+                sc_composer::codes::ERR_CONFIG_PARSE,
+            ),
+            (
+                "invalid report output path bad/id: report id must be one normal path component",
+                sc_composer::codes::ERR_CONFIG_PARSE,
+            ),
+            ("failed to write dir", sc_composer::codes::ERR_RENDER_WRITE),
+            (
+                "failed to copy report artifact from to to",
+                sc_composer::codes::ERR_RENDER_WRITE,
+            ),
+            (
+                "failed to write metadata",
+                sc_composer::codes::ERR_RENDER_WRITE,
+            ),
+            (
+                "failed to serialize report metadata",
+                sc_composer::codes::ERR_CONFIG_PARSE,
+            ),
+        ];
+        for (error, (message, code)) in errors.into_iter().zip(expected) {
+            assert_eq!(error.to_string(), message);
+            assert_eq!(error.code(), Some(code));
+            assert_eq!(
+                error.class(),
+                if code == sc_composer::codes::ERR_RENDER_WRITE {
+                    sc_composer::codes::RENDER
+                } else {
+                    sc_composer::codes::CONFIG
+                }
+            );
+            if code == sc_composer::codes::ERR_RENDER_WRITE
+                || !message.starts_with("invalid report")
+            {
+                assert!(std::error::Error::source(&error).is_some());
+            }
         }
     }
     #[test]

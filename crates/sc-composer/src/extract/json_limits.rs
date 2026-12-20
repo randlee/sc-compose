@@ -2,14 +2,15 @@
 //! Deep malformed input also reports the limit before an earlier syntax error.
 
 use super::super::pipeline::MAXIMUM_NESTING_DEPTH;
-use super::{ERRORS, ExtractError};
+use super::{ComposeError, ERRORS};
 use crate::messages::JSON_NESTING_DEPTH;
 
-pub(super) fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
+pub(super) fn validate_parse_depth(source: &str) -> Result<(), ComposeError> {
     if crate::render_check::excessive_json_depth(source, MAXIMUM_NESTING_DEPTH).is_some() {
-        return Err(ERRORS
-            .input_limit
-            .error(crate::fill(JSON_NESTING_DEPTH, &[&MAXIMUM_NESTING_DEPTH])));
+        return Err(ERRORS.input_limit.error(sc_error::fill(
+            JSON_NESTING_DEPTH,
+            &[&MAXIMUM_NESTING_DEPTH],
+        )));
     }
     Ok(())
 }

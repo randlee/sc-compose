@@ -1,75 +1,97 @@
-use sc_composer::{ComposeError, DiagnosticCode};
-use std::fmt;
+use std::path::Path;
 
-/// A report operation failure with its diagnostic classification.
-#[derive(Debug, thiserror::Error)]
-pub enum ReportsError {
-    /// A report failure; `detail.code` classifies it.
-    #[error(transparent)]
-    Failed { detail: ErrorDetail },
-    /// A composition operation failed.
-    #[error(transparent)]
-    Compose(Box<ComposeError>),
+/// A report operation failure carrying its shared code, source and details.
+pub type ReportsError = sc_error::Error;
+
+pub(crate) fn config(
+    context: String,
+    source: impl Into<Box<dyn std::error::Error + Send + Sync>>,
+) -> ReportsError {
+    sc_composer::codes::err_config_parse(context).with_source(source)
 }
 
-/// Error context, its stable code and its original cause.
-#[derive(Debug)]
-pub struct ErrorDetail {
-    /// Stable diagnostic code of this failure.
-    pub code: DiagnosticCode,
-    context: Option<String>,
-    source: Box<dyn std::error::Error + Send + Sync>,
+pub(crate) fn render_write(
+    context: String,
+    source: impl std::error::Error + Send + Sync + 'static,
+) -> ReportsError {
+    sc_composer::codes::err_render_write(context).with_source(source)
 }
 
-impl fmt::Display for ErrorDetail {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.context {
-            Some(context) => f.write_str(context),
-            None => self.source.fmt(f),
-        }
-    }
+pub(crate) fn write(path: &Path, source: std::io::Error) -> ReportsError {
+    sc_composer::codes::err_render_write(sc_error::fill(
+        crate::messages::REPORT_WRITE_FAILED,
+        &[&path.display()],
+    ))
+    .with_source(source)
 }
 
-impl std::error::Error for ErrorDetail {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        if self.context.is_some() {
-            Some(self.source.as_ref())
-        } else {
-            self.source.source()
-        }
+pub(crate) fn classify(error: ReportsError, context: &str) -> ReportsError {
+    if error.code() == Some(sc_composer::codes::ERR_RENDER_WRITE) {
+        error
+    } else {
+        config(context.to_owned(), error)
     }
 }
 
-impl ErrorDetail {
-    pub(crate) fn new(source: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
-        Self {
-            code: DiagnosticCode::ErrConfigParse,
-            context: None,
-            source: source.into(),
-        }
+#[cfg(test)]
+mod tests {
+    use super::{classify, config, write};
+    use std::error::Error as _;
+    use std::path::Path;
+
+    #[test]
+    fn config_helper_sets_code_and_keeps_whole_source() {
+        let error = config(
+            "controlled context".to_owned(),
+            std::io::Error::other("original source"),
+        );
+        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.class(), sc_composer::codes::CONFIG);
+        assert_eq!(error.to_string(), "controlled context");
+        let source = error.source().expect("whole original source");
+        assert!(source.is::<std::io::Error>());
+        assert_eq!(source.to_string(), "original source");
     }
-    pub(crate) fn context(mut self, context: impl Into<String>) -> Self {
-        self.context = Some(context.into());
-        self
+
+    #[test]
+    fn write_helper_first_source_is_io() {
+        let error = write(
+            Path::new("out/report.html"),
+            std::io::Error::other("controlled io failure"),
+        );
+        assert_eq!(error.code(), Some(sc_composer::codes::ERR_RENDER_WRITE));
+        assert_eq!(error.class(), sc_composer::codes::RENDER);
+        assert_eq!(error.to_string(), "failed to write out/report.html");
+        let source = error.source().expect("original I/O source");
+        assert!(source.is::<std::io::Error>());
+        assert_eq!(
+            format!("{error}: {source}")
+                .matches("controlled io failure")
+                .count(),
+            1
+        );
     }
-}
-impl ReportsError {
-    /// The diagnostic code associated with this failure, when available.
-    #[must_use]
-    pub fn code(&self) -> Option<DiagnosticCode> {
-        match self {
-            Self::Failed { detail } => Some(detail.code),
-            Self::Compose(error) => error.code(),
-        }
-    }
-    pub(crate) fn config(detail: ErrorDetail) -> Self {
-        Self::Failed { detail }
-    }
-    pub(crate) fn render_write(mut detail: ErrorDetail) -> Self {
-        detail.code = DiagnosticCode::ErrRenderWrite;
-        Self::Failed { detail }
-    }
-    pub(crate) fn compose(error: ComposeError) -> Self {
-        Self::Compose(Box::new(error))
+
+    #[test]
+    fn classify_preserves_only_a_direct_render_write() {
+        let direct_write = write(
+            Path::new("out/report.html"),
+            std::io::Error::other("controlled io failure"),
+        );
+        assert_eq!(
+            classify(direct_write, "outer context").code(),
+            Some(sc_composer::codes::ERR_RENDER_WRITE)
+        );
+
+        let config = config(
+            "inner config".to_owned(),
+            std::io::Error::other("controlled source"),
+        );
+        let classified = classify(config, "outer context");
+        assert_eq!(
+            classified.code(),
+            Some(sc_composer::codes::ERR_CONFIG_PARSE)
+        );
+        assert_eq!(classified.to_string(), "outer context");
     }
 }

@@ -15,7 +15,7 @@ use super::error::{DecodeFailure, YAML as ERRORS};
 
 #[path = "yaml_limits.rs"]
 mod limits;
-use super::{ExtractError, ExtractRequest, ExtractionReport, structural};
+use super::{ComposeError, ExtractRequest, ExtractionReport, structural};
 
 use super::pipeline::MAXIMUM_NESTING_DEPTH;
 
@@ -101,7 +101,7 @@ impl<'de> DeserializeSeed<'de> for YamlNodeSeed<'_> {
     {
         if self.depth > MAXIMUM_NESTING_DEPTH {
             self.failure.set(Some(DecodeFailure::Depth));
-            return Err(D::Error::custom(crate::fill(
+            return Err(D::Error::custom(sc_error::fill(
                 YAML_NESTING_DEPTH,
                 &[&MAXIMUM_NESTING_DEPTH],
             )));
@@ -134,7 +134,7 @@ impl<'de> Visitor<'de> for NodeVisitor<'_> {
         while let Some(YamlKey(key)) = map.next_key::<YamlKey>()? {
             if !keys.insert(key.clone()) {
                 self.failure.set(Some(DecodeFailure::Duplicate));
-                return Err(de::Error::custom(crate::fill(
+                return Err(de::Error::custom(sc_error::fill(
                     DUPLICATE_YAML_MAPPING,
                     &[&key],
                 )));
@@ -209,7 +209,7 @@ impl<'de> Visitor<'de> for NodeVisitor<'_> {
 
 pub(crate) fn extract_yaml(
     request: &ExtractRequest<'_>,
-) -> Result<YamlExtractionReport, ExtractError> {
+) -> Result<YamlExtractionReport, ComposeError> {
     super::pipeline::extract(
         request,
         &super::pipeline::FormatSpec {
@@ -226,7 +226,7 @@ pub(crate) fn extract_yaml(
     )
 }
 
-fn parse_input(source: &str, template: bool) -> Result<YamlNode, ExtractError> {
+fn parse_input(source: &str, template: bool) -> Result<YamlNode, ComposeError> {
     limits::validate_parse_depth(source)?;
     if template {
         structural::Format::Yaml.reject_statements(source)?;
@@ -238,7 +238,7 @@ fn map_parse_error(
     error: &serde_yaml::Error,
     failure: Option<DecodeFailure>,
     template: bool,
-) -> ExtractError {
+) -> ComposeError {
     let message = error.to_string();
     if matches!(failure, Some(DecodeFailure::Depth)) {
         ERRORS.input_limit.error(message)
@@ -247,15 +247,15 @@ fn map_parse_error(
     } else if template {
         ERRORS
             .template
-            .error(crate::fill(YAML_TEMPLATE_IS, &[&message]))
+            .error(sc_error::fill(YAML_TEMPLATE_IS, &[&message]))
     } else {
         ERRORS
             .malformed
-            .error(crate::fill(YAML_PARSER_REJECTED, &[&message]))
+            .error(sc_error::fill(YAML_PARSER_REJECTED, &[&message]))
     }
 }
 
-fn parse_document(source: &str, template: bool) -> Result<YamlNode, ExtractError> {
+fn parse_document(source: &str, template: bool) -> Result<YamlNode, ComposeError> {
     if contains_yaml_features(source) {
         return Err(alias_error(
             "YAML anchors, aliases, or tags are unsupported in extraction input",
@@ -348,11 +348,11 @@ fn is_yaml_comment_boundary(bytes: &[u8], index: usize) -> bool {
     index == 0 || bytes[index - 1].is_ascii_whitespace()
 }
 
-fn alias_error(message: impl Into<String>) -> ExtractError {
+fn alias_error(message: impl Into<String>) -> ComposeError {
     super::error::YAML_ALIAS.error(message)
 }
 
-fn document_stream_error() -> ExtractError {
+fn document_stream_error() -> ComposeError {
     super::error::YAML_STREAM
         .error("YAML document streams are unsupported; provide exactly one document")
 }
@@ -383,12 +383,18 @@ mod tests {
                 .all(|occurrence| { occurrence.variable == VariableName::new("value").unwrap() })
         );
         assert_eq!(report.diagnostics.len(), 2);
-        assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == crate::diagnostics::DiagnosticCode::ErrExtractYamlAmbiguous
-        }));
-        assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == crate::diagnostics::DiagnosticCode::WarnExtractLowConfidence
-        }));
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_EXTRACT_YAML_AMBIGUOUS })
+        );
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|diagnostic| { diagnostic.code == crate::codes::WARN_EXTRACT_LOW_CONFIDENCE })
+        );
     }
 
     #[test]
@@ -403,10 +409,7 @@ mod tests {
 
         let error = extract_yaml(&request).unwrap_err();
 
-        assert_eq!(
-            error.code(),
-            crate::diagnostics::DiagnosticCode::ErrExtractAmbiguous
-        );
+        assert_eq!(error.code(), Some(crate::codes::ERR_EXTRACT_AMBIGUOUS));
     }
 
     #[test]
@@ -415,7 +418,7 @@ mod tests {
         let error = extract_yaml(&request).unwrap_err();
         assert_eq!(
             error.code(),
-            crate::diagnostics::DiagnosticCode::ErrExtractYamlAliasUnsupported
+            Some(crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED)
         );
     }
 
@@ -431,7 +434,7 @@ mod tests {
         let error = extract_yaml(&request).unwrap_err();
         assert_eq!(
             error.code(),
-            crate::diagnostics::DiagnosticCode::ErrExtractYamlAliasUnsupported
+            Some(crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED)
         );
     }
 
@@ -447,7 +450,7 @@ mod tests {
         let error = extract_yaml(&request).unwrap_err();
         assert_eq!(
             error.code(),
-            crate::diagnostics::DiagnosticCode::ErrExtractYamlAliasUnsupported
+            Some(crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED)
         );
     }
 }
@@ -458,7 +461,7 @@ mod typed_parse_tests {
 
     #[test]
     fn yaml_custom_parse_error_category_does_not_depend_on_message() {
-        use crate::{DiagnosticCode, ExtractionDiagnosticKind};
+        use crate::ExtractionDiagnosticKind;
         for message in [
             "renamed parser failure",
             "duplicate YAML object key",
@@ -467,19 +470,19 @@ mod typed_parse_tests {
             for (failure, code) in [
                 (
                     Some(DecodeFailure::Depth),
-                    DiagnosticCode::ErrExtractInputLimit,
+                    crate::codes::ERR_EXTRACT_INPUT_LIMIT,
                 ),
                 (
                     Some(DecodeFailure::Duplicate),
-                    DiagnosticCode::ErrExtractYamlDuplicateKey,
+                    crate::codes::ERR_EXTRACT_YAML_DUPLICATE_KEY,
                 ),
-                (None, DiagnosticCode::ErrExtractYamlMalformed),
+                (None, crate::codes::ERR_EXTRACT_YAML_MALFORMED),
             ] {
                 let source = <serde_yaml::Error as serde::de::Error>::custom(message);
                 let error = map_parse_error(&source, failure, false);
-                assert_eq!(error.code(), code);
+                assert_eq!(error.code(), Some(code));
                 assert_eq!(
-                    error.diagnostic().unwrap().kind,
+                    error.detail::<crate::ExtractionDiagnostic>().unwrap().kind,
                     ExtractionDiagnosticKind::Malformed
                 );
             }

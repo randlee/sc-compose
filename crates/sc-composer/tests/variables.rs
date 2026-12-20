@@ -1,8 +1,7 @@
 use std::error::Error;
 
 use sc_composer::{
-    DiagnosticCode, RecoveryHintKind, VariableName, collect_variables, load_var_file,
-    parse_var_file_contents,
+    RecoveryHintKind, VariableName, collect_variables, load_var_file, parse_var_file_contents,
 };
 use serde_json::json;
 
@@ -55,10 +54,10 @@ fn loading_is_content_driven_and_preserves_read_error_context() {
         json!([1, "two"])
     );
     let error = load_var_file(&path).unwrap_err();
-    assert_eq!(error.code(), DiagnosticCode::ErrConfigRead);
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_READ));
     assert!(error.source().is_some());
     assert!(matches!(
-        &error.recovery_hints()[0].kind,
+        &sc_composer::recovery_hints(&error)[0].kind,
         RecoveryHintKind::InspectPath { path: target } if target.as_path() == path.as_path()
     ));
 }

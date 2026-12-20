@@ -1,7 +1,7 @@
 //! Deterministic structural matching for known-template TOML.
 
 use super::error::TOML as ERRORS;
-use super::{ExtractError, ExtractRequest, ExtractionReport, structural};
+use super::{ComposeError, ExtractRequest, ExtractionReport, structural};
 use crate::messages::{TOML_NESTING_DEPTH, TOML_PARSER_REJECTED, TOML_TEMPLATE_IS};
 
 use super::pipeline::MAXIMUM_NESTING_DEPTH;
@@ -33,7 +33,7 @@ pub type TomlExtractionReport = ExtractionReport<TomlPathSegment, TomlExtraction
 
 pub(crate) fn extract_toml(
     request: &ExtractRequest<'_>,
-) -> Result<TomlExtractionReport, ExtractError> {
+) -> Result<TomlExtractionReport, ComposeError> {
     super::pipeline::extract(
         request,
         &super::pipeline::FormatSpec {
@@ -53,7 +53,7 @@ pub(crate) fn extract_toml(
     )
 }
 
-fn parse_input(source: &str, template: bool) -> Result<toml::Value, ExtractError> {
+fn parse_input(source: &str, template: bool) -> Result<toml::Value, ComposeError> {
     validate_parse_depth(source)?;
     if template {
         structural::Format::Toml.reject_statements(source)?;
@@ -61,11 +61,12 @@ fn parse_input(source: &str, template: bool) -> Result<toml::Value, ExtractError
     parse_document(source, template)
 }
 
-fn validate_value_limits(value: &toml::Value, depth: usize) -> Result<(), ExtractError> {
+fn validate_value_limits(value: &toml::Value, depth: usize) -> Result<(), ComposeError> {
     if depth > MAXIMUM_NESTING_DEPTH {
-        return Err(ERRORS
-            .input_limit
-            .error(crate::fill(TOML_NESTING_DEPTH, &[&MAXIMUM_NESTING_DEPTH])));
+        return Err(ERRORS.input_limit.error(sc_error::fill(
+            TOML_NESTING_DEPTH,
+            &[&MAXIMUM_NESTING_DEPTH],
+        )));
     }
     match value {
         toml::Value::Array(values) => {
@@ -94,11 +95,11 @@ fn is_duplicate_toml_error(message: &str) -> bool {
     message.contains("duplicate key")
 }
 
-fn parse_document(source: &str, template: bool) -> Result<toml::Value, ExtractError> {
+fn parse_document(source: &str, template: bool) -> Result<toml::Value, ComposeError> {
     toml::from_str::<toml::Value>(source).map_err(|error| {
         let message = error.to_string();
         if is_duplicate_toml_error(&message) {
-            let context = crate::fill(
+            let context = sc_error::fill(
                 crate::messages::DUPLICATE_KEY_IN_EXTRACTED_INPUT,
                 &[&error.message()],
             );
@@ -111,23 +112,24 @@ fn parse_document(source: &str, template: bool) -> Result<toml::Value, ExtractEr
         } else if template {
             ERRORS
                 .template
-                .with_source(crate::fill(TOML_TEMPLATE_IS, &[&message]), error)
+                .with_source(sc_error::fill(TOML_TEMPLATE_IS, &[&message]), error)
         } else {
             ERRORS
                 .malformed
-                .with_source(crate::fill(TOML_PARSER_REJECTED, &[&message]), error)
+                .with_source(sc_error::fill(TOML_PARSER_REJECTED, &[&message]), error)
         }
     })
 }
 
-fn validate_parse_depth(source: &str) -> Result<(), ExtractError> {
+fn validate_parse_depth(source: &str) -> Result<(), ComposeError> {
     if crate::nesting::Nesting::default()
         .excessive_depth(source, MAXIMUM_NESTING_DEPTH, crate::nesting::Syntax::Toml)
         .is_some()
     {
-        return Err(ERRORS
-            .input_limit
-            .error(crate::fill(TOML_NESTING_DEPTH, &[&MAXIMUM_NESTING_DEPTH])));
+        return Err(ERRORS.input_limit.error(sc_error::fill(
+            TOML_NESTING_DEPTH,
+            &[&MAXIMUM_NESTING_DEPTH],
+        )));
     }
     Ok(())
 }
@@ -158,11 +160,17 @@ mod tests {
                 .all(|occurrence| { occurrence.variable == VariableName::new("value").unwrap() })
         );
         assert_eq!(report.diagnostics.len(), 2);
-        assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == crate::diagnostics::DiagnosticCode::ErrExtractTomlAmbiguous
-        }));
-        assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == crate::diagnostics::DiagnosticCode::WarnExtractLowConfidence
-        }));
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_EXTRACT_TOML_AMBIGUOUS })
+        );
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|diagnostic| { diagnostic.code == crate::codes::WARN_EXTRACT_LOW_CONFIDENCE })
+        );
     }
 }

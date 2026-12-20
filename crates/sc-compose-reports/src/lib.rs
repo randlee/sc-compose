@@ -9,7 +9,7 @@ mod error;
 mod fs_fixture;
 mod path_utils;
 mod reporting;
-pub use error::{ErrorDetail, ReportsError};
+pub use error::ReportsError;
 
 pub use reporting::catalog::{ReportCatalog, ReportDefinition};
 pub use reporting::index::{ReportIndex, ReportIndexEntry, ReportVerifyResult};
@@ -20,9 +20,6 @@ pub use reporting::publish_manifest::model::{
 };
 pub use reporting::render_many::{
     RenderManyManifestEntry, RenderManyResult, SourceSetDefinition, TemplateChoice,
-};
-use reporting::{
-    output::OutputError, publish_manifest::PublishManifestError, render_many::RenderManyError,
 };
 use sc_composer::{CompositionObserver, ConfiningRoot};
 use std::path::{Path, PathBuf};
@@ -68,19 +65,22 @@ pub fn reports_smoke(
 /// # Errors
 /// Returns an error if the catalog cannot be read or is invalid.
 pub fn report_catalog(root: &Path) -> Result<ReportCatalog, ReportsError> {
-    reporting::catalog::load_report_catalog(root).map_err(config_error)
+    reporting::catalog::load_report_catalog(root)
+        .map_err(|source| error::config(messages::REPORT_CATALOG_FAILED.to_owned(), source))
 }
 /// Build the report index.
 /// # Errors
 /// Returns an error if the index cannot be built.
 pub fn reports_index(root: &Path) -> Result<ReportIndex, ReportsError> {
-    reporting::index::build_report_index(root).map_err(config_error)
+    reporting::index::build_report_index(root)
+        .map_err(|source| error::config(messages::REPORT_INDEX_FAILED.to_owned(), source))
 }
 /// Verify required report evidence.
 /// # Errors
 /// Returns an error if verification fails.
 pub fn reports_verify(root: &Path) -> Result<ReportVerifyResult, ReportsError> {
-    reporting::index::verify_required_reports(root).map_err(config_error)
+    reporting::index::verify_required_reports(root)
+        .map_err(|source| error::config(messages::REPORT_VERIFY_FAILED.to_owned(), source))
 }
 /// Finalize report artifacts.
 /// # Errors
@@ -93,8 +93,7 @@ pub fn reports_finalize(
     root: &Path,
     options: ReportsFinalizeOptions,
 ) -> Result<MaterializedReport, ReportsError> {
-    reporting::output::finalize_report_outputs(root, &options)
-        .map_err(|error| classify(error, OutputError::is_write, None))
+    reporting::init::finalize_with_context(root, &options, messages::REPORT_FINALIZE_FAILED)
 }
 /// Render a semantic report spec.
 /// # Errors
@@ -114,33 +113,12 @@ pub fn report_render_many(
     source_set: &SourceSetDefinition,
 ) -> Result<RenderManyResult, ReportsError> {
     reporting::render_many::render_many(root, source_set)
-        .map_err(|error| classify(error, RenderManyError::is_write, None))
+        .map_err(|source| error::classify(source, messages::REPORT_RENDER_MANY_FAILED))
 }
 /// Publish a report manifest.
 /// # Errors
 /// Returns an error when the manifest cannot be built or written.
 pub fn reports_publish_manifest(root: &Path) -> Result<PublishManifestResult, ReportsError> {
     reporting::publish_manifest::write_publish_manifest(root)
-        .map_err(|error| classify(error, PublishManifestError::is_write, None))
-}
-
-pub(crate) fn classify<E: std::error::Error + Send + Sync + 'static>(
-    error: E,
-    is_write: fn(&E) -> bool,
-    context: Option<&str>,
-) -> ReportsError {
-    let write = is_write(&error);
-    let mut detail = ErrorDetail::new(error);
-    if let Some(context) = context {
-        detail = detail.context(context);
-    }
-    if write {
-        ReportsError::render_write(detail)
-    } else {
-        ReportsError::config(detail)
-    }
-}
-
-fn config_error(error: impl std::error::Error + Send + Sync + 'static) -> ReportsError {
-    ReportsError::config(ErrorDetail::new(error))
+        .map_err(|source| error::classify(source, messages::REPORT_MANIFEST_FAILED))
 }

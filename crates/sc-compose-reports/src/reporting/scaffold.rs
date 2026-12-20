@@ -2,7 +2,7 @@ use crate::messages::FAILED_TO_CREATE;
 use std::fs;
 use std::path::Path;
 
-use crate::error::ErrorDetail;
+use crate::error;
 
 use crate::ReportsError as CommandError;
 
@@ -27,10 +27,7 @@ fn ensure_dir(
     let path = workspace_root.join(relative);
     if !path.exists() {
         fs::create_dir_all(&path).map_err(|error| {
-            CommandError::render_write(
-                ErrorDetail::new(error)
-                    .context(sc_composer::fill(FAILED_TO_CREATE, &[&path.display()])),
-            )
+            error::render_write(sc_error::fill(FAILED_TO_CREATE, &[&path.display()]), error)
         })?;
         created_paths.push(format!("{relative}/"));
     }
@@ -45,8 +42,7 @@ fn write_if_missing(
 ) -> Result<(), CommandError> {
     let path = workspace_root.join(relative);
     if !path.exists() {
-        crate::path_utils::write_creating_parent(&path, contents.as_bytes())
-            .map_err(|error| CommandError::render_write(ErrorDetail::new(error)))?;
+        crate::path_utils::write_creating_parent(&path, contents.as_bytes())?;
         created_paths.push(relative.to_owned());
     }
     Ok(())

@@ -12,12 +12,10 @@ use minijinja::{
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{DiagnosticCode, RenderError, template_content_extension};
+use crate::render_error::coded_engine_error;
+use crate::{ComposeError, codes, template_content_extension};
 
 const XML_REPLACEMENT_NCR: &str = "&#xfffd;";
-
-/// Stable migration guidance emitted for legacy JSON interpolation.
-pub const JSON_LEGACY_WARNING: &str = "Template uses legacy JSON escape mode. Migrate to bare placeholders (auto mode) to avoid double-quoting issues. See docs/migration/json-escape-mode.md";
 
 crate::wire_enum! {
     /// JSON interpolation policy selected for a template render.
@@ -136,7 +134,7 @@ fn md_table_safe_filter(value: &str) -> String {
     value.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
-fn xml_char_safe_string(value: &str) -> String {
+pub(crate) fn xml_char_safe_string(value: &str) -> String {
     let mut escaped = String::with_capacity(value.len());
     for character in value.chars() {
         match character {
@@ -354,8 +352,8 @@ impl Renderer {
 
     fn try_with_escape_mode(
         escape_mode: TemplateEscapeMode,
-        configure: impl FnOnce(&mut Environment<'static>) -> Result<(), RenderError>,
-    ) -> Result<Self, RenderError> {
+        configure: impl FnOnce(&mut Environment<'static>) -> Result<(), ComposeError>,
+    ) -> Result<Self, ComposeError> {
         let mut env = Environment::new();
         configure_environment(&mut env, escape_mode);
         configure(&mut env)?;
@@ -378,20 +376,23 @@ impl Renderer {
     ///
     /// # Errors
     ///
-    /// Returns [`RenderError`] when `open` or `close` are not valid delimiter
+    /// Returns [`ComposeError`] when `open` or `close` are not valid delimiter
     /// tokens accepted by the underlying template engine.
     pub fn with_delimiters(
         open: &str,
         close: &str,
         escape_mode: TemplateEscapeMode,
-    ) -> Result<Self, RenderError> {
+    ) -> Result<Self, ComposeError> {
         let open = open.to_owned();
         let close = close.to_owned();
         Self::try_with_escape_mode(escape_mode, |env| {
             let syntax = minijinja::syntax::SyntaxConfig::builder()
                 .variable_delimiters(open, close)
                 .build()
-                .map_err(RenderError::render)?;
+                .map_err(|error| {
+                    sc_error::Error::uncoded(codes::RENDER, "template rendering failed")
+                        .with_source(error)
+                })?;
             env.set_syntax(syntax);
             Ok(())
         })
@@ -417,12 +418,12 @@ impl Renderer {
     ///
     /// # Errors
     ///
-    /// Returns [`RenderError`] when template parsing or rendering fails.
+    /// Returns [`ComposeError`] when template parsing or rendering fails.
     pub fn render<T: serde::Serialize>(
         &self,
         template: &str,
         context: T,
-    ) -> Result<String, RenderError> {
+    ) -> Result<String, ComposeError> {
         self.render_named("inline", template, context)
     }
 
@@ -430,13 +431,13 @@ impl Renderer {
     ///
     /// # Errors
     ///
-    /// Returns [`RenderError`] when template parsing or rendering fails.
+    /// Returns [`ComposeError`] when template parsing or rendering fails.
     pub fn render_named<T: serde::Serialize>(
         &self,
         template_name: &str,
         template: &str,
         context: T,
-    ) -> Result<String, RenderError> {
+    ) -> Result<String, ComposeError> {
         let source = template;
         let template = self
             .env
@@ -456,42 +457,43 @@ impl Renderer {
                 .line()
                 .map_or_else(String::new, |line| format!(" ({template_name}:{line})"));
             let message = match expression {
-                Some(expression) => crate::fill(UNDEFINED_VARIABLE, &[&expression, &location]),
-                None => crate::fill(UNDEFINED_VALUE, &[&location]),
+                Some(expression) => sc_error::fill(UNDEFINED_VARIABLE, &[&expression, &location]),
+                None => sc_error::fill(UNDEFINED_VALUE, &[&location]),
             };
             coded_engine_error(
                 error,
-                DiagnosticCode::ErrValUnboundVariable,
+                codes::ERR_VAL_UNBOUND_VARIABLE,
                 message,
                 template_name,
                 source,
             )
+            .with_class(codes::RENDER)
         })
     }
 }
 
-fn template_render_error(error: minijinja::Error) -> RenderError {
+fn template_render_error(error: minijinja::Error) -> ComposeError {
     let (code, message) = classify_render_error(&error);
-    if code == DiagnosticCode::ErrRenderRaised {
+    if code == codes::ERR_RENDER_RAISED {
         let name = error.name().unwrap_or("inline").to_owned();
         let source = error.template_source().unwrap_or_default().to_owned();
         coded_engine_error(error, code, message, &name, &source)
     } else {
-        RenderError::with_code(error, code, message)
+        sc_error::Error::from_code(code, &message).with_source(error)
     }
 }
 
-fn classify_render_error(error: &minijinja::Error) -> (DiagnosticCode, String) {
+fn classify_render_error(error: &minijinja::Error) -> (sc_error::Code, String) {
     if error
         .source()
         .is_some_and(<dyn std::error::Error>::is::<RaisedException>)
     {
         (
-            DiagnosticCode::ErrRenderRaised,
+            codes::ERR_RENDER_RAISED,
             error.detail().unwrap_or_default().to_owned(),
         )
     } else {
-        (DiagnosticCode::ErrRenderTemplate, error.to_string())
+        (codes::ERR_RENDER_TEMPLATE, error.to_string())
     }
 }
 
@@ -499,33 +501,15 @@ fn located_template_error(
     error: minijinja::Error,
     template_name: &str,
     source: &str,
-) -> RenderError {
+) -> ComposeError {
     let message = error.to_string();
     coded_engine_error(
         error,
-        DiagnosticCode::ErrRenderTemplate,
+        codes::ERR_RENDER_TEMPLATE,
         message,
         template_name,
         source,
     )
-}
-
-/// Build a coded render error that records where the engine failed in
-/// `source`, the text it rendered under `template_name`.
-fn coded_engine_error(
-    error: minijinja::Error,
-    code: DiagnosticCode,
-    message: String,
-    template_name: &str,
-    source: &str,
-) -> RenderError {
-    let line = error.line();
-    let offset = error.range().map(|range| range.start);
-    let rendered = RenderError::with_code(error, code, message);
-    match line {
-        Some(line) => rendered.with_engine_location(template_name, source, line, offset),
-        None => rendered,
-    }
 }
 
 impl Default for Renderer {
@@ -540,11 +524,11 @@ impl Default for Renderer {
 ///
 /// # Errors
 ///
-/// Returns [`RenderError`] when template parsing or rendering fails.
+/// Returns [`ComposeError`] when template parsing or rendering fails.
 pub fn render_template<T: serde::Serialize>(
     template: &str,
     context: T,
-) -> Result<String, RenderError> {
+) -> Result<String, ComposeError> {
     Renderer::new().render(template, context)
 }
 
@@ -553,10 +537,10 @@ pub fn render_template<T: serde::Serialize>(
 ///
 /// # Errors
 ///
-/// Returns [`RenderError`] when template parsing or rendering fails.
+/// Returns [`ComposeError`] when template parsing or rendering fails.
 pub fn render_loaded_template(
     request: LoadedTemplateRequest,
-) -> Result<RenderedArtifact, RenderError> {
+) -> Result<RenderedArtifact, ComposeError> {
     render_loaded_template_with_json_escape_mode(request, JsonEscapeMode::Auto)
 }
 
@@ -565,12 +549,12 @@ pub fn render_loaded_template(
 ///
 /// # Errors
 ///
-/// Returns [`RenderError`] when a supporting template cannot be compiled or
+/// Returns [`ComposeError`] when a supporting template cannot be compiled or
 /// the requested template cannot be rendered.
 pub fn render_loaded_template_with_json_escape_mode(
     request: LoadedTemplateRequest,
     json_escape_mode: JsonEscapeMode,
-) -> Result<RenderedArtifact, RenderError> {
+) -> Result<RenderedArtifact, ComposeError> {
     let mut env = Renderer::with_json_escape_mode(json_escape_mode).env;
     for asset in request.supporting_templates {
         env.add_template_owned(asset.template_name, asset.template_text)
@@ -616,12 +600,12 @@ mod tests {
                 json!({}),
             )
             .unwrap_err();
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderRaised));
+        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_RAISED));
         assert_eq!(error.message(), "stop now");
         let other = renderer
             .render("{{ 'not-a-number' | int }}", json!({}))
             .unwrap_err();
-        assert_eq!(other.code(), Some(crate::DiagnosticCode::ErrRenderTemplate));
+        assert_eq!(other.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
         assert_eq!(
             renderer
                 .render("hello {{ name }}\n", json!({"name": "Ada"}))
@@ -639,7 +623,7 @@ mod tests {
             supporting_templates: vec![],
         };
         let error = render_loaded_template(request).unwrap_err();
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderRaised));
+        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_RAISED));
         assert_eq!(error.message(), "loaded failure");
         let engine = error
             .source()
@@ -664,10 +648,7 @@ mod tests {
             .refusing_undefined()
             .render(template, json!({}))
             .expect_err("printing an undefined value is refused");
-        assert_eq!(
-            error.code(),
-            Some(crate::DiagnosticCode::ErrValUnboundVariable)
-        );
+        assert_eq!(error.code(), Some(crate::codes::ERR_VAL_UNBOUND_VARIABLE));
 
         assert_eq!(
             Renderer::new()
@@ -1359,7 +1340,7 @@ mod tests {
             .render(r#"{{ row.get("k", "n/a") }}"#, json!({"row": "text"}))
             .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderTemplate));
+        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
     }
 
     #[test]
@@ -1369,7 +1350,7 @@ mod tests {
             .render("{{ row.items() }}", json!({"row": {"k": "v"}}))
             .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderTemplate));
+        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
     }
 
     #[test]
@@ -1381,7 +1362,7 @@ mod tests {
                 .render(template, json!({"row": {"k": "v"}}))
                 .unwrap_err();
 
-            assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderTemplate));
+            assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
         }
     }
 
@@ -1425,7 +1406,7 @@ mod tests {
         })
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrRenderTemplate));
+        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
     }
 
     #[test]
@@ -1438,5 +1419,6 @@ mod tests {
         .unwrap_err();
 
         assert_eq!(error.code(), None);
+        assert_eq!(error.message(), "template rendering failed");
     }
 }

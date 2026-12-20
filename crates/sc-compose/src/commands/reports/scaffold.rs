@@ -1,7 +1,7 @@
 use crate::config_context::CommandContext;
 use sc_composer::CompositionObserver;
 
-use super::{map_report_error, print_report_result, report_cmd};
+use super::{print_report_result, report_cmd};
 use crate::commands::emit;
 use crate::commands::reports::{ReportsSmokeArgs, RootArgs};
 use crate::exit_codes;
@@ -38,7 +38,7 @@ pub(crate) fn run_reports_smoke(
         archive: args.archive,
         allowed_roots: context.confining_roots(),
     };
-    let result = reports_smoke(&args.root, options, observer).map_err(map_report_error)?;
+    let result = reports_smoke(&args.root, options, observer)?;
     emit(
         context,
         &result,

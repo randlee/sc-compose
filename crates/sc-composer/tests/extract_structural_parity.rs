@@ -1,28 +1,26 @@
 use std::fmt::Write as _;
 
-use sc_composer::{
-    DiagnosticCode, ExtractFormat, ExtractRequest, ExtractionDiagnosticKind, VariableName, extract,
-};
+use sc_composer::{ExtractFormat, ExtractRequest, ExtractionDiagnosticKind, VariableName, extract};
 
 fn compare_cases(format: ExtractFormat, cases: &[(&str, &str, &str, bool)]) {
     let (shape, malformed, duplicate, value) = match format {
         ExtractFormat::Json => (
-            DiagnosticCode::ErrExtractJsonShapeMismatch,
-            DiagnosticCode::ErrExtractJsonMalformed,
-            DiagnosticCode::ErrExtractJsonDuplicateKey,
-            DiagnosticCode::ErrExtractJsonValueUnsupported,
+            sc_composer::codes::ERR_EXTRACT_JSON_SHAPE_MISMATCH,
+            sc_composer::codes::ERR_EXTRACT_JSON_MALFORMED,
+            sc_composer::codes::ERR_EXTRACT_JSON_DUPLICATE_KEY,
+            sc_composer::codes::ERR_EXTRACT_JSON_VALUE_UNSUPPORTED,
         ),
         ExtractFormat::Toml => (
-            DiagnosticCode::ErrExtractTomlShapeMismatch,
-            DiagnosticCode::ErrExtractTomlMalformed,
-            DiagnosticCode::ErrExtractTomlDuplicateKey,
-            DiagnosticCode::ErrExtractTomlValueUnsupported,
+            sc_composer::codes::ERR_EXTRACT_TOML_SHAPE_MISMATCH,
+            sc_composer::codes::ERR_EXTRACT_TOML_MALFORMED,
+            sc_composer::codes::ERR_EXTRACT_TOML_DUPLICATE_KEY,
+            sc_composer::codes::ERR_EXTRACT_TOML_VALUE_UNSUPPORTED,
         ),
         ExtractFormat::Yaml => (
-            DiagnosticCode::ErrExtractYamlShapeMismatch,
-            DiagnosticCode::ErrExtractYamlMalformed,
-            DiagnosticCode::ErrExtractYamlDuplicateKey,
-            DiagnosticCode::ErrExtractYamlValueUnsupported,
+            sc_composer::codes::ERR_EXTRACT_YAML_SHAPE_MISMATCH,
+            sc_composer::codes::ERR_EXTRACT_YAML_MALFORMED,
+            sc_composer::codes::ERR_EXTRACT_YAML_DUPLICATE_KEY,
+            sc_composer::codes::ERR_EXTRACT_YAML_VALUE_UNSUPPORTED,
         ),
         _ => unreachable!(),
     };
@@ -46,9 +44,9 @@ fn compare_cases(format: ExtractFormat, cases: &[(&str, &str, &str, bool)]) {
                 let code = match *label {
                     "duplicate" => duplicate,
                     "malformed" => malformed,
-                    "adjacent" => DiagnosticCode::ErrExtractAmbiguous,
+                    "adjacent" => sc_composer::codes::ERR_EXTRACT_AMBIGUOUS,
                     "dynamic-key" => value,
-                    "statements" => DiagnosticCode::ErrExtractTemplateUnsupported,
+                    "statements" => sc_composer::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED,
                     _ => shape,
                 };
                 let kind = match *label {
@@ -56,8 +54,15 @@ fn compare_cases(format: ExtractFormat, cases: &[(&str, &str, &str, bool)]) {
                     "adjacent" => ExtractionDiagnosticKind::Ambiguous,
                     _ => ExtractionDiagnosticKind::Unsupported,
                 };
-                assert_eq!(error.code(), code, "{format:?}/{label}");
-                assert_eq!(error.diagnostic().unwrap().kind, kind, "{format:?}/{label}");
+                assert_eq!(error.code(), Some(code), "{format:?}/{label}");
+                assert_eq!(
+                    error
+                        .detail::<sc_composer::ExtractionDiagnostic>()
+                        .unwrap()
+                        .kind,
+                    kind,
+                    "{format:?}/{label}"
+                );
             }
         }
     }
@@ -279,9 +284,15 @@ fn toml_depth_guards_cover_arrays_and_dotted_tables() {
             &[],
         ))
         .expect_err("deep TOML input");
-        assert_eq!(error.code(), DiagnosticCode::ErrExtractInputLimit);
         assert_eq!(
-            error.diagnostic().unwrap().kind,
+            error.code(),
+            Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+        );
+        assert_eq!(
+            error
+                .detail::<sc_composer::ExtractionDiagnostic>()
+                .unwrap()
+                .kind,
             ExtractionDiagnosticKind::Malformed
         );
     }
@@ -299,9 +310,15 @@ fn xml_parser_enforces_removed_duplicate_and_end_name_guards() {
             &[],
         ))
         .expect_err("malformed XML");
-        assert_eq!(error.code(), DiagnosticCode::ErrExtractMalformed);
         assert_eq!(
-            error.diagnostic().unwrap().kind,
+            error.code(),
+            Some(sc_composer::codes::ERR_EXTRACT_MALFORMED)
+        );
+        assert_eq!(
+            error
+                .detail::<sc_composer::ExtractionDiagnostic>()
+                .unwrap()
+                .kind,
             ExtractionDiagnosticKind::Malformed
         );
         assert!(error.source().is_some());
@@ -342,7 +359,7 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
                 } else {
                     assert_eq!(
                         result.expect_err("65 flow containers").code(),
-                        DiagnosticCode::ErrExtractInputLimit
+                        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
                     );
                 }
             }
@@ -361,7 +378,7 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
                     result
                         .expect_err("65 block containers and scalar leaf")
                         .code(),
-                    DiagnosticCode::ErrExtractInputLimit
+                    Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
                 );
             }
         }
@@ -386,7 +403,7 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
         ))
         .expect_err("65 flow containers after a document marker")
         .code(),
-        DiagnosticCode::ErrExtractInputLimit
+        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
     );
 }
 
@@ -406,7 +423,10 @@ fn legacy_yaml_indent_false_positive_and_typed_rendered_depth_stay_visible() {
         &[],
     ))
     .expect_err("legacy literal-indentation heuristic");
-    assert_eq!(error.code(), DiagnosticCode::ErrExtractInputLimit);
+    assert_eq!(
+        error.code(),
+        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+    );
     let block = block_yaml(65, false);
     let error = extract(&ExtractRequest::new(
         "{}",
@@ -416,7 +436,10 @@ fn legacy_yaml_indent_false_positive_and_typed_rendered_depth_stay_visible() {
         &[],
     ))
     .expect_err("rendered block depth limit");
-    assert_eq!(error.code(), DiagnosticCode::ErrExtractInputLimit);
+    assert_eq!(
+        error.code(),
+        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+    );
 }
 
 #[test]
@@ -431,9 +454,15 @@ fn hundred_thousand_json_containers_return_input_limit_without_stack_overflow() 
             &[],
         ))
         .expect_err("bounded JSON parsing path");
-        assert_eq!(error.code(), DiagnosticCode::ErrExtractInputLimit);
         assert_eq!(
-            error.diagnostic().unwrap().kind,
+            error.code(),
+            Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+        );
+        assert_eq!(
+            error
+                .detail::<sc_composer::ExtractionDiagnostic>()
+                .unwrap()
+                .kind,
             ExtractionDiagnosticKind::Malformed
         );
     }
@@ -448,17 +477,17 @@ fn nested_yaml_duplicate_keys_use_one_code() {
         (
             "outer: {value: 1}",
             duplicate,
-            DiagnosticCode::ErrExtractYamlDuplicateKey,
+            sc_composer::codes::ERR_EXTRACT_YAML_DUPLICATE_KEY,
         ),
         (
             duplicate,
             "outer: {value: 1}",
-            DiagnosticCode::ErrExtractYamlDuplicateKey,
+            sc_composer::codes::ERR_EXTRACT_YAML_DUPLICATE_KEY,
         ),
         (
             "[{}]",
             "[{value: 1, value: 2}]",
-            DiagnosticCode::ErrExtractYamlDuplicateKey,
+            sc_composer::codes::ERR_EXTRACT_YAML_DUPLICATE_KEY,
         ),
     ] {
         let error = extract(&ExtractRequest::new(
@@ -469,6 +498,6 @@ fn nested_yaml_duplicate_keys_use_one_code() {
             &[],
         ))
         .expect_err("nested duplicate classification");
-        assert_eq!(error.code(), code);
+        assert_eq!(error.code(), Some(code));
     }
 }

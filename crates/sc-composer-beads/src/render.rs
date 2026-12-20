@@ -5,7 +5,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use crate::error::{BeadComposeError, messages};
+use crate::error::{
+    BeadComposeError, messages, output_path_invalid, output_path_symlink, render_failed,
+    template_path_invalid,
+};
 use crate::paths::public_path_buf;
 
 const OPEN_DELIMITER: &str = "{{{";
@@ -83,39 +86,28 @@ pub(crate) fn render_formula_with_options(
     .and_then(|renderer| {
         renderer.render_named(&template.to_string_lossy(), &expanded.text, context)
     })
-    .map_err(render_failure)?;
+    .map_err(crate::snapshot::render_error)?;
     atomic_write(rendered_formula, rendered.as_bytes())
 }
 
 fn validation_failure(errors: &[sc_composer::Diagnostic]) -> BeadComposeError {
-    BeadComposeError::RenderFailed {
-        message: errors
+    render_failed(
+        errors
             .iter()
-            .map(|diagnostic| format!("{}: {}", diagnostic.code.as_str(), diagnostic.message))
+            .map(|diagnostic| format!("{}: {}", diagnostic.code.wire(), diagnostic.message))
             .collect::<Vec<_>>()
             .join("; "),
-        source: None,
-    }
+        None,
+    )
 }
 
 fn compose_failure(error: sc_composer::ComposeError) -> BeadComposeError {
-    let message = error
-        .diagnostics()
+    let message = sc_composer::diagnostics(&error)
         .into_iter()
         .map(|diagnostic| diagnostic.message)
         .collect::<Vec<_>>()
         .join("; ");
-    BeadComposeError::RenderFailed {
-        message,
-        source: Some(Box::new(error)),
-    }
-}
-
-fn render_failure(error: sc_composer::RenderError) -> BeadComposeError {
-    BeadComposeError::RenderFailed {
-        message: error.message().to_owned(),
-        source: Some(Box::new(error)),
-    }
+    render_failed(message, Some(Box::new(error)))
 }
 
 fn compose_request(
@@ -163,20 +155,18 @@ fn compose_request(
 pub(crate) fn validate_output_destination(path: &Path) -> Result<(), BeadComposeError> {
     match retry_delete_pending(|| fs::symlink_metadata(path)) {
         Ok(metadata) if metadata.file_type().is_symlink() => {
-            Err(BeadComposeError::OutputPathSymlink {
-                path: public_path_buf(path),
-            })
+            Err(output_path_symlink(&public_path_buf(path)))
         }
         Ok(metadata) if metadata.is_file() => Ok(()),
-        Ok(_) => Err(BeadComposeError::OutputPathInvalid {
-            path: public_path_buf(path),
-            rule: messages::DESTINATION_NOT_FILE.into(),
-        }),
+        Ok(_) => Err(output_path_invalid(
+            &public_path_buf(path),
+            messages::DESTINATION_NOT_FILE,
+        )),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(BeadComposeError::OutputPathInvalid {
-            path: public_path_buf(path),
-            rule: sc_composer::msg!(messages::INSPECT_DESTINATION, error),
-        }),
+        Err(error) => Err(output_path_invalid(
+            &public_path_buf(path),
+            sc_error::fill(messages::INSPECT_DESTINATION, &[&error]),
+        )),
     }
 }
 
@@ -184,10 +174,7 @@ pub(crate) fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), BeadCompo
     validate_output_destination(path)?;
     let name = path
         .file_name()
-        .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
-            path: public_path_buf(path),
-            source: None,
-        })?;
+        .ok_or_else(|| template_path_invalid(&public_path_buf(path), None))?;
     let temporary = crate::snapshot::sibling_unique(
         path,
         &format!(".{}.sc-compose-", name.to_string_lossy()),
@@ -430,7 +417,7 @@ mod tests {
         )
         .expect_err("missing required input must be refused");
         assert!(
-            matches!(error, crate::BeadComposeError::RenderFailed { .. }),
+            error.code() == Some(crate::codes::BEADS_RENDER_FAILED),
             "{error:?}"
         );
         assert!(!output.exists(), "nothing is written on refusal");
@@ -466,7 +453,7 @@ mod tests {
             )
             .expect_err("undefined variable must be refused");
             assert!(
-                matches!(error, crate::BeadComposeError::RenderFailed { .. }),
+                error.code() == Some(crate::codes::BEADS_RENDER_FAILED),
                 "{name}: {error:?}"
             );
             assert!(!output.exists(), "{name}: nothing is written on refusal");
@@ -789,8 +776,8 @@ mod tests {
         )
         .expect_err("unknown filter must fail");
 
-        assert_eq!(err1.code(), "BEADS_RENDER_FAILED");
-        assert_eq!(err2.code(), "BEADS_RENDER_FAILED");
+        assert_eq!(crate::error_code(&err1), "BEADS_RENDER_FAILED");
+        assert_eq!(crate::error_code(&err2), "BEADS_RENDER_FAILED");
 
         fs::remove_dir_all(root).expect("cleanup");
     }

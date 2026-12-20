@@ -3,8 +3,8 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use sc_compose_config::{ConfigWarning, Settings};
-use sc_composer::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
+use sc_compose_config::Settings;
+use sc_composer::{Diagnostic, DiagnosticSeverity};
 
 use crate::cli::{Cli, Command, ReportsSubcommand};
 
@@ -30,7 +30,7 @@ impl CommandContext {
             .warnings
             .iter()
             .map(|warning| {
-                let code = config_warning_code(warning);
+                let code = warning.code();
                 Diagnostic::new(DiagnosticSeverity::Warning, code, warning.to_string())
             })
             .collect();
@@ -56,17 +56,6 @@ impl CommandContext {
     }
 }
 
-fn config_warning_code(warning: &ConfigWarning) -> DiagnosticCode {
-    match warning {
-        ConfigWarning::FileUnparsable { .. } => DiagnosticCode::WarnConfigFileUnparsable,
-        ConfigWarning::FileUnreadable { .. } => DiagnosticCode::WarnConfigFileUnreadable,
-        ConfigWarning::UnknownKey { .. } => DiagnosticCode::WarnConfigUnknownKey,
-        ConfigWarning::RootMissing { .. } => DiagnosticCode::WarnConfigRootMissing,
-        ConfigWarning::RootNotFolder { .. } => DiagnosticCode::WarnConfigRootNotFolder,
-        ConfigWarning::InvalidValue { .. } => DiagnosticCode::WarnConfigInvalidValue,
-    }
-}
-
 fn builtin_settings(cwd: &Path) -> Settings {
     Settings::builtin(cwd, &std::env::vars_os().collect::<Vec<_>>())
 }
@@ -83,12 +72,7 @@ fn load_command_settings(
                 return (builtin_settings(cwd), None);
             }
             let parsed = std::fs::read_to_string(path)
-                .map_err(
-                    |source| sc_composer_beads::BeadComposeError::RequestReadFailed {
-                        path: path.clone(),
-                        source,
-                    },
-                )
+                .map_err(|source| sc_composer_beads::error::request_read_failed(path, source))
                 .and_then(|text| sc_composer_beads::parse_request_for_operation(&text, operation));
             return request_settings(parsed, cwd);
         }
@@ -106,10 +90,10 @@ fn request_settings(mut parsed: PreparedBead, cwd: &Path) -> (Settings, Option<P
         match request_workspace_settings(&original) {
             Ok(settings) => Some(settings),
             Err(source) => {
-                parsed = Err(sc_composer_beads::BeadComposeError::TemplatePathInvalid {
-                    path: original,
-                    source: Some(Box::new(source)),
-                });
+                parsed = Err(sc_composer_beads::error::template_path_invalid(
+                    &original,
+                    Some(source),
+                ));
                 None
             }
         }
@@ -158,7 +142,6 @@ mod bead_workspace_tests {
     #[test]
     fn config_warning_codes_match_the_core_registry() {
         use sc_compose_config::{ConfigWarning, SettingSource};
-        use sc_composer::DiagnosticCode;
         let path = std::path::PathBuf::from("config.toml");
         let warnings = [
             (
@@ -168,21 +151,21 @@ mod bead_workspace_tests {
                     column: 1,
                     message: "parse".into(),
                 },
-                DiagnosticCode::WarnConfigFileUnparsable,
+                sc_compose_config::codes::WARN_CONFIG_FILE_UNPARSABLE,
             ),
             (
                 ConfigWarning::FileUnreadable {
                     path: path.clone(),
                     message: "read".into(),
                 },
-                DiagnosticCode::WarnConfigFileUnreadable,
+                sc_compose_config::codes::WARN_CONFIG_FILE_UNREADABLE,
             ),
             (
                 ConfigWarning::UnknownKey {
                     key: "unknown".into(),
                     source: SettingSource::BuiltIn,
                 },
-                DiagnosticCode::WarnConfigUnknownKey,
+                sc_compose_config::codes::WARN_CONFIG_UNKNOWN_KEY,
             ),
             (
                 ConfigWarning::RootMissing {
@@ -190,7 +173,7 @@ mod bead_workspace_tests {
                     path: path.clone(),
                     source: SettingSource::BuiltIn,
                 },
-                DiagnosticCode::WarnConfigRootMissing,
+                sc_compose_config::codes::WARN_CONFIG_ROOT_MISSING,
             ),
             (
                 ConfigWarning::RootNotFolder {
@@ -198,7 +181,7 @@ mod bead_workspace_tests {
                     path,
                     source: SettingSource::BuiltIn,
                 },
-                DiagnosticCode::WarnConfigRootNotFolder,
+                sc_compose_config::codes::WARN_CONFIG_ROOT_NOT_FOLDER,
             ),
             (
                 ConfigWarning::InvalidValue {
@@ -206,11 +189,11 @@ mod bead_workspace_tests {
                     source: SettingSource::BuiltIn,
                     message: "invalid".into(),
                 },
-                DiagnosticCode::WarnConfigInvalidValue,
+                sc_compose_config::codes::WARN_CONFIG_INVALID_VALUE,
             ),
         ];
         for (warning, expected) in warnings {
-            assert_eq!(super::config_warning_code(&warning), expected);
+            assert_eq!(warning.code(), expected);
         }
     }
 

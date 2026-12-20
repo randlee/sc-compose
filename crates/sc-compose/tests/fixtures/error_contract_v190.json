@@ -1,0 +1,2456 @@
+{
+  "base": "09672ed4c2f77681e722cad3725559454b4380fd",
+  "cases": [
+    {
+      "exit": 2,
+      "id": "render_template",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "syntax error: unexpected identifier, expected end of variable block (in child.md:2)"
+            ],
+            "code": "ERR_RENDER_TEMPLATE",
+            "column": 8,
+            "include_chain": [
+              "<ROOT>/main.md",
+              "<ROOT>/child.md"
+            ],
+            "line": 2,
+            "message": "",
+            "path": "<ROOT>/child.md",
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "val_unbound_variable",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "undefined value (in child.md:2)"
+            ],
+            "code": "ERR_VAL_UNBOUND_VARIABLE",
+            "column": 4,
+            "include_chain": [
+              "<ROOT>/main.md",
+              "<ROOT>/child.md"
+            ],
+            "line": 2,
+            "message": "",
+            "path": "<ROOT>/child.md",
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "include_escape",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_INCLUDE_ESCAPE",
+            "column": null,
+            "include_chain": [
+              "<ROOT>/repo/template.md.j2"
+            ],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "include_not_found",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "No such file or directory (os error 2)"
+            ],
+            "code": "ERR_INCLUDE_NOT_FOUND",
+            "column": null,
+            "include_chain": [
+              "<ROOT>/repo/template.md.j2"
+            ],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "resolve_escape",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_RESOLVE_ESCAPE",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "resolve_ambiguous",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_RESOLVE_AMBIGUOUS",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "include_filesystem_loop",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "<IO_CAUSE>"
+            ],
+            "code": "ERR_INCLUDE_FILESYSTEM_LOOP",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "resolve_not_found",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "No such file or directory (os error 2)"
+            ],
+            "code": "ERR_RESOLVE_NOT_FOUND",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "config_parse",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "template rendering failed",
+              "invalid custom delimiters"
+            ],
+            "code": "ERR_CONFIG_PARSE",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "render_write",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "<IO_CAUSE>"
+            ],
+            "code": "ERR_RENDER_WRITE",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "val_object_shape",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_VAL_OBJECT_SHAPE",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "beads_graph_id_invalid",
+      "json": {
+        "diagnostics": [],
+        "payload": {
+          "error": {
+            "code": "BEADS_GRAPH_ID_INVALID",
+            "details": {
+              "field": "bead",
+              "value": "bad id!"
+            },
+            "message": "",
+            "recovery": "Correct the identifier according to the named field's grammar."
+          },
+          "operation": "repour",
+          "schema": "sc-compose/beads/v1"
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "beads_request_deserialization_failed",
+      "json": {
+        "diagnostics": [],
+        "payload": {
+          "error": {
+            "code": "BEADS_REQUEST_DESERIALIZATION_FAILED",
+            "details": null,
+            "message": "",
+            "recovery": null
+          },
+          "operation": "validate",
+          "schema": "sc-compose/beads/v1"
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "beads_request_read_failed_first",
+      "json": {
+        "diagnostics": [],
+        "payload": {
+          "error": {
+            "code": "BEADS_REQUEST_READ_FAILED",
+            "details": {
+              "kind": "NotFound",
+              "path": "<ROOT>/missing-request.json"
+            },
+            "message": "",
+            "recovery": "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it."
+          },
+          "operation": "validate",
+          "schema": "sc-compose/beads/v1"
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "beads_request_read_failed",
+      "json": {
+        "diagnostics": [],
+        "payload": {
+          "error": {
+            "code": "BEADS_REQUEST_READ_FAILED",
+            "details": {
+              "kind": "NotFound",
+              "path": "<ROOT>/missing.json"
+            },
+            "message": "",
+            "recovery": "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it."
+          },
+          "operation": "render",
+          "schema": "sc-compose/beads/v1"
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "beads_template_path_invalid",
+      "json": {
+        "diagnostics": [],
+        "payload": {
+          "error": {
+            "code": "BEADS_TEMPLATE_PATH_INVALID",
+            "details": null,
+            "message": "",
+            "recovery": null
+          },
+          "operation": "render",
+          "schema": "sc-compose/beads/v1"
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 0,
+      "id": "extract_not_observed",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "WARN_EXTRACT_NOT_OBSERVED",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "warning"
+          },
+          {
+            "code": "WARN_EXTRACT_LOW_CONFIDENCE",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "warning"
+          }
+        ],
+        "payload": {
+          "confidence": 0.0,
+          "format": "xml",
+          "occurrences": [],
+          "rendered": "<ROOT>/missing-occurrence.xml",
+          "template": "<ROOT>/missing-occurrence.xml.j2",
+          "values": {},
+          "warnings": [
+            {
+              "code": "WARN_EXTRACT_NOT_OBSERVED",
+              "kind": "not_observed",
+              "message": "",
+              "occurrence": null
+            },
+            {
+              "code": "WARN_EXTRACT_LOW_CONFIDENCE",
+              "kind": "not_observed",
+              "message": "",
+              "occurrence": null
+            }
+          ]
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "extract_invalid_request",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_EXTRACT_INVALID_REQUEST",
+            "column": null,
+            "hints": [
+              "review configuration: use a valid include variable name"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "extract_ambiguous",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_EXTRACT_AMBIGUOUS",
+            "column": null,
+            "hints": [
+              "disambiguate occurrences: select one XML occurrence path or rename the repeated variable"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "config_read",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "<IO_CAUSE>"
+            ],
+            "code": "ERR_CONFIG_READ",
+            "column": null,
+            "hints": [
+              "inspect path: <ROOT>/missing.json"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 0,
+      "id": "extract_dirty_prefix_stripped",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "warning"
+          },
+          {
+            "code": "WARN_EXTRACT_LOW_CONFIDENCE",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "warning"
+          }
+        ],
+        "payload": {
+          "confidence": 0.6666666666666666,
+          "format": "xml",
+          "occurrences": [
+            {
+              "path": [
+                {
+                  "kind": "element",
+                  "name": "root",
+                  "ordinal": 0
+                },
+                {
+                  "kind": "element",
+                  "name": "value",
+                  "ordinal": 0
+                }
+              ],
+              "rendered_text": "Ada",
+              "source": {
+                "kind": "text_node"
+              },
+              "variable": "value"
+            }
+          ],
+          "rendered": "<ROOT>/xml-dirty-prefix.xml",
+          "template": "<ROOT>/xml-dirty-prefix.xml.j2",
+          "values": {
+            "value": "Ada"
+          },
+          "warnings": [
+            {
+              "code": "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED",
+              "kind": "not_observed",
+              "message": "",
+              "occurrence": null
+            },
+            {
+              "code": "WARN_EXTRACT_LOW_CONFIDENCE",
+              "kind": "not_observed",
+              "message": "",
+              "occurrence": null
+            }
+          ]
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "extract_malformed",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_EXTRACT_MALFORMED",
+            "column": null,
+            "hints": [
+              "inspect input: inspect the rendered XML for well-formed elements and entities"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "extract_template_unsupported",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
+            "column": null,
+            "hints": [
+              "replace unsupported construct: use supported scalar XML placeholders"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "extract_unsupported",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_EXTRACT_UNSUPPORTED",
+            "column": null,
+            "hints": [
+              "replace unsupported construct: replace it with supported XML scalar placeholders and static structure"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "extract_input_limit",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_EXTRACT_INPUT_LIMIT",
+            "column": null,
+            "hints": [
+              "inspect input: reduce XML input size, nesting depth, or occurrence count"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "render_json_depth_limit",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "rendered output failed the checked-render contract"
+            ],
+            "code": "ERR_RENDER_JSON_DEPTH_LIMIT",
+            "column": 636,
+            "include_chain": [],
+            "line": 1,
+            "message": "",
+            "path": "<ROOT>/deep.json.j2",
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 0,
+      "id": "val_undeclared_token",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_VAL_MISSING_FRONTMATTER",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/cmt.md.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "ERR_VAL_UNDECLARED_TOKEN",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/cmt.md.j2",
+            "severity": "warning"
+          }
+        ],
+        "payload": {
+          "diagnostics": [
+            {
+              "code": "ERR_VAL_MISSING_FRONTMATTER",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/cmt.md.j2",
+              "severity": "warning"
+            },
+            {
+              "code": "ERR_VAL_UNDECLARED_TOKEN",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/cmt.md.j2",
+              "severity": "warning"
+            }
+          ],
+          "json_escape_mode": null,
+          "output_format": "text",
+          "state": "static_only",
+          "template": "<ROOT>/cmt.md.j2",
+          "valid": true
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "config_help_topic_not_found",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_CONFIG_HELP_TOPIC_NOT_FOUND",
+            "column": null,
+            "hints": [
+              "run `sc-compose help --list`"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "val_missing_required",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_VAL_MISSING_REQUIRED",
+            "column": null,
+            "hints": [
+              "inspect path: <ROOT>/record.json.j2"
+            ],
+            "include_chain": [
+              "<ROOT>/record.json.j2"
+            ],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/record.json.j2",
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "json_mode_contract",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_JSON_MODE_CONTRACT",
+            "column": 12,
+            "include_chain": [
+              "<ROOT>/payload.json.j2"
+            ],
+            "line": 1,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "error"
+          }
+        ],
+        "payload": {
+          "findings": [
+            {
+              "context_backed_render": false,
+              "diagnostic": {
+                "code": "ERR_JSON_MODE_CONTRACT",
+                "column": 12,
+                "include_chain": [
+                  "<ROOT>/payload.json.j2"
+                ],
+                "line": 1,
+                "message": "",
+                "path": "<ROOT>/payload.json.j2",
+                "severity": "error"
+              },
+              "diagnostic_code": "ERR_JSON_MODE_CONTRACT",
+              "location": {
+                "column": 12,
+                "line": 1
+              },
+              "migration_recommendation": "Template uses legacy JSON escape mode. Migrate to bare placeholders (auto mode) to avoid double-quoting issues. See docs/migration/json-escape-mode.md",
+              "mode": "auto",
+              "template": "<ROOT>/payload.json.j2"
+            }
+          ],
+          "templates": [
+            {
+              "diagnostics": [
+                {
+                  "code": "ERR_JSON_MODE_CONTRACT",
+                  "column": 12,
+                  "include_chain": [
+                    "<ROOT>/payload.json.j2"
+                  ],
+                  "line": 1,
+                  "message": "",
+                  "path": "<ROOT>/payload.json.j2",
+                  "severity": "error"
+                }
+              ],
+              "json_escape_mode": "auto",
+              "output_format": "json",
+              "state": "static_only",
+              "template": "<ROOT>/payload.json.j2"
+            }
+          ],
+          "valid": false
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 0,
+      "id": "json_legacy_escape_mode",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "ERR_VAL_UNDECLARED_TOKEN",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "warning"
+          }
+        ],
+        "payload": {
+          "diagnostics": [
+            {
+              "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.json.j2",
+              "severity": "warning"
+            },
+            {
+              "code": "ERR_VAL_UNDECLARED_TOKEN",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.json.j2",
+              "severity": "warning"
+            }
+          ],
+          "json_escape_mode": "legacy",
+          "output_format": "json",
+          "state": "static_only",
+          "template": "<ROOT>/payload.json.j2",
+          "valid": true
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "render_append_not_object",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_RENDER_APPEND_NOT_OBJECT",
+            "column": null,
+            "hints": [
+              "inspect input: the rendered output; --append requires a JSON object"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "render_append_no_final_newline",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
+            "column": null,
+            "hints": [
+              "inspect path: <ROOT>/records.jsonl"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/records.jsonl",
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "render_json_malformed",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "rendered output failed the checked-render contract"
+            ],
+            "code": "ERR_RENDER_JSON_MALFORMED",
+            "column": 2,
+            "include_chain": [],
+            "line": 1,
+            "message": "",
+            "path": "<ROOT>/text.md.j2",
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "config_varfile",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_CONFIG_VARFILE",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "val_extra_input",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_VAL_EXTRA_INPUT",
+            "column": null,
+            "hints": [
+              "inspect path: <ROOT>/record.json.j2"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/record.json.j2",
+            "severity": "error"
+          },
+          {
+            "code": "ERR_VAL_EXTRA_INPUT",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/record.json.j2",
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "val_array_shape_mismatch",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_VAL_ARRAY_SHAPE_MISMATCH",
+            "column": 5,
+            "hints": [
+              "inspect path: <ROOT>/jagged-array-values.md.j2"
+            ],
+            "include_chain": [
+              "<ROOT>/jagged-array-values.md.j2"
+            ],
+            "line": 10,
+            "message": "",
+            "path": "<ROOT>/jagged-array-values.md.j2",
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 0,
+      "id": "val_conflicting_default_sections",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/template.md.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "INFO_VAL_DEFAULT_USED",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/template.md.j2",
+            "severity": "info"
+          }
+        ],
+        "payload": {
+          "diagnostics": [
+            {
+              "code": "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/template.md.j2",
+              "severity": "warning"
+            },
+            {
+              "code": "INFO_VAL_DEFAULT_USED",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/template.md.j2",
+              "severity": "info"
+            }
+          ],
+          "json_escape_mode": null,
+          "output_format": "text",
+          "state": "static_only",
+          "template": "<ROOT>/template.md.j2",
+          "valid": true
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 0,
+      "id": "config_unknown_frontmatter_key",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/unknown.md.j2",
+            "severity": "warning"
+          }
+        ],
+        "payload": {
+          "diagnostics": [
+            {
+              "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/unknown.md.j2",
+              "severity": "warning"
+            }
+          ],
+          "json_escape_mode": null,
+          "output_format": "text",
+          "state": "static_only",
+          "template": "<ROOT>/unknown.md.j2",
+          "valid": true
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "render_raised",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "invalid operation: channel must be stable or beta, got: nightly (in examples/release-checklist.md.j2:16)",
+              "template raised an exception"
+            ],
+            "code": "ERR_RENDER_RAISED",
+            "column": 4,
+            "include_chain": [
+              "<ROOT>/examples/release-checklist.md.j2"
+            ],
+            "line": 16,
+            "message": "",
+            "path": "<ROOT>/examples/release-checklist.md.j2",
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 0,
+      "id": "val_default_used",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "INFO_VAL_DEFAULT_USED",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "severity": "info"
+          },
+          {
+            "code": "INFO_VAL_DEFAULT_USED",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "severity": "info"
+          },
+          {
+            "code": "INFO_VAL_DEFAULT_USED",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "severity": "info"
+          },
+          {
+            "code": "INFO_VAL_DEFAULT_USED",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+            "severity": "info"
+          }
+        ],
+        "payload": {
+          "rendered_preview": "<atm-task id=\"SC-GENERAL-TASK-REVIEW-001\" assignee=\"teammate\">\n  <description>review</description>\n\n\n  <deliverables>\npass review\n  </deliverables>\n\n  <acceptance-criteria>\npasses\n  </acceptance-criteria>\n\n  <references>\ntemplate + dev-template\n  </references>\n\n  <start-decision>\n    Reply to this message immediately when read.\n\n    <choose evaluated-by=\"assignee-at-read-time\">\n      <when test=\"another-task-is-already-active\">\n        <command>atm send team-lead \"received SC-GENERAL-TASK-REVIEW-001, queued after &lt;ACTIVE-TASK-ID&gt;\"</command>\n        <action>Return immediately to the current in-progress task.</action>\n      </when>\n      <otherwise>\n        <command>atm ack &lt;MESSAGE-ID&gt; \"ack, starting SC-GENERAL-TASK-REVIEW-001\"</command>\n        <command>atm send team-lead \"starting SC-GENERAL-TASK-REVIEW-001\"</command>\n        <action>Begin execution immediately.</action>\n      </otherwise>\n    </choose>\n  </start-decision>\n\n  <workflow>\n    <step id=\"a\">Reply to this message immediately. State whether the task is starting now or queued behind active work.</step>\n    <step id=\"b\">Execute the deliverables in order. Send a status update to team-lead at meaningful milestones.</step>\n    <step id=\"c\">When all deliverables are complete and acceptance criteria verified, send a completion report to team-lead with: task ID, summary of what was done, any artifacts or URLs produced, and PASS or FAIL against acceptance criteria.</step>\n    <step id=\"d\">After the completion report, read ATM again for follow-up work.</step>\n  </workflow>\n</atm-task>",
+          "template": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
+          "would_change": true,
+          "would_write": ".claude/skills/team-lead/general-task-template.xml"
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 0,
+      "id": "val_missing_frontmatter",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_VAL_MISSING_FRONTMATTER",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/template.md.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "ERR_VAL_UNDECLARED_TOKEN",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/template.md.j2",
+            "severity": "warning"
+          }
+        ],
+        "payload": {
+          "created_files": [
+            ".prompts/",
+            ".gitignore"
+          ],
+          "workspace_root": "<ROOT>"
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "json_mode_include_conflict",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_VAL_UNDECLARED_TOKEN",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
+            "column": null,
+            "include_chain": [
+              "<ROOT>/payload.json.j2",
+              "<ROOT>/fragment.json.j2"
+            ],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "error"
+          },
+          {
+            "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
+            "column": null,
+            "include_chain": [
+              "<ROOT>/payload.json.j2",
+              "<ROOT>/fragment.json.j2"
+            ],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "error"
+          }
+        ],
+        "payload": {
+          "diagnostics": [
+            {
+              "code": "ERR_VAL_UNDECLARED_TOKEN",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.json.j2",
+              "severity": "warning"
+            },
+            {
+              "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
+              "column": null,
+              "include_chain": [
+                "<ROOT>/payload.json.j2",
+                "<ROOT>/fragment.json.j2"
+              ],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.json.j2",
+              "severity": "error"
+            },
+            {
+              "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
+              "column": null,
+              "include_chain": [
+                "<ROOT>/payload.json.j2",
+                "<ROOT>/fragment.json.j2"
+              ],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.json.j2",
+              "severity": "error"
+            }
+          ],
+          "json_escape_mode": "auto",
+          "output_format": "json",
+          "state": "contract_invalid",
+          "template": "<ROOT>/payload.json.j2",
+          "valid": false
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 0,
+      "id": "lint_redundant_filter_chain",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "WARN_LINT_REDUNDANT_FILTER_CHAIN",
+            "column": 19,
+            "include_chain": [
+              "<ROOT>/template.md.j2"
+            ],
+            "line": 5,
+            "message": "",
+            "path": "<ROOT>/template.md.j2",
+            "severity": "warning"
+          }
+        ],
+        "payload": {
+          "diagnostics": [
+            {
+              "code": "WARN_LINT_REDUNDANT_FILTER_CHAIN",
+              "column": 19,
+              "include_chain": [
+                "<ROOT>/template.md.j2"
+              ],
+              "line": 5,
+              "message": "",
+              "path": "<ROOT>/template.md.j2",
+              "severity": "warning"
+            }
+          ],
+          "json_escape_mode": null,
+          "output_format": "text",
+          "state": "static_only",
+          "template": "<ROOT>/template.md.j2",
+          "valid": true
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "extract_xml_dynamic_element_name",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME",
+            "column": null,
+            "hints": [
+              "replace unsupported construct: use static XML element names"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "extract_json_malformed",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "EOF while parsing an object at line 2 column 0"
+            ],
+            "code": "ERR_EXTRACT_JSON_MALFORMED",
+            "column": null,
+            "hints": [
+              "inspect input: inspect the rendered JSON for one well-formed value"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "extract_raw_static_mismatch",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_EXTRACT_RAW_STATIC_MISMATCH",
+            "column": null,
+            "hints": [
+              "inspect input: align rendered static text with the known template"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "extract_json_duplicate_key",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "duplicate entry with key name at line 1 column 20"
+            ],
+            "code": "ERR_EXTRACT_JSON_DUPLICATE_KEY",
+            "column": null,
+            "hints": [
+              "inspect input: remove duplicate JSON object keys"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "extract_toml_duplicate_key",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "TOML parse error at line 2, column 1\n  |\n2 | name = \"Grace\"\n  | ^^^^\nduplicate key\n"
+            ],
+            "code": "ERR_EXTRACT_TOML_DUPLICATE_KEY",
+            "column": null,
+            "hints": [
+              "inspect input: remove duplicate TOML keys or table declarations"
+            ],
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "render_stdin_double_read",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_RENDER_STDIN_DOUBLE_READ",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "config_mode",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_CONFIG_MODE",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "config_readonly",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_CONFIG_READONLY",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 0,
+      "id": "json_quoted_placeholder",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_VAL_MISSING_FRONTMATTER",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "ERR_VAL_UNDECLARED_TOKEN",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "WARN_JSON_QUOTED_PLACEHOLDER",
+            "column": 12,
+            "include_chain": [
+              "<ROOT>/payload.json.j2"
+            ],
+            "line": 1,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "warning"
+          }
+        ],
+        "payload": {
+          "diagnostics": [
+            {
+              "code": "ERR_VAL_MISSING_FRONTMATTER",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.json.j2",
+              "severity": "warning"
+            },
+            {
+              "code": "ERR_VAL_UNDECLARED_TOKEN",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.json.j2",
+              "severity": "warning"
+            },
+            {
+              "code": "WARN_JSON_QUOTED_PLACEHOLDER",
+              "column": 12,
+              "include_chain": [
+                "<ROOT>/payload.json.j2"
+              ],
+              "line": 1,
+              "message": "",
+              "path": "<ROOT>/payload.json.j2",
+              "severity": "warning"
+            }
+          ],
+          "json_escape_mode": "auto",
+          "output_format": "json",
+          "state": "static_only",
+          "template": "<ROOT>/payload.json.j2",
+          "valid": true
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "json_legacy_non_string",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_VAL_MISSING_FRONTMATTER",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "ERR_VAL_UNDECLARED_TOKEN",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "ERR_JSON_LEGACY_NON_STRING",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.json.j2",
+            "severity": "error"
+          }
+        ],
+        "payload": {
+          "diagnostics": [
+            {
+              "code": "ERR_VAL_MISSING_FRONTMATTER",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.json.j2",
+              "severity": "warning"
+            },
+            {
+              "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.json.j2",
+              "severity": "warning"
+            },
+            {
+              "code": "ERR_VAL_UNDECLARED_TOKEN",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.json.j2",
+              "severity": "warning"
+            },
+            {
+              "code": "ERR_JSON_LEGACY_NON_STRING",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.json.j2",
+              "severity": "error"
+            }
+          ],
+          "json_escape_mode": "legacy",
+          "output_format": "json",
+          "state": "static_only",
+          "template": "<ROOT>/payload.json.j2",
+          "valid": false
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "json_escape_mode_non_json",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_VAL_UNDECLARED_TOKEN",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.md.j2",
+            "severity": "warning"
+          },
+          {
+            "code": "ERR_JSON_ESCAPE_MODE_NON_JSON",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": "<ROOT>/payload.md.j2",
+            "severity": "error"
+          }
+        ],
+        "payload": {
+          "diagnostics": [
+            {
+              "code": "ERR_VAL_UNDECLARED_TOKEN",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.md.j2",
+              "severity": "warning"
+            },
+            {
+              "code": "ERR_JSON_ESCAPE_MODE_NON_JSON",
+              "column": null,
+              "include_chain": [],
+              "line": null,
+              "message": "",
+              "path": "<ROOT>/payload.md.j2",
+              "severity": "error"
+            }
+          ],
+          "json_escape_mode": null,
+          "output_format": "text",
+          "state": "static_only",
+          "template": "<ROOT>/payload.md.j2",
+          "valid": false
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "include_depth",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_INCLUDE_DEPTH",
+            "column": null,
+            "include_chain": [
+              "<ROOT>/root.md.j2",
+              "<ROOT>/0001.md",
+              "<ROOT>/0002.md",
+              "<ROOT>/0003.md",
+              "<ROOT>/0004.md",
+              "<ROOT>/0005.md",
+              "<ROOT>/0006.md",
+              "<ROOT>/0007.md",
+              "<ROOT>/0008.md",
+              "<ROOT>/0009.md",
+              "<ROOT>/0010.md",
+              "<ROOT>/0011.md",
+              "<ROOT>/0012.md",
+              "<ROOT>/0013.md",
+              "<ROOT>/0014.md",
+              "<ROOT>/0015.md",
+              "<ROOT>/0016.md",
+              "<ROOT>/0017.md",
+              "<ROOT>/0018.md",
+              "<ROOT>/0019.md",
+              "<ROOT>/0020.md",
+              "<ROOT>/0021.md",
+              "<ROOT>/0022.md",
+              "<ROOT>/0023.md",
+              "<ROOT>/0024.md",
+              "<ROOT>/0025.md",
+              "<ROOT>/0026.md",
+              "<ROOT>/0027.md",
+              "<ROOT>/0028.md",
+              "<ROOT>/0029.md",
+              "<ROOT>/0030.md",
+              "<ROOT>/0031.md",
+              "<ROOT>/0032.md"
+            ],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "beads_graph_id_invalid_request_parse",
+      "json": {
+        "diagnostics": [],
+        "payload": {
+          "error": {
+            "code": "BEADS_GRAPH_ID_INVALID",
+            "details": {
+              "field": "bead",
+              "value": "bad id"
+            },
+            "message": "",
+            "recovery": "Correct the identifier according to the named field's grammar."
+          },
+          "operation": "render",
+          "schema": "sc-compose/beads/v1"
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 2,
+      "id": "beads_graph_id_invalid_preview_attach",
+      "json": {
+        "diagnostics": [],
+        "payload": {
+          "error": {
+            "code": "BEADS_GRAPH_ID_INVALID",
+            "details": {
+              "field": "ref",
+              "rule": "ref is [A-Za-z0-9_-]{1,32}",
+              "value": "a.b"
+            },
+            "message": "",
+            "recovery": "Correct the identifier according to the named field's grammar."
+          },
+          "operation": "preview_attach",
+          "outcome": {
+            "refused": {
+              "code": "BEADS_GRAPH_ID_INVALID"
+            }
+          },
+          "rendered_formula": "<ROOT>/out.formula.toml",
+          "schema": "sc-compose/beads/v1",
+          "stages": [
+            {
+              "argv": [],
+              "elapsed_ms": 0,
+              "exit_status": null,
+              "outcome": {
+                "failed": {
+                  "code": "BEADS_GRAPH_ID_INVALID"
+                }
+              },
+              "stage": "validate",
+              "stderr_excerpt": "invalid graph ref `a.b`; follow ADR-0023: ref is [A-Za-z0-9_-]{1,32}",
+              "stdout_excerpt": ""
+            }
+          ]
+        },
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "pack_store_io",
+      "json": {
+        "diagnostics": [
+          {
+            "cause": [
+              "<IO_CAUSE>"
+            ],
+            "code": "ERR_CONFIG_READ",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    },
+    {
+      "exit": 3,
+      "id": "pack_invalid_name",
+      "json": {
+        "diagnostics": [
+          {
+            "code": "ERR_CONFIG_PARSE",
+            "column": null,
+            "include_chain": [],
+            "line": null,
+            "message": "",
+            "path": null,
+            "severity": "error"
+          }
+        ],
+        "payload": {},
+        "schema_version": "1"
+      }
+    }
+  ],
+  "coverage": {
+    "BEADS_BD_UNAVAILABLE": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::unavailable_bd_preserves_the_r1_error_code_and_nonzero_exit"
+      ]
+    },
+    "BEADS_COOK_FAILED": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::failed_validation_stops_preview_before_registry_or_pour"
+      ]
+    },
+    "BEADS_DIRECT_SOURCE_FAILED": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::missing_direct_formula_reports_typed_source_failure"
+      ]
+    },
+    "BEADS_GRAPH_APPLY_PARTIAL": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::revision_cli_reports_partial_revision"
+      ]
+    },
+    "BEADS_GRAPH_CONFLICT": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::revision_cli_refuses_unknown_database_and_previews_with_override"
+      ]
+    },
+    "BEADS_GRAPH_DIRTY": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::revision_cli_dirty_and_invalid_plans_never_write_without_override"
+      ]
+    },
+    "BEADS_GRAPH_DIRTY_UNKNOWN": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::revision_cli_refuses_unknown_database_and_previews_with_override"
+      ]
+    },
+    "BEADS_GRAPH_EDGE_MISSING": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/error_contract.rs::fake_bd_missing_edge_keeps_the_contract"
+      ]
+    },
+    "BEADS_GRAPH_ID_INVALID": {
+      "cases": [
+        "beads_graph_id_invalid",
+        "beads_graph_id_invalid_request_parse",
+        "beads_graph_id_invalid_preview_attach"
+      ],
+      "source": "crates/sc-compose/tests/cli/fuzz_regressions.rs::pe_f6_subcommand_decides_operation_for_authorization_and_id_errors",
+      "tests": []
+    },
+    "BEADS_GRAPH_PARENT_NOT_FOUND": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/error_contract.rs::fake_bd_missing_parent_keeps_the_contract"
+      ]
+    },
+    "BEADS_GRAPH_READ_FAILED": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/fuzz_regressions.rs::fuzz_039_human_receipts_preserve_conflict_id_and_read_cause"
+      ]
+    },
+    "BEADS_OUTPUT_PATH_INVALID": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::blocked_graph_plan_reports_its_path_before_bd"
+      ]
+    },
+    "BEADS_POUR_AUTH_INVALID": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::invalid_pour_authorization_returns_its_code_before_render_or_bd"
+      ]
+    },
+    "BEADS_POUR_AUTH_REQUIRED": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::persistent_pour_refuses_before_starting_bd_without_authorization"
+      ]
+    },
+    "BEADS_POUR_FAILED": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::authorized_failed_pour_reports_its_exact_r1_stage_code"
+      ]
+    },
+    "BEADS_PREVIEW_POUR_FAILED": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::failed_preview_reports_its_exact_r1_stage_code"
+      ]
+    },
+    "BEADS_RELATION_ENDPOINT_INVALID": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::malformed_relation_endpoint_has_stable_request_code_before_side_effects"
+      ]
+    },
+    "BEADS_RENDER_FAILED": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::render_failure_uses_the_r1_receipt_code_and_nonzero_exit"
+      ]
+    },
+    "BEADS_REQUEST_DESERIALIZATION_FAILED": {
+      "cases": [
+        "beads_request_deserialization_failed"
+      ],
+      "source": "crates/sc-compose/tests/cli/bead.rs::malformed_request_preserves_the_r1_deserialization_code",
+      "tests": []
+    },
+    "BEADS_REQUEST_READ_FAILED": {
+      "cases": [
+        "beads_request_read_failed_first",
+        "beads_request_read_failed"
+      ],
+      "source": "W1.2 named request-read case",
+      "tests": []
+    },
+    "BEADS_TEMPLATE_PATH_INVALID": {
+      "cases": [
+        "beads_template_path_invalid"
+      ],
+      "source": "crates/sc-compose/tests/cli/bead.rs::request_invalid_working_directory_keeps_typed_error_and_ignores_cwd_config",
+      "tests": []
+    },
+    "BEADS_WHERE_FAILED": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::direct_where_failure_retains_human_stderr_without_changing_json"
+      ]
+    },
+    "ERR_CONFIG_HELP_TOPIC_NOT_FOUND": {
+      "cases": [
+        "config_help_topic_not_found"
+      ],
+      "source": "crates/sc-compose/tests/cli/help.rs::unknown_manual_topic_json_uses_diagnostic_envelope",
+      "tests": []
+    },
+    "ERR_CONFIG_MODE": {
+      "cases": [
+        "config_mode"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/render.rs::resolve_mode_mismatch_json_reports_config_mode",
+      "tests": []
+    },
+    "ERR_CONFIG_PACK_NOT_FOUND": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/examples.rs::missing_example_suggests_a_close_pack_name_in_text_and_json"
+      ]
+    },
+    "ERR_CONFIG_PACK_NOT_RENDERABLE": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/templates.rs::examples_named_render_reports_not_renderable_when_example_names_collide"
+      ]
+    },
+    "ERR_CONFIG_PARSE": {
+      "cases": [
+        "config_parse",
+        "pack_invalid_name"
+      ],
+      "source": "crates/sc-compose/tests/adr0026_d2_custom_delimiters.rs::invalid_delimiters_remain_configuration_errors",
+      "tests": []
+    },
+    "ERR_CONFIG_READ": {
+      "cases": [
+        "config_read",
+        "pack_store_io"
+      ],
+      "source": "crates/sc-compose/tests/cli/extract.rs::json_error_envelope_carries_cause_and_hints",
+      "tests": []
+    },
+    "ERR_CONFIG_READONLY": {
+      "cases": [
+        "config_readonly"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/templates.rs::frontmatter_init_failure_json_uses_diagnostic_envelope",
+      "tests": []
+    },
+    "ERR_CONFIG_TEMPLATE_EXISTS": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/templates.rs::templates_add_duplicate_name_reports_template_exists"
+      ]
+    },
+    "ERR_CONFIG_VARFILE": {
+      "cases": [
+        "config_varfile"
+      ],
+      "source": "crates/sc-compose/tests/cli/render.rs::render_append_keeps_destination_unchanged_for_invalid_var_file",
+      "tests": []
+    },
+    "ERR_EXTRACT_AMBIGUOUS": {
+      "cases": [
+        "extract_ambiguous"
+      ],
+      "source": "crates/sc-compose/tests/cli/extract.rs::extract_text_maps_failures_to_usage_exit_and_actionable_stderr",
+      "tests": []
+    },
+    "ERR_EXTRACT_INPUT_LIMIT": {
+      "cases": [
+        "extract_input_limit"
+      ],
+      "source": "crates/sc-compose/tests/cli/extract.rs::extract_xml_deeply_nested_input_does_not_abort_the_process",
+      "tests": []
+    },
+    "ERR_EXTRACT_INVALID_REQUEST": {
+      "cases": [
+        "extract_invalid_request"
+      ],
+      "source": "crates/sc-compose/tests/cli/extract.rs::extract_text_maps_failures_to_usage_exit_and_actionable_stderr",
+      "tests": []
+    },
+    "ERR_EXTRACT_JSON_DUPLICATE_KEY": {
+      "cases": [
+        "extract_json_duplicate_key"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/extract.rs::duplicate_structured_key_cause_is_present_once_in_diagnostic",
+      "tests": []
+    },
+    "ERR_EXTRACT_JSON_MALFORMED": {
+      "cases": [
+        "extract_json_malformed"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/extract.rs::extract_json_format_maps_malformed_input_to_json_diagnostic",
+      "tests": []
+    },
+    "ERR_EXTRACT_MALFORMED": {
+      "cases": [
+        "extract_malformed"
+      ],
+      "source": "crates/sc-compose/tests/cli/extract.rs::extract_text_maps_failures_to_usage_exit_and_actionable_stderr",
+      "tests": []
+    },
+    "ERR_EXTRACT_RAW_STATIC_MISMATCH": {
+      "cases": [
+        "extract_raw_static_mismatch"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/extract.rs::extract_json_raw_format_reports_static_mismatch",
+      "tests": []
+    },
+    "ERR_EXTRACT_TEMPLATE_UNSUPPORTED": {
+      "cases": [
+        "extract_template_unsupported"
+      ],
+      "source": "crates/sc-compose/tests/cli/extract.rs::extract_text_maps_failures_to_usage_exit_and_actionable_stderr",
+      "tests": []
+    },
+    "ERR_EXTRACT_TOML_DUPLICATE_KEY": {
+      "cases": [
+        "extract_toml_duplicate_key"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/extract.rs::duplicate_structured_key_cause_is_present_once_in_diagnostic",
+      "tests": []
+    },
+    "ERR_EXTRACT_UNSUPPORTED": {
+      "cases": [
+        "extract_unsupported"
+      ],
+      "source": "crates/sc-compose/tests/cli/extract.rs::extract_text_covers_xml_dirty_prefix_block_and_rejection_corpus",
+      "tests": []
+    },
+    "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME": {
+      "cases": [
+        "extract_xml_dynamic_element_name"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/extract.rs::extract_json_rejects_xml_block_dynamic_element_names",
+      "tests": []
+    },
+    "ERR_INCLUDE_DEPTH": {
+      "cases": [
+        "include_depth"
+      ],
+      "source": "named case in W1.2 brief",
+      "tests": []
+    },
+    "ERR_INCLUDE_ESCAPE": {
+      "cases": [
+        "include_escape"
+      ],
+      "source": "crates/sc-compose/tests/adr0026_d1_include.rs::include_dangling_symlink_boundary_precedes_not_found_across_commands",
+      "tests": []
+    },
+    "ERR_INCLUDE_FILESYSTEM_LOOP": {
+      "cases": [
+        "include_filesystem_loop"
+      ],
+      "source": "crates/sc-compose/tests/adr0026_d1_resolve.rs::valid_profile_survives_unrelated_dangling_runtime_candidate",
+      "tests": []
+    },
+    "ERR_INCLUDE_NOT_FOUND": {
+      "cases": [
+        "include_not_found"
+      ],
+      "source": "crates/sc-compose/tests/adr0026_d1_include.rs::include_dangling_symlink_boundary_precedes_not_found_across_commands",
+      "tests": []
+    },
+    "ERR_JSON_ESCAPE_MODE_NON_JSON": {
+      "cases": [
+        "json_escape_mode_non_json"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/validate.rs::validate_json_rejects_json_escape_mode_on_non_json_templates",
+      "tests": []
+    },
+    "ERR_JSON_LEGACY_NON_STRING": {
+      "cases": [
+        "json_legacy_non_string"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/validate.rs::validate_json_rejects_non_string_legacy_value_in_quoted_slot",
+      "tests": []
+    },
+    "ERR_JSON_MODE_CONTRACT": {
+      "cases": [
+        "json_mode_contract"
+      ],
+      "source": "crates/sc-compose/tests/cli/lint.rs::lint_named_template_reports_same_findings_as_validate_lint",
+      "tests": []
+    },
+    "ERR_JSON_MODE_INCLUDE_CONFLICT": {
+      "cases": [
+        "json_mode_include_conflict"
+      ],
+      "source": "crates/sc-compose/tests/cli/validate.rs::validate_check_render_reports_contract_invalid_for_conflicting_include_modes",
+      "tests": []
+    },
+    "ERR_RENDER_APPEND_NOT_OBJECT": {
+      "cases": [
+        "render_append_not_object"
+      ],
+      "source": "crates/sc-compose/tests/cli/render.rs::render_append_rejects_non_object_without_changing_destination",
+      "tests": []
+    },
+    "ERR_RENDER_APPEND_NO_FINAL_NEWLINE": {
+      "cases": [
+        "render_append_no_final_newline"
+      ],
+      "source": "crates/sc-compose/tests/cli/render.rs::render_append_rejects_incomplete_destination_without_changing_it",
+      "tests": []
+    },
+    "ERR_RENDER_JSON_DEPTH_LIMIT": {
+      "cases": [
+        "render_json_depth_limit"
+      ],
+      "source": "crates/sc-compose/tests/cli/fuzz_regressions.rs::fuzz_043_json_depth_limit_is_typed_and_append_preserves_output",
+      "tests": []
+    },
+    "ERR_RENDER_JSON_MALFORMED": {
+      "cases": [
+        "render_json_malformed"
+      ],
+      "source": "crates/sc-compose/tests/cli/render.rs::render_append_rejects_non_json_without_changing_destination",
+      "tests": []
+    },
+    "ERR_RENDER_RAISED": {
+      "cases": [
+        "render_raised"
+      ],
+      "source": "crates/sc-compose/tests/cli/render.rs::shipped_release_checklist_example_raises_on_invalid_channel",
+      "tests": []
+    },
+    "ERR_RENDER_STDIN_DOUBLE_READ": {
+      "cases": [
+        "render_stdin_double_read"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/render.rs::stdin_double_read_reports_structured_error_code",
+      "tests": []
+    },
+    "ERR_RENDER_TEMPLATE": {
+      "cases": [
+        "render_template"
+      ],
+      "source": "crates/sc-compose/tests/adr0026_d10_include_location.rs::error_in_direct_child_names_child_line_and_chain",
+      "tests": []
+    },
+    "ERR_RENDER_WRITE": {
+      "cases": [
+        "render_write"
+      ],
+      "source": "crates/sc-compose/tests/adr0026_d2_custom_delimiters.rs::custom_delimiter_output_write_failure_remains_a_write_error",
+      "tests": []
+    },
+    "ERR_RESOLVE_AMBIGUOUS": {
+      "cases": [
+        "resolve_ambiguous"
+      ],
+      "source": "crates/sc-compose/tests/adr0026_d1_resolve.rs::valid_profile_survives_unrelated_dangling_runtime_candidate",
+      "tests": []
+    },
+    "ERR_RESOLVE_ESCAPE": {
+      "cases": [
+        "resolve_escape"
+      ],
+      "source": "crates/sc-compose/tests/adr0026_d1_resolve.rs::valid_profile_survives_unrelated_dangling_runtime_candidate",
+      "tests": []
+    },
+    "ERR_RESOLVE_NOT_FOUND": {
+      "cases": [
+        "resolve_not_found"
+      ],
+      "source": "crates/sc-compose/tests/adr0026_d1_resolve.rs::escapes_report_the_same_cause_for_render_and_validate",
+      "tests": []
+    },
+    "ERR_VAL_ARRAY_SHAPE_MISMATCH": {
+      "cases": [
+        "val_array_shape_mismatch"
+      ],
+      "source": "crates/sc-compose/tests/cli/render.rs::render_rejects_scalar_for_existing_jagged_array_fixture",
+      "tests": []
+    },
+    "ERR_VAL_EXTRA_INPUT": {
+      "cases": [
+        "val_extra_input"
+      ],
+      "source": "crates/sc-compose/tests/cli/render.rs::render_append_keeps_destination_unchanged_for_invalid_variables",
+      "tests": []
+    },
+    "ERR_VAL_MISSING_FRONTMATTER": {
+      "cases": [
+        "val_missing_frontmatter"
+      ],
+      "source": "crates/sc-compose/tests/cli/templates.rs::init_text_reports_recommendations",
+      "tests": []
+    },
+    "ERR_VAL_MISSING_REQUIRED": {
+      "cases": [
+        "val_missing_required"
+      ],
+      "source": "crates/sc-compose/tests/cli/render.rs::render_append_keeps_destination_unchanged_for_missing_variables",
+      "tests": []
+    },
+    "ERR_VAL_OBJECT_SHAPE": {
+      "cases": [
+        "val_object_shape"
+      ],
+      "source": "crates/sc-compose/tests/adr0026_d5_d11_input_contracts.rs::yaml_non_finite_numbers_are_rejected",
+      "tests": []
+    },
+    "ERR_VAL_UNBOUND_VARIABLE": {
+      "cases": [
+        "val_unbound_variable"
+      ],
+      "source": "crates/sc-compose/tests/adr0026_d10_include_location.rs::undefined_variable_in_child_names_child_line",
+      "tests": []
+    },
+    "ERR_VAL_UNDECLARED_TOKEN": {
+      "cases": [
+        "val_undeclared_token"
+      ],
+      "source": "crates/sc-compose/tests/cli/fuzz_regressions.rs::schemaless_comment_and_raw_tokens::default_validate_warns_for_tokens_inside_a_comment_and_a_raw_block",
+      "tests": []
+    },
+    "INFO_VAL_DEFAULT_USED": {
+      "cases": [
+        "val_default_used"
+      ],
+      "source": "crates/sc-compose/tests/cli/templates.rs::general_task_template_render_dry_run_reports_default_usage_info",
+      "tests": []
+    },
+    "WARN_CONFIG_ROOT_MISSING": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::request_workspace_configuration_overrides_process_directory"
+      ]
+    },
+    "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK": {
+      "cases": [],
+      "not_reached": "Only negative assertion at crates/sc-compose/tests/cli/render.rs::verify_all_binds_every_group_without_an_all_warning; row stays pinned at 09672ed4.",
+      "tests": []
+    },
+    "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY": {
+      "cases": [
+        "config_unknown_frontmatter_key"
+      ],
+      "source": "crates/sc-compose/tests/unknown_frontmatter_keys.rs::first_block_unknown_key_warns_in_cli_without_changing_exit_or_render_bytes",
+      "tests": []
+    },
+    "WARN_CONFIG_UNKNOWN_KEY": {
+      "cases": [],
+      "tests": [
+        "crates/sc-compose/tests/cli/bead.rs::request_workspace_configuration_overrides_process_directory"
+      ]
+    },
+    "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED": {
+      "cases": [
+        "extract_dirty_prefix_stripped"
+      ],
+      "source": "crates/sc-compose/tests/cli/extract.rs::extract_text_reports_xml_dirty_prefix_recovery",
+      "tests": []
+    },
+    "WARN_EXTRACT_NOT_OBSERVED": {
+      "cases": [
+        "extract_not_observed"
+      ],
+      "source": "crates/sc-compose/tests/cli/extract.rs::extract_text_reports_empty_values_and_missing_occurrences_as_warnings",
+      "tests": []
+    },
+    "WARN_JSON_LEGACY_ESCAPE_MODE": {
+      "cases": [
+        "json_legacy_escape_mode"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/validate.rs::validate_json_reports_legacy_json_migration_warning",
+      "tests": []
+    },
+    "WARN_JSON_QUOTED_PLACEHOLDER": {
+      "cases": [
+        "json_quoted_placeholder"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/validate.rs::validate_lint_json_reports_ambiguous_quoted_placeholder_conservatively",
+      "tests": []
+    },
+    "WARN_LINT_REDUNDANT_FILTER_CHAIN": {
+      "cases": [
+        "lint_redundant_filter_chain"
+      ],
+      "source": "crates/sc-compose/tests/cli/validate.rs::validate_lint_reports_filter_chain_location_and_recommendation",
+      "tests": []
+    },
+    "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS": {
+      "cases": [
+        "val_conflicting_default_sections"
+      ],
+      "source": "crates/sc-compose/tests/cli/render.rs::validate_warns_when_defaults_and_input_defaults_both_exist",
+      "tests": []
+    }
+  },
+  "schema": "sc-compose/error-contract/1"
+}

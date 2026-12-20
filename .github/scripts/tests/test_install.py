@@ -162,6 +162,28 @@ class InstallValuesTests(unittest.TestCase):
                 self.assertEqual(crate.get("verify_registry_visibility"), declared)
                 self.assertEqual("verify_registry_visibility" in crate, declared is not None)
 
+    def test_optional_crate_version_round_trips_and_rejects_invalid_values(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "install.json"
+            for declared in (None, "0.8.0"):
+                values = self.valid_values()
+                if declared is not None:
+                    values["crates"][0]["version"] = declared
+                source.write_text(json.dumps(values))
+                loaded = INSTALL.load_install_values(source)
+                rendered = root / "artifacts.toml"
+                INSTALL.render_template(Path("release/publish-artifacts.toml.j2"), loaded, rendered)
+                crate = tomllib.loads(rendered.read_text())["crates"][0]
+                self.assertEqual(crate.get("version"), declared)
+                self.assertEqual("version" in crate, declared is not None)
+            for invalid in ("", 123, None):
+                values = self.valid_values()
+                values["crates"][0]["version"] = invalid
+                source.write_text(json.dumps(values))
+                with self.assertRaises(argparse.ArgumentTypeError):
+                    INSTALL.load_install_values(source)
+
     def test_homebrew_test_binary_defaults_to_first_binary_when_omitted(self) -> None:
         try:
             import sc_compose  # noqa: F401

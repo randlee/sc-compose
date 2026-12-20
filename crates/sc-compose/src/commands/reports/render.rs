@@ -1,6 +1,6 @@
 use crate::config_context::CommandContext;
 
-use super::{map_report_error, print_report_result, report_cmd};
+use super::{print_report_result, report_cmd};
 use crate::CommandError;
 use crate::commands::emit;
 use crate::commands::reports::{ReportRenderManyArgs, ReportsRenderSpecArgs, RootArgs};
@@ -21,8 +21,7 @@ pub(crate) fn run_reports_render_spec(
             spec_path: args.spec_path.clone(),
             archive: args.archive,
         },
-    )
-    .map_err(map_report_error)?;
+    )?;
     emit(
         context,
         &result,

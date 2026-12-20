@@ -72,7 +72,9 @@ class WheelContractTest(unittest.TestCase):
         self.assertIn("maturin[zig]==1.14.1", ci)
         for prefix in (ROOT, ROOT / "plugins/sc-publish"):
             action = (prefix / ".github/actions/setup-python-release-build/action.yml").read_text(encoding="utf-8")
-            self.assertIn("maturin[zig]==1.14.1", action)
+            # sc-publish 2878ff5 pins maturin and ziglang separately.
+            self.assertIn("maturin==1.16.0", action)
+            self.assertIn("ziglang==0.17.1", action)
             for workflow in ("release.yml", "prerelease-archive.yml"):
                 text = (prefix / ".github/workflows" / workflow).read_text(encoding="utf-8")
                 self.assertIn("./.github/actions/setup-python-release-build", text)

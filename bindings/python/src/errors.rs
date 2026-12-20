@@ -6,7 +6,7 @@ use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::PyType;
 use sc_composer::{
-    ComposeError, DiagnosticCode, ErrorClass, ExtractError, OutputCheckError, WriteError,
+    ComposeError, ExtractionDiagnostic, OutputCheckError, WriteError, codes, recovery_hints,
 };
 
 #[derive(Default)]
@@ -61,15 +61,11 @@ impl ExceptionTypes {
     }
 
     /// The Python class raised for an error class; `Notice` is the base.
-    fn for_class(&self, class: ErrorClass) -> PyResult<&Py<PyType>> {
-        let name = match class {
-            ErrorClass::Resolve => exception_table::RESOLVE,
-            ErrorClass::Include => exception_table::INCLUDE,
-            ErrorClass::Validation => exception_table::VALIDATION,
-            ErrorClass::Render => exception_table::RENDER,
-            ErrorClass::Config | ErrorClass::Extract => exception_table::CONFIG,
-            ErrorClass::Notice => exception_table::BASE,
-        };
+    fn for_class(&self, class: sc_error::Class) -> PyResult<&Py<PyType>> {
+        let name = exception_table::CLASS_EXCEPTION
+            .iter()
+            .find_map(|(candidate, name)| (*candidate == class).then_some(*name))
+            .unwrap_or(exception_table::BASE);
         self.named()
             .find_map(|(candidate, class)| (candidate == name).then_some(class))
             .ok_or_else(|| PyException::new_err(format!("missing exception class {name}")))
@@ -91,14 +87,13 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 
 /// Adapt composition failures while retaining configured-root escape diagnostics.
 pub(crate) fn roots_err(roots: &[String]) -> impl Fn(ComposeError) -> PyErr + '_ {
-    move |error| match (error.class(), error.code()) {
-        (ErrorClass::Resolve, Some(DiagnosticCode::ErrResolveEscape))
-        | (ErrorClass::Include, Some(DiagnosticCode::ErrIncludeEscape)) => {
+    move |error| match error.code() {
+        Some(code) if code == codes::ERR_RESOLVE_ESCAPE || code == codes::ERR_INCLUDE_ESCAPE => {
             let message = format!("{}\n{}", error.message(), roots.join("\n"));
             exception_with_attrs(
                 error.class(),
                 &message,
-                error.code().map(DiagnosticCode::as_str),
+                error.code().map(sc_error::Code::wire),
             )
         }
         _ => compose_error_to_pyerr(error),
@@ -111,16 +106,14 @@ pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
     let py_error = exception_with_details(
         error.class(),
         error.message(),
-        error.code().map(DiagnosticCode::as_str),
-        ExceptionDetails::with_hints(error.recovery_hints()),
+        error.code().map(sc_error::Code::wire),
+        ExceptionDetails::with_hints(recovery_hints(&error)),
     );
     attach_error_source(py_error, std::error::Error::source(&error))
 }
 
 pub(crate) fn checked_compose_error_to_pyerr(error: ComposeError) -> PyErr {
-    if let Some(check) = std::error::Error::source(&error)
-        .and_then(|source| source.downcast_ref::<OutputCheckError>())
-    {
+    if let Some(check) = error.detail::<OutputCheckError>() {
         output_check_error_to_pyerr(check)
     } else {
         compose_error_to_pyerr(error)
@@ -137,9 +130,9 @@ pub(crate) fn output_check_error_to_pyerr(error: &OutputCheckError) -> PyErr {
     );
     let code = diagnostic.map(|diagnostic| diagnostic.code);
     exception_with_attrs(
-        code.map_or(ErrorClass::Render, DiagnosticCode::class),
+        code.map_or(codes::RENDER, sc_error::Code::class),
         &message,
-        code.map(DiagnosticCode::as_str),
+        code.map(sc_error::Code::wire),
     )
 }
 
@@ -154,33 +147,29 @@ pub(crate) fn write_error_to_pyerr(error: &WriteError) -> PyErr {
     let py_error = exception_with_details(
         diagnostic.code.class(),
         &message,
-        Some(diagnostic.code.as_str()),
+        Some(diagnostic.code.wire()),
         details,
     );
     attach_error_source(py_error, source)
 }
 
 pub(crate) fn validation_error(message: impl Into<String>) -> PyErr {
-    exception_with_attrs(ErrorClass::Validation, &message.into(), None)
-}
-
-pub(crate) fn coded_error(message: impl Into<String>, code: DiagnosticCode) -> PyErr {
-    exception_with_attrs(code.class(), &message.into(), Some(code.as_str()))
+    exception_with_attrs(codes::VALIDATION, &message.into(), None)
 }
 
 pub(crate) fn parse_error(error: impl std::fmt::Display) -> PyErr {
-    coded_error(error.to_string(), DiagnosticCode::ErrConfigParse)
+    compose_error_to_pyerr(codes::err_config_parse(error))
 }
 
 pub(crate) fn coded_error_with_hints(
     message: impl Into<String>,
-    code: DiagnosticCode,
+    code: Option<sc_error::Code>,
     recovery_hints: Vec<String>,
 ) -> PyErr {
     exception_with_details(
-        code.class(),
+        code.map_or(codes::CONFIG, sc_error::Code::class),
         &message.into(),
-        Some(code.as_str()),
+        code.map(sc_error::Code::wire),
         ExceptionDetails {
             recovery_hints,
             ..ExceptionDetails::default()
@@ -191,29 +180,29 @@ pub(crate) fn coded_error_with_hints(
 /// Map the pure extraction contract onto the adapter's existing configuration
 /// error family. Extraction is an in-memory input operation, and its stable
 /// Rust diagnostic code remains available through the Python exception.
-pub(crate) fn extract_error_to_pyerr(error: &ExtractError) -> PyErr {
-    let diagnostic = error.diagnostic();
+pub(crate) fn extract_error_to_pyerr(error: &ComposeError) -> PyErr {
+    let diagnostic = error.detail::<ExtractionDiagnostic>();
     let details = ExceptionDetails {
         diagnostic_kind: diagnostic.map(|diagnostic| crate::wire::enum_string(diagnostic.kind)),
         diagnostic_message: diagnostic.map(|diagnostic| diagnostic.message.clone()),
         diagnostic_occurrence: diagnostic
             .and_then(|diagnostic| diagnostic.occurrence.map(|index| index.0)),
-        ..ExceptionDetails::with_hints(error.recovery_hints())
+        ..ExceptionDetails::with_hints(recovery_hints(error))
     };
     exception_with_details(
-        error.code().class(),
-        &error.message(),
-        Some(error.code().as_str()),
+        error.class(),
+        error.message(),
+        error.code().map(sc_error::Code::wire),
         details,
     )
 }
 
-fn exception_with_attrs(class: ErrorClass, message: &str, code: Option<&str>) -> PyErr {
+fn exception_with_attrs(class: sc_error::Class, message: &str, code: Option<&str>) -> PyErr {
     exception_with_details(class, message, code, ExceptionDetails::default())
 }
 
 fn exception_with_details(
-    class: ErrorClass,
+    class: sc_error::Class,
     message: &str,
     code: Option<&str>,
     details: ExceptionDetails,
@@ -260,17 +249,6 @@ fn fallback_exception(
     }
 }
 
-pub(crate) fn reports_error_to_pyerr(error: sc_compose_reports::ReportsError) -> PyErr {
-    let code = error.code().map(DiagnosticCode::as_str);
-    match error {
-        sc_compose_reports::ReportsError::Failed { detail } => {
-            let py_error = exception_with_attrs(detail.code.class(), &detail.to_string(), code);
-            attach_error_source(py_error, std::error::Error::source(&detail))
-        }
-        sc_compose_reports::ReportsError::Compose(error) => compose_error_to_pyerr(*error),
-    }
-}
-
 fn attach_error_source(
     py_error: PyErr,
     source: Option<&(dyn std::error::Error + 'static)>,
@@ -306,18 +284,51 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn committed_python_overlay_matches_the_class_table() {
+        use crate::catalog_json::{CLASS_OVERRIDDEN, assert_snapshot, errors_path, overlay_value};
+        let codes = codes::ALL.iter().chain(sc_compose_config::codes::ALL);
+        let omitted: Vec<_> = CLASS_OVERRIDDEN
+            .iter()
+            .copied()
+            .filter(|wire| codes::ALL.iter().any(|code| code.wire() == *wire))
+            .collect();
+        let entries: Vec<_> = codes
+            .filter(|code| !CLASS_OVERRIDDEN.contains(&code.wire()))
+            .map(|code| {
+                let name = exception_table::CLASS_EXCEPTION
+                    .iter()
+                    .find_map(|(class, name)| (*class == code.class()).then_some(*name))
+                    .unwrap_or(exception_table::BASE);
+                (code.wire(), serde_json::json!(name))
+            })
+            .collect();
+        assert_snapshot(
+            &errors_path(
+                env!("CARGO_MANIFEST_DIR"),
+                "sc-compose-py.python.overlay.json",
+            ),
+            &overlay_value("sc-compose-py", "python_exception", &entries, &omitted),
+        );
+    }
+
     /// Every code raises the v1.9.0 exception class (warnings raise none).
     #[test]
     fn every_code_keeps_its_v190_python_exception() {
-        use ErrorClass::*;
-        const V190: &[(&str, ErrorClass, i32, Option<&str>)] =
+        use sc_composer::codes::{
+            CONFIG as Config, EXTRACT as Extract, INCLUDE as Include, NOTICE as Notice,
+            RENDER as Render, RESOLVE as Resolve, VALIDATION as Validation,
+        };
+        const V190: &[(&str, sc_error::Class, i32, Option<&str>)] =
             include!("../../../crates/sc-composer/tests/data/error_class_v190.in");
         Python::initialize();
         Python::attach(|py| {
             let types = ExceptionTypes::get(py).unwrap();
-            assert_eq!(V190.len(), DiagnosticCode::ALL.len());
-            for (code, (wire, _, _, python)) in DiagnosticCode::ALL.iter().zip(V190) {
-                assert_eq!(code.as_str(), *wire);
+            let codes = codes::ALL.iter().chain(sc_compose_config::codes::ALL);
+            assert_eq!(V190.len(), codes.clone().count());
+            for code in codes {
+                let (wire, _, _, python) = V190.iter().find(|row| row.0 == code.wire()).unwrap();
+                assert_eq!(code.wire(), *wire);
                 let raised = types
                     .for_class(code.class())
                     .unwrap()
@@ -331,6 +342,16 @@ mod tests {
                 );
             }
         });
+    }
+
+    #[test]
+    fn uncovered_classes_have_an_exception() {
+        let classes: Vec<_> = codes::CLASSES
+            .iter()
+            .chain(sc_compose_config::codes::CLASSES)
+            .copied()
+            .collect();
+        assert!(sc_error::uncovered_classes(exception_table::CLASS_EXCEPTION, &classes).is_empty());
     }
 
     /// A class that cannot be loaded is simulated with a controlled
@@ -397,7 +418,7 @@ mod tests {
         Python::attach(|py| {
             let module = PyModule::new(py, "_native").unwrap();
             register(&module).unwrap();
-            let err = coded_error("bad input", DiagnosticCode::ErrValEmpty);
+            let err = compose_error_to_pyerr(codes::err_val_empty().with_message("bad input"));
             let exc = err.value(py);
             assert_eq!(exc.get_type().name().unwrap(), "ScValidationError");
             assert_eq!(
@@ -419,7 +440,7 @@ mod tests {
             );
             assert!(uncoded.value(py).getattr("code").unwrap().is_none());
 
-            let err = coded_error("bad config", DiagnosticCode::ErrConfigParse);
+            let err = compose_error_to_pyerr(codes::err_config_parse("bad config"));
             let exc = err.value(py);
             assert_eq!(exc.get_type().name().unwrap(), "ScConfigError");
             assert_eq!(

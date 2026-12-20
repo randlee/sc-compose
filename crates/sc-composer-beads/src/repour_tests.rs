@@ -1078,8 +1078,9 @@ mod tests {
         w.request.parent = Some(BeadId::new(&root).unwrap());
         w.request.pour_authorization = None;
         let error = execute_request_with_runner(&w.request, &bd).unwrap_err();
-        assert!(
-            matches!(error, BeadComposeError::PourAuthorizationRequired),
+        assert_eq!(
+            error.code(),
+            Some(crate::codes::BEADS_POUR_AUTH_REQUIRED),
             "{error:?}"
         );
         assert_eq!(bd.mutation_count(), 0);
@@ -1156,7 +1157,7 @@ mod tests {
         let error =
             execute_revision_with_runner(&w.request, &options(UncommittedPolicy::Refuse), &bd)
                 .unwrap_err();
-        assert_eq!(error.code(), "BEADS_GRAPH_DIRTY");
+        assert_eq!(crate::error_code(&error), "BEADS_GRAPH_DIRTY");
         assert_eq!(before, bd.snapshot());
         *bd.sql.lock().unwrap() = (
             1,
@@ -1166,14 +1167,14 @@ mod tests {
         let error =
             execute_revision_with_runner(&w.request, &options(UncommittedPolicy::Refuse), &bd)
                 .unwrap_err();
-        assert_eq!(error.code(), "BEADS_GRAPH_DIRTY_UNKNOWN");
-        let wire = serde_json::to_value(&error).unwrap();
+        assert_eq!(crate::error_code(&error), "BEADS_GRAPH_DIRTY_UNKNOWN");
+        let wire = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
         assert_eq!(wire["details"]["cause_code"], "BEADS_GRAPH_READ_FAILED");
         *bd.sql.lock().unwrap() = (0, "unreadable rows".into(), String::new());
         let malformed =
             execute_revision_with_runner(&w.request, &options(UncommittedPolicy::Refuse), &bd)
                 .unwrap_err();
-        let malformed_wire = serde_json::to_value(&malformed).unwrap();
+        let malformed_wire = serde_json::to_value(crate::ErrorJson(&malformed)).unwrap();
         assert_eq!(malformed_wire["code"], "BEADS_GRAPH_DIRTY_UNKNOWN");
         assert_eq!(
             malformed_wire["details"]["cause_code"],
@@ -1198,8 +1199,8 @@ mod tests {
         for operation in [BeadOperation::Pour, BeadOperation::PreviewPour] {
             w.request.operation = operation;
             let error = execute_revision_with_runner(&w.request, &options, &bd).unwrap_err();
-            assert_eq!(error.code(), "BEADS_GRAPH_CONFLICT");
-            let json = serde_json::to_value(error).unwrap();
+            assert_eq!(crate::error_code(&error), "BEADS_GRAPH_CONFLICT");
+            let json = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
             assert_eq!(json["details"]["reason"], "plan_changed");
 
             assert_eq!(before, bd.snapshot());
@@ -1339,9 +1340,9 @@ mod tests {
             outcome_uncertain,
             cause_code,
             ..
-        } = match error {
-            BeadComposeError::GraphApplyPartial { details } => *details,
-            other => panic!("expected partial failure, got {other}"),
+        } = match error.detail::<crate::GraphApplyPartial>() {
+            Some(details) => details.clone(),
+            None => panic!("expected partial failure, got {error}"),
         };
         assert!(
             applied
@@ -1416,7 +1417,7 @@ mod tests {
         for operation in [BeadOperation::Pour, BeadOperation::PreviewPour] {
             w.request.operation = operation;
             let error = execute_revision_with_runner(&w.request, &options, &bd).unwrap_err();
-            let wire = serde_json::to_value(&error).unwrap();
+            let wire = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
             assert_eq!(wire["code"], "BEADS_GRAPH_CONFLICT");
             assert_eq!(wire["details"]["reason"], "plan_changed");
         }
@@ -1536,7 +1537,7 @@ mod tests {
             },
         )
         .unwrap_err();
-        assert!(matches!(error, BeadComposeError::BdUnavailable { .. }));
+        assert_eq!(error.code(), Some(crate::codes::BEADS_BD_UNAVAILABLE));
         assert_eq!(bd.snapshot(), before);
         assert_eq!(bd.mutation_count(), 0);
         let error = execute_revision_with_runner(
@@ -1548,7 +1549,7 @@ mod tests {
             },
         )
         .unwrap_err();
-        let wire = serde_json::to_value(error).unwrap();
+        let wire = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
         assert_eq!(wire["code"], "BEADS_GRAPH_APPLY_PARTIAL");
         assert_eq!(
             wire["details"]["cause_code"],
@@ -1591,7 +1592,7 @@ mod tests {
         let error =
             execute_revision_with_runner(&w.request, &options, &BlockPlanAfterPreflight(&bd))
                 .unwrap_err();
-        let wire = serde_json::to_value(&error).unwrap();
+        let wire = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
         assert_eq!(wire["code"], "BEADS_OUTPUT_PATH_INVALID");
         assert_eq!(wire["details"]["field"], "graph_plan");
         assert!(
@@ -1605,7 +1606,7 @@ mod tests {
         // An initially blocked plan also retains the same diagnostic before any bd call.
         bd.calls.lock().unwrap().clear();
         let error = execute_revision_with_runner(&w.request, &options, &bd).unwrap_err();
-        let wire = serde_json::to_value(&error).unwrap();
+        let wire = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
         assert_eq!(wire["details"]["field"], "graph_plan");
         assert!(bd.calls.lock().unwrap().is_empty());
     }
@@ -1644,7 +1645,7 @@ mod tests {
         );
         let error = execute_revision_with_runner(&workspace.request, &options, &FailReadback(&bd))
             .unwrap_err();
-        let BeadComposeError::GraphApplyPartial { details } = error else {
+        let Some(details) = error.detail::<crate::GraphApplyPartial>() else {
             panic!("expected partial failure: {error:?}")
         };
         assert_eq!(
@@ -1686,7 +1687,7 @@ mod tests {
         let error =
             execute_revision_with_runner(&workspace.request, &options, &FailSpawnAfterWrite(&bd))
                 .unwrap_err();
-        let BeadComposeError::GraphApplyPartial { details } = error else {
+        let Some(details) = error.detail::<crate::GraphApplyPartial>() else {
             panic!("expected partial failure: {error:?}")
         };
         assert_eq!(
@@ -1726,13 +1727,16 @@ mod tests {
             workspace.request.operation = operation;
             let error =
                 execute_revision_with_runner(&workspace.request, &options, &bd).unwrap_err();
-            assert_eq!(error.code(), "BEADS_REQUEST_DESERIALIZATION_FAILED");
-            let envelope = serde_json::to_value(&error).unwrap();
+            assert_eq!(
+                crate::error_code(&error),
+                "BEADS_REQUEST_DESERIALIZATION_FAILED"
+            );
+            let envelope = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
             assert_eq!(envelope["code"], "BEADS_REQUEST_DESERIALIZATION_FAILED");
-            assert!(matches!(
-                error,
-                BeadComposeError::RequestDeserializationFailed { .. }
-            ));
+            assert_eq!(
+                error.code(),
+                Some(crate::codes::BEADS_REQUEST_DESERIALIZATION_FAILED)
+            );
             assert!(bd.calls.lock().unwrap().is_empty());
             assert!(!workspace.request.rendered_formula.exists());
         }

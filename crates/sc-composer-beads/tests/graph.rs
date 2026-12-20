@@ -223,10 +223,13 @@ fn sidecar_option_required_is_a_request_error_before_running_bd() {
     .map(|outcome| outcome.receipt)
     .expect_err("option selector is required");
 
-    assert_eq!(error.code(), "BEADS_RELATION_RULE_INVALID");
-    assert_eq!(error.class(), BeadErrorClass::Request);
     assert_eq!(
-        serde_json::to_value(&error).unwrap()["details"]["reason"],
+        sc_composer_beads::error_code(&error),
+        "BEADS_RELATION_RULE_INVALID"
+    );
+    assert_eq!(error.class(), sc_composer_beads::codes::REQUEST);
+    assert_eq!(
+        serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap()["details"]["reason"],
         "option_required"
     );
     assert!(runner.calls().is_empty());
@@ -250,10 +253,13 @@ fn malformed_relation_sidecars_refuse_before_running_bd() {
         .map(|outcome| outcome.receipt)
         .expect_err("malformed sidecar is a request error");
 
-        assert_eq!(error.code(), "BEADS_RELATION_RULE_INVALID");
-        assert_eq!(error.class(), BeadErrorClass::Request);
         assert_eq!(
-            serde_json::to_value(error).unwrap()["details"]["reason"],
+            sc_composer_beads::error_code(&error),
+            "BEADS_RELATION_RULE_INVALID"
+        );
+        assert_eq!(error.class(), sc_composer_beads::codes::REQUEST);
+        assert_eq!(
+            serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap()["details"]["reason"],
             "sidecar_invalid"
         );
         assert!(runner.calls().is_empty());
@@ -280,15 +286,16 @@ fn out_of_root_relation_sidecar_uses_template_path_refusal_before_bd() {
     .expect_err("out-of-root sidecar is a path refusal");
 
     assert_eq!(
-        error.code(),
-        BeadComposeError::TEMPLATE_OUTSIDE_WORKING_DIR_CODE
+        sc_composer_beads::error_code(&error),
+        "BEADS_TEMPLATE_OUTSIDE_WORKING_DIR"
     );
-    assert_eq!(error.class(), BeadErrorClass::Request);
+    assert_eq!(error.class(), sc_composer_beads::codes::REQUEST);
     assert!(runner.calls().is_empty());
-    assert!(matches!(
-        error,
-        BeadComposeError::TemplateOutsideWorkingDirectory { path } if path == canonical_target
-    ));
+    assert_eq!(
+        error.message(),
+        sc_composer_beads::codes::beads_template_outside_working_dir(canonical_target.display())
+            .message()
+    );
 }
 #[test]
 fn request_shape_and_authorization_fail_before_render_or_bd() {
@@ -331,7 +338,10 @@ fn request_shape_and_authorization_fail_before_render_or_bd() {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("shape refused");
-        assert_eq!(err.code(), "BEADS_REQUEST_DESERIALIZATION_FAILED");
+        assert_eq!(
+            sc_composer_beads::error_code(&err),
+            "BEADS_REQUEST_DESERIALIZATION_FAILED"
+        );
 
         assert!(runner.calls().is_empty());
         assert!(!w.req.rendered_formula.exists());
@@ -347,8 +357,9 @@ fn request_shape_and_authorization_fail_before_render_or_bd() {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("authorization")
-        .code(),
-        "BEADS_POUR_AUTH_REQUIRED"
+        .code()
+        .map(sc_error::Code::wire),
+        Some("BEADS_POUR_AUTH_REQUIRED")
     );
 }
 
@@ -756,10 +767,11 @@ fn unavailable_bd_on_attach_returns_the_phase_r_error() {
     .map(|outcome| outcome.receipt)
     .expect_err("unavailable bd must be a typed error");
 
-    assert!(matches!(
-        error,
-        BeadComposeError::BdUnavailable { ref executable } if executable == &PathBuf::from("fake-bd")
-    ));
+    assert_eq!(
+        error.message(),
+        sc_composer_beads::codes::beads_bd_unavailable(PathBuf::from("fake-bd").display())
+            .message()
+    );
     assert_eq!(runner.calls().len(), 1);
 }
 
@@ -780,11 +792,15 @@ fn read_and_apply_launch_errors_preserve_invoke_classification() {
     ))
     .map(|outcome| outcome.receipt)
     .expect_err("read launch error must be a typed error");
-    assert!(matches!(
-        read_error,
-        BeadComposeError::ProcessArgumentInvalid { ref executable, .. }
-            if executable == &PathBuf::from("fake-bd")
-    ));
+    assert_eq!(
+        sc_composer_beads::error_code(&read_error),
+        "BEADS_PROCESS_ARGUMENT_INVALID"
+    );
+    assert!(
+        read_error
+            .message()
+            .contains(&*PathBuf::from("fake-bd").display().to_string())
+    );
 
     let mut w = Workspace::new();
     w.req.operation = BeadOperation::Attach;
@@ -802,13 +818,14 @@ fn read_and_apply_launch_errors_preserve_invoke_classification() {
     ))
     .map(|outcome| outcome.receipt)
     .expect_err("apply launch error must be a typed error");
-    assert!(matches!(
-        apply_error,
-        BeadComposeError::ProcessOutputLimitExceeded {
-            stage: BeadStage::Attach,
-            limit_bytes: sc_composer_beads::runner::PROCESS_OUTPUT_LIMIT_BYTES,
-        }
-    ));
+    assert_eq!(
+        apply_error.message(),
+        sc_composer_beads::error::process_output_limit(
+            BeadStage::Attach,
+            sc_composer_beads::runner::PROCESS_OUTPUT_LIMIT_BYTES
+        )
+        .message()
+    );
 }
 #[test]
 fn invalid_relations_refuse_before_reading_beads() {
@@ -1095,19 +1112,17 @@ fn graph_plan_directory_is_refused_before_bd() {
 #[test]
 fn output_diagnostics_distinguish_graph_plan_from_rendered_formula() {
     let path = PathBuf::from("example.graph.json");
-    let graph = BeadComposeError::GraphPlanPathInvalid {
-        path: path.clone(),
-        rule: "blocked".into(),
-    };
-    let rendered = BeadComposeError::OutputPathInvalid {
-        path,
-        rule: "blocked".into(),
-    };
-    let graph_json = serde_json::to_value(&graph).unwrap();
-    let rendered_json = serde_json::to_value(&rendered).unwrap();
+    let graph = sc_composer_beads::error::graph_plan_path_invalid(&path.clone(), "blocked");
+    let rendered = sc_composer_beads::error::output_path_invalid(&path, "blocked");
+    let graph_json = serde_json::to_value(sc_composer_beads::ErrorJson(&graph)).unwrap();
+    let rendered_json = serde_json::to_value(sc_composer_beads::ErrorJson(&rendered)).unwrap();
     assert_eq!(graph_json["details"]["field"], "graph_plan");
     assert_eq!(rendered_json["details"]["field"], "rendered_formula");
-    assert_eq!(graph.code(), rendered.code());
+    // Two rows share one wire; `Code` equality is by row, so compare the wire.
+    assert_eq!(
+        sc_composer_beads::error_code(&graph),
+        sc_composer_beads::error_code(&rendered)
+    );
 }
 
 #[test]

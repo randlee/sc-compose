@@ -29,7 +29,9 @@ mod tests {
     fn templates_render_their_former_format_output() {
         for (template, args, expected) in ROWS {
             let args: Vec<&dyn Display> = args.iter().map(|arg| arg as &dyn Display).collect();
-            assert_eq!(sc_composer::fill(template, &args), *expected);
+            let rendered = sc_error::fill(template, &args);
+            assert_eq!(rendered, *expected);
+            assert!(!rendered.contains('{'), "{rendered}");
         }
     }
 }

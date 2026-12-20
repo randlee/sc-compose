@@ -1,12 +1,11 @@
 //! Deterministic structural matching for the supported XML extraction subset.
 
-use crate::messages::{STRIPPED_RENDERED_XML, TEMPLATE_FRONTMATTER_IS_2, VARIABLE_OCCURRENCE_WAS};
+use crate::messages::TEMPLATE_FRONTMATTER_IS_2;
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error as StdError;
 
 use serde::{Deserialize, Serialize};
 
-use crate::diagnostics::DiagnosticCode;
 use crate::error::RecoveryHintKind;
 use crate::frontmatter::parse_template_document;
 
@@ -14,7 +13,7 @@ use super::confidence::evidence_confidence;
 use super::error::XML as ERRORS;
 use super::xml_prefix::{RemovedPrefix, normalize_rendered};
 use super::{
-    ExtractError, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind,
+    ComposeError, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind,
     ExtractionOccurrence, ExtractionReport, raw_text,
 };
 use xml_evidence::{
@@ -78,15 +77,15 @@ pub type XmlExtractionReport = ExtractionReport<XmlPathSegment, XmlExtractionSou
 /// Extract values from a known XML template and rendered XML document.
 pub(crate) fn extract_xml(
     request: &ExtractRequest<'_>,
-) -> Result<XmlExtractionReport, ExtractError> {
+) -> Result<XmlExtractionReport, ComposeError> {
     validate_input_size(request.template, "template")?;
     validate_input_size(request.rendered, "rendered XML")?;
     let parsed_template = parse_template_document(request.template).map_err(|error| {
-        ExtractError::unsupported(
-            crate::fill(TEMPLATE_FRONTMATTER_IS_2, &[&error]),
+        crate::extract::error::unsupported(
+            sc_error::fill(TEMPLATE_FRONTMATTER_IS_2, &[&error]),
             unsupported_hint(),
         )
-        .with_source(&error)
+        .with_source(error)
     })?;
     let template_source = parsed_template.body();
     let normalized = normalize_rendered(request.rendered)?;
@@ -153,7 +152,7 @@ fn report_confidence(evidence: &Evidence, diagnostics: &mut Vec<ExtractionDiagno
     let confidence = evidence_confidence(matched_evidence, evidence_total);
     if confidence < 0.75 {
         diagnostics.push(ExtractionDiagnostic::new(
-            DiagnosticCode::WarnExtractLowConfidence,
+            crate::codes::WARN_EXTRACT_LOW_CONFIDENCE,
             ExtractionDiagnosticKind::NotObserved,
             "insufficient structural or static evidence for a high-confidence extraction",
             None,
@@ -165,10 +164,10 @@ fn report_confidence(evidence: &Evidence, diagnostics: &mut Vec<ExtractionDiagno
 
 fn dirty_prefix_diagnostic(prefix: &RemovedPrefix) -> ExtractionDiagnostic {
     ExtractionDiagnostic::new(
-        DiagnosticCode::WarnExtractDirtyPrefixStripped,
+        crate::codes::WARN_EXTRACT_DIRTY_PREFIX_STRIPPED,
         ExtractionDiagnosticKind::NotObserved,
-        crate::fill(
-            STRIPPED_RENDERED_XML,
+        sc_error::fill(
+            crate::codes::WARN_EXTRACT_DIRTY_PREFIX_STRIPPED.message(),
             &[&prefix.byte_end, &prefix.line, &prefix.column],
         ),
         None,
@@ -179,7 +178,7 @@ fn missing_occurrence_report(
     template: &XmlDocument,
     rendered: &XmlDocument,
     request: &ExtractRequest<'_>,
-) -> Result<Option<XmlExtractionReport>, ExtractError> {
+) -> Result<Option<XmlExtractionReport>, ComposeError> {
     let mut template_occurrences = Vec::new();
     collect_template_occurrences(
         template,
@@ -203,15 +202,18 @@ fn missing_occurrence_report(
         .into_iter()
         .map(|variable| {
             ExtractionDiagnostic::new(
-                DiagnosticCode::WarnExtractNotObserved,
+                crate::codes::WARN_EXTRACT_NOT_OBSERVED,
                 ExtractionDiagnosticKind::NotObserved,
-                crate::fill(VARIABLE_OCCURRENCE_WAS, &[&variable]),
+                sc_error::fill(
+                    crate::codes::WARN_EXTRACT_NOT_OBSERVED.message(),
+                    &[&variable],
+                ),
                 None,
             )
         })
         .collect::<Vec<_>>();
     diagnostics.push(ExtractionDiagnostic::new(
-        DiagnosticCode::WarnExtractLowConfidence,
+        crate::codes::WARN_EXTRACT_LOW_CONFIDENCE,
         ExtractionDiagnosticKind::NotObserved,
         "no structural occurrence was observed for the selected variables",
         None,
@@ -231,11 +233,11 @@ fn is_single_variable(value: &str) -> bool {
 fn parse_value_segments<'a>(
     value: &'a str,
     path: &[XmlPathSegment],
-) -> Result<Vec<raw_text::RawTextSegment<'a>>, ExtractError> {
+) -> Result<Vec<raw_text::RawTextSegment<'a>>, ComposeError> {
     raw_text::parse_raw_text_segments(value).map_err(|error| map_raw_text_error(error, path))
 }
 
-fn map_raw_text_error(error: raw_text::RawTextMatchError, path: &[XmlPathSegment]) -> ExtractError {
+fn map_raw_text_error(error: raw_text::RawTextMatchError, path: &[XmlPathSegment]) -> ComposeError {
     super::error::map_raw_text(
         error,
         &ERRORS.template,
@@ -265,7 +267,7 @@ fn format_path(path: &[XmlPathSegment]) -> String {
     result
 }
 
-fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
+fn validate_input_size(source: &str, label: &str) -> Result<(), ComposeError> {
     super::input_limits::validate_input_size(
         source,
         label,
@@ -275,15 +277,15 @@ fn validate_input_size(source: &str, label: &str) -> Result<(), ExtractError> {
     )
 }
 
-fn malformed(message: String) -> ExtractError {
-    ExtractError::malformed(message, malformed_hint())
+fn malformed(message: String) -> ComposeError {
+    crate::extract::error::malformed(message, malformed_hint())
 }
 
-fn malformed_with_source<E>(message: String, source: E) -> ExtractError
+fn malformed_with_source<E>(message: String, source: E) -> ComposeError
 where
     E: StdError + Send + Sync + 'static,
 {
-    ExtractError::malformed(message, malformed_hint()).with_source(&source)
+    crate::extract::error::malformed(message, malformed_hint()).with_source(source)
 }
 
 pub(super) fn unsupported_hint() -> RecoveryHintKind {

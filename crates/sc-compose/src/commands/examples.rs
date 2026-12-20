@@ -1,12 +1,10 @@
 use anyhow::anyhow;
-use sc_composer::{
-    CompositionObserver, DiagnosticCode, RecoveryHint, RecoveryHintKind, to_forward_slash,
-};
+use sc_composer::{CompositionObserver, RecoveryHint, RecoveryHintKind, to_forward_slash};
 
 use crate::CommandError;
 use crate::cli::ExamplesArgs;
 use crate::commands::compose::execute_render;
-use crate::commands::{pack_error, pack_not_found_error, store_root_error};
+use crate::commands::{pack_not_found_error, store_root_error};
 use crate::render_request::{build_named_request, read_block_pair};
 use sc_compose_packs::{StoreKind, TemplateStore, load_examples, suggest};
 
@@ -25,7 +23,7 @@ pub(crate) fn run_examples_list(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let store = examples_store(context)?;
-    let packs = load_examples(&store).map_err(pack_error)?;
+    let packs = load_examples(&store)?;
     let payload = serde_json::json!({ "packs": packs.iter().map(|pack| {
         serde_json::json!({
             "name": pack.meta.name,
@@ -65,8 +63,7 @@ pub(crate) fn run_examples_render(
 ) -> Result<i32, CommandError> {
     let store = examples_store(context)?;
     let pack = store
-        .get_example(name)
-        .map_err(pack_error)?
+        .get_example(name)?
         .ok_or_else(|| example_not_found(&store, name))?;
     let mut request = build_named_request(&pack, &args.input, read_block_pair(&args.render)?)?;
     context.apply_roots(&mut request);
@@ -82,7 +79,7 @@ fn example_not_found(store: &TemplateStore, name: &str) -> CommandError {
     };
     CommandError::coded_with_hints(
         anyhow!("example pack `{name}` was not found; did you mean `{suggestion}`?"),
-        DiagnosticCode::ErrConfigPackNotFound,
+        sc_composer::codes::ERR_CONFIG_PACK_NOT_FOUND,
         vec![RecoveryHint::new(RecoveryHintKind::RunCommand {
             command: "sc-compose examples list".to_owned(),
         })],
@@ -115,10 +112,7 @@ mod injected_settings_tests {
         };
         let error = super::examples_store(&context).unwrap_err();
         assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
-        assert_eq!(
-            error.diagnostic_code,
-            Some(sc_composer::DiagnosticCode::ErrConfigParse)
-        );
+        assert_eq!(error.code, Some(sc_composer::codes::ERR_CONFIG_PARSE));
         assert!(matches!(&error.recovery_hints[0].kind,
             sc_composer::RecoveryHintKind::ReviewConfiguration { key }
                 if key == "set SC_COMPOSE_DATA_DIR"));

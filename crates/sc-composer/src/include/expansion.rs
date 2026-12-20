@@ -1,6 +1,4 @@
-use crate::messages::{
-    FAILED_TO_HASH, INCLUDE_CYCLE_DETECTED, INCLUDE_DEPTH_EXCEEDED, TEMPLATE_FILE_IS,
-};
+use crate::messages::FAILED_TO_HASH;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -8,8 +6,9 @@ use std::sync::Arc;
 use super::directive::{IncludeDirective, parse_include_directive};
 use super::fingerprint::{add_node, canonical_source, next_occurrence};
 use super::path::{canonicalize_include, resolve_include_path};
-use crate::DiagnosticCode;
-use crate::error::{ComposeError, IncludeError};
+use crate::codes;
+use crate::details::include_error;
+use crate::error::ComposeError;
 use crate::frontmatter::parse_template_document;
 use crate::types::{ComposePolicy, ConfiningRoot, IncludeDepth};
 use sc_sha::{CanonicalSource, HashInput, TemplateSha256, calculate_hash};
@@ -188,22 +187,18 @@ fn expand_file(
 ) -> Result<ExpandedText, ComposeError> {
     let path_buf = path.to_path_buf();
     if stack.len() > usize::from(max_depth.get()) {
-        return Err(IncludeError::new(
-            DiagnosticCode::ErrIncludeDepth,
-            crate::fill(INCLUDE_DEPTH_EXCEEDED, &[&max_depth.get()]),
-            stack.clone(),
-        )
-        .into());
+        return Err(include_error(
+            codes::err_include_depth(max_depth.get()),
+            stack,
+        ));
     }
     if stack.iter().any(|existing| existing == &path_buf) {
         let mut cycle_stack = stack.clone();
         cycle_stack.push(path_buf.clone());
-        return Err(IncludeError::new(
-            DiagnosticCode::ErrIncludeCycle,
-            crate::fill(INCLUDE_CYCLE_DETECTED, &[&path.display()]),
-            cycle_stack,
-        )
-        .into());
+        return Err(include_error(
+            codes::err_include_cycle(path.display()),
+            &cycle_stack,
+        ));
     }
 
     let cached = state.source_texts.get(&path_buf).cloned();
@@ -327,12 +322,7 @@ fn is_static_target(target: &str) -> bool {
 }
 
 fn dynamic_include_error(stack: &[PathBuf]) -> ComposeError {
-    IncludeError::new(
-        DiagnosticCode::ErrIncludeDynamicUnresolved,
-        "include target is dynamic or malformed; enumerate a static @<path> candidate",
-        stack.to_vec(),
-    )
-    .into()
+    include_error(codes::err_include_dynamic_unresolved(), stack)
 }
 
 fn read_and_hash_source(
@@ -348,29 +338,24 @@ fn read_and_hash_source(
             &error,
             crate::diagnostics::FilesystemOperation::IncludeRead,
         );
-        IncludeError::new(code, message, stack.to_vec()).with_source(error)
+        include_error(sc_error::Error::from_code(code, message), stack)
+            .with_class(codes::INCLUDE)
+            .with_source(error)
     })?;
     let source = canonical_source(path, root, allowed_roots)?;
     let hash = calculate_hash(HashInput::TextFileBytes {
         utf8_file_bytes: &raw_bytes,
     })
     .map_err(|error| {
-        IncludeError::new(
-            DiagnosticCode::ErrConfigRead,
-            crate::fill(FAILED_TO_HASH, &[&path.display(), &error]),
-            stack.to_vec(),
+        include_error(
+            codes::err_config_read(sc_error::fill(FAILED_TO_HASH, &[&path.display(), &error]))
+                .with_class(codes::INCLUDE),
+            stack,
         )
+        .with_source(error)
     })?
     .template()
     .to_owned();
     add_node(&mut state.nodes, &mut state.source_hashes, source, hash);
-    String::from_utf8(raw_bytes).map_err(|error| {
-        IncludeError::new(
-            DiagnosticCode::ErrConfigRead,
-            crate::fill(TEMPLATE_FILE_IS, &[&path.display()]),
-            stack.to_vec(),
-        )
-        .with_source(error)
-        .into()
-    })
+    Ok(String::from_utf8_lossy(&raw_bytes).into_owned())
 }

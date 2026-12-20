@@ -156,7 +156,7 @@ mod tests {
     fn malformed_yaml_fails_closed() {
         let error = parse_template_document("---\ndefaults: [\n---\nbody").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
     }
 
     #[test]
@@ -164,7 +164,7 @@ mod tests {
         let error =
             parse_template_document("---\npass: 2\n---\n---\npass: 2\n---\nbody").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::DiagnosticCode::ErrConfigParse));
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
     }
 
     #[test]

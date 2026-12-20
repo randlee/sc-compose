@@ -12,14 +12,18 @@ use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError as RustBeadComposeError, BeadComposeReceipt,
     BeadComposeRequest, BeadDiagnostic, BeadExecutionOptions, BeadId, BeadOperation, BeadOutcome,
     BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, ExecuteInput, PourAuthorization,
-    StdProcessRunner,
+    StdProcessRunner, codes, error_code, error_stage,
 };
 use serde_json::Value;
 
 const REQUEST_STAGE: &str = "request";
 const RECEIPT_STAGE: &str = "receipt";
 const OUTPUT_STAGE: &str = "output";
-const OUTPUT_CODE: &str = RustBeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE;
+const OUTPUT_CODE: &str = codes::BEADS_OUTPUT_SERIALIZATION_FAILED.wire();
+
+#[cfg(test)]
+#[path = "../../../crates/test-support/catalog_json.rs"]
+pub mod catalog_json;
 
 #[cfg(test)]
 #[path = "../../../crates/test-support/fs_fixture.rs"]
@@ -72,7 +76,7 @@ fn error(
 fn request_error(py: Python<'_>, message: impl Into<String>) -> PyErr {
     error(
         py,
-        RustBeadComposeError::REQUEST_DESERIALIZATION_FAILED_CODE,
+        codes::BEADS_REQUEST_DESERIALIZATION_FAILED.wire(),
         Some(REQUEST_STAGE),
         message,
     )
@@ -81,8 +85,8 @@ fn request_error(py: Python<'_>, message: impl Into<String>) -> PyErr {
 fn rust_error_to_pyerr(py: Python<'_>, error_kind: &RustBeadComposeError) -> PyErr {
     let error = error(
         py,
-        error_kind.code(),
-        Some(error_kind.stage().map_or(REQUEST_STAGE, BeadStage::as_str)),
+        error_code(error_kind),
+        Some(error_stage(error_kind).map_or(REQUEST_STAGE, BeadStage::as_str)),
         error_kind.to_string(),
     );
     let diagnostic = sc_composer_beads::BeadDiagnostic::from_error(error_kind);
@@ -264,7 +268,7 @@ impl PyBeadComposeReceipt {
             serde_json::from_str::<BeadComposeReceipt>(receipt_json).map_err(|source| {
                 error(
                     class.py(),
-                    RustBeadComposeError::RECEIPT_DESERIALIZATION_FAILED_CODE,
+                    codes::BEADS_RECEIPT_DESERIALIZATION_FAILED.wire(),
                     Some(RECEIPT_STAGE),
                     format!("failed to decode receipt: {source}"),
                 )
@@ -485,10 +489,7 @@ fn load_execution_config(
     std::fs::canonicalize(working_directory).map_err(|source| {
         rust_error_to_pyerr(
             py,
-            &RustBeadComposeError::TemplatePathInvalid {
-                path: working_directory.to_path_buf(),
-                source: Some(Box::new(source)),
-            },
+            &sc_composer_beads::error::template_path_invalid(working_directory, Some(source)),
         )
     })?;
     let settings = load_settings(py, working_directory)?;
@@ -691,8 +692,8 @@ fn preview_repour(
 #[pyo3(name = "_native")]
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("BEADS_SCHEMA_V1", BEADS_SCHEMA_V1)?;
-    for &code in RustBeadComposeError::GRAPH_CODES {
-        module.add(code, code)?;
+    for code in codes::GRAPH_CODES {
+        module.add(code.wire(), code.wire())?;
     }
     module.add("BeadComposeError", bead_error_type(module.py())?)?;
     module.add_class::<PyBeadOperation>()?;
@@ -730,6 +731,27 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn committed_python_overlay_matches_the_single_exception() {
+        use crate::catalog_json::{assert_snapshot, errors_path, overlay_value};
+        let entries: Vec<_> = sc_composer_beads::codes::ALL
+            .iter()
+            .map(|code| (code.wire(), serde_json::json!("BeadComposeError")))
+            .collect();
+        assert_snapshot(
+            &errors_path(
+                env!("CARGO_MANIFEST_DIR"),
+                "sc-composer-beads-python.python.overlay.json",
+            ),
+            &overlay_value(
+                "sc-composer-beads-python",
+                "python_exception",
+                &entries,
+                &[],
+            ),
+        );
+    }
+
     use std::fs;
 
     use crate::fs_fixture::temp_root;
@@ -743,17 +765,17 @@ mod tests {
     fn typed_errors_keep_details_through_one_branch() {
         Python::initialize();
         Python::attach(|py| {
-            let output = RustBeadComposeError::OutputPathInvalid {
-                path: PathBuf::from("out.formula.toml"),
-                rule: "must be inside".to_owned(),
-            };
+            let output = sc_composer_beads::error::output_path_invalid(
+                &PathBuf::from("out.formula.toml"),
+                "must be inside",
+            );
             let value = rust_error_to_pyerr(py, &output)
                 .into_value(py)
                 .into_bound(py);
             assert_eq!(value.get_type().name().unwrap(), "BeadComposeError");
             assert_eq!(
                 value.getattr("code").unwrap().extract::<String>().unwrap(),
-                output.code()
+                error_code(&output)
             );
             let details: BTreeMap<String, String> =
                 value.getattr("details").unwrap().extract().unwrap();
@@ -778,11 +800,11 @@ mod tests {
     fn unconfirmed_apply_exposes_core_recovery_and_details() {
         Python::initialize();
         Python::attach(|py| {
-            let error = RustBeadComposeError::GraphApplyUnconfirmed {
-                command: vec!["bd".into(), "create".into()],
-                cause: "missing ids".into(),
-                ids: Vec::new(),
-            };
+            let error = sc_composer_beads::error::graph_apply_unconfirmed(
+                vec!["bd".into(), "create".into()],
+                "missing ids".into(),
+                &[],
+            );
             let value = rust_error_to_pyerr(py, &error)
                 .into_value(py)
                 .into_bound(py);
@@ -804,7 +826,7 @@ mod tests {
     fn output_serialization_code_is_registered() {
         assert!(
             include_str!("../../../docs/error-code-registry.md")
-                .contains(RustBeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE)
+                .contains(codes::BEADS_OUTPUT_SERIALIZATION_FAILED.wire())
         );
         assert_eq!(OUTPUT_STAGE, "output");
     }

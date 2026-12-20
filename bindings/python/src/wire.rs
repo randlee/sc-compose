@@ -70,6 +70,9 @@ macro_rules! py_getters {
     (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident => paths, $($r:tt)*) => {
         py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> Vec<String> { $crate::wire::display_paths(&self.inner.$n) }] $($r)*);
     };
+    (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident => wire, $($r:tt)*) => {
+        py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> String { self.inner.$n.wire().to_owned() }] $($r)*);
+    };
     (@acc $c:ident [$($e:tt)*] [$($o:tt)*] $n:ident => enum, $($r:tt)*) => {
         py_getters!(@acc $c [$($e)*] [$($o)* #[getter] fn $n(&self) -> String { $crate::wire::enum_string(&self.inner.$n) }] $($r)*);
     };

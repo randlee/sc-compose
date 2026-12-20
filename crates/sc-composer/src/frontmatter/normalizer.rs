@@ -5,8 +5,9 @@ use crate::messages::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
-use crate::error::{ComposeError, ConfigError, RecoveryHint, RecoveryHintKind, ValidationError};
+use crate::details::ErrorExt;
+use crate::diagnostics::{Diagnostic, DiagnosticSeverity};
+use crate::error::{ComposeError, RecoveryHint, RecoveryHintKind};
 use crate::types::{InputValue, MetadataValue, VariableName, input_value_from_yaml};
 
 use super::model::{Frontmatter, RawFrontmatter};
@@ -41,7 +42,13 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
     let mut add_required_variable = |variable: String, section_name: &str| {
         let variable = parse_variable_name(&variable, section_name)?;
         if !seen.insert(variable.clone()) {
-            return Err(ValidationError::duplicate_variable(&variable).into());
+            return Err(
+                crate::codes::err_val_duplicate(&variable).with_recovery_hint(RecoveryHint::new(
+                    RecoveryHintKind::ReviewConfiguration {
+                        key: "required_variables".to_owned(),
+                    },
+                )),
+            );
         }
         required_variables.push(variable);
         Ok::<(), ComposeError>(())
@@ -76,15 +83,12 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
     })
 }
 
-fn parse_variable_name(name: &str, section: &str) -> Result<VariableName, ConfigError> {
+fn parse_variable_name(name: &str, section: &str) -> Result<VariableName, ComposeError> {
     VariableName::new(name).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            crate::fill(INVALID_FRONTMATTER_VARIABLE, &[&error]),
-        )
-        .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-            key: section.to_owned(),
-        }))
+        crate::codes::err_config_parse(sc_error::fill(INVALID_FRONTMATTER_VARIABLE, &[&error]))
+            .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+                key: section.to_owned(),
+            }))
     })
 }
 
@@ -101,8 +105,8 @@ fn normalize_defaults(
     if !defaults.is_empty() && !raw_input_defaults.is_empty() {
         diagnostics.push(Diagnostic::new(
             DiagnosticSeverity::Warning,
-            DiagnosticCode::WarnValConflictingDefaultSections,
-            "frontmatter contains both `defaults` and `input_defaults`; `input_defaults` overrides overlapping keys",
+            crate::codes::WARN_VAL_CONFLICTING_DEFAULT_SECTIONS,
+            crate::codes::warn_val_conflicting_default_sections().message(),
         ));
     }
     for (name, value) in raw_input_defaults {
@@ -118,16 +122,18 @@ fn parse_default_entry(
     value: serde_yaml::Value,
 ) -> Result<(VariableName, InputValue), ComposeError> {
     let variable = VariableName::new(name).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            crate::fill(INVALID_FRONTMATTER_VARIABLE_2, &[&section_name, &error]),
-        )
+        crate::codes::err_config_parse(sc_error::fill(
+            INVALID_FRONTMATTER_VARIABLE_2,
+            &[&section_name, &error],
+        ))
         .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
             key: section_name.to_owned(),
         }))
     })?;
-    let input_value = input_value_from_yaml(value)
-        .map_err(|error| ValidationError::new(error.code(), error.to_string()))?;
+    let input_value = input_value_from_yaml(value).map_err(|error| {
+        let message = error.to_string();
+        sc_error::Error::from_code(error.code(), &message)
+    })?;
     Ok((variable, input_value))
 }
 
@@ -137,11 +143,11 @@ pub(super) fn validate_explicit_pass_numbers(passes: &[Frontmatter]) -> Result<(
         if frontmatter.has_explicit_pass_number()
             && !seen_explicit_pass_numbers.insert(frontmatter.pass_number())
         {
-            return Err(ValidationError::new(
-                DiagnosticCode::ErrConfigParse,
-                crate::fill(DUPLICATE_EXPLICIT_PASS, &[&frontmatter.pass_number()]),
-            )
-            .into());
+            return Err(crate::codes::err_config_parse(sc_error::fill(
+                DUPLICATE_EXPLICIT_PASS,
+                &[&frontmatter.pass_number()],
+            ))
+            .with_class(crate::codes::VALIDATION));
         }
     }
     Ok(())

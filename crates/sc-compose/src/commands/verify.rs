@@ -1,5 +1,5 @@
 use anyhow::anyhow;
-use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
+use sc_composer::{RecoveryHint, RecoveryHintKind};
 
 use crate::CommandError;
 use crate::cli::{CommonArgs, VerifyArgs};
@@ -16,15 +16,11 @@ pub(crate) fn run_verify(
     let passes = args.all.then_some(context.passes.as_slice());
     let (mut request, policy) = build_request(&common, RequestBlocks::default(), passes)?;
     if args.all {
-        request = policy
-            .bind_resolved(&request, observer)
-            .map_err(CommandError::compose)?;
+        request = policy.bind_resolved(&request, observer)?;
     }
     context.apply_roots(&mut request);
-    sc_composer::apply_builtin_overrides(&mut request, &args.builtin_vars)
-        .map_err(|error| CommandError::compose(error.into()))?;
-    let result = sc_composer::verify_with_observer(&request, &args.deployed, observer)
-        .map_err(CommandError::compose)?;
+    sc_composer::apply_builtin_overrides(&mut request, &args.builtin_vars)?;
+    let result = sc_composer::verify_with_observer(&request, &args.deployed, observer)?;
 
     let exit = if result.clean {
         crate::exit_codes::SUCCESS
@@ -62,7 +58,7 @@ fn effective_common_args(args: &VerifyArgs) -> Result<CommonArgs, CommandError> 
     if args.common.file.is_some() && args.against.is_some() {
         return Err(CommandError::coded(
             anyhow!("pass only one of --file or --against for verify"),
-            DiagnosticCode::ErrConfigParse,
+            sc_composer::codes::ERR_CONFIG_PARSE,
         ));
     }
     if matches!(args.common.mode, crate::cli::Mode::File)
@@ -71,7 +67,7 @@ fn effective_common_args(args: &VerifyArgs) -> Result<CommonArgs, CommandError> 
     {
         return Err(CommandError::coded_with_hints(
             anyhow!("--against is required in file mode"),
-            DiagnosticCode::ErrConfigMode,
+            sc_composer::codes::ERR_CONFIG_MODE,
             vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
                 key: "pass --against <template> when verify runs in file mode".to_owned(),
             })],

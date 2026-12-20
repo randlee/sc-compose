@@ -1,0 +1,156 @@
+{
+  "adapter": "sc-composer-beads-python",
+  "codes": {
+    "BEADS_BD_CAPTURE_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_BD_UNAVAILABLE": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_COOK_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_DIRECT_REQUEST_INVALID": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_DIRECT_SNAPSHOT_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_DIRECT_SOURCE_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_DIRECT_STAGING_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_FORMULA_EXTENSION_UNSUPPORTED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_FORMULA_NAME_REQUIRED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_FORMULA_NOT_FILE": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_FORMULA_OUTSIDE_ACTIVE_REGISTRY": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_FORMULA_REGISTRY_AMBIGUOUS": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_APPLY_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_APPLY_PARTIAL": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_APPLY_UNCONFIRMED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_CONFLICT": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_DIRTY": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_DIRTY_UNKNOWN": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_EDGE_CONFLICT": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_EDGE_MISSING": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_FORMULA_UNSUPPORTED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_ID_INVALID": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_PARENT_NOT_FOUND": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_READ_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_RELATION_INVALID": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_GRAPH_SCOPE_MISMATCH": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_OUTPUT_OUTSIDE_WORKING_DIR": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_OUTPUT_PATH_INVALID": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_OUTPUT_PATH_SYMLINK": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_OUTPUT_SERIALIZATION_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_PATH_NOT_UTF8": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_POUR_AUTH_INVALID": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_POUR_AUTH_REQUIRED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_POUR_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_PREVIEW_POUR_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_PROCESS_ARGUMENT_INVALID": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_PROCESS_OUTPUT_LIMIT": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_RECEIPT_DESERIALIZATION_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_RELATION_ENDPOINT_INVALID": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_RELATION_RULE_INVALID": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_RENDER_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_REQUEST_DESERIALIZATION_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_REQUEST_READ_FAILED": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_TEMPLATE_OUTSIDE_WORKING_DIR": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_TEMPLATE_PATH_INVALID": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_UNKNOWN_SCHEMA": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_VARIABLE_KEY_DUPLICATE": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_VARIABLE_KEY_INVALID": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_VARIABLE_VALUE_INVALID": {
+      "python_exception": "BeadComposeError"
+    },
+    "BEADS_WHERE_FAILED": {
+      "python_exception": "BeadComposeError"
+    }
+  },
+  "schema": "sc-error/overlay/1"
+}

@@ -3,9 +3,14 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [1.10.0]
 
 ### Added
+- Error catalog files docs/errors/*.errors.json and schemas/catalog-1.json for documentation tools (ADR-0029 D7).
+
+- Diagnostic deserialization no longer accepts the six moved `WARN_CONFIG_*` wires; these codes live in `sc-compose-config`.
+
+- Added the `sc-error` shared error crate, version 0.1.0.
 
 - Rust `ExtractFormat` and Beads `PourAuthorization` expose `ALL` and `Display` for their wire names.
 - Rust `Settings::allowed_root_paths`, `BeadOperation::{pour, repour}`, and composer `lint` with `LintReport` share adapter operations.
@@ -44,13 +49,38 @@ All notable changes to this project will be documented in this file.
 - `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
 
 ### Changed
+- Removed `sc_compose_packs::PackErrorKind` and `pack_error_kind()`; use `PackError::code()` to classify pack errors.
+- sc-compose-reports: ReportsError is now sc_error::Error; ErrorDetail removed.
+
+- Removed ConfigError, IncludeError, ResolveError, ValidationError, RenderError, ExtractError; replacement: `sc_composer::ComposeError` (= `sc_error::Error`); construct with `codes::err_*`.
+- Removed ComposeError variants (Config/Include/Resolve/Validation/Render/Extract); replacement: `Error::class()` against `codes::CONFIG` etc.
+- Removed DiagnosticCode, ALL_CODES, CODE_ROWS, `DiagnosticCode::as_str/class/ALL`; replacement: `sc_error::Code` (`code.wire()`, `code.class()`), `codes::ALL`.
+- Removed ErrorClass; replacement: `sc_error::Class` (`codes::RESOLVE` ..).
+- Removed fill (doc-hidden); replacement: `sc_error::fill` (never panics; `<missing:name>`).
+- Removed accessors `.location() .column() .include_chain() .recovery_hints() .diagnostics() .attempted_paths() .backtrace()`; replacement: `error_location .. diagnostics` free functions; `attempted_paths` read via `Error::detail::<AttemptedPaths>()`; `backtrace` removed.
+- Removed `RenderError` Display "template rendering failed"; replacement: Display is the row message (behaviour change, not contract).
+- Removed Diagnostic deserialize of the six moved WARN_CONFIG_* wires (no product code deserializes a Diagnostic; the only call is the test at diagnostics/envelope.rs:88); replacement: unknown wire is a serde error (CHANGELOG: those six wires live in sc-compose-config).
+- Beads `BeadComposeError` variants are replaced by the `sc_error::Error` alias and typed details.
+- Beads `BeadErrorClass` is replaced by `Error::class()` and `codes::{REQUEST, EXECUTION, ADAPTER}`.
+- Beads `*_CODE` constants and `GRAPH_CODES` move to `codes::*`.
+- Beads `BeadComposeError::code()` is replaced by `error_code` or `Error::code()`.
+- Beads `BeadComposeError::stage()` is replaced by `error_stage`.
+- Beads `BeadComposeError::cleanup_warning()` is replaced by the `cleanup_warning` free function.
+- Serialization of `BeadComposeError` is replaced by the `ErrorJson` wrapper.
+- Beads `CleanupFailed::source()` no longer wraps the primary error; the primary error is returned with cleanup details and a warning.
+- Beads I/O sources are shared through `Arc`; downcast the source to `std::io::Error`.
+- On Windows, Beads now displays verbatim paths with a lowercase drive letter in uppercase, matching sc-compose.
+- sc-compose-packs: PackError is now sc_error::Error; PackError::kind() is removed, use PackError::code().
+- sc-compose-config: `ConfigWarning::code()` returns `sc_error::Code`; the six `WARN_CONFIG_*` rows moved from sc-composer.
+
+- Test-only: the v1.9.0 error contract fixture and its CLI reader.
 
 - Rust repository lint uses `RepositoryLintOutcome` in place of the unreleased `TemplateContractsOutcome`.
 
 - `sc_composer::ExtractError` displays its message without the diagnostic code or source; use `code()` for the code and `Error::source()` for the cause (architect ruling recorded in `comp-phase-z.129`).
 - Removed Rust `Renderer::with_delimiters_and_json_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
 - Removed Rust `Renderer::with_delimiters_and_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
-- Removed Rust `discover_tokens_with_delimiters`; use `discover_tokens_with` and `Delimiters`.
+- Removed Rust `discover_tokens_with_delimiters`; there is no public replacement.
 - Rust `Diagnostic` now exposes public `cause` and `hints` fields.
 - Rust `InitResult` adds the public `created` field; external struct literals must specify it. Previously serialized results deserialize with an empty list.
 - Report errors retain typed filesystem, glob and parser causes in their error chains; diagnostic codes are unchanged.
@@ -62,7 +92,6 @@ All notable changes to this project will be documented in this file.
 - Removed the unused Rust `ResolverPolicy::ambiguous_without_runtime_is_error` field.
 - Removed the unused Rust `MetadataValue::to_json_value` and `ConfiningRoot::into_inner` methods.
 - Removed the unused Rust `ParsedTemplate::from_parts_validated` constructor.
-- Rust custom-delimiter discovery uses `discover_tokens_with` and `Delimiters`.
 - `sc-composer-beads` removes the unused `execute_bead_request*` and `execute_graph_revision_with_runner` Rust wrapper APIs; use `execute(ExecuteInput)` instead.
 - Report index and verification reject sibling-report artifacts outside `reports/latest/<id>` with `ERR_CONFIG_PARSE` (exit 3), using the same artifact rule as publish-manifest.
 - Report family lookup rejects malformed `[[report]]` data with `ERR_CONFIG_PARSE` instead of ignoring it.
@@ -105,6 +134,10 @@ All notable changes to this project will be documented in this file.
 - `sc-compose lint --target` (sc-lint runner, public since v1.9.0) is removed; run the installed `sc-lint` tool directly (Rand, 2026-12-13).
 - The `sc-composer-beads` `BeadGraph::new` and `GraphApplyPartial::new` constructors, public in v1.9.0, are removed.
 - `sc-composer-beads` removes the public `BeadComposeError::{PreviewPourFailed, PourFailed}` variants and `render::render_formula`, all introduced in v1.9.0; use stage outcomes and `execute()` for rendering.
+
+- sc-composer no longer exports Delimiters, discover_tokens_with, validate_with_observer_and_delimiters, JSON_LEGACY_WARNING, ObservationEvent or ObservationSink; none had a caller in the CLI, the wheels or atm-core.
+
+- sc-composer-beads no longer exports GraphChanges, a detail that nothing read (the same changes stay in the --json details); `error::graph_plan_changed` now takes `&[GraphChange]` instead of `Vec<GraphChange>`.
 
 ## [1.9.0] - 2026-11-16
 

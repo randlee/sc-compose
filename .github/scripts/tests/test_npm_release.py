@@ -314,12 +314,14 @@ def test_npm_checks_precede_tag_creation_and_registry_jobs():
     lockstep = next(i for i,step in enumerate(steps) if 'verify-version-lockstep' in step.get('run',''))
     tag_index = next(i for i,step in enumerate(steps) if step.get('id') == 'release-ref')
     assert lockstep < tag_index
-    script = steps[tag_index]['run']
+    tag_job = workflow['jobs']['tag-release']
+    assert {'gate-and-tag', 'build-npm'} <= set(tag_job['needs'])
+    script = next(step for step in tag_job['steps'] if step.get('id') == 'release-tag')['run']
     exact_source = next(i for i,step in enumerate(steps) if 'npm_release.py check-source' in step.get('run',''))
     assert lockstep < exact_source < tag_index
     assert steps[exact_source]['env']['RELEASE_SHA'] == '${{ steps.release_gate.outputs.release_sha }}'
     assert '--source-ref "$RELEASE_SHA"' in steps[exact_source]['run']
-    assert script.index('git tag "$tag"') < script.index('git push origin "$tag"')
+    assert script.index('git tag "$RELEASE_TAG"') < script.index('git push origin "$RELEASE_TAG"')
     assert 'continue-on-error' not in steps[exact_source]
     for name in ['build-npm','publish']:
         needs = workflow['jobs'][name]['needs']

@@ -1,13 +1,10 @@
 //! XML structural and block-content matching.
 
-use crate::messages::{
-    RENDERED_XML_ATTRIBUTES, RENDERED_XML_CHILD, RENDERED_XML_ELEMENT, RENDERED_XML_NODE,
-    XML_EXTRACTION_EXCEEDED,
-};
+use crate::messages::XML_EXTRACTION_EXCEEDED;
 use std::collections::BTreeMap;
 
 use super::{
-    Capture, ERRORS, Evidence, ExtractError, MAX_XML_OCCURRENCES, XmlDocument, XmlElementId,
+    Capture, ComposeError, ERRORS, Evidence, MAX_XML_OCCURRENCES, XmlDocument, XmlElementId,
     XmlExtractionSource, XmlNode, XmlPathSegment, is_single_variable, map_raw_text_error,
     parse_value_segments,
 };
@@ -26,12 +23,12 @@ pub(super) fn match_element(
     path: &mut Vec<XmlPathSegment>,
     captures: &mut Vec<Capture>,
     evidence: &mut Evidence,
-) -> Result<(), ExtractError> {
+) -> Result<(), ComposeError> {
     let template = template_document.element(template_id);
     let rendered = rendered_document.element(rendered_id);
     if template.name != rendered.name {
-        return Err(ERRORS.element.error(crate::fill(
-            RENDERED_XML_ELEMENT,
+        return Err(ERRORS.element.error(sc_error::fill(
+            crate::codes::ERR_EXTRACT_XML_ELEMENT_MISMATCH.message(),
             &[&template.name, &rendered.name],
         )));
     }
@@ -50,16 +47,17 @@ fn match_attributes(
     path: &[XmlPathSegment],
     captures: &mut Vec<Capture>,
     evidence: &mut Evidence,
-) -> Result<(), ExtractError> {
+) -> Result<(), ComposeError> {
     if template.attributes.len() != rendered.attributes.len()
         || template
             .attributes
             .keys()
             .any(|name| !rendered.attributes.contains_key(name))
     {
-        return Err(ERRORS
-            .attribute
-            .error(crate::fill(RENDERED_XML_ATTRIBUTES, &[&template.name])));
+        return Err(ERRORS.attribute.error(sc_error::fill(
+            crate::codes::ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH.message(),
+            &[&template.name],
+        )));
     }
     for (name, template_value) in &template.attributes {
         let rendered_value = rendered
@@ -87,7 +85,7 @@ fn match_children(
     path: &mut Vec<XmlPathSegment>,
     captures: &mut Vec<Capture>,
     evidence: &mut Evidence,
-) -> Result<(), ExtractError> {
+) -> Result<(), ComposeError> {
     let template_children = &template.children;
     let rendered_children = &rendered.children;
 
@@ -129,9 +127,10 @@ fn match_children(
     }
 
     if template_children.len() != rendered_children.len() {
-        return Err(ERRORS
-            .child
-            .error(crate::fill(RENDERED_XML_CHILD, &[&template.name])));
+        return Err(ERRORS.child.error(sc_error::fill(
+            crate::codes::ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH.message(),
+            &[&"child", &template.name],
+        )));
     }
 
     match_child_sequence(
@@ -153,7 +152,7 @@ fn match_child_sequence(
     path: &mut Vec<XmlPathSegment>,
     captures: &mut Vec<Capture>,
     evidence: &mut Evidence,
-) -> Result<(), ExtractError> {
+) -> Result<(), ComposeError> {
     let mut element_ordinals = BTreeMap::<String, usize>::new();
     for (template_child, rendered_child) in template_children.iter().zip(rendered_children) {
         match (template_child, rendered_child) {
@@ -189,9 +188,10 @@ fn match_child_sequence(
                 path.pop();
             }
             _ => {
-                return Err(ERRORS
-                    .child
-                    .error(crate::fill(RENDERED_XML_NODE, &[&template.name])));
+                return Err(ERRORS.child.error(sc_error::fill(
+                    crate::codes::ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH.message(),
+                    &[&"node", &template.name],
+                )));
             }
         }
     }
@@ -205,7 +205,7 @@ fn match_full_content(
     path: &[XmlPathSegment],
     captures: &mut Vec<Capture>,
     evidence: &mut Evidence,
-) -> Result<bool, ExtractError> {
+) -> Result<bool, ComposeError> {
     let [XmlNode::Text(value)] = template_children else {
         return Ok(false);
     };
@@ -240,7 +240,7 @@ fn match_value(
     source: &XmlExtractionSource,
     captures: &mut Vec<Capture>,
     evidence: &mut Evidence,
-) -> Result<(), ExtractError> {
+) -> Result<(), ComposeError> {
     let segments = parse_value_segments(template, path)?;
     let variables = segments
         .iter()
@@ -276,9 +276,9 @@ fn match_value(
     Ok(())
 }
 
-fn check_capture_limit(captures: &[Capture]) -> Result<(), ExtractError> {
+fn check_capture_limit(captures: &[Capture]) -> Result<(), ComposeError> {
     if captures.len() >= MAX_XML_OCCURRENCES {
-        return Err(ERRORS.input_limit.error(crate::fill(
+        return Err(ERRORS.input_limit.error(sc_error::fill(
             XML_EXTRACTION_EXCEEDED,
             &[&MAX_XML_OCCURRENCES],
         )));

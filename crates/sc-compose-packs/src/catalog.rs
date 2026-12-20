@@ -49,7 +49,7 @@ pub fn load_examples(store: &TemplateStore) -> Result<Vec<Example>> {
             });
             let sample = store
                 .source_dir
-                .join(sc_composer::fill(SAMPLE_VARS_JSON, &[&meta.name]));
+                .join(sc_error::fill(SAMPLE_VARS_JSON, &[&meta.name]));
             let filename = meta.path.file_name().unwrap_or_default().to_string_lossy();
             let extensions = template_extensions(&format!("{filename}\n{source}"));
             Ok(Example {

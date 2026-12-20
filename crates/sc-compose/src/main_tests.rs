@@ -1,7 +1,6 @@
 use std::fs;
 
 use anyhow::anyhow;
-use sc_composer::DiagnosticCode;
 use sc_observability_types::{MaintenanceWorkerState, QueryHealthState};
 
 use crate::CommandError;
@@ -54,7 +53,7 @@ fn observe_command_emits_start_and_end_for_failure() {
     let result = observe_command(&mut observer, "render", true, |_observer| {
         Err(CommandError::coded(
             anyhow!("boom"),
-            DiagnosticCode::ErrConfigParse,
+            sc_composer::codes::ERR_CONFIG_PARSE,
         ))
     });
     let _ = result.unwrap_err();
@@ -222,13 +221,13 @@ fn temp_root(label: &str) -> tempfile::TempDir {
 
 #[cfg(test)]
 mod json_output_tests {
-    use sc_composer::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
+    use sc_composer::{Diagnostic, DiagnosticSeverity};
 
     #[test]
     fn error_details_are_omitted_when_empty() {
         let diagnostics = vec![Diagnostic::new(
             DiagnosticSeverity::Error,
-            DiagnosticCode::ErrConfigParse,
+            sc_composer::codes::ERR_CONFIG_PARSE,
             "bad config",
         )];
         let standard = serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
@@ -256,12 +255,12 @@ mod json_output_tests {
         let diagnostics = vec![
             Diagnostic::new(
                 DiagnosticSeverity::Warning,
-                DiagnosticCode::WarnConfigUnknownKey,
+                sc_compose_config::codes::WARN_CONFIG_UNKNOWN_KEY,
                 "unknown config key",
             ),
             Diagnostic::new(
                 DiagnosticSeverity::Error,
-                DiagnosticCode::ErrConfigParse,
+                sc_composer::codes::ERR_CONFIG_PARSE,
                 "bad config",
             ),
         ];

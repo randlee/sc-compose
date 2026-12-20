@@ -15,6 +15,10 @@ mod types;
 mod wire;
 
 #[cfg(test)]
+#[path = "../../../crates/test-support/catalog_json.rs"]
+pub mod catalog_json;
+
+#[cfg(test)]
 #[path = "../../../crates/test-support/fs_fixture.rs"]
 mod fs_fixture;
 

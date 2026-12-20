@@ -327,7 +327,10 @@ fn unauthorized_pour_does_not_start_the_pinned_beads_binary(root: &Path, bd: &Pa
 
     let error = execute_bead_request(&request)
         .expect_err("persistent pour without authorization must be refused");
-    assert_eq!(error.code(), "BEADS_POUR_AUTH_REQUIRED");
+    assert_eq!(
+        sc_composer_beads::error_code(&error),
+        "BEADS_POUR_AUTH_REQUIRED"
+    );
     assert!(
         !marker.exists(),
         "the process probe delegates to pinned bd only if composition tried to spawn it"
@@ -382,7 +385,10 @@ fn missing_executable_is_reported_before_any_real_beads_stage(root: &Path) {
         Path::new("missing-bd-executable"),
     ))
     .expect_err("a missing executable must not be treated as a process failure receipt");
-    assert_eq!(error.code(), "BEADS_BD_UNAVAILABLE");
+    assert_eq!(
+        sc_composer_beads::error_code(&error),
+        "BEADS_BD_UNAVAILABLE"
+    );
 }
 
 fn invalid_formula_fails_cook(root: &Path, bd: &Path) {

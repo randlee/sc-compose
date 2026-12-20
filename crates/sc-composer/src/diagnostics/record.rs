@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::schema::{DiagnosticCode, DiagnosticSeverity};
+use super::schema::DiagnosticSeverity;
 
 /// Concrete diagnostic record emitted by the library.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -11,7 +11,8 @@ pub struct Diagnostic {
     /// Stable severity assigned to the record.
     pub severity: DiagnosticSeverity,
     /// Stable machine-readable code.
-    pub code: DiagnosticCode,
+    #[serde(with = "crate::details::code_serde")]
+    pub code: sc_error::Code,
     /// Human-readable message.
     pub message: String,
     /// Source path when known.
@@ -35,7 +36,7 @@ impl Diagnostic {
     #[must_use]
     pub fn new(
         severity: DiagnosticSeverity,
-        code: DiagnosticCode,
+        code: sc_error::Code,
         message: impl Into<String>,
     ) -> Self {
         Self {
@@ -86,7 +87,7 @@ pub fn include_chain_text(chain: &[PathBuf]) -> String {
 
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.code.as_str(), self.message)?;
+        write!(f, "{}: {}", self.code.wire(), self.message)?;
         if let Some(path) = &self.path {
             write!(f, " | location={}", path.display())?;
             if let (Some(line), Some(column)) = (self.line, self.column) {
@@ -108,13 +109,13 @@ impl fmt::Display for Diagnostic {
 mod tests {
     use std::path::PathBuf;
 
-    use super::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
+    use super::{Diagnostic, DiagnosticSeverity};
 
     #[test]
     fn display_keeps_code_location_and_include_chain() {
         let diagnostic = Diagnostic::new(
             DiagnosticSeverity::Error,
-            DiagnosticCode::ErrIncludeNotFound,
+            crate::codes::ERR_INCLUDE_NOT_FOUND,
             "missing include",
         )
         .with_path("child.j2")
@@ -130,7 +131,7 @@ mod tests {
     fn constructors_preserve_defaults_and_chain_order() {
         let diagnostic = Diagnostic::new(
             DiagnosticSeverity::Warning,
-            DiagnosticCode::WarnExtractNotObserved,
+            crate::codes::WARN_EXTRACT_NOT_OBSERVED,
             "not observed",
         );
         assert_eq!(diagnostic.path, None);

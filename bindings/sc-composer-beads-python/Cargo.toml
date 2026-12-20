@@ -14,7 +14,7 @@ categories = ["api-bindings", "development-tools"]
 
 # cargo-shear does not follow the shared #[path] test fixture module.
 [package.metadata.cargo-shear]
-ignored = ["tempfile"]
+ignored = ["tempfile", "sc-error"]
 
 [lib]
 name = "sc_composer_beads_native"
@@ -32,6 +32,7 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+sc-error.workspace = true
 tempfile = "3"
 
 [lints]

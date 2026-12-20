@@ -1,7 +1,7 @@
 //! Reproductions for removal-sweep defects using controlled inputs.
 use sc_composer::{
-    ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, DiagnosticCode, ExtractFormat,
-    ExtractRequest, Renderer, check_composed_output, compose, extract, parse_template_document,
+    ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, ExtractFormat, ExtractRequest,
+    Renderer, check_composed_output, compose, extract, parse_template_document,
 };
 use std::collections::BTreeMap;
 use std::error::Error as _;
@@ -72,7 +72,10 @@ fn yaml_block_depth_has_the_input_limit_code_for_both_sources() {
             &[],
         ))
         .unwrap_err();
-        assert_eq!(error.code(), DiagnosticCode::ErrExtractInputLimit);
+        assert_eq!(
+            error.code(),
+            Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+        );
     }
 }
 
@@ -91,7 +94,10 @@ fn nested_yaml_duplicates_have_the_duplicate_code_for_both_sources() {
                 &[],
             ))
             .unwrap_err();
-            assert_eq!(error.code(), DiagnosticCode::ErrExtractYamlDuplicateKey);
+            assert_eq!(
+                error.code(),
+                Some(sc_composer::codes::ERR_EXTRACT_YAML_DUPLICATE_KEY)
+            );
         }
     }
 }
@@ -108,7 +114,7 @@ fn checked_render_does_not_hide_template_read_failure() {
         "missing template metadata must not silently use auto mode"
     );
     let error = checked.unwrap_err();
-    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigRead));
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_READ));
     assert!(error.source().is_some(), "retain native read cause");
 }
 
@@ -142,7 +148,7 @@ fn required_declaration_locations_follow_flow_and_stacked_headers() {
         let diagnostic = report
             .errors
             .iter()
-            .find(|d| d.code == DiagnosticCode::ErrValMissingRequired)
+            .find(|d| d.code == sc_composer::codes::ERR_VAL_MISSING_REQUIRED)
             .unwrap();
         assert_eq!(diagnostic.line, Some(line));
         assert_eq!(diagnostic.column, Some(column));

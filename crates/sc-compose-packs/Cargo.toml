@@ -17,11 +17,11 @@ categories = ["development-tools", "template-engine"]
 ignored = ["tempfile"]
 
 [dependencies]
+sc-error.workspace = true
 sc-compose-config.workspace = true
 sc-composer.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
 strsim = "0.11"
 
 [dev-dependencies]

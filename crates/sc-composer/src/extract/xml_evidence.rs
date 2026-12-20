@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use crate::types::VariableName;
 
 use super::{
-    ExtractError, XmlDocument, XmlElementId, XmlNode, XmlPathSegment, parse_value_segments,
+    ComposeError, XmlDocument, XmlElementId, XmlNode, XmlPathSegment, parse_value_segments,
     raw_text,
 };
 
@@ -28,7 +28,7 @@ pub(super) fn collect_expected_evidence(
     document: &XmlDocument,
     element_id: XmlElementId,
     evidence: &mut Evidence,
-) -> Result<(), ExtractError> {
+) -> Result<(), ComposeError> {
     let element = document.element(element_id);
     evidence.expected_structural += 1;
     for value in element.attributes.values() {
@@ -47,7 +47,7 @@ fn collect_expected_value_evidence(
     value: &str,
     path: &[XmlPathSegment],
     evidence: &mut Evidence,
-) -> Result<(), ExtractError> {
+) -> Result<(), ComposeError> {
     for segment in parse_value_segments(value, path)? {
         match segment {
             raw_text::RawTextSegment::Static(static_text) => {
@@ -69,7 +69,7 @@ pub(super) fn collect_template_occurrences(
     template_id: XmlElementId,
     path: &mut Vec<XmlPathSegment>,
     occurrences: &mut Vec<TemplateOccurrence>,
-) -> Result<(), ExtractError> {
+) -> Result<(), ComposeError> {
     let template = document.element(template_id);
     for (name, value) in &template.attributes {
         let mut attribute_path = path.to_owned();

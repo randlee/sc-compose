@@ -13,10 +13,13 @@ pub(crate) const APPLY_RECOVERY_RERUN: &str =
 pub(crate) const RECONCILE_NO_IDS: &str =
     "find the molecule with bd list and reconcile before pouring again";
 /// Reconcile advice template for an unconfirmed apply that names ids.
-pub(crate) const RECONCILE_IDS: &str = "reconcile with bd show {0} before pouring again";
+pub(crate) const RECONCILE_IDS: &str = "reconcile with bd show {ids} before pouring again";
 /// Recovery for a partial apply whose last write outcome is uncertain.
 pub(crate) const PARTIAL_UNCERTAIN_RECOVERY: &str =
     "Reconcile the uncertain operation and rerun repour.";
+/// Recovery for a partial apply whose writes are all confirmed.
+pub(crate) const PARTIAL_RECOVERY: &str =
+    "Fix bd and rerun repour to complete the remaining changes.";
 /// Fallback label when a partial create failed before a command was recorded.
 pub(crate) const APPLY_CREATE_STEP: &str = "create graph";
 /// Shape rule for attach requests without a parent.
@@ -42,9 +45,10 @@ pub(crate) const OUTPUT_PARENT_AND_NAME_REQUIRED: &str =
 /// Output parent could not be resolved.
 pub(crate) const OUTPUT_PARENT_UNRESOLVABLE: &str = "parent directory must be resolvable";
 /// Output parent is absent; formatter placeholders are parent then output.
-pub(crate) const OUTPUT_PARENT_MISSING: &str = "parent directory `{0}` for `{1}` must exist";
+pub(crate) const OUTPUT_PARENT_MISSING: &str =
+    "parent directory `{parent}` for `{path}` must exist";
 /// Output parent exists but is not a directory.
-pub(crate) const OUTPUT_PARENT_NOT_DIRECTORY: &str = "parent `{0}` must be a directory";
+pub(crate) const OUTPUT_PARENT_NOT_DIRECTORY: &str = "parent `{parent}` must be a directory";
 /// Output path must include a file name.
 pub(crate) const OUTPUT_NAME_REQUIRED: &str = "path must include a file name";
 /// Direct formula operations supported by this adapter.
@@ -127,30 +131,30 @@ pub(crate) const EXPECT_VARIABLES: &str = "a JSON object of string Beads variabl
 /// Deserializer expectation for a JSON object.
 pub(crate) const EXPECT_OBJECT: &str = "a JSON object";
 /// Partial-apply cause when a multi-write apply failed part-way.
-pub(crate) const APPLY_PARTIAL_WRITES: &str =
-    "{0}; applied {1} of {2} writes, {3} pending; rerun the same command to finish";
+pub(crate) const APPLY_PARTIAL_WRITES: &str = "{cause}; applied {applied} of {total} writes, {pending} pending; rerun the same command to finish";
 /// Cause of a failed read-back after writes.
-pub(crate) const READBACK_FAILED: &str = "read-back failed after writes: {0}";
+pub(crate) const READBACK_FAILED: &str = "read-back failed after writes: {cause}";
 /// Rule when the output destination cannot be inspected.
-pub(crate) const INSPECT_DESTINATION: &str = "cannot inspect output destination: {0}";
+pub(crate) const INSPECT_DESTINATION: &str = "cannot inspect output destination: {error}";
 /// Rule when a rendered output cannot be published.
-pub(crate) const PUBLISH_OUTPUT: &str = "cannot publish output: {0}";
+pub(crate) const PUBLISH_OUTPUT: &str = "cannot publish output: {message}";
 /// Refusal of a duplicate top-level request key.
-pub(crate) const DUPLICATE_FIELD: &str = "duplicate field `{0}`";
+pub(crate) const DUPLICATE_FIELD: &str = "duplicate field `{key}`";
 /// Relation rules: the `option` variable is not a string.
 pub(crate) const OPTION_NOT_STRING: &str = "variable `option` must be a string";
 /// Relation rules: the `option` variable is missing.
 pub(crate) const OPTION_MISSING: &str = "missing variable `option`";
 /// Relation rules: the selected option is not declared.
-pub(crate) const UNKNOWN_OPTION: &str = "unknown option `{0}`";
+pub(crate) const UNKNOWN_OPTION: &str = "unknown option `{option}`";
 /// Relation rules: a referenced variable is missing.
-pub(crate) const VARIABLE_MISSING: &str = "missing variable `{0}`";
+pub(crate) const VARIABLE_MISSING: &str = "missing variable `{name}`";
 /// Relation rules: an `each` variable is not a list of strings.
-pub(crate) const VARIABLE_NOT_LIST: &str = "variable `{0}` must be a list of strings";
+pub(crate) const VARIABLE_NOT_LIST: &str = "variable `{name}` must be a list of strings";
 /// Relation rules: a format placeholder is malformed.
-pub(crate) const PLACEHOLDER_INVALID: &str = "invalid placeholder in `{0}`";
+pub(crate) const PLACEHOLDER_INVALID: &str = "invalid placeholder in `{source}`";
 /// Relation rules: a scalar placeholder received a non-scalar variable.
-pub(crate) const VARIABLE_NOT_SCALAR: &str = "variable `{0}` must be a string, number, or boolean";
+pub(crate) const VARIABLE_NOT_SCALAR: &str =
+    "variable `{name}` must be a string, number, or boolean";
 /// The child process stdout pipe was not captured.
 pub(crate) const CHILD_STDOUT_UNCAPTURED: &str = "child stdout was not captured";
 /// The child process stderr pipe was not captured.

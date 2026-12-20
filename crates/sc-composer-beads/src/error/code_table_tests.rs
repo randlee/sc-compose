@@ -2,7 +2,8 @@
 //! error-code registry document.
 #![cfg(test)]
 
-use super::{BeadCode, BeadComposeError, BeadErrorClass};
+use super::row_stage;
+use crate::codes;
 
 /// Rows added after v1.9.0 (phase z, unreleased).
 const NEW_SINCE_V190: &[&str] = &["BEADS_BD_CAPTURE_FAILED", "BEADS_RELATION_RULE_INVALID"];
@@ -86,73 +87,64 @@ const V190: &[(&str, &str, Option<&str>, i32)] = &[
     ("BEADS_GRAPH_APPLY_UNCONFIRMED", "execution", None, 2),
 ];
 
-fn class_name(class: BeadErrorClass) -> &'static str {
-    match class {
-        BeadErrorClass::Request => "request",
-        BeadErrorClass::Execution => "execution",
-    }
-}
-
 #[test]
 fn every_beads_code_keeps_its_v1_9_0_class_stage_and_exit_status() {
-    let actual: Vec<_> = BeadCode::ALL
+    let actual: Vec<_> = codes::ALL
         .iter()
-        .filter(|row| !NEW_SINCE_V190.contains(&row.code))
+        .filter(|row| !NEW_SINCE_V190.contains(&row.wire()) && row.class() != codes::ADAPTER)
         .map(|row| {
             (
-                row.code,
-                class_name(row.class),
-                row.stage.map(crate::BeadStage::as_str),
+                row.wire(),
+                row.class().name().to_lowercase(),
+                row_stage(*row).map(crate::BeadStage::as_str),
                 // The CLI's bead_error_exit_code at v1.9.0 and now.
-                if row.class == BeadErrorClass::Request {
-                    3
-                } else {
-                    2
-                },
+                if row.class() == codes::REQUEST { 3 } else { 2 },
             )
         })
         .collect();
-    assert_eq!(actual, V190);
+    let expected: Vec<_> = V190
+        .iter()
+        .map(|(code, class, stage, exit)| (*code, (*class).to_owned(), *stage, *exit))
+        .collect();
+    assert_eq!(actual, expected);
     assert_eq!(
-        BeadComposeError::RECEIPT_DESERIALIZATION_FAILED_CODE,
+        codes::BEADS_RECEIPT_DESERIALIZATION_FAILED.wire(),
         "BEADS_RECEIPT_DESERIALIZATION_FAILED"
     );
     assert_eq!(
-        BeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE,
+        codes::BEADS_OUTPUT_SERIALIZATION_FAILED.wire(),
         "BEADS_OUTPUT_SERIALIZATION_FAILED"
     );
 }
 
 #[test]
+fn table_has_no_stray_duplicate_wires_and_every_class_is_used() {
+    assert!(sc_error::duplicate_wires(&[codes::ALL]).is_empty());
+    for class in codes::CLASSES {
+        assert!(codes::ALL.iter().any(|row| row.class() == *class));
+    }
+}
+
+#[test]
 fn registry_document_lists_every_code_with_its_table_class() {
     let doc = include_str!("../../../../docs/error-code-registry.md");
-    let mut documented: Vec<(&str, &str)> = doc
+    let mut documented: Vec<(&str, String)> = doc
         .lines()
         .filter_map(|line| {
             let mut cells = line.split('|').map(str::trim).skip(1);
             let code = cells.next()?.strip_prefix('`')?.strip_suffix('`')?;
             let class = cells.next()?;
-            (code.starts_with("BEADS_") && class != "retired").then_some((code, class))
+            (code.starts_with("BEADS_") && class != "retired").then(|| (code, class.to_owned()))
         })
         .collect();
-    let mut table: Vec<(&str, &str)> = BeadCode::ALL
-        .iter()
-        .map(|row| (row.code, class_name(row.class)))
-        .chain([
-            (
-                BeadComposeError::RECEIPT_DESERIALIZATION_FAILED_CODE,
-                "adapter",
-            ),
-            (
-                BeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE,
-                "adapter",
-            ),
-        ])
-        .collect();
-    // A code shared by two rows is documented once, by its primary class.
-    table.retain(|row| row != &(BeadComposeError::OUTPUT_PATH_INVALID_CODE, "execution"));
+    // A code shared by two rows is documented once, by its primary row.
+    let mut table: Vec<(&str, String)> = Vec::new();
+    for row in codes::ALL {
+        if table.iter().all(|(wire, _)| *wire != row.wire()) {
+            table.push((row.wire(), row.class().name().to_lowercase()));
+        }
+    }
     documented.sort_unstable();
     table.sort_unstable();
-    table.dedup();
     assert_eq!(documented, table);
 }

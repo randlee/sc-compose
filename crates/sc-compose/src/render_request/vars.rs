@@ -38,7 +38,7 @@ pub(super) fn load_prefixed_env_vars_from(
         args.env_prefix.as_deref(),
         environment,
     )
-    .map_err(|error| CommandError::compose(error.into()))
+    .map_err(CommandError::compose)
 }
 
 pub(super) fn load_pass_inputs(
@@ -83,5 +83,5 @@ pub(super) fn load_input_vars(
         .map(|path| load_var_source(path, stdin))
         .collect::<Result<Vec<_>, _>>()?;
     sc_composer::collect_variables(files, entries, None, std::iter::empty())
-        .map_err(|error| CommandError::compose(error.into()))
+        .map_err(CommandError::compose)
 }

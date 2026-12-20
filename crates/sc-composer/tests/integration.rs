@@ -12,10 +12,10 @@ use sc_composer::observer::{
     ResolveAttemptEvent, ResolveOutcomeEvent, ValidationOutcomeEvent,
 };
 use sc_composer::{
-    ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, DiagnosticCode, OutputFormat,
-    VariableName, check_rendered_output, check_rendered_output_with_meta, compose,
-    compose_with_observer, compose_with_observer_and_expanded, expand_includes,
-    parse_template_document, protect_higher_braces, render_all, resolve_template_path,
+    ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, OutputFormat, VariableName,
+    check_rendered_output, check_rendered_output_with_meta, compose, compose_with_observer,
+    compose_with_observer_and_expanded, expand_includes, parse_template_document,
+    protect_higher_braces, render_all, resolve_template_path,
 };
 
 #[derive(Default)]
@@ -145,7 +145,7 @@ fn render_all_errors_on_context_count_mismatch() {
 
     let error = render_all(&parsed, &[(2, BTreeMap::new())]).unwrap_err();
 
-    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn render_all_errors_on_pass_number_mismatch() {
 
     let error = render_all(&parsed, &[(1, BTreeMap::new())]).unwrap_err();
 
-    assert_eq!(error.code(), Some(DiagnosticCode::ErrConfigParse));
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
 }
 
 #[test]
@@ -241,10 +241,7 @@ fn parse_template_document_allows_omitted_duplicate_default_pass_numbers() {
 fn parse_template_document_rejects_duplicate_explicit_pass_numbers() {
     let error = parse_template_document("---\npass: 2\n---\n---\npass: 2\n---\nbody").unwrap_err();
 
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::DiagnosticCode::ErrConfigParse)
-    );
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
 }
 
 #[test]
@@ -439,7 +436,7 @@ fn compose_then_checked_output_rejects_malformed_json_without_echoing_rendered_v
 
     assert_eq!(
         error.diagnostics[0].code,
-        DiagnosticCode::ErrRenderJsonMalformed
+        sc_composer::codes::ERR_RENDER_JSON_MALFORMED
     );
     assert_eq!(
         error.diagnostics[0].path,
@@ -523,7 +520,7 @@ fn checked_render_validates_the_complete_final_body_with_guidance_and_prompt() {
     .expect_err("the complete assembled body is not valid JSON");
     assert_eq!(
         error.diagnostics[0].code,
-        DiagnosticCode::ErrRenderJsonMalformed
+        sc_composer::codes::ERR_RENDER_JSON_MALFORMED
     );
     assert!(!format!("{error:?}").contains("secret"));
 }

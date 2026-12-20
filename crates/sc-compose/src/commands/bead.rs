@@ -8,8 +8,8 @@ use sc_composer_beads::error::escape_human_text;
 use sc_composer_beads::error::shell_quote;
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadComposeRequest, BeadEdgeAction,
-    BeadErrorClass, BeadExecutionOptions, BeadOperation, BeadOutcome, BeadRenderBy,
-    BeadStageOutcome, ExecuteInput, RequestParseOutcome, execute,
+    BeadExecutionOptions, BeadOperation, BeadOutcome, BeadRenderBy, BeadStageOutcome, ErrorJson,
+    ExecuteInput, RequestParseOutcome, codes, execute,
 };
 
 use crate::CommandError;
@@ -83,9 +83,7 @@ fn run_direct_command(
 ) -> Result<i32, CommandError> {
     let Some(operand) = args.formula.clone() else {
         return print_bead_error(
-            &BeadComposeError::DirectRequestInvalid {
-                message: "formula is required".into(),
-            },
+            &codes::beads_direct_request_invalid("formula is required"),
             operation,
             None,
             context,
@@ -158,7 +156,7 @@ fn finish_parsed_request(
             &[],
             context,
         )),
-        Err(error @ BeadComposeError::GraphIdInvalid { .. }) => Err(print_bead_error(
+        Err(error) if error.code() == Some(codes::BEADS_GRAPH_ID_INVALID) => Err(print_bead_error(
             &error,
             operation,
             Some(exit_codes::USAGE_FAIL),
@@ -172,7 +170,7 @@ fn finish_parsed_request(
 fn human_path(path: &Path, field: &str, ephemeral: &[&str]) -> String {
     let text = escape_human_text(&path.display().to_string());
     if ephemeral.contains(&field) {
-        sc_composer::fill(EPHEMERAL_REMOVED_WHEN, &[&text])
+        sc_error::fill(EPHEMERAL_REMOVED_WHEN, &[&text])
     } else {
         text
     }
@@ -211,7 +209,7 @@ fn print_receipt_output(
                 for warning in &warnings {
                     eprintln!(
                         "{}: {}",
-                        warning.code.as_str(),
+                        warning.code.wire(),
                         escape_human_text(&warning.message)
                     );
                 }
@@ -227,14 +225,6 @@ fn print_receipt_output(
     )
 }
 
-fn bead_error_exit_code(error: &BeadComposeError) -> i32 {
-    match error.class() {
-        BeadErrorClass::Request => exit_codes::USAGE_FAIL,
-        // An execution failure, or a class added by a newer library.
-        _ => exit_codes::VALIDATION_OR_RENDER_FAIL,
-    }
-}
-
 fn print_bead_error(
     error: &BeadComposeError,
     operation: BeadOperation,
@@ -247,12 +237,14 @@ fn print_bead_error(
             serde_json::json!({
                 "schema": BEADS_SCHEMA_V1,
                 "operation": operation,
-                "error": error,
+                "error": ErrorJson(error),
             }),
-            sc_composer_beads::cleanup_diagnostics(error.cleanup_warning().as_slice()),
+            sc_composer_beads::cleanup_diagnostics(
+                sc_composer_beads::cleanup_warning(error).as_slice(),
+            ),
         )?;
     } else {
-        if let Some(warning) = error.cleanup_warning() {
+        if let Some(warning) = sc_composer_beads::cleanup_warning(error) {
             eprintln!("{}: {}", warning.code, escape_human_text(&warning.message));
         }
         eprintln!(
@@ -260,21 +252,19 @@ fn print_bead_error(
             human_bead_error(error).map_err(|error| CommandError::usage(error.into()))?
         );
     }
-    Ok(exit_override.unwrap_or_else(|| bead_error_exit_code(error)))
+    Ok(exit_override.unwrap_or_else(|| crate::command_error::exit_for(error.class())))
 }
 
 /// Present the library's canonical error envelope without duplicating its recovery rules.
 fn human_bead_error(error: &BeadComposeError) -> Result<String, serde_json::Error> {
-    let envelope = serde_json::to_value(error)?;
+    let envelope = serde_json::to_value(ErrorJson(error))?;
     let mut output = format!(
         "{}: {}",
-        error.code(),
+        sc_composer_beads::error_code(error),
         escape_human_text(&error.to_string())
     );
-    if let BeadComposeError::ActiveRegistryResolutionFailed {
-        source: Some(source),
-        ..
-    } = error
+    if let Some(source) =
+        std::error::Error::source(error).filter(|_| error.code() == Some(codes::BEADS_WHERE_FAILED))
     {
         output.push_str("\nCause: ");
         output.push_str(&escape_human_text(&source.to_string()));
@@ -398,25 +388,14 @@ fn print_human_graph(
 mod tests {
     use super::human_bead_error;
     use sc_composer_beads::{
-        BeadComposeError, BeadComposeReceipt, BeadId, GraphConflictReason, GraphDependencyType,
-        GraphIdField, MissingEdge,
+        BeadComposeReceipt, BeadId, GraphConflictReason, GraphDependencyType, GraphIdField,
+        MissingEdge, codes,
+        error::{
+            GraphCommand, graph_conflict, graph_edge_missing, graph_read_failed,
+            graph_scope_mismatch, request_read_failed,
+        },
     };
     use serde_json::json;
-
-    #[test]
-    fn direct_io_errors_keep_cli_exit_classification() {
-        use std::io;
-        let staging = BeadComposeError::DirectStagingFailed {
-            path: "file".into(),
-            source: Box::new(io::Error::other("failure")),
-        };
-        let snapshot = BeadComposeError::DirectSnapshotFailed {
-            path: "missing".into(),
-            source: Box::new(io::Error::other("failure")),
-        };
-        assert_eq!(super::bead_error_exit_code(&staging), 2);
-        assert_eq!(super::bead_error_exit_code(&snapshot), 2);
-    }
 
     #[test]
     fn recovery_commands_ignore_missing_reworded_and_unrelated_stderr() {
@@ -501,26 +480,25 @@ mod tests {
 
     #[test]
     fn cleanup_error_keeps_primary_payload_and_exit_status() {
-        let original = BeadComposeError::BdUnavailable {
-            executable: "bd".into(),
-        };
-        let original_code = original.code();
-        let original_exit = super::bead_error_exit_code(&original);
-        let error = BeadComposeError::CleanupFailed {
-            error: Box::new(original),
-            path: "staging".into(),
-            cleanup: std::io::Error::other("controlled failure"),
-        };
-        let warnings: Vec<_> =
-            sc_composer_beads::cleanup_diagnostics(error.cleanup_warning().as_slice());
+        let original = codes::beads_bd_unavailable("bd");
+        let original_code = sc_composer_beads::error_code(&original);
+        let original_exit = crate::command_error::exit_for(original.class());
+        let error = sc_composer_beads::error::cleanup_failed(
+            original,
+            "staging".into(),
+            std::io::Error::other("controlled failure"),
+        );
+        let warnings: Vec<_> = sc_composer_beads::cleanup_diagnostics(
+            sc_composer_beads::cleanup_warning(&error).as_slice(),
+        );
         let serialized = serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
-            serde_json::json!({"error": &error}),
+            serde_json::json!({"error": sc_composer_beads::ErrorJson(&error)}),
             warnings,
         ))
         .unwrap();
         let envelope: serde_json::Value = serde_json::from_str(&serialized).unwrap();
         assert_eq!(envelope["payload"]["error"]["code"], original_code);
-        assert_eq!(super::bead_error_exit_code(&error), original_exit);
+        assert_eq!(crate::command_error::exit_for(error.class()), original_exit);
         assert_eq!(
             envelope["diagnostics"][0]["code"],
             "WARN_BEADS_STAGING_CLEANUP"
@@ -562,35 +540,30 @@ mod tests {
     #[test]
     fn human_errors_preserve_library_recovery_details_and_causes() {
         let errors = [
-            BeadComposeError::GraphEdgeMissing {
-                edges: vec![MissingEdge {
-                    from: BeadId::new("parent.build").unwrap(),
-                    to: BeadId::new("parent.test").unwrap(),
-                    kind: GraphDependencyType::try_from("blocks".to_owned()).unwrap(),
-                }],
-            },
-            BeadComposeError::GraphConflict {
-                id: BeadId::new("parent.build").unwrap(),
-                reason: GraphConflictReason::NotOwned,
-            },
-            BeadComposeError::GraphScopeMismatch {
-                field: GraphIdField::Parent,
-                value: "other-parent".into(),
-            },
-            BeadComposeError::RequestReadFailed {
-                path: "missing-request.json".into(),
-                source: std::io::Error::from(std::io::ErrorKind::NotFound),
-            },
-            BeadComposeError::GraphReadFailed {
+            graph_edge_missing(vec![MissingEdge {
+                from: BeadId::new("parent.build").unwrap(),
+                to: BeadId::new("parent.test").unwrap(),
+                kind: GraphDependencyType::try_from("blocks".to_owned()).unwrap(),
+            }]),
+            graph_conflict(
+                &BeadId::new("parent.build").unwrap(),
+                GraphConflictReason::NotOwned,
+            ),
+            graph_scope_mismatch(GraphIdField::Parent, "other-parent"),
+            request_read_failed(
+                "missing-request.json".as_ref(),
+                std::io::Error::from(std::io::ErrorKind::NotFound),
+            ),
+            graph_read_failed(GraphCommand {
                 command: vec!["bd".into(), "show".into(), "parent".into()],
                 status: Some(7),
                 cause: "malformed JSON from bd".into(),
-            },
+            }),
         ];
         for error in errors {
-            let envelope = serde_json::to_value(&error).unwrap();
+            let envelope = serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap();
             let human = human_bead_error(&error).unwrap();
-            assert!(human.contains(error.code()));
+            assert!(human.contains(sc_composer_beads::error_code(&error)));
             let details = human
                 .lines()
                 .find_map(|line| line.strip_prefix("details: "))
@@ -604,10 +577,12 @@ mod tests {
 
     #[test]
     fn human_errors_without_additive_fields_keep_existing_text() {
-        let error = BeadComposeError::UnknownSchema {
-            actual: "future".into(),
-        };
-        assert!(human_bead_error(&error).unwrap().contains(error.code()));
+        let error = codes::beads_unknown_schema("future");
+        assert!(
+            human_bead_error(&error)
+                .unwrap()
+                .contains(sc_composer_beads::error_code(&error))
+        );
     }
 
     #[test]
@@ -620,10 +595,10 @@ mod tests {
 
     #[test]
     fn human_refusal_message_escapes_terminal_controls_and_format_characters() {
-        let error = BeadComposeError::GraphScopeMismatch {
-            field: GraphIdField::Parent,
-            value: "item\u{7}\u{202e}\u{200b}\u{feff}\u{2028}\u{2029}\u{00ad}".into(),
-        };
+        let error = graph_scope_mismatch(
+            GraphIdField::Parent,
+            "item\u{7}\u{202e}\u{200b}\u{feff}\u{2028}\u{2029}\u{00ad}",
+        );
 
         let first_line = human_bead_error(&error).unwrap();
         let first_line = first_line.lines().next().unwrap();

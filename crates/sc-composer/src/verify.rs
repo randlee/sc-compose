@@ -8,8 +8,9 @@ use std::path::Path;
 
 use similar::TextDiff;
 
-use crate::diagnostics::DiagnosticCode;
-use crate::error::{ConfigError, RecoveryHint, RecoveryHintKind};
+use crate::codes;
+use crate::details::ErrorExt;
+use crate::error::{RecoveryHint, RecoveryHintKind};
 use crate::observer::{CompositionObserver, NoopObserver, VerifyEndEvent, VerifyStartEvent};
 use crate::types::{ComposeRequest, VerifyResult};
 use crate::{ComposeError, compose_with_observer};
@@ -71,17 +72,18 @@ pub fn verify_with_observer(
 fn read_deployed_text(deployed_path: &Path) -> Result<String, ComposeError> {
     fs::read_to_string(deployed_path).map_err(|error| {
         let (code, template) = match error.kind() {
-            std::io::ErrorKind::NotFound => (DiagnosticCode::ErrResolveNotFound, DEPLOYED_FILE_NOT),
-            std::io::ErrorKind::InvalidData => (DiagnosticCode::ErrConfigRead, DEPLOYED_FILE_IS),
-            _ => (DiagnosticCode::ErrConfigParse, FAILED_TO_READ_3),
+            std::io::ErrorKind::NotFound => (codes::ERR_RESOLVE_NOT_FOUND, DEPLOYED_FILE_NOT),
+            std::io::ErrorKind::InvalidData => (codes::ERR_CONFIG_READ, DEPLOYED_FILE_IS),
+            _ => (codes::ERR_CONFIG_PARSE, FAILED_TO_READ_3),
         };
-        let message = crate::fill(template, &[&deployed_path.display()]);
-        ConfigError::new(code, message)
+        let message = sc_error::fill(template, &[&deployed_path.display()]);
+        sc_error::Error::from_code(code, &message)
+            .with_message(&message)
+            .with_class(codes::CONFIG)
             .with_source(error)
             .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
                 path: deployed_path.to_path_buf(),
             }))
-            .into()
     })
 }
 
@@ -115,27 +117,25 @@ fn normalize_text_for_compare(text: &str) -> String {
 /// Apply explicit overrides restricted to the supported builtin variable names.
 ///
 /// # Errors
-/// Returns [`crate::ConfigError`] when an override is not a builtin variable.
+/// Returns [`ComposeError`] when an override is not a builtin variable.
 pub fn apply_builtin_overrides(
     request: &mut crate::ComposeRequest,
     overrides: &[(String, String)],
-) -> Result<(), crate::ConfigError> {
+) -> Result<(), ComposeError> {
     for (name, value) in overrides {
         if !crate::BUILTIN_VARIABLE_NAMES.contains(&name.as_str()) {
-            return Err(crate::ConfigError::new(
-                crate::DiagnosticCode::ErrConfigParse,
-                crate::fill(INVALID_BUILTIN_OVERRIDE, &[&name]),
-            )
+            return Err(codes::err_config_parse(sc_error::fill(
+                INVALID_BUILTIN_OVERRIDE,
+                &[&name],
+            ))
             .with_recovery_hint(crate::RecoveryHint::new(
                 crate::RecoveryHintKind::ReviewConfiguration {
-                    key: crate::fill(USE_ONE_OF, &[&crate::BUILTIN_VARIABLE_NAMES.join(", ")]),
+                    key: sc_error::fill(USE_ONE_OF, &[&crate::BUILTIN_VARIABLE_NAMES.join(", ")]),
                 },
             )));
         }
-        let variable = crate::VariableName::new(name.clone()).map_err(|error| {
-            crate::ConfigError::new(crate::DiagnosticCode::ErrConfigParse, error.to_string())
-                .with_source(error)
-        })?;
+        let variable = crate::VariableName::new(name.clone())
+            .map_err(|error| codes::err_config_parse(error.to_string()).with_source(error))?;
         request
             .vars_input
             .insert(variable, serde_json::Value::String(value.clone()));
@@ -154,7 +154,7 @@ mod tests {
     use crate::types::{
         ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, PassConfig, VariableName,
     };
-    use crate::{DiagnosticCode, verify, verify_with_observer};
+    use crate::{verify, verify_with_observer};
 
     #[derive(Default)]
     struct CapturingObserver {
@@ -388,11 +388,10 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            crate::ComposeError::Config(config) => {
-                assert_eq!(config.code(), DiagnosticCode::ErrConfigRead);
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            let config = error;
+            assert_eq!(config.class(), crate::codes::CONFIG);
+            assert_eq!(config.code(), Some(crate::codes::ERR_CONFIG_READ));
         }
     }
 

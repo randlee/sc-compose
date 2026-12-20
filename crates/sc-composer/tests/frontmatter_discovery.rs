@@ -9,8 +9,8 @@ mod fs_fixture;
 use fs_fixture::{TempRoot, write_file};
 
 use sc_composer::{
-    ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, DiagnosticCode,
-    UnknownVariablePolicy, VariableName, compose, validate,
+    ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, UnknownVariablePolicy, VariableName,
+    compose, validate,
 };
 use serde_json::json;
 
@@ -103,7 +103,7 @@ fn schemaless_templates_keep_exact_legacy_tag_token_warnings() {
             result
                 .warnings
                 .iter()
-                .filter(|diagnostic| diagnostic.code == DiagnosticCode::ErrValUndeclaredToken)
+                .filter(|diagnostic| diagnostic.code == sc_composer::codes::ERR_VAL_UNDECLARED_TOKEN)
                 .count(),
             tokens.len()
         );
@@ -118,7 +118,7 @@ fn frontmatter_argument_scan_does_not_make_real_undeclared_tokens_fatal() {
     assert_eq!(result.warnings.len(), 1, "{:?}", result.warnings);
     assert_eq!(
         result.warnings[0].code,
-        DiagnosticCode::ErrValUndeclaredToken
+        sc_composer::codes::ERR_VAL_UNDECLARED_TOKEN
     );
 }
 
@@ -132,7 +132,10 @@ fn undeclared_tag_named_input_is_unknown_but_declared_input_is_accepted() {
     let report = validate(&request).unwrap();
     assert!(!report.ok, "{report:?}");
     assert_eq!(report.errors.len(), 1, "{report:?}");
-    assert_eq!(report.errors[0].code, DiagnosticCode::ErrValExtraInput);
+    assert_eq!(
+        report.errors[0].code,
+        sc_composer::codes::ERR_VAL_EXTRA_INPUT
+    );
     fs::write(
         fixture.0.join("template.md.j2"),
         format!(
@@ -150,12 +153,13 @@ fn custom_delimiters_use_the_frontmatter_scan_with_strict_off() {
         "{HEADER}{{% autoescape false %}}[[ x ]]{{% endautoescape %}}"
     ));
     let mut observer = sc_composer::observer::NoopObserver;
-    let report = sc_composer::validate_with_observer_and_delimiters(
+    let report = sc_composer::validate_with_observer_and_delimiters_with_expansion(
         &fixture.request(),
         &mut observer,
         Some(("[[", "]]")),
     )
-    .unwrap();
+    .unwrap()
+    .0;
     assert!(report.ok, "{report:?}");
     assert!(report.warnings.is_empty(), "{report:?}");
 }
@@ -193,7 +197,10 @@ fn fragment_with_a_real_reference_still_warns_and_renders_the_root_input() {
     assert_eq!(result.rendered_text.matches("a<b").count(), 2, "{result:?}");
     assert_eq!(result.warnings.len(), 1, "{:?}", result.warnings);
     let warning = &result.warnings[0];
-    assert_eq!(warning.code, DiagnosticCode::ErrValMissingFrontmatter);
+    assert_eq!(
+        warning.code,
+        sc_composer::codes::ERR_VAL_MISSING_FRONTMATTER
+    );
     assert_eq!(
         warning.path.as_ref().unwrap().file_name().unwrap(),
         "fragment.md.j2"
@@ -210,7 +217,7 @@ fn schemaless_root_keeps_legacy_fragment_tokens_and_both_missing_header_warnings
     let tokens: Vec<_> = result
         .warnings
         .iter()
-        .filter(|warning| warning.code == DiagnosticCode::ErrValUndeclaredToken)
+        .filter(|warning| warning.code == sc_composer::codes::ERR_VAL_UNDECLARED_TOKEN)
         .map(|warning| warning.message.as_str())
         .collect();
     assert_eq!(
@@ -228,7 +235,7 @@ fn schemaless_root_keeps_legacy_fragment_tokens_and_both_missing_header_warnings
     let missing: Vec<_> = result
         .warnings
         .iter()
-        .filter(|warning| warning.code == DiagnosticCode::ErrValMissingFrontmatter)
+        .filter(|warning| warning.code == sc_composer::codes::ERR_VAL_MISSING_FRONTMATTER)
         .collect();
     assert_eq!(missing.len(), 2, "{missing:?}");
     assert_eq!(
@@ -248,7 +255,7 @@ fn strict_schemaless_root_keeps_legacy_missing_fragment_frontmatter_warning() {
     assert_eq!(result.warnings.len(), 1, "{:?}", result.warnings);
     assert_eq!(
         result.warnings[0].code,
-        DiagnosticCode::ErrValMissingFrontmatter
+        sc_composer::codes::ERR_VAL_MISSING_FRONTMATTER
     );
     assert_eq!(
         result.warnings[0]

@@ -128,18 +128,8 @@ fn report_cmd<R: serde::Serialize>(
     result: Result<R, sc_compose_reports::ReportsError>,
     text: impl FnOnce(&R) -> Result<(), crate::CommandError>,
 ) -> Result<i32, crate::CommandError> {
-    let result = result.map_err(map_report_error)?;
+    let result = result?;
     super::emit(context, &result, &[], crate::exit_codes::SUCCESS, || {
         text(&result)
     })
-}
-
-fn map_report_error(error: sc_compose_reports::ReportsError) -> crate::CommandError {
-    match error {
-        sc_compose_reports::ReportsError::Failed { detail } => {
-            let code = detail.code;
-            crate::CommandError::coded(anyhow::Error::new(detail), code)
-        }
-        sc_compose_reports::ReportsError::Compose(error) => crate::CommandError::compose(*error),
-    }
 }

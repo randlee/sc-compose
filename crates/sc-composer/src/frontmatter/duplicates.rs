@@ -150,7 +150,10 @@ impl<'de> Visitor<'de> for ValueSeed<'_> {
                 if let Some(duplicate_key) = self.duplicate_key {
                     *duplicate_key.borrow_mut() = Some(key.clone());
                 }
-                return Err(A::Error::custom(crate::fill(DUPLICATE_ENTRY_WITH, &[&key])));
+                return Err(A::Error::custom(sc_error::fill(
+                    DUPLICATE_ENTRY_WITH,
+                    &[&key],
+                )));
             }
             let CheckedValue(value) = map.next_value_seed(Self {
                 declaration: self

@@ -1,9 +1,6 @@
 //! Format-aware checks that must complete before rendered output is emitted.
 
-use crate::messages::{
-    AFTER_RENDER_PASS, EXPLICIT_CALLER_VALUES, FAILED_TO_READ_2, RENDERED_JSON_EXCEEDS,
-    RENDERED_JSON_IS,
-};
+use crate::messages::{AFTER_RENDER_PASS, EXPLICIT_CALLER_VALUES, FAILED_TO_READ_2};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::Write;
@@ -11,7 +8,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
+use crate::details::ErrorExt;
+use crate::diagnostics::{Diagnostic, DiagnosticSeverity};
 use crate::renderer::{JsonEscapeMode, resolve_json_escape_mode};
 use crate::types::ComposeRequest;
 use crate::{is_json_template_path, parse_template_document};
@@ -36,9 +34,10 @@ pub fn check_composed_output(
     };
     checked.map_err(|error| {
         let error = error.with_failing_pass(result.failing_pass);
-        crate::ValidationError::from_diagnostics(error.diagnostics.clone())
+        crate::validation::validation_error(error.diagnostics.clone())
+            .with_class(crate::codes::VALIDATION)
+            .with_detail(error.clone())
             .with_source(error)
-            .into()
     })
 }
 
@@ -101,14 +100,14 @@ impl RenderCheckMeta {
     pub fn for_request(
         request: &ComposeRequest,
         template: &Path,
-    ) -> Result<Self, crate::ConfigError> {
+    ) -> Result<Self, crate::ComposeError> {
         let meta = Self::for_template(template);
         let mode = if meta.output_format == OutputFormat::Json {
             let source = std::fs::read_to_string(template).map_err(|error| {
-                crate::ConfigError::new(
-                    DiagnosticCode::ErrConfigRead,
-                    crate::fill(FAILED_TO_READ_2, &[&template.display()]),
-                )
+                crate::codes::err_config_read(sc_error::fill(
+                    FAILED_TO_READ_2,
+                    &[&template.display()],
+                ))
                 .with_source(error)
                 .with_recovery_hint(crate::RecoveryHint::new(
                     crate::RecoveryHintKind::InspectPath {
@@ -311,7 +310,7 @@ impl OutputCheckError {
         if let Some(pass_number) = pass_number {
             for diagnostic in &mut self.diagnostics {
                 diagnostic.message =
-                    crate::fill(AFTER_RENDER_PASS, &[&diagnostic.message, &pass_number]);
+                    sc_error::fill(AFTER_RENDER_PASS, &[&diagnostic.message, &pass_number]);
             }
         }
         self
@@ -403,11 +402,14 @@ pub fn check_rendered_output_with_meta(
                 diagnostics: vec![
                     Diagnostic::new(
                         DiagnosticSeverity::Error,
-                        DiagnosticCode::ErrRenderJsonDepthLimit,
-                        crate::fill(
-                            RENDERED_JSON_EXCEEDS,
-                            &[&MAX_JSON_NESTING_DEPTH, &line, &column, &byte_offset],
-                        ),
+                        crate::codes::ERR_RENDER_JSON_DEPTH_LIMIT,
+                        crate::codes::err_render_json_depth_limit(
+                            MAX_JSON_NESTING_DEPTH,
+                            line,
+                            column,
+                            byte_offset,
+                        )
+                        .message(),
                     )
                     .with_path(&meta.template)
                     .with_location(line, column),
@@ -421,8 +423,8 @@ pub fn check_rendered_output_with_meta(
 
             let diagnostic = Diagnostic::new(
                 DiagnosticSeverity::Error,
-                DiagnosticCode::ErrRenderJsonMalformed,
-                crate::fill(RENDERED_JSON_IS, &[&line, &column, &byte_offset]),
+                crate::codes::ERR_RENDER_JSON_MALFORMED,
+                format!("rendered JSON is invalid at line {line}, column {column}, byte offset {byte_offset}"),
             )
             .with_path(&meta.template)
             .with_location(line, column);
@@ -504,7 +506,7 @@ pub fn context_summary(
         }
     }
 
-    crate::fill(
+    sc_error::fill(
         EXPLICIT_CALLER_VALUES,
         &[
             &explicit.len(),
@@ -539,6 +541,46 @@ mod tests {
     };
 
     #[test]
+    fn malformed_json_diagnostic_keeps_the_exact_message() {
+        let error =
+            check_rendered_output(OutputFormat::Json, Path::new("message.json"), "{").unwrap_err();
+        assert_eq!(
+            error.diagnostics[0].message,
+            "rendered JSON is invalid at line 1, column 1, byte offset 1"
+        );
+    }
+
+    #[test]
+    fn composed_output_failure_retains_typed_detail_and_source() {
+        use std::error::Error as _;
+        let root = tempfile::tempdir().unwrap();
+        let template = root.path().join("payload.json.j2");
+        std::fs::write(&template, "{}").unwrap();
+        let request = crate::ComposeRequest::file(
+            template.clone(),
+            crate::ConfiningRoot::new(root.path()).unwrap(),
+            crate::ComposePolicy::default(),
+        );
+        let result = crate::ComposeResult {
+            rendered_text: "{".to_owned(),
+            resolve_result: crate::ResolveResult {
+                resolved_path: template,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let error = super::check_composed_output(&request, &result, true).unwrap_err();
+        let detail = error.detail::<super::OutputCheckError>().unwrap();
+        let source = error
+            .source()
+            .unwrap()
+            .downcast_ref::<super::OutputCheckError>()
+            .unwrap();
+        assert_eq!(detail.diagnostics, source.diagnostics);
+        assert_eq!(crate::diagnostics(&error), detail.diagnostics);
+    }
+
+    #[test]
     fn parser_accepts_json_document_shapes_and_whitespace() {
         for body in [" {\"name\":\"Ada\"} ", "[1, true, null]", "42", "\"text\""] {
             let checked =
@@ -566,7 +608,7 @@ mod tests {
         );
         assert_eq!(
             error.diagnostics[0].code,
-            crate::DiagnosticCode::ErrRenderJsonDepthLimit
+            crate::codes::ERR_RENDER_JSON_DEPTH_LIMIT
         );
     }
 
@@ -587,7 +629,7 @@ mod tests {
                     );
                     assert_eq!(
                         error.diagnostics[0].code,
-                        crate::DiagnosticCode::ErrRenderJsonDepthLimit
+                        crate::codes::ERR_RENDER_JSON_DEPTH_LIMIT
                     );
                 }
             }
@@ -607,7 +649,7 @@ mod tests {
             ));
             assert_eq!(
                 error.diagnostics[0].code,
-                crate::DiagnosticCode::ErrRenderJsonMalformed
+                crate::codes::ERR_RENDER_JSON_MALFORMED
             );
         }
     }
@@ -661,7 +703,7 @@ mod tests {
         .expect_err("malformed JSON");
         assert_eq!(
             error.diagnostics[0].code,
-            crate::DiagnosticCode::ErrRenderJsonMalformed
+            crate::codes::ERR_RENDER_JSON_MALFORMED
         );
     }
 

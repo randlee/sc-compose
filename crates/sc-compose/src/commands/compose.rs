@@ -3,8 +3,8 @@ use crate::cli::{LintArgs, Mode, RenderArgs, ResolveArgs, ValidateArgs};
 use crate::commands::{emit, emit_with};
 use crate::render_request::{RequestBlocks, build_request, build_root, read_block_pair};
 use anyhow::anyhow;
+use sc_composer::CompositionObserver;
 use sc_composer::to_forward_slash;
-use sc_composer::{CompositionObserver, DiagnosticCode};
 
 pub(crate) fn run_lint(
     args: &LintArgs,
@@ -19,8 +19,7 @@ pub(crate) fn run_lint(
     } else {
         build_root(&args.root)?
     };
-    let report =
-        sc_composer::lint(&args.templates, &root, &policy).map_err(CommandError::compose)?;
+    let report = sc_composer::lint(&args.templates, &root, &policy)?;
     let exit = match &report {
         sc_composer::LintReport::Named(named) => validation_exit(named.valid),
         sc_composer::LintReport::Repository(repository) => repository.exit_status,
@@ -89,8 +88,7 @@ pub(crate) fn run_render(
         sc_composer::compose_with_delimiters(&request, &open, &close, observer)
     } else {
         sc_composer::compose_with_observer(&request, observer)
-    }
-    .map_err(CommandError::compose)?;
+    }?;
     compose_output::finish_render(&request, &args.render, &result, context)
 }
 
@@ -102,13 +100,12 @@ pub(crate) fn run_resolve(
     if matches!(args.common.mode, Mode::File) {
         return Err(CommandError::coded(
             anyhow!("resolve is only supported in profile mode"),
-            DiagnosticCode::ErrConfigMode,
+            sc_composer::codes::ERR_CONFIG_MODE,
         ));
     }
     let (mut request, _) = build_request(&args.common, RequestBlocks::default(), None)?;
     context.apply_roots(&mut request);
-    let result = sc_composer::resolve_profile_with_observer(&request, observer)
-        .map_err(CommandError::compose)?;
+    let result = sc_composer::resolve_profile_with_observer(&request, observer)?;
     let payload = serde_json::json!({
         "resolved_path": to_forward_slash(&result.resolved_path),
         "search_trace": sc_composer::to_forward_slash_all(&result.attempted_paths),
@@ -135,10 +132,9 @@ pub(crate) fn run_validate(
         sc_composer::validate_multi_pass(&request, &policy, observer)
     } else {
         sc_composer::validate_with_observer(&request, observer)
-    }
-    .map_err(CommandError::compose)?;
+    }?;
     let lint_diagnostics = if args.lint {
-        sc_composer::lint_request(&request).map_err(CommandError::compose)?
+        sc_composer::lint_request(&request)?
     } else {
         Vec::new()
     };
@@ -147,13 +143,10 @@ pub(crate) fn run_validate(
         .any(|diagnostic| diagnostic.severity == sc_composer::DiagnosticSeverity::Error);
     if args.check_render {
         if args.all {
-            request = policy
-                .bind_resolved(&request, observer)
-                .map_err(CommandError::compose)?;
+            request = policy.bind_resolved(&request, observer)?;
         }
         let checked =
-            sc_composer::checked_validate_report(&request, &report, observer, lint_diagnostics)
-                .map_err(CommandError::compose)?;
+            sc_composer::checked_validate_report(&request, &report, observer, lint_diagnostics)?;
         return emit_with(
             context,
             || report_payload(&checked, checked.permits_emission()),

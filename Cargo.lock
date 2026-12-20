@@ -721,7 +721,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "sc-compose"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -732,6 +732,7 @@ dependencies = [
  "sc-compose-reports",
  "sc-composer",
  "sc-composer-beads",
+ "sc-error",
  "sc-observability",
  "sc-observability-types",
  "serde",
@@ -743,35 +744,37 @@ dependencies = [
 
 [[package]]
 name = "sc-compose-config"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "sc-config",
+ "sc-error",
  "serde_json",
  "tempfile",
 ]
 
 [[package]]
 name = "sc-compose-packs"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "sc-compose-config",
  "sc-composer",
+ "sc-error",
  "serde",
  "serde_json",
  "strsim",
  "tempfile",
- "thiserror",
 ]
 
 [[package]]
 name = "sc-compose-py"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "pyo3",
  "sc-compose-config",
  "sc-compose-packs",
  "sc-compose-reports",
  "sc-composer",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",
@@ -779,14 +782,14 @@ dependencies = [
 
 [[package]]
 name = "sc-compose-reports"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "glob",
  "sc-composer",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",
- "thiserror",
  "time",
  "toml 0.9.11+spec-1.1.0",
  "yaml_serde",
@@ -794,10 +797,11 @@ dependencies = [
 
 [[package]]
 name = "sc-composer"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "minijinja",
  "quick-xml",
+ "sc-error",
  "sc-sha",
  "serde",
  "serde_json",
@@ -811,10 +815,11 @@ dependencies = [
 
 [[package]]
 name = "sc-composer-beads"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "process-wrap",
  "sc-composer",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",
@@ -824,11 +829,12 @@ dependencies = [
 
 [[package]]
 name = "sc-composer-beads-python"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "pyo3",
  "sc-compose-config",
  "sc-composer-beads",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",
@@ -844,6 +850,10 @@ dependencies = [
  "serde_json",
  "toml 0.9.11+spec-1.1.0",
 ]
+
+[[package]]
+name = "sc-error"
+version = "0.1.0"
 
 [[package]]
 name = "sc-lint-attributes"
@@ -894,14 +904,14 @@ dependencies = [
 
 [[package]]
 name = "sc-sha"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "sha2",
 ]
 
 [[package]]
 name = "sc-sha-go"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "sc-sha",
  "serde",
@@ -912,7 +922,7 @@ dependencies = [
 
 [[package]]
 name = "sc-sha-python"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "pyo3",
  "sc-sha",

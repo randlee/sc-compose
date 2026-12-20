@@ -1,4 +1,8 @@
 #[cfg(test)]
+#[path = "../../test-support/catalog_json.rs"]
+pub mod catalog_json;
+
+#[cfg(test)]
 #[path = "../../test-support/bounded_command.rs"]
 mod bounded_command;
 
@@ -21,7 +25,7 @@ mod render_request;
 use anyhow::{Result, anyhow};
 use clap::error::ErrorKind;
 use mimalloc::MiMalloc;
-use sc_composer::{Diagnostic, DiagnosticCode};
+use sc_composer::Diagnostic;
 use serde::Serialize;
 use std::io::Write as _;
 
@@ -101,7 +105,7 @@ fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
 
     let command_error = CommandError::coded(
         anyhow!(rendered.trim_end().to_owned()),
-        DiagnosticCode::ErrConfigParse,
+        sc_composer::codes::ERR_CONFIG_PARSE,
     );
     if wants_json {
         report_error(&command_error, true, None)
@@ -122,7 +126,7 @@ where
     let context = match config_context::CommandContext::load(cli) {
         Ok(context) => context,
         Err(error) => {
-            let error = CommandError::coded(error, DiagnosticCode::ErrConfigParse);
+            let error = CommandError::coded(error, sc_composer::codes::ERR_CONFIG_PARSE);
             return report_error(&error, wants_json, None);
         }
     };
@@ -239,10 +243,8 @@ fn report_error(
 ) -> i32 {
     let mut diagnostics = error.diagnostics.clone();
     let is_escape = |diagnostic: &Diagnostic| {
-        matches!(
-            diagnostic.code,
-            DiagnosticCode::ErrResolveEscape | DiagnosticCode::ErrIncludeEscape
-        )
+        diagnostic.code == sc_composer::codes::ERR_RESOLVE_ESCAPE
+            || diagnostic.code == sc_composer::codes::ERR_INCLUDE_ESCAPE
     };
     let escaped = error.show_allowed_roots && diagnostics.iter().any(is_escape);
     let roots = context
@@ -288,10 +290,7 @@ mod serialization_failure_regression {
             error.exit_code,
             crate::exit_codes::VALIDATION_OR_RENDER_FAIL
         );
-        assert_eq!(
-            error.diagnostic_code,
-            Some(sc_composer::DiagnosticCode::ErrRenderWrite)
-        );
+        assert_eq!(error.code, Some(sc_composer::codes::ERR_RENDER_WRITE));
         assert!(error.error.downcast_ref::<serde_json::Error>().is_some());
     }
 }
@@ -322,13 +321,78 @@ mod json_write_failure_tests {
             error.exit_code,
             crate::exit_codes::VALIDATION_OR_RENDER_FAIL
         );
-        assert_eq!(
-            error.diagnostic_code,
-            Some(sc_composer::DiagnosticCode::ErrRenderWrite)
-        );
+        assert_eq!(error.code, Some(sc_composer::codes::ERR_RENDER_WRITE));
         assert_eq!(
             error.error.downcast_ref::<std::io::Error>().unwrap().kind(),
             std::io::ErrorKind::BrokenPipe
+        );
+    }
+}
+
+#[cfg(test)]
+mod catalog_overlay_tests {
+    use crate::catalog_json::{CLASS_OVERRIDDEN, assert_snapshot, errors_path, overlay_value};
+
+    fn source_files(root: &std::path::Path, paths: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(root).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                source_files(&path, paths);
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                paths.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn committed_cli_overlay_matches_the_class_table() {
+        let codes: Vec<_> = sc_composer::codes::ALL
+            .iter()
+            .chain(sc_composer_beads::codes::ALL)
+            .chain(sc_compose_config::codes::ALL)
+            .collect();
+        for wire in CLASS_OVERRIDDEN {
+            assert!(
+                codes.iter().any(|code| code.wire() == *wire),
+                "unknown omitted wire {wire}"
+            );
+        }
+        let entries: Vec<_> = codes
+            .iter()
+            .filter(|code| !CLASS_OVERRIDDEN.contains(&code.wire()))
+            .map(|code| {
+                let status = crate::exit_codes::CLASS_EXIT
+                    .iter()
+                    .find_map(|(class, status)| (*class == code.class()).then_some(*status))
+                    .unwrap_or(crate::exit_codes::VALIDATION_OR_RENDER_FAIL);
+                (code.wire(), serde_json::json!(status))
+            })
+            .collect();
+        assert_snapshot(
+            &errors_path(env!("CARGO_MANIFEST_DIR"), "sc-compose.cli.overlay.json"),
+            &overlay_value("sc-compose", "exit_status", &entries, CLASS_OVERRIDDEN),
+        );
+        let mut paths = Vec::new();
+        source_files(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../sc-composer/src"),
+            &mut paths,
+        );
+        paths.sort();
+        let sites: usize = paths
+            .iter()
+            .map(|path| {
+                let source = std::fs::read_to_string(path).unwrap();
+                source
+                    .split("#[cfg(test)]")
+                    .next()
+                    .unwrap()
+                    .matches(".with_class(")
+                    .count()
+            })
+            .sum();
+        assert_eq!(
+            sites, 14,
+            "reconcile CLASS_OVERRIDDEN with composer-sites.md section 2"
         );
     }
 }

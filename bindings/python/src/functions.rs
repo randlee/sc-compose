@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::convert::{collect_optional, extract_pass_contexts, json_to_py, py_to_json_value};
 use crate::enums::parse_extract_format;
 use crate::errors::{
-    checked_compose_error_to_pyerr, coded_error, coded_error_with_hints, compose_error_to_pyerr,
+    checked_compose_error_to_pyerr, coded_error_with_hints, compose_error_to_pyerr,
     extract_error_to_pyerr, output_check_error_to_pyerr, parse_error, roots_err,
     write_error_to_pyerr,
 };
@@ -204,7 +204,7 @@ fn extract_variables(
         crate::convert::extract_variable_names(value, name).map_err(|error| {
             coded_error_with_hints(
                 format!("invalid extraction {name} filter: {error}"),
-                sc_composer::DiagnosticCode::ErrExtractInvalidRequest,
+                Some(sc_composer::codes::ERR_EXTRACT_INVALID_REQUEST),
                 vec![format!("use valid variable names in the {name} filter")],
             )
         })
@@ -323,10 +323,8 @@ fn collect_variables(
         .into_iter()
         .map(|entry| {
             sc_composer::parse_variable_entry(&entry).map_err(|error| {
-                coded_error(
-                    format!("invalid `--var` value `{entry}`: {}", error.message()),
-                    error.code(),
-                )
+                let message = format!("invalid `--var` value `{entry}`: {}", error.message());
+                compose_error_to_pyerr(error.with_message(message))
             })
         })
         .collect::<PyResult<Vec<_>>>()?;

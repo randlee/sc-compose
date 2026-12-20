@@ -1,16 +1,18 @@
 use crate::messages::{
     EXAMPLE_PACK_NAME, FAILED_TO_COPY, FAILED_TO_CREATE, FAILED_TO_CREATE_2, FAILED_TO_ENUMERATE,
     FAILED_TO_INSPECT, FAILED_TO_PARSE, FAILED_TO_READ_2, FAILED_TO_RESOLVE, FAILED_TO_RESOLVE_2,
-    FAILED_TO_WRITE, INVALID_TEMPLATE_JSON,
+    FAILED_TO_WRITE, INVALID_TEMPLATE_JSON, PACK_DEST_INSIDE, PACK_DIR_SYMLINK, PACK_INVALID_NAME,
+    PACK_NO_NAME, PACK_NOT_REGULAR, PACK_NOT_RENDERABLE, PACK_ROLLBACK_FAILED, PACK_STORE_REQUIRED,
+    PACK_SYMLINK,
 };
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{PackError, PackErrorKind, Result, ctx};
+use crate::{PackError, Result, ctx, review};
 
-macro_rules! pack_error { ($($arg:tt)*) => { PackError::Classified { kind: PackErrorKind::InvalidName, message: format!($($arg)*) } }; }
+macro_rules! pack_error { ($($arg:tt)*) => { sc_composer::codes::err_config_parse(format!($($arg)*)) }; }
 use sc_composer::{InputValue, VariableName, is_j2_template};
 use serde::Deserialize;
 
@@ -104,9 +106,10 @@ impl TemplateStore {
                 StoreKind::Examples => "an examples",
                 StoreKind::Templates => "a templates",
             };
-            Err(pack_error!(
-                "TemplateStore::{operation} requires {noun} store"
-            ))
+            Err(sc_composer::codes::err_config_parse(sc_error::fill(
+                PACK_STORE_REQUIRED,
+                &[&operation, &noun],
+            )))
         }
     }
 
@@ -187,10 +190,10 @@ impl TemplateStore {
             .is_symlink()
             && source.is_dir()
         {
-            return Err(pack_error!(
-                "directory symlink is not supported: {}",
-                source.display()
-            ));
+            return Err(sc_composer::codes::err_config_parse(sc_error::fill(
+                PACK_DIR_SYMLINK,
+                &[&source.display()],
+            )));
         }
 
         let source =
@@ -200,9 +203,7 @@ impl TemplateStore {
         } else {
             let name = default_pack_name(&source);
             if name.is_empty() {
-                return Err(pack_error!(
-                    "source has no usable name; pass an explicit name"
-                ));
+                return Err(sc_composer::codes::err_config_parse(PACK_NO_NAME));
             }
             name
         };
@@ -211,9 +212,7 @@ impl TemplateStore {
         let root = fs::canonicalize(&self.source_dir)
             .map_err(ctx(FAILED_TO_RESOLVE_2, &[&self.source_dir.display()]))?;
         if source.is_dir() && root.join(&pack_name).starts_with(&source) {
-            return Err(pack_error!(
-                "destination must be outside the source directory"
-            ));
+            return Err(sc_composer::codes::err_config_parse(PACK_DEST_INSIDE));
         }
 
         copy_import(&source, &destination)?;
@@ -308,9 +307,10 @@ fn validate_pack_name(name: &str) -> Result<()> {
         || name.contains(['/', '\\', '\0'])
         || drive_prefix
     {
-        return Err(pack_error!(
-            "invalid template pack name {name:?}; use a single name without path separators or a drive prefix"
-        ));
+        return Err(sc_composer::codes::err_config_parse(sc_error::fill(
+            PACK_INVALID_NAME,
+            &[&format!("{name:?}")],
+        )));
     }
     Ok(())
 }
@@ -359,20 +359,18 @@ fn default_pack_name(source: &Path) -> String {
 
 fn example_name_collision_error(name: &str, mut paths: Vec<PathBuf>) -> PackError {
     paths.sort();
-    PackError::Classified {
-        kind: PackErrorKind::Collision,
-        message: sc_composer::fill(
-            EXAMPLE_PACK_NAME,
-            &[
-                &name,
-                &paths
-                    .iter()
-                    .map(|path| path.display().to_string())
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            ],
-        ),
-    }
+    sc_composer::codes::err_config_pack_not_renderable(sc_error::fill(
+        EXAMPLE_PACK_NAME,
+        &[
+            &name,
+            &paths
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", "),
+        ],
+    ))
+    .with_detail(review("rename one colliding example"))
 }
 
 fn load_manifest(path: &Path) -> Result<TemplateManifest> {
@@ -398,9 +396,11 @@ fn validate_manifest_defaults(
         .map(|(key, value)| {
             VariableName::new(key.clone())
                 .map(|name| (name, value))
-                .map_err(|error| PackError::Classified {
-                    kind: PackErrorKind::Manifest,
-                    message: sc_composer::fill(INVALID_TEMPLATE_JSON, &[&key, &error]),
+                .map_err(|error| {
+                    sc_composer::codes::err_config_parse(sc_error::fill(
+                        INVALID_TEMPLATE_JSON,
+                        &[&key, &error],
+                    ))
                 })
         })
         .collect()
@@ -420,19 +420,38 @@ fn resolve_template_entrypoint(path: &Path) -> Result<PathBuf> {
 
     match templates.len() {
         1 => Ok(templates.remove(0)),
-        count => Err(PackError::TemplateCount {
-            path: path.to_path_buf(),
-            count,
-        }),
+        count => {
+            let hint = if count == 0 {
+                "add a root .j2 file"
+            } else {
+                "keep exactly one root .j2 file"
+            };
+            Err(
+                sc_composer::codes::err_config_pack_not_renderable(sc_error::fill(
+                    PACK_NOT_RENDERABLE,
+                    &[&path.display(), &count],
+                ))
+                .with_detail(review(hint)),
+            )
+        }
     }
 }
 
 fn copy_import(source: &Path, destination: &Path) -> Result<()> {
     fs::create_dir(destination).map_err(|error| {
         if error.kind() == std::io::ErrorKind::AlreadyExists {
-            PackError::AlreadyExists {
-                destination: destination.to_path_buf(),
-            }
+            sc_composer::codes::err_config_template_exists(destination.display()).with_detail(
+                sc_composer::RecoveryHints(vec![
+                    sc_composer::RecoveryHint::new(sc_composer::RecoveryHintKind::InspectPath {
+                        path: destination.to_path_buf(),
+                    }),
+                    sc_composer::RecoveryHint::new(
+                        sc_composer::RecoveryHintKind::ReviewConfiguration {
+                            key: "delete the existing template or use a different name".to_owned(),
+                        },
+                    ),
+                ]),
+            )
         } else {
             ctx(FAILED_TO_CREATE_2, &[&destination.display()])(error)
         }
@@ -456,11 +475,8 @@ fn finish_import(
 ) -> Result<()> {
     if let Err(error) = result {
         if let Err(cleanup) = cleanup() {
-            return Err(PackError::Rollback {
-                path: destination.to_path_buf(),
-                source: Box::new(error),
-                cleanup,
-            });
+            let message = sc_error::fill(PACK_ROLLBACK_FAILED, &[&destination.display(), &cleanup]);
+            return Err(error.clone().with_message(&message).with_source(error));
         }
         return Err(error);
     }
@@ -477,10 +493,10 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
             .map_err(ctx(FAILED_TO_INSPECT, &[&source_path.display()]))?
             .is_symlink()
         {
-            return Err(pack_error!(
-                "symlink is not supported: {}",
-                source_path.display()
-            ));
+            return Err(sc_composer::codes::err_config_parse(sc_error::fill(
+                PACK_SYMLINK,
+                &[&source_path.display()],
+            )));
         }
         if source_path.is_dir() {
             fs::create_dir(&destination_path)
@@ -496,7 +512,10 @@ fn copy_directory_recursive(source: &Path, destination: &Path) -> Result<()> {
 fn copy_file(source: &Path, destination: &Path, context: &Path) -> Result<()> {
     let metadata = fs::metadata(source).map_err(ctx(FAILED_TO_INSPECT, &[&source.display()]))?;
     if !metadata.is_file() {
-        return Err(pack_error!("not a regular file: {}", source.display()));
+        return Err(sc_composer::codes::err_config_parse(sc_error::fill(
+            PACK_NOT_REGULAR,
+            &[&source.display()],
+        )));
     }
     fs::copy(source, destination).map(|_| ()).map_err(ctx(
         FAILED_TO_COPY,
@@ -517,29 +536,55 @@ mod import_name_tests {
 
 #[cfg(test)]
 mod failure_regressions {
-    use super::{PackError, copy_import, finish_import, validate_manifest_defaults};
+    use super::{copy_import, finish_import, validate_manifest_defaults};
     use crate::fs_fixture::temp_root;
     use std::collections::BTreeMap;
     use std::{error::Error, io};
 
     #[test]
     fn rollback_failure_retains_original_copy_cause() {
-        let original = PackError::Context {
-            context: "copy operation".into(),
-            source: Box::new(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "copy denied",
-            )),
-        };
+        let original = sc_composer::codes::err_config_read("copy operation").with_source(
+            io::Error::new(io::ErrorKind::PermissionDenied, "copy denied"),
+        );
         let destination = std::path::Path::new("controlled-destination");
         let error = finish_import(Err(original), destination, || {
             Err(io::Error::other("cleanup denied"))
         })
         .unwrap_err();
+        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_READ));
         let cause = error.source().expect("original import failure");
         assert!(cause.to_string().contains("copy operation"), "{cause}");
         assert!(cause.source().unwrap().to_string().contains("copy denied"));
         assert!(error.to_string().contains("cleanup denied"));
+    }
+
+    #[test]
+    fn rollback_preserves_already_exists_code_and_original_hints() {
+        let original_hints = sc_composer::RecoveryHints(vec![sc_composer::RecoveryHint::new(
+            sc_composer::RecoveryHintKind::InspectPath {
+                path: std::path::PathBuf::from("original-destination"),
+            },
+        )]);
+        let original = sc_composer::codes::err_config_template_exists("original-destination")
+            .with_detail(original_hints.clone());
+        let destination = std::path::Path::new("partial-import");
+        let error = finish_import(Err(original), destination, || {
+            Err(io::Error::other("cleanup denied"))
+        })
+        .unwrap_err();
+
+        assert_eq!(
+            error.code(),
+            Some(sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS)
+        );
+        assert_eq!(
+            error.message(),
+            "failed to remove partial import partial-import: cleanup denied"
+        );
+        assert_eq!(
+            sc_composer::recovery_hints(&error),
+            original_hints.0.as_slice()
+        );
     }
 
     #[test]
@@ -550,10 +595,9 @@ mod failure_regressions {
         std::fs::write(&source, "hello").unwrap();
         std::fs::create_dir(&destination).unwrap();
         let error = copy_import(&source, &destination).unwrap_err();
-        assert_eq!(error.kind(), crate::PackErrorKind::AlreadyExists);
         assert_eq!(
             error.code(),
-            sc_composer::DiagnosticCode::ErrConfigTemplateExists
+            Some(sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS)
         );
     }
 
@@ -564,7 +608,6 @@ mod failure_regressions {
             serde_json::Value::Null,
         )]))
         .unwrap_err();
-        assert_eq!(error.kind(), crate::PackErrorKind::Manifest);
-        assert_eq!(error.code(), sc_composer::DiagnosticCode::ErrConfigParse);
+        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
     }
 }

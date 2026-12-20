@@ -1,23 +1,18 @@
-use crate::messages::{
-    EXTRA_PROVIDED_VARIABLE, INCLUDED_FILE_HAS, INCLUDED_TEMPLATE_JSON, LEGACY_JSON_ESCAPE,
-    ROOT_TEMPLATE_HAS, UNBOUND_VARIABLE, UNDECLARED_REFERENCED_TOKEN, VARIABLE_NOT_PROVIDED,
-};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::ExpandedTemplate;
-use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
+use crate::diagnostics::{Diagnostic, DiagnosticSeverity};
 use crate::discovery::{ScanMode, discover_tokens_for};
 use crate::frontmatter::parse_template_document;
 use crate::is_json_template_path;
-use crate::renderer::JSON_LEGACY_WARNING;
 use crate::types::{ComposeRequest, UnknownVariablePolicy, VariableName, VariableSource};
 
 use super::ValidationState;
 
 fn at(
     severity: DiagnosticSeverity,
-    code: DiagnosticCode,
+    code: sc_error::Code,
     message: impl Into<String>,
     path: &Path,
 ) -> Diagnostic {
@@ -36,8 +31,8 @@ pub(super) fn collect_policy_diagnostics(
     if expanded.text.trim().is_empty() {
         errors.push(at(
             DiagnosticSeverity::Error,
-            DiagnosticCode::ErrValEmpty,
-            "template body is empty",
+            crate::codes::ERR_VAL_EMPTY,
+            crate::codes::ERR_VAL_EMPTY.message(),
             resolved_path,
         ));
     }
@@ -55,16 +50,16 @@ pub(super) fn collect_policy_diagnostics(
     errors.extend(super::required_paths::required_path_diagnostics(state));
 
     for variable in undeclared_referenced_variables(state) {
-        let diagnostic = Diagnostic::new(
+        let diagnostic = at(
             if request.policy.strict_undeclared_variables {
                 DiagnosticSeverity::Error
             } else {
                 DiagnosticSeverity::Warning
             },
-            DiagnosticCode::ErrValUndeclaredToken,
-            crate::fill(UNDECLARED_REFERENCED_TOKEN, &[&variable]),
-        )
-        .with_path(resolved_path.to_path_buf());
+            crate::codes::ERR_VAL_UNDECLARED_TOKEN,
+            crate::codes::err_val_undeclared_token(&variable).message(),
+            resolved_path,
+        );
 
         if request.policy.strict_undeclared_variables {
             errors.push(diagnostic);
@@ -96,8 +91,8 @@ fn json_mode_diagnostics(
         if mode_is_declared {
             errors.push(at(
                 DiagnosticSeverity::Error,
-                DiagnosticCode::ErrJsonEscapeModeNonJson,
-                "JSON escape mode is only valid for JSON templates",
+                crate::codes::ERR_JSON_ESCAPE_MODE_NON_JSON,
+                crate::codes::ERR_JSON_ESCAPE_MODE_NON_JSON.message(),
                 resolved_path,
             ));
         }
@@ -116,8 +111,8 @@ fn json_mode_diagnostics(
     if legacy_mode {
         warnings.push(at(
             DiagnosticSeverity::Warning,
-            DiagnosticCode::WarnJsonLegacyEscapeMode,
-            JSON_LEGACY_WARNING,
+            crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE,
+            crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE.message(),
             resolved_path,
         ));
         for placeholder in crate::template_scanner::quoted_placeholders(&expanded.text) {
@@ -131,8 +126,8 @@ fn json_mode_diagnostics(
             {
                 errors.push(at(
                     DiagnosticSeverity::Error,
-                    DiagnosticCode::ErrJsonLegacyNonString,
-                    crate::fill(LEGACY_JSON_ESCAPE, &[&name]),
+                    crate::codes::ERR_JSON_LEGACY_NON_STRING,
+                    crate::codes::err_json_legacy_non_string(&name).message(),
                     resolved_path,
                 ));
             }
@@ -169,16 +164,14 @@ fn json_mode_include_conflict_diagnostics(
             Some(
                 Diagnostic::new(
                     DiagnosticSeverity::Error,
-                    DiagnosticCode::ErrJsonModeIncludeConflict,
-                    crate::fill(
-                        INCLUDED_TEMPLATE_JSON,
-                        &[
-                            &resolved_path.display(),
-                            &serde_json::json!(root_mode),
-                            &path.display(),
-                            &serde_json::json!(included_mode),
-                        ],
-                    ),
+                    crate::codes::ERR_JSON_MODE_INCLUDE_CONFLICT,
+                    crate::codes::err_json_mode_include_conflict(
+                        resolved_path.display(),
+                        serde_json::json!(root_mode),
+                        path.display(),
+                        serde_json::json!(included_mode),
+                    )
+                    .message(),
                 )
                 .with_path(resolved_path.to_path_buf())
                 .with_include_chain(include_chain),
@@ -223,8 +216,8 @@ fn push_unbound_variable_diagnostics(
 
         let diagnostic = at(
             severity,
-            DiagnosticCode::ErrValUnboundVariable,
-            crate::fill(UNBOUND_VARIABLE, &[&variable]),
+            crate::codes::ERR_VAL_UNBOUND_VARIABLE,
+            format!("unbound variable: {variable}"),
             resolved_path,
         );
 
@@ -263,8 +256,8 @@ fn push_extra_input_diagnostics(
     for variable in provided_variables.difference(&declared_or_referenced) {
         let diagnostic = at(
             severity,
-            DiagnosticCode::ErrValExtraInput,
-            crate::fill(EXTRA_PROVIDED_VARIABLE, &[&variable]),
+            crate::codes::ERR_VAL_EXTRA_INPUT,
+            crate::codes::err_val_extra_input(variable).message(),
             resolved_path,
         );
 
@@ -286,19 +279,20 @@ pub(super) fn missing_frontmatter_warnings_for_path(
             if !frontmatters.is_empty() || !file_references_variables(path, expanded, mode) {
                 return None;
             }
-            let message = if path == resolved_path {
-                crate::fill(ROOT_TEMPLATE_HAS, &[&resolved_path.display()])
+            let subject = if path == resolved_path {
+                "root template"
             } else {
-                crate::fill(INCLUDED_FILE_HAS, &[&path.display()])
+                "included file"
             };
-            Some(
-                Diagnostic::new(
-                    DiagnosticSeverity::Warning,
-                    DiagnosticCode::ErrValMissingFrontmatter,
-                    message,
-                )
-                .with_path(path.clone()),
-            )
+            let message = crate::codes::err_val_missing_frontmatter(subject, path.display())
+                .message()
+                .to_owned();
+            Some(at(
+                DiagnosticSeverity::Warning,
+                crate::codes::ERR_VAL_MISSING_FRONTMATTER,
+                message,
+                path,
+            ))
         })
         .collect()
 }
@@ -357,8 +351,8 @@ fn default_usage_diagnostics(state: &ValidationState) -> Vec<Diagnostic> {
                 serde_json::to_string(value).unwrap_or_else(|_| "<unprintable>".to_owned());
             let diagnostic = Diagnostic::new(
                 DiagnosticSeverity::Info,
-                DiagnosticCode::InfoValDefaultUsed,
-                crate::fill(VARIABLE_NOT_PROVIDED, &[&variable, &value_json]),
+                crate::codes::INFO_VAL_DEFAULT_USED,
+                crate::codes::info_val_default_used(variable, &value_json).message(),
             );
 
             Some(if carries_origin {
@@ -462,7 +456,7 @@ mod tests {
         assert_has_code, file_request, file_request_with_policy, validate_template,
     };
     use crate::types::{ComposePolicy, UnknownVariablePolicy};
-    use crate::{DiagnosticCode, DiagnosticSeverity, ExpandedTemplate, OutputFormat, validate};
+    use crate::{DiagnosticSeverity, ExpandedTemplate, OutputFormat, validate};
 
     use super::missing_frontmatter_warnings_for_path;
 
@@ -502,7 +496,7 @@ mod tests {
                 .unwrap_or_else(|error| panic!("validation failed for {file}: {error}"));
             assert!(
                 !report.errors.iter().any(|diagnostic| {
-                    diagnostic.code == DiagnosticCode::ErrJsonEscapeModeNonJson
+                    diagnostic.code == crate::codes::ERR_JSON_ESCAPE_MODE_NON_JSON
                 }),
                 "JSON path misclassified by validation for {file}: {report:?}"
             );
@@ -522,7 +516,7 @@ mod tests {
             report
                 .warnings
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUndeclaredToken })
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_UNDECLARED_TOKEN })
         );
     }
 
@@ -565,7 +559,7 @@ mod tests {
                     report
                         .warnings
                         .iter()
-                        .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValUnboundVariable),
+                        .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_UNBOUND_VARIABLE),
                     "{label}: {report:?}"
                 );
             } else {
@@ -574,7 +568,7 @@ mod tests {
                         .errors
                         .iter()
                         .filter(
-                            |diagnostic| diagnostic.code == DiagnosticCode::ErrValUnboundVariable
+                            |diagnostic| diagnostic.code == crate::codes::ERR_VAL_UNBOUND_VARIABLE
                         )
                         .count(),
                     1,
@@ -622,11 +616,11 @@ mod tests {
             let has_unbound_error = report
                 .errors
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValUnboundVariable);
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_UNBOUND_VARIABLE);
             let has_extra_input_error = report
                 .errors
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValExtraInput);
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_EXTRA_INPUT);
             assert_eq!(
                 has_unbound_error, expect_unbound_error,
                 "{label}: {report:?}"
@@ -666,7 +660,7 @@ mod tests {
             !report
                 .warnings
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValUnboundVariable)
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_UNBOUND_VARIABLE)
         );
     }
 
@@ -698,13 +692,13 @@ mod tests {
             report
                 .errors
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUnboundVariable })
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_UNBOUND_VARIABLE })
         );
         assert!(
             report
                 .errors
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUndeclaredToken })
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_UNDECLARED_TOKEN })
         );
     }
 
@@ -724,7 +718,10 @@ mod tests {
         .unwrap();
 
         assert!(!report.ok);
-        assert_eq!(report.errors[0].code, DiagnosticCode::ErrValUndeclaredToken);
+        assert_eq!(
+            report.errors[0].code,
+            crate::codes::ERR_VAL_UNDECLARED_TOKEN
+        );
     }
 
     #[test]
@@ -735,7 +732,7 @@ mod tests {
             BTreeMap::new(),
         );
 
-        assert_has_code(&report.warnings, DiagnosticCode::ErrValMissingFrontmatter);
+        assert_has_code(&report.warnings, crate::codes::ERR_VAL_MISSING_FRONTMATTER);
     }
 
     #[test]
@@ -773,7 +770,7 @@ mod tests {
                 .warnings
                 .iter()
                 .filter(|diagnostic| {
-                    diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
+                    diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER
                         && diagnostic
                             .path
                             .as_ref()
@@ -798,7 +795,7 @@ mod tests {
                 .warnings
                 .iter()
                 .filter(|diagnostic| {
-                    diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
+                    diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER
                         && diagnostic
                             .path
                             .as_ref()
@@ -847,7 +844,7 @@ mod tests {
         );
 
         assert!(warnings.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
+            diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER
                 && diagnostic
                     .path
                     .as_ref()
@@ -877,7 +874,7 @@ mod tests {
         let warnings = missing_frontmatter_warnings_for_path(&resolved.resolved_path, &expanded);
 
         assert!(warnings.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
+            diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER
                 && diagnostic
                     .path
                     .as_ref()
@@ -914,7 +911,7 @@ mod tests {
             report
                 .errors
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValExtraInput)
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_EXTRA_INPUT)
         );
     }
 
@@ -944,7 +941,7 @@ mod tests {
         let report = validate(&request).unwrap();
         assert!(report.ok);
         assert!(report.warnings.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValExtraInput
+            diagnostic.code == crate::codes::ERR_VAL_EXTRA_INPUT
                 && diagnostic.severity == DiagnosticSeverity::Warning
         }));
         assert!(report.errors.is_empty());
@@ -980,7 +977,7 @@ mod tests {
             !report
                 .errors
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValExtraInput)
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_EXTRA_INPUT)
         );
     }
 
@@ -1001,7 +998,7 @@ mod tests {
                 .warnings
                 .iter()
                 .any(|diagnostic| diagnostic.severity == DiagnosticSeverity::Info
-                    && diagnostic.code == DiagnosticCode::InfoValDefaultUsed)
+                    && diagnostic.code == crate::codes::INFO_VAL_DEFAULT_USED)
         );
     }
 
@@ -1032,7 +1029,7 @@ mod tests {
             !report
                 .errors
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValExtraInput)
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_EXTRA_INPUT)
         );
     }
 
@@ -1048,7 +1045,7 @@ mod tests {
             report
                 .errors
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValEmpty)
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_EMPTY)
         );
     }
 
@@ -1062,10 +1059,10 @@ mod tests {
 
         let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
-        assert_eq!(report.warnings[0].code, DiagnosticCode::InfoValDefaultUsed);
+        assert_eq!(report.warnings[0].code, crate::codes::INFO_VAL_DEFAULT_USED);
         assert_eq!(
             report.warnings[1].code,
-            DiagnosticCode::ErrValUndeclaredToken
+            crate::codes::ERR_VAL_UNDECLARED_TOKEN
         );
     }
 
@@ -1091,8 +1088,8 @@ mod tests {
         let report = validate(&request).unwrap();
         assert_eq!(
             report.warnings[0].code,
-            DiagnosticCode::ErrValUndeclaredToken
+            crate::codes::ERR_VAL_UNDECLARED_TOKEN
         );
-        assert_eq!(report.warnings[1].code, DiagnosticCode::ErrValExtraInput);
+        assert_eq!(report.warnings[1].code, crate::codes::ERR_VAL_EXTRA_INPUT);
     }
 }

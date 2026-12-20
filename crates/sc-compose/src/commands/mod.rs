@@ -11,7 +11,7 @@ pub(crate) mod verify;
 pub(crate) mod workspace;
 
 use anyhow::anyhow;
-use sc_composer::{DiagnosticCode, RecoveryHint, RecoveryHintKind};
+use sc_composer::{RecoveryHint, RecoveryHintKind};
 
 use crate::{CommandError, print_json};
 use sc_compose_packs::TemplateMeta;
@@ -73,7 +73,7 @@ fn print_pack_list(
 fn pack_not_found_error(kind: &str, name: &str, list_command: &str) -> CommandError {
     CommandError::coded_with_hints(
         anyhow!("{kind} pack `{name}` was not found"),
-        DiagnosticCode::ErrConfigPackNotFound,
+        sc_composer::codes::ERR_CONFIG_PACK_NOT_FOUND,
         vec![RecoveryHint::new(RecoveryHintKind::RunCommand {
             command: list_command.to_owned(),
         })],
@@ -83,15 +83,9 @@ fn pack_not_found_error(kind: &str, name: &str, list_command: &str) -> CommandEr
 fn store_root_error(error: anyhow::Error, env_var: &'static str) -> CommandError {
     CommandError::coded_with_hints(
         error,
-        DiagnosticCode::ErrConfigParse,
+        sc_composer::codes::ERR_CONFIG_PARSE,
         vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
             key: format!("set {env_var}"),
         })],
     )
-}
-
-fn pack_error(error: sc_compose_packs::PackError) -> CommandError {
-    let code = error.code();
-    let hints = error.recovery_hints();
-    CommandError::coded_with_hints(error.into(), code, hints)
 }

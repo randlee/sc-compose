@@ -1,5 +1,6 @@
 //! Layered configuration for sc-compose deliverables.
 
+pub mod codes;
 mod load;
 
 pub use load::load;
@@ -64,13 +65,8 @@ impl LoadContext {
 /// # Errors
 /// Returns an I/O error if the workspace or current directory cannot be resolved.
 pub fn load_from(start: &Path) -> std::io::Result<Settings> {
-    let root = start.canonicalize()?;
-    let mut context = LoadContext::from_process(root)?;
-    context.workspace_display_root = Some(if start.is_absolute() {
-        start.to_path_buf()
-    } else {
-        context.current_dir.join(start)
-    });
+    let mut context = LoadContext::from_process(start.canonicalize()?)?;
+    context.workspace_display_root = Some(context.current_dir.join(start));
     Ok(load(&context))
 }
 
@@ -85,6 +81,14 @@ fn env_path(environment: &[(OsString, OsString)], name: &str) -> Option<PathBuf>
                         .is_some_and(|key| key.eq_ignore_ascii_case(name)))
         })
         .map(|(_, value)| PathBuf::from(value))
+}
+
+pub(crate) fn default_log_root(current_dir: &Path) -> PathBuf {
+    current_dir.join(".sc-compose")
+}
+
+pub(crate) fn usable_path(path: &Path) -> bool {
+    !path.as_os_str().is_empty() && path.as_os_str().to_str().is_some()
 }
 
 /// Origin of an effective setting.
@@ -180,28 +184,28 @@ impl ConfigWarning {
     /// Format the stable code and warning text for human output.
     #[must_use]
     pub fn coded_message(&self) -> String {
-        format!("{}: {self}", self.code())
+        format!("{}: {self}", self.code().wire())
     }
 
     /// Project the public warning fields used by language adapters.
     #[must_use]
     pub fn fields(&self) -> BTreeMap<String, String> {
         BTreeMap::from([
-            ("code".to_owned(), self.code().to_owned()),
+            ("code".to_owned(), self.code().wire().to_owned()),
             ("message".to_owned(), self.to_string()),
         ])
     }
 
     /// Stable diagnostic code.
     #[must_use]
-    pub const fn code(&self) -> &'static str {
+    pub const fn code(&self) -> sc_error::Code {
         match self {
-            Self::FileUnparsable { .. } => "WARN_CONFIG_FILE_UNPARSABLE",
-            Self::FileUnreadable { .. } => "WARN_CONFIG_FILE_UNREADABLE",
-            Self::UnknownKey { .. } => "WARN_CONFIG_UNKNOWN_KEY",
-            Self::RootMissing { .. } => "WARN_CONFIG_ROOT_MISSING",
-            Self::RootNotFolder { .. } => "WARN_CONFIG_ROOT_NOT_FOLDER",
-            Self::InvalidValue { .. } => "WARN_CONFIG_INVALID_VALUE",
+            Self::FileUnparsable { .. } => codes::WARN_CONFIG_FILE_UNPARSABLE,
+            Self::FileUnreadable { .. } => codes::WARN_CONFIG_FILE_UNREADABLE,
+            Self::UnknownKey { .. } => codes::WARN_CONFIG_UNKNOWN_KEY,
+            Self::RootMissing { .. } => codes::WARN_CONFIG_ROOT_MISSING,
+            Self::RootNotFolder { .. } => codes::WARN_CONFIG_ROOT_NOT_FOLDER,
+            Self::InvalidValue { .. } => codes::WARN_CONFIG_INVALID_VALUE,
         }
     }
 }
@@ -269,8 +273,8 @@ impl Settings {
     #[must_use]
     pub fn builtin(current_dir: &Path, environment: &[(OsString, OsString)]) -> Self {
         let log_root = env_path(environment, LOG_ROOT_ENV)
-            .filter(|path| !path.as_os_str().is_empty())
-            .unwrap_or_else(|| current_dir.join(".sc-compose"));
+            .filter(|path| usable_path(path))
+            .unwrap_or_else(|| default_log_root(current_dir));
         Self {
             allowed_roots: Vec::new(),
             templates_dir: None,

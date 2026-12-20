@@ -1,5 +1,6 @@
 //! Variable collection with explicit, file, and environment precedence.
 
+use crate::details::ErrorExt;
 use crate::messages::{
     ENVIRONMENT_VARIABLE, INVALID_ENVIRONMENT_DERIVED, INVALID_VAR_NAME, IS_NOT_VALID,
 };
@@ -7,18 +8,17 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 
 use crate::{
-    BUILTIN_VARIABLE_NAMES, ConfigError, DiagnosticCode, InputValue, RecoveryHint,
-    RecoveryHintKind, VariableName,
+    BUILTIN_VARIABLE_NAMES, ComposeError, InputValue, RecoveryHint, RecoveryHintKind, VariableName,
 };
 
 /// Parse one `key=value` variable entry, splitting only at the first `=`.
 ///
 /// # Errors
 /// Returns `ERR_CONFIG_PARSE` when `entry` does not contain `=`.
-pub fn parse_variable_entry(entry: &str) -> Result<(String, String), ConfigError> {
+pub fn parse_variable_entry(entry: &str) -> Result<(String, String), ComposeError> {
     let (key, value) = entry
         .split_once('=')
-        .ok_or_else(|| ConfigError::new(DiagnosticCode::ErrConfigParse, "expected key=value"))?;
+        .ok_or_else(|| crate::codes::err_config_parse("expected key=value"))?;
     Ok((key.to_owned(), value.to_owned()))
 }
 
@@ -29,25 +29,25 @@ pub fn parse_variable_entry(entry: &str) -> Result<(String, String), ConfigError
 pub fn environment_entries(
     entries: impl IntoIterator<Item = (OsString, OsString)>,
     prefix: &str,
-) -> Result<Vec<(String, String)>, ConfigError> {
+) -> Result<Vec<(String, String)>, ComposeError> {
     entries
         .into_iter()
         .filter(|(name, _)| name.as_encoded_bytes().starts_with(prefix.as_bytes()))
         .map(|(name, value)| {
             let name = decode_environment_value(name, "environment variable name")?;
             let value =
-                decode_environment_value(value, &crate::fill(ENVIRONMENT_VARIABLE, &[&name]))?;
+                decode_environment_value(value, &sc_error::fill(ENVIRONMENT_VARIABLE, &[&name]))?;
             Ok((name, value))
         })
         .collect()
 }
 
-fn decode_environment_value(value: OsString, label: &str) -> Result<String, ConfigError> {
+fn decode_environment_value(value: OsString, label: &str) -> Result<String, ComposeError> {
     value.into_string().map_err(|invalid| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            crate::fill(IS_NOT_VALID, &[&label, &invalid.to_string_lossy()]),
-        )
+        crate::codes::err_config_parse(sc_error::fill(
+            IS_NOT_VALID,
+            &[&label, &invalid.to_string_lossy()],
+        ))
     })
 }
 
@@ -66,7 +66,7 @@ pub fn collect_variables(
     variables: &[(String, String)],
     env_prefix: Option<&str>,
     environment: impl IntoIterator<Item = (OsString, OsString)>,
-) -> Result<BTreeMap<VariableName, InputValue>, ConfigError> {
+) -> Result<BTreeMap<VariableName, InputValue>, ComposeError> {
     let mut values = BTreeMap::new();
     if let Some(prefix) = env_prefix {
         for (key, value) in environment_entries(environment, prefix)? {
@@ -77,10 +77,10 @@ pub fn collect_variables(
                     suffix.to_ascii_lowercase()
                 };
                 let name = VariableName::new(name).map_err(|error| {
-                    ConfigError::new(
-                        DiagnosticCode::ErrConfigParse,
-                        crate::fill(INVALID_ENVIRONMENT_DERIVED, &[&suffix, &error]),
-                    )
+                    crate::codes::err_config_parse(sc_error::fill(
+                        INVALID_ENVIRONMENT_DERIVED,
+                        &[&suffix, &error],
+                    ))
                 })?;
                 values.insert(name, InputValue::String(value));
             }
@@ -91,16 +91,11 @@ pub fn collect_variables(
     }
     for (key, value) in variables {
         let name = VariableName::new(key.clone()).map_err(|error| {
-            ConfigError::new(
-                DiagnosticCode::ErrConfigParse,
-                crate::fill(INVALID_VAR_NAME, &[&key, &error]),
-            )
-            .with_recovery_hint(RecoveryHint::new(
-                RecoveryHintKind::ReviewConfiguration {
+            crate::codes::err_config_parse(sc_error::fill(INVALID_VAR_NAME, &[&key, &error]))
+                .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
                     key: "use variable names containing only ASCII letters, digits, ., _, or -"
                         .to_owned(),
-                },
-            ))
+                }))
         })?;
         values.insert(name, InputValue::String(value.clone()));
     }
@@ -110,7 +105,6 @@ pub fn collect_variables(
 #[cfg(test)]
 mod tests {
     use super::{collect_variables, parse_variable_entry};
-    use crate::DiagnosticCode;
     use std::collections::BTreeMap;
 
     #[cfg(any(unix, windows))]
@@ -158,7 +152,7 @@ mod tests {
             parse_variable_entry("missing-separator")
                 .unwrap_err()
                 .code(),
-            DiagnosticCode::ErrConfigParse
+            Some(crate::codes::ERR_CONFIG_PARSE)
         );
     }
 
@@ -173,7 +167,7 @@ mod tests {
 
         let error = environment_entries(entries, "SC_").unwrap_err();
 
-        assert_eq!(error.code(), DiagnosticCode::ErrConfigParse);
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
         assert!(error.message().contains("SC_VALUE"));
         assert!(error.message().contains("not valid Unicode"));
     }
@@ -201,7 +195,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.code(), DiagnosticCode::ErrConfigParse);
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
         assert!(error.message().contains("SC_VALUE"));
     }
 }

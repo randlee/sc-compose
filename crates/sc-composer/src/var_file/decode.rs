@@ -1,7 +1,7 @@
 use super::{VarFileDecodeError, json, yaml};
 
 pub(super) type DecodedVarObject = Vec<(
-    Result<String, crate::ConfigError>,
+    Result<String, crate::ComposeError>,
     Result<crate::InputValue, crate::InvalidInputValueError>,
 )>;
 

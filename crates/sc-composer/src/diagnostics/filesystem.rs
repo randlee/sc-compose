@@ -2,7 +2,6 @@ use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FilesystemErrorClass {
-    InvalidData,
     PermissionDenied,
     IsADirectory,
     FilesystemLoop,
@@ -20,7 +19,7 @@ pub(crate) fn filesystem_failure(
     path: &Path,
     error: &std::io::Error,
     operation: FilesystemOperation,
-) -> (crate::DiagnosticCode, String) {
+) -> (sc_error::Code, String) {
     let class = classify_filesystem_error(path, error);
     (
         filesystem_error_code(class, operation),
@@ -31,20 +30,17 @@ pub(crate) fn filesystem_failure(
 const fn filesystem_error_code(
     class: FilesystemErrorClass,
     operation: FilesystemOperation,
-) -> crate::DiagnosticCode {
-    use crate::DiagnosticCode as Code;
+) -> sc_error::Code {
+    use crate::codes as Code;
     match (class, operation) {
-        (FilesystemErrorClass::PermissionDenied, _) => Code::ErrIncludePermissionDenied,
-        (FilesystemErrorClass::FilesystemLoop, _) => Code::ErrIncludeFilesystemLoop,
-        (FilesystemErrorClass::InvalidData, FilesystemOperation::IncludeRead) => {
-            Code::ErrConfigRead
-        }
+        (FilesystemErrorClass::PermissionDenied, _) => Code::ERR_INCLUDE_PERMISSION_DENIED,
+        (FilesystemErrorClass::FilesystemLoop, _) => Code::ERR_INCLUDE_FILESYSTEM_LOOP,
         (
             FilesystemErrorClass::IsADirectory,
             FilesystemOperation::IncludeRead | FilesystemOperation::IncludePath,
-        ) => Code::ErrIncludeIsADirectory,
-        (_, FilesystemOperation::ResolvePath) => Code::ErrResolveNotFound,
-        _ => Code::ErrIncludeNotFound,
+        ) => Code::ERR_INCLUDE_IS_A_DIRECTORY,
+        (_, FilesystemOperation::ResolvePath) => Code::ERR_RESOLVE_NOT_FOUND,
+        _ => Code::ERR_INCLUDE_NOT_FOUND,
     }
 }
 
@@ -56,7 +52,6 @@ fn filesystem_error_message(
     use FilesystemErrorClass as Class;
     use FilesystemOperation as Op;
     let label = match (class, operation) {
-        (Class::InvalidData, Op::IncludeRead) => "template file is not valid UTF-8",
         (Class::PermissionDenied, Op::IncludeRead) => "permission denied reading include file",
         (Class::PermissionDenied, Op::IncludePath) => "permission denied resolving include",
         (Class::PermissionDenied, Op::ResolvePath) => "permission denied reading template path",
@@ -81,7 +76,6 @@ fn classify_filesystem_error(path: &Path, error: &std::io::Error) -> FilesystemE
     }
 
     match error.kind() {
-        std::io::ErrorKind::InvalidData => FilesystemErrorClass::InvalidData,
         std::io::ErrorKind::PermissionDenied => FilesystemErrorClass::PermissionDenied,
         std::io::ErrorKind::IsADirectory => FilesystemErrorClass::IsADirectory,
         _ if is_filesystem_loop(error) => FilesystemErrorClass::FilesystemLoop,
@@ -137,13 +131,6 @@ mod tests {
     fn classifies_stable_io_error_categories() {
         let directory = temp_root("filesystem-error-class");
         let missing = directory.join("missing");
-        assert_eq!(
-            classify_filesystem_error(
-                &missing,
-                &std::io::Error::from(std::io::ErrorKind::InvalidData)
-            ),
-            FilesystemErrorClass::InvalidData
-        );
         assert_eq!(
             classify_filesystem_error(
                 &missing,

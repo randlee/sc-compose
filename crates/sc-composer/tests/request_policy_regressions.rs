@@ -1,6 +1,6 @@
 //! Request policy and source snapshot regressions.
 use sc_composer::{
-    ComposeMode, ComposePolicy, ComposeRequest, CompositionObserver, ConfiningRoot, DiagnosticCode,
+    ComposeMode, ComposePolicy, ComposeRequest, CompositionObserver, ConfiningRoot,
     IncludeOutcomeEvent, JsonEscapeMode, compose, compose_with_observer, frontmatter_init,
     lint_request,
 };
@@ -35,7 +35,7 @@ fn lint_honors_caller_mode_without_frontmatter() {
         !lint_request(&request)
             .unwrap()
             .iter()
-            .any(|d| d.code == DiagnosticCode::ErrJsonModeContract)
+            .any(|d| d.code == sc_composer::codes::ERR_JSON_MODE_CONTRACT)
     );
 }
 #[test]
@@ -70,7 +70,7 @@ fn all_single_pass_warning_is_library_policy() {
         .unwrap()
         .warnings
         .iter()
-        .any(|d| d.code == DiagnosticCode::WarnConfigSinglePassAllFallback)
+        .any(|d| d.code == sc_composer::codes::WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK)
     );
     assert!(
         sc_composer::validate_multi_pass(
@@ -88,7 +88,7 @@ fn all_single_pass_warning_is_library_policy() {
         .unwrap()
         .warnings
         .iter()
-        .any(|d| d.code == DiagnosticCode::WarnConfigSinglePassAllFallback)
+        .any(|d| d.code == sc_composer::codes::WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK)
     );
 }
 #[test]
@@ -127,10 +127,9 @@ fn all_render_checks_group_count_but_validation_does_not() {
     )
     .expect_err("two headers require two input groups");
     assert!(
-        error
-            .diagnostics()
+        sc_composer::diagnostics(&error)
             .iter()
-            .any(|d| d.code == DiagnosticCode::ErrConfigParse)
+            .any(|d| d.code == sc_composer::codes::ERR_CONFIG_PARSE)
     );
 }
 struct RemoveIncluded(PathBuf);
@@ -148,8 +147,7 @@ fn render_error_uses_expansion_snapshot_after_include_removed() {
     let child = child.canonicalize().unwrap();
     let error = compose_with_observer(&request, &mut RemoveIncluded(child.clone())).unwrap_err();
     assert!(
-        error
-            .diagnostics()
+        sc_composer::diagnostics(&error)
             .iter()
             .any(|d| d.path.as_deref() == Some(child.as_path()) && d.line == Some(2)),
         "{error:?}"
@@ -169,7 +167,7 @@ fn literal_init_has_same_parent_confinement_as_frontmatter_init() {
     let frontmatter_error = frontmatter_init(&link, false, true).unwrap_err();
     assert_eq!(
         frontmatter_error.code(),
-        Some(DiagnosticCode::ErrResolveEscape)
+        Some(sc_composer::codes::ERR_RESOLVE_ESCAPE)
     );
     let passes = [TemplateInitPass::try_new(1, [("name".into(), "literal".into())]).unwrap()];
     let error = template_init(
@@ -182,10 +180,9 @@ fn literal_init_has_same_parent_confinement_as_frontmatter_init() {
     )
     .expect_err("linked target escapes its parent");
     assert!(
-        error
-            .diagnostics()
+        sc_composer::diagnostics(&error)
             .iter()
-            .any(|d| d.code == DiagnosticCode::ErrResolveEscape)
+            .any(|d| d.code == sc_composer::codes::ERR_RESOLVE_ESCAPE)
     );
     assert_eq!(fs::read_to_string(outside).unwrap(), "literal");
 }
@@ -205,8 +202,7 @@ fn custom_render_error_keeps_removed_include_origin() {
     )
     .unwrap_err();
     assert!(
-        error
-            .diagnostics()
+        sc_composer::diagnostics(&error)
             .iter()
             .any(|d| d.path.as_deref() == Some(child.as_path()) && d.line == Some(2)),
         "{error:?}"
@@ -273,7 +269,7 @@ fn all_with_matching_groups_renders_stacked_headers() {
         !result
             .warnings
             .iter()
-            .any(|d| d.code == DiagnosticCode::WarnConfigSinglePassAllFallback)
+            .any(|d| d.code == sc_composer::codes::WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK)
     );
 }
 
