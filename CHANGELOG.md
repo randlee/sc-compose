@@ -3,7 +3,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [1.10.0]
 
 ### Added
 - Error catalog files docs/errors/*.errors.json and schemas/catalog-1.json for documentation tools (ADR-0029 D7).

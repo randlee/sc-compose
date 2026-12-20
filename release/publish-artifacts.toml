@@ -54,53 +54,61 @@ os = "windows-11-arm"
 archive = "zip"
 
 [[crates]]
+artifact = "sc-error"
+package = "sc-error"
+cargo_toml = "crates/sc-error/Cargo.toml"
+publish = true
+publish_order = 1
+wait_after_publish_seconds = 30
+version = "0.1.0"
+[[crates]]
 artifact = "sc-sha"
 package = "sc-sha"
 cargo_toml = "crates/sc-sha/Cargo.toml"
 publish = true
-publish_order = 1
+publish_order = 2
 wait_after_publish_seconds = 30
 [[crates]]
 artifact = "sc-composer"
 package = "sc-composer"
 cargo_toml = "crates/sc-composer/Cargo.toml"
 publish = true
-publish_order = 2
+publish_order = 3
 wait_after_publish_seconds = 30
 [[crates]]
 artifact = "sc-composer-beads"
 package = "sc-composer-beads"
 cargo_toml = "crates/sc-composer-beads/Cargo.toml"
 publish = true
-publish_order = 3
+publish_order = 4
 wait_after_publish_seconds = 30
 [[crates]]
 artifact = "sc-compose-config"
 package = "sc-compose-config"
 cargo_toml = "crates/sc-compose-config/Cargo.toml"
 publish = true
-publish_order = 4
+publish_order = 5
 wait_after_publish_seconds = 30
 [[crates]]
 artifact = "sc-compose-packs"
 package = "sc-compose-packs"
 cargo_toml = "crates/sc-compose-packs/Cargo.toml"
 publish = true
-publish_order = 5
+publish_order = 6
 wait_after_publish_seconds = 30
 [[crates]]
 artifact = "sc-compose-reports"
 package = "sc-compose-reports"
 cargo_toml = "crates/sc-compose-reports/Cargo.toml"
 publish = true
-publish_order = 6
+publish_order = 7
 wait_after_publish_seconds = 30
 [[crates]]
 artifact = "sc-compose"
 package = "sc-compose"
 cargo_toml = "crates/sc-compose/Cargo.toml"
 publish = true
-publish_order = 7
+publish_order = 8
 wait_after_publish_seconds = 0
 
 [[release_binaries]]
