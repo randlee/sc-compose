@@ -1,0 +1,822 @@
+{
+ "reviewer": "arch-comp (hexide-bd-architect)",
+ "mode": "triage",
+ "scope": "phase aa wave 2, all 7 module reviews + QA comp-9jpr3",
+ "frozen_head": "9d81eb01eb73e62b3f5bf364c3f34a73d9463787",
+ "crates": [
+  {
+   "crate": "sc-composer",
+   "production_lines": 11924,
+   "limit": 12440,
+   "source": "team-lead report of sc-lint 0.8.9 at 9d81eb01"
+  },
+  {
+   "crate": "others",
+   "production_lines": null,
+   "note": "not re-measured by triage; per-bead budgets measured by devs at close"
+  }
+ ],
+ "findings": [
+  {
+   "bead": "comp-phase-aa.70",
+   "severity": "important",
+   "summary": "comp-d8q48 F1: important sc-compose/src/commands/compose.rs:22-156 (and 6 more files): 20 .map_err(CommandError::compose) calls duplicate th",
+   "net_line_delta": -16,
+   "call": "fix",
+   "fix_bead": "w3_14",
+   "reason": "20 .map_err(CommandError::compose) calls duplicate the From impl at command_error.rs:96-100; -16."
+  },
+  {
+   "bead": "comp-phase-aa.71",
+   "severity": "minor",
+   "summary": "comp-d8q48 F2: minor sc-compose/src/commands/mod.rs:93-100: pack_error re-implements CommandError::compose",
+   "net_line_delta": -6,
+   "call": "fix",
+   "fix_bead": "w3_14",
+   "reason": "commands/mod.rs:93-100 pack_error repeats CommandError::compose (command_error.rs:55-69); -6, guarded by the error_contract pack cases."
+  },
+  {
+   "bead": "comp-phase-aa.72",
+   "severity": "minor",
+   "summary": "comp-d8q48 F3: minor sc-compose/src/commands/bead.rs:398-404,419-432: two tests duplicate exit_class_tests in command_error.rs",
+   "net_line_delta": 0,
+   "call": "fix",
+   "fix_bead": "w3_14",
+   "reason": "commands/bead.rs:398 and :408 tests are covered by command_error.rs exit_class_tests::uncovered_classes_have_an_exit and ::beads_codes_keep_the_v190_exit_rule."
+  },
+  {
+   "bead": "comp-phase-aa.73",
+   "severity": "important",
+   "summary": "comp-0l261 F1 important python/src/packs.rs:105-119: classified_pack_error re-implements compose_error_to_pyerr",
+   "net_line_delta": -15,
+   "call": "fix",
+   "fix_bead": "w3_13",
+   "reason": "python/src/packs.rs:105-119 classified_pack_error repeats compose_error_to_pyerr (errors.rs:104); -15."
+  },
+  {
+   "bead": "comp-phase-aa.74",
+   "severity": "important",
+   "summary": "comp-0l261 F2 important python/src/errors.rs:160-186: coded_error and Option<Code> are a second error constructor with a dead CONFIG fallbac",
+   "net_line_delta": -10,
+   "call": "fix",
+   "fix_bead": "w3_13",
+   "reason": "python/src/errors.rs:160-186 coded_error and Option<Code> carry a dead CONFIG fallback; -10."
+  },
+  {
+   "bead": "comp-phase-aa.75",
+   "severity": "minor",
+   "summary": "comp-0l261 F3 minor python/src/enums.rs:18-22: DiagnosticCode registration repeats add_values' loop by hand",
+   "net_line_delta": -3,
+   "call": "fix",
+   "fix_bead": "w3_13",
+   "reason": "python/src/enums.rs:18-22 repeats add_values' loop; -3."
+  },
+  {
+   "bead": "comp-phase-aa.76",
+   "severity": "important",
+   "summary": "comp-xbgwy F1: important sc-compose-packs/src/lib.rs:17-80: PackErrorKind detail is a second classification beside the error code, with a pa",
+   "net_line_delta": -48,
+   "call": "fix",
+   "fix_bead": "w3_9",
+   "reason": "sc-compose-packs/src/lib.rs:17-80 PackErrorKind is a second classification with unreachable! at :55 and a duplicate hint table; -48."
+  },
+  {
+   "bead": "comp-phase-aa.77",
+   "severity": "minor",
+   "summary": "comp-xbgwy F2: minor sc-compose-packs/src/store.rs:190-530: nine error messages stay as inline format! literals outside messages.rs",
+   "net_line_delta": -12,
+   "call": "fix",
+   "fix_bead": "w3_9",
+   "reason": "nine inline format! literals at store.rs:108,190,203,214,311,431,480,511,530 go to messages.rs; -12."
+  },
+  {
+   "bead": "comp-phase-aa.78",
+   "severity": "important",
+   "summary": "comp-zt8be F1: important sc-composer-beads/src/execute.rs:721-748: StageFailure restates the code-to-stage rows already in error.rs ROW_STAG",
+   "net_line_delta": -26,
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "execute.rs:721-748 StageFailure restates ROW_STAGES at error.rs:157-168; -26."
+  },
+  {
+   "bead": "comp-phase-aa.79",
+   "severity": "minor",
+   "summary": "comp-zt8be F2: minor sc-composer-beads/src/error.rs:217-219,450,398: GraphChanges payload and the GraphIdField detail on scope-mismatch are ",
+   "net_line_delta": -7,
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "GraphChanges (error.rs:217-220,450) and detail(field) at :398 are never read; arch-comp ACCEPT; the CHANGELOG line is written in w3_10; -7."
+  },
+  {
+   "bead": "comp-phase-aa.80",
+   "severity": "minor",
+   "summary": "comp-zt8be F3: minor sc-composer-beads/src/render.rs:113-115: render_failure repeats snapshot::render_error",
+   "net_line_delta": -4,
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "render.rs:113-115 render_failure repeats snapshot.rs:99-103 render_error; -4."
+  },
+  {
+   "bead": "comp-phase-aa.81",
+   "severity": "minor",
+   "summary": "comp-zt8be F4: minor sc-composer-beads/src/runner.rs:394-417: classify_process_error keeps a legacy_limit flag that restates a constant",
+   "net_line_delta": -9,
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "runner.rs:394-417 legacy_limit restates a constant; arch-comp ACCEPT; -9."
+  },
+  {
+   "bead": "comp-phase-aa.82",
+   "severity": "minor",
+   "summary": "comp-zt8be F5: minor sc-composer-beads/src/error_json.rs:28-47: ErrorJson hand-writes a four-key serialize_map for fields that derive Serial",
+   "net_line_delta": -5,
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "error_json.rs:28-47 hand-written serialize_map replaced by a derive struct; -5."
+  },
+  {
+   "bead": "comp-phase-aa.83",
+   "severity": "minor",
+   "summary": "comp-zt8be F6: minor sc-composer-beads/src/error/messages_tests.rs:1: test-only file lacks #![cfg(test)] so sc-lint counts its 60 test lines",
+   "net_line_delta": 0,
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "error/messages_tests.rs:1 gets #![cfg(test)]; a count correction, not a reduction."
+  },
+  {
+   "bead": "comp-phase-aa.84",
+   "severity": "minor",
+   "summary": "comp-61yka F1: minor sc-compose-reports/src/lib.rs:96-137: write-vs-config classification written four times and finalize implemented twice,",
+   "net_line_delta": -12,
+   "call": "duplicate",
+   "fix_bead": "w3_8",
+   "reason": "merged into .85 by arch-comp; lib.rs:96-137 and init.rs:35-43 collapse into error::classify, so the two finalize paths become one."
+  },
+  {
+   "bead": "comp-phase-aa.85",
+   "severity": "important",
+   "summary": "comp-61yka F2: important sc-compose-reports/src/reporting/*: ten crate-private error types (~268 lines) only ever become the source of two c",
+   "net_line_delta": -150,
+   "call": "fix",
+   "fix_bead": "w3_8",
+   "reason": "ten crate-private thiserror types in reporting/* and path_utils.rs:5-10 deleted; ADR-0029 D2 supersedes the W2.9 keep-thiserror line; -150."
+  },
+  {
+   "bead": "comp-phase-aa.86",
+   "severity": "minor",
+   "summary": "comp-61yka F3: minor sc-compose-reports/src/reporting/render_many.rs:108-110: empty-selector error written twice",
+   "net_line_delta": -2,
+   "call": "fix",
+   "fix_bead": "w3_8",
+   "reason": "render_many.rs:108-110 repeats templates.rs:87-91; -2."
+  },
+  {
+   "bead": "comp-phase-aa.87",
+   "severity": "minor",
+   "summary": "comp-x85v5 F1: sc-error/src/error.rs:27,119-128: Error::with_severity and the per-error severity field have no production caller (removes 13",
+   "net_line_delta": -13,
+   "call": "fix",
+   "fix_bead": "w3_16",
+   "reason": "git grep with_severity at 9d81eb01 finds only error.rs:125 and the sc-error test; no wave-3 bead calls it; ADR-0029 and boundary-map.md amended in 561956a2; -13."
+  },
+  {
+   "bead": "comp-phase-aa.88",
+   "severity": "important",
+   "summary": "comp-wd055 F1 important sc-compose-config/src/load.rs:18-22,444-452: private Root duplicates AllowedRoot, copied field by field in finish",
+   "net_line_delta": -11,
+   "call": "fix",
+   "fix_bead": "w3_15",
+   "reason": "load.rs:18-22,444-452 private Root duplicates AllowedRoot; -11."
+  },
+  {
+   "bead": "comp-phase-aa.89",
+   "severity": "important",
+   "summary": "comp-wd055 F2 important sc-compose-config/src/load.rs:106-110 and lib.rs:69-73: hand-written absolute-or-join branch repeats Path::join",
+   "net_line_delta": -8,
+   "call": "fix",
+   "fix_bead": "w3_15",
+   "reason": "load.rs:106 and lib.rs:69 repeat Path::join; -8."
+  },
+  {
+   "bead": "comp-phase-aa.90",
+   "severity": "minor",
+   "summary": "comp-wd055 F3 minor sc-compose-config/src/lib.rs:271-273: log-root default and SC_LOG_ROOT rule written twice, copies already differ",
+   "net_line_delta": 0,
+   "call": "fix",
+   "fix_bead": "w3_15",
+   "reason": "lib.rs:271 and load.rs:408 write the log-root rule twice with different non-Unicode handling; one rule plus a test; net 0."
+  },
+  {
+   "bead": "comp-phase-aa.91",
+   "severity": "blocking",
+   "summary": "error_contract fixture: include_filesystem_loop cause holds macOS errno text (os error 62); fails on Linux (blocking)",
+   "net_line_delta": 0,
+   "call": "fix",
+   "fix_bead": "w3_7",
+   "reason": "error_contract.rs:260 io_cause lacks ERR_INCLUDE_FILESYSTEM_LOOP, so fixture line 144 holds macOS errno 62; recapture by script only; blocking."
+  },
+  {
+   "bead": "comp-phase-aa.92",
+   "severity": "important",
+   "summary": "composer renderer.rs:394 with_delimiters render failure message is now a fixed string; v1.9.0 used the engine text (important)",
+   "net_line_delta": 0,
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "renderer.rs:394 message restored to error.to_string(), bounded: if error_contract fails, revert that site and file a decision bead; fixture unchanged."
+  },
+  {
+   "bead": "comp-phase-aa.93",
+   "severity": "important",
+   "summary": "composer details.rs error_location/error_column return the engine line/column, not the located source values (important)",
+   "net_line_delta": 0,
+   "call": "fix",
+   "fix_bead": "w3_11",
+   "reason": "details.rs:38-49 prefers source.line and returns a column only when located, with a test where the lines differ; arch-comp: fix, not delete."
+  },
+  {
+   "bead": "comp-phase-aa.94",
+   "severity": "minor",
+   "summary": "reports public_api test compares ComposeError to itself; composer pass-through has no test (minor)",
+   "net_line_delta": 0,
+   "call": "fix",
+   "fix_bead": "w3_8",
+   "reason": "reports tests/public_api.rs:320 vacuous comparison replaced by a reports_smoke vs load_var_file comparison."
+  },
+  {
+   "bead": "comp-phase-aa.95",
+   "severity": "minor",
+   "summary": "beads ErrorJson key order (code, message, details, recovery) not pinned by any test (minor)",
+   "net_line_delta": 0,
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "tests/error_json.rs gets a to_string key-order test for error_json.rs:40."
+  },
+  {
+   "bead": "comp-phase-aa.96",
+   "severity": "minor",
+   "summary": "beads Windows display changes drive-letter case; bead says behaviour unchanged (minor)",
+   "net_line_delta": 0,
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "already decided by decision bead comp-phase-aa.66: paths.rs:98 shows D:\\x with a changelog line; Windows CI reports, never flips the expectation"
+  },
+  {
+   "bead": "comp-phase-aa.97",
+   "severity": "minor",
+   "summary": "reports init.rs:41 render_write drops the failing path text (v1.9.0 source chain named the path) (minor)",
+   "net_line_delta": 0,
+   "call": "duplicate",
+   "fix_bead": "w3_8",
+   "reason": "merged into .85; REPORT_WRITE_FAILED 'failed to write {path}' keeps the path at init.rs:41, with a message test."
+  },
+  {
+   "bead": "comp-phase-aa.98",
+   "severity": "minor",
+   "summary": "wave 2 removable code and stale text: duplicate attrs, redundant with_message, helper dup, dead rows (minor, one cleanup bead)",
+   "net_line_delta": 0,
+   "call": "fix",
+   "fix_bead": "w3_10, w3_11, w3_9, w3_13, w3_14, w3_16",
+   "reason": "umbrella split: A-3 sites to w3_10/w3_11, A-4 = .106, A-5 doc(inline) = .113, B-2/B-3/B-4 = .76, C-3 = .72, C-5 to w3_13, test-only let _ to w3_16; declined: B-7 (the test_contract.py:275-296 hand list is the pin; deriving it would weaken it) and C-2 (a shared is-escape predicate across main.rs:241 and python errors.rs:91 needs a new pub item for -3)."
+  },
+  {
+   "bead": "comp-phase-aa.99",
+   "severity": "important",
+   "summary": "comp-ziutg F1: important sc-composer/src/extract/yaml.rs:48: This is a second YAML value tree with its own visitor, seed and duplicate-key c",
+   "net_line_delta": -110,
+   "call": "fix",
+   "fix_bead": "w3_11",
+   "reason": "extract/yaml.rs:48 second YAML tree replaced by CheckedValue; number-equality tests first; -110."
+  },
+  {
+   "bead": "comp-phase-aa.100",
+   "severity": "minor",
+   "summary": "comp-ziutg F2: minor sc-composer/src/include/expansion.rs:359: This guards against something the dependency already refuses",
+   "net_line_delta": -7,
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "include/expansion.rs:359 unreachable from_utf8 branch (calculate_hash at :346 refuses the same bytes); -7."
+  },
+  {
+   "bead": "comp-phase-aa.101",
+   "severity": "minor",
+   "summary": "comp-ziutg F3: minor sc-composer/src/diagnostics/filesystem.rs:39: The only IncludeRead caller (include/expansion.rs:335) passes the error f",
+   "net_line_delta": -6,
+   "call": "fix",
+   "fix_bead": "w3_11",
+   "reason": "diagnostics/filesystem.rs:39,59 InvalidData arms are unreachable from fs::read; -6."
+  },
+  {
+   "bead": "comp-phase-aa.102",
+   "severity": "important",
+   "summary": "comp-ziutg F4: important sc-composer/src/discovery.rs:82: discover_tokens_with and Delimiters have no caller in the workspace, the wheel, at",
+   "net_line_delta": -17,
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "discovery.rs:73,82 Delimiters and discover_tokens_with have no caller; CHANGELOG line; -17."
+  },
+  {
+   "bead": "comp-phase-aa.103",
+   "severity": "minor",
+   "summary": "comp-ziutg F5: minor sc-composer/src/validate.rs:38: This is one more rung of the validate ladder",
+   "net_line_delta": -8,
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "validate.rs:38 ladder rung removed, frontmatter_discovery.rs:156 repointed to the _with_expansion form; CHANGELOG line; -8."
+  },
+  {
+   "bead": "comp-phase-aa.104",
+   "severity": "minor",
+   "summary": "comp-ziutg F6: minor sc-composer/src/renderer.rs:21: The same text is the WARN_JSON_LEGACY_ESCAPE_MODE row in codes.rs",
+   "net_line_delta": -3,
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "renderer.rs:21 JSON_LEGACY_WARNING copies a codes.rs row; CHANGELOG line; -3."
+  },
+  {
+   "bead": "comp-phase-aa.105",
+   "severity": "minor",
+   "summary": "comp-ziutg F7: minor sc-composer/src/messages.rs:106: codes.rs already holds this template in the ERR_EXTRACT_XML_ELEMENT_MISMATCH row",
+   "net_line_delta": -2,
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "messages.rs:67-112 eight constants repeat codes.rs rows; the messages_tests rows are repointed, none deleted; -2."
+  },
+  {
+   "bead": "comp-phase-aa.106",
+   "severity": "important",
+   "summary": "comp-ziutg F8: important sc-composer/src/render_check.rs:50: It builds an Error from a row whose template is only {detail}, then copies the ",
+   "net_line_delta": -16,
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "render_check.rs:50 and validation/mod.rs:46,52 round-trip wrappers inlined; four builder rows replaced by named call-site tests; -16."
+  },
+  {
+   "bead": "comp-phase-aa.107",
+   "severity": "minor",
+   "summary": "comp-ziutg F9: minor sc-composer/src/lint_operations.rs:264: This is a second markup escaper in the crate",
+   "net_line_delta": -8,
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "lint_operations.rs:264 second escaper replaced by renderer.rs:140 xml_char_safe_string; -8."
+  },
+  {
+   "bead": "comp-phase-aa.108",
+   "severity": "important",
+   "summary": "comp-ziutg F10: important sc-composer/src/template_edit.rs:61: The same chain (run-time code, message twice, class, I/O source, path detail)",
+   "net_line_delta": -10,
+   "call": "fix",
+   "fix_bead": "w3_11",
+   "reason": "one io_failure helper in resolver.rs for template_edit.rs:61, verify.rs:80 and resolver.rs:140; -10."
+  },
+  {
+   "bead": "comp-phase-aa.109",
+   "severity": "minor",
+   "summary": "comp-ziutg F11: minor sc-composer/src/validation/diagnostics.rs:290: The file has at() (line 14) for exactly this construction",
+   "net_line_delta": -6,
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "validation/diagnostics.rs:54,290 use the file's own at() (:14); -6."
+  },
+  {
+   "bead": "comp-phase-aa.110",
+   "severity": "minor",
+   "summary": "comp-ziutg F12: minor sc-composer/src/validation/state.rs:216: std::env::var_os already does this lookup, and current_hostname just above us",
+   "net_line_delta": -4,
+   "call": "fix",
+   "fix_bead": "w3_11",
+   "reason": "validation/state.rs:216 uses std::env::var_os; the Windows case-insensitive lookup is noted in the bead; -4."
+  },
+  {
+   "bead": "comp-phase-aa.111",
+   "severity": "minor",
+   "summary": "comp-ziutg F13: minor sc-composer/src/validation/state.rs:204: Validation logic in the pure library reads the process environment here, and ",
+   "net_line_delta": 0,
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "validation/state.rs:204,158 reads env and clock; the finding itself says no saving and to do it only if the request type changes, which this wave does not."
+  },
+  {
+   "bead": "comp-phase-aa.112",
+   "severity": "important",
+   "summary": "comp-ziutg F14: important sc-composer/src/discovery/scanner.rs:14: The crate has several Jinja lexers: this one, and next_jinja_variable_exp",
+   "net_line_delta": -40,
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "discovery/scanner.rs:14 and template_scanner.rs:22,69,135 share one tag iterator, pinning tests first; the bead stops at the tests and rename and files a decision bead if the saving is under 25 lines; -40."
+  },
+  {
+   "bead": "comp-phase-aa.113",
+   "severity": "minor",
+   "summary": "comp-ziutg F15: minor sc-composer/src/lib.rs:103: The attribute is written twice",
+   "net_line_delta": -1,
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "lib.rs:103 duplicate #[doc(inline)] and stale Sprint 2 crate doc; -1."
+  },
+  {
+   "bead": "comp-phase-aa.114",
+   "severity": "important",
+   "summary": "comp-ziutg F16: important sc-composer/src/discovery.rs:43: minijinja, already linked with custom_syntax, offers Template::undeclared_variabl",
+   "net_line_delta": -400,
+   "call": "decision",
+   "fix_bead": "",
+   "reason": "DEFERRED by arch-comp: replacing discovery.rs:43 with minijinja undeclared_variables needs an ADR and a measured prototype."
+  },
+  {
+   "bead": "comp-phase-aa.115",
+   "severity": "important",
+   "summary": "comp-ziutg F17: important sc-composer/src/observer.rs:43: Nothing calls emit, and nothing but NoopObserver implements ObservationSink or use",
+   "net_line_delta": -18,
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "observer.rs:19-49,87 ObservationSink and ObservationEvent have no caller; architecture.md section 19 amended in 2bef8842; CHANGELOG line; -18."
+  },
+  {
+   "bead": "comp-phase-aa.116",
+   "severity": "important",
+   "summary": "comp-ziutg F18: important sc-composer/src/lint_operations.rs:205: The core library writes a JSON artifact and an HTML report into reports/la",
+   "net_line_delta": -75,
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "REJECTED by arch-comp: lint_operations.rs:205 writes artifacts that the v1.9.0 --json raw_artifact and report fields and tests/cli/lint.rs:77-83 assert."
+  }
+ ],
+ "net_line_delta": -1088,
+ "triage": [
+  {
+   "finding": "comp-phase-aa.70",
+   "call": "fix",
+   "fix_bead": "w3_14",
+   "reason": "20 .map_err(CommandError::compose) calls duplicate the From impl at command_error.rs:96-100; -16."
+  },
+  {
+   "finding": "comp-phase-aa.71",
+   "call": "fix",
+   "fix_bead": "w3_14",
+   "reason": "commands/mod.rs:93-100 pack_error repeats CommandError::compose (command_error.rs:55-69); -6, guarded by the error_contract pack cases."
+  },
+  {
+   "finding": "comp-phase-aa.72",
+   "call": "fix",
+   "fix_bead": "w3_14",
+   "reason": "commands/bead.rs:398 and :408 tests are covered by command_error.rs exit_class_tests::uncovered_classes_have_an_exit and ::beads_codes_keep_the_v190_exit_rule."
+  },
+  {
+   "finding": "comp-phase-aa.73",
+   "call": "fix",
+   "fix_bead": "w3_13",
+   "reason": "python/src/packs.rs:105-119 classified_pack_error repeats compose_error_to_pyerr (errors.rs:104); -15."
+  },
+  {
+   "finding": "comp-phase-aa.74",
+   "call": "fix",
+   "fix_bead": "w3_13",
+   "reason": "python/src/errors.rs:160-186 coded_error and Option<Code> carry a dead CONFIG fallback; -10."
+  },
+  {
+   "finding": "comp-phase-aa.75",
+   "call": "fix",
+   "fix_bead": "w3_13",
+   "reason": "python/src/enums.rs:18-22 repeats add_values' loop; -3."
+  },
+  {
+   "finding": "comp-phase-aa.76",
+   "call": "fix",
+   "fix_bead": "w3_9",
+   "reason": "sc-compose-packs/src/lib.rs:17-80 PackErrorKind is a second classification with unreachable! at :55 and a duplicate hint table; -48."
+  },
+  {
+   "finding": "comp-phase-aa.77",
+   "call": "fix",
+   "fix_bead": "w3_9",
+   "reason": "nine inline format! literals at store.rs:108,190,203,214,311,431,480,511,530 go to messages.rs; -12."
+  },
+  {
+   "finding": "comp-phase-aa.78",
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "execute.rs:721-748 StageFailure restates ROW_STAGES at error.rs:157-168; -26."
+  },
+  {
+   "finding": "comp-phase-aa.79",
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "GraphChanges (error.rs:217-220,450) and detail(field) at :398 are never read; arch-comp ACCEPT; the CHANGELOG line is written in w3_10; -7."
+  },
+  {
+   "finding": "comp-phase-aa.80",
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "render.rs:113-115 render_failure repeats snapshot.rs:99-103 render_error; -4."
+  },
+  {
+   "finding": "comp-phase-aa.81",
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "runner.rs:394-417 legacy_limit restates a constant; arch-comp ACCEPT; -9."
+  },
+  {
+   "finding": "comp-phase-aa.82",
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "error_json.rs:28-47 hand-written serialize_map replaced by a derive struct; -5."
+  },
+  {
+   "finding": "comp-phase-aa.83",
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "error/messages_tests.rs:1 gets #![cfg(test)]; a count correction, not a reduction."
+  },
+  {
+   "finding": "comp-phase-aa.84",
+   "call": "duplicate",
+   "fix_bead": "w3_8",
+   "reason": "merged into .85 by arch-comp; lib.rs:96-137 and init.rs:35-43 collapse into error::classify, so the two finalize paths become one."
+  },
+  {
+   "finding": "comp-phase-aa.85",
+   "call": "fix",
+   "fix_bead": "w3_8",
+   "reason": "ten crate-private thiserror types in reporting/* and path_utils.rs:5-10 deleted; ADR-0029 D2 supersedes the W2.9 keep-thiserror line; -150."
+  },
+  {
+   "finding": "comp-phase-aa.86",
+   "call": "fix",
+   "fix_bead": "w3_8",
+   "reason": "render_many.rs:108-110 repeats templates.rs:87-91; -2."
+  },
+  {
+   "finding": "comp-phase-aa.87",
+   "call": "fix",
+   "fix_bead": "w3_16",
+   "reason": "git grep with_severity at 9d81eb01 finds only error.rs:125 and the sc-error test; no wave-3 bead calls it; ADR-0029 and boundary-map.md amended in 561956a2; -13."
+  },
+  {
+   "finding": "comp-phase-aa.88",
+   "call": "fix",
+   "fix_bead": "w3_15",
+   "reason": "load.rs:18-22,444-452 private Root duplicates AllowedRoot; -11."
+  },
+  {
+   "finding": "comp-phase-aa.89",
+   "call": "fix",
+   "fix_bead": "w3_15",
+   "reason": "load.rs:106 and lib.rs:69 repeat Path::join; -8."
+  },
+  {
+   "finding": "comp-phase-aa.90",
+   "call": "fix",
+   "fix_bead": "w3_15",
+   "reason": "lib.rs:271 and load.rs:408 write the log-root rule twice with different non-Unicode handling; one rule plus a test; net 0."
+  },
+  {
+   "finding": "comp-phase-aa.91",
+   "call": "fix",
+   "fix_bead": "w3_7",
+   "reason": "error_contract.rs:260 io_cause lacks ERR_INCLUDE_FILESYSTEM_LOOP, so fixture line 144 holds macOS errno 62; recapture by script only; blocking."
+  },
+  {
+   "finding": "comp-phase-aa.92",
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "renderer.rs:394 message restored to error.to_string(), bounded: if error_contract fails, revert that site and file a decision bead; fixture unchanged."
+  },
+  {
+   "finding": "comp-phase-aa.93",
+   "call": "fix",
+   "fix_bead": "w3_11",
+   "reason": "details.rs:38-49 prefers source.line and returns a column only when located, with a test where the lines differ; arch-comp: fix, not delete."
+  },
+  {
+   "finding": "comp-phase-aa.94",
+   "call": "fix",
+   "fix_bead": "w3_8",
+   "reason": "reports tests/public_api.rs:320 vacuous comparison replaced by a reports_smoke vs load_var_file comparison."
+  },
+  {
+   "finding": "comp-phase-aa.95",
+   "call": "fix",
+   "fix_bead": "w3_12",
+   "reason": "tests/error_json.rs gets a to_string key-order test for error_json.rs:40."
+  },
+  {
+   "finding": "comp-phase-aa.96",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "already decided by decision bead comp-phase-aa.66: paths.rs:98 shows D:\\x with a changelog line; Windows CI reports, never flips the expectation"
+  },
+  {
+   "finding": "comp-phase-aa.97",
+   "call": "duplicate",
+   "fix_bead": "w3_8",
+   "reason": "merged into .85; REPORT_WRITE_FAILED 'failed to write {path}' keeps the path at init.rs:41, with a message test."
+  },
+  {
+   "finding": "comp-phase-aa.98",
+   "call": "fix",
+   "fix_bead": "w3_10, w3_11, w3_9, w3_13, w3_14, w3_16",
+   "reason": "umbrella split: A-3 sites to w3_10/w3_11, A-4 = .106, A-5 doc(inline) = .113, B-2/B-3/B-4 = .76, C-3 = .72, C-5 to w3_13, test-only let _ to w3_16; declined: B-7 (the test_contract.py:275-296 hand list is the pin; deriving it would weaken it) and C-2 (a shared is-escape predicate across main.rs:241 and python errors.rs:91 needs a new pub item for -3)."
+  },
+  {
+   "finding": "comp-phase-aa.99",
+   "call": "fix",
+   "fix_bead": "w3_11",
+   "reason": "extract/yaml.rs:48 second YAML tree replaced by CheckedValue; number-equality tests first; -110."
+  },
+  {
+   "finding": "comp-phase-aa.100",
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "include/expansion.rs:359 unreachable from_utf8 branch (calculate_hash at :346 refuses the same bytes); -7."
+  },
+  {
+   "finding": "comp-phase-aa.101",
+   "call": "fix",
+   "fix_bead": "w3_11",
+   "reason": "diagnostics/filesystem.rs:39,59 InvalidData arms are unreachable from fs::read; -6."
+  },
+  {
+   "finding": "comp-phase-aa.102",
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "discovery.rs:73,82 Delimiters and discover_tokens_with have no caller; CHANGELOG line; -17."
+  },
+  {
+   "finding": "comp-phase-aa.103",
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "validate.rs:38 ladder rung removed, frontmatter_discovery.rs:156 repointed to the _with_expansion form; CHANGELOG line; -8."
+  },
+  {
+   "finding": "comp-phase-aa.104",
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "renderer.rs:21 JSON_LEGACY_WARNING copies a codes.rs row; CHANGELOG line; -3."
+  },
+  {
+   "finding": "comp-phase-aa.105",
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "messages.rs:67-112 eight constants repeat codes.rs rows; the messages_tests rows are repointed, none deleted; -2."
+  },
+  {
+   "finding": "comp-phase-aa.106",
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "render_check.rs:50 and validation/mod.rs:46,52 round-trip wrappers inlined; four builder rows replaced by named call-site tests; -16."
+  },
+  {
+   "finding": "comp-phase-aa.107",
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "lint_operations.rs:264 second escaper replaced by renderer.rs:140 xml_char_safe_string; -8."
+  },
+  {
+   "finding": "comp-phase-aa.108",
+   "call": "fix",
+   "fix_bead": "w3_11",
+   "reason": "one io_failure helper in resolver.rs for template_edit.rs:61, verify.rs:80 and resolver.rs:140; -10."
+  },
+  {
+   "finding": "comp-phase-aa.109",
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "validation/diagnostics.rs:54,290 use the file's own at() (:14); -6."
+  },
+  {
+   "finding": "comp-phase-aa.110",
+   "call": "fix",
+   "fix_bead": "w3_11",
+   "reason": "validation/state.rs:216 uses std::env::var_os; the Windows case-insensitive lookup is noted in the bead; -4."
+  },
+  {
+   "finding": "comp-phase-aa.111",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "validation/state.rs:204,158 reads env and clock; the finding itself says no saving and to do it only if the request type changes, which this wave does not."
+  },
+  {
+   "finding": "comp-phase-aa.112",
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "discovery/scanner.rs:14 and template_scanner.rs:22,69,135 share one tag iterator, pinning tests first; the bead stops at the tests and rename and files a decision bead if the saving is under 25 lines; -40."
+  },
+  {
+   "finding": "comp-phase-aa.113",
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "lib.rs:103 duplicate #[doc(inline)] and stale Sprint 2 crate doc; -1."
+  },
+  {
+   "finding": "comp-phase-aa.114",
+   "call": "decision",
+   "fix_bead": "",
+   "reason": "DEFERRED by arch-comp: replacing discovery.rs:43 with minijinja undeclared_variables needs an ADR and a measured prototype."
+  },
+  {
+   "finding": "comp-phase-aa.115",
+   "call": "fix",
+   "fix_bead": "w3_10",
+   "reason": "observer.rs:19-49,87 ObservationSink and ObservationEvent have no caller; architecture.md section 19 amended in 2bef8842; CHANGELOG line; -18."
+  },
+  {
+   "finding": "comp-phase-aa.116",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "REJECTED by arch-comp: lint_operations.rs:205 writes artifacts that the v1.9.0 --json raw_artifact and report fields and tests/cli/lint.rs:77-83 assert."
+  }
+ ],
+ "overages": [],
+ "limit_changes": [],
+ "wave_rows": [
+  {
+   "wave": 2,
+   "net_vs_budget": "measured per bead at close: w2_5 -541/-517, w2_7 -153/-120, w2_8 -250/-264 accepted, w2_10 -2/-25 accepted, w2_13 -25/-26 accepted, w2_14 -11/-6"
+  },
+  {
+   "dev_design_questions": "about 14 this wave (w2_5 paths x3, w2_13 x4, w2_14 x3, w2_15 x3, records x2); root causes were thin bead text on path lists and contract carry, mine"
+  }
+ ],
+ "fix_wave": {
+  "request": "docs/plans/phase-aa/wave-3-triage2.request.json on plan/phase-aa-triage2 b579fc46",
+  "beads": {
+   "w3_7": 0,
+   "w3_8": -164,
+   "w3_9": -60,
+   "w3_10": -129,
+   "w3_11": -133,
+   "w3_12": -51,
+   "w3_13": -28,
+   "w3_14": -22,
+   "w3_15": -19,
+   "w3_16": -13
+  },
+  "total_budget": -619
+ },
+ "removal_accounting": {
+  "sc-compose": {
+   "estimated": 22,
+   "landed": 0,
+   "kept": 0,
+   "obsolete": 0,
+   "pending": 22
+  },
+  "sc-compose-python": {
+   "estimated": 28,
+   "landed": 0,
+   "kept": 0,
+   "obsolete": 0,
+   "pending": 28
+  },
+  "sc-compose-packs": {
+   "estimated": 60,
+   "landed": 0,
+   "kept": 0,
+   "obsolete": 0,
+   "pending": 60
+  },
+  "sc-composer-beads": {
+   "estimated": 51,
+   "landed": 0,
+   "kept": 0,
+   "obsolete": 0,
+   "pending": 51
+  },
+  "sc-compose-reports": {
+   "estimated": 164,
+   "landed": 0,
+   "kept": 0,
+   "obsolete": 12,
+   "pending": 152
+  },
+  "sc-error": {
+   "estimated": 13,
+   "landed": 0,
+   "kept": 0,
+   "obsolete": 0,
+   "pending": 13
+  },
+  "sc-compose-config": {
+   "estimated": 19,
+   "landed": 0,
+   "kept": 0,
+   "obsolete": 0,
+   "pending": 19
+  },
+  "sc-composer": {
+   "estimated": 731,
+   "landed": 0,
+   "kept": 75,
+   "obsolete": 0,
+   "pending": 656
+  },
+  "unknown": {
+   "estimated": 0,
+   "landed": 0,
+   "kept": 0,
+   "obsolete": 0,
+   "pending": 0
+  }
+ },
+ "summary": "47 findings triaged (.70-.116): 41 fix, 3 declined (.96 decided by .66, .111 no saving, .116 v1.9.0 --json contract), 2 duplicate (.84, .97 into .85), 1 decision (.114 deferred: needs ADR and measured prototype). 10 fix beads, 4.1 findings per bead; no 1:1 with more than two findings except w3_7 (.91 alone, blocking CI fix, justified) and w3_16 (.87 + one .98 item). Critical evaluation: wave 2 landed the error migration, but my plan text caused avoidable churn (short path lists, a wrong class-for-exit ruling, the reports keep-thiserror instruction now reversed by .85), and the v1.9.0 fixture caught three real W2.5 regressions. That is the fixture paying for itself. Record amendments: architecture.md section 19 and FR-10 (.115); ADR-0029/boundary-map with_severity (.87)."
+}

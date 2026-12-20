@@ -1,0 +1,40 @@
+{
+  "reviewer": "comp-d8q48 (hexide-bd-reviewer)",
+  "mode": "aggressive",
+  "scope": "sc-compose",
+  "frozen_head": "9d81eb01eb73e62b3f5bf364c3f34a73d9463787",
+  "crates": [
+    {
+      "crate": "sc-compose",
+      "lines": 5094,
+      "limit": 5120
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-aa.70",
+      "severity": "important",
+      "location": "sc-compose/src/commands/compose.rs:22-156",
+      "summary": "comp-d8q48 F1: important sc-compose/src/commands/compose.rs:22-156 (and 6 more files): 20 .map_err(CommandError::compose) calls duplicate th",
+      "net_line_delta": -16,
+      "outcome": "fix w3_14"
+    },
+    {
+      "id": "comp-phase-aa.71",
+      "severity": "minor",
+      "location": "sc-compose/src/commands/mod.rs:93-100:",
+      "summary": "comp-d8q48 F2: minor sc-compose/src/commands/mod.rs:93-100: pack_error re-implements CommandError::compose",
+      "net_line_delta": -6,
+      "outcome": "fix w3_14"
+    },
+    {
+      "id": "comp-phase-aa.72",
+      "severity": "minor",
+      "location": "sc-compose/src/commands/bead.rs:398-404,419-432:",
+      "summary": "comp-d8q48 F3: minor sc-compose/src/commands/bead.rs:398-404,419-432: two tests duplicate exit_class_tests in command_error.rs",
+      "net_line_delta": 0,
+      "outcome": "fix w3_14"
+    }
+  ],
+  "net_line_delta": -22
+}
