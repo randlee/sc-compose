@@ -260,9 +260,9 @@ mod tests {
         let copy_error = finalize_report_outputs(&missing_root, &missing).unwrap_err();
         assert_eq!(
             copy_error.code(),
-            Some(sc_composer::codes::ERR_CONFIG_PARSE)
+            Some(sc_composer::codes::ERR_RENDER_WRITE)
         );
-        assert_eq!(copy_error.class(), sc_composer::codes::CONFIG);
+        assert_eq!(copy_error.class(), sc_composer::codes::RENDER);
         let archive_label = fs::read_dir(missing_root.join("reports/archive"))
             .unwrap()
             .next()
@@ -369,7 +369,7 @@ mod tests {
             crate::error::config(crate::messages::REPORT_TIME_FORMAT.to_owned(), format_error),
             super::layout::validate_report_id("bad/id").unwrap_err(),
             crate::error::write(Path::new("dir"), std::io::Error::other("create")),
-            crate::error::config(
+            crate::error::render_write(
                 sc_error::fill(crate::messages::REPORT_COPY_ARTIFACT, &[&"from", &"to"]),
                 std::io::Error::other("copy"),
             ),
@@ -391,7 +391,7 @@ mod tests {
             ("failed to write dir", sc_composer::codes::ERR_RENDER_WRITE),
             (
                 "failed to copy report artifact from to to",
-                sc_composer::codes::ERR_CONFIG_PARSE,
+                sc_composer::codes::ERR_RENDER_WRITE,
             ),
             (
                 "failed to write metadata",

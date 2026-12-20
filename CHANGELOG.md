@@ -70,7 +70,7 @@ All notable changes to this project will be documented in this file.
 - Beads `CleanupFailed::source()` no longer wraps the primary error; the primary error is returned with cleanup details and a warning.
 - Beads I/O sources are shared through `Arc`; downcast the source to `std::io::Error`.
 - On Windows, Beads now displays verbatim paths with a lowercase drive letter in uppercase, matching sc-compose.
-- sc-compose-packs: PackError is now sc_error::Error; PackError::kind() is pack_error_kind(&error).
+- sc-compose-packs: PackError is now sc_error::Error; PackError::kind() is removed, use PackError::code().
 - sc-compose-config: `ConfigWarning::code()` returns `sc_error::Code`; the six `WARN_CONFIG_*` rows moved from sc-composer.
 
 - Test-only: the v1.9.0 error contract fixture and its CLI reader.
@@ -80,7 +80,7 @@ All notable changes to this project will be documented in this file.
 - `sc_composer::ExtractError` displays its message without the diagnostic code or source; use `code()` for the code and `Error::source()` for the cause (architect ruling recorded in `comp-phase-z.129`).
 - Removed Rust `Renderer::with_delimiters_and_json_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
 - Removed Rust `Renderer::with_delimiters_and_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
-- Removed Rust `discover_tokens_with_delimiters`; use `discover_tokens_with` and `Delimiters`.
+- Removed Rust `discover_tokens_with_delimiters`; there is no public replacement.
 - Rust `Diagnostic` now exposes public `cause` and `hints` fields.
 - Rust `InitResult` adds the public `created` field; external struct literals must specify it. Previously serialized results deserialize with an empty list.
 - Report errors retain typed filesystem, glob and parser causes in their error chains; diagnostic codes are unchanged.
@@ -92,7 +92,6 @@ All notable changes to this project will be documented in this file.
 - Removed the unused Rust `ResolverPolicy::ambiguous_without_runtime_is_error` field.
 - Removed the unused Rust `MetadataValue::to_json_value` and `ConfiningRoot::into_inner` methods.
 - Removed the unused Rust `ParsedTemplate::from_parts_validated` constructor.
-- Rust custom-delimiter discovery uses `discover_tokens_with` and `Delimiters`.
 - `sc-composer-beads` removes the unused `execute_bead_request*` and `execute_graph_revision_with_runner` Rust wrapper APIs; use `execute(ExecuteInput)` instead.
 - Report index and verification reject sibling-report artifacts outside `reports/latest/<id>` with `ERR_CONFIG_PARSE` (exit 3), using the same artifact rule as publish-manifest.
 - Report family lookup rejects malformed `[[report]]` data with `ERR_CONFIG_PARSE` instead of ignoring it.
