@@ -1,0 +1,89 @@
+{
+  "reviewer": "hexide-bd-reviewer (launcher, sonnet) for comp-x85v5",
+  "mode": "conservative",
+  "scope": [
+    "crates/sc-error",
+    "crates/sc-composer",
+    "crates/sc-composer-beads",
+    "crates/sc-compose",
+    "crates/sc-compose-config",
+    "crates/sc-compose-packs",
+    "crates/sc-compose-reports",
+    "bindings/python",
+    "bindings/sc-composer-beads-python",
+    "docs/errors",
+    "schemas/catalog-1.json",
+    "Cargo.toml",
+    "release/publish-artifacts.toml"
+  ],
+  "frozen_head": "7209dac3d75fb8c9bb6459c1b267fb6ab1aaa50f",
+  "crates": [
+    {
+      "crate": "python",
+      "lines": 2592,
+      "limit": 2615
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 5065,
+      "limit": 5120
+    },
+    {
+      "crate": "sc-compose-config",
+      "lines": 659,
+      "limit": 672
+    },
+    {
+      "crate": "sc-compose-packs",
+      "lines": 577,
+      "limit": 632
+    },
+    {
+      "crate": "sc-compose-reports",
+      "lines": 2133,
+      "limit": 2352
+    },
+    {
+      "crate": "sc-composer",
+      "lines": 11888,
+      "limit": 12440
+    },
+    {
+      "crate": "sc-composer-beads",
+      "lines": 6537,
+      "limit": 6890
+    },
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 730,
+      "limit": 733
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-aa.123",
+      "severity": "blocking",
+      "location": "crates/sc-compose-reports/src/reporting/output/materialization.rs:28",
+      "summary": "Failed report artifact copy returns ERR_CONFIG_PARSE (exit 3, ScConfigError) instead of ERR_RENDER_WRITE (exit 2); test locks in the wrong code",
+      "net_line_delta": 0,
+      "outcome": "duplicate"
+    },
+    {
+      "id": "comp-phase-aa.124",
+      "severity": "important",
+      "location": ".github/workflows/release.yml:420",
+      "summary": "Release publish/preflight check sc-error at the release version, not its manifest 0.1.0, so reruns and later releases fail on 'already uploaded'",
+      "net_line_delta": 0,
+      "outcome": "duplicate"
+    },
+    {
+      "id": "comp-phase-aa.125",
+      "severity": "minor",
+      "location": "CHANGELOG.md:73",
+      "summary": "1.10.0 notes name replacements (pack_error_kind, discover_tokens_with, Delimiters) that the same release removes",
+      "net_line_delta": -2,
+      "outcome": "duplicate"
+    }
+  ],
+  "net_line_delta": -2
+}
