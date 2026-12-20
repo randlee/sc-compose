@@ -13,11 +13,11 @@
     "waves": [
       "1",
       "2",
-      "3"
+      "3",
+      "4"
     ],
     "final_wave_beads": [
-      "w3_4",
-      "w3_6"
+      "hexide_wave_report"
     ],
     "integration_branch": "integrate/phase-aa",
     "base": "develop",
