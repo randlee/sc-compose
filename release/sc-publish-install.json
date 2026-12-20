@@ -286,7 +286,7 @@
     "winget": {"workflow": "winget-publish.yml", "dispatch_inputs": {}, "identifier": "randlee.sc-compose", "installer_target": "x86_64-pc-windows-msvc"}
   },
   "archive_verification": ["python3", ".github/scripts/stage_examples_smoke.py", "{stage_dir}", "{target}", "{manifest}"],
-  "sc_publish_pin": {"repository": "https://github.com/randlee/sc-publish", "revision": "39b3436c62c61a10eff6e5b1a053efdde799543a"},
+  "sc_publish_pin": {"repository": "https://github.com/randlee/sc-publish", "revision": "5ab71358f79dba9cc1bfd4a79a7c74cd4e1f09db"},
   "rc_python_compatibility": {
     "versions": [
       "3.9",
