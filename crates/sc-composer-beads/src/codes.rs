@@ -42,7 +42,7 @@ sc_error::error_codes! {
         => EXECUTION, Error, "invalid graph plan output path `{path}`: {rule}",
         "Choose a writable graph plan path beside rendered_formula.", description = "The graph plan output path is not valid. Choose a writable path beside rendered_formula.";
     BEADS_TEMPLATE_OUTSIDE_WORKING_DIR as beads_template_outside_working_dir(path) => REQUEST, Error,
-        "template path escapes working directory: {path}", "", description = "The template path escapes the working directory. Keep the template inside it.";
+        "template path escapes working directory: {path}", "", description = "The template path is outside both the working directory and every allowed root. Move the template inside the working directory or an allowed root.";
     BEADS_OUTPUT_OUTSIDE_WORKING_DIR as beads_output_outside_working_dir(path) => REQUEST, Error,
         "output path escapes working directory: {path}", "", description = "The output path escapes the working directory. Keep the output inside it.";
     BEADS_OUTPUT_PATH_SYMLINK as beads_output_path_symlink(path) => REQUEST, Error,
@@ -60,13 +60,13 @@ sc_error::error_codes! {
     BEADS_POUR_AUTH_REQUIRED as beads_pour_auth_required() => REQUEST, Error,
         "persistent Beads creation requires explicit authorization", "", description = "Creating persistent Beads requires explicit authorization, and none was given. Add the authorization.";
     BEADS_POUR_AUTH_INVALID as beads_pour_auth_invalid() => REQUEST, Error,
-        "persistent Beads creation authorization is invalid", "", description = "The pour authorization in the request is not the recognized value. Use create_persistent_beads.";
+        "persistent Beads creation authorization is invalid", "", description = "The pour authorization in the request is not the recognized value. Use CreatePersistentBeads.";
     BEADS_BD_UNAVAILABLE as beads_bd_unavailable(executable) => EXECUTION, Error,
-        "Beads executable is unavailable: {executable}", "", description = "The bd executable could not be started. Install bd or put it on PATH.";
+        "Beads executable is unavailable: {executable}", "", description = "The bd process could not be started: bd is not installed or not on PATH, or it could not be run for another reason such as permission denied. Install bd, fix PATH or fix permissions.";
     BEADS_BD_CAPTURE_FAILED as beads_bd_capture_failed(executable, source) => EXECUTION, Error,
         "failed to capture Beads process `{executable}`: {source}", "", description = "The bd process started, but its output could not be captured. Check that bd runs normally and retry.";
     BEADS_PROCESS_ARGUMENT_INVALID as beads_process_argument_invalid(executable, message) => EXECUTION, Error,
-        "invalid argument for Beads executable `{executable}`: {message}", "", description = "bd refused an argument passed to it as invalid input. Correct the value named in the message.";
+        "invalid argument for Beads executable `{executable}`: {message}", "", description = "The operating system rejected an argument when starting the bd process, for example an argument it cannot pass. Correct the value named in the message.";
     BEADS_PROCESS_OUTPUT_LIMIT as beads_process_output_limit(stage, limit_bytes) => EXECUTION, Error,
         "Beads {stage} output exceeded the {limit_bytes}-byte capture limit", "", description = "A bd stage wrote more output than the capture limit allows. Reduce the output of the formula or graph.";
     BEADS_RENDER_FAILED as beads_render_failed(message) => EXECUTION, Error,
@@ -76,7 +76,7 @@ sc_error::error_codes! {
     BEADS_WHERE_FAILED as beads_where_failed() => EXECUTION, Error,
         "active Beads registry resolution failed", "", description = "The active Beads registry could not be resolved from bd. Check that bd works in this directory.";
     BEADS_FORMULA_OUTSIDE_ACTIVE_REGISTRY as beads_formula_outside_active_registry(path) => EXECUTION, Error,
-        "formula is outside the active Beads registry: {path}", "", description = "The formula lies outside the active Beads registry. Use a formula from the registry.";
+        "formula is outside the active Beads registry: {path}", "", description = "The rendered_formula path does not match the formula path in the active Beads registry. Set rendered_formula to the registry formula path.";
     BEADS_FORMULA_REGISTRY_AMBIGUOUS as beads_formula_registry_ambiguous(formula_name) => EXECUTION, Error,
         "active Beads registry has ambiguous formula `{formula_name}`", "", description = "More than one formula in the active registry has this name. Rename one so it is unique.";
     BEADS_PREVIEW_POUR_FAILED as beads_preview_pour_failed() => EXECUTION, Error,
