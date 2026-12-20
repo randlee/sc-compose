@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Provision the pinned sc-compose Python bindings used by publish-kit scripts."""
+"""Provision the sc-compose Python bindings used by publish-kit scripts."""
 
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 
-# The one exact renderer version used by every Python invocation in this
-# package. The published wheel provides bindings only; publisher agents use
-# their consumer's CLI and do not import these bindings directly.
-SC_COMPOSE_VERSION = "1.5.0"
+# The minimum renderer version used by every Python invocation in this
+# package; any newer release is accepted. The published wheel provides bindings
+# only; publisher agents use their consumer's CLI and do not import these
+# bindings directly.
+SC_COMPOSE_VERSION = "1.9.0"
 
 
 def python_path(venv: Path) -> Path:
@@ -37,17 +39,33 @@ def installed_version(python: Path) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+def meets_floor(installed: str | None) -> bool:
+    """Return whether an installed version is at or above the minimum release."""
+    match = re.fullmatch(r"(\d+(?:\.\d+)*)(.*)", installed or "")
+    if match is None:
+        return False
+    release = [int(part) for part in match.group(1).split(".")]
+    floor = [int(part) for part in SC_COMPOSE_VERSION.split(".")]
+    width = max(len(release), len(floor))
+    release += [0] * (width - len(release))
+    floor += [0] * (width - len(floor))
+    if release != floor:
+        return release > floor
+    # A pre-release or dev build of the floor itself sorts below the floor.
+    return match.group(2) == "" or match.group(2).startswith(("+", ".post", "post"))
+
+
 def require_pinned_version(installed: str) -> None:
-    """Fail unless the managed wheel exactly matches the package contract."""
-    if installed != SC_COMPOSE_VERSION:
+    """Fail unless the managed wheel meets the package's minimum version."""
+    if not meets_floor(installed):
         raise SystemExit(
             "managed environment has incompatible sc-compose wheel: "
-            f"found {installed!r}; required exactly {SC_COMPOSE_VERSION}."
+            f"found {installed!r}; required at least {SC_COMPOSE_VERSION}."
         )
 
 
 def install_pinned_wheel(python: Path) -> None:
-    """Install the one wheel version the package supports."""
+    """Install a wheel at or above the package's minimum version."""
     subprocess.run(
         [
             str(python),
@@ -55,7 +73,7 @@ def install_pinned_wheel(python: Path) -> None:
             "pip",
             "install",
             "--disable-pip-version-check",
-            f"sc-compose=={SC_COMPOSE_VERSION}",
+            f"sc-compose>={SC_COMPOSE_VERSION}",
         ],
         check=True,
         stdout=sys.stderr,
@@ -63,9 +81,9 @@ def install_pinned_wheel(python: Path) -> None:
 
 
 def provision_pinned_wheel(python: Path) -> None:
-    """Install or replace a managed wheel until it exactly matches the pin."""
+    """Install or upgrade a managed wheel until it meets the minimum version."""
     existing = installed_version(python)
-    if existing != SC_COMPOSE_VERSION:
+    if not meets_floor(existing):
         install_pinned_wheel(python)
         existing = installed_version(python)
     if existing is None:

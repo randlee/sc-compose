@@ -348,6 +348,16 @@ def load_install_values(path: Path) -> dict[str, object]:
         channel = _require_mapping(channels[name], f"channels.{name}")
         _require_string(channel.get("workflow"), f"channels.{name}.workflow")
         _require_string_mapping(channel.get("dispatch_inputs"), f"channels.{name}.dispatch_inputs")
+        if "credential_rehearsal_inputs" in channel:
+            _require_string_mapping(channel["credential_rehearsal_inputs"], f"channels.{name}.credential_rehearsal_inputs")
+        if "credential_rehearsal_workflow" in channel:
+            workflow = _require_string(channel["credential_rehearsal_workflow"], f"channels.{name}.credential_rehearsal_workflow")
+            if not re.fullmatch(r"[A-Za-z0-9_-]+\.ya?ml", workflow) or not (PACKAGE_ROOT / ".github/workflows" / workflow).is_file():
+                raise argparse.ArgumentTypeError(f"channels.{name}.credential_rehearsal_workflow must name an installed kit workflow")
+        if "credential_rehearsal_tag_input" in channel:
+            tag_input = _require_string(channel["credential_rehearsal_tag_input"], f"channels.{name}.credential_rehearsal_tag_input")
+            if not PREFLIGHT_WORKFLOW_INPUT.fullmatch(tag_input) or tag_input in channel.get("credential_rehearsal_inputs", {}):
+                raise argparse.ArgumentTypeError(f"channels.{name}.credential_rehearsal_tag_input must be a unique workflow input identifier")
     if "pypi" in channels:
         pypi = _require_mapping(channels["pypi"], "channels.pypi")
         _require_string_mapping(pypi.get("credential_rehearsal_inputs", {}), "channels.pypi.credential_rehearsal_inputs")
@@ -732,6 +742,14 @@ def template_values(values: dict[str, object]) -> dict[str, object]:
         "python_distributions": distributions,
         "npm_packages": [_toml_scalars(entry) for entry in values.get("npm_packages", [])],
         "channels": converted_channels,
+        **{
+            f"channel_rehearsal_{name}": "".join(
+                f"\n{key} = {_toml_literal(channels[name][key])}"
+                for key in ("credential_rehearsal_workflow", "credential_rehearsal_tag_input", "credential_rehearsal_inputs")
+                if name in channels and key in channels[name] and not (name == "pypi" and key == "credential_rehearsal_inputs")
+            )
+            for name in CHANNEL_NAMES
+        },
         "prerelease": template_prerelease,
         "has_readme_dependency_crate": "readme_dependency_crate" in project,
         "has_renderer_archive_path": "renderer_archive_path" in project,

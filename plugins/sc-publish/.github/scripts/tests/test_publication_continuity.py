@@ -188,8 +188,8 @@ def test_workflows_block_on_the_same_checker_before_tag_and_in_preflight_summary
     release = yaml.safe_load((workflows / "release.yml").read_text())
     steps = release["jobs"]["gate-and-tag"]["steps"]
     admission = next(i for i, step in enumerate(steps) if "publication_continuity.py" in step.get("run", ""))
-    mutation = next(i for i, step in enumerate(steps) if "git push" in step.get("run", ""))
-    assert admission < mutation
+    assert not any("git push" in step.get("run", "") for step in steps)
+    assert "gate-and-tag" in release["jobs"]["tag-release"]["needs"]
     assert "--source-ref" in steps[admission]["run"]
     assert not steps[admission].get("continue-on-error", False)
     preflight = yaml.safe_load((workflows / "release-preflight.yml").read_text())

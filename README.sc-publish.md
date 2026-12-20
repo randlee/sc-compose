@@ -21,7 +21,7 @@ customization mechanism.
 Installation is three commands, run from the consumer repository root:
 
 ```bash
-# 1. Provision the exact pinned sc-compose 1.5.0 renderer wheel into a virtualenv.
+# 1. Provision the sc-compose >=1.9.0 renderer wheel into a virtualenv.
 python plugins/sc-publish/.github/scripts/bootstrap_sc_compose.py --venv <venv>
 
 # 2. Install: copy every kit file byte-for-byte and render the release
@@ -209,7 +209,7 @@ mocks do not constitute the live release qualification required above.
 
 Existing `python_distributions[].wheels` runner strings retain their matrix and
 native maturin/setuptools behavior. The proven sc-compose ARM runner path uses
-`maturin[zig]==1.14.1` with `--compatibility manylinux2014 --zig`.
+`maturin==1.16.0 ziglang==0.17.1` with `--compatibility manylinux2014 --zig`.
 For explicit maturin platforms, each wheel may instead be an object:
 
 ```json
@@ -265,7 +265,7 @@ fresh consumer `.sc-lint/venv`. Python helpers use the current package layout;
 source mode never copies historical `.just` helpers or obtains sc-lint from PyPI.
 Build commands have a 30-minute limit, setup/fetch/pip commands a five-minute
 limit, and version probes a 30-second limit; timeout errors identify the command
-and never select a fallback. Maturin is pinned to 1.9.4; declared third-party Python dependencies may be fetched
+and never select a fallback. Maturin is pinned to 1.16.0; declared third-party Python dependencies may be fetched
 from the configured package index. CLI/backend/Python crate versions must agree
 with Cargo metadata; both installed CLI and Python versions are checked.
 

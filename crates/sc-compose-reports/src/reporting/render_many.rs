@@ -461,6 +461,19 @@ mod tests {
             );
         }
 
+        fn assert_io_source(error: &sc_error::Error) {
+            use std::error::Error;
+
+            let mut current = error.source();
+            while let Some(source) = current {
+                if source.is::<std::io::Error>() {
+                    return;
+                }
+                current = source.source();
+            }
+            panic!("no std::io::Error in the cause chain of {error:?}");
+        }
+
         let output_root = temp_root("render-many-output-write-failure");
         write_file(&output_root.join("template.html.j2"), "{{ body }}");
         write_file(&output_root.join("docs/input.txt"), "body\n");
@@ -472,7 +485,7 @@ mod tests {
             output_error.code(),
             Some(sc_composer::codes::ERR_RENDER_WRITE)
         );
-        assert_source_contains(&output_error, "Not a directory");
+        assert_io_source(&output_error);
 
         let manifest_root = temp_root("render-many-manifest-write-failure");
         write_file(&manifest_root.join("template.html.j2"), "{{ body }}");
@@ -490,7 +503,7 @@ mod tests {
             manifest_error.code(),
             Some(sc_composer::codes::ERR_RENDER_WRITE)
         );
-        assert_source_contains(&manifest_error, "Is a directory");
+        assert_io_source(&manifest_error);
 
         let metadata_root = temp_root("render-many-metadata-error");
         write_file(&metadata_root.join("template.html.j2"), "{{ body }}");
@@ -506,7 +519,13 @@ mod tests {
             metadata_error.to_string(),
             "failed to load render-many source entry"
         );
-        assert_source_contains(&metadata_error, "invalid metadata in docs/input.toml");
+        assert_source_contains(
+            &metadata_error,
+            &format!(
+                "invalid metadata in {}",
+                Path::new("docs").join("input.toml").display()
+            ),
+        );
 
         let template_root = temp_root("render-many-template-error");
         let mut template_request = request("");

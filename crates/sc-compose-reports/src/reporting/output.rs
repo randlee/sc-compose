@@ -206,9 +206,13 @@ mod tests {
         let error = super::finalize_report_outputs(&root, &request).unwrap_err();
         assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
         assert_eq!(error.class(), sc_composer::codes::CONFIG);
+        let latest_report_root = super::layout::latest_report_root("demo");
         assert_eq!(
             error.to_string(),
-            "invalid report output path outside.txt: artifact must remain under reports/latest/demo"
+            format!(
+                "invalid report output path outside.txt: artifact must remain under {}",
+                latest_report_root.display()
+            )
         );
 
         let valid = FinalizeReportRequest {
@@ -260,9 +264,9 @@ mod tests {
         let copy_error = finalize_report_outputs(&missing_root, &missing).unwrap_err();
         assert_eq!(
             copy_error.code(),
-            Some(sc_composer::codes::ERR_CONFIG_PARSE)
+            Some(sc_composer::codes::ERR_RENDER_WRITE)
         );
-        assert_eq!(copy_error.class(), sc_composer::codes::CONFIG);
+        assert_eq!(copy_error.class(), sc_composer::codes::RENDER);
         let archive_label = fs::read_dir(missing_root.join("reports/archive"))
             .unwrap()
             .next()
@@ -272,7 +276,8 @@ mod tests {
         let archive_destination = missing_root
             .join("reports/archive")
             .join(archive_label)
-            .join("demo/missing.css");
+            .join("demo")
+            .join("missing.css");
         assert_eq!(
             copy_error.to_string(),
             format!(
@@ -300,7 +305,9 @@ mod tests {
             create_error.to_string(),
             format!(
                 "failed to write {}",
-                create_root.join("reports/latest/demo").display()
+                create_root
+                    .join(super::layout::latest_report_root("demo"))
+                    .display()
             )
         );
         assert!(
@@ -324,7 +331,9 @@ mod tests {
             write_error.to_string(),
             format!(
                 "failed to write {}",
-                write_root.join("reports/latest/demo/report.json").display()
+                write_root
+                    .join(super::layout::latest_report_root("demo").join("report.json"))
+                    .display()
             )
         );
         assert!(
@@ -369,7 +378,7 @@ mod tests {
             crate::error::config(crate::messages::REPORT_TIME_FORMAT.to_owned(), format_error),
             super::layout::validate_report_id("bad/id").unwrap_err(),
             crate::error::write(Path::new("dir"), std::io::Error::other("create")),
-            crate::error::config(
+            crate::error::render_write(
                 sc_error::fill(crate::messages::REPORT_COPY_ARTIFACT, &[&"from", &"to"]),
                 std::io::Error::other("copy"),
             ),
@@ -391,7 +400,7 @@ mod tests {
             ("failed to write dir", sc_composer::codes::ERR_RENDER_WRITE),
             (
                 "failed to copy report artifact from to to",
-                sc_composer::codes::ERR_CONFIG_PARSE,
+                sc_composer::codes::ERR_RENDER_WRITE,
             ),
             (
                 "failed to write metadata",

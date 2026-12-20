@@ -410,7 +410,7 @@ fn finalize_output_directory_failure_is_render_write() {
 }
 
 #[test]
-fn finalize_copy_failure_is_config_parse() {
+fn finalize_copy_failure_is_render_write() {
     use sc_compose_reports::{ReportsFinalizeOptions, reports_finalize};
     use std::error::Error as _;
     let root = Scratch::new();
@@ -426,15 +426,10 @@ fn finalize_copy_failure_is_config_parse() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
-    assert_eq!(error.class(), codes::CONFIG);
+    assert_eq!(error.code(), Some(codes::ERR_RENDER_WRITE));
+    assert_eq!(error.class(), codes::RENDER);
     let source = error.source().expect("copy failure context");
-    assert!(
-        source
-            .to_string()
-            .starts_with("failed to copy report artifact ")
-    );
-    assert!(source.source().is_some());
+    assert!(source.is::<std::io::Error>());
 }
 
 #[test]
