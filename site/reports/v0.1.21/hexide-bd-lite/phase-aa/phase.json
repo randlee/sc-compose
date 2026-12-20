@@ -1,0 +1,405 @@
+{
+ "phase": "aa",
+ "pr": null,
+ "base": "7ab93a75ab81ced88407e38c2f877953f92c25a4",
+ "final": "a2814c78d384709fd6de5a7f1425d28420325625",
+ "start": "2026-12-19 20:46 UTC",
+ "end": "2026-12-19 22:32 UTC",
+ "wall_h": 1.8,
+ "headline": {
+  "prod_base": 32373,
+  "prod_final": 31643,
+  "prod_delta": -730,
+  "dev_hours": 6.7,
+  "findings": 67,
+  "fixed": 0,
+  "fix_beads": 0
+ },
+ "deliverables": [
+  {
+   "id": "1",
+   "what": "Sources. ADR-0029 as amended, anchors.json, plan.toml and",
+   "wave": "",
+   "status": "delivered: sc-error 0.1.0 and the v1.9.0 error_contract fixture"
+  },
+  {
+   "id": "2",
+   "what": "Error API. Per-row constructors from error_codes!, named as the row",
+   "wave": "",
+   "status": "delivered: all libraries, CLI and both wheels on error_codes! and sc-error"
+  },
+  {
+   "id": "3",
+   "what": "Contract. Unchanged versus v1.9.0: wire codes, class, exit status, --json",
+   "wave": "",
+   "status": "delivered: docli catalog, 1.10.0 (no publish), sc-error 0.1.0 entry restored via sc-publish #278 re-vendor"
+  },
+  {
+   "id": "4",
+   "what": "Evidence. A bead that adds new behaviour (new tests for a new API) shows its",
+   "wave": "",
+   "status": "delivered: unplanned bug-fix wave (Rand OK): reports exit code, Windows tests, kit revert and re-vendor, catalog descriptions 148/148"
+  },
+  {
+   "id": "5",
+   "what": "Quality. No flaky tests (no sleeps, races or timing; bounded child",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "6",
+   "what": "Budget. Every bead carries line_budget = measured net production lines",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "7",
+   "what": "Gates. just gate (just lint \"\" windows, all 15 steps, then just test)",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "8",
+   "what": "Edges. An edge exists only where the waiting bead consumes code (a named type, fn, const or file) the",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "9",
+   "what": "Closing. Remove the dev worktree when the bead lands. A question",
+   "wave": "",
+   "status": ""
+  }
+ ],
+ "notes": {},
+ "agents": [
+  {
+   "agent": "compl",
+   "dev_h": 6.7
+  }
+ ],
+ "waves": [],
+ "points": [
+  "base",
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "final"
+ ],
+ "crates": [
+  {
+   "crate": "python",
+   "limit": null,
+   "sizes": [
+    2615,
+    2615,
+    2604,
+    2592,
+    2592,
+    2592
+   ],
+   "delta": -23
+  },
+  {
+   "crate": "sc-compose",
+   "limit": null,
+   "sizes": [
+    5120,
+    5120,
+    5094,
+    5065,
+    5065,
+    5065
+   ],
+   "delta": -55
+  },
+  {
+   "crate": "sc-compose-config",
+   "limit": null,
+   "sizes": [
+    672,
+    672,
+    672,
+    659,
+    659,
+    659
+   ],
+   "delta": -13
+  },
+  {
+   "crate": "sc-compose-packs",
+   "limit": null,
+   "sizes": [
+    632,
+    632,
+    626,
+    577,
+    577,
+    577
+   ],
+   "delta": -55
+  },
+  {
+   "crate": "sc-compose-reports",
+   "limit": null,
+   "sizes": [
+    2352,
+    2352,
+    2307,
+    2133,
+    2133,
+    2133
+   ],
+   "delta": -219
+  },
+  {
+   "crate": "sc-composer",
+   "limit": null,
+   "sizes": [
+    12440,
+    12440,
+    11924,
+    11888,
+    11888,
+    11888
+   ],
+   "delta": -552
+  },
+  {
+   "crate": "sc-composer-beads",
+   "limit": null,
+   "sizes": [
+    6890,
+    6890,
+    6643,
+    6537,
+    6537,
+    6537
+   ],
+   "delta": -353
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "limit": null,
+   "sizes": [
+    733,
+    733,
+    730,
+    730,
+    730,
+    730
+   ],
+   "delta": -3
+  },
+  {
+   "crate": "sc-error",
+   "limit": "",
+   "sizes": [
+    "",
+    548,
+    551,
+    543,
+    543,
+    543
+   ],
+   "delta": 543
+  },
+  {
+   "crate": "sc-sha",
+   "limit": "",
+   "sizes": [
+    340,
+    340,
+    340,
+    340,
+    340,
+    340
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "limit": "",
+   "sizes": [
+    267,
+    267,
+    267,
+    267,
+    267,
+    267
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "limit": "",
+   "sizes": [
+    312,
+    312,
+    312,
+    312,
+    312,
+    312
+   ],
+   "delta": 0
+  }
+ ],
+ "totals": [
+  32373,
+  32921,
+  32070,
+  31643,
+  31643,
+  31643
+ ],
+ "growth": [
+  {
+   "crate": "python",
+   "delta": -23,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose",
+   "delta": -55,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-config",
+   "delta": -13,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-packs",
+   "delta": -55,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-reports",
+   "delta": -219,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer",
+   "delta": -552,
+   "top_growth": "comp-wloav (+171), comp-m7kq6 (+6), comp-ueb4m.triage1-w2_16 (+1)",
+   "top_title": "W2.4 sc-composer codes.rs (90 rows), detail types, public_path_display, Include family"
+  },
+  {
+   "crate": "sc-composer-beads",
+   "delta": -353,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "delta": -3,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-error",
+   "delta": 543,
+   "top_growth": "comp-mrhzi (+548), comp-ueb4m.triage1-w2_16 (+3)",
+   "top_title": "W1.1 sc-error crate and error_codes! macro (contract: Error, Class, Code, Severity, fill,"
+  },
+  {
+   "crate": "sc-sha",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha-go",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha-python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  }
+ ],
+ "reviewers": [
+  {
+   "reviewer": "hexide-bd-reviewer",
+   "findings": 49,
+   "fixed": 0,
+   "declined": 2,
+   "duplicate": 5,
+   "decline_rate": "4%"
+  },
+  {
+   "reviewer": "quality-mgr",
+   "findings": 18,
+   "fixed": 0,
+   "declined": 0,
+   "duplicate": 1,
+   "decline_rate": "0%"
+  }
+ ],
+ "repeats": [],
+ "verify": {
+  "unresolved location": 31
+ },
+ "caused": [
+  {
+   "bead": "pre-phase or unlabelled",
+   "findings": 8,
+   "title": ""
+  },
+  {
+   "bead": "comp-mrhzi",
+   "findings": 5,
+   "title": "W1.1 sc-error crate and error_codes! macro (contract: Error, Class, Code,"
+  },
+  {
+   "bead": "comp-ck5qc",
+   "findings": 5,
+   "title": "W1.2 v1.9.0 error contract fixture and CLI reader (ADR-0029 D5) [contract]"
+  },
+  {
+   "bead": "comp-44w6l.triage2-w3_8",
+   "findings": 3,
+   "title": "W3.8 sc-compose-reports: delete the ten crate-private error types, build every"
+  },
+  {
+   "bead": "comp-wloav",
+   "findings": 2,
+   "title": "W2.4 sc-composer codes.rs (90 rows), detail types, public_path_display, Include"
+  },
+  {
+   "bead": "comp-72cgm",
+   "findings": 2,
+   "title": "W2.8 sc-composer-beads sprint: beads prototype pick, composer-side edges, wheel"
+  },
+  {
+   "bead": "comp-dawcr",
+   "findings": 1,
+   "title": ""
+  },
+  {
+   "bead": "comp-0pxdw",
+   "findings": 1,
+   "title": ""
+  },
+  {
+   "bead": "comp-v2jn3",
+   "findings": 1,
+   "title": ""
+  },
+  {
+   "bead": "comp-opvkc.docs-w4_4",
+   "findings": 1,
+   "title": "W4.4 error catalog descriptions from raise sites (Rand request via"
+  }
+ ],
+ "phase_report": "phase-report.html"
+}

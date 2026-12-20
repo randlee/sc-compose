@@ -8,12 +8,8 @@
    "crate": "sc-composer",
    "production_lines": 11924,
    "limit": 12440,
-   "source": "team-lead report of sc-lint 0.8.9 at 9d81eb01"
-  },
-  {
-   "crate": "others",
-   "production_lines": null,
-   "note": "not re-measured by triage; per-bead budgets measured by devs at close"
+   "source": "team-lead report of sc-lint 0.8.9 at 9d81eb01",
+   "lines": 11924
   }
  ],
  "findings": [
@@ -818,5 +814,6 @@
    "pending": 0
   }
  },
- "summary": "47 findings triaged (.70-.116): 41 fix, 3 declined (.96 decided by .66, .111 no saving, .116 v1.9.0 --json contract), 2 duplicate (.84, .97 into .85), 1 decision (.114 deferred: needs ADR and measured prototype). 10 fix beads, 4.1 findings per bead; no 1:1 with more than two findings except w3_7 (.91 alone, blocking CI fix, justified) and w3_16 (.87 + one .98 item). Critical evaluation: wave 2 landed the error migration, but my plan text caused avoidable churn (short path lists, a wrong class-for-exit ruling, the reports keep-thiserror instruction now reversed by .85), and the v1.9.0 fixture caught three real W2.5 regressions. That is the fixture paying for itself. Record amendments: architecture.md section 19 and FR-10 (.115); ADR-0029/boundary-map with_severity (.87)."
+ "summary": "47 findings triaged (.70-.116): 41 fix, 3 declined (.96 decided by .66, .111 no saving, .116 v1.9.0 --json contract), 2 duplicate (.84, .97 into .85), 1 decision (.114 deferred: needs ADR and measured prototype). 10 fix beads, 4.1 findings per bead; no 1:1 with more than two findings except w3_7 (.91 alone, blocking CI fix, justified) and w3_16 (.87 + one .98 item). Critical evaluation: wave 2 landed the error migration, but my plan text caused avoidable churn (short path lists, a wrong class-for-exit ruling, the reports keep-thiserror instruction now reversed by .85), and the v1.9.0 fixture caught three real W2.5 regressions. That is the fixture paying for itself. Record amendments: architecture.md section 19 and FR-10 (.115); ADR-0029/boundary-map with_severity (.87).",
+ "notes_crates": "crate \"others\" row removed for rendering: it had no measured lines (not re-measured by triage)"
 }
