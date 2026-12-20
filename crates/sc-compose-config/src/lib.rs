@@ -66,11 +66,7 @@ impl LoadContext {
 /// Returns an I/O error if the workspace or current directory cannot be resolved.
 pub fn load_from(start: &Path) -> std::io::Result<Settings> {
     let mut context = LoadContext::from_process(start.canonicalize()?)?;
-    context.workspace_display_root = Some(if start.is_absolute() {
-        start.to_path_buf()
-    } else {
-        context.current_dir.join(start)
-    });
+    context.workspace_display_root = Some(context.current_dir.join(start));
     Ok(load(&context))
 }
 
@@ -85,6 +81,14 @@ fn env_path(environment: &[(OsString, OsString)], name: &str) -> Option<PathBuf>
                         .is_some_and(|key| key.eq_ignore_ascii_case(name)))
         })
         .map(|(_, value)| PathBuf::from(value))
+}
+
+pub(crate) fn default_log_root(current_dir: &Path) -> PathBuf {
+    current_dir.join(".sc-compose")
+}
+
+pub(crate) fn usable_path(path: &Path) -> bool {
+    !path.as_os_str().is_empty() && path.as_os_str().to_str().is_some()
 }
 
 /// Origin of an effective setting.
@@ -269,8 +273,8 @@ impl Settings {
     #[must_use]
     pub fn builtin(current_dir: &Path, environment: &[(OsString, OsString)]) -> Self {
         let log_root = env_path(environment, LOG_ROOT_ENV)
-            .filter(|path| !path.as_os_str().is_empty())
-            .unwrap_or_else(|| current_dir.join(".sc-compose"));
+            .filter(|path| usable_path(path))
+            .unwrap_or_else(|| default_log_root(current_dir));
         Self {
             allowed_roots: Vec::new(),
             templates_dir: None,

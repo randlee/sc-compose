@@ -38,8 +38,7 @@ pub(crate) fn run_reports_smoke(
         archive: args.archive,
         allowed_roots: context.confining_roots(),
     };
-    let result =
-        reports_smoke(&args.root, options, observer).map_err(crate::CommandError::compose)?;
+    let result = reports_smoke(&args.root, options, observer)?;
     emit(
         context,
         &result,

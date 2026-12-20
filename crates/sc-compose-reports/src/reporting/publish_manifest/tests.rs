@@ -22,8 +22,14 @@ fn artifact_publish_error_preserves_typed_output_source() {
         Path::new("reports/smoke"),
     )
     .unwrap_err();
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.class(), sc_composer::codes::CONFIG);
+    assert_eq!(
+        error.to_string(),
+        "invalid publish-manifest artifact path for smoke reports/latest/other/index.html"
+    );
     let source = error.source().expect("typed artifact path source");
-    assert!(source.is::<crate::reporting::output::OutputError>());
+    assert!(source.is::<sc_error::Error>());
     assert!(source.to_string().contains("artifact must remain under"));
     assert!(
         source
@@ -51,8 +57,11 @@ fn artifact_publish_path_rejects_parent_escaped_artifact() {
     )
     .unwrap_err();
 
-    assert!(
-        matches!(error, super::error::PublishManifestError::Artifact { ref report_id, .. } if report_id == "smoke")
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.class(), sc_composer::codes::CONFIG);
+    assert_eq!(
+        error.to_string(),
+        "invalid publish-manifest artifact path for smoke reports/latest/../escape.html"
     );
 }
 
@@ -69,8 +78,11 @@ fn artifact_publish_path_rejects_empty_remainder_at_report_root() {
     )
     .unwrap_err();
 
-    assert!(
-        matches!(error, super::error::PublishManifestError::Artifact { ref report_id, .. } if report_id == "smoke")
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.class(), sc_composer::codes::CONFIG);
+    assert_eq!(
+        error.to_string(),
+        "invalid publish-manifest artifact path for smoke reports/latest/smoke"
     );
 }
 
@@ -85,8 +97,12 @@ fn artifact_publish_path_rejects_absolute_artifact_at_manifest_surface() {
     let error =
         artifact_publish_path("smoke", &artifact, &latest_report_root, &publish_root).unwrap_err();
 
+    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.class(), sc_composer::codes::CONFIG);
     assert!(
-        matches!(error, super::error::PublishManifestError::Artifact { ref report_id, .. } if report_id == "smoke")
+        error
+            .to_string()
+            .starts_with("invalid publish-manifest artifact path for smoke ")
     );
 }
 
@@ -199,58 +215,106 @@ fn create_dir(path: &Path) {
 
 #[test]
 fn publish_manifest_error_messages_and_sources_stay_compatible() {
-    use super::error::PublishManifestError;
-    use crate::reporting::index::ReportIndexError;
     use std::error::Error;
 
-    fn check<E: Error + 'static>(error: &PublishManifestError, message: &str) {
+    fn check<E: Error + 'static>(error: &sc_error::Error, message: &str, code: sc_error::Code) {
         assert_eq!(error.to_string(), message);
+        assert_eq!(error.code(), Some(code));
+        assert_eq!(
+            error.class(),
+            if code == sc_composer::codes::ERR_RENDER_WRITE {
+                sc_composer::codes::RENDER
+            } else {
+                sc_composer::codes::CONFIG
+            }
+        );
         assert!(error.source().expect("original cause").is::<E>());
     }
 
     check::<std::io::Error>(
-        &PublishManifestError::ReadArchiveRoot {
-            path: PathBuf::from("archive"),
-            source: std::io::Error::other("read denied"),
-        },
+        &crate::error::config(
+            sc_error::fill(
+                crate::messages::MANIFEST_ARCHIVE_ROOT,
+                &[&Path::new("archive").display()],
+            ),
+            std::io::Error::other("read denied"),
+        ),
         "failed to inspect archive root archive",
+        sc_composer::codes::ERR_CONFIG_PARSE,
     );
     check::<serde_json::Error>(
-        &PublishManifestError::Serialize(
+        &crate::error::config(
+            crate::messages::MANIFEST_SERIALIZE.to_owned(),
             serde_json::from_str::<serde_json::Value>("{").unwrap_err(),
         ),
         "failed to serialize publish manifest",
+        sc_composer::codes::ERR_CONFIG_PARSE,
     );
     check::<time::error::Format>(
-        &PublishManifestError::TimeFormat(
+        &crate::error::config(
+            crate::messages::MANIFEST_TIME_FORMAT.to_owned(),
             time::Date::MIN
                 .format(&time::macros::format_description!("[hour]"))
                 .unwrap_err(),
         ),
         "failed to format publish-manifest timestamp",
+        sc_composer::codes::ERR_CONFIG_PARSE,
     );
     check::<std::io::Error>(
-        &crate::path_utils::WriteError {
-            path: PathBuf::from("manifest.json"),
-            source: std::io::Error::other("write denied"),
-        }
-        .into(),
+        &crate::error::write(
+            Path::new("manifest.json"),
+            std::io::Error::other("write denied"),
+        ),
         "failed to write manifest.json",
+        sc_composer::codes::ERR_RENDER_WRITE,
     );
+
+    let root = temp_root("publish-manifest-index-read");
+    fs::create_dir_all(root.join("reports/catalog")).unwrap();
+    fs::write(
+        root.join(crate::reporting::catalog::REPORT_CATALOG_RELATIVE_PATH),
+        "[[report]]\nid='smoke'\nkind='custom'\nproducer='test'\nrequired=true\nentrypoint='reports/latest/smoke/index.html'\nmetadata='reports/latest/smoke/report.json'\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("reports/latest/smoke")).unwrap();
+    fs::write(root.join("reports/latest/smoke/index.html"), "entrypoint").unwrap();
+    fs::create_dir(root.join("reports/latest/smoke/report.json")).unwrap();
+    let index_error = crate::reporting::index::build_report_index(&root).unwrap_err();
     check::<std::io::Error>(
-        &PublishManifestError::Index(Box::new(ReportIndexError::ReadMetadata {
-            path: PathBuf::from("metadata.json"),
-            source: std::io::Error::other("metadata denied"),
-        })),
-        "failed to read report metadata metadata.json",
+        &index_error,
+        &format!(
+            "failed to read report metadata {}",
+            root.join("reports/latest/smoke/report.json").display()
+        ),
+        sc_composer::codes::ERR_CONFIG_PARSE,
     );
-    let no_cause = PublishManifestError::Index(Box::new(ReportIndexError::InvalidMetadata {
-        path: PathBuf::from("metadata.json"),
-        message: "invalid".into(),
-    }));
+
+    let invalid_root = temp_root("publish-manifest-index-invalid-metadata");
+    fs::create_dir_all(invalid_root.join("reports/catalog")).unwrap();
+    fs::write(
+        invalid_root.join(crate::reporting::catalog::REPORT_CATALOG_RELATIVE_PATH),
+        "[[report]]\nid='smoke'\nkind='custom'\nproducer='test'\nrequired=true\nentrypoint='reports/latest/smoke/index.html'\nmetadata='reports/latest/smoke/report.json'\n",
+    )
+    .unwrap();
+    fs::create_dir_all(invalid_root.join("reports/latest/smoke")).unwrap();
+    fs::write(
+        invalid_root.join("reports/latest/smoke/index.html"),
+        "entrypoint",
+    )
+    .unwrap();
+    fs::write(
+        invalid_root.join("reports/latest/smoke/report.json"),
+        r#"{"report_id":"other","kind":"custom","produced_at":"controlled","status":"pass","entrypoint":"reports/latest/smoke/index.html","artifacts":[]}"#,
+    )
+    .unwrap();
+    let no_cause = crate::reporting::index::build_report_index(&invalid_root).unwrap_err();
+    let expected_path = invalid_root.join("reports/latest/smoke/report.json");
     assert_eq!(
         no_cause.to_string(),
-        "invalid report metadata metadata.json: invalid"
+        format!(
+            "invalid report metadata {}: report id 'other' does not match catalog id 'smoke'",
+            expected_path.display()
+        )
     );
     assert!(no_cause.source().is_none());
 }

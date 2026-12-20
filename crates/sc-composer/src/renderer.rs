@@ -17,9 +17,6 @@ use crate::{ComposeError, codes, template_content_extension};
 
 const XML_REPLACEMENT_NCR: &str = "&#xfffd;";
 
-/// Stable migration guidance emitted for legacy JSON interpolation.
-pub const JSON_LEGACY_WARNING: &str = "Template uses legacy JSON escape mode. Migrate to bare placeholders (auto mode) to avoid double-quoting issues. See docs/migration/json-escape-mode.md";
-
 crate::wire_enum! {
     /// JSON interpolation policy selected for a template render.
     #[derive(Hash)]
@@ -137,7 +134,7 @@ fn md_table_safe_filter(value: &str) -> String {
     value.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
-fn xml_char_safe_string(value: &str) -> String {
+pub(crate) fn xml_char_safe_string(value: &str) -> String {
     let mut escaped = String::with_capacity(value.len());
     for character in value.chars() {
         match character {
@@ -482,9 +479,7 @@ fn template_render_error(error: minijinja::Error) -> ComposeError {
         let source = error.template_source().unwrap_or_default().to_owned();
         coded_engine_error(error, code, message, &name, &source)
     } else {
-        sc_error::Error::from_code(code, &message)
-            .with_message(&message)
-            .with_source(error)
+        sc_error::Error::from_code(code, &message).with_source(error)
     }
 }
 
@@ -1424,5 +1419,6 @@ mod tests {
         .unwrap_err();
 
         assert_eq!(error.code(), None);
+        assert_eq!(error.message(), "template rendering failed");
     }
 }

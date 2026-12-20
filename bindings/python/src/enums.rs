@@ -14,12 +14,10 @@ macro_rules! enum_classes {
         )+
         pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
             $(module.add_class::<$wrapper>()?;)+
-            $(add_values(module, $name, $core::ALL)?;)+
+            $(add_values(module, $name, $core::ALL.iter().map(crate::wire::enum_string))?;)+
             module.add_class::<PyDiagnosticCode>()?;
-            let class = module.getattr("DiagnosticCode")?;
-            for code in sc_composer::codes::ALL.iter().chain(sc_compose_config::codes::ALL) {
-                class.setattr(code.wire().to_ascii_uppercase(), code.wire())?;
-            }
+            add_values(module, "DiagnosticCode", sc_composer::codes::ALL.iter()
+                .chain(sc_compose_config::codes::ALL).map(|code| code.wire().to_owned()))?;
             Ok(())
         }
     };
@@ -37,14 +35,13 @@ enum_classes! {
 #[pyclass(name = "DiagnosticCode")]
 pub(crate) struct PyDiagnosticCode;
 
-fn add_values<T: serde::Serialize>(
+fn add_values(
     module: &Bound<'_, PyModule>,
     name: &str,
-    values: &[T],
+    values: impl IntoIterator<Item = String>,
 ) -> PyResult<()> {
     let class = module.getattr(name)?;
     for value in values {
-        let value = crate::wire::enum_string(value);
         class.setattr(value.to_ascii_uppercase(), value)?;
     }
     Ok(())

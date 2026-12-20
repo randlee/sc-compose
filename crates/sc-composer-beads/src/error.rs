@@ -214,10 +214,6 @@ pub(crate) struct Details(pub(crate) Value);
 #[derive(Clone, Debug)]
 pub struct MissingEdges(pub Vec<MissingEdge>);
 
-/// Observed differences of a changed graph plan.
-#[derive(Clone, Debug)]
-pub struct GraphChanges(pub Vec<GraphChange>);
-
 /// The bd command, exit status and cause of a failed or unconfirmed graph command.
 #[derive(Clone, Debug, Serialize)]
 pub struct GraphCommand {
@@ -395,7 +391,6 @@ pub fn graph_scope_mismatch(field: GraphIdField, value: &str) -> Error {
         codes::beads_graph_scope_mismatch(field, value),
         json!({ "field": field, "value": value }),
     )
-    .with_detail(field)
 }
 
 /// `FormulaUnsupported` condition from ADR-0023.
@@ -442,12 +437,11 @@ pub fn graph_conflict(id: &BeadId, reason: GraphConflictReason) -> Error {
 
 /// The existing graph differs from the requested pour.
 #[must_use]
-pub fn graph_plan_changed(reason: GraphConflictReason, changes: Vec<GraphChange>) -> Error {
+pub fn graph_plan_changed(reason: GraphConflictReason, changes: &[GraphChange]) -> Error {
     detailed(
-        codes::beads_graph_plan_changed(reason, change_summary(&changes)),
+        codes::beads_graph_plan_changed(reason, change_summary(changes)),
         json!({ "reason": reason, "changes": changes }),
     )
-    .with_detail(GraphChanges(changes))
 }
 
 /// `EdgeConflict` condition from ADR-0023.

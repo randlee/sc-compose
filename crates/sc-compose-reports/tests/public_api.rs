@@ -317,17 +317,68 @@ fn verify_reports_evidence_lookup_errors() {
 }
 
 #[test]
-fn report_compose_error_displays_the_original_message() {
+fn report_smoke_preserves_the_composer_missing_vars_error() {
+    use sc_compose_reports::{ReportsSmokeOptions, reports_smoke};
+    use sc_composer::NoopObserver;
+
     let root = Scratch::new();
-    let original: sc_composer::ComposeError =
-        sc_composer::load_var_file(&root.0.join("missing.json")).expect_err("missing var file");
-    let expected = original.to_string();
-    let expected_code = original.code();
-    let expected_class = original.class();
-    let error: sc_compose_reports::ReportsError = original;
-    assert_eq!(error.code(), expected_code);
-    assert_eq!(error.class(), expected_class);
-    assert_eq!(error.to_string(), expected);
+    fs::write(root.0.join("fixture.sc"), "hello\n").unwrap();
+    let vars_path = root.0.join("missing.json");
+    // Keep the path canonicalizable so reports_smoke reaches load_var_file;
+    // no vars file exists at this path.
+    fs::create_dir(&vars_path).unwrap();
+    let canonical_vars_path = fs::canonicalize(&vars_path).unwrap();
+    let original: sc_composer::ComposeError = sc_composer::load_var_file(&canonical_vars_path)
+        .expect_err("missing vars file path is a directory");
+    let error = reports_smoke(
+        &root.0,
+        ReportsSmokeOptions {
+            fixture: "fixture.sc".into(),
+            vars: "missing.json".into(),
+            archive: false,
+            allowed_roots: Vec::new(),
+        },
+        &mut NoopObserver,
+    )
+    .expect_err("missing vars must pass through unchanged");
+    assert_eq!(error.code(), original.code());
+    assert_eq!(error.class(), original.class());
+    assert_eq!(error.to_string(), original.to_string());
+}
+
+#[test]
+fn smoke_write_failure_names_the_unwritable_output_path() {
+    use sc_compose_reports::{ReportsSmokeOptions, reports_smoke};
+    use sc_composer::NoopObserver;
+    use std::error::Error as _;
+
+    let root = Scratch::new();
+    fs::write(root.0.join("fixture.sc"), "hello\n").unwrap();
+    fs::write(root.0.join("vars.json"), "{}").unwrap();
+    let blocked_path = root.0.join("reports/latest/smoke");
+    fs::create_dir_all(blocked_path.parent().unwrap()).unwrap();
+    fs::write(&blocked_path, "not a directory").unwrap();
+    let blocked_path = fs::canonicalize(blocked_path).unwrap();
+
+    let error = reports_smoke(
+        &root.0,
+        ReportsSmokeOptions {
+            fixture: "fixture.sc".into(),
+            vars: "vars.json".into(),
+            archive: false,
+            allowed_roots: Vec::new(),
+        },
+        &mut NoopObserver,
+    )
+    .expect_err("blocked output parent must fail");
+
+    assert_eq!(error.code(), Some(codes::ERR_RENDER_WRITE));
+    assert_eq!(error.class(), codes::RENDER);
+    assert_eq!(
+        error.to_string(),
+        format!("failed to write {}", blocked_path.display())
+    );
+    assert!(error.source().unwrap().is::<std::io::Error>());
 }
 
 #[test]
@@ -359,8 +410,9 @@ fn finalize_output_directory_failure_is_render_write() {
 }
 
 #[test]
-fn finalize_copy_failure_is_render_write() {
+fn finalize_copy_failure_is_config_parse() {
     use sc_compose_reports::{ReportsFinalizeOptions, reports_finalize};
+    use std::error::Error as _;
     let root = Scratch::new();
     let error = reports_finalize(
         &root.0,
@@ -374,7 +426,15 @@ fn finalize_copy_failure_is_render_write() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.code(), Some(codes::ERR_RENDER_WRITE));
+    assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.class(), codes::CONFIG);
+    let source = error.source().expect("copy failure context");
+    assert!(
+        source
+            .to_string()
+            .starts_with("failed to copy report artifact ")
+    );
+    assert!(source.source().is_some());
 }
 
 #[test]
@@ -484,7 +544,7 @@ fn render_many_family_source_type_error_is_toml_parse() {
     let mut cause: Option<&(dyn Error + 'static)> = Some(&error);
     let mut parsed = false;
     while let Some(current) = cause {
-        parsed |= current.downcast_ref::<Box<toml::de::Error>>().is_some();
+        parsed |= current.downcast_ref::<toml::de::Error>().is_some();
         cause = current.source();
     }
     assert!(

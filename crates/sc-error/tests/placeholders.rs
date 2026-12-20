@@ -51,8 +51,7 @@ fn const_and_runtime_placeholder_scanners_agree_on_fill_edge_cases() {
         let rendered = sc_error::fill(template, &[] as &[&dyn std::fmt::Display]);
         let mut names = Vec::new();
         let mut rest = rendered.as_str();
-        while let Some((before, marker)) = rest.split_once("<missing:") {
-            let _ = before;
+        while let Some((_, marker)) = rest.split_once("<missing:") {
             let Some((name, after)) = marker.split_once('>') else {
                 break;
             };

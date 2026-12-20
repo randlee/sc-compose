@@ -1112,6 +1112,34 @@
       },
       "id": "beads_graph_id_invalid_preview_attach",
       "unix_only": false
+    },
+    {
+      "argv": [
+        "templates",
+        "list",
+        "--json"
+      ],
+      "code": "ERR_CONFIG_READ",
+      "files": {
+        ".sc/sc-compose.toml": "templates_dir = \"{root}/file\"\n",
+        "file": "data"
+      },
+      "id": "pack_store_io",
+      "unix_only": false
+    },
+    {
+      "argv": [
+        "templates",
+        "../invalid",
+        "--json"
+      ],
+      "code": "ERR_CONFIG_PARSE",
+      "files": {
+        ".sc/sc-compose.toml": "templates_dir = \"{root}/file\"\n",
+        "file": "data"
+      },
+      "id": "pack_invalid_name",
+      "unix_only": false
     }
   ]
 }

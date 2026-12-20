@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "sc-error/catalog/1"
+    },
+    "crate": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "classes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/error"
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "crate",
+    "version",
+    "classes",
+    "errors"
+  ],
+  "$defs": {
+    "placeholder": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "crate": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "class": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning",
+            "info"
+          ]
+        },
+        "placeholders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/placeholder"
+          }
+        },
+        "shares_wire": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "crate",
+        "module",
+        "class",
+        "message",
+        "hint",
+        "description",
+        "severity",
+        "placeholders",
+        "shares_wire"
+      ]
+    },
+    "overlay_entry": {
+      "type": "object",
+      "properties": {
+        "exit_status": {
+          "type": "integer"
+        },
+        "python_exception": {
+          "type": "string"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "exit_status"
+          ]
+        },
+        {
+          "required": [
+            "python_exception"
+          ]
+        }
+      ]
+    },
+    "overlay": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "sc-error/overlay/1"
+        },
+        "adapter": {
+          "type": "string"
+        },
+        "codes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/overlay_entry"
+          }
+        },
+        "omitted": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "adapter",
+        "codes"
+      ]
+    }
+  }
+}

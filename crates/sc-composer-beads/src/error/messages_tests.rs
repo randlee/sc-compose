@@ -1,4 +1,5 @@
 //! Named templates preserve the previous formatted text.
+#![cfg(test)]
 use super::messages as m;
 
 #[test]

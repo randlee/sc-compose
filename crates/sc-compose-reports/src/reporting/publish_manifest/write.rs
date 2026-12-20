@@ -3,18 +3,16 @@ use std::path::{Path, PathBuf};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use crate::messages::{MANIFEST_SERIALIZE, MANIFEST_TIME_FORMAT};
 use crate::reporting::index::{ReportIndexEntry, build_report_index};
 
 use super::archive::latest_archive_root;
-use super::error::PublishManifestError;
 use super::files::build_manifest_files;
 use super::model::PublishManifestReport;
 use super::model::{PUBLISH_MANIFEST_RELATIVE_PATH, PublishManifest, PublishManifestResult};
 
-pub fn write_publish_manifest(root: &Path) -> Result<PublishManifestResult, PublishManifestError> {
-    let index = build_report_index(root)
-        .map_err(Box::new)
-        .map_err(PublishManifestError::Index)?;
+pub fn write_publish_manifest(root: &Path) -> Result<PublishManifestResult, crate::ReportsError> {
+    let index = build_report_index(root)?;
 
     let mut reports = Vec::new();
     for entry in index.entries {
@@ -28,12 +26,13 @@ pub fn write_publish_manifest(root: &Path) -> Result<PublishManifestResult, Publ
     let manifest = PublishManifest {
         generated_at: OffsetDateTime::now_utc()
             .format(&Rfc3339)
-            .map_err(PublishManifestError::TimeFormat)?,
+            .map_err(|source| crate::error::config(MANIFEST_TIME_FORMAT.to_owned(), source))?,
         reports,
     };
     let manifest_path = PathBuf::from(PUBLISH_MANIFEST_RELATIVE_PATH);
     let manifest_absolute = root.join(&manifest_path);
-    let bytes = serde_json::to_vec_pretty(&manifest).map_err(PublishManifestError::Serialize)?;
+    let bytes = serde_json::to_vec_pretty(&manifest)
+        .map_err(|source| crate::error::config(MANIFEST_SERIALIZE.to_owned(), source))?;
     crate::path_utils::write_creating_parent(&manifest_absolute, &bytes)?;
 
     Ok(PublishManifestResult {
@@ -50,10 +49,8 @@ pub(super) fn should_skip_entry(entry: &ReportIndexEntry) -> bool {
 pub(super) fn build_manifest_report(
     root: &Path,
     entry: ReportIndexEntry,
-) -> Result<PublishManifestReport, PublishManifestError> {
-    entry
-        .require_evidence()
-        .map_err(|error| PublishManifestError::Index(Box::new(error)))?;
+) -> Result<PublishManifestReport, crate::ReportsError> {
+    entry.require_evidence()?;
 
     let files = build_manifest_files(&entry)?;
     let archive_root = latest_archive_root(root, &entry.report_id)?;

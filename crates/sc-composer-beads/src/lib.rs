@@ -53,9 +53,9 @@ pub use direct::{
 };
 #[doc(inline)]
 pub use error::{
-    BeadComposeError, GraphChanges, GraphConflictReason, GraphFormulaUnsupportedReason,
-    GraphIdField, GraphRelationInvalidReason, MissingEdges, PathRule, RelationRuleInvalidReason,
-    error_code, error_stage,
+    BeadComposeError, GraphConflictReason, GraphFormulaUnsupportedReason, GraphIdField,
+    GraphRelationInvalidReason, MissingEdges, PathRule, RelationRuleInvalidReason, error_code,
+    error_stage,
 };
 pub use error_json::{ErrorJson, cleanup_diagnostics};
 #[doc(inline)]

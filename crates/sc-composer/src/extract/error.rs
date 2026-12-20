@@ -1,6 +1,5 @@
 //! Error types for the known-template extraction contract.
 
-use crate::messages::PATH_IS_MISSING;
 use std::error::Error;
 
 use crate::error::{RecoveryHint, RecoveryHintKind};
@@ -153,7 +152,7 @@ impl FormatErrors {
 
     pub(super) fn missing_path(&self, path: &str, key: &str) -> crate::ComposeError {
         self.missing_path.error(sc_error::fill(
-            PATH_IS_MISSING,
+            self.missing_path.code.message(),
             &[&self.name, &path, &self.missing_key_kind, &key],
         ))
     }

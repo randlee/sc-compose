@@ -1,9 +1,6 @@
 //! XML structural and block-content matching.
 
-use crate::messages::{
-    RENDERED_XML_ATTRIBUTES, RENDERED_XML_CHILD, RENDERED_XML_ELEMENT, RENDERED_XML_NODE,
-    XML_EXTRACTION_EXCEEDED,
-};
+use crate::messages::XML_EXTRACTION_EXCEEDED;
 use std::collections::BTreeMap;
 
 use super::{
@@ -31,7 +28,7 @@ pub(super) fn match_element(
     let rendered = rendered_document.element(rendered_id);
     if template.name != rendered.name {
         return Err(ERRORS.element.error(sc_error::fill(
-            RENDERED_XML_ELEMENT,
+            crate::codes::ERR_EXTRACT_XML_ELEMENT_MISMATCH.message(),
             &[&template.name, &rendered.name],
         )));
     }
@@ -57,9 +54,10 @@ fn match_attributes(
             .keys()
             .any(|name| !rendered.attributes.contains_key(name))
     {
-        return Err(ERRORS
-            .attribute
-            .error(sc_error::fill(RENDERED_XML_ATTRIBUTES, &[&template.name])));
+        return Err(ERRORS.attribute.error(sc_error::fill(
+            crate::codes::ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH.message(),
+            &[&template.name],
+        )));
     }
     for (name, template_value) in &template.attributes {
         let rendered_value = rendered
@@ -129,9 +127,10 @@ fn match_children(
     }
 
     if template_children.len() != rendered_children.len() {
-        return Err(ERRORS
-            .child
-            .error(sc_error::fill(RENDERED_XML_CHILD, &[&template.name])));
+        return Err(ERRORS.child.error(sc_error::fill(
+            crate::codes::ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH.message(),
+            &[&"child", &template.name],
+        )));
     }
 
     match_child_sequence(
@@ -189,9 +188,10 @@ fn match_child_sequence(
                 path.pop();
             }
             _ => {
-                return Err(ERRORS
-                    .child
-                    .error(sc_error::fill(RENDERED_XML_NODE, &[&template.name])));
+                return Err(ERRORS.child.error(sc_error::fill(
+                    crate::codes::ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH.message(),
+                    &[&"node", &template.name],
+                )));
             }
         }
     }

@@ -11,14 +11,8 @@ use crate::{AllowedRoot, ConfigWarning, LoadContext, SettingSource, Settings};
 struct Loader<'a> {
     ctx: &'a LoadContext,
     warnings: Vec<ConfigWarning>,
-    roots: BTreeMap<String, Option<Root>>,
+    roots: BTreeMap<String, Option<AllowedRoot>>,
     paths: BTreeMap<String, PathBuf>,
-}
-
-struct Root {
-    path: PathBuf,
-    display: PathBuf,
-    source: SettingSource,
 }
 
 fn display_path(path: &Path) -> PathBuf {
@@ -103,11 +97,7 @@ fn resolve_path(ctx: &LoadContext, base: &Path, value: &str) -> Option<PathBuf> 
     if let Ok(rest) = path.strip_prefix("~") {
         return ctx.home.as_ref().map(|home| home.join(rest));
     }
-    Some(if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        base.join(path)
-    })
+    Some(base.join(path))
 }
 
 fn dropin_paths(
@@ -309,9 +299,10 @@ impl Loader<'_> {
             return;
         };
         let outcome = match path.canonicalize() {
-            Ok(canonical) if canonical.is_dir() => Ok(Root {
+            Ok(canonical) if canonical.is_dir() => Ok(AllowedRoot {
+                name: name.into(),
                 path: canonical,
-                display: display_path(&path),
+                display_path: display_path(&path),
                 source: source.clone(),
             }),
             Ok(_) => Err(ConfigWarning::RootNotFolder {
@@ -372,7 +363,7 @@ impl Loader<'_> {
         for (key, env) in PATH_KEYS {
             let Some(env) = env else { continue };
             if let Some(path) = crate::env_path(&self.ctx.environment, env) {
-                if path.as_os_str().is_empty() || path.as_os_str().to_str().is_none() {
+                if !crate::usable_path(&path) {
                     self.invalid(
                         key,
                         &SettingSource::Env(env.into()),
@@ -405,7 +396,7 @@ impl Loader<'_> {
         let log_root = self
             .paths
             .remove("log_root")
-            .unwrap_or_else(|| self.ctx.current_dir.join(".sc-compose"));
+            .unwrap_or_else(|| crate::default_log_root(&self.ctx.current_dir));
         let bd_executable = self.paths.remove("bd_executable");
         let mut settings = Settings {
             allowed_roots: Vec::new(),
@@ -426,30 +417,23 @@ impl Loader<'_> {
             {
                 defaults.insert(
                     name.to_owned(),
-                    Root {
+                    Some(AllowedRoot {
+                        name: name.to_owned(),
                         path: canonical,
-                        display: display_path(&path),
+                        display_path: display_path(&path),
                         source: SettingSource::BuiltIn,
-                    },
+                    }),
                 );
             }
         }
         for (name, path) in self.roots {
-            if let Some(path) = path {
+            if path.is_some() {
                 defaults.insert(name, path);
             } else {
                 defaults.remove(&name);
             }
         }
-        settings.allowed_roots = defaults
-            .into_iter()
-            .map(|(name, root)| AllowedRoot {
-                name,
-                path: root.path,
-                display_path: root.display,
-                source: root.source,
-            })
-            .collect();
+        settings.allowed_roots = defaults.into_values().flatten().collect();
         settings
     }
 }

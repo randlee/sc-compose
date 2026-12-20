@@ -16,15 +16,11 @@ pub(crate) fn run_verify(
     let passes = args.all.then_some(context.passes.as_slice());
     let (mut request, policy) = build_request(&common, RequestBlocks::default(), passes)?;
     if args.all {
-        request = policy
-            .bind_resolved(&request, observer)
-            .map_err(CommandError::compose)?;
+        request = policy.bind_resolved(&request, observer)?;
     }
     context.apply_roots(&mut request);
-    sc_composer::apply_builtin_overrides(&mut request, &args.builtin_vars)
-        .map_err(CommandError::compose)?;
-    let result = sc_composer::verify_with_observer(&request, &args.deployed, observer)
-        .map_err(CommandError::compose)?;
+    sc_composer::apply_builtin_overrides(&mut request, &args.builtin_vars)?;
+    let result = sc_composer::verify_with_observer(&request, &args.deployed, observer)?;
 
     let exit = if result.clean {
         crate::exit_codes::SUCCESS

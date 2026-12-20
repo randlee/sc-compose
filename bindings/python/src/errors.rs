@@ -157,14 +157,6 @@ pub(crate) fn validation_error(message: impl Into<String>) -> PyErr {
     exception_with_attrs(codes::VALIDATION, &message.into(), None)
 }
 
-pub(crate) fn coded_error(message: impl Into<String>, code: Option<sc_error::Code>) -> PyErr {
-    exception_with_attrs(
-        code.map_or(codes::CONFIG, sc_error::Code::class),
-        &message.into(),
-        code.map(sc_error::Code::wire),
-    )
-}
-
 pub(crate) fn parse_error(error: impl std::fmt::Display) -> PyErr {
     compose_error_to_pyerr(codes::err_config_parse(error))
 }
@@ -292,6 +284,34 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn committed_python_overlay_matches_the_class_table() {
+        use crate::catalog_json::{CLASS_OVERRIDDEN, assert_snapshot, errors_path, overlay_value};
+        let codes = codes::ALL.iter().chain(sc_compose_config::codes::ALL);
+        let omitted: Vec<_> = CLASS_OVERRIDDEN
+            .iter()
+            .copied()
+            .filter(|wire| codes::ALL.iter().any(|code| code.wire() == *wire))
+            .collect();
+        let entries: Vec<_> = codes
+            .filter(|code| !CLASS_OVERRIDDEN.contains(&code.wire()))
+            .map(|code| {
+                let name = exception_table::CLASS_EXCEPTION
+                    .iter()
+                    .find_map(|(class, name)| (*class == code.class()).then_some(*name))
+                    .unwrap_or(exception_table::BASE);
+                (code.wire(), serde_json::json!(name))
+            })
+            .collect();
+        assert_snapshot(
+            &errors_path(
+                env!("CARGO_MANIFEST_DIR"),
+                "sc-compose-py.python.overlay.json",
+            ),
+            &overlay_value("sc-compose-py", "python_exception", &entries, &omitted),
+        );
+    }
+
     /// Every code raises the v1.9.0 exception class (warnings raise none).
     #[test]
     fn every_code_keeps_its_v190_python_exception() {
@@ -398,7 +418,7 @@ mod tests {
         Python::attach(|py| {
             let module = PyModule::new(py, "_native").unwrap();
             register(&module).unwrap();
-            let err = coded_error("bad input", Some(codes::ERR_VAL_EMPTY));
+            let err = compose_error_to_pyerr(codes::err_val_empty().with_message("bad input"));
             let exc = err.value(py);
             assert_eq!(exc.get_type().name().unwrap(), "ScValidationError");
             assert_eq!(
@@ -420,7 +440,7 @@ mod tests {
             );
             assert!(uncoded.value(py).getattr("code").unwrap().is_none());
 
-            let err = coded_error("bad config", Some(codes::ERR_CONFIG_PARSE));
+            let err = compose_error_to_pyerr(codes::err_config_parse("bad config"));
             let exc = err.value(py);
             assert_eq!(exc.get_type().name().unwrap(), "ScConfigError");
             assert_eq!(

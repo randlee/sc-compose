@@ -23,10 +23,8 @@ pub(crate) fn run_init(
             })],
         )
     })?;
-    let planned_changes =
-        sc_composer::planned_init_changes(&canonical_root).map_err(CommandError::compose)?;
-    let result =
-        sc_composer::init_workspace(&args.root, args.dry_run).map_err(CommandError::compose)?;
+    let planned_changes = sc_composer::planned_init_changes(&canonical_root)?;
+    let result = sc_composer::init_workspace(&args.root, args.dry_run)?;
     let payload = if args.dry_run {
         serde_json::json!({
             "action": "init", "would_affect": sc_composer::to_forward_slash_all(&planned_changes),

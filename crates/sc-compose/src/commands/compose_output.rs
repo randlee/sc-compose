@@ -15,8 +15,7 @@ pub(crate) fn execute_render(
     observer: &mut dyn CompositionObserver,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let result =
-        sc_composer::compose_with_observer(request, observer).map_err(CommandError::compose)?;
+    let result = sc_composer::compose_with_observer(request, observer)?;
     finish_render(request, args, &result, context)
 }
 
@@ -26,8 +25,7 @@ pub(super) fn finish_render(
     result: &sc_composer::ComposeResult,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let checked = sc_composer::check_composed_output(request, result, args.check_render)
-        .map_err(CommandError::compose)?;
+    let checked = sc_composer::check_composed_output(request, result, args.check_render)?;
     let should_check =
         args.check_render || checked.meta().output_format() == sc_composer::OutputFormat::Json;
     let report = should_check.then(|| sc_composer::RenderCheckReport::RenderChecked {

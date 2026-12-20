@@ -4,7 +4,7 @@ use sc_composer::{CompositionObserver, RecoveryHint, RecoveryHintKind, to_forwar
 use crate::CommandError;
 use crate::cli::ExamplesArgs;
 use crate::commands::compose::execute_render;
-use crate::commands::{pack_error, pack_not_found_error, store_root_error};
+use crate::commands::{pack_not_found_error, store_root_error};
 use crate::render_request::{build_named_request, read_block_pair};
 use sc_compose_packs::{StoreKind, TemplateStore, load_examples, suggest};
 
@@ -23,7 +23,7 @@ pub(crate) fn run_examples_list(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let store = examples_store(context)?;
-    let packs = load_examples(&store).map_err(pack_error)?;
+    let packs = load_examples(&store)?;
     let payload = serde_json::json!({ "packs": packs.iter().map(|pack| {
         serde_json::json!({
             "name": pack.meta.name,
@@ -63,8 +63,7 @@ pub(crate) fn run_examples_render(
 ) -> Result<i32, CommandError> {
     let store = examples_store(context)?;
     let pack = store
-        .get_example(name)
-        .map_err(pack_error)?
+        .get_example(name)?
         .ok_or_else(|| example_not_found(&store, name))?;
     let mut request = build_named_request(&pack, &args.input, read_block_pair(&args.render)?)?;
     context.apply_roots(&mut request);

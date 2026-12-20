@@ -89,12 +89,3 @@ fn store_root_error(error: anyhow::Error, env_var: &'static str) -> CommandError
         })],
     )
 }
-
-fn pack_error(error: sc_compose_packs::PackError) -> CommandError {
-    let code = error.code();
-    let hints = sc_composer::recovery_hints(&error).to_vec();
-    match code {
-        Some(code) => CommandError::coded_with_hints(error.into(), code, hints),
-        None => CommandError::compose(error),
-    }
-}

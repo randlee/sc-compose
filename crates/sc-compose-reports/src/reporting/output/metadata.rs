@@ -6,7 +6,8 @@ use time::macros::format_description;
 
 use crate::path_utils::{to_forward_slash, to_forward_slash_all};
 
-use super::{FinalizeReportRequest, OutputError};
+use super::FinalizeReportRequest;
+use crate::messages::REPORT_TIME_FORMAT;
 
 const ARCHIVE_TIMESTAMP_FORMAT: &[FormatItem<'static>] =
     format_description!("[year]-[month]-[day]T[hour]-[minute]-[second]Z");
@@ -21,12 +22,14 @@ pub struct ReportMetadata {
     pub artifacts: Vec<String>,
 }
 
-pub(super) fn timestamp_pair() -> Result<(String, String), OutputError> {
+pub(super) fn timestamp_pair() -> Result<(String, String), crate::ReportsError> {
     let now = OffsetDateTime::now_utc();
-    let produced_at = now.format(&Rfc3339).map_err(OutputError::TimeFormat)?;
+    let produced_at = now
+        .format(&Rfc3339)
+        .map_err(|source| crate::error::config(REPORT_TIME_FORMAT.to_owned(), source))?;
     let archive_label = now
         .format(ARCHIVE_TIMESTAMP_FORMAT)
-        .map_err(OutputError::TimeFormat)?;
+        .map_err(|source| crate::error::config(REPORT_TIME_FORMAT.to_owned(), source))?;
     Ok((produced_at, archive_label))
 }
 

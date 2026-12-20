@@ -1,4 +1,4 @@
-use crate::messages::{FAILED_TO_HASH, TEMPLATE_FILE_IS};
+use crate::messages::FAILED_TO_HASH;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -352,16 +352,10 @@ fn read_and_hash_source(
                 .with_class(codes::INCLUDE),
             stack,
         )
+        .with_source(error)
     })?
     .template()
     .to_owned();
     add_node(&mut state.nodes, &mut state.source_hashes, source, hash);
-    String::from_utf8(raw_bytes).map_err(|error| {
-        include_error(
-            codes::err_config_read(sc_error::fill(TEMPLATE_FILE_IS, &[&path.display()]))
-                .with_class(codes::INCLUDE),
-            stack,
-        )
-        .with_source(error)
-    })
+    Ok(String::from_utf8_lossy(&raw_bytes).into_owned())
 }

@@ -303,7 +303,8 @@ fn execute_formula(
         args: cook_args(cook_input, request),
         working_directory: normalized.working_directory.clone(),
     };
-    let cook_result = run_stage_with_output(runner, StageFailure::Cook, &cook, &mut stages)?.err();
+    let cook_result =
+        run_stage_with_output(runner, codes::BEADS_COOK_FAILED, &cook, &mut stages)?.err();
     present_snapshot_paths(
         &mut stages,
         formula_input.path(),
@@ -716,45 +717,15 @@ pub(crate) fn append_variables(args: &mut Vec<String>, request: &BeadComposeRequ
     }
 }
 
-/// Closed mapping for process stages that return status-bearing failures.
-#[derive(Clone, Copy)]
-pub(crate) enum StageFailure {
-    Cook,
-    ResolveActiveRegistry,
-    PreviewPour,
-    Pour,
-}
-
-impl StageFailure {
-    fn stage(self) -> BeadStage {
-        match self {
-            Self::Cook => BeadStage::Validate,
-            Self::ResolveActiveRegistry => BeadStage::ResolveActiveRegistry,
-            Self::PreviewPour => BeadStage::PreviewPour,
-            Self::Pour => BeadStage::Pour,
-        }
-    }
-
-    fn code(self) -> &'static str {
-        match self {
-            Self::Cook => codes::BEADS_COOK_FAILED,
-            Self::ResolveActiveRegistry => codes::BEADS_WHERE_FAILED,
-            Self::PreviewPour => codes::BEADS_PREVIEW_POUR_FAILED,
-            Self::Pour => codes::BEADS_POUR_FAILED,
-        }
-        .wire()
-    }
-}
-
 pub(crate) fn run_stage_with_output(
     runner: &dyn ProcessRunner,
-    failure: StageFailure,
+    code: sc_error::Code,
     spec: &CommandSpec,
     stages: &mut Vec<BeadStageReceipt>,
 ) -> Result<Result<ProcessOutput, BeadOutcome>, BeadComposeError> {
-    let stage = failure.stage();
+    let stage = crate::error::row_stage(code).unwrap_or(BeadStage::Validate);
     let output = runner.run(spec).map_err(|error| {
-        crate::runner::classify_process_error(error, stage, &spec.executable, None, true)
+        crate::runner::classify_process_error(error, stage, &spec.executable, None)
     })?;
     if output.exit_status == Some(0) {
         stages.push(process_receipt(
@@ -765,7 +736,7 @@ pub(crate) fn run_stage_with_output(
         ));
         Ok(Ok(output))
     } else {
-        let code = failure.code().to_owned();
+        let code = code.wire().to_owned();
         stages.push(process_receipt(
             stage,
             spec,

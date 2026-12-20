@@ -357,7 +357,7 @@ fn library_owns_error_stages_and_the_pour_authorization_token() {
 #[test]
 fn revision_errors_map_to_repour_and_partial_recovery_matches_uncertainty() {
     let errors = [
-        sc_composer_beads::error::graph_plan_changed(GraphConflictReason::PlanChanged, vec![]),
+        sc_composer_beads::error::graph_plan_changed(GraphConflictReason::PlanChanged, &[]),
         sc_composer_beads::error::graph_plan_path_invalid(&PathBuf::from("graph.json"), "blocked"),
         sc_composer_beads::error::graph_dirty(),
         sc_composer_beads::error::graph_dirty_unknown("unavailable", "PROBE_FAILED"),

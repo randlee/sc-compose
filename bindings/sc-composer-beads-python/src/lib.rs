@@ -22,6 +22,10 @@ const OUTPUT_STAGE: &str = "output";
 const OUTPUT_CODE: &str = codes::BEADS_OUTPUT_SERIALIZATION_FAILED.wire();
 
 #[cfg(test)]
+#[path = "../../../crates/test-support/catalog_json.rs"]
+pub mod catalog_json;
+
+#[cfg(test)]
 #[path = "../../../crates/test-support/fs_fixture.rs"]
 mod fs_fixture;
 
@@ -727,6 +731,27 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn committed_python_overlay_matches_the_single_exception() {
+        use crate::catalog_json::{assert_snapshot, errors_path, overlay_value};
+        let entries: Vec<_> = sc_composer_beads::codes::ALL
+            .iter()
+            .map(|code| (code.wire(), serde_json::json!("BeadComposeError")))
+            .collect();
+        assert_snapshot(
+            &errors_path(
+                env!("CARGO_MANIFEST_DIR"),
+                "sc-composer-beads-python.python.overlay.json",
+            ),
+            &overlay_value(
+                "sc-composer-beads-python",
+                "python_exception",
+                &entries,
+                &[],
+            ),
+        );
+    }
+
     use std::fs;
 
     use crate::fs_fixture::temp_root;

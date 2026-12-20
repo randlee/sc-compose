@@ -1,9 +1,12 @@
-use crate::messages::REPORT_ID_DOES;
+use crate::messages::{
+    INDEX_INSPECT, INDEX_INVALID_METADATA, INDEX_MISSING_EVIDENCE, INDEX_OUTPUT,
+    INDEX_PARSE_METADATA, INDEX_READ_METADATA, REPORT_ID_DOES,
+};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::reporting::catalog::{CatalogError, load_report_catalog};
+use crate::reporting::catalog::load_report_catalog;
 use crate::reporting::output::{ReportMetadata, latest_report_root, validate_artifact};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -24,14 +27,20 @@ pub struct ReportIndexEntry {
 }
 
 impl ReportIndexEntry {
-    pub(crate) fn require_evidence(&self) -> Result<(), ReportIndexError> {
+    pub(crate) fn require_evidence(&self) -> Result<(), crate::ReportsError> {
         if self.missing_paths.is_empty() {
             Ok(())
         } else {
-            Err(ReportIndexError::MissingRequiredEvidence {
-                report_id: self.report_id.clone(),
-                missing_paths: self.missing_paths.clone(),
-            })
+            let paths = self
+                .missing_paths
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
+            Err(sc_composer::codes::err_config_parse(sc_error::fill(
+                INDEX_MISSING_EVIDENCE,
+                &[&self.report_id, &paths],
+            )))
         }
     }
 }
@@ -57,54 +66,8 @@ pub struct ReportVerifyResult {
     pub verified_count: usize,
 }
 
-#[derive(Debug, thiserror::Error)]
-pub enum ReportIndexError {
-    #[error(transparent)]
-    Catalog(Box<CatalogError>),
-    #[error("failed to read report metadata {}", path.display())]
-    ReadMetadata {
-        path: PathBuf,
-        source: std::io::Error,
-    },
-    #[error("failed to parse report metadata {}", path.display())]
-    ParseMetadata {
-        path: PathBuf,
-        source: serde_json::Error,
-    },
-    #[error("invalid report output {}", path.display())]
-    Output {
-        path: PathBuf,
-        #[source]
-        source: super::output::OutputError,
-    },
-    #[error("invalid report metadata {}: {message}", path.display())]
-    InvalidMetadata { path: PathBuf, message: String },
-    #[error("failed to inspect report evidence {}", path.display())]
-    InspectPath {
-        path: PathBuf,
-        source: std::io::Error,
-    },
-    #[error(
-        "missing required report evidence for {report_id}: {}",
-        display_paths(missing_paths)
-    )]
-    MissingRequiredEvidence {
-        report_id: String,
-        missing_paths: Vec<PathBuf>,
-    },
-}
-fn display_paths(paths: &[PathBuf]) -> String {
-    paths
-        .iter()
-        .map(|path| path.display().to_string())
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-pub fn build_report_index(root: &Path) -> Result<ReportIndex, ReportIndexError> {
-    let catalog = load_report_catalog(root)
-        .map_err(Box::new)
-        .map_err(ReportIndexError::Catalog)?;
+pub fn build_report_index(root: &Path) -> Result<ReportIndex, crate::ReportsError> {
+    let catalog = load_report_catalog(root)?;
     let mut entries = Vec::with_capacity(catalog.reports.len());
     for report in catalog.reports {
         entries.push(index_entry(root, report)?);
@@ -112,7 +75,7 @@ pub fn build_report_index(root: &Path) -> Result<ReportIndex, ReportIndexError> 
     Ok(ReportIndex { entries })
 }
 
-pub fn verify_required_reports(root: &Path) -> Result<ReportVerifyResult, ReportIndexError> {
+pub fn verify_required_reports(root: &Path) -> Result<ReportVerifyResult, crate::ReportsError> {
     let index = build_report_index(root)?;
     let required_entries: Vec<_> = index
         .entries
@@ -132,7 +95,7 @@ pub fn verify_required_reports(root: &Path) -> Result<ReportVerifyResult, Report
 fn index_entry(
     root: &Path,
     report: crate::reporting::catalog::ReportDefinition,
-) -> Result<ReportIndexEntry, ReportIndexError> {
+) -> Result<ReportIndexEntry, crate::ReportsError> {
     let mut missing_paths = Vec::new();
     if !evidence_exists(root, &report.entrypoint)? {
         missing_paths.push(report.entrypoint.clone());
@@ -147,18 +110,21 @@ fn index_entry(
     if missing_paths.is_empty() {
         let metadata = read_metadata(root, &report.metadata)?;
         if metadata.report_id != report.id {
-            return Err(ReportIndexError::InvalidMetadata {
-                path: root.join(&report.metadata),
-                message: sc_error::fill(REPORT_ID_DOES, &[&metadata.report_id, &report.id]),
-            });
+            return Err(sc_composer::codes::err_config_parse(sc_error::fill(
+                INDEX_INVALID_METADATA,
+                &[
+                    &root.join(&report.metadata).display(),
+                    &sc_error::fill(REPORT_ID_DOES, &[&metadata.report_id, &report.id]),
+                ],
+            )));
         }
         let report_root = latest_report_root(&report.id);
         for artifact in &metadata.artifacts {
             validate_artifact(Path::new(artifact), &report_root).map_err(|source| {
-                ReportIndexError::Output {
-                    path: root.join(&report.metadata),
+                crate::error::config(
+                    sc_error::fill(INDEX_OUTPUT, &[&root.join(&report.metadata).display()]),
                     source,
-                }
+                )
             })?;
         }
         status = Some(metadata.status);
@@ -184,20 +150,27 @@ fn index_entry(
     })
 }
 
-fn evidence_exists(root: &Path, relative: &Path) -> Result<bool, ReportIndexError> {
+fn evidence_exists(root: &Path, relative: &Path) -> Result<bool, crate::ReportsError> {
     let path = root.join(relative);
-    path.try_exists()
-        .map_err(|source| ReportIndexError::InspectPath { path, source })
+    path.try_exists().map_err(|source| {
+        crate::error::config(sc_error::fill(INDEX_INSPECT, &[&path.display()]), source)
+    })
 }
 
-fn read_metadata(root: &Path, relative_path: &Path) -> Result<ReportMetadata, ReportIndexError> {
+fn read_metadata(root: &Path, relative_path: &Path) -> Result<ReportMetadata, crate::ReportsError> {
     let path = root.join(relative_path);
-    let bytes = std::fs::read(&path).map_err(|source| ReportIndexError::ReadMetadata {
-        path: path.clone(),
-        source,
+    let bytes = std::fs::read(&path).map_err(|source| {
+        crate::error::config(
+            sc_error::fill(INDEX_READ_METADATA, &[&path.display()]),
+            source,
+        )
     })?;
-    serde_json::from_slice(&bytes)
-        .map_err(|source| ReportIndexError::ParseMetadata { path, source })
+    serde_json::from_slice(&bytes).map_err(|source| {
+        crate::error::config(
+            sc_error::fill(INDEX_PARSE_METADATA, &[&path.display()]),
+            source,
+        )
+    })
 }
 
 #[cfg(test)]
@@ -229,11 +202,14 @@ mod typed_source_tests {
         )
         .unwrap_err();
         let expected_path = root.join(&metadata);
-        assert!(
-            matches!(&error, super::ReportIndexError::Output { path, .. } if path == &expected_path)
+        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.class(), sc_composer::codes::CONFIG);
+        assert_eq!(
+            error.to_string(),
+            format!("invalid report output {}", expected_path.display())
         );
         let source = error.source().expect("typed output source");
-        assert!(source.is::<crate::reporting::output::OutputError>());
+        assert!(source.is::<sc_error::Error>());
         assert_eq!(
             format!("{error}\n{source}")
                 .matches(expected_path.display().to_string().as_str())

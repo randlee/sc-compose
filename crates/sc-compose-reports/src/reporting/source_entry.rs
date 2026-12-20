@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::messages::{SOURCE_ENTRY_METADATA, SOURCE_ENTRY_READ};
 use crate::reporting::mermaid::render_mermaid;
 use crate::reporting::spec::parse_report_spec;
 
@@ -26,26 +27,14 @@ pub struct SourceEntryRecord {
     pub sets: Option<Vec<String>>,
 }
 
-#[derive(Debug, thiserror::Error)]
-pub enum SourceEntryError {
-    #[error("failed to read source entry {}", path.display())]
-    Read {
-        path: PathBuf,
-        source: std::io::Error,
-    },
-    #[error("invalid metadata in {}", path.display())]
-    InvalidMetadata {
-        path: PathBuf,
-        source: Box<dyn std::error::Error + Send + Sync>,
-    },
-}
-
 fn invalid_metadata<E: Into<Box<dyn std::error::Error + Send + Sync>>>(
     path: &Path,
-) -> impl Fn(E) -> SourceEntryError + '_ {
-    move |source| SourceEntryError::InvalidMetadata {
-        path: path.to_path_buf(),
-        source: source.into(),
+) -> impl Fn(E) -> crate::ReportsError + '_ {
+    move |source| {
+        crate::error::config(
+            sc_error::fill(SOURCE_ENTRY_METADATA, &[&path.display()]),
+            source.into(),
+        )
     }
 }
 
@@ -54,12 +43,12 @@ impl SourceEntry {
         absolute_source_path: &Path,
         source_path: &Path,
         output_path: PathBuf,
-    ) -> Result<Self, SourceEntryError> {
+    ) -> Result<Self, crate::ReportsError> {
         let raw_source = std::fs::read_to_string(absolute_source_path).map_err(|source| {
-            SourceEntryError::Read {
-                path: source_path.to_path_buf(),
+            crate::error::config(
+                sc_error::fill(SOURCE_ENTRY_READ, &[&source_path.display()]),
                 source,
-            }
+            )
         })?;
         let (metadata, sets, body) = parse_metadata(source_path, &raw_source)?;
 
@@ -79,7 +68,7 @@ impl SourceEntry {
 fn parse_metadata(
     source_path: &Path,
     raw_source: &str,
-) -> Result<ParsedMetadata, SourceEntryError> {
+) -> Result<ParsedMetadata, crate::ReportsError> {
     if source_path.extension().and_then(|value| value.to_str()) == Some("toml")
         && let Some(spec) = parse_report_spec(raw_source).map_err(invalid_metadata(source_path))?
     {
@@ -148,7 +137,7 @@ fn finalize_metadata(
     source_path: &Path,
     mapping: serde_yaml::Mapping,
     body: String,
-) -> Result<ParsedMetadata, SourceEntryError> {
+) -> Result<ParsedMetadata, crate::ReportsError> {
     let mut metadata = BTreeMap::new();
     let mut sets = None;
     for (key, value) in mapping {
@@ -190,12 +179,11 @@ mod tests {
     fn semantic_metadata_preserves_the_report_spec_error_and_parser_cause() {
         use std::error::Error;
         let error = parse_metadata(Path::new("broken.toml"), "[spec").unwrap_err();
-        let spec = error
-            .source()
-            .unwrap()
-            .downcast_ref::<crate::reporting::spec::ReportSpecError>()
-            .unwrap();
-        assert!(spec.source().unwrap().is::<toml::de::Error>());
+        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.to_string(), "invalid metadata in broken.toml");
+        let source = error.source().unwrap();
+        assert!(source.is::<sc_error::Error>());
+        assert!(source.source().unwrap().is::<toml::de::Error>());
     }
 
     #[test]

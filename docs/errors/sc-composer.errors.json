@@ -1,0 +1,1497 @@
+{
+  "classes": [
+    {
+      "name": "RESOLVE"
+    },
+    {
+      "name": "INCLUDE"
+    },
+    {
+      "name": "VALIDATION"
+    },
+    {
+      "name": "RENDER"
+    },
+    {
+      "name": "CONFIG"
+    },
+    {
+      "name": "EXTRACT"
+    },
+    {
+      "name": "NOTICE"
+    }
+  ],
+  "crate": "sc-composer",
+  "errors": [
+    {
+      "class": "RESOLVE",
+      "code": "ERR_RESOLVE_NOT_FOUND",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "RESOLVE",
+      "code": "ERR_RESOLVE_ESCAPE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "template path escapes configured roots: {path}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "RESOLVE",
+      "code": "ERR_RESOLVE_AMBIGUOUS",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "multiple {kind} profiles named `{name}` matched; specify a runtime",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "kind"
+        },
+        {
+          "name": "name"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "INCLUDE",
+      "code": "ERR_INCLUDE_ESCAPE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "INCLUDE",
+      "code": "ERR_INCLUDE_NOT_FOUND",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "INCLUDE",
+      "code": "ERR_INCLUDE_PERMISSION_DENIED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "INCLUDE",
+      "code": "ERR_INCLUDE_IS_A_DIRECTORY",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "INCLUDE",
+      "code": "ERR_INCLUDE_FILESYSTEM_LOOP",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "INCLUDE",
+      "code": "ERR_INCLUDE_CYCLE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "include cycle detected at {path}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "INCLUDE",
+      "code": "ERR_INCLUDE_DEPTH",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "include depth exceeded maximum of {max_depth}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "max_depth"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "INCLUDE",
+      "code": "ERR_INCLUDE_DYNAMIC_UNRESOLVED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "include target is dynamic or malformed; enumerate a static @<path> candidate",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_VAL_OBJECT_SHAPE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_VAL_NESTED_ARRAY_UNSUPPORTED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_VAL_DUPLICATE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "duplicate frontmatter variable declaration: {name}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "frontmatter contains both `defaults` and `input_defaults`; `input_defaults` overrides overlapping keys",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "unknown frontmatter key `{key}` is ignored; put custom data under `metadata`",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "key"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "--all requested for a template without stacked headers; proceeding in single-pass mode",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_BEADS_STAGING_CLEANUP",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "could not remove staging directory {path}: {error}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        },
+        {
+          "name": "error"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_LINT_REDUNDANT_FILTER_CHAIN",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "redundant filter chain `frontmatter_safe | yaml_safe`; recommendation: use `yaml_safe` alone",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "Template uses legacy JSON escape mode. Migrate to bare placeholders (auto mode) to avoid double-quoting issues. See docs/migration/json-escape-mode.md",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_JSON_QUOTED_PLACEHOLDER",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "quoted JSON placeholder `{name}` is too complex to classify safely; migrate to a bare placeholder or an explicit raw JSON field",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_JSON_MODE_CONTRACT",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "quoted JSON placeholder `{name}` is incompatible with auto escape mode; migrate to a bare placeholder. See docs/migration/json-escape-mode.md",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "included template JSON escape mode conflicts with root: root `{root}` uses effective mode `{root_mode}`, but included template `{included}` declares `{included_mode}`; included templates must match the root mode",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "root"
+        },
+        {
+          "name": "root_mode"
+        },
+        {
+          "name": "included"
+        },
+        {
+          "name": "included_mode"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_VAL_EMPTY",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "template body is empty",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_VAL_MISSING_FRONTMATTER",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{subject} has no frontmatter; run `sc-compose frontmatter-init {path}`",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "subject"
+        },
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_VAL_MISSING_REQUIRED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "missing required variable: {name}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_VAL_MISSING_NESTED_FIELD",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "missing required nested field: {path}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_VAL_SHAPE_MISMATCH",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "required nested field path {name} expected an object at {path}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        },
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_VAL_ARRAY_SHAPE_MISMATCH",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "required variable {name} is consumed as a list via `{% for %}` but received {found}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        },
+        {
+          "name": "found"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_VAL_UNDECLARED_TOKEN",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "undeclared referenced token: {name}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_VAL_EXTRA_INPUT",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "extra provided variable: {name}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_VAL_UNBOUND_VARIABLE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "INFO_VAL_DEFAULT_USED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "variable {name} not provided, using default: {value}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "severity": "info",
+      "shares_wire": false
+    },
+    {
+      "class": "RENDER",
+      "code": "ERR_RENDER_STDIN_DOUBLE_READ",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "guidance and prompt cannot both read from stdin",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "RENDER",
+      "code": "ERR_RENDER_TEMPLATE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "RENDER",
+      "code": "ERR_RENDER_RAISED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "RENDER",
+      "code": "ERR_RENDER_WRITE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "RENDER",
+      "code": "ERR_RENDER_APPEND_NOT_OBJECT",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "--append requires the rendered output to be a JSON object",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "RENDER",
+      "code": "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "append target must end with a newline",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "CONFIG",
+      "code": "ERR_CONFIG_READONLY",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "CONFIG",
+      "code": "ERR_CONFIG_MODE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_JSON_ESCAPE_MODE_NON_JSON",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "JSON escape mode is only valid for JSON templates",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "VALIDATION",
+      "code": "ERR_JSON_LEGACY_NON_STRING",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "legacy JSON escape mode requires a string value for quoted placeholder `{name}`",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "RENDER",
+      "code": "ERR_RENDER_JSON_MALFORMED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "RENDER",
+      "code": "ERR_RENDER_JSON_DEPTH_LIMIT",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "rendered JSON exceeds the maximum nesting depth of {limit} at line {line}, column {column}, byte offset {offset}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "limit"
+        },
+        {
+          "name": "line"
+        },
+        {
+          "name": "column"
+        },
+        {
+          "name": "offset"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "CONFIG",
+      "code": "ERR_CONFIG_READ",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "CONFIG",
+      "code": "ERR_CONFIG_PARSE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "CONFIG",
+      "code": "ERR_CONFIG_VARFILE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "CONFIG",
+      "code": "ERR_CONFIG_PACK_NOT_FOUND",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "CONFIG",
+      "code": "ERR_CONFIG_HELP_TOPIC_NOT_FOUND",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "unknown manual topic `{topic}`; valid topics: {valid_topics}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "topic"
+        },
+        {
+          "name": "valid_topics"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "CONFIG",
+      "code": "ERR_CONFIG_PACK_NOT_RENDERABLE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "CONFIG",
+      "code": "ERR_CONFIG_TEMPLATE_EXISTS",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "template pack already exists at {destination}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "destination"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "CONFIG",
+      "code": "ERR_EXTRACT_INVALID_REQUEST",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_MALFORMED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_UNSUPPORTED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_AMBIGUOUS",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_EXTRACT_NOT_OBSERVED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "variable occurrence was not observed in rendered XML: {variable}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "variable"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_EXTRACT_LOW_CONFIDENCE",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "stripped rendered XML preamble bytes 0..{bytes} (line {line}, column {column})",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "bytes"
+        },
+        {
+          "name": "line"
+        },
+        {
+          "name": "column"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_JSON_MALFORMED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_JSON_DUPLICATE_KEY",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_JSON_PATH_MISSING",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{format} path {path} is missing {kind} key {key}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "format"
+        },
+        {
+          "name": "path"
+        },
+        {
+          "name": "kind"
+        },
+        {
+          "name": "key"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_JSON_SHAPE_MISMATCH",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{message} at {path}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "message"
+        },
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_JSON_VALUE_UNSUPPORTED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_JSON_AMBIGUOUS",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "variable has multiple structural occurrences: {name}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_RAW_STATIC_MISMATCH",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_XML_ELEMENT_MISMATCH",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "rendered XML element does not match template structure: expected {expected}, found {found}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "expected"
+        },
+        {
+          "name": "found"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "rendered XML attributes do not match template element {element}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "element"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "rendered XML {part} structure does not match template element {element}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "part"
+        },
+        {
+          "name": "element"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_XML_STATIC_MISMATCH",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_XML_CONTROL_FLOW_UNSUPPORTED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "XML block extraction does not support Jinja statements or comments",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "dynamic XML element names are outside the reversible extraction subset",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_XML_NAMESPACE_UNSUPPORTED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "XML namespaces are outside the unambiguous extraction subset",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_FORMAT_UNSUPPORTED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "unsupported extraction format `{value}`; use `xml`, `json`, `yaml`, `toml`, or `raw`",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "value"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_YAML_MALFORMED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_YAML_DUPLICATE_KEY",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "YAML anchors, aliases, or tags are unsupported in extraction input",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_YAML_DOCUMENT_STREAM",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "YAML document streams are unsupported; provide exactly one document",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_YAML_PATH_MISSING",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{format} path {path} is missing {kind} key {key}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "format"
+        },
+        {
+          "name": "path"
+        },
+        {
+          "name": "kind"
+        },
+        {
+          "name": "key"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_YAML_SHAPE_MISMATCH",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{message} at {path}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "message"
+        },
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_YAML_VALUE_UNSUPPORTED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_YAML_AMBIGUOUS",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "variable has multiple structural occurrences: {name}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_TOML_MALFORMED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_INPUT_LIMIT",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_TOML_DUPLICATE_KEY",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_TOML_PATH_MISSING",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{format} path {path} is missing {kind} key {key}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "format"
+        },
+        {
+          "name": "path"
+        },
+        {
+          "name": "kind"
+        },
+        {
+          "name": "key"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_TOML_SHAPE_MISMATCH",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{message} at {path}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "message"
+        },
+        {
+          "name": "path"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_TOML_VALUE_UNSUPPORTED",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "{detail}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "detail"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "EXTRACT",
+      "code": "ERR_EXTRACT_TOML_AMBIGUOUS",
+      "crate": "sc-composer",
+      "description": "",
+      "hint": "",
+      "message": "variable has multiple structural occurrences: {name}",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "name"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    }
+  ],
+  "schema": "sc-error/catalog/1",
+  "version": "1.10.0"
+}

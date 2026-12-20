@@ -24,23 +24,7 @@ pub fn validate_with_observer(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
 ) -> Result<ValidationReport, ComposeError> {
-    validate_with_observer_and_delimiters(request, observer, None)
-}
-
-/// Validate a compose request using caller-provided variable delimiters.
-///
-/// The delimiters must match those used for the subsequent render operation.
-/// Statement delimiters remain the standard Jinja `{% ... %}` delimiters.
-///
-/// # Errors
-///
-/// Returns [`ComposeError`] when resolution or include expansion fails.
-pub fn validate_with_observer_and_delimiters(
-    request: &ComposeRequest,
-    observer: &mut dyn CompositionObserver,
-    variable_delimiters: Option<(&str, &str)>,
-) -> Result<ValidationReport, ComposeError> {
-    validate_with_observer_and_delimiters_with_expansion(request, observer, variable_delimiters)
+    validate_with_observer_and_delimiters_with_expansion(request, observer, None)
         .map(|(report, _)| report)
 }
 

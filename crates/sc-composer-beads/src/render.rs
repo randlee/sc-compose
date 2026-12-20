@@ -86,7 +86,7 @@ pub(crate) fn render_formula_with_options(
     .and_then(|renderer| {
         renderer.render_named(&template.to_string_lossy(), &expanded.text, context)
     })
-    .map_err(render_failure)?;
+    .map_err(crate::snapshot::render_error)?;
     atomic_write(rendered_formula, rendered.as_bytes())
 }
 
@@ -108,10 +108,6 @@ fn compose_failure(error: sc_composer::ComposeError) -> BeadComposeError {
         .collect::<Vec<_>>()
         .join("; ");
     render_failed(message, Some(Box::new(error)))
-}
-
-fn render_failure(error: sc_error::Error) -> BeadComposeError {
-    render_failed(error.message().to_owned(), Some(Box::new(error)))
 }
 
 fn compose_request(

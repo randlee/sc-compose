@@ -1,4 +1,7 @@
-use crate::messages::{FAILED_TO_PARSE, FAILED_TO_READ, FAILED_TO_RENDER};
+use crate::messages::{
+    FAILED_TO_PARSE, FAILED_TO_READ, FAILED_TO_RENDER, SPEC_PARSE_TOML, SPEC_SERIALIZE_JSON,
+    SPEC_UNSUPPORTED_KIND,
+};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -101,18 +104,9 @@ pub enum ReportSpec {
     SqlQuery(SqlQuerySpec),
 }
 
-#[derive(Debug, thiserror::Error)]
-pub enum ReportSpecError {
-    #[error("failed to parse semantic spec TOML")]
-    ParseToml(#[source] toml::de::Error),
-    #[error("unsupported semantic spec kind '{0}'")]
-    UnsupportedKind(String),
-    #[error("failed to serialize semantic spec JSON")]
-    SerializeJson(#[source] serde_json::Error),
-}
-
-pub fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, ReportSpecError> {
-    let document = toml::from_str::<toml::Table>(raw_source).map_err(ReportSpecError::ParseToml)?;
+pub fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, ReportsError> {
+    let document = toml::from_str::<toml::Table>(raw_source)
+        .map_err(|source| error::config(SPEC_PARSE_TOML.to_owned(), source))?;
     let Some(spec_table) = document.get("spec").and_then(toml::Value::as_table) else {
         return Ok(None);
     };
@@ -124,7 +118,7 @@ pub fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, ReportS
         "state_machine" => toml::from_str::<StateMachineSpec>(raw_source)
             .map(ReportSpec::StateMachine)
             .map(Some)
-            .map_err(ReportSpecError::ParseToml),
+            .map_err(|source| error::config(SPEC_PARSE_TOML.to_owned(), source)),
         "sql_query" => toml::from_str::<RawSqlQuerySpec>(raw_source)
             .map(|raw| {
                 ReportSpec::SqlQuery(SqlQuerySpec {
@@ -134,8 +128,11 @@ pub fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, ReportS
                 })
             })
             .map(Some)
-            .map_err(ReportSpecError::ParseToml),
-        other => Err(ReportSpecError::UnsupportedKind(other.to_owned())),
+            .map_err(|source| error::config(SPEC_PARSE_TOML.to_owned(), source)),
+        other => Err(sc_composer::codes::err_config_parse(sc_error::fill(
+            SPEC_UNSUPPORTED_KIND,
+            &[&other],
+        ))),
     }
 }
 
@@ -155,8 +152,7 @@ pub fn run_render_spec_report(
     let entrypoint =
         crate::reporting::output::latest_report_root(spec.report_id()).join("index.mmd");
     let absolute_output = workspace_root.join(&entrypoint);
-    crate::path_utils::write_creating_parent(&absolute_output, mermaid.as_bytes())
-        .map_err(error::write)?;
+    crate::path_utils::write_creating_parent(&absolute_output, mermaid.as_bytes())?;
 
     let materialized = crate::reporting::init::finalize_with_context(
         &workspace_root,
@@ -233,7 +229,7 @@ impl ReportSpec {
         }
     }
 
-    pub fn report_metadata(&self) -> Result<BTreeMap<String, Value>, ReportSpecError> {
+    pub fn report_metadata(&self) -> Result<BTreeMap<String, Value>, ReportsError> {
         let mut metadata = BTreeMap::new();
         metadata.insert("title".to_owned(), Value::String(self.title().to_owned()));
         metadata.insert(
@@ -247,9 +243,10 @@ impl ReportSpec {
         metadata.insert(
             "renderer_targets".to_owned(),
             serde_json::to_value(self.renderer_targets())
-                .map_err(ReportSpecError::SerializeJson)?,
+                .map_err(|source| error::config(SPEC_SERIALIZE_JSON.to_owned(), source))?,
         );
-        let spec_json = serde_json::to_value(self).map_err(ReportSpecError::SerializeJson)?;
+        let spec_json = serde_json::to_value(self)
+            .map_err(|source| error::config(SPEC_SERIALIZE_JSON.to_owned(), source))?;
         metadata.insert("copy_json".to_owned(), spec_json);
         Ok(metadata)
     }

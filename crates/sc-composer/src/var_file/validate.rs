@@ -16,9 +16,7 @@ pub(super) fn validate_var_object(
         })?;
         let value = value.map_err(|error| {
             let message = sc_error::fill(INVALID_VAR_FILE_2, &[&key, &error]);
-            sc_error::Error::from_code(error.code(), &message)
-                .with_message(&message)
-                .with_class(crate::codes::CONFIG)
+            sc_error::Error::from_code(error.code(), &message).with_class(crate::codes::CONFIG)
         })?;
         vars.insert(variable_name, value);
     }

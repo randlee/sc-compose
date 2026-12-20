@@ -1,0 +1,424 @@
+{
+  "adapter": "sc-compose",
+  "codes": {
+    "BEADS_BD_CAPTURE_FAILED": {
+      "exit_status": 2
+    },
+    "BEADS_BD_UNAVAILABLE": {
+      "exit_status": 2
+    },
+    "BEADS_COOK_FAILED": {
+      "exit_status": 2
+    },
+    "BEADS_DIRECT_REQUEST_INVALID": {
+      "exit_status": 3
+    },
+    "BEADS_DIRECT_SNAPSHOT_FAILED": {
+      "exit_status": 2
+    },
+    "BEADS_DIRECT_SOURCE_FAILED": {
+      "exit_status": 2
+    },
+    "BEADS_DIRECT_STAGING_FAILED": {
+      "exit_status": 2
+    },
+    "BEADS_FORMULA_EXTENSION_UNSUPPORTED": {
+      "exit_status": 3
+    },
+    "BEADS_FORMULA_NAME_REQUIRED": {
+      "exit_status": 3
+    },
+    "BEADS_FORMULA_NOT_FILE": {
+      "exit_status": 3
+    },
+    "BEADS_FORMULA_OUTSIDE_ACTIVE_REGISTRY": {
+      "exit_status": 2
+    },
+    "BEADS_FORMULA_REGISTRY_AMBIGUOUS": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_APPLY_FAILED": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_APPLY_PARTIAL": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_APPLY_UNCONFIRMED": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_CONFLICT": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_DIRTY": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_DIRTY_UNKNOWN": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_EDGE_CONFLICT": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_EDGE_MISSING": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_FORMULA_UNSUPPORTED": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_PARENT_NOT_FOUND": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_READ_FAILED": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_RELATION_INVALID": {
+      "exit_status": 2
+    },
+    "BEADS_GRAPH_SCOPE_MISMATCH": {
+      "exit_status": 2
+    },
+    "BEADS_OUTPUT_OUTSIDE_WORKING_DIR": {
+      "exit_status": 3
+    },
+    "BEADS_OUTPUT_PATH_INVALID": {
+      "exit_status": 2
+    },
+    "BEADS_OUTPUT_PATH_SYMLINK": {
+      "exit_status": 3
+    },
+    "BEADS_OUTPUT_SERIALIZATION_FAILED": {
+      "exit_status": 2
+    },
+    "BEADS_PATH_NOT_UTF8": {
+      "exit_status": 3
+    },
+    "BEADS_POUR_AUTH_INVALID": {
+      "exit_status": 3
+    },
+    "BEADS_POUR_AUTH_REQUIRED": {
+      "exit_status": 3
+    },
+    "BEADS_POUR_FAILED": {
+      "exit_status": 2
+    },
+    "BEADS_PREVIEW_POUR_FAILED": {
+      "exit_status": 2
+    },
+    "BEADS_PROCESS_ARGUMENT_INVALID": {
+      "exit_status": 2
+    },
+    "BEADS_PROCESS_OUTPUT_LIMIT": {
+      "exit_status": 2
+    },
+    "BEADS_RECEIPT_DESERIALIZATION_FAILED": {
+      "exit_status": 2
+    },
+    "BEADS_RELATION_ENDPOINT_INVALID": {
+      "exit_status": 3
+    },
+    "BEADS_RELATION_RULE_INVALID": {
+      "exit_status": 3
+    },
+    "BEADS_RENDER_FAILED": {
+      "exit_status": 2
+    },
+    "BEADS_REQUEST_DESERIALIZATION_FAILED": {
+      "exit_status": 3
+    },
+    "BEADS_REQUEST_READ_FAILED": {
+      "exit_status": 3
+    },
+    "BEADS_TEMPLATE_OUTSIDE_WORKING_DIR": {
+      "exit_status": 3
+    },
+    "BEADS_TEMPLATE_PATH_INVALID": {
+      "exit_status": 3
+    },
+    "BEADS_UNKNOWN_SCHEMA": {
+      "exit_status": 3
+    },
+    "BEADS_VARIABLE_KEY_DUPLICATE": {
+      "exit_status": 3
+    },
+    "BEADS_VARIABLE_KEY_INVALID": {
+      "exit_status": 3
+    },
+    "BEADS_VARIABLE_VALUE_INVALID": {
+      "exit_status": 3
+    },
+    "BEADS_WHERE_FAILED": {
+      "exit_status": 2
+    },
+    "ERR_CONFIG_HELP_TOPIC_NOT_FOUND": {
+      "exit_status": 3
+    },
+    "ERR_CONFIG_MODE": {
+      "exit_status": 3
+    },
+    "ERR_CONFIG_PACK_NOT_FOUND": {
+      "exit_status": 3
+    },
+    "ERR_CONFIG_PACK_NOT_RENDERABLE": {
+      "exit_status": 3
+    },
+    "ERR_CONFIG_READONLY": {
+      "exit_status": 3
+    },
+    "ERR_CONFIG_TEMPLATE_EXISTS": {
+      "exit_status": 3
+    },
+    "ERR_CONFIG_VARFILE": {
+      "exit_status": 3
+    },
+    "ERR_EXTRACT_AMBIGUOUS": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_FORMAT_UNSUPPORTED": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_INPUT_LIMIT": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_INVALID_REQUEST": {
+      "exit_status": 3
+    },
+    "ERR_EXTRACT_JSON_AMBIGUOUS": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_JSON_DUPLICATE_KEY": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_JSON_MALFORMED": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_JSON_PATH_MISSING": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_JSON_SHAPE_MISMATCH": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_JSON_VALUE_UNSUPPORTED": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_MALFORMED": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_RAW_STATIC_MISMATCH": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_TEMPLATE_UNSUPPORTED": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_TOML_AMBIGUOUS": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_TOML_DUPLICATE_KEY": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_TOML_MALFORMED": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_TOML_PATH_MISSING": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_TOML_SHAPE_MISMATCH": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_TOML_VALUE_UNSUPPORTED": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_UNSUPPORTED": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_XML_CONTROL_FLOW_UNSUPPORTED": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_XML_ELEMENT_MISMATCH": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_XML_NAMESPACE_UNSUPPORTED": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_XML_STATIC_MISMATCH": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_YAML_AMBIGUOUS": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_YAML_DOCUMENT_STREAM": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_YAML_DUPLICATE_KEY": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_YAML_MALFORMED": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_YAML_PATH_MISSING": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_YAML_SHAPE_MISMATCH": {
+      "exit_status": 2
+    },
+    "ERR_EXTRACT_YAML_VALUE_UNSUPPORTED": {
+      "exit_status": 2
+    },
+    "ERR_INCLUDE_CYCLE": {
+      "exit_status": 2
+    },
+    "ERR_INCLUDE_DEPTH": {
+      "exit_status": 2
+    },
+    "ERR_INCLUDE_DYNAMIC_UNRESOLVED": {
+      "exit_status": 2
+    },
+    "ERR_INCLUDE_ESCAPE": {
+      "exit_status": 2
+    },
+    "ERR_INCLUDE_IS_A_DIRECTORY": {
+      "exit_status": 2
+    },
+    "ERR_INCLUDE_NOT_FOUND": {
+      "exit_status": 2
+    },
+    "ERR_JSON_ESCAPE_MODE_NON_JSON": {
+      "exit_status": 2
+    },
+    "ERR_JSON_LEGACY_NON_STRING": {
+      "exit_status": 2
+    },
+    "ERR_JSON_MODE_CONTRACT": {
+      "exit_status": 2
+    },
+    "ERR_JSON_MODE_INCLUDE_CONFLICT": {
+      "exit_status": 2
+    },
+    "ERR_RENDER_APPEND_NOT_OBJECT": {
+      "exit_status": 2
+    },
+    "ERR_RENDER_APPEND_NO_FINAL_NEWLINE": {
+      "exit_status": 2
+    },
+    "ERR_RENDER_RAISED": {
+      "exit_status": 2
+    },
+    "ERR_RENDER_STDIN_DOUBLE_READ": {
+      "exit_status": 2
+    },
+    "ERR_RENDER_TEMPLATE": {
+      "exit_status": 2
+    },
+    "ERR_RESOLVE_AMBIGUOUS": {
+      "exit_status": 3
+    },
+    "ERR_RESOLVE_ESCAPE": {
+      "exit_status": 3
+    },
+    "ERR_VAL_ARRAY_SHAPE_MISMATCH": {
+      "exit_status": 2
+    },
+    "ERR_VAL_DUPLICATE": {
+      "exit_status": 2
+    },
+    "ERR_VAL_EMPTY": {
+      "exit_status": 2
+    },
+    "ERR_VAL_EXTRA_INPUT": {
+      "exit_status": 2
+    },
+    "ERR_VAL_MISSING_FRONTMATTER": {
+      "exit_status": 2
+    },
+    "ERR_VAL_MISSING_NESTED_FIELD": {
+      "exit_status": 2
+    },
+    "ERR_VAL_MISSING_REQUIRED": {
+      "exit_status": 2
+    },
+    "ERR_VAL_NESTED_ARRAY_UNSUPPORTED": {
+      "exit_status": 2
+    },
+    "ERR_VAL_SHAPE_MISMATCH": {
+      "exit_status": 2
+    },
+    "ERR_VAL_UNDECLARED_TOKEN": {
+      "exit_status": 2
+    },
+    "INFO_VAL_DEFAULT_USED": {
+      "exit_status": 0
+    },
+    "WARN_BEADS_STAGING_CLEANUP": {
+      "exit_status": 0
+    },
+    "WARN_CONFIG_FILE_UNPARSABLE": {
+      "exit_status": 0
+    },
+    "WARN_CONFIG_FILE_UNREADABLE": {
+      "exit_status": 0
+    },
+    "WARN_CONFIG_INVALID_VALUE": {
+      "exit_status": 0
+    },
+    "WARN_CONFIG_ROOT_MISSING": {
+      "exit_status": 0
+    },
+    "WARN_CONFIG_ROOT_NOT_FOLDER": {
+      "exit_status": 0
+    },
+    "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK": {
+      "exit_status": 0
+    },
+    "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY": {
+      "exit_status": 0
+    },
+    "WARN_CONFIG_UNKNOWN_KEY": {
+      "exit_status": 0
+    },
+    "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED": {
+      "exit_status": 0
+    },
+    "WARN_EXTRACT_LOW_CONFIDENCE": {
+      "exit_status": 0
+    },
+    "WARN_EXTRACT_NOT_OBSERVED": {
+      "exit_status": 0
+    },
+    "WARN_JSON_LEGACY_ESCAPE_MODE": {
+      "exit_status": 0
+    },
+    "WARN_JSON_QUOTED_PLACEHOLDER": {
+      "exit_status": 0
+    },
+    "WARN_LINT_REDUNDANT_FILTER_CHAIN": {
+      "exit_status": 0
+    },
+    "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS": {
+      "exit_status": 0
+    }
+  },
+  "omitted": [
+    "BEADS_GRAPH_ID_INVALID",
+    "ERR_CONFIG_PARSE",
+    "ERR_CONFIG_READ",
+    "ERR_INCLUDE_FILESYSTEM_LOOP",
+    "ERR_INCLUDE_PERMISSION_DENIED",
+    "ERR_RENDER_JSON_DEPTH_LIMIT",
+    "ERR_RENDER_JSON_MALFORMED",
+    "ERR_RENDER_WRITE",
+    "ERR_RESOLVE_NOT_FOUND",
+    "ERR_VAL_OBJECT_SHAPE",
+    "ERR_VAL_UNBOUND_VARIABLE"
+  ],
+  "schema": "sc-error/overlay/1"
+}

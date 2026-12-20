@@ -699,10 +699,18 @@ def cmd_verify_version(args: argparse.Namespace) -> int:
             actual = version
         else:
             raise SystemExit(f"{crate['package']}: unsupported version shape: {pkg_version!r}")
-        if actual != version:
-            raise SystemExit(f"{crate['package']}: version mismatch: expected {version}, got {actual}")
+        expected = crate.get("version", version)
+        if actual != expected:
+            raise SystemExit(f"{crate['package']}: version mismatch: expected {expected}, got {actual}")
     print("version verification passed")
     return 0
+
+
+def _assert_explicit_crate_version(workspace_toml: Path, cargo_toml: str, expected: str) -> None:
+    data = tomllib.loads((workspace_toml.parent / cargo_toml).read_text(encoding="utf-8"))
+    actual = data.get("package", {}).get("version")
+    if actual != expected or not isinstance(actual, str):
+        raise SystemExit(f"{cargo_toml}: [package].version must be {expected!r}, got {actual!r}")
 
 
 def cmd_verify_version_lockstep(args: argparse.Namespace) -> int:
@@ -712,11 +720,14 @@ def cmd_verify_version_lockstep(args: argparse.Namespace) -> int:
     checked_cargo_manifests: set[str] = set()
     for crate in manifest["crates"]:
         cargo_toml = crate["cargo_toml"]
-        _assert_workspace_inherited_version(
-            workspace_toml,
-            cargo_toml,
-            allow_literal_base=not crate.get("publish", True),
-        )
+        if "version" in crate:
+            _assert_explicit_crate_version(workspace_toml, cargo_toml, crate["version"])
+        else:
+            _assert_workspace_inherited_version(
+                workspace_toml,
+                cargo_toml,
+                allow_literal_base=not crate.get("publish", True),
+            )
         checked_cargo_manifests.add(cargo_toml)
     for distribution in _python_distribution_entries(manifest):
         cargo_toml = distribution["cargo_manifest"]

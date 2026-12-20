@@ -3,9 +3,10 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [1.10.0]
 
 ### Added
+- Error catalog files docs/errors/*.errors.json and schemas/catalog-1.json for documentation tools (ADR-0029 D7).
 
 - Diagnostic deserialization no longer accepts the six moved `WARN_CONFIG_*` wires; these codes live in `sc-compose-config`.
 
@@ -48,6 +49,7 @@ All notable changes to this project will be documented in this file.
 - `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
 
 ### Changed
+- Removed `sc_compose_packs::PackErrorKind` and `pack_error_kind()`; use `PackError::code()` to classify pack errors.
 - sc-compose-reports: ReportsError is now sc_error::Error; ErrorDetail removed.
 
 - Removed ConfigError, IncludeError, ResolveError, ValidationError, RenderError, ExtractError; replacement: `sc_composer::ComposeError` (= `sc_error::Error`); construct with `codes::err_*`.
@@ -133,6 +135,10 @@ All notable changes to this project will be documented in this file.
 - `sc-compose lint --target` (sc-lint runner, public since v1.9.0) is removed; run the installed `sc-lint` tool directly (Rand, 2026-12-13).
 - The `sc-composer-beads` `BeadGraph::new` and `GraphApplyPartial::new` constructors, public in v1.9.0, are removed.
 - `sc-composer-beads` removes the public `BeadComposeError::{PreviewPourFailed, PourFailed}` variants and `render::render_formula`, all introduced in v1.9.0; use stage outcomes and `execute()` for rendering.
+
+- sc-composer no longer exports Delimiters, discover_tokens_with, validate_with_observer_and_delimiters, JSON_LEGACY_WARNING, ObservationEvent or ObservationSink; none had a caller in the CLI, the wheels or atm-core.
+
+- sc-composer-beads no longer exports GraphChanges, a detail that nothing read (the same changes stay in the --json details); `error::graph_plan_changed` now takes `&[GraphChange]` instead of `Vec<GraphChange>`.
 
 ## [1.9.0] - 2026-11-16
 
