@@ -1,0 +1,90 @@
+{
+  "reviewer": "hexide-bd-reviewer (hexide-wave-review 11)",
+  "mode": "aggressive",
+  "scope": [
+    "docs"
+  ],
+  "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+  "crates": [
+    {
+      "crate": "docs",
+      "lines": 0,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ab.64",
+      "severity": "important",
+      "location": "docs/plans/phase-v/anchor-runs:1",
+      "summary": "138,704 lines of plan-gate output for an obsolete phase (first pass)",
+      "net_line_delta": -138704,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.66",
+      "severity": "important",
+      "location": "docs/error-code-registry.md:39",
+      "summary": "registry lists removed codes, omits standard codes (first pass)",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.67",
+      "severity": "important",
+      "location": "docs/architecture.md:830",
+      "summary": "normative docs name removed codes and ScConfigError (first pass)",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.68",
+      "severity": "minor",
+      "location": "docs/adrs/0029-one-error-value-per-library.md:328",
+      "summary": "ADR names deleted APIs, no amendment note (first pass)",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.229",
+      "severity": "important",
+      "location": "docs/requirements.md:1",
+      "summary": "no record for the wheel T | ScError contract or ERR_ARGUMENT/ERR_IO",
+      "net_line_delta": 8,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.230",
+      "severity": "important",
+      "location": "docs/adrs:1",
+      "summary": "one YAML decoder (saphyr) has no record",
+      "net_line_delta": 15,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.231",
+      "severity": "minor",
+      "location": "docs/project-plan.md:2257",
+      "summary": "phase aa text says Python exception types stay; no phase ab section",
+      "net_line_delta": 4,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.232",
+      "severity": "minor",
+      "location": "docs/plans/phase-aa:1",
+      "summary": "962 lines of pour requests, DAG and bead export for a closed phase",
+      "net_line_delta": -962,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.233",
+      "severity": "minor",
+      "location": "docs/requirements.md:1598",
+      "summary": "BeadComposeError wildcard-arm sentence is stale",
+      "net_line_delta": -1,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -139640
+}

@@ -1,0 +1,146 @@
+{
+ "reviewer": "hexide-bd-reviewer (team-lead run)",
+ "mode": "aggressive",
+ "scope": [
+  ".github/scripts"
+ ],
+ "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+ "crates": [
+  {
+   "crate": ".github/scripts (production .py/.sh, non-blank non-comment; tests excluded)",
+   "lines": 4195,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-ab.73",
+   "severity": "important",
+   "location": ".github/scripts/check_rc_python_compat.py:1",
+   "summary": "dead duplicate of rc_python_compatibility.check",
+   "net_line_delta": -42,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.74",
+   "severity": "important",
+   "location": ".github/scripts/release_artifacts.py:763",
+   "summary": "readme-version subcommands have no caller",
+   "net_line_delta": -79,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.75",
+   "severity": "important",
+   "location": ".github/scripts/go_release.py:234",
+   "summary": "git-ref manifest reader and argv guard written four times",
+   "net_line_delta": -30,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.76",
+   "severity": "important",
+   "location": ".github/scripts/worker_result.py:76",
+   "summary": "schemas as imperative isinstance chains (estimate)",
+   "net_line_delta": -50,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.77",
+   "severity": "important",
+   "location": ".github/scripts/publication_inventory.py:109",
+   "summary": "registry URLs duplicate channel contracts",
+   "net_line_delta": -8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.78",
+   "severity": "important",
+   "location": ".github/scripts/release_artifacts.py:348",
+   "summary": "cargo version resolution thrice; verify-version repeats lockstep",
+   "net_line_delta": -18,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.79",
+   "severity": "minor",
+   "location": ".github/scripts/release_manifest.py:283",
+   "summary": "dead guard and repeated condition",
+   "net_line_delta": -3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.80",
+   "severity": "minor",
+   "location": ".github/scripts/release_manifest.py:643",
+   "summary": "network lookup in manifest module; npm repeats status handling",
+   "net_line_delta": -8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.81",
+   "severity": "minor",
+   "location": ".github/scripts/check_publish_plan.py:16",
+   "summary": "unreachable tomli fallback",
+   "net_line_delta": -3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.82",
+   "severity": "minor",
+   "location": ".github/scripts/install_uniffi_bindgen_go.py:57",
+   "summary": "retry sleep not injectable",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.83",
+   "severity": "minor",
+   "location": ".github/scripts/check_publish_plan.py:1",
+   "summary": "kit scripts not run by this repo (owner decision)",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.84",
+   "severity": "important",
+   "location": "docs/error-code-registry.md:39",
+   "summary": "registry/CHANGELOG still name deleted ERR_VAL_ARGUMENT",
+   "net_line_delta": -2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.85",
+   "severity": "important",
+   "location": "crates/sc-compose/tests/fuzz_pnz27_fixes.rs:333",
+   "summary": "merge inverted #1258 no-repeat-cause assertion",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.105",
+   "severity": "important",
+   "location": ".github/scripts/go_native_module.py:229",
+   "summary": "Go target matrix derived twice",
+   "net_line_delta": -60,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.106",
+   "severity": "minor",
+   "location": ".github/scripts/setup_sc_lint_managed.py:13",
+   "summary": "bootstrap subprocess without timeout",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.107",
+   "severity": "minor",
+   "location": ".github/scripts/test_install_uniffi_bindgen_go.py:9",
+   "summary": "test outside tests/",
+   "net_line_delta": 0,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": -301
+}

@@ -1,0 +1,106 @@
+{
+  "reviewer": "hexide-bd-reviewer team-lead",
+  "mode": "aggressive",
+  "scope": [
+    "sc-compose-packs"
+  ],
+  "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+  "crates": [
+    {
+      "crate": "sc-compose-packs",
+      "lines": 612,
+      "limit": 632
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ab.110",
+      "severity": "minor",
+      "location": "crates/sc-compose-packs/src/lib.rs:49",
+      "summary": "config_parse/parse_file single-call wrappers",
+      "net_line_delta": -6,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.111",
+      "severity": "minor",
+      "location": "crates/sc-compose-packs/src/catalog.rs:83",
+      "summary": "suggest parses every example and discards required_variables",
+      "net_line_delta": 3,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.112",
+      "severity": "minor",
+      "location": "crates/sc-compose-packs/tests/import_safety.rs:60",
+      "summary": "repeated asserts; shared_msg.rs tests sc_error::fill (test lines, outside budget)",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.114",
+      "severity": "minor",
+      "location": "boundaries/sc-compose-packs/template-packs.toml:17",
+      "summary": "allowed_dependencies lists unused thiserror",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.128",
+      "severity": "important",
+      "location": "crates/sc-compose-packs/src/lib.rs:34",
+      "summary": "with_recovery/review single-caller; RecoveryHints built three ways",
+      "net_line_delta": -23,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.130",
+      "severity": "minor",
+      "location": "crates/sc-compose-packs/src/store.rs:470",
+      "summary": "dead inspect_path None branch in copy_import",
+      "net_line_delta": -6,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.132",
+      "severity": "important",
+      "location": "crates/sc-compose-packs/src/store.rs:506",
+      "summary": "finish_import with_message on clone can debug_assert-panic",
+      "net_line_delta": -1,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.134",
+      "severity": "minor",
+      "location": "crates/sc-compose-packs/src/catalog.rs:58",
+      "summary": "is_file hides permission/loop failure",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.136",
+      "severity": "minor",
+      "location": "crates/sc-compose-packs/src/messages_tests.rs:1",
+      "summary": "message table repeats templates; mod line not cfg(test)",
+      "net_line_delta": -2,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.138",
+      "severity": "minor",
+      "location": "crates/sc-compose-packs/src/lib.rs:13",
+      "summary": "StoreKind public vs architecture Z1.6",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.140",
+      "severity": "minor",
+      "location": "docs/architecture.md:1580",
+      "summary": "ERR_CONFIG_READ named, crate returns ERR_IO",
+      "net_line_delta": 0,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -35
+}

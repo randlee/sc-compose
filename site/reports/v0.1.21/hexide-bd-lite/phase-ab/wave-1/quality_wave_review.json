@@ -1,0 +1,97 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "add2cdbf2d20f35f68aa1eb64adc531888750546...d27ff32df2299d1036c818b5574936f69c9b51b3"
+ ],
+ "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2891,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5115,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 689,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 609,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2122,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12844,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6663,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 739,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error",
+   "lines": 961,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-ab.124",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/template_init.rs:32",
+   "summary": "TemplateInitPass::try_new error is discarded (|_error|) and the offending name is re-derived by re-running VariableName::new, falling back to an empty string; error carries no source",
+   "net_line_delta": -3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.126",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/frontmatter/model.rs:242",
+   "summary": "Frontmatter YAML failures all map to a generic parse_error() with no key or cause (map_err(|_error| parse_error()) and many Err(parse_error()) sites)",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.120",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/config_context.rs:18",
+   "summary": "prepared_bead RefCell<Option<PreparedBead>> one-shot handoff; pre-existing in base add2cdbf, not introduced by this wave",
+   "net_line_delta": 0,
+   "outcome": "declined: pre-existing in base"
+  }
+ ],
+ "net_line_delta": 5
+}

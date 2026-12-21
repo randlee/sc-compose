@@ -1,0 +1,15 @@
+{
+  "reviewer": "hexide-bd-reviewer (team-lead)",
+  "mode": "aggressive",
+  "scope": ["sc-compose-config"],
+  "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+  "crates": [{"crate": "sc-compose-config", "lines": 689, "limit": 1000}],
+  "findings": [
+    {"id": "comp-phase-ab.113", "severity": "important", "location": "crates/sc-compose-config/src/load.rs:25-69", "summary": "Windows verbatim-prefix shortening rule written twice (also sc-composer path_utils.rs:114-157); ADR-0029 D4 says one", "net_line_delta": -34, "outcome": "open"},
+    {"id": "comp-phase-ab.115", "severity": "minor", "location": "crates/sc-compose-config/src/load.rs:165-172", "summary": "FileUnreadable message embeds the whole sc_config error: path and a second code appear twice; path rewritten by mutation", "net_line_delta": -3, "outcome": "open"},
+    {"id": "comp-phase-ab.146", "severity": "minor", "location": "crates/sc-compose-config/src/lib.rs:345", "summary": "log-root precedence written in Settings::builtin and Loader::finish", "net_line_delta": -2, "outcome": "open"},
+    {"id": "comp-phase-ab.148", "severity": "important", "location": "crates/sc-compose-config/src/load.rs:341", "summary": "SC_COMPOSE__ names matched case-sensitively while env_path is case-insensitive on Windows; inherited variable overrides explicit wheel argument", "net_line_delta": 0, "outcome": "open"},
+    {"id": "comp-phase-ab.153", "severity": "important", "location": "crates/sc-compose-config/src/load.rs:294", "summary": "wrong-typed higher-layer root preserves the lower root while a missing root removes it; owner decision", "net_line_delta": 0, "outcome": "decision"}
+  ],
+  "net_line_delta": -39
+}

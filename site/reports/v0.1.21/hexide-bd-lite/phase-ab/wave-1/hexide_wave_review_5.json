@@ -1,0 +1,162 @@
+{
+ "reviewer": "hexide-bd-reviewer (team-lead)",
+ "mode": "aggressive",
+ "scope": [
+  "sc-composer"
+ ],
+ "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+ "crates": [
+  {
+   "crate": "sc-composer",
+   "lines": 12844,
+   "limit": 1000
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-ab.182",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/yaml.rs:111",
+   "summary": "A hand-written YAML lexer (contains_yaml_features and its two boundary helpers, yaml.rs:150-216) guesses anchors, aliases and tags from the characters around '&', '*' and '!'",
+   "net_line_delta": -55,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.184",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/yaml_limits.rs:9",
+   "summary": "This is a second, indentation-based depth check in front of a decoder that already enforces Policy::EXTRACT (max_open 65, max_leaf 64) and reports TooDeep, which map_yaml_error turns into the same inp",
+   "net_line_delta": -40,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.186",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/yaml.rs:42",
+   "summary": "YamlNode and YamlScalar are a second YAML tree between the shared Yaml value and structural::Node, each with its own conversion",
+   "net_line_delta": -30,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.187",
+   "severity": "important",
+   "location": "crates/sc-composer/src/lint_operations.rs:202",
+   "summary": "The core library writes a JSON artifact and an HTML page under reports/latest/sc-lint/",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.188",
+   "severity": "important",
+   "location": "crates/sc-composer/src/lint_operations.rs:180",
+   "summary": "Typed findings and diagnostics are serialized to JSON and then read back by pointer and key, with unwrap_or_default turning a shape mistake into an empty list",
+   "net_line_delta": -25,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.189",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/lint_operations.rs:115",
+   "summary": "RepositoryLintOutcome spells 'pass', 'failed' and 'config_error' once through serde renames and again in as_str",
+   "net_line_delta": -10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.190",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/frontmatter/model.rs:140",
+   "summary": "Declared<T> with its present flag, Default impl and new() is Option<T>",
+   "net_line_delta": -18,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.191",
+   "severity": "important",
+   "location": "crates/sc-composer/src/template_header.rs:58",
+   "summary": "Hand-written YAML scalar quoting (scalar and safe_plain) with its own reserved-character list, which also needs yaml_events::plain_scalar_is_string, its only production caller",
+   "net_line_delta": -50,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.192",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/details.rs:165",
+   "summary": "error_location and error_column are exported (lib.rs:90) but called only by tests in details.rs",
+   "net_line_delta": -14,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.193",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/include.rs:115",
+   "summary": "A public wrapper over source_location_at that only tests call",
+   "net_line_delta": -10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.194",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/renderer.rs:510",
+   "summary": "template_render_error (line 485) repeats the same classify_render_error then coded_engine_error sequence and differs only in where the template name and source come from.",
+   "net_line_delta": -5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.195",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/template_init.rs:162",
+   "summary": "The 'missing' and 'unavailable' branches build the same argument error with a different message template.",
+   "net_line_delta": -8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.196",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/verify.rs:132",
+   "summary": "The name has just been checked to be one of BUILTIN_VARIABLE_NAMES, so this error path cannot run.",
+   "net_line_delta": -4,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.197",
+   "severity": "important",
+   "location": "crates/sc-composer/src/validation/state.rs:214",
+   "summary": "The core library reads process environment variables and the clock (now_utc, line 169) during validation",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.198",
+   "severity": "important",
+   "location": "crates/sc-composer/src/path_utils.rs:86",
+   "summary": "template_ext::is_j2_template treats the suffix case-insensitively, this copy does not",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.199",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/json_strict.rs:33",
+   "summary": "The duplicate key is encoded into a serde error message with a private prefix and length, then recovered by parsing the Display text",
+   "net_line_delta": -6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.200",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/raw.rs:37",
+   "summary": "XML, JSON, YAML and TOML extraction cap input at 1 MiB and captures at 10,000; raw extraction applies neither, and its matcher rescans the remainder for each variable",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.201",
+   "severity": "minor",
+   "location": "sc-lint.toml:4",
+   "summary": "The only limit is per file",
+   "net_line_delta": 0,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": -275
+}

@@ -1,0 +1,234 @@
+{
+  "reviewer": "hexide-bd-reviewer (launcher review.py + reviewer pass)",
+  "mode": "aggressive",
+  "scope": [
+    "plugins/sc-publish/.github/scripts"
+  ],
+  "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+  "crates": [
+    {
+      "crate": "plugins/sc-publish/.github/scripts",
+      "lines": 3619,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": ".github/workflows/ci.yml:167",
+      "summary": "The repository tracks the whole kit twice, as plugins/sc-publish and as its installed copy at the root (102 of 109 vendored files are byte-identical to the root file). A CI step exists only to keep th",
+      "net_line_delta": -3400,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F2",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/check_publish_plan.py:16",
+      "summary": "The fallback can never run: line 14 imports release_manifest, which imports tomllib unconditionally, so an interpreter without tomllib has already failed.",
+      "net_line_delta": -3,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F3",
+      "severity": "important",
+      "location": "plugins/sc-publish/.github/scripts/release_artifacts.py:790",
+      "summary": "verify-readme-version and sync-readme-version have no caller in the kit's workflows, actions, skills or docs, in this repository, or in the atm-core, atm-bd, wyvern, sc-lint, sc-observability and sc-p",
+      "net_line_delta": -68,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F4",
+      "severity": "important",
+      "location": "plugins/sc-publish/.github/scripts/bootstrap_sc_compose.py:42",
+      "summary": "installed_version, meets_floor, require_pinned_version and provision_pinned_wheel reimplement the version comparison pip applies to `sc-compose>=1.9.0`: pip leaves a satisfying install alone, upgrades",
+      "net_line_delta": -45,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F5",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/release_artifacts.py:440",
+      "summary": "Release asset names are encoded twice: release_artifacts, release_python and go_release build the required-asset patterns, and publication_continuity.planned_asset_patterns rebuilds the npm (line 114)",
+      "net_line_delta": -14,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "comp-phase-ab.90",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/release_artifacts.py:391",
+      "summary": "_python_matrix_entry duplicates release_python.matrix_entry (line 72): the same six keys with the same empty-string default for cargo_manifest.",
+      "net_line_delta": -8,
+      "outcome": "open (launcher ref F6)"
+    },
+    {
+      "id": "F7",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/publication_continuity.py:70",
+      "summary": "This is release_manifest._normalize_pypi_name (PEP 503) written again.",
+      "net_line_delta": -2,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "comp-phase-ab.89",
+      "severity": "important",
+      "location": "plugins/sc-publish/.github/scripts/go_release.py:234",
+      "summary": "'Read the manifest committed at a ref' is written four times (here, rc_python_compatibility.committed_manifest, publication_continuity.main lines 210-224, npm_release.check_release_source), each with ",
+      "net_line_delta": -22,
+      "outcome": "open (launcher ref F8)"
+    },
+    {
+      "id": "F9",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/publication_inventory.py:127",
+      "summary": "Registry lookup URLs are declared in publish-channel-contracts.toml (version_lookup_url for crates_io, pypi, npm), but the previous-publication inventory hardcodes its own copies (lines 115, 121, 127)",
+      "net_line_delta": -3,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F10",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/release_immutability.py:53",
+      "summary": "Paginating repos/{repo}/releases with per_page=100 and a 100-page bound is written here and again in publication_inventory.Inventory.pages (line 38), which already imports this module's api().",
+      "net_line_delta": -8,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F11",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/go_release.py:190",
+      "summary": "The go.mod `module` regex and its exactly-one rule are written three times (go_release.module_name line 107, here, publication_inventory line 154).",
+      "net_line_delta": -2,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F12",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/release_manifest.py:643",
+      "summary": "The manifest-and-contract parser also performs registry HTTP requests (registry_version_state, check_version_publication), while release_registry is a 21-line module that only forwards to them.",
+      "net_line_delta": -4,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "comp-phase-ab.88",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/publication_inventory.py:64",
+      "summary": "release_manifest raises SystemExit from library functions, so a caller has to catch process exit to get an error value. Other failures (crate['publish_order'] at line 59 of release_manifest, ValueErro",
+      "net_line_delta": -4,
+      "outcome": "open (launcher ref F13)"
+    },
+    {
+      "id": "F14",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/npm_release.py:191",
+      "summary": "npm publish, npm ci/build/pack (lines 127-129) and the git show calls have no timeout; other kit scripts bound subprocesses at 30 to 900 s. A hung registry stalls the credentialed job until the CI lim",
+      "net_line_delta": 0,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F15",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/release_gate.sh:34",
+      "summary": "git's stdout and stderr are discarded, so a failed fetch in the release gate reports only 'git fetch failed' with the cause lost.",
+      "net_line_delta": 0,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "comp-phase-ab.94",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/release-preflight-docli.sh:36",
+      "summary": "The manifest path is quoted with Python repr, which is not shell quoting: a path containing a single quote or backslash is passed to bash wrongly.",
+      "net_line_delta": 0,
+      "outcome": "open (launcher ref F16)"
+    },
+    {
+      "id": "F17",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/release_manifest.py:728",
+      "summary": "The only caller, release-preflight.yml, always puts repository_secret_channels and credential_liveness_channels in the outcomes object (defaulted to {}), so the scalar fallback is never reached. The w",
+      "net_line_delta": -9,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F18",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/release_manifest.py:287",
+      "summary": "Line 283 already returned for a dict with workspace = true, so this condition is always true here. Line 304 likewise repeats the expression just stored in dynamic_version at line 303.",
+      "net_line_delta": -1,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F19",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/release_artifacts.py:665",
+      "summary": "verify-version re-reads every crate Cargo.toml and re-decides inherited versus explicit version, which verify-version-lockstep does next in release.yml (lines 119 and 126). The two apply different rul",
+      "net_line_delta": -12,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F20",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/go_release.py:226",
+      "summary": "ensure_tag, called for every row just below, already rejects a commit that is not 40 hex characters, and rows is known non-empty.",
+      "net_line_delta": -2,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "comp-phase-ab.93",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/npm_release.py:210",
+      "summary": "The same redacted stdout/stderr diagnostic expression is built twice within one dict literal (lines 201-203 and 210-212).",
+      "net_line_delta": -4,
+      "outcome": "open (launcher ref F21)"
+    },
+    {
+      "id": "F22",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/publication_continuity.py:117",
+      "summary": "go_release.configuration requires every target to be an object with a 'target' key, so the string branch serves no valid manifest.",
+      "net_line_delta": 0,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F23",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/release_python.py:119",
+      "summary": "main() repeats the platform-tag expression from verify_platforms (line 102).",
+      "net_line_delta": -1,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F24",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/rc_python_compatibility.py:86",
+      "summary": "A whole workflow job (and GATE_STEP, and archive_verification.CALL) is YAML or Python assembled as Python string literals and spliced into workflows by text markers, so editing the job means editing c",
+      "net_line_delta": 0,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "F25",
+      "severity": "minor",
+      "location": "plugins/sc-publish/.github/scripts/worker_result.py:156",
+      "summary": "main(), the only production caller, passes only dicts built by parse_fenced_result or _contract_failure, so the None and non-dict branches are reached only by tests.",
+      "net_line_delta": -4,
+      "outcome": "open (in review JSON, not filed as bead)"
+    },
+    {
+      "id": "comp-phase-ab.87",
+      "severity": "important",
+      "location": "plugins/sc-publish/.github/scripts/bootstrap_sc_compose.py:126",
+      "summary": "Generated renderer wrapper calls ComposeRequest(...)/ComposePolicy(...) and compose_file(...).rendered_text; phase-ab wheel has only .create constructors and returns ScError, and the floor accepts any newer wheel.",
+      "net_line_delta": 6,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.95",
+      "severity": "minor",
+      "location": "CHANGELOG.md:88",
+      "summary": "ERR_VAL_ARGUMENT rows still documented though replaced by ERR_ARGUMENT (RH-1 item 4: every case has a code).",
+      "net_line_delta": -4,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -3614
+}

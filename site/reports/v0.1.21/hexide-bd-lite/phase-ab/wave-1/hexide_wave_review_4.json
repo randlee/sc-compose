@@ -1,0 +1,178 @@
+{
+ "reviewer": "hexide-bd-reviewer (team-lead run)",
+ "mode": "aggressive",
+ "scope": [
+  "sc-compose-reports"
+ ],
+ "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+ "crates": [
+  {
+   "crate": "sc-compose-reports (production, sc-lint line-counts)",
+   "lines": 2122,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-ab.141",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/output/layout.rs:10",
+   "summary": "report-output-path Error::argument built four times",
+   "net_line_delta": -12,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.143",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/error.rs:29",
+   "summary": "write() re-implements render_write; second create-failure message",
+   "net_line_delta": -9,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.144",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/output/metadata.rs:26",
+   "summary": "clock read inside library; RFC3339 formatting written twice",
+   "net_line_delta": -3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.145",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/source_entry.rs:73",
+   "summary": "same invalid-metadata context built three times",
+   "net_line_delta": -6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.147",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/templates.rs:31",
+   "summary": "selector dispatch match repeated",
+   "net_line_delta": -4,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.149",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/catalog.rs:46",
+   "summary": "catalog parsed twice via CatalogDocument<T: Default>",
+   "net_line_delta": -4,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.151",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/scaffold.rs:28",
+   "summary": "exists()-then-create scaffold not hardened",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.152",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/init.rs:111",
+   "summary": "message literals outside messages.rs",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.154",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/index.rs:86",
+   "summary": "verified_count always equals required_count (owner decision)",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.155",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/render_many.rs:220",
+   "summary": "per-entry clone of template set (sc-composer API cause)",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.205",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/path_utils.rs:60",
+   "summary": "normalize_relative_path String errors reduce to is_ok()",
+   "net_line_delta": -30,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.207",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/output/layout.rs:10",
+   "summary": "validated_report_root repeats validate_artifact",
+   "net_line_delta": -20,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.208",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/publish_manifest/files.rs:39",
+   "summary": "artifact validation already done by index_entry",
+   "net_line_delta": -14,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.209",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/render_many.rs:196",
+   "summary": "serialize+write JSON written three times",
+   "net_line_delta": -12,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.210",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/path.rs:6",
+   "summary": "canonicalize helper written four times",
+   "net_line_delta": -10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.211",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/catalog.rs:20",
+   "summary": "three hand-written Serialize impls",
+   "net_line_delta": -22,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.212",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/templates.rs:201",
+   "summary": "panel_body_text duplicate of panels[0].body (owner decision)",
+   "net_line_delta": -8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.214",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/spec.rs:244",
+   "summary": "infallible Vec<String> to Value error path",
+   "net_line_delta": -2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.216",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/lib.rs:33",
+   "summary": "ReportsSmokeOptions splits ComposePolicy",
+   "net_line_delta": -8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.218",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/lib.rs:49",
+   "summary": "pass-through public wrappers",
+   "net_line_delta": -12,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": -174
+}
