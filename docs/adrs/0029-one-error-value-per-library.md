@@ -534,7 +534,7 @@ This amendment applies ADR-HEX-0003 (randlee/hexide#21). Where it conflicts with
    - documentation and an example showing the path from library to CLI, to Python and to HTTP;
    - a conformance test that other adapters reuse.
 5. Every adapter catches a panic at its boundary and returns it as the internal standard code.
-6. A class override (`with_class`) is used only where no standard or library code fits, and each remaining override is listed here.
+6. A class override (`with_class`) is used only where no standard or library code fits, and each remaining override is listed here. The remaining overrides are `render_check.rs:38`, `renderer.rs:470`, `resolver.rs:142` and `var_file/validate.rs:19` (crates/sc-composer/src). The removed Python exception types are `ScComposeError`'s five subclasses (`ScRenderError`, `ScValidationError`, `ScResolveError`, `ScIncludeError`, `ScConfigError`). `ScComposeError` itself is replaced by the returned `ScError` value.
 7. Wire names that change under this amendment ship in one breaking release, with a CHANGELOG entry. Consumers named for a matching change: atm-bd.
 
 ## Prototype gate
