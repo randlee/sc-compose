@@ -55,7 +55,7 @@ fn printed_frontmatter_init_command_is_accepted_by_the_cli() {
 }
 
 /// Split a printed command with the quoting `quote_shell_arg` emits: single-quoted words, `'\''`
-/// for a quote on Unix, and a doubled quote inside quotes in PowerShell on Windows.
+/// for a quote on Unix, and a doubled ASCII quote inside quotes in PowerShell on Windows (the typographic quotes `quote_shell_arg` also doubles are not needed for temp paths).
 fn split_printed_command(command: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut word = String::new();
