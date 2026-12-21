@@ -991,7 +991,7 @@ def test_non_reporting_surface_smoke(tmp_path: Path) -> None:
         template_text='{% include "partials/greeting.j2" %}',
         context={"name": "wheel"},
         supporting_templates=[
-            sc_compose.NamedTemplateAsset(
+            sc_compose.NamedTemplateAsset.create(
                 "partials/greeting.j2", "hello {{ name }}"
             )
         ],
