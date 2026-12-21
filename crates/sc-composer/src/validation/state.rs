@@ -6,7 +6,7 @@ use time::format_description::well_known::Rfc3339;
 use time::macros::format_description;
 
 use crate::ExpandedTemplate;
-use crate::discovery::{ScanMode, discover_offsets_for};
+use crate::discovery::{ScanMode, discover_all_pass_offsets_for, discover_offsets_for};
 use crate::frontmatter::Frontmatter;
 use crate::types::{ComposeRequest, VariableName, VariableSource};
 
@@ -95,20 +95,18 @@ fn populate_pass_validation_maps(
         return;
     }
 
-    let mut referenced_variables_by_pass = BTreeMap::new();
-    for pass in root_passes {
-        let pass_number = usize::from(pass.pass_number());
-        let offsets = discover_offsets_for(&expanded.text, pass_number + 1, mode);
-        for (variable, offset) in &offsets {
-            let first = state
-                .reference_offsets
-                .entry(variable.clone())
-                .or_insert(*offset);
-            *first = (*first).min(*offset);
-        }
-        referenced_variables_by_pass
-            .insert(pass_number, offsets.into_keys().collect::<BTreeSet<_>>());
+    let offsets_by_pass = discover_all_pass_offsets_for(root_passes, &expanded.text, mode);
+    for (variable, offset) in offsets_by_pass.values().flatten() {
+        let first = state
+            .reference_offsets
+            .entry(variable.clone())
+            .or_insert(*offset);
+        *first = (*first).min(*offset);
     }
+    let referenced_variables_by_pass = offsets_by_pass
+        .into_iter()
+        .map(|(pass, offsets)| (pass, offsets.into_keys().collect::<BTreeSet<_>>()))
+        .collect::<BTreeMap<_, _>>();
     let root_pass_declared = root_passes
         .iter()
         .flat_map(|pass| {

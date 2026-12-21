@@ -1,4 +1,6 @@
-use super::{VarFileDecodeError, json, yaml};
+use serde_yaml::Number;
+
+use super::{VarFileDecodeError, json, yaml_events};
 
 pub(super) type DecodedVarObject = Vec<(
     Result<String, crate::ComposeError>,
@@ -13,105 +15,75 @@ pub(super) enum DecodedInput {
 pub(super) fn decode_var_file(contents: &str) -> Result<DecodedVarObject, VarFileDecodeError> {
     match decode_input(contents)? {
         DecodedInput::Json(value) => json::decode_json_object(value),
-        DecodedInput::Yaml(value) => yaml::decode_yaml_object(value),
+        DecodedInput::Yaml(value) => yaml_events::decode_yaml_object(value),
     }
 }
 
 pub(super) fn decode_input(contents: &str) -> Result<DecodedInput, VarFileDecodeError> {
     if let Ok(value) = json::parse_json_value_rejecting_duplicate_keys(contents) {
-        if let Some(value) = out_of_range_integer(contents) {
-            return Err(VarFileDecodeError::OutOfRangeInteger { value });
-        }
+        json_integers_in_range(contents)?;
         return Ok(DecodedInput::Json(value));
     }
-    let value = serde_yaml::from_str::<serde_yaml::Value>(contents).map_err(|error| {
-        match out_of_range_integer(contents) {
-            Some(value) => VarFileDecodeError::OutOfRangeInteger { value },
-            None => VarFileDecodeError::InvalidFormat(error),
-        }
-    })?;
-    if let Some((line, column)) = yaml::find_yaml_merge_key(contents) {
-        return Err(VarFileDecodeError::UnsupportedYamlMergeKey { line, column });
-    }
-    Ok(DecodedInput::Yaml(value))
+    yaml_events::parse(contents).map(DecodedInput::Yaml)
 }
 
-/// Walks a YAML document the parser has already resolved (anchors, tags, radix, keys) and
-/// records the first integer outside `i64..=u64`.
-#[derive(Clone, Copy)]
-struct IntegerRange<'a>(&'a std::cell::RefCell<Option<String>>);
-
-impl IntegerRange<'_> {
-    fn record<E: serde::de::Error>(self, value: &impl ToString) -> Result<(), E> {
-        *self.0.borrow_mut() = Some(value.to_string());
-        Err(E::custom("integer outside the representable range"))
-    }
+/// The one integer rule for both grammars: an integer literal is an `i64` or a `u64`, or it is
+/// `OutOfRangeInteger`. It is never an `f64`. `text` is the literal as written, `digits` its
+/// magnitude in `radix`.
+pub(super) fn integer(
+    text: &str,
+    negative: bool,
+    radix: u32,
+    digits: &str,
+) -> Result<Number, VarFileDecodeError> {
+    let magnitude = u128::from_str_radix(digits, radix).ok();
+    let number = if negative {
+        magnitude
+            .and_then(|m| i128::try_from(m).ok())
+            .and_then(|m| i64::try_from(-m).ok())
+            .map(Number::from)
+    } else {
+        magnitude
+            .and_then(|m| u64::try_from(m).ok())
+            .map(Number::from)
+    };
+    number.ok_or_else(|| VarFileDecodeError::OutOfRangeInteger {
+        value: text.to_owned(),
+    })
 }
 
-impl<'de> serde::de::DeserializeSeed<'de> for IntegerRange<'_> {
-    type Value = ();
-    fn deserialize<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
-        deserializer.deserialize_any(self)
-    }
-}
-
-impl<'de> serde::de::Visitor<'de> for IntegerRange<'_> {
-    type Value = ();
-    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-        formatter.write_str("any YAML value")
-    }
-    fn visit_bool<E>(self, _: bool) -> Result<(), E> {
-        Ok(())
-    }
-    fn visit_i64<E>(self, _: i64) -> Result<(), E> {
-        Ok(())
-    }
-    fn visit_u64<E>(self, _: u64) -> Result<(), E> {
-        Ok(())
-    }
-    fn visit_f64<E>(self, _: f64) -> Result<(), E> {
-        Ok(())
-    }
-    fn visit_str<E>(self, _: &str) -> Result<(), E> {
-        Ok(())
-    }
-    fn visit_unit<E>(self) -> Result<(), E> {
-        Ok(())
-    }
-    fn visit_i128<E: serde::de::Error>(self, v: i128) -> Result<(), E> {
-        match (i64::try_from(v), u64::try_from(v)) {
-            (Err(_), Err(_)) => self.record(&v),
-            _ => Ok(()),
-        }
-    }
-    fn visit_u128<E: serde::de::Error>(self, v: u128) -> Result<(), E> {
-        match u64::try_from(v) {
-            Err(_) => self.record(&v),
-            Ok(_) => Ok(()),
+/// `serde_json` hands every integer past `u64` up as an `f64`, so the integer tokens of a valid
+/// JSON document are classified here, by token: strings are skipped, and a token with `.`, `e`
+/// or `E` is a float. Recorded debt `comp-lbzbe`: deleted once contexts are minijinja values.
+fn json_integers_in_range(json: &str) -> Result<(), VarFileDecodeError> {
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut chars = json.char_indices().peekable();
+    while let Some((start, character)) = chars.next() {
+        if in_string {
+            match (escaped, character) {
+                (true, _) => escaped = false,
+                (false, '\\') => escaped = true,
+                (false, '"') => in_string = false,
+                _ => {}
+            }
+        } else if character == '"' {
+            in_string = true;
+        } else if character == '-' || character.is_ascii_digit() {
+            let mut end = start + character.len_utf8();
+            while let Some(&(at, next)) = chars.peek() {
+                if !(next.is_ascii_digit() || matches!(next, '.' | 'e' | 'E' | '+' | '-')) {
+                    break;
+                }
+                end = at + next.len_utf8();
+                chars.next();
+            }
+            let token = &json[start..end];
+            if !token.contains(['.', 'e', 'E']) {
+                let digits = token.strip_prefix('-').unwrap_or(token);
+                integer(token, token.starts_with('-'), 10, digits)?;
+            }
         }
     }
-    fn visit_some<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
-        deserializer.deserialize_any(self)
-    }
-    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
-        while seq.next_element_seed(self)?.is_some() {}
-        Ok(())
-    }
-    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
-        while map.next_entry_seed(self, self)?.is_some() {}
-        Ok(())
-    }
-    fn visit_enum<A: serde::de::EnumAccess<'de>>(self, data: A) -> Result<(), A::Error> {
-        use serde::de::VariantAccess;
-        let ((), variant) = data.variant_seed(self)?;
-        variant.newtype_variant_seed(self)
-    }
-}
-
-/// The out-of-range integer the YAML parser resolved in `contents`, if any.
-pub(super) fn out_of_range_integer(contents: &str) -> Option<String> {
-    use serde::de::DeserializeSeed;
-    let found = std::cell::RefCell::new(None);
-    let _ = IntegerRange(&found).deserialize(serde_yaml::Deserializer::from_str(contents));
-    found.into_inner()
+    Ok(())
 }

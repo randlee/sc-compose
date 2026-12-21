@@ -8,8 +8,7 @@ use serde_json::Value;
 use crate::convert::{collect_optional, extract_pass_contexts, json_to_py, py_to_json_value};
 use crate::enums::parse_extract_format;
 use crate::errors::{
-    checked_compose_error_to_pyerr, coded_error_with_hints, compose_error_to_pyerr,
-    output_check_error_to_pyerr, parse_error, roots_err, write_error_to_pyerr,
+    checked_compose_error_to_pyerr, compose_error_to_pyerr, parse_error, roots_err,
 };
 use crate::types::{
     PyComposePolicy, PyComposeRequest, PyComposeResult, PyEffectiveRoots, PyExpandedTemplate,
@@ -201,11 +200,9 @@ fn extract_variables(
     let format = parse_extract_format(format)?;
     let filter = |value, name: &str| {
         crate::convert::extract_variable_names(value, name).map_err(|error| {
-            coded_error_with_hints(
-                format!("invalid extraction {name} filter: {error}"),
-                Some(sc_composer::codes::ERR_EXTRACT_INVALID_REQUEST),
-                vec![format!("use valid variable names in the {name} filter")],
-            )
+            compose_error_to_pyerr(sc_composer::codes::err_extract_invalid_request(format!(
+                "invalid extraction {name} filter: {error}"
+            )))
         })
     };
     let include = filter(include, "include")?;
@@ -224,7 +221,7 @@ fn render_loaded_template(
         .map_err(compose_error_to_pyerr)?;
     let format = sc_composer::OutputFormat::from_template_path(Path::new(&inner.template_name));
     sc_composer::check_rendered_output(format, Path::new(&inner.template_name), &inner.rendered)
-        .map_err(|error| output_check_error_to_pyerr(&error))?;
+        .map_err(compose_error_to_pyerr)?;
     Ok(PyRenderedArtifact { inner })
 }
 
@@ -403,7 +400,7 @@ fn write_composed(
         sc_composer::WriteOptions { dry_run, append },
     )
     .map(|inner| PyWriteResult { inner })
-    .map_err(|error| write_error_to_pyerr(&error))
+    .map_err(compose_error_to_pyerr)
 }
 
 #[pyfunction]

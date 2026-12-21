@@ -699,12 +699,14 @@
           },
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
+            "column": 8,
             "hints": [
               "Declare the variable in frontmatter, or remove the reference."
             ],
-            "include_chain": [],
-            "line": null,
+            "include_chain": [
+              "<ROOT>/cmt.md.j2"
+            ],
+            "line": 1,
             "message": "",
             "path": "<ROOT>/cmt.md.j2",
             "severity": "warning"
@@ -726,12 +728,14 @@
             },
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
-              "column": null,
+              "column": 8,
               "hints": [
                 "Declare the variable in frontmatter, or remove the reference."
               ],
-              "include_chain": [],
-              "line": null,
+              "include_chain": [
+                "<ROOT>/cmt.md.j2"
+              ],
+              "line": 1,
               "message": "",
               "path": "<ROOT>/cmt.md.j2",
               "severity": "warning"
@@ -889,12 +893,14 @@
           },
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
+            "column": 15,
             "hints": [
               "Declare the variable in frontmatter, or remove the reference."
             ],
-            "include_chain": [],
-            "line": null,
+            "include_chain": [
+              "<ROOT>/payload.json.j2"
+            ],
+            "line": 4,
             "message": "",
             "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
@@ -916,12 +922,14 @@
             },
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
-              "column": null,
+              "column": 15,
               "hints": [
                 "Declare the variable in frontmatter, or remove the reference."
               ],
-              "include_chain": [],
-              "line": null,
+              "include_chain": [
+                "<ROOT>/payload.json.j2"
+              ],
+              "line": 4,
               "message": "",
               "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
@@ -1334,12 +1342,14 @@
           },
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
+            "column": 10,
             "hints": [
               "Declare the variable in frontmatter, or remove the reference."
             ],
-            "include_chain": [],
-            "line": null,
+            "include_chain": [
+              "<ROOT>/template.md.j2"
+            ],
+            "line": 1,
             "message": "",
             "path": "<ROOT>/template.md.j2",
             "severity": "warning"
@@ -1362,12 +1372,14 @@
         "diagnostics": [
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
+            "column": 15,
             "hints": [
               "Declare the variable in frontmatter, or remove the reference."
             ],
-            "include_chain": [],
-            "line": null,
+            "include_chain": [
+              "<ROOT>/payload.json.j2"
+            ],
+            "line": 5,
             "message": "",
             "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
@@ -1407,12 +1419,14 @@
           "diagnostics": [
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
-              "column": null,
+              "column": 15,
               "hints": [
                 "Declare the variable in frontmatter, or remove the reference."
               ],
-              "include_chain": [],
-              "line": null,
+              "include_chain": [
+                "<ROOT>/payload.json.j2"
+              ],
+              "line": 5,
               "message": "",
               "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
@@ -1706,12 +1720,14 @@
           },
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
+            "column": 15,
             "hints": [
               "Declare the variable in frontmatter, or remove the reference."
             ],
-            "include_chain": [],
-            "line": null,
+            "include_chain": [
+              "<ROOT>/payload.json.j2"
+            ],
+            "line": 1,
             "message": "",
             "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
@@ -1747,12 +1763,14 @@
             },
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
-              "column": null,
+              "column": 15,
               "hints": [
                 "Declare the variable in frontmatter, or remove the reference."
               ],
-              "include_chain": [],
-              "line": null,
+              "include_chain": [
+                "<ROOT>/payload.json.j2"
+              ],
+              "line": 1,
               "message": "",
               "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
@@ -1812,12 +1830,14 @@
           },
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
+            "column": 15,
             "hints": [
               "Declare the variable in frontmatter, or remove the reference."
             ],
-            "include_chain": [],
-            "line": null,
+            "include_chain": [
+              "<ROOT>/payload.json.j2"
+            ],
+            "line": 1,
             "message": "",
             "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
@@ -1863,12 +1883,14 @@
             },
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
-              "column": null,
+              "column": 15,
               "hints": [
                 "Declare the variable in frontmatter, or remove the reference."
               ],
-              "include_chain": [],
-              "line": null,
+              "include_chain": [
+                "<ROOT>/payload.json.j2"
+              ],
+              "line": 1,
               "message": "",
               "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
@@ -1902,12 +1924,14 @@
         "diagnostics": [
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
+            "column": 10,
             "hints": [
               "Declare the variable in frontmatter, or remove the reference."
             ],
-            "include_chain": [],
-            "line": null,
+            "include_chain": [
+              "<ROOT>/payload.md.j2"
+            ],
+            "line": 4,
             "message": "",
             "path": "<ROOT>/payload.md.j2",
             "severity": "warning"
@@ -1929,12 +1953,14 @@
           "diagnostics": [
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
-              "column": null,
+              "column": 10,
               "hints": [
                 "Declare the variable in frontmatter, or remove the reference."
               ],
-              "include_chain": [],
-              "line": null,
+              "include_chain": [
+                "<ROOT>/payload.md.j2"
+              ],
+              "line": 4,
               "message": "",
               "path": "<ROOT>/payload.md.j2",
               "severity": "warning"

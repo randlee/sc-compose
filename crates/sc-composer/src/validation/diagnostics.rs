@@ -61,17 +61,13 @@ pub(super) fn collect_policy_diagnostics(
             crate::codes::err_val_undeclared_token(&variable).message(),
             resolved_path,
         );
-        // A token in the root file keeps the root diagnostic that the v1.9.0 contract pins.
-        if let Some(source) = state
-            .reference_offsets
-            .get(&variable)
-            .and_then(|offset| origins.location(line_of(&expanded.text, *offset), None))
-            .map(|(source, _)| source)
-            .filter(|source| source.path != resolved_path)
-        {
+        if let Some((source, column)) = state.reference_offsets.get(&variable).and_then(|offset| {
+            let (line, column) = line_column(&expanded.text, *offset);
+            origins.location(line, Some(column))
+        }) {
             diagnostic = diagnostic
                 .with_path(source.path)
-                .with_location(source.line, 1)
+                .with_location(source.line, column.unwrap_or(1))
                 .with_include_chain(source.include_chain);
         }
 
@@ -314,9 +310,18 @@ pub(super) fn missing_frontmatter_warnings_for_path(
         .collect()
 }
 
-/// The 1-based line of a byte offset in the expanded text.
-fn line_of(text: &str, offset: usize) -> usize {
-    text[..offset].bytes().filter(|byte| *byte == b'\n').count() + 1
+/// The 1-based line and character column of a byte offset in the expanded text.
+fn line_column(text: &str, offset: usize) -> (usize, usize) {
+    let before = &text[..offset];
+    let line_start = before.rfind('\n').map_or(0, |at| at + 1);
+    (
+        before[..line_start]
+            .bytes()
+            .filter(|byte| *byte == b'\n')
+            .count()
+            + 1,
+        before[line_start..].chars().count() + 1,
+    )
 }
 
 fn file_references_variables(path: &Path, expanded: &ExpandedTemplate, mode: ScanMode) -> bool {

@@ -350,6 +350,32 @@
         ]
       },
       "regression_test": "crates/sc-compose/tests/cli/extract.rs::json_error_envelope_carries_cause_and_hints"
+    },
+    {
+      "id": "PNZ27-F7-ROOT-TOKEN-LOCATION",
+      "decision": "A root-file ERR_VAL_UNDECLARED_TOKEN diagnostic carries the token's line, column and include chain, as an included file's already does.",
+      "issue": "https://github.com/randlee/sc-compose/pull/1258 (comp-pnz27 F7/FUZZ-011; TP-RC4-001)",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand ruling relayed by arch-comp via team-lead message 01MABNABRZYF4ZB74SF19HV2W7 (FR-24.2 field-presence change)",
+        "date": "2026-12-21"
+      },
+      "case": "every error_contract case whose --json output has an ERR_VAL_UNDECLARED_TOKEN diagnostic: val_undeclared_token, json_legacy_escape_mode, val_missing_frontmatter, json_escape_mode_non_json, json_legacy_non_string, json_mode_include_conflict, json_quoted_placeholder (crates/sc-compose/tests/fixtures/error_contract_v190.json; only the line, column and include_chain fields of that diagnostic changed)",
+      "before": {
+        "exit": 0,
+        "code": "ERR_VAL_UNDECLARED_TOKEN",
+        "line": null,
+        "column": null,
+        "include_chain": []
+      },
+      "after": {
+        "exit": 0,
+        "code": "ERR_VAL_UNDECLARED_TOKEN",
+        "line": "1-based line of the token reference",
+        "column": "1-based column of the token reference",
+        "include_chain": "[<root file>]"
+      },
+      "regression_test": "crates/sc-compose/tests/error_contract.rs::every_case_matches_the_captured_contract"
     }
   ]
 }

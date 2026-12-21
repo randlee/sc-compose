@@ -92,16 +92,7 @@ impl Error {
     #[must_use]
     pub fn with_source(mut self, source: impl Into<Box<dyn StdError + Send + Sync>>) -> Self {
         let source: Box<dyn StdError + Send + Sync> = source.into();
-        // A message never repeats its source: printing the chain would show the text twice.
-        debug_assert!(
-            {
-                let text = source.to_string();
-                text.is_empty() || !self.message().contains(&text)
-            },
-            "error message {:?} contains its source text {:?}",
-            self.message(),
-            source.to_string()
-        );
+        self.assert_message_excludes_source(&source.to_string());
         self.source = Some(Arc::from(source));
         self
     }
@@ -128,7 +119,19 @@ impl Error {
     #[must_use]
     pub fn with_message(mut self, message: impl Display) -> Self {
         self.message = message.to_string();
+        if let Some(source) = &self.source {
+            self.assert_message_excludes_source(&source.to_string());
+        }
         self
+    }
+
+    /// A message never repeats its source: printing the chain would show the text twice.
+    fn assert_message_excludes_source(&self, source: &str) {
+        debug_assert!(
+            source.is_empty() || !self.message.contains(source),
+            "error message {:?} contains its source text {source:?}",
+            self.message
+        );
     }
 
     /// Returns the detail if one of type `T` is attached.

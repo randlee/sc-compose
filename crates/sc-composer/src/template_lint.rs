@@ -218,8 +218,9 @@ pub fn lint_repository_templates(
         crate::codes::err_config_read(sc_error::fill(FAILED_TO_SCAN, &[&error.path.display()]))
             .with_source(error.source)
     })?;
-    let confining_root = ConfiningRoot::new(root)
-        .map_err(|error| crate::codes::err_config_mode(error.to_string()).with_source(error))?;
+    let confining_root = ConfiningRoot::new(root).map_err(|error| {
+        crate::codes::err_config_mode(crate::messages::INVALID_LINT_ROOT).with_source(error)
+    })?;
     let mut report = TemplateContractsAccumulator::default();
     let mut policy = ComposePolicy::default();
     policy.allowed_roots.extend_from_slice(allowed_roots);

@@ -200,3 +200,21 @@ fn message_is_borrowed_and_fixed_at_construction() {
     );
     assert_eq!(err.fields().message, "cannot find a");
 }
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "contains its source text")]
+fn with_message_after_with_source_applies_the_same_rule() {
+    let _ = codes::t_missing("p")
+        .with_source(Cause("whole cause"))
+        .with_message("failed: whole cause");
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "contains its source text")]
+fn with_source_after_with_message_applies_the_same_rule() {
+    let _ = codes::t_missing("p")
+        .with_message("failed: whole cause")
+        .with_source(Cause("whole cause"));
+}

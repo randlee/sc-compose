@@ -1,0 +1,4 @@
+# `saphyr-parser` (var-file YAML decoder, comp-pnz27 R4) requires `thiserror` >= 2.0.20, whose
+# proc-macro moved to `syn` 3, while `serde_derive` and the `windows` crates still use `syn` 2.
+# Only this proc-macro-time duplicate is allowed; delete when the tree is on one `syn`.
+allowed-duplicate-crates = ["syn"]

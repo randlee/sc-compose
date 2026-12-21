@@ -22,6 +22,7 @@ sc-observability-types = { version = "=1.5.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 serde_yaml = { package = "yaml_serde", version = "=0.10.7" }
+saphyr-parser = "=0.4.1"
 quick-xml = "0.41"
 sc-error = { path = "crates/sc-error", version = "0.1" }
 sc-sha = { path = "crates/sc-sha", version = "=1.10.0" }

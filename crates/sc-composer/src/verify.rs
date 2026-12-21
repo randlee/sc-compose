@@ -134,8 +134,9 @@ pub fn apply_builtin_overrides(
                 },
             )));
         }
-        let variable = crate::VariableName::new(name.clone())
-            .map_err(|error| codes::err_config_parse(error.to_string()).with_source(error))?;
+        let variable = crate::VariableName::new(name.clone()).map_err(|error| {
+            codes::err_config_parse(crate::messages::INVALID_VAR_ENTRY).with_source(error)
+        })?;
         request
             .vars_input
             .insert(variable, serde_json::Value::String(value.clone()));

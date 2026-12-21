@@ -4,16 +4,6 @@ use std::path::PathBuf;
 use crate::{Diagnostic, DiagnosticSeverity, RecoveryHint, include::SourceLocation};
 use sc_error::Error;
 
-/// The location text printed once after a render error: `file:line`, root-relative once located.
-#[derive(Clone, Debug)]
-pub(crate) struct ShownLocation(pub(crate) String);
-
-/// The `file:line` text of a render error's location, shown once after its message.
-#[must_use]
-pub fn shown_location(error: &sc_error::Error) -> Option<String> {
-    error.detail::<ShownLocation>().map(|shown| shown.0.clone())
-}
-
 /// Include chain attached to a failure.
 #[derive(Clone, Debug)]
 pub struct IncludeChain(pub Vec<PathBuf>);
@@ -74,8 +64,13 @@ pub fn recovery_hints(error: &Error) -> &[RecoveryHint] {
 /// Return the attached recovery hints, then the catalog hint when it adds text.
 #[must_use]
 pub fn hints(error: &Error) -> Vec<RecoveryHint> {
-    let mut hints = recovery_hints(error).to_vec();
-    let catalog = error.hint();
+    with_catalog_hint(recovery_hints(error).to_vec(), error.hint())
+}
+/// The attached hints, then the catalog hint when it adds text: the one hint rule.
+pub(crate) fn with_catalog_hint(
+    mut hints: Vec<RecoveryHint>,
+    catalog: String,
+) -> Vec<RecoveryHint> {
     if !catalog.is_empty() && !hints.iter().any(|hint| hint.to_string() == catalog) {
         hints.push(RecoveryHint::new(crate::RecoveryHintKind::Text {
             text: catalog,

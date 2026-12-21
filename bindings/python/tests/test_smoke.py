@@ -1591,3 +1591,23 @@ def test_invalid_variable_name_message_is_not_repeated_and_has_the_cli_code(name
         )
     assert caught.value.code == "ERR_CONFIG_PARSE"
     assert str(caught.value).count("invalid variable name") == 1
+
+
+@pytest.mark.parametrize(
+    "digits",
+    [
+        "170141183460469231731687303715884105727",
+        "170141183460469231731687303715884105728",
+        "340282366920938463463374607431768211456",
+        "1234567890123456789012345678901234567890",
+    ],
+)
+def test_load_var_file_integer_literal_outside_i64_u64_is_varfile_error(
+    tmp_path: Path, digits: str
+) -> None:
+    for name, text in (("big.json", '{"n": %s}' % digits), ("big.yaml", "n: %s\n" % digits)):
+        path = tmp_path / name
+        path.write_text(text, encoding="utf-8")
+        with pytest.raises(Exception) as caught:
+            sc_compose.load_var_file(path)
+        assert caught.value.code == "ERR_CONFIG_VARFILE", name

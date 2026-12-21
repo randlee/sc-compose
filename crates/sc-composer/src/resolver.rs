@@ -99,6 +99,15 @@ pub(crate) fn canonicalize_with_roots(
 ) -> Result<PathBuf, ComposeError> {
     let root_path = root;
     let root = ConfiningRoot::new(root_path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            // A missing root is the same not-found failure as a missing file under it.
+            let (code, message) = crate::diagnostics::filesystem_failure(
+                root_path,
+                &error,
+                crate::diagnostics::FilesystemOperation::ResolvePath,
+            );
+            return resolver_io_error(code, message, root_path.to_path_buf(), error);
+        }
         codes::err_config_parse(sc_error::fill(
             FAILED_TO_CANONICALIZE_2,
             &[&root_path.display()],

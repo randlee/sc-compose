@@ -10,12 +10,7 @@ use crate::{ComposeError, InputValue, RecoveryHint, RecoveryHintKind, VariableNa
 mod decode;
 mod json;
 mod validate;
-mod yaml;
-
-#[cfg(test)]
-use decode::out_of_range_integer;
-#[cfg(test)]
-use yaml::scan_yaml_line;
+mod yaml_events;
 
 /// Read a variable file, detecting JSON or YAML from its contents.
 ///
@@ -55,20 +50,15 @@ pub fn parse_input_value_contents(contents: &str) -> Result<InputValue, crate::C
     let value =
         match decode::decode_input(contents).map_err(VarFileDecodeError::into_config_error)? {
             decode::DecodedInput::Json(value) => value,
-            decode::DecodedInput::Yaml(value) => {
-                crate::input_value_from_yaml(value).map_err(|error| {
-                    sc_error::Error::from_code(error.code(), error.to_string())
-                        .with_class(crate::codes::VALIDATION)
-                        .with_source(error)
-                })?
-            }
+            decode::DecodedInput::Yaml(value) => crate::input_value_from_yaml(value)
+                .map_err(|error| sc_error::Error::from_code(error.code(), error.to_string()))?,
         };
     Ok(value)
 }
 
 #[derive(Debug)]
 enum VarFileDecodeError {
-    InvalidFormat(serde_yaml::Error),
+    InvalidFormat(yaml_events::YamlError),
     OutOfRangeInteger { value: String },
     UnsupportedYamlMergeKey { line: usize, column: usize },
     NotAnObject,
@@ -137,6 +127,82 @@ mod tests {
         );
     }
 
+    /// The out-of-range literal the single parse reported, if any.
+    fn out_of_range(contents: &str) -> Option<String> {
+        match decode::decode_input(contents) {
+            Err(VarFileDecodeError::OutOfRangeInteger { value }) => Some(value),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn json_integer_literals_never_become_floats() {
+        for digits in [
+            "170141183460469231731687303715884105727",
+            "170141183460469231731687303715884105728",
+            "340282366920938463463374607431768211456",
+            "1234567890123456789012345678901234567890",
+        ] {
+            let contents = format!(r#"{{"n": {digits}}}"#);
+            let error = parse_var_file_contents(&contents).unwrap_err();
+            assert_eq!(
+                error.code(),
+                Some(crate::codes::ERR_CONFIG_VARFILE),
+                "{digits}"
+            );
+        }
+        let floats =
+            parse_var_file_contents(r#"{"a": 1e300, "b": 1.5e30, "c": 18446744073709551616.0}"#)
+                .unwrap();
+        assert_eq!(
+            floats[&VariableName::new("a").unwrap()],
+            serde_json::json!(1e300)
+        );
+    }
+
+    #[test]
+    fn yaml_integer_literals_outside_i64_u64_never_become_floats() {
+        for digits in [
+            "-9223372036854775809",
+            "18446744073709551616",
+            "170141183460469231731687303715884105727",
+            "170141183460469231731687303715884105728",
+            "340282366920938463463374607431768211456",
+            "1234567890123456789012345678901234567890",
+            "0x10000000000000000",
+        ] {
+            for contents in [
+                format!("n: {digits}\n"),
+                format!("n: [1, {digits}]\n"),
+                format!("n: !!int {digits}\n"),
+                format!("n: &a {digits}\nm: *a\n"),
+            ] {
+                let error = parse_var_file_contents(&contents).unwrap_err();
+                assert_eq!(
+                    error.code(),
+                    Some(crate::codes::ERR_CONFIG_VARFILE),
+                    "{contents}"
+                );
+            }
+        }
+        let vars = parse_var_file_contents(
+            "a: 18446744073709551615\nb: -9223372036854775808\nc: 1e30\nd: 1.5\ne: 0xFF\n",
+        )
+        .unwrap();
+        assert_eq!(
+            vars[&VariableName::new("a").unwrap()],
+            serde_json::json!(u64::MAX)
+        );
+        assert_eq!(
+            vars[&VariableName::new("b").unwrap()],
+            serde_json::json!(i64::MIN)
+        );
+        assert_eq!(
+            vars[&VariableName::new("e").unwrap()],
+            serde_json::json!(255)
+        );
+    }
+
     #[test]
     fn out_of_range_json_integers_fail_closed() {
         for contents in [
@@ -153,19 +219,19 @@ mod tests {
     }
 
     #[test]
-    fn out_of_range_json_integer_scanner_ignores_quoted_digit_runs() {
+    fn out_of_range_integer_ignores_quoted_digit_runs() {
         assert_eq!(
-            out_of_range_integer(r#"{"text":"-9223372036854775809 and 18446744073709551616"}"#),
+            out_of_range(r#"{"text":"-9223372036854775809 and 18446744073709551616"}"#),
             None
         );
         assert_eq!(
-            out_of_range_integer(r#"{"n":18446744073709551616}"#),
+            out_of_range(r#"{"n":18446744073709551616}"#),
             Some("18446744073709551616".to_owned())
         );
     }
 
     #[test]
-    fn json_integer_scanner_enforces_exact_boundaries() {
+    fn json_integer_enforces_exact_boundaries() {
         let cases = [
             (
                 r#"{"n":-9223372036854775809}"#,
@@ -185,7 +251,7 @@ mod tests {
 
         for (contents, expected) in cases {
             assert_eq!(
-                out_of_range_integer(contents).as_deref(),
+                out_of_range(contents).as_deref(),
                 expected,
                 "contents: {contents}"
             );
@@ -421,19 +487,14 @@ mod tests {
     }
 
     #[test]
-    fn doubled_single_quote_preserves_option_b_scanner_behavior() {
-        let merge_line = "map: {item: 'it''s', <<: *defaults}";
-        let merge_index = scan_yaml_line(merge_line)
-            .merge_key
-            .expect("merge key after doubled quote should remain visible");
-        assert_eq!(&merge_line[merge_index..merge_index + 2], "<<");
-
-        let block_line = "item: 'it''s' |";
-        assert!(scan_yaml_line(block_line).block_scalar);
-
-        let quoted_merge_line = "map: {'it''s <<: *defaults'}";
-        assert_eq!(scan_yaml_line(quoted_merge_line).merge_key, None);
-        assert!(!scan_yaml_line("item: 'it''s |'").block_scalar);
+    fn merge_key_is_found_in_flow_and_block_position_with_its_line_and_column() {
+        let flow =
+            parse_var_file_contents("d: &d {a: 1}\nmap: {item: 'it''s', <<: *d}").unwrap_err();
+        assert!(flow.to_string().contains("line 2, column 22"), "{flow}");
+        let block = parse_var_file_contents("a: 1\nb:\n  <<: x\n").unwrap_err();
+        assert!(block.to_string().contains("line 3, column 3"), "{block}");
+        let quoted = parse_var_file_contents("map: {'it''s <<: *d': 1}").unwrap();
+        assert_eq!(quoted.len(), 1);
     }
 
     #[test]

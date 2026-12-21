@@ -171,6 +171,7 @@ fn undeclared_token_in_an_included_file_is_reported_at_that_file() {
     };
     assert_eq!(name(&token["path"]), "a.md");
     assert_eq!(token["line"], 2);
+    assert_eq!(token["column"], 4);
     let chain: Vec<String> = token["include_chain"]
         .as_array()
         .unwrap()
@@ -237,4 +238,56 @@ fn render_failures_print_one_message_and_one_location_in_text_and_json() {
             "{label}: {value}"
         );
     }
+}
+
+/// An integer literal outside `i64..=u64` is `ERR_CONFIG_VARFILE` (exit 3), in JSON and YAML,
+/// never a float.
+#[test]
+fn integer_literals_outside_i64_u64_use_the_varfile_code_in_json_and_yaml() {
+    let root = temp_root("pnz27-f12");
+    write_file(&root.join("t.md"), "{{ v }}");
+    for digits in [
+        "170141183460469231731687303715884105727",
+        "170141183460469231731687303715884105728",
+        "340282366920938463463374607431768211456",
+        "1234567890123456789012345678901234567890",
+    ] {
+        for (file, contents) in [
+            ("big.json", format!("{{\"v\": {digits}}}")),
+            ("big.yaml", format!("v: {digits}\n")),
+        ] {
+            write_file(&root.join(file), &contents);
+            let (code, stderr) =
+                stderr_of(&["render", "--file", "t.md", "--var-file", file], &root);
+            assert_eq!(code, Some(3), "{file} {digits}: {stderr}");
+            assert!(
+                stderr.starts_with("ERR_CONFIG_VARFILE:"),
+                "{file} {digits}: {stderr}"
+            );
+        }
+    }
+}
+
+/// A root-file token gets the same origin an included one does (approved FR-24.2 exception
+/// PNZ27-F7-ROOT-TOKEN-LOCATION): the file, the line, the column of the reference and the chain.
+#[test]
+fn undeclared_token_in_the_root_file_is_reported_with_line_column_and_chain() {
+    let root = temp_root("pnz27-f7-root");
+    write_file(&root.join("t.md"), "hi\n  {{ b }}\n");
+    let output = sc_compose()
+        .current_dir(&root)
+        .args(["validate", "--file", "t.md", "--json"])
+        .run();
+    let value = support::parse_stdout(&output);
+    let token = value["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["code"] == "ERR_VAL_UNDECLARED_TOKEN")
+        .unwrap_or_else(|| panic!("{value}"));
+    let file = token["path"].as_str().unwrap();
+    assert!(file.ends_with("t.md"), "{file}");
+    assert_eq!(token["line"], 2);
+    assert_eq!(token["column"], 6);
+    assert_eq!(token["include_chain"], serde_json::json!([file]));
 }

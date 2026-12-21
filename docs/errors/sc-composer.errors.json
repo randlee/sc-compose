@@ -203,7 +203,7 @@
       "class": "VALIDATION",
       "code": "ERR_VAL_OBJECT_SHAPE",
       "crate": "sc-composer",
-      "description": "A YAML variable value is not JSON-compatible: a mapping key is not a string or a number cannot be represented in JSON. Use string keys and plain numbers. Raised as a configuration error (exit 3) when it comes from a var-file.",
+      "description": "A YAML variable value is not JSON-compatible: a mapping key is not a string or a number cannot be represented in JSON. Use string keys and plain numbers. Raised as a configuration error (exit 3) when it comes from a var-file. The Python adapter also raises it when an argument is not the documented type or shape, such as a variable map that is not a dict.",
       "hint": "Use string keys and numbers that JSON can represent.",
       "message": "{detail}",
       "module": "sc_composer::codes",

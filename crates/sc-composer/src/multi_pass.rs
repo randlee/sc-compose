@@ -64,7 +64,8 @@ impl crate::MultiPassPolicy {
             let mut pass = row.clone();
             pass.pass_number = match number {
                 Some(number) => u8::try_from(*number).map_err(|error| {
-                    crate::codes::err_config_parse(error.to_string()).with_source(error)
+                    crate::codes::err_config_parse(crate::messages::INVALID_PASS_NUMBER)
+                        .with_source(error)
                 })?,
                 None => headers.get(index).map_or_else(
                     crate::types::default_pass_number,

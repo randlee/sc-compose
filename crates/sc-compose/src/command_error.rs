@@ -100,14 +100,17 @@ impl From<sc_error::Error> for CommandError {
 }
 
 impl CommandError {
-    /// The message, its causes, then a render location once. A located render error's first
-    /// cause is the engine error, whose text and location the message and location replace.
+    /// The message, its causes, then a render location once. The engine error in a located
+    /// render error's chain, whose text and location the message and location replace.
     fn chain_text(&self) -> String {
         let compose = self.error.downcast_ref::<ComposeError>();
-        let shown = compose.and_then(sc_composer::shown_location);
+        let shown = compose.and_then(sc_composer::render_site);
         let mut links = self.error.chain();
         let mut text = links.next().map(ToString::to_string).unwrap_or_default();
-        for link in links.skip(usize::from(shown.is_some())) {
+        for link in links {
+            if shown.is_some() && sc_composer::is_render_engine_cause(link) {
+                continue;
+            }
             text.push_str(": ");
             text.push_str(&link.to_string());
         }

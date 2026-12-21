@@ -25,7 +25,7 @@ const POWERSHELL_QUOTES: [char; 5] = ['\'', '\u{2018}', '\u{2019}', '\u{201A}', 
 /// A word is bare only when every character is on the allow-list.
 fn quote_shell_arg(text: &str, powershell: bool) -> String {
     let bare =
-        |c: char| c.is_ascii_alphanumeric() || "_./:@+=-".contains(c) || (powershell && c == '\\');
+        |c: char| c.is_ascii_alphanumeric() || "_./:+=-".contains(c) || (powershell && c == '\\');
     // A leading `-` would read as an option; `./` keeps a relative path a path.
     let text = if text.starts_with('-') {
         format!("./{text}")
@@ -290,6 +290,13 @@ mod public_display_tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn leading_at_sign_is_quoted_so_powershell_cannot_splat_it() {
+        assert_eq!(quote_shell_arg("@args", true), "'@args'");
+        assert_eq!(quote_shell_arg("@args", false), "'@args'");
+        assert_eq!(quote_shell_arg("a@b", true), "'a@b'");
     }
 
     #[test]

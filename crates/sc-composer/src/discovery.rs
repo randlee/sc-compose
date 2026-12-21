@@ -91,7 +91,6 @@ pub(crate) fn discover_delimited_offsets(
         return BTreeMap::new();
     }
 
-    let mut tokens = BTreeSet::new();
     let mut offsets = BTreeMap::new();
     let mut scopes = vec![LoopScope::default()];
     let mut scope_kinds = vec![ScopeKind::Root];
@@ -102,20 +101,15 @@ pub(crate) fn discover_delimited_offsets(
         mode == ScanMode::ArgumentsOnly,
         |delimiter, expression| {
             let at = expression.as_ptr().addr() - text.as_ptr().addr();
+            let mut found = BTreeSet::new();
             match delimiter {
-                Delimiter::Expression => collect_identifiers(expression, &scopes, &mut tokens),
+                Delimiter::Expression => collect_identifiers(expression, &scopes, &mut found),
                 Delimiter::Statement => {
-                    discover_statement(
-                        expression,
-                        mode,
-                        &mut scopes,
-                        &mut scope_kinds,
-                        &mut tokens,
-                    );
+                    discover_statement(expression, mode, &mut scopes, &mut scope_kinds, &mut found);
                 }
             }
-            for token in &tokens {
-                offsets.entry(token.clone()).or_insert(at);
+            for token in found {
+                offsets.entry(token).or_insert(at);
             }
             false
         },
@@ -245,21 +239,26 @@ pub(crate) fn has_bare_for_loop_over(text: &str, variable: &str) -> bool {
 pub fn discover_all_pass_tokens(
     parsed: &ParsedTemplate,
 ) -> BTreeMap<usize, BTreeSet<VariableName>> {
-    discover_all_pass_tokens_for(parsed.passes(), parsed.body(), ScanMode::WholeStatement)
+    discover_all_pass_offsets_for(parsed.passes(), parsed.body(), ScanMode::WholeStatement)
+        .into_iter()
+        .map(|(pass, offsets)| (pass, offsets.into_keys().collect()))
+        .collect()
 }
 
-/// Per-pass discovery with an explicit compatibility or argument-only scan.
-pub(crate) fn discover_all_pass_tokens_for(
+/// Per-pass discovery that also returns where each token is first referenced.
+pub(crate) fn discover_all_pass_offsets_for(
     passes: &[Frontmatter],
     body: &str,
     mode: ScanMode,
-) -> BTreeMap<usize, BTreeSet<VariableName>> {
+) -> BTreeMap<usize, BTreeMap<VariableName, usize>> {
     passes
         .iter()
         .map(|frontmatter| {
             let pass_number = usize::from(frontmatter.pass_number());
-            let brace_count = pass_number + 1;
-            (pass_number, discover_tokens_for(body, brace_count, mode))
+            (
+                pass_number,
+                discover_offsets_for(body, pass_number + 1, mode),
+            )
         })
         .collect()
 }

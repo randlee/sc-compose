@@ -325,6 +325,18 @@ impl fmt::Display for OutputCheckError {
 
 impl std::error::Error for OutputCheckError {}
 
+impl From<OutputCheckError> for sc_error::Error {
+    /// The first diagnostic's code and redacted message; the rejection is the cause.
+    fn from(error: OutputCheckError) -> Self {
+        match error.diagnostics.first() {
+            Some(diagnostic) => {
+                Self::from_code(diagnostic.code, &diagnostic.message).with_source(error)
+            }
+            None => Self::uncoded(crate::codes::RENDER, error.to_string()),
+        }
+    }
+}
+
 /// Stable reason for a checked-render failure.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OutputCheckReason {

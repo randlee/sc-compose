@@ -3,7 +3,6 @@ use std::error::Error as StdError;
 use std::fmt;
 use std::path::Path;
 
-use crate::details::ShownLocation;
 use crate::include::{ExpandedTemplate, SourceLocation};
 use crate::{ComposeError, ConfiningRoot, RenderLocation};
 
@@ -11,6 +10,7 @@ use crate::{ComposeError, ConfiningRoot, RenderLocation};
 pub(crate) struct RenderCause {
     original: ComposeError,
     rewritten: String,
+    shown: String,
 }
 
 impl fmt::Display for RenderCause {
@@ -64,7 +64,6 @@ pub(crate) fn coded_engine_error(
             source: None,
             pass_input_path: None,
         });
-        error = error.with_detail(ShownLocation(format!("{template_name}:{line}")));
     }
     error
 }
@@ -119,6 +118,32 @@ pub(crate) fn in_pass_input(
     relocate(error, &replacement)
 }
 
+/// The `file:line` where a render error occurred, printed once after its message: the
+/// relocated source once located, else the engine's own template name and line.
+#[must_use]
+pub fn render_site(error: &ComposeError) -> Option<String> {
+    let location = error.detail::<RenderLocation>()?;
+    let mut link = error.source();
+    while let Some(cause) = link {
+        if let Some(relocated) = cause.downcast_ref::<RenderCause>() {
+            return Some(relocated.shown.clone());
+        }
+        link = cause.source();
+    }
+    Some(format!(
+        "{}:{}",
+        location.template_name.as_deref()?,
+        location.line?
+    ))
+}
+
+/// Whether a link of a render error's chain is the engine's own error, whose text and location
+/// the message and [`render_site`] replace.
+#[must_use]
+pub fn is_render_engine_cause(link: &(dyn StdError + 'static)) -> bool {
+    link.is::<RenderCause>() || link.is::<minijinja::Error>()
+}
+
 pub(crate) fn relocate(error: ComposeError, replacement: &str) -> ComposeError {
     let Some(detail) = error.detail::<RenderLocation>() else {
         return error;
@@ -130,10 +155,10 @@ pub(crate) fn relocate(error: ComposeError, replacement: &str) -> ComposeError {
         return error;
     };
     let rewritten = replace_engine_location(&cause.to_string(), name, line, replacement);
-    let error = error.with_detail(ShownLocation(replacement.to_owned()));
     let cause = RenderCause {
         original: error.clone(),
         rewritten,
+        shown: replacement.to_owned(),
     };
     error.with_source(cause)
 }
@@ -183,10 +208,7 @@ mod tests {
         assert_eq!(after.line, before.line);
         assert_eq!(after.column, before.column);
         assert!(!error.message().contains("source.j2"));
-        assert_eq!(
-            crate::shown_location(&error).as_deref(),
-            Some("source.j2:7")
-        );
+        assert_eq!(super::render_site(&error).as_deref(), Some("source.j2:7"));
         assert!(error.source().unwrap().to_string().contains("source.j2:7"));
     }
 

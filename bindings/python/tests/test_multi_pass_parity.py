@@ -57,7 +57,7 @@ def test_empty_default_has_tuple_signature_and_fallback(tmp_path: Path) -> None:
 
 def test_pass_inputs_use_released_variable_map_contract(tmp_path: Path) -> None:
     (tmp_path / "single.j2").write_text("hello", encoding="utf-8")
-    for values, code in [({"": object()}, "ERR_CONFIG_PARSE"), (MappingProxyType({"name": "Ada"}), None)]:
+    for values, code in [({"": object()}, "ERR_CONFIG_PARSE"), (MappingProxyType({"name": "Ada"}), "ERR_VAL_OBJECT_SHAPE")]:
         with pytest.raises(sc_compose.ScValidationError) as caught:
             sc_compose.compose_multi_pass(request(tmp_path, "single.j2"), passes=(values,))
         assert caught.value.code == code

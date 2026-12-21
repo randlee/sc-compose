@@ -5,7 +5,7 @@ use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::PyType;
-use sc_composer::{ComposeError, ExtractionDiagnostic, OutputCheckError, WriteError, codes, hints};
+use sc_composer::{ComposeError, ExtractionDiagnostic, OutputCheckError, codes, hints};
 
 #[derive(Default)]
 struct ExceptionDetails {
@@ -116,71 +116,26 @@ pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
 }
 
 pub(crate) fn checked_compose_error_to_pyerr(error: ComposeError) -> PyErr {
-    if let Some(check) = error.detail::<OutputCheckError>() {
-        output_check_error_to_pyerr(check)
-    } else {
-        compose_error_to_pyerr(error)
+    match error.detail::<OutputCheckError>() {
+        Some(check) => compose_error_to_pyerr(check.clone()),
+        None => compose_error_to_pyerr(error),
     }
 }
 
-/// Raise a checked-render rejection with the CLI's diagnostic code
-/// (`ERR_RENDER_JSON_MALFORMED`, ...) and its redacted location message.
-pub(crate) fn output_check_error_to_pyerr(error: &OutputCheckError) -> PyErr {
-    let diagnostic = error.diagnostics.first();
-    let message = diagnostic.map_or_else(
-        || error.to_string(),
-        |diagnostic| format!("{error}: {}", diagnostic.message),
-    );
-    compose_error_to_pyerr(diagnostic.map_or_else(
-        || sc_error::Error::uncoded(codes::RENDER, &message),
-        |diagnostic| {
-            sc_error::Error::from_code(diagnostic.code, &message).with_message(message.clone())
-        },
-    ))
+/// An argument of the wrong type or shape: the catalog's `ERR_VAL_OBJECT_SHAPE`.
+pub(crate) fn validation_error(message: impl std::fmt::Display) -> PyErr {
+    compose_error_to_pyerr(codes::err_val_object_shape(message))
 }
 
-pub(crate) fn write_error_to_pyerr(error: &WriteError) -> PyErr {
-    let diagnostic = error.diagnostic();
-    let py_error = exception_with_details(
-        diagnostic.code.class(),
-        &diagnostic.message,
-        Some(diagnostic.code.wire()),
-        ExceptionDetails::with_hints(&error.hints()),
-    );
-    attach_error_source(py_error, std::error::Error::source(error))
-}
-
-pub(crate) fn validation_error(message: impl Into<String>) -> PyErr {
-    exception_with_attrs(codes::VALIDATION, &message.into(), None)
-}
-
-/// A validation-class error that carries a stable catalog code.
-pub(crate) fn coded_validation_error(message: String, code: sc_error::Code) -> PyErr {
-    compose_error_to_pyerr(sc_error::Error::from_code(code, &message).with_class(codes::VALIDATION))
+/// A bad variable name: the one retained class override. The released contract (pinned by
+/// `test_invalid_variable_name_message_is_not_repeated_and_has_the_cli_code`) is
+/// `ScValidationError` carrying the CLI's `ERR_CONFIG_PARSE`.
+pub(crate) fn variable_name_error(error: impl std::fmt::Display) -> PyErr {
+    compose_error_to_pyerr(codes::err_config_parse(error).with_class(codes::VALIDATION))
 }
 
 pub(crate) fn parse_error(error: impl std::fmt::Display) -> PyErr {
     compose_error_to_pyerr(codes::err_config_parse(error))
-}
-
-pub(crate) fn coded_error_with_hints(
-    message: impl Into<String>,
-    code: Option<sc_error::Code>,
-    recovery_hints: Vec<String>,
-) -> PyErr {
-    exception_with_details(
-        code.map_or(codes::CONFIG, sc_error::Code::class),
-        &message.into(),
-        code.map(sc_error::Code::wire),
-        ExceptionDetails {
-            recovery_hints,
-            ..ExceptionDetails::default()
-        },
-    )
-}
-
-fn exception_with_attrs(class: sc_error::Class, message: &str, code: Option<&str>) -> PyErr {
-    exception_with_details(class, message, code, ExceptionDetails::default())
 }
 
 fn exception_with_details(
@@ -415,12 +370,20 @@ mod tests {
                 Some("ERR_VAL_EMPTY".to_owned())
             );
 
-            let uncoded = validation_error("uncoded input");
+            let argument = validation_error("bad argument");
             assert_eq!(
-                uncoded.value(py).get_type().name().unwrap(),
+                argument.value(py).get_type().name().unwrap(),
                 "ScValidationError"
             );
-            assert!(uncoded.value(py).getattr("code").unwrap().is_none());
+            assert_eq!(
+                argument
+                    .value(py)
+                    .getattr("code")
+                    .unwrap()
+                    .extract::<Option<String>>()
+                    .unwrap(),
+                Some("ERR_VAL_OBJECT_SHAPE".to_owned())
+            );
 
             let err = compose_error_to_pyerr(codes::err_config_parse("bad config"));
             let exc = err.value(py);

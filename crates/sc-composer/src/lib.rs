@@ -85,7 +85,6 @@ pub use custom_render::compose_with_delimiters;
 pub use details::{
     AttemptedPaths, IncludeChain, RecoveryHints, RenderLocation, ValidationDiagnostics,
     diagnostics, error_column, error_location, hints, include_chain, recovery_hints,
-    shown_location,
 };
 #[doc(inline)]
 pub use diagnostics::{
@@ -132,6 +131,7 @@ pub use render_check::{
     RenderCheckMeta, RenderCheckReport, check_composed_output, check_rendered_output,
     check_rendered_output_with_meta,
 };
+pub use render_error::{is_render_engine_cause, render_site};
 #[doc(inline)]
 pub use renderer::{
     JsonEscapeMode, LoadedTemplateRequest, NamedTemplateAsset, RenderedArtifact, Renderer,
