@@ -1,15 +1,19 @@
 {
   "classes": [
     {
+      "description": "An unexpected internal failure, including a panic caught at an adapter boundary.",
       "name": "INTERNAL"
     },
     {
+      "description": "An argument does not satisfy the stated input contract.",
       "name": "ARGUMENT"
     },
     {
+      "description": "A filesystem operation failed at the path in details.",
       "name": "IO"
     },
     {
+      "description": "The invocation violates the tool's usage contract.",
       "name": "USAGE"
     }
   ],
@@ -25,7 +29,9 @@
       "module": "sc_error::standard",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The internal failure's message, or the text of a panic caught at an adapter boundary.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -63,7 +69,9 @@
       "module": "sc_error::standard",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "What failed to be accessed, with the path.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -79,7 +87,9 @@
       "module": "sc_error::standard",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The usage problem the argument parser or the command reports.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",

@@ -65,3 +65,30 @@ fn placeholder_type_and_description_are_independently_optional() {
     assert_eq!(docs[2].description, "");
     assert_eq!(partial::input_x("a", "b", "c").to_string(), "a b c");
 }
+
+#[test]
+fn standard_catalog_is_documented() {
+    let catalog = &sc_error::standard::CATALOG;
+    assert_eq!(catalog.class_descriptions.len(), 4);
+    assert!(
+        catalog
+            .class_descriptions
+            .iter()
+            .all(|text| !text.is_empty())
+    );
+    let mut checked = 0;
+    for entry in catalog.errors {
+        if !entry.code.params().contains(&"detail") {
+            continue;
+        }
+        let detail = entry
+            .placeholders
+            .iter()
+            .find(|item| item.name == "detail")
+            .unwrap();
+        assert_eq!(detail.kind, "text", "{}", entry.code.wire());
+        assert!(!detail.description.is_empty(), "{}", entry.code.wire());
+        checked += 1;
+    }
+    assert_eq!(checked, 3);
+}

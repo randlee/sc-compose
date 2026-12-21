@@ -6,10 +6,12 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Error catalogs carry class descriptions and placeholder types and descriptions for the standard, composer, Beads and configuration codes (`classes[].description`, `placeholders[].type`/`description`; sc-error adds `PlaceholderDoc`).
 - sc-compose-config adds `ConfigWarning::InvalidRoot` for an invalid allowed-roots entry; its code and message are unchanged.
 - Error hints added for 107 codes.
 
 ### Changed
+- `validate` and `lint` print the `caused by:` and `recovery:` lines that their `--json` diagnostics carry. Codes, exit status and `--json` output are unchanged.
 - `yaml_serde` and `libyaml-rs` are removed from the dependency tree; every YAML read uses the one `sc-composer` decoder (`saphyr-parser`).
 - `sc-compose-config::load_workspace_from` validates directory workspaces for CLI and Beads-wheel request loading; `load_from` retains its existing path acceptance.
 - `sc-composer-beads::request_preflight` gives request loading and validation one library boundary for stage metadata; CLI and wheel configuration failures retain identical complete error documents.

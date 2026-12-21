@@ -1,12 +1,15 @@
 {
   "classes": [
     {
+      "description": "The Beads request, or its paths or variables, is not valid; nothing ran.",
       "name": "REQUEST"
     },
     {
+      "description": "A step of the composition, or the bd process, failed.",
       "name": "EXECUTION"
     },
     {
+      "description": "An adapter could not convert a value passed to or from the library.",
       "name": "ADAPTER"
     }
   ],
@@ -140,7 +143,9 @@
           "name": "reason"
         },
         {
-          "name": "detail"
+          "description": "The underlying read or expansion error for the sidecar.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -866,7 +871,9 @@
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The decoder's error message.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -882,7 +889,9 @@
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The encoder's error message.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",

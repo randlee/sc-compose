@@ -5,7 +5,7 @@
 //! (`shares`), so they keep their own class, message and recovery.
 
 sc_error::error_codes! {
-    classes { REQUEST, EXECUTION, ADAPTER }
+    classes { REQUEST = "The Beads request, or its paths or variables, is not valid; nothing ran.", EXECUTION = "A step of the composition, or the bd process, failed.", ADAPTER = "An adapter could not convert a value passed to or from the library." }
     BEADS_REQUEST_READ_FAILED as beads_request_read_failed(path) => REQUEST, Error,
         "could not read Beads request `{path}`; check that the request path exists and is a readable UTF-8 file",
         "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it.", description = "The Beads request file could not be read. Check that the path exists and is readable UTF-8.", details { stage: "request" };
@@ -24,7 +24,7 @@ sc_error::error_codes! {
         "invalid Beads composition request: {message}", "Correct the Beads request JSON as the message describes.", description = "The Beads composition request does not match the request schema. Fix the request JSON.", details { stage: "request" };
     BEADS_RELATION_ENDPOINT_INVALID as beads_relation_endpoint_invalid(value) => REQUEST, Error,
         "endpoint `{value}` must have a step: or bead: prefix (ADR-0023)", "Prefix the endpoint with step: or bead:.", description = "A relation endpoint lacks a step: or bead: prefix. Add the prefix.", details { stage: "request" };
-    BEADS_RELATION_RULE_INVALID as beads_relation_rule_invalid(path, reason, detail) => REQUEST, Error,
+    BEADS_RELATION_RULE_INVALID as beads_relation_rule_invalid(path, reason, detail: "text" = "The underlying read or expansion error for the sidecar.") => REQUEST, Error,
         "invalid relation rules in `{path}` ({reason}): {detail}",
         "Correct the named relation sidecar or supply the required Beads variables, then retry.", description = "The relation-rule sidecar for the formula could not be read or expanded. Correct the sidecar or supply the Beads variables it needs.";
     BEADS_UNKNOWN_SCHEMA as beads_unknown_schema(actual) => REQUEST, Error,
@@ -127,9 +127,9 @@ sc_error::error_codes! {
     BEADS_GRAPH_APPLY_UNCONFIRMED as beads_graph_apply_unconfirmed(command, cause, reconcile) => EXECUTION, Error,
         "graph apply unconfirmed: {cause}; {command}; bd exited 0, so beads may have been created; {reconcile}",
         "bd exited 0, so beads may have been created. Reconcile before pouring again: run bd show on the listed ids (bd list when none are listed); a retry can create a second molecule.", description = "bd exited 0 but the apply was not confirmed, so beads may exist. Check with bd show before pouring again.";
-    BEADS_RECEIPT_DESERIALIZATION_FAILED as beads_receipt_deserialization_failed(detail) => ADAPTER, Error,
+    BEADS_RECEIPT_DESERIALIZATION_FAILED as beads_receipt_deserialization_failed(detail: "text" = "The decoder's error message.") => ADAPTER, Error,
         "{detail}", "Pass the receipt JSON exactly as this library emitted it.", description = "An adapter could not deserialize a receipt returned by this library.", details { stage: "receipt" };
-    BEADS_OUTPUT_SERIALIZATION_FAILED as beads_output_serialization_failed(detail) => ADAPTER, Error,
+    BEADS_OUTPUT_SERIALIZATION_FAILED as beads_output_serialization_failed(detail: "text" = "The encoder's error message.") => ADAPTER, Error,
         "{detail}", "Check the adapter output value and retry after correcting unsupported data.", description = "An adapter could not serialize a value it returns to its caller.", details { stage: "output" };
 }
 
