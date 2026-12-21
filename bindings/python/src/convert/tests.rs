@@ -92,14 +92,20 @@ fn extract_allowed_roots_rejects_unconfinable_paths() {
         let roots = PyList::empty(py);
         roots.append(missing.display().to_string()).unwrap();
 
-        let (ty, _message, code) = py_error_details(
-            py,
-            &extract_allowed_roots("ComposePolicy.allowed_roots", Some(roots.as_any()))
-                .unwrap_err(),
-        );
-
+        let failure =
+            extract_allowed_roots("ComposePolicy.allowed_roots", Some(roots.as_any())).unwrap_err();
+        let legacy: PyErr = match &failure {
+            super::Fail::Error(error) => crate::errors::compose_error_to_pyerr(error.clone()),
+            super::Fail::Raise(_) => panic!("expected native error"),
+        };
+        let (ty, _, code) = py_error_details(py, &legacy);
         assert_eq!(ty, "ScComposeError");
         assert_eq!(code.as_deref(), Some("ERR_IO"));
+        let super::Fail::Error(error) = failure else {
+            panic!("expected native error");
+        };
+        assert_eq!(error.code().wire(), "ERR_IO");
+        assert!(error.message().contains("not-created"));
     });
 }
 
@@ -108,9 +114,19 @@ fn extract_string_map_rejects_non_dict_and_accepts_recursive_values() {
     Python::initialize();
     Python::attach(|py| {
         let list = PyList::empty(py);
-        let (ty, _, code) = py_error_details(py, &extract_string_map(list.as_any()).unwrap_err());
+        let failure = extract_string_map(list.as_any()).unwrap_err();
+        let legacy: PyErr = match &failure {
+            super::Fail::Error(error) => crate::errors::compose_error_to_pyerr(error.clone()),
+            super::Fail::Raise(_) => panic!("expected native error"),
+        };
+        let (ty, _, code) = py_error_details(py, &legacy);
         assert_eq!(ty, "ScComposeError");
         assert_eq!(code.as_deref(), Some("ERR_ARGUMENT"));
+        let super::Fail::Error(error) = failure else {
+            panic!("expected native error");
+        };
+        assert_eq!(error.code().wire(), "ERR_ARGUMENT");
+        assert!(error.message().contains("context"));
 
         let dict = PyDict::new(py);
         dict.set_item("nested", vec![vec!["nope"]]).unwrap();
@@ -118,6 +134,68 @@ fn extract_string_map_rejects_non_dict_and_accepts_recursive_values() {
         assert_eq!(
             extracted.get("nested"),
             Some(&serde_json::json!([["nope"]]))
+        );
+    });
+}
+
+#[test]
+fn parse_and_extract_helpers_keep_library_errors_as_values() {
+    use super::{Fail, extract_pass_configs, extract_profile_name, extract_supporting_templates};
+    use crate::enums::{parse_json_escape_mode, parse_profile_kind, parse_runtime_kind};
+    use sc_composer::{JsonEscapeMode, ProfileKind, ProfileName, RuntimeKind};
+    fn native(failure: Fail) -> sc_error::Error {
+        let Fail::Error(error) = failure else {
+            panic!("expected native error")
+        };
+        error
+    }
+    Python::initialize();
+    Python::attach(|py| {
+        let bad = pyo3::types::PyString::new(py, "bogus");
+        let empty = pyo3::types::PyString::new(py, "");
+        let expected =
+            sc_composer::parse_enum("runtime kind", "bogus", RuntimeKind::ALL).unwrap_err();
+        assert_eq!(
+            native(parse_runtime_kind(bad.as_any()).unwrap_err()).to_json(),
+            expected.to_json()
+        );
+        let expected =
+            sc_composer::parse_enum("profile kind", "bogus", ProfileKind::ALL).unwrap_err();
+        assert_eq!(
+            native(parse_profile_kind(bad.as_any()).unwrap_err()).to_json(),
+            expected.to_json()
+        );
+        let expected =
+            sc_composer::parse_enum("JSON escape mode", "bogus", JsonEscapeMode::ALL).unwrap_err();
+        assert_eq!(
+            native(parse_json_escape_mode("bogus").unwrap_err()).to_json(),
+            expected.to_json()
+        );
+        let expected = ProfileName::new("").unwrap_err();
+        assert_eq!(
+            native(extract_profile_name(empty.as_any()).unwrap_err()).to_json(),
+            expected.to_json()
+        );
+        let values = PyList::new(py, [1]).unwrap();
+        assert_eq!(
+            native(
+                extract_pass_configs("ComposePolicy.passes", Some(values.as_any())).unwrap_err()
+            )
+            .code()
+            .wire(),
+            "ERR_ARGUMENT"
+        );
+        assert_eq!(
+            native(
+                extract_supporting_templates(
+                    "LoadedTemplateRequest.supporting_templates",
+                    Some(values.as_any())
+                )
+                .unwrap_err()
+            )
+            .code()
+            .wire(),
+            "ERR_ARGUMENT"
         );
     });
 }
