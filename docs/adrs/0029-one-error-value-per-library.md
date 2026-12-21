@@ -20,6 +20,11 @@ first draft's Appendix A are restored under D1.
 Amended 2026-12-19 (arch-comp, wave 1 triage of comp-phase-aa.57, .59 and .61): `CATALOG` no longer repeats
 each row's facts (D1, D7), and the macro checks at compile time that a row's class is declared in the same call (D1).
 
+Amended 2026-12-21 (phase ab; D9): the sections above D9 keep the text they were accepted with. Three
+things they describe no longer exist: `Error::uncoded`, the `ErrorJson` wrapper (every surface emits
+`Error::to_json`), and exceptions raised by the wheels (they return `T | ScError`; a missing, surplus or
+unknown argument stays a Python `TypeError`). Where an earlier section names one of them, D9 applies.
+
 ## Rulings by Rand
 
 - **RULED (semver; decision bead comp-phase-aa.2, closed).** requirements.md

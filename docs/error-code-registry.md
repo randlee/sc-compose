@@ -36,9 +36,7 @@ table is kept as history; do not emit these codes.
 | `ERR_INCLUDE_CYCLE` | `INCLUDE` | error | include graph revisits a file already on the active include stack | include engine |
 | `ERR_INCLUDE_DEPTH` | `INCLUDE` | error | include depth exceeds configured maximum | include engine |
 | `ERR_INCLUDE_DYNAMIC_UNRESOLVED` | `INCLUDE` | error | include target cannot be exhaustively enumerated as a static dependency | include engine |
-| `ERR_VAL_ARGUMENT` | `VALIDATION` | error | a host-language adapter argument (Python wheel) has the wrong type or shape, including an invalid variable name | Python adapter argument conversion |
 | `ERR_VAL_OBJECT_SHAPE` | `VALIDATION` | error | structured input object uses an unsupported shape such as a non-string key | structured input parsing, validation pipeline |
-| `ERR_VAL_NESTED_ARRAY_UNSUPPORTED` | `VALIDATION` | reserved | legacy H2 nested-array restriction; retained for compatibility and not emitted for recursive JSON/YAML-compatible values | compatibility only |
 | `ERR_VAL_DUPLICATE` | `VALIDATION` | error | duplicate frontmatter variable declaration | frontmatter normalization, validation pipeline |
 | `WARN_VAL_CONFLICTING_DEFAULT_SECTIONS` | `NOTICE` | warning | frontmatter declared both `defaults` and `input_defaults`; `input_defaults` overrides overlaps | frontmatter normalization, validation pipeline |
 | `WARN_LINT_REDUNDANT_FILTER_CHAIN` | `NOTICE` | warning | template applies the redundant `frontmatter_safe | yaml_safe` filter chain | CLI `validate --lint` |
@@ -78,7 +76,6 @@ table is kept as history; do not emit these codes.
 | `ERR_RENDER_APPEND_NOT_OBJECT` | `RENDER` | error | JSON Lines append rendered a non-object JSON value | CLI output layer |
 | `ERR_RENDER_APPEND_NO_FINAL_NEWLINE` | `RENDER` | error | JSON Lines append target has no final newline | CLI output layer |
 | `ERR_CONFIG_READONLY` | `CONFIG` | error | frontmatter rewrite or workspace update refused on read-only target | `frontmatter_init()`, `init_workspace()` |
-| `ERR_CONFIG_MODE` | `CONFIG` | error | command or helper invoked in an incompatible mode, including `--append` outside `render` | CLI argument validation, `resolve_profile()`, `examples`, `templates` |
 | `ERR_CONFIG_READ` | `CONFIG` | error | content is not valid UTF-8 text, or an include file name is not a valid canonical path (I/O failures are `ERR_IO`) | include engine, `verify()`, workspace helpers |
 | `ERR_CONFIG_PARSE` | `CONFIG` | error | input does not parse; `details.path` names the file when it came from one | var-file/config parsing |
 | `ERR_INTERNAL` | `INTERNAL` | error | a bug in the tool, including a panic caught at an adapter boundary (sc-error standard, ADR-0029 D9) | every adapter boundary |
@@ -90,7 +87,6 @@ table is kept as history; do not emit these codes.
 | `ERR_CONFIG_HELP_TOPIC_NOT_FOUND` | `CONFIG` | error | requested `sc-compose help <topic>` is not registered | CLI `help` |
 | `ERR_CONFIG_PACK_NOT_RENDERABLE` | `CONFIG` | error | named pack cannot be rendered because it is ambiguous or lacks exactly one renderable root template | CLI `examples`, CLI `templates` |
 | `ERR_CONFIG_TEMPLATE_EXISTS` | `CONFIG` | error | `templates add` target pack already exists | CLI `templates add` |
-| `ERR_EXTRACT_INVALID_REQUEST` | `CONFIG` | error | in-memory extraction request violates source, filter, or report invariants | `sc_composer::extract()` and report construction |
 | `ERR_EXTRACT_MALFORMED` | `EXTRACT` | error | rendered XML cannot be parsed as well-formed input | XML extraction engine |
 | `ERR_EXTRACT_UNSUPPORTED` | `EXTRACT` | error | known template uses syntax outside the supported reversible XML subset | XML extraction engine |
 | `ERR_EXTRACT_AMBIGUOUS` | `EXTRACT` | error | multiple structural interpretations remain for an extraction result | XML extraction engine and report construction; Phase I/I.2 raw-text mode |
@@ -166,8 +162,9 @@ minimum logical structure:
   validation work across Sprint 3 and Sprint 4.
 - `ERR_VAL_OBJECT_SHAPE`, `ERR_VAL_SHAPE_MISMATCH`, and
   `ERR_VAL_MISSING_NESTED_FIELD` are owned by Phase HTML-Report / Sprint H1.
-- `ERR_VAL_NESTED_ARRAY_UNSUPPORTED` is retained as a reserved compatibility
-  code after E.1; recursive JSON/YAML-compatible values must not emit it.
+- Phase ab removed `ERR_VAL_ARGUMENT` and `ERR_EXTRACT_INVALID_REQUEST` (now
+  `ERR_ARGUMENT`), `ERR_CONFIG_MODE` (now `ERR_USAGE`) and the never-emitted
+  `ERR_VAL_NESTED_ARRAY_UNSUPPORTED`. Do not reuse these names.
 - `RenderError` CLI-facing codes are owned by the Sprint 4 release-gate
   command/output verification work.
 - `ConfigError` codes are shared between Sprint 2 type/error work and Sprint 4

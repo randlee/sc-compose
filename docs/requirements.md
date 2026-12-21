@@ -808,6 +808,10 @@ Pack root policy:
 
 ### FR-7a: Variable File Rules
 
+- All YAML input (frontmatter, var-files, report metadata and rendered YAML
+  given to extraction) is decoded by the one event decoder in `sc-composer`,
+  built on `saphyr-parser`. No other crate parses YAML. Each consumer states
+  its merge-key, duplicate-key and limit rules as a policy of that decoder.
 - `--var-file` accepts a JSON or YAML object, detected by content: text that
   is not valid JSON but is valid YAML is read as YAML, whatever the file
   extension (ADR-0026 D11).
@@ -1421,7 +1425,7 @@ sprints.
 - Include/exclude filters shall retain the existing request semantics and
   filtered variables shall still participate in neighboring capture matching.
 - The stable raw diagnostic set is
-  `ERR_EXTRACT_INVALID_REQUEST`, `ERR_EXTRACT_TEMPLATE_UNSUPPORTED`,
+  `ERR_ARGUMENT`, `ERR_EXTRACT_TEMPLATE_UNSUPPORTED`,
   `ERR_EXTRACT_AMBIGUOUS`, and `WARN_EXTRACT_LOW_CONFIDENCE`.
 
 ### FR-18: XML Block and Mixed-Content Extraction (Phase I.3)
@@ -1595,8 +1599,8 @@ checked ([ADR-0026](adrs/0026-fuzz-contract-decisions.md) D6).
 - **FR-23.10 Codes.** Every `BEADS_*` code, its class (request errors exit 3,
   execution conditions exit 2) and its trigger is in
   `docs/error-code-registry.md`; the `BEADS_GRAPH_*` codes, their stages and
-  exit statuses are ADR-0023 "Errors". `BeadComposeError` is
-  `#[non_exhaustive]`, so adapters match it with a wildcard arm.
+  exit statuses are ADR-0023 "Errors". `BeadComposeError` is an
+  alias of `sc_error::Error` (ADR-0029).
 - **FR-23.11 bd support.** Production `bd` v1.3.1 is supported; every command
   used exists there. No Beads fork, version probe or persisted proto is used.
 
@@ -2045,6 +2049,16 @@ remain required where the platform-delivery contract calls for them.
 Every CLI command and option is reachable from the `sc_compose` or
 `sc_composer_beads` wheel through the same library call; a wheel may expose
 more. CLI-only: `help`, `reference`, `observability-health`.
+
+### FR-32: Python Errors Are Returned Values
+
+- Every fallible function in the `sc_compose` and `sc_composer_beads` wheels
+  returns `T | ScError` and raises no exception for a library failure,
+  including an argument of the wrong type (`ERR_ARGUMENT`).
+- `ScError` carries the library's code, message, details, hints and cause
+  chain unchanged (ADR-0029 D9).
+- A missing, surplus or unknown argument stays a Python `TypeError`.
+  `KeyboardInterrupt`, `SystemExit` and `MemoryError` are never converted.
 
 ### Phase HTML-Report Functional Requirements (FR-12 through FR-15)
 
