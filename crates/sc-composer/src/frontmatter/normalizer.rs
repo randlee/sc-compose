@@ -120,15 +120,14 @@ fn parse_default_entry(
         }))
     })?;
     let input_value = value.into_input("").map_err(|error| {
-        let message = match error.kind {
-            crate::yaml_events::YamlErrorKind::NonStringKey => {
-                "expected object/map keys to be strings"
-            }
-            _ => "expected a JSON-compatible number",
-        };
-        sc_error::Error::from_code(crate::codes::ERR_VAL_OBJECT_SHAPE, message).with_message(
-            format!("{message} at line {}, column {}", error.line, error.column),
-        )
+        let shape = crate::var_file::decode::shape_error(&error);
+        let message = format!(
+            "{} at line {}, column {}",
+            shape.message(),
+            error.line,
+            error.column
+        );
+        shape.with_message(message)
     })?;
     Ok((variable, input_value))
 }

@@ -76,20 +76,8 @@ impl<'de> Visitor<'de> for TokenWalk {
         Ok(())
     }
 
-    fn visit_string<E: de::Error>(self, _value: String) -> Result<(), E> {
-        Ok(())
-    }
-
     fn visit_unit<E: de::Error>(self) -> Result<(), E> {
         Ok(())
-    }
-
-    fn visit_none<E: de::Error>(self) -> Result<(), E> {
-        Ok(())
-    }
-
-    fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
-        self.deserialize(deserializer)
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
@@ -115,6 +103,16 @@ impl<'de> Visitor<'de> for TokenWalk {
 #[cfg(test)]
 mod tests {
     use super::{StrictJsonError, parse};
+
+    #[test]
+    fn accepts_null_and_escaped_string_values() {
+        for source in ["null", r#""escaped\nstring""#] {
+            assert_eq!(
+                parse(source).unwrap(),
+                serde_json::from_str::<serde_json::Value>(source).unwrap()
+            );
+        }
+    }
 
     #[test]
     fn rejects_duplicate_keys_at_nested_depth() {

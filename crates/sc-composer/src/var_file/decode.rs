@@ -1,4 +1,7 @@
-use super::{VarFileDecodeError, json};
+use crate::messages::{
+    DUPLICATE_MAPPING_KEY, INVALID_VAR_FILE_2, JSON_INTEGER_IS, UNSUPPORTED_YAML_MERGE,
+    VAR_FILE_AT_LINE,
+};
 use crate::yaml_events;
 
 pub(super) type DecodedVarObject = Vec<(String, crate::InputValue)>;
@@ -8,18 +11,21 @@ pub(super) enum DecodedInput {
     Yaml(Option<yaml_events::Yaml>),
 }
 
-pub(super) fn decode_var_file(contents: &str) -> Result<DecodedVarObject, VarFileDecodeError> {
-    match decode_input(contents)? {
-        DecodedInput::Json(value) => json::decode_json_object(value),
-        DecodedInput::Yaml(Some(value @ yaml_events::Yaml::Map(..))) => {
-            let value = into_input(value, "")?;
-            json::decode_json_object(value)
-        }
-        DecodedInput::Yaml(_) => Err(VarFileDecodeError::NotAnObject),
-    }
+pub(super) fn decode_var_file(contents: &str) -> Result<DecodedVarObject, sc_error::Error> {
+    let value = match decode_input(contents)? {
+        DecodedInput::Json(value) => value,
+        DecodedInput::Yaml(Some(value @ yaml_events::Yaml::Map(..))) => into_input(value, "")?,
+        DecodedInput::Yaml(_) => serde_json::Value::Null,
+    };
+    let serde_json::Value::Object(object) = value else {
+        return Err(crate::codes::err_config_varfile(
+            "var-file top-level value must be an object (JSON) or mapping (YAML)",
+        ));
+    };
+    Ok(object.into_iter().collect())
 }
 
-pub(super) fn decode_input(contents: &str) -> Result<DecodedInput, VarFileDecodeError> {
+pub(super) fn decode_input(contents: &str) -> Result<DecodedInput, sc_error::Error> {
     if let Ok(value) = crate::json_strict::parse(contents)
         && json_integers_in_range(contents)
     {
@@ -32,62 +38,56 @@ pub(super) fn decode_input(contents: &str) -> Result<DecodedInput, VarFileDecode
         .map_err(map_yaml_error)
 }
 
+pub(crate) fn shape_error(error: &yaml_events::YamlError) -> sc_error::Error {
+    let text = match error.kind {
+        yaml_events::YamlErrorKind::NonStringKey => "expected object/map keys to be strings",
+        _ => "expected a JSON-compatible number",
+    };
+    crate::codes::err_val_object_shape(text)
+}
+
 pub(super) fn into_input(
     value: yaml_events::Yaml,
     path: &str,
-) -> Result<crate::InputValue, VarFileDecodeError> {
-    value.into_input(path).map_err(|error| {
-        let message = match error.kind {
-            yaml_events::YamlErrorKind::NonStringKey => "expected object/map keys to be strings",
-            _ => "expected a JSON-compatible number",
-        };
-        VarFileDecodeError::At {
-            path: error.path,
-            line: error.line,
-            column: error.column,
-            error: Box::new(VarFileDecodeError::Shape {
-                error: sc_error::Error::from_code(crate::codes::ERR_VAL_OBJECT_SHAPE, message),
-            }),
-        }
-    })
+) -> Result<crate::InputValue, sc_error::Error> {
+    value
+        .into_input(path)
+        .map_err(|error| located(shape_error(&error), &error.path, error.line, error.column))
 }
 
-pub(super) fn map_yaml_error(error: yaml_events::YamlError) -> VarFileDecodeError {
-    let yaml_events::YamlError {
-        kind,
-        line,
-        column,
-        path,
-        ..
-    } = error;
-    let mapped = match kind {
-        yaml_events::YamlErrorKind::MergeKey => {
-            VarFileDecodeError::UnsupportedYamlMergeKey { line, column }
-        }
-        yaml_events::YamlErrorKind::OutOfRangeInteger(value) => {
-            VarFileDecodeError::OutOfRangeInteger { value }
-        }
-        yaml_events::YamlErrorKind::TooDeep => VarFileDecodeError::RecursionLimit,
-        yaml_events::YamlErrorKind::TooManyNodes => {
-            VarFileDecodeError::InvalidFormat("YAML node limit exceeded".to_owned())
-        }
-        yaml_events::YamlErrorKind::DuplicateKey(key) => VarFileDecodeError::InvalidFormat(
-            sc_error::fill(crate::messages::DUPLICATE_MAPPING_KEY, &[&key]),
-        ),
-        yaml_events::YamlErrorKind::NonStringKey => VarFileDecodeError::Shape {
-            error: sc_error::Error::from_code(
-                crate::codes::ERR_VAL_OBJECT_SHAPE,
-                "expected object/map keys to be strings",
-            ),
-        },
-        _ => VarFileDecodeError::InvalidFormat("YAML syntax error".to_owned()),
-    };
-    VarFileDecodeError::At {
-        path,
-        line,
-        column,
-        error: Box::new(mapped),
+/// Names the key path (`a.b[1]`) and the line and column where the document went wrong.
+fn located(error: sc_error::Error, path: &str, line: usize, column: usize) -> sc_error::Error {
+    let mut message = error.message().to_owned();
+    if !path.is_empty() {
+        message = sc_error::fill(INVALID_VAR_FILE_2, &[&path, &message]);
     }
+    let message = sc_error::fill(VAR_FILE_AT_LINE, &[&message, &line, &column]);
+    error.with_message(message)
+}
+
+pub(super) fn map_yaml_error(error: yaml_events::YamlError) -> sc_error::Error {
+    let (line, column) = (error.line, error.column);
+    let parse = |cause: &str| {
+        crate::codes::err_config_parse("var-file must be valid JSON or YAML").with_source(cause)
+    };
+    let mapped = match error.kind {
+        yaml_events::YamlErrorKind::MergeKey => crate::codes::err_config_varfile(sc_error::fill(
+            UNSUPPORTED_YAML_MERGE,
+            &[&line, &column],
+        )),
+        yaml_events::YamlErrorKind::OutOfRangeInteger(value) => {
+            crate::codes::err_config_varfile(sc_error::fill(JSON_INTEGER_IS, &[&value]))
+        }
+        yaml_events::YamlErrorKind::TooDeep => {
+            crate::codes::err_config_varfile("var-file nesting exceeds the recursion limit")
+        }
+        yaml_events::YamlErrorKind::DuplicateKey(key) => {
+            parse(&sc_error::fill(DUPLICATE_MAPPING_KEY, &[&key]))
+        }
+        yaml_events::YamlErrorKind::TooManyNodes => parse("YAML node limit exceeded"),
+        _ => parse("YAML syntax error"),
+    };
+    located(mapped, &error.path, line, column)
 }
 
 /// The one integer rule for both grammars: an integer literal is an `i64` or a `u64`, or it is

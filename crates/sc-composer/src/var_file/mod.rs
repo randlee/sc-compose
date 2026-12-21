@@ -1,16 +1,13 @@
 //! Content-detected JSON/YAML variable files and their shared validation boundary.
 
 use crate::details::ErrorExt;
-use crate::messages::{
-    FAILED_TO_READ_5, INVALID_VAR_FILE_2, JSON_INTEGER_IS, UNSUPPORTED_YAML_MERGE, VAR_FILE_AT_LINE,
-};
+use crate::messages::FAILED_TO_READ_5;
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::{ComposeError, InputValue, VariableName};
 
-mod decode;
-mod json;
+pub(crate) mod decode;
 mod validate;
 
 /// Read a variable file, detecting JSON or YAML from its contents.
@@ -42,7 +39,7 @@ pub fn parse_var_file_contents(
     contents: &str,
 ) -> Result<BTreeMap<VariableName, InputValue>, ComposeError> {
     let object = decode::decode_var_file(contents)
-        .map_err(|error| error.into_error(Some(crate::codes::CONFIG)))?;
+        .map_err(|error| error.with_class(crate::codes::CONFIG))?;
     validate::validate_var_object(object)
 }
 
@@ -52,86 +49,10 @@ pub fn parse_var_file_contents(
 /// # Errors
 /// Returns a typed parse, merge-key, integer-range, or input-value failure.
 pub fn parse_input_value_contents(contents: &str) -> Result<InputValue, crate::ComposeError> {
-    match decode::decode_input(contents).map_err(|error| error.into_error(None))? {
+    match decode::decode_input(contents)? {
         decode::DecodedInput::Json(value) => Ok(value),
         decode::DecodedInput::Yaml(None) => Ok(serde_json::Value::Null),
-        decode::DecodedInput::Yaml(Some(value)) => {
-            decode::into_input(value, "").map_err(|error| error.into_error(None))
-        }
-    }
-}
-
-#[derive(Debug)]
-enum VarFileDecodeError {
-    InvalidFormat(String),
-    OutOfRangeInteger {
-        value: String,
-    },
-    UnsupportedYamlMergeKey {
-        line: usize,
-        column: usize,
-    },
-    NotAnObject,
-    RecursionLimit,
-    /// A value no JSON number or string can hold.
-    Shape {
-        error: sc_error::Error,
-    },
-    /// Any of the above, with the key path (`a.b[1]`) and line and column where the document went wrong.
-    At {
-        path: String,
-        line: usize,
-        column: usize,
-        error: Box<VarFileDecodeError>,
-    },
-}
-
-impl VarFileDecodeError {
-    /// `class` replaces the class of a value-shape failure (a var-file's is a configuration
-    /// error, per C3); `None` keeps the shape code's own class.
-    fn into_error(self, class: Option<sc_error::Class>) -> ComposeError {
-        match self {
-            Self::InvalidFormat(error) => {
-                crate::codes::err_config_parse("var-file must be valid JSON or YAML")
-                    .with_source(error)
-            }
-            Self::OutOfRangeInteger { value } => {
-                crate::codes::err_config_varfile(sc_error::fill(JSON_INTEGER_IS, &[&value]))
-            }
-            Self::UnsupportedYamlMergeKey { line, column } => crate::codes::err_config_varfile(
-                sc_error::fill(UNSUPPORTED_YAML_MERGE, &[&line, &column]),
-            ),
-            Self::RecursionLimit => {
-                crate::codes::err_config_varfile("var-file nesting exceeds the recursion limit")
-            }
-            Self::Shape { error } => {
-                let shape = error;
-                // The one class override: error_contract (C3) pins var-file shape errors at exit 3.
-                match class {
-                    Some(class) => shape.with_class(class),
-                    None => shape,
-                }
-            }
-            Self::At {
-                path,
-                line,
-                column,
-                error,
-            } => {
-                let error = error.into_error(class);
-                let message = error.message().to_owned();
-                let message = if path.is_empty() {
-                    message
-                } else {
-                    sc_error::fill(INVALID_VAR_FILE_2, &[&path, &message])
-                };
-                let message = sc_error::fill(VAR_FILE_AT_LINE, &[&message, &line, &column]);
-                error.with_message(message)
-            }
-            Self::NotAnObject => crate::codes::err_config_varfile(
-                "var-file top-level value must be an object (JSON) or mapping (YAML)",
-            ),
-        }
+        decode::DecodedInput::Yaml(Some(value)) => decode::into_input(value, ""),
     }
 }
 
@@ -182,13 +103,11 @@ mod tests {
 
     /// The out-of-range literal the single parse reported, if any.
     fn out_of_range(contents: &str) -> Option<String> {
-        match decode::decode_input(contents) {
-            Err(VarFileDecodeError::At { error, .. }) => match *error {
-                VarFileDecodeError::OutOfRangeInteger { value } => Some(value),
-                _ => None,
-            },
-            _ => None,
-        }
+        let error = decode::decode_input(contents).err()?;
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
+        let (_, rest) = error.message().split_once("JSON integer ")?;
+        let (value, _) = rest.split_once(" is outside the representable range")?;
+        Some(value.to_owned())
     }
 
     #[test]
@@ -474,12 +393,12 @@ mod tests {
             1,
             String::new(),
         ));
-        let error = match error {
-            VarFileDecodeError::At { error, .. } => *error,
-            error => error,
-        };
 
-        assert!(matches!(error, VarFileDecodeError::InvalidFormat(_)));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
+        assert_eq!(
+            std::error::Error::source(&error).unwrap().to_string(),
+            "YAML node limit exceeded"
+        );
     }
 
     #[test]
