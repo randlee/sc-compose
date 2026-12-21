@@ -109,11 +109,7 @@ impl RenderCheckMeta {
                     &[&template.display()],
                 ))
                 .with_source(error)
-                .with_recovery_hint(crate::RecoveryHint::new(
-                    crate::RecoveryHintKind::InspectPath {
-                        path: template.to_owned(),
-                    },
-                ))
+                .with_inspect_path(template)
             })?;
             Some(resolve_json_escape_mode(
                 request.policy.json_escape_mode,

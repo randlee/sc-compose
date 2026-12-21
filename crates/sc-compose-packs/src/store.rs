@@ -10,7 +10,7 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{PackError, Result, ctx, review};
+use crate::{PackError, Result, ctx};
 
 macro_rules! pack_error { ($($arg:tt)*) => { sc_composer::codes::err_config_parse(format!($($arg)*)) }; }
 use sc_composer::{InputValue, VariableName, is_j2_template};
@@ -370,7 +370,6 @@ fn example_name_collision_error(name: &str, mut paths: Vec<PathBuf>) -> PackErro
                 .join(", "),
         ],
     ))
-    .with_detail(review("rename one colliding example"))
 }
 
 fn load_manifest(path: &Path) -> Result<TemplateManifest> {
@@ -420,20 +419,9 @@ fn resolve_template_entrypoint(path: &Path) -> Result<PathBuf> {
 
     match templates.len() {
         1 => Ok(templates.remove(0)),
-        count => {
-            let hint = if count == 0 {
-                "add a root .j2 file"
-            } else {
-                "keep exactly one root .j2 file"
-            };
-            Err(
-                sc_composer::codes::err_config_pack_not_renderable(sc_error::fill(
-                    PACK_NOT_RENDERABLE,
-                    &[&path.display(), &count],
-                ))
-                .with_detail(review(hint)),
-            )
-        }
+        count => Err(sc_composer::codes::err_config_pack_not_renderable(
+            sc_error::fill(PACK_NOT_RENDERABLE, &[&path.display(), &count]),
+        )),
     }
 }
 
@@ -441,16 +429,11 @@ fn copy_import(source: &Path, destination: &Path) -> Result<()> {
     fs::create_dir(destination).map_err(|error| {
         if error.kind() == std::io::ErrorKind::AlreadyExists {
             sc_composer::codes::err_config_template_exists(destination.display()).with_detail(
-                sc_composer::RecoveryHints(vec![
-                    sc_composer::RecoveryHint::new(sc_composer::RecoveryHintKind::InspectPath {
-                        path: destination.to_path_buf(),
-                    }),
-                    sc_composer::RecoveryHint::new(
-                        sc_composer::RecoveryHintKind::ReviewConfiguration {
-                            key: "delete the existing template or use a different name".to_owned(),
-                        },
-                    ),
-                ]),
+                sc_composer::RecoveryHints(
+                    sc_composer::RecoveryHint::inspect_path(destination)
+                        .into_iter()
+                        .collect(),
+                ),
             )
         } else {
             ctx(FAILED_TO_CREATE_2, &[&destination.display()])(error)
@@ -598,6 +581,20 @@ mod failure_regressions {
         assert_eq!(
             error.code(),
             Some(sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS)
+        );
+        // The path the site knows, then the catalog hint, each once.
+        let hints: Vec<String> = sc_composer::hints(&error)
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(
+            hints,
+            [
+                format!("inspect path: {}", destination.display()),
+                sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS
+                    .hint()
+                    .to_owned(),
+            ]
         );
     }
 

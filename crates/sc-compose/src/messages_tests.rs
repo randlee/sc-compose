@@ -21,7 +21,6 @@ mod tests {
         (m::LAST_ERROR, &["<last_error>"], "last_error: <last_error>"),
         (m::EPHEMERAL_REMOVED_WHEN, &["<text>"], "<text> (ephemeral: removed when this command exited)"),
         (m::FAILED_TO_READ, &["<label>", "<path>"], "failed to read <label> file <path>"),
-        (m::USE_A_VALID, &["<filter_name>"], "use a valid <filter_name> variable name"),
         (m::FAILED_TO_CANONICALIZE_2, &["<args>"], "failed to canonicalize workspace root <args>"),
     ];
 

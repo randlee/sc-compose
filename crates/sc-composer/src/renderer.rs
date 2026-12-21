@@ -383,7 +383,10 @@ impl Renderer {
         close: &str,
         escape_mode: TemplateEscapeMode,
     ) -> Result<Self, ComposeError> {
-        let probe = format!("{open} x {close}");
+        // The probe variable is a letter neither delimiter contains, so it cannot merge into one.
+        let probe = ('a'..='z')
+            .find(|letter| !open.contains(*letter) && !close.contains(*letter))
+            .map(|letter| (format!("{open} {letter} {close}"), letter.to_string()));
         let (open, close) = (open.to_owned(), close.to_owned());
         let invalid = |error: minijinja::Error| {
             codes::err_val_argument("argument 'delimiters' is not valid").with_source(error)
@@ -395,8 +398,11 @@ impl Renderer {
                 .map_err(invalid)?;
             env.set_syntax(syntax);
             // The engine decides what a delimiter pair is: the pair must render one expression.
+            let Some((template, name)) = &probe else {
+                return Ok(());
+            };
             let rendered = env
-                .render_str(&probe, minijinja::context! { x => "ok" })
+                .render_str(template, std::collections::BTreeMap::from([(name, "ok")]))
                 .map_err(invalid)?;
             if rendered != "ok" {
                 return Err(
@@ -1454,6 +1460,8 @@ mod tests {
             ("[[", "end]]", "[[ name end]]"),
             ("a", "b", "a name b"),
             ("{%x", "x%}", "{%x name x%}"),
+            ("[[", "x", "[[ name x"),
+            ("x", "x", "x name x"),
         ] {
             let engine = Renderer::with_delimiters(open, close, mode())
                 .unwrap_or_else(|error| panic!("{open:?} {close:?}: {error}"));

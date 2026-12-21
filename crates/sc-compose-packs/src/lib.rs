@@ -12,21 +12,12 @@ mod store;
 pub use catalog::{Example, load_examples, suggest};
 pub use store::{StoreKind, TemplateAddResult, TemplateMeta, TemplatePack, TemplateStore};
 
-use sc_composer::{RecoveryHint, RecoveryHintKind, RecoveryHints};
 use std::fmt::Display;
 
 /// A pack discovery, parsing, or filesystem failure.
 pub type PackError = sc_error::Error;
 
 type Result<T> = std::result::Result<T, PackError>;
-
-fn review(key: &str) -> RecoveryHints {
-    RecoveryHints(vec![RecoveryHint::new(
-        RecoveryHintKind::ReviewConfiguration {
-            key: key.to_owned(),
-        },
-    )])
-}
 
 fn ctx<'a, E: std::error::Error + Send + Sync + 'static>(
     template: &'a str,

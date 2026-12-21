@@ -403,3 +403,22 @@ fn mismatched_xml_end_tag_names_the_parser_error_once() {
     );
     assert_eq!(text.matches(cause).count(), 1, "{text}");
 }
+
+#[test]
+fn a_missing_pack_emits_the_catalog_hint_once_in_json() {
+    let root = temp_root("pnz27-pack-not-found");
+    let templates = root.join("templates");
+    std::fs::create_dir(&templates).unwrap();
+    let output = sc_compose()
+        .current_dir(&root)
+        .env("SC_COMPOSE_TEMPLATE_DIR", &templates)
+        .args(["templates", "nope", "--json"])
+        .run();
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let diagnostic = &json["diagnostics"][0];
+    assert_eq!(diagnostic["code"], "ERR_CONFIG_PACK_NOT_FOUND");
+    assert_eq!(
+        diagnostic["hints"],
+        serde_json::json!(["List the available packs and use one of those names."])
+    );
+}

@@ -1,4 +1,4 @@
-use crate::messages::{FAILED_TO_READ, USE_A_VALID};
+use crate::messages::FAILED_TO_READ;
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -52,9 +52,7 @@ fn read_input(path: &Path, label: &str) -> Result<String, CommandError> {
         CommandError::coded_with_hints(
             anyhow!(error).context(sc_error::fill(FAILED_TO_READ, &[&label, &path.display()])),
             sc_composer::codes::ERR_CONFIG_READ,
-            vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: path.to_owned(),
-            })],
+            RecoveryHint::inspect_path(path).into_iter().collect(),
         )
     })
 }
@@ -67,12 +65,9 @@ fn parse_filter(
         .iter()
         .map(|name| {
             sc_composer::VariableName::new(name).map_err(|error| {
-                CommandError::coded_with_hints(
+                CommandError::coded(
                     anyhow!("invalid {filter_name} variable `{name}`: {error}"),
                     sc_composer::codes::ERR_EXTRACT_INVALID_REQUEST,
-                    vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                        key: sc_error::fill(USE_A_VALID, &[&filter_name]),
-                    })],
                 )
             })
         })

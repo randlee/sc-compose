@@ -249,11 +249,7 @@ fn report_write_error(kind: &str, path: &Path, error: std::io::Error) -> Compose
     ))
     .with_class(codes::CONFIG)
     .with_source(error)
-    .with_recovery_hint(crate::RecoveryHint::new(
-        crate::RecoveryHintKind::InspectPath {
-            path: path.to_path_buf(),
-        },
-    ))
+    .with_inspect_path(path)
 }
 
 fn render_repository_lint_report(result: &RepositoryLintReport, payload: &Value) -> String {

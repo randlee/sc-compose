@@ -46,7 +46,10 @@ impl CommandError {
                 diagnostic_code,
                 format!("{error:#}"),
             )],
-            recovery_hints,
+            recovery_hints: recovery_hints
+                .into_iter()
+                .chain(catalog_hint(diagnostic_code))
+                .collect(),
             error,
             show_allowed_roots: true,
         }
@@ -328,4 +331,14 @@ mod exit_class_tests {
             crate::exit_codes::VALIDATION_OR_RENDER_FAIL
         );
     }
+}
+
+/// The code's own catalog hint, when it has one.
+fn catalog_hint(code: Code) -> Option<RecoveryHint> {
+    let text = code.hint();
+    (!text.is_empty()).then(|| {
+        RecoveryHint::new(RecoveryHintKind::Text {
+            text: text.to_owned(),
+        })
+    })
 }

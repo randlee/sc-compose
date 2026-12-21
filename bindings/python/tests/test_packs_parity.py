@@ -107,7 +107,13 @@ def test_pt020_add_template_and_duplicate_error(
         sc_compose.add_template(source, name="hello", templates_dir=templates)
     failed = _cli_run(sc_compose_cli, "templates", "add", str(source), "hello", "--json")
     assert failed.returncode != 0
-    assert caught.value.code == json.loads(failed.stdout)["diagnostics"][0]["code"] == "ERR_CONFIG_TEMPLATE_EXISTS"
+    diagnostic = json.loads(failed.stdout)["diagnostics"][0]
+    assert caught.value.code == diagnostic["code"] == "ERR_CONFIG_TEMPLATE_EXISTS"
+    # The path the site knows, then the catalog hint: each once, the same in the CLI and the wheel.
+    assert caught.value.recovery_hints == diagnostic["hints"]
+    assert len(diagnostic["hints"]) == 2
+    assert diagnostic["hints"][0].startswith("inspect path: ")
+    assert diagnostic["hints"][1] == "Delete the existing template or use a different name."
     assert sc_compose.add_template(source, name="default-root").destination == (templates / "default-root").as_posix()
 
 
@@ -163,6 +169,5 @@ def test_get_template_recovery_hint_uses_library_display(tmp_path: Path) -> None
 
     assert caught.value.code == "ERR_CONFIG_PACK_NOT_RENDERABLE"
     assert caught.value.recovery_hints == [
-        "review configuration: add a root .j2 file",
         "Keep exactly one root .j2 file in the pack and give each example pack a unique name.",
     ]

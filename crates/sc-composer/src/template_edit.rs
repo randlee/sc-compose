@@ -2,9 +2,7 @@
 use crate::codes;
 use crate::details::ErrorExt;
 use crate::messages::FAILED_TO_EDIT;
-use crate::{
-    ComposeError, ParsedTemplate, RecoveryHint, RecoveryHintKind, parse_template_document,
-};
+use crate::{ComposeError, ParsedTemplate, parse_template_document};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug)]
@@ -62,9 +60,7 @@ fn io_error(error: std::io::Error, code: sc_error::Code, path: &Path) -> Compose
         .with_message(&message)
         .with_class(codes::CONFIG)
         .with_source(error)
-        .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
-            path: path.to_path_buf(),
-        }))
+        .with_inspect_path(path)
 }
 
 #[cfg(test)]

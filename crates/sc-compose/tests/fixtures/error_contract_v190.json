@@ -423,7 +423,7 @@
             "code": "ERR_EXTRACT_INVALID_REQUEST",
             "column": null,
             "hints": [
-              "review configuration: use a valid include variable name"
+              "Correct the request field the message names (sources, variable filters or confidence)."
             ],
             "include_chain": [],
             "line": null,
@@ -749,7 +749,7 @@
             "code": "ERR_CONFIG_HELP_TOPIC_NOT_FOUND",
             "column": null,
             "hints": [
-              "run `sc-compose help --list`"
+              "Use one of the topics the error lists."
             ],
             "include_chain": [],
             "line": null,

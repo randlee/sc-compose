@@ -70,13 +70,10 @@ fn print_pack_list(
     })
 }
 
-fn pack_not_found_error(kind: &str, name: &str, list_command: &str) -> CommandError {
-    CommandError::coded_with_hints(
+fn pack_not_found_error(kind: &str, name: &str) -> CommandError {
+    CommandError::coded(
         anyhow!("{kind} pack `{name}` was not found"),
         sc_composer::codes::ERR_CONFIG_PACK_NOT_FOUND,
-        vec![RecoveryHint::new(RecoveryHintKind::RunCommand {
-            command: list_command.to_owned(),
-        })],
     )
 }
 

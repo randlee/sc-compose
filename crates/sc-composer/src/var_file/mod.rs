@@ -7,7 +7,7 @@ use crate::messages::{
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use crate::{ComposeError, InputValue, RecoveryHint, RecoveryHintKind, VariableName};
+use crate::{ComposeError, InputValue, VariableName};
 
 mod decode;
 mod json;
@@ -23,9 +23,7 @@ pub fn load_var_file(path: &Path) -> Result<BTreeMap<VariableName, InputValue>, 
     let contents = std::fs::read_to_string(path).map_err(|error| {
         crate::codes::err_config_read(sc_error::fill(FAILED_TO_READ_5, &[&path.display()]))
             .with_source(error)
-            .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: path.to_owned(),
-            }))
+            .with_inspect_path(path)
     })?;
     parse_var_file_contents(&contents)
 }
@@ -165,7 +163,9 @@ mod tests {
         assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READ));
         assert_eq!(
             crate::recovery_hints(&error).to_vec(),
-            vec![RecoveryHint::new(RecoveryHintKind::InspectPath { path })]
+            vec![crate::RecoveryHint::new(
+                crate::RecoveryHintKind::InspectPath { path }
+            )]
         );
     }
 

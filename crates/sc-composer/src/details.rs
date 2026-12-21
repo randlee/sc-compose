@@ -108,6 +108,7 @@ pub fn diagnostics(error: &Error) -> Vec<Diagnostic> {
 
 pub(crate) trait ErrorExt {
     fn with_recovery_hint(self, hint: RecoveryHint) -> Self;
+    fn with_inspect_path(self, path: &std::path::Path) -> Self;
     fn with_include_chain(self, chain: Vec<PathBuf>) -> Self;
 }
 impl ErrorExt for Error {
@@ -115,6 +116,12 @@ impl ErrorExt for Error {
         let mut hints = recovery_hints(&self).to_vec();
         hints.push(hint);
         self.with_detail(RecoveryHints(hints))
+    }
+    fn with_inspect_path(self, path: &std::path::Path) -> Self {
+        match RecoveryHint::inspect_path(path) {
+            Some(hint) => self.with_recovery_hint(hint),
+            None => self,
+        }
     }
     fn with_include_chain(self, chain: Vec<PathBuf>) -> Self {
         self.with_detail(IncludeChain(chain))

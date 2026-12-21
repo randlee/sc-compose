@@ -4,8 +4,8 @@ use crate::messages::FAILED_TO_CANONICALIZE_2;
 use crate::observer_impl::CliObserver;
 use crate::{CommandError, observability, print_diagnostic_messages};
 use anyhow::{Result, anyhow};
+use sc_composer::RecoveryHint;
 use sc_composer::to_forward_slash;
-use sc_composer::{RecoveryHint, RecoveryHintKind};
 
 pub(crate) fn run_init(
     args: &InitArgs,
@@ -18,9 +18,7 @@ pub(crate) fn run_init(
                 &[&args.root.display()],
             )),
             sc_composer::codes::ERR_CONFIG_PARSE,
-            vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: args.root.clone(),
-            })],
+            RecoveryHint::inspect_path(&args.root).into_iter().collect(),
         )
     })?;
     let planned_changes = sc_composer::planned_init_changes(&canonical_root)?;
