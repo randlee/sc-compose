@@ -1515,3 +1515,36 @@ def test_load_var_file_top_level_array_carries_the_catalog_hint(tmp_path: Path) 
     with pytest.raises(sc_compose.ScConfigError) as caught:
         sc_compose.load_var_file(variables)
     assert "Correct the var-file as the message describes." in caught.value.recovery_hints
+
+
+def test_escape_and_malformed_json_errors_carry_their_catalog_hint(tmp_path: Path) -> None:
+    root = tmp_path / "work"
+    root.mkdir()
+    (tmp_path / "outside.md").write_text("x", encoding="utf-8")
+    (root / "t.md.j2").write_text("@<../outside.md>\n", encoding="utf-8")
+    with pytest.raises(sc_compose.ScIncludeError) as include_escape:
+        sc_compose.compose(make_file_request(root, "t.md.j2"))
+    assert include_escape.value.code == "ERR_INCLUDE_ESCAPE"
+    assert include_escape.value.recovery_hints
+
+    with pytest.raises(sc_compose.ScResolveError) as resolve_escape:
+        sc_compose.compose(make_file_request(root, "../outside.md"))
+    assert resolve_escape.value.code == "ERR_RESOLVE_ESCAPE"
+    assert resolve_escape.value.recovery_hints
+
+    request = sc_compose.LoadedTemplateRequest(
+        template_name="payload.json.j2", template_text='{"a": {{ a }}, }', context={"a": 1}
+    )
+    with pytest.raises(sc_compose.ScRenderError) as malformed:
+        sc_compose.render_loaded_template(request)
+    assert malformed.value.code == "ERR_RENDER_JSON_MALFORMED"
+    assert "Fix the template or its variables so the rendered output is valid JSON." in malformed.value.recovery_hints
+
+
+@pytest.mark.parametrize("text", ["a: &x 18446744073709551616\nb: *x\n", "18446744073709551616: x\n"])
+def test_load_var_file_yaml_anchor_and_key_out_of_range_integers(tmp_path: Path, text: str) -> None:
+    variables = tmp_path / "variables.yaml"
+    variables.write_text(text, encoding="utf-8")
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.load_var_file(variables)
+    assert caught.value.code == "ERR_CONFIG_VARFILE"

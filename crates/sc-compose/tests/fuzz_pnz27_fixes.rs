@@ -49,8 +49,13 @@ fn escape_error_lists_the_enforced_root_first() {
 fn yaml_out_of_range_integers_use_the_varfile_code() {
     let root = temp_root("pnz27-f4");
     write_file(&root.join("t.md"), "{{ v }}");
-    for literal in ["18446744073709551616", "-9223372036854775809"] {
-        write_file(&root.join("big.yaml"), &format!("v: {literal}\n"));
+    for body in [
+        "v: 18446744073709551616\n",
+        "v: -9223372036854775809\n",
+        "a: &x 18446744073709551616\nb: *x\n",
+        "18446744073709551616: x\n",
+    ] {
+        write_file(&root.join("big.yaml"), body);
         let (code, stderr) = stderr_of(
             &["render", "--file", "t.md", "--var-file", "big.yaml"],
             &root,
@@ -89,4 +94,16 @@ fn quoted_frontmatter_init_path_is_accepted_by_the_cli() {
         .args(["frontmatter-init", "--dry-run", "--file", path])
         .run();
     assert!(output.status.success(), "{command}: {output:?}");
+}
+
+#[test]
+fn raised_exception_text_does_not_repeat_the_message() {
+    let root = temp_root("pnz27-f6");
+    write_file(&root.join("r.md"), "{{ raise_exception('boom') }}");
+    let (_, stderr) = stderr_of(&["render", "--file", "r.md"], &root);
+    let line = stderr.lines().next().unwrap();
+    assert_eq!(
+        line,
+        "ERR_RENDER_RAISED: boom: template raised an exception"
+    );
 }

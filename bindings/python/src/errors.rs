@@ -88,10 +88,11 @@ pub(crate) fn roots_err(roots: &[String]) -> impl Fn(ComposeError) -> PyErr + '_
     move |error| match error.code() {
         Some(code) if code == codes::ERR_RESOLVE_ESCAPE || code == codes::ERR_INCLUDE_ESCAPE => {
             let message = format!("{}\n{}", error.message(), roots.join("\n"));
-            exception_with_attrs(
+            exception_with_details(
                 error.class(),
                 &message,
                 error.code().map(sc_error::Code::wire),
+                ExceptionDetails::with_hints(&hints(&error)),
             )
         }
         _ => compose_error_to_pyerr(error),
@@ -127,10 +128,17 @@ pub(crate) fn output_check_error_to_pyerr(error: &OutputCheckError) -> PyErr {
         |diagnostic| format!("{error}: {}", diagnostic.message),
     );
     let code = diagnostic.map(|diagnostic| diagnostic.code);
-    exception_with_attrs(
+    let recovery_hints = diagnostic
+        .and_then(|diagnostic| diagnostic.hints.clone())
+        .unwrap_or_default();
+    exception_with_details(
         code.map_or(codes::RENDER, sc_error::Code::class),
         &message,
         code.map(sc_error::Code::wire),
+        ExceptionDetails {
+            recovery_hints,
+            ..ExceptionDetails::default()
+        },
     )
 }
 

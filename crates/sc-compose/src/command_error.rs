@@ -107,7 +107,11 @@ impl CommandError {
         let mut seen: Vec<String> = Vec::new();
         for (index, link) in self.error.chain().enumerate() {
             let link = link.to_string();
-            if index > 0 && (link == text || seen.contains(&link)) {
+            if index > 0
+                && seen
+                    .iter()
+                    .any(|shown| shown.contains(&link) || link.contains(shown))
+            {
                 continue;
             }
             if index > 0 {

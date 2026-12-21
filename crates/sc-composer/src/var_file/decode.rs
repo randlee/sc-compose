@@ -39,9 +39,13 @@ pub(super) fn decode_input(contents: &str) -> Result<DecodedInput, VarFileDecode
 /// The plain integer literal a YAML error points at, when it lies outside `i64..=u64`.
 fn out_of_range_literal_at(contents: &str, error: &serde_yaml::Error) -> Option<String> {
     let index = error.location()?.index();
-    let rest = contents.get(index..)?;
+    let mut rest = contents.get(index..)?;
+    if let Some(anchored) = rest.strip_prefix('&') {
+        // The error points at the anchor; the literal follows it.
+        rest = anchored.split_once(char::is_whitespace)?.1.trim_start();
+    }
     let end = rest
-        .find(|c: char| c.is_whitespace() || matches!(c, ',' | ']' | '}' | '#'))
+        .find(|c: char| c.is_whitespace() || matches!(c, ',' | ']' | '}' | '#' | ':'))
         .unwrap_or(rest.len());
     let literal = &rest[..end];
     let digits = literal.strip_prefix(['-', '+']).unwrap_or(literal);
