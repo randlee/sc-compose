@@ -37,7 +37,8 @@ fn template_engine_failures_have_template_code_in_text_and_json() {
                     "{command} json={json}: {text}"
                 );
                 assert!(
-                    text.contains("invalid.j2") && text.contains(":1"),
+                    text.contains("invalid.j2")
+                        && (text.contains(":1") || text.contains("\"line\": 1")),
                     "{command} json={json}: {text}"
                 );
                 assert!(

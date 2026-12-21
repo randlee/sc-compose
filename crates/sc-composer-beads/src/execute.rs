@@ -418,7 +418,7 @@ fn render_stage(
                     BeadStageOutcome::Failed {
                         code: error_code(&error).to_owned(),
                     },
-                    excerpt(&error_chain(&error)),
+                    excerpt(&crate::error::error_chain(&error)),
                 )],
             )
             .finish(BeadOutcome::Failed {
@@ -426,23 +426,6 @@ fn render_stage(
             }),
         )),
     }
-}
-
-pub(crate) fn error_chain(error: &(dyn std::error::Error + 'static)) -> String {
-    let mut messages = Vec::new();
-    let mut parent = error;
-    messages.push(parent.to_string());
-    while let Some(source) = parent.source() {
-        let source_text = source.to_string();
-        if !messages
-            .iter()
-            .any(|message: &String| message.contains(&source_text))
-        {
-            messages.push(source_text);
-        }
-        parent = source;
-    }
-    messages.join(": ")
 }
 
 fn bd_executable(request: &BeadComposeRequest) -> PathBuf {

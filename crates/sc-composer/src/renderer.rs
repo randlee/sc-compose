@@ -453,12 +453,9 @@ impl Renderer {
                 .range()
                 .and_then(|range| template.source().get(range))
                 .map(str::trim);
-            let location = error
-                .line()
-                .map_or_else(String::new, |line| format!(" ({template_name}:{line})"));
             let message = match expression {
-                Some(expression) => sc_error::fill(UNDEFINED_VARIABLE, &[&expression, &location]),
-                None => sc_error::fill(UNDEFINED_VALUE, &[&location]),
+                Some(expression) => sc_error::fill(UNDEFINED_VARIABLE, &[&expression]),
+                None => UNDEFINED_VALUE.to_owned(),
             };
             coded_engine_error(
                 error,
@@ -474,13 +471,9 @@ impl Renderer {
 
 fn template_render_error(error: minijinja::Error) -> ComposeError {
     let (code, message) = classify_render_error(&error);
-    if code == codes::ERR_RENDER_RAISED {
-        let name = error.name().unwrap_or("inline").to_owned();
-        let source = error.template_source().unwrap_or_default().to_owned();
-        coded_engine_error(error, code, message, &name, &source)
-    } else {
-        sc_error::Error::from_code(code, &message).with_source(error)
-    }
+    let name = error.name().unwrap_or("inline").to_owned();
+    let source = error.template_source().unwrap_or_default().to_owned();
+    coded_engine_error(error, code, message, &name, &source)
 }
 
 fn classify_render_error(error: &minijinja::Error) -> (sc_error::Code, String) {
@@ -493,7 +486,11 @@ fn classify_render_error(error: &minijinja::Error) -> (sc_error::Code, String) {
             error.detail().unwrap_or_default().to_owned(),
         )
     } else {
-        (codes::ERR_RENDER_TEMPLATE, error.to_string())
+        let detail = error.detail().unwrap_or_default();
+        (
+            codes::ERR_RENDER_TEMPLATE,
+            format!("{}: {detail}", error.kind()),
+        )
     }
 }
 
@@ -502,14 +499,8 @@ fn located_template_error(
     template_name: &str,
     source: &str,
 ) -> ComposeError {
-    let message = error.to_string();
-    coded_engine_error(
-        error,
-        codes::ERR_RENDER_TEMPLATE,
-        message,
-        template_name,
-        source,
-    )
+    let (code, message) = classify_render_error(&error);
+    coded_engine_error(error, code, message, template_name, source)
 }
 
 impl Default for Renderer {

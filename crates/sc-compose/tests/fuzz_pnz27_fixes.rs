@@ -53,6 +53,9 @@ fn yaml_out_of_range_integers_use_the_varfile_code() {
         "v: 18446744073709551616\n",
         "v: -9223372036854775809\n",
         "a: &x 18446744073709551616\nb: *x\n",
+        "v: 0x10000000000000000\n",
+        "v: 0o3777777777777777777777\n",
+        "v: !!int 18446744073709551616\n",
         "18446744073709551616: x\n",
     ] {
         write_file(&root.join("big.yaml"), body);
@@ -104,7 +107,7 @@ fn raised_exception_text_does_not_repeat_the_message() {
     let line = stderr.lines().next().unwrap();
     assert_eq!(
         line,
-        "ERR_RENDER_RAISED: boom: template raised an exception"
+        "ERR_RENDER_RAISED: boom: template raised an exception (in r.md:1)"
     );
 }
 
@@ -116,6 +119,72 @@ fn unbound_variable_text_prints_the_location_once() {
     let line = stderr.lines().next().unwrap();
     assert_eq!(
         line,
-        "ERR_VAL_UNBOUND_VARIABLE: undefined variable: u.x (u.md:1): undefined value"
+        "ERR_VAL_UNBOUND_VARIABLE: undefined variable: u.x (in u.md:1)"
+    );
+}
+
+#[test]
+fn raised_exception_in_an_included_file_names_that_file_and_line() {
+    let root = temp_root("pnz27-open-a");
+    write_file(&root.join("t.md"), "a\n@<r.md>\n");
+    write_file(&root.join("r.md"), "x\n{{ raise_exception('boom') }}\n");
+    let (_, stderr) = stderr_of(&["render", "--file", "t.md"], &root);
+    let line = stderr.lines().next().unwrap();
+    assert!(
+        line.starts_with("ERR_RENDER_RAISED: boom: template raised an exception (in r.md:2)"),
+        "{line}"
+    );
+}
+
+#[test]
+fn invalid_var_name_is_named_once_with_the_config_parse_code() {
+    let root = temp_root("pnz27-f10");
+    write_file(&root.join("m.md"), "x");
+    let (_, stderr) = stderr_of(&["render", "--file", "m.md", "--var", "a b=1"], &root);
+    let line = stderr.lines().next().unwrap();
+    assert!(line.starts_with("ERR_CONFIG_PARSE:"), "{line}");
+    assert_eq!(line.matches("a b").count(), 1, "{line}");
+}
+
+#[test]
+fn undeclared_token_in_an_included_file_is_reported_at_that_file() {
+    let root = temp_root("pnz27-f11");
+    write_file(&root.join("t.md"), "hi\n@<a.md>\n");
+    write_file(&root.join("a.md"), "x\n{{ q.r }}\n");
+    let output = sc_compose()
+        .current_dir(&root)
+        .args(["validate", "--file", "t.md", "--strict", "--json"])
+        .run();
+    let value = support::parse_stdout(&output);
+    let token = value["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["code"] == "ERR_VAL_UNDECLARED_TOKEN")
+        .unwrap_or_else(|| panic!("{value}"));
+    let name = |v: &serde_json::Value| {
+        std::path::Path::new(v.as_str().unwrap())
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    };
+    assert_eq!(name(&token["path"]), "a.md");
+    assert_eq!(token["line"], 2);
+    let chain: Vec<String> = token["include_chain"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(name)
+        .collect();
+    assert_eq!(chain, ["t.md", "a.md"]);
+    let render = sc_compose()
+        .current_dir(&root)
+        .args(["render", "--file", "t.md", "--strict"])
+        .run();
+    let stderr = String::from_utf8_lossy(&render.stderr);
+    assert!(
+        stderr.contains("recovery: inspect ") && stderr.contains("a.md"),
+        "{stderr}"
     );
 }

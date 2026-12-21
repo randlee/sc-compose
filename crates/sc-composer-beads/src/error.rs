@@ -258,6 +258,18 @@ pub(crate) struct Cleanup {
     pub(crate) cleanup: std::io::Error,
 }
 
+/// An error's message followed by each cause: no message repeats its source, so none is dropped.
+pub(crate) fn error_chain(error: &(dyn StdError + 'static)) -> String {
+    let mut text = error.to_string();
+    let mut parent = error.source();
+    while let Some(source) = parent {
+        text.push_str(": ");
+        text.push_str(&source.to_string());
+        parent = source.source();
+    }
+    text
+}
+
 fn detailed(error: Error, details: Value) -> Error {
     error.with_detail(Details(details))
 }
@@ -282,11 +294,7 @@ pub fn cleanup_failed(error: Error, path: PathBuf, cleanup: std::io::Error) -> E
 #[must_use]
 pub fn request_read_failed(path: &Path, source: std::io::Error) -> Error {
     let details = json!({ "path": path.to_string_lossy(), "kind": format!("{:?}", source.kind()) });
-    detailed(
-        codes::beads_request_read_failed(path.display(), &source),
-        details,
-    )
-    .with_source(source)
+    detailed(codes::beads_request_read_failed(path.display()), details).with_source(source)
 }
 
 /// A direct-pour staging, source or snapshot step failed (`code` names which).
@@ -294,7 +302,7 @@ pub fn request_read_failed(path: &Path, source: std::io::Error) -> Error {
 pub fn direct_failure(code: Code, path: &Path, source: Box<dyn StdError + Send + Sync>) -> Error {
     let cause = source.to_string();
     let details = json!({ "path": path.to_string_lossy(), "cause": cause });
-    detailed(Error::new(code, &[&path.display(), &cause]), details).with_source(source)
+    detailed(Error::new(code, &[&path.display()]), details).with_source(source)
 }
 
 /// A template path could not be normalized safely.
@@ -310,8 +318,13 @@ pub fn render_failed(
     source: Option<Box<dyn StdError + Send + Sync>>,
 ) -> Error {
     let message = message.to_string();
-    with_source_opt(codes::beads_render_failed(&message), source)
-        .with_detail(RenderMessage(message))
+    // A cause carries the text; the row's own message only names it when there is none.
+    let shown = if source.is_some() {
+        String::new()
+    } else {
+        format!(": {message}")
+    };
+    with_source_opt(codes::beads_render_failed(&shown), source).with_detail(RenderMessage(message))
 }
 
 /// `bd where --json` failed or returned unusable output.

@@ -112,11 +112,11 @@ fn parse_document(source: &str, template: bool) -> Result<toml::Value, ComposeEr
         } else if template {
             ERRORS
                 .template
-                .with_source(sc_error::fill(TOML_TEMPLATE_IS, &[&message]), error)
+                .with_source(TOML_TEMPLATE_IS.to_owned(), error)
         } else {
             ERRORS
                 .malformed
-                .with_source(sc_error::fill(TOML_PARSER_REJECTED, &[&message]), error)
+                .with_source(TOML_PARSER_REJECTED.to_owned(), error)
         }
     })
 }

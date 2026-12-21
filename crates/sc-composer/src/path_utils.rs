@@ -17,10 +17,15 @@ pub(crate) fn shell_arg(path: &Path) -> String {
     quote_shell_arg(&path.display().to_string(), cfg!(windows))
 }
 
+/// Characters PowerShell treats as a single quote (U+0027 and U+2018..=U+201B).
+const POWERSHELL_QUOTES: [char; 5] = ['\'', '\u{2018}', '\u{2019}', '\u{201A}', '\u{201B}'];
+
 /// Quote one word for POSIX `sh` or, when `powershell`, for PowerShell (not `cmd.exe`).
+///
+/// A word is bare only when every character is on the allow-list.
 fn quote_shell_arg(text: &str, powershell: bool) -> String {
     let bare =
-        |c: char| c.is_ascii_alphanumeric() || "_./:@+,=-".contains(c) || (powershell && c == '\\');
+        |c: char| c.is_ascii_alphanumeric() || "_./:@+=-".contains(c) || (powershell && c == '\\');
     // A leading `-` would read as an option; `./` keeps a relative path a path.
     let text = if text.starts_with('-') {
         format!("./{text}")
@@ -28,13 +33,18 @@ fn quote_shell_arg(text: &str, powershell: bool) -> String {
         text.to_owned()
     };
     if !text.is_empty() && text.chars().all(bare) {
-        text
-    } else {
-        format!(
-            "'{}'",
-            text.replace('\'', if powershell { "''" } else { "'\\''" })
-        )
+        return text;
     }
+    let mut quoted = String::from("'");
+    for c in text.chars() {
+        match c {
+            '\'' if !powershell => quoted.push_str("'\\''"),
+            c if powershell && POWERSHELL_QUOTES.contains(&c) => quoted.extend([c, c]),
+            c => quoted.push(c),
+        }
+    }
+    quoted.push('\'');
+    quoted
 }
 
 /// Return a readable lexical path without performing filesystem I/O.
@@ -254,5 +264,59 @@ mod public_display_tests {
         assert_eq!(quote_shell_arg("/t/100%.md", false), "'/t/100%.md'");
         assert_eq!(quote_shell_arg("-x.md", false), "./-x.md");
         assert_eq!(quote_shell_arg("-x y.md", true), "'./-x y.md'");
+    }
+
+    #[test]
+    fn powershell_doubles_every_single_quote_character_and_quotes_commas() {
+        for quote in ['\'', '\u{2018}', '\u{2019}', '\u{201A}', '\u{201B}'] {
+            assert_eq!(
+                quote_shell_arg(&format!("C:\\x{quote};New-Item.md"), true),
+                format!("'C:\\x{quote}{quote};New-Item.md'")
+            );
+        }
+        assert_eq!(quote_shell_arg(r"C:\a,b.md", true), r"'C:\a,b.md'");
+        assert_eq!(quote_shell_arg("/t/a,b.md", false), "'/t/a,b.md'");
+    }
+
+    /// Split one POSIX `sh` word the way `shlex.split` does for a single quoted or bare word.
+    fn posix_word(text: &str) -> String {
+        let mut out = String::new();
+        let mut chars = text.chars();
+        while let Some(c) = chars.next() {
+            match c {
+                '\'' => out.extend(chars.by_ref().take_while(|&q| q != '\'')),
+                '\\' => out.extend(chars.next()),
+                c => out.push(c),
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn deterministic_unicode_paths_round_trip_as_one_posix_word() {
+        let alphabet: Vec<char> =
+            "a-Z_./ \t;'\"`$%*?\\\u{2018}\u{2019}\u{e9}\u{4e2d}\u{1f600},=+@:!#&|<>()"
+                .chars()
+                .collect();
+        let mut state = 0x2545_f491_4f6c_dd1d_u64;
+        for _ in 0..500 {
+            let mut path = String::new();
+            for _ in 1..=(state % 12) + 1 {
+                state = state
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1);
+                path.push(alphabet[(state >> 33) as usize % alphabet.len()]);
+            }
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            let quoted = quote_shell_arg(&path, false);
+            let expected = if path.starts_with('-') {
+                format!("./{path}")
+            } else {
+                path.clone()
+            };
+            assert_eq!(posix_word(&quoted), expected, "{path:?} -> {quoted}");
+        }
     }
 }

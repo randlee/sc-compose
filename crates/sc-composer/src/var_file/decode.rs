@@ -19,13 +19,13 @@ pub(super) fn decode_var_file(contents: &str) -> Result<DecodedVarObject, VarFil
 
 pub(super) fn decode_input(contents: &str) -> Result<DecodedInput, VarFileDecodeError> {
     if let Ok(value) = json::parse_json_value_rejecting_duplicate_keys(contents) {
-        if let Some(value) = json::find_out_of_range_json_integer(contents) {
+        if let Some(value) = out_of_range_integer(contents) {
             return Err(VarFileDecodeError::OutOfRangeInteger { value });
         }
         return Ok(DecodedInput::Json(value));
     }
     let value = serde_yaml::from_str::<serde_yaml::Value>(contents).map_err(|error| {
-        match out_of_range_literal_at(contents, &error) {
+        match out_of_range_integer(contents) {
             Some(value) => VarFileDecodeError::OutOfRangeInteger { value },
             None => VarFileDecodeError::InvalidFormat(error),
         }
@@ -36,20 +36,82 @@ pub(super) fn decode_input(contents: &str) -> Result<DecodedInput, VarFileDecode
     Ok(DecodedInput::Yaml(value))
 }
 
-/// The plain integer literal a YAML error points at, when it lies outside `i64..=u64`.
-fn out_of_range_literal_at(contents: &str, error: &serde_yaml::Error) -> Option<String> {
-    let index = error.location()?.index();
-    let mut rest = contents.get(index..)?;
-    if let Some(anchored) = rest.strip_prefix('&') {
-        // The error points at the anchor; the literal follows it.
-        rest = anchored.split_once(char::is_whitespace)?.1.trim_start();
+/// Walks a YAML document the parser has already resolved (anchors, tags, radix, keys) and
+/// records the first integer outside `i64..=u64`.
+#[derive(Clone, Copy)]
+struct IntegerRange<'a>(&'a std::cell::RefCell<Option<String>>);
+
+impl IntegerRange<'_> {
+    fn record<E: serde::de::Error>(self, value: &impl ToString) -> Result<(), E> {
+        *self.0.borrow_mut() = Some(value.to_string());
+        Err(E::custom("integer outside the representable range"))
     }
-    let end = rest
-        .find(|c: char| c.is_whitespace() || matches!(c, ',' | ']' | '}' | '#' | ':'))
-        .unwrap_or(rest.len());
-    let literal = &rest[..end];
-    let digits = literal.strip_prefix(['-', '+']).unwrap_or(literal);
-    let plain = !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit());
-    (plain && literal.parse::<i64>().is_err() && literal.parse::<u64>().is_err())
-        .then(|| literal.to_owned())
+}
+
+impl<'de> serde::de::DeserializeSeed<'de> for IntegerRange<'_> {
+    type Value = ();
+    fn deserialize<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_any(self)
+    }
+}
+
+impl<'de> serde::de::Visitor<'de> for IntegerRange<'_> {
+    type Value = ();
+    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_str("any YAML value")
+    }
+    fn visit_bool<E>(self, _: bool) -> Result<(), E> {
+        Ok(())
+    }
+    fn visit_i64<E>(self, _: i64) -> Result<(), E> {
+        Ok(())
+    }
+    fn visit_u64<E>(self, _: u64) -> Result<(), E> {
+        Ok(())
+    }
+    fn visit_f64<E>(self, _: f64) -> Result<(), E> {
+        Ok(())
+    }
+    fn visit_str<E>(self, _: &str) -> Result<(), E> {
+        Ok(())
+    }
+    fn visit_unit<E>(self) -> Result<(), E> {
+        Ok(())
+    }
+    fn visit_i128<E: serde::de::Error>(self, v: i128) -> Result<(), E> {
+        match (i64::try_from(v), u64::try_from(v)) {
+            (Err(_), Err(_)) => self.record(&v),
+            _ => Ok(()),
+        }
+    }
+    fn visit_u128<E: serde::de::Error>(self, v: u128) -> Result<(), E> {
+        match u64::try_from(v) {
+            Err(_) => self.record(&v),
+            Ok(_) => Ok(()),
+        }
+    }
+    fn visit_some<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_any(self)
+    }
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
+        while seq.next_element_seed(self)?.is_some() {}
+        Ok(())
+    }
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
+        while map.next_entry_seed(self, self)?.is_some() {}
+        Ok(())
+    }
+    fn visit_enum<A: serde::de::EnumAccess<'de>>(self, data: A) -> Result<(), A::Error> {
+        use serde::de::VariantAccess;
+        let ((), variant) = data.variant_seed(self)?;
+        variant.newtype_variant_seed(self)
+    }
+}
+
+/// The out-of-range integer the YAML parser resolved in `contents`, if any.
+pub(super) fn out_of_range_integer(contents: &str) -> Option<String> {
+    use serde::de::DeserializeSeed;
+    let found = std::cell::RefCell::new(None);
+    let _ = IntegerRange(&found).deserialize(serde_yaml::Deserializer::from_str(contents));
+    found.into_inner()
 }

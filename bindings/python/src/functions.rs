@@ -9,8 +9,7 @@ use crate::convert::{collect_optional, extract_pass_contexts, json_to_py, py_to_
 use crate::enums::parse_extract_format;
 use crate::errors::{
     checked_compose_error_to_pyerr, coded_error_with_hints, compose_error_to_pyerr,
-    extract_error_to_pyerr, output_check_error_to_pyerr, parse_error, roots_err,
-    write_error_to_pyerr,
+    output_check_error_to_pyerr, parse_error, roots_err, write_error_to_pyerr,
 };
 use crate::types::{
     PyComposePolicy, PyComposeRequest, PyComposeResult, PyEffectiveRoots, PyExpandedTemplate,
@@ -214,7 +213,7 @@ fn extract_variables(
     let request = sc_composer::ExtractRequest::new(template, rendered, format, &include, &exclude);
     sc_composer::extract(&request)
         .map(|inner| PyExtractionReport { inner })
-        .map_err(|error| extract_error_to_pyerr(&error))
+        .map_err(compose_error_to_pyerr)
 }
 
 #[pyfunction]

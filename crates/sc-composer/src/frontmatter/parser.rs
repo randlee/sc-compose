@@ -31,7 +31,7 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
             if duplicate {
                 return Err(crate::codes::err_config_parse(sc_error::fill(
                     FAILED_TO_PARSE_2,
-                    &[&block_line, &error],
+                    &[&block_line],
                 ))
                 .with_source(error));
             }

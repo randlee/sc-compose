@@ -4,6 +4,16 @@ use std::path::PathBuf;
 use crate::{Diagnostic, DiagnosticSeverity, RecoveryHint, include::SourceLocation};
 use sc_error::Error;
 
+/// The location text printed once after a render error: `file:line`, root-relative once located.
+#[derive(Clone, Debug)]
+pub(crate) struct ShownLocation(pub(crate) String);
+
+/// The `file:line` text of a render error's location, shown once after its message.
+#[must_use]
+pub fn shown_location(error: &sc_error::Error) -> Option<String> {
+    error.detail::<ShownLocation>().map(|shown| shown.0.clone())
+}
+
 /// Include chain attached to a failure.
 #[derive(Clone, Debug)]
 pub struct IncludeChain(pub Vec<PathBuf>);

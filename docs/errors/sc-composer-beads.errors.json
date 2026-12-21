@@ -18,14 +18,11 @@
       "crate": "sc-composer-beads",
       "description": "The Beads request file could not be read. Check that the path exists and is readable UTF-8.",
       "hint": "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it.",
-      "message": "could not read Beads request `{path}`: {source}; check that the request path exists and is a readable UTF-8 file",
+      "message": "could not read Beads request `{path}`; check that the request path exists and is a readable UTF-8 file",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
           "name": "path"
-        },
-        {
-          "name": "source"
         }
       ],
       "severity": "error",
@@ -53,14 +50,11 @@
       "crate": "sc-composer-beads",
       "description": "The private staging directory for the formula could not be prepared. Check directory permissions.",
       "hint": "Check the reported path, source includes, and filesystem permissions, then retry.",
-      "message": "cannot prepare private formula staging at `{path}`: {source}; check directory permissions",
+      "message": "cannot prepare private formula staging at `{path}`; check directory permissions",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
           "name": "path"
-        },
-        {
-          "name": "source"
         }
       ],
       "severity": "error",
@@ -72,14 +66,11 @@
       "crate": "sc-composer-beads",
       "description": "The formula source could not be located. Check the source path and permissions.",
       "hint": "Check the reported path, source includes, and filesystem permissions, then retry.",
-      "message": "cannot locate formula source `{path}`: {source}; check the source path and permissions",
+      "message": "cannot locate formula source `{path}`; check the source path and permissions",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
           "name": "path"
-        },
-        {
-          "name": "source"
         }
       ],
       "severity": "error",
@@ -91,14 +82,11 @@
       "crate": "sc-composer-beads",
       "description": "The formula source or its includes could not be copied into staging. Check source includes and destination permissions.",
       "hint": "Check the reported path, source includes, and filesystem permissions, then retry.",
-      "message": "cannot snapshot formula source `{path}`: {source}; check source includes and destination permissions",
+      "message": "cannot snapshot formula source `{path}`; check source includes and destination permissions",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
           "name": "path"
-        },
-        {
-          "name": "source"
         }
       ],
       "severity": "error",
@@ -433,14 +421,11 @@
       "crate": "sc-composer-beads",
       "description": "The bd process started, but its output could not be captured. Check that bd runs normally and retry.",
       "hint": "",
-      "message": "failed to capture Beads process `{executable}`: {source}",
+      "message": "failed to capture Beads process `{executable}`",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
           "name": "executable"
-        },
-        {
-          "name": "source"
         }
       ],
       "severity": "error",
@@ -490,7 +475,7 @@
       "crate": "sc-composer-beads",
       "description": "Rendering the formula template failed. Fix the template or its variables.",
       "hint": "",
-      "message": "formula rendering failed: {message}",
+      "message": "formula rendering failed{message}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {

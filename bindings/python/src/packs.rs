@@ -4,11 +4,11 @@ use crate::wire::py_getters;
 use std::path::PathBuf;
 
 use pyo3::prelude::*;
-use sc_compose_packs::{Example, PackError, StoreKind, TemplateStore, load_examples};
+use sc_compose_packs::{Example, StoreKind, TemplateStore, load_examples};
 use sc_composer::to_forward_slash;
 
 use crate::convert::json_to_py;
-use crate::errors::{coded_error_with_hints, parse_error};
+use crate::errors::parse_error;
 
 #[pyclass(name = "TemplateMeta", frozen, get_all)]
 struct PyTemplateMeta {
@@ -102,27 +102,12 @@ fn store(
         .ok_or_else(|| parse_error("pack directory is unavailable"))
 }
 
-fn classified_pack_error(error: &PackError) -> PyErr {
-    let mut message = error.fields().message.to_owned();
-    let mut cause = std::error::Error::source(error);
-    while let Some(current) = cause {
-        message.push_str(": ");
-        message.push_str(&current.to_string());
-        cause = current.source();
-    }
-    let hints = sc_composer::hints(error)
-        .iter()
-        .map(ToString::to_string)
-        .collect();
-    coded_error_with_hints(message, error.code(), hints)
-}
-
 #[pyfunction]
 #[pyo3(signature = (*, data_dir=None))]
 fn list_examples(py: Python<'_>, data_dir: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<PyExample>> {
     load_examples(&store(py, data_dir, StoreKind::Examples)?)
         .map(|items| items.into_iter().map(PyExample::from).collect())
-        .map_err(|error| classified_pack_error(&error))
+        .map_err(crate::errors::compose_error_to_pyerr)
 }
 
 #[pyfunction]
@@ -133,7 +118,7 @@ fn suggest_example(
     data_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Option<String>> {
     sc_compose_packs::suggest(&store(py, data_dir, StoreKind::Examples)?, name)
-        .map_err(|error| classified_pack_error(&error))
+        .map_err(crate::errors::compose_error_to_pyerr)
 }
 
 #[pyfunction]
@@ -146,7 +131,7 @@ fn get_example(
     store(py, data_dir, StoreKind::Examples)?
         .get_example(name)
         .map(|pack| pack.map(|inner| PyTemplatePack { inner }))
-        .map_err(|error| classified_pack_error(&error))
+        .map_err(crate::errors::compose_error_to_pyerr)
 }
 
 #[pyfunction]
@@ -158,7 +143,7 @@ fn list_templates(
     store(py, templates_dir, StoreKind::Templates)?
         .list()
         .map(|items| items.into_iter().map(PyTemplateMeta::from).collect())
-        .map_err(|error| classified_pack_error(&error))
+        .map_err(crate::errors::compose_error_to_pyerr)
 }
 
 #[pyfunction]
@@ -171,7 +156,7 @@ fn get_template(
     store(py, templates_dir, StoreKind::Templates)?
         .get_template(name)
         .map(|pack| pack.map(|inner| PyTemplatePack { inner }))
-        .map_err(|error| classified_pack_error(&error))
+        .map_err(crate::errors::compose_error_to_pyerr)
 }
 
 #[pyfunction]
@@ -185,7 +170,7 @@ fn add_template(
     let source = source.extract::<PathBuf>()?;
     let value = store(py, templates_dir, StoreKind::Templates)?
         .add(&source, name)
-        .map_err(|error| classified_pack_error(&error))?;
+        .map_err(crate::errors::compose_error_to_pyerr)?;
     Ok(PyTemplateAddResult {
         name: value.name,
         source: to_forward_slash(&value.source),
@@ -206,42 +191,4 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(get_template, module)?)?;
     module.add_function(wrap_pyfunction!(add_template, module)?)?;
     Ok(())
-}
-
-#[cfg(test)]
-mod error_chain_tests {
-    use super::*;
-
-    #[test]
-    fn classified_pack_error_keeps_nested_sources_once() {
-        Python::initialize();
-        Python::attach(|py| {
-            let error = sc_composer::codes::err_config_read(
-                "failed to remove partial import partial: cleanup failure",
-            )
-            .with_source(
-                sc_composer::codes::err_config_read("import context")
-                    .with_source(std::io::Error::other("original failure")),
-            );
-            let py_error = classified_pack_error(&error);
-            let exception = py_error.value(py);
-            let text = exception
-                .getattr("message")
-                .unwrap()
-                .extract::<String>()
-                .unwrap();
-            assert_eq!(text.matches("import context").count(), 1, "{text}");
-            assert_eq!(text.matches("original failure").count(), 1, "{text}");
-            assert_eq!(text.matches("cleanup failure").count(), 1, "{text}");
-            assert_eq!(exception.get_type().name().unwrap(), "ScConfigError");
-            assert_eq!(
-                exception
-                    .getattr("code")
-                    .unwrap()
-                    .extract::<String>()
-                    .unwrap(),
-                error.code().unwrap().wire()
-            );
-        });
-    }
 }

@@ -74,7 +74,6 @@ fn map_parse_error(
     source: &str,
     duplicate_key: Option<&str>,
 ) -> ComposeError {
-    let message = error.to_string();
     if matches!(failure, Some(DecodeFailure::Duplicate)) {
         let context = duplicate_key.map_or_else(
             || "duplicate key in extracted input".to_owned(),
@@ -89,11 +88,11 @@ fn map_parse_error(
     } else if template {
         ERRORS
             .template
-            .with_source(sc_error::fill(JSON_TEMPLATE_IS, &[&message]), error)
+            .with_source(JSON_TEMPLATE_IS.to_owned(), error)
     } else {
         ERRORS
             .malformed
-            .with_source(sc_error::fill(JSON_PARSER_REJECTED, &[&message]), error)
+            .with_source(JSON_PARSER_REJECTED.to_owned(), error)
     }
 }
 
@@ -117,11 +116,11 @@ fn parse_document(source: &str, template: bool) -> Result<serde_json::Value, Com
         if template {
             ERRORS
                 .template
-                .with_source(sc_error::fill(JSON_TEMPLATE_CONTAINS, &[&error]), error)
+                .with_source(JSON_TEMPLATE_CONTAINS.to_owned(), error)
         } else {
             ERRORS
                 .malformed
-                .with_source(sc_error::fill(JSON_RENDERED_INPUT, &[&error]), error)
+                .with_source(JSON_RENDERED_INPUT.to_owned(), error)
         }
     })?;
     serde_json::to_value(value)

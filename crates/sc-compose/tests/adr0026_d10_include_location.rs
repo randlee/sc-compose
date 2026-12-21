@@ -88,8 +88,15 @@ fn assert_located(
     );
     assert_eq!(diagnostic["include_chain"], chain(root, files));
     let native_file = file.split('/').collect::<PathBuf>();
-    let location = format!("(in {}:{line})", native_file.display());
-    assert!(run.text.contains(&location), "{}", run.text);
+    // The error line shows the location once: `(in <file>:<line>)` after the message, or the
+    // diagnostic list's `location=<path>:<line>` field when warnings are listed with it.
+    let inline = format!("(in {}:{line})", native_file.display());
+    let field = format!("location={}:{line}", root.join(file).display());
+    assert!(
+        run.text.contains(&inline) || run.text.contains(&field),
+        "{}",
+        run.text
+    );
 }
 
 #[test]

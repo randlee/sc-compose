@@ -348,7 +348,7 @@ fn read_and_hash_source(
     })
     .map_err(|error| {
         include_error(
-            codes::err_config_read(sc_error::fill(FAILED_TO_HASH, &[&path.display(), &error]))
+            codes::err_config_read(sc_error::fill(FAILED_TO_HASH, &[&path.display()]))
                 .with_class(codes::INCLUDE),
             stack,
         )

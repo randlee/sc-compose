@@ -1548,3 +1548,46 @@ def test_load_var_file_yaml_anchor_and_key_out_of_range_integers(tmp_path: Path,
     with pytest.raises(sc_compose.ScConfigError) as caught:
         sc_compose.load_var_file(variables)
     assert caught.value.code == "ERR_CONFIG_VARFILE"
+
+
+def test_undeclared_token_in_an_included_file_is_reported_at_that_file(tmp_path: Path) -> None:
+    (tmp_path / "t.md").write_text("hi\n@<a.md>\n", encoding="utf-8")
+    (tmp_path / "a.md").write_text("x\n{{ q.r }}\n", encoding="utf-8")
+    request = sc_compose.ComposeRequest(
+        root=tmp_path,
+        mode=sc_compose.ComposeMode.file("t.md"),
+        policy=sc_compose.ComposePolicy(strict_undeclared_variables=True),
+    )
+    report = sc_compose.validate(request)
+    token = next(d for d in report.errors if d.code == "ERR_VAL_UNDECLARED_TOKEN")
+    assert Path(token.path).name == "a.md"
+    assert token.line == 2
+    assert [Path(p).name for p in token.include_chain] == ["t.md", "a.md"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "x: 0x10000000000000000\n",
+        "x: 0o3777777777777777777777\n",
+        "x: !!int 18446744073709551616\n",
+    ],
+)
+def test_load_var_file_yaml_radix_and_tagged_out_of_range_integers(tmp_path: Path, text: str) -> None:
+    variables = tmp_path / "variables.yaml"
+    variables.write_text(text, encoding="utf-8")
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.load_var_file(variables)
+    assert caught.value.code == "ERR_CONFIG_VARFILE"
+    variables.write_text("x: 0xFFFFFFFFFFFFFFFF\n", encoding="utf-8")
+    assert sc_compose.load_var_file(variables)
+
+
+@pytest.mark.parametrize("name", ["a b", ""])
+def test_invalid_variable_name_message_is_not_repeated_and_has_the_cli_code(name: str) -> None:
+    with pytest.raises(sc_compose.ScValidationError) as caught:
+        sc_compose.ComposeRequest(
+            root=".", mode=sc_compose.ComposeMode.file("m.md"), vars_input={name: 1}
+        )
+    assert caught.value.code == "ERR_CONFIG_PARSE"
+    assert str(caught.value).count("invalid variable name") == 1

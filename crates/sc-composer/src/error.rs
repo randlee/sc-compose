@@ -49,7 +49,7 @@ mod tests {
     #[test]
     fn non_delimiter_render_error_keeps_source_detail() {
         let error = sc_error::Error::uncoded(codes::RENDER, "render failed")
-            .with_source(std::io::Error::other("render failed"));
+            .with_source(std::io::Error::other("render failed cause"));
         let mut formatted = error.to_string();
         if let Some(source) = error.source() {
             formatted.push_str(": ");
@@ -75,7 +75,7 @@ mod tests {
             codes::err_include_escape("include escaped root"),
             &[PathBuf::from("parent.md.j2")],
         )
-        .with_source(std::io::Error::other("escape"));
+        .with_source(std::io::Error::other("escape cause"));
         assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
         assert_eq!(include_chain(&error).len(), 1);
         assert!(error.source().is_some());
@@ -97,20 +97,20 @@ mod tests {
     #[test]
     fn render_error_constructor_roundtrip_and_display() {
         let error = sc_error::Error::uncoded(codes::RENDER, "render failed")
-            .with_source(std::io::Error::other("render failed"));
+            .with_source(std::io::Error::other("render failed cause"));
         assert_eq!(error.code(), None);
         assert!(error.source().is_some());
     }
     #[test]
     fn render_error_code_defaults_to_none() {
         let error = sc_error::Error::uncoded(codes::RENDER, "render failed")
-            .with_source(std::io::Error::other("render failed"));
+            .with_source(std::io::Error::other("render failed cause"));
         assert_eq!(error.code(), None);
     }
     #[test]
     fn config_error_constructor_roundtrip_and_display() {
         let error = codes::err_config_parse("config parse failed")
-            .with_source(std::io::Error::other("parse"));
+            .with_source(std::io::Error::other("parse cause"));
         assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
         assert!(crate::recovery_hints(&error).is_empty());
         assert!(error.source().is_some());
@@ -210,7 +210,7 @@ mod tests {
         let include = codes::err_include_escape("include");
         let validation = codes::err_val_empty();
         let render = sc_error::Error::uncoded(codes::RENDER, "render")
-            .with_source(std::io::Error::other("render"));
+            .with_source(std::io::Error::other("render cause"));
         let config = codes::err_config_parse("config");
         assert_eq!(resolve.class(), codes::RESOLVE);
         assert_eq!(include.class(), codes::INCLUDE);

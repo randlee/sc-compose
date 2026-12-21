@@ -40,7 +40,7 @@ def test_render_all_documents_its_own_contract() -> None:
 def test_variable_map_validation_preserves_exception_detail(tmp_path: Path, field: str) -> None:
     with pytest.raises(sc_compose.ScValidationError) as caught:
         sc_compose.ComposeRequest(tmp_path, sc_compose.ComposeMode.file("t.md.j2"), **{field: {"": 1}})
-    assert caught.value.code is None
+    assert caught.value.code == "ERR_CONFIG_PARSE"
     assert "invalid variable name ``" in caught.value.message
 
 

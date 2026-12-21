@@ -81,11 +81,8 @@ pub(crate) fn extract_xml(
     validate_input_size(request.template, "template")?;
     validate_input_size(request.rendered, "rendered XML")?;
     let parsed_template = parse_template_document(request.template).map_err(|error| {
-        crate::extract::error::unsupported(
-            sc_error::fill(TEMPLATE_FRONTMATTER_IS_2, &[&error]),
-            unsupported_hint(),
-        )
-        .with_source(error)
+        crate::extract::error::unsupported(TEMPLATE_FRONTMATTER_IS_2.to_owned(), unsupported_hint())
+            .with_source(error)
     })?;
     let template_source = parsed_template.body();
     let normalized = normalize_rendered(request.rendered)?;

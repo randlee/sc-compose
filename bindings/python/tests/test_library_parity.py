@@ -307,7 +307,7 @@ def test_write_composed_preserves_io_error_message_and_cause(tmp_path: Path) -> 
     assert "failed to write" in str(caught.value)
     assert isinstance(caught.value.__cause__, Exception)
     assert str(caught.value.__cause__)
-    assert str(caught.value.__cause__) in str(caught.value)
+    assert str(caught.value.__cause__) not in caught.value.message
 
 
 def test_python_validate_check_render_matches_cli_report(

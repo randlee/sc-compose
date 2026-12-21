@@ -88,25 +88,29 @@ pub(crate) fn roots_err(roots: &[String]) -> impl Fn(ComposeError) -> PyErr + '_
     move |error| match error.code() {
         Some(code) if code == codes::ERR_RESOLVE_ESCAPE || code == codes::ERR_INCLUDE_ESCAPE => {
             let message = format!("{}\n{}", error.message(), roots.join("\n"));
-            exception_with_details(
-                error.class(),
-                &message,
-                error.code().map(sc_error::Code::wire),
-                ExceptionDetails::with_hints(&hints(&error)),
-            )
+            compose_error_to_pyerr(error.with_message(message))
         }
         _ => compose_error_to_pyerr(error),
     }
 }
 
-/// Raise any composition failure as the Python class of its family.
+/// Raise any failure as the Python class of its family: the one builder. Message, code, hints,
+/// extraction diagnostic and cause all come from the error; nothing is re-formatted.
 pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
     let error = error.into();
+    let diagnostic = error.detail::<ExtractionDiagnostic>();
+    let details = ExceptionDetails {
+        diagnostic_kind: diagnostic.map(|diagnostic| crate::wire::enum_string(diagnostic.kind)),
+        diagnostic_message: diagnostic.map(|diagnostic| diagnostic.message.clone()),
+        diagnostic_occurrence: diagnostic
+            .and_then(|diagnostic| diagnostic.occurrence.map(|index| index.0)),
+        ..ExceptionDetails::with_hints(&hints(&error))
+    };
     let py_error = exception_with_details(
         error.class(),
         error.message(),
         error.code().map(sc_error::Code::wire),
-        ExceptionDetails::with_hints(&hints(&error)),
+        details,
     );
     attach_error_source(py_error, std::error::Error::source(&error))
 }
@@ -127,40 +131,32 @@ pub(crate) fn output_check_error_to_pyerr(error: &OutputCheckError) -> PyErr {
         || error.to_string(),
         |diagnostic| format!("{error}: {}", diagnostic.message),
     );
-    let code = diagnostic.map(|diagnostic| diagnostic.code);
-    let recovery_hints = diagnostic
-        .and_then(|diagnostic| diagnostic.hints.clone())
-        .unwrap_or_default();
-    exception_with_details(
-        code.map_or(codes::RENDER, sc_error::Code::class),
-        &message,
-        code.map(sc_error::Code::wire),
-        ExceptionDetails {
-            recovery_hints,
-            ..ExceptionDetails::default()
+    compose_error_to_pyerr(diagnostic.map_or_else(
+        || sc_error::Error::uncoded(codes::RENDER, &message),
+        |diagnostic| {
+            sc_error::Error::from_code(diagnostic.code, &message).with_message(message.clone())
         },
-    )
+    ))
 }
 
 pub(crate) fn write_error_to_pyerr(error: &WriteError) -> PyErr {
     let diagnostic = error.diagnostic();
-    let details = ExceptionDetails::with_hints(&error.hints());
-    let source = std::error::Error::source(error);
-    let message = source.map_or_else(
-        || diagnostic.message.clone(),
-        |source| format!("{}: {source}", diagnostic.message),
-    );
     let py_error = exception_with_details(
         diagnostic.code.class(),
-        &message,
+        &diagnostic.message,
         Some(diagnostic.code.wire()),
-        details,
+        ExceptionDetails::with_hints(&error.hints()),
     );
-    attach_error_source(py_error, source)
+    attach_error_source(py_error, std::error::Error::source(error))
 }
 
 pub(crate) fn validation_error(message: impl Into<String>) -> PyErr {
     exception_with_attrs(codes::VALIDATION, &message.into(), None)
+}
+
+/// A validation-class error that carries a stable catalog code.
+pub(crate) fn coded_validation_error(message: String, code: sc_error::Code) -> PyErr {
+    compose_error_to_pyerr(sc_error::Error::from_code(code, &message).with_class(codes::VALIDATION))
 }
 
 pub(crate) fn parse_error(error: impl std::fmt::Display) -> PyErr {
@@ -180,26 +176,6 @@ pub(crate) fn coded_error_with_hints(
             recovery_hints,
             ..ExceptionDetails::default()
         },
-    )
-}
-
-/// Map the pure extraction contract onto the adapter's existing configuration
-/// error family. Extraction is an in-memory input operation, and its stable
-/// Rust diagnostic code remains available through the Python exception.
-pub(crate) fn extract_error_to_pyerr(error: &ComposeError) -> PyErr {
-    let diagnostic = error.detail::<ExtractionDiagnostic>();
-    let details = ExceptionDetails {
-        diagnostic_kind: diagnostic.map(|diagnostic| crate::wire::enum_string(diagnostic.kind)),
-        diagnostic_message: diagnostic.map(|diagnostic| diagnostic.message.clone()),
-        diagnostic_occurrence: diagnostic
-            .and_then(|diagnostic| diagnostic.occurrence.map(|index| index.0)),
-        ..ExceptionDetails::with_hints(&hints(error))
-    };
-    exception_with_details(
-        error.class(),
-        error.message(),
-        error.code().map(sc_error::Code::wire),
-        details,
     )
 }
 

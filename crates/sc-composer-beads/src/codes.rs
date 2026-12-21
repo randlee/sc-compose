@@ -6,19 +6,19 @@
 
 sc_error::error_codes! {
     classes { REQUEST, EXECUTION, ADAPTER }
-    BEADS_REQUEST_READ_FAILED as beads_request_read_failed(path, source) => REQUEST, Error,
-        "could not read Beads request `{path}`: {source}; check that the request path exists and is a readable UTF-8 file",
+    BEADS_REQUEST_READ_FAILED as beads_request_read_failed(path) => REQUEST, Error,
+        "could not read Beads request `{path}`; check that the request path exists and is a readable UTF-8 file",
         "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it.", description = "The Beads request file could not be read. Check that the path exists and is readable UTF-8.";
     BEADS_DIRECT_REQUEST_INVALID as beads_direct_request_invalid(message) => REQUEST, Error,
         "invalid direct-pour request: {message}", "Correct the direct-pour request as the message describes.", description = "A direct-pour request names an unsupported operation or lacks a required field, such as a root for repour. Correct the request.";
-    BEADS_DIRECT_STAGING_FAILED as beads_direct_staging_failed(path, source) => EXECUTION, Error,
-        "cannot prepare private formula staging at `{path}`: {source}; check directory permissions",
+    BEADS_DIRECT_STAGING_FAILED as beads_direct_staging_failed(path) => EXECUTION, Error,
+        "cannot prepare private formula staging at `{path}`; check directory permissions",
         "Check the reported path, source includes, and filesystem permissions, then retry.", description = "The private staging directory for the formula could not be prepared. Check directory permissions.";
-    BEADS_DIRECT_SOURCE_FAILED as beads_direct_source_failed(path, source) => EXECUTION, Error,
-        "cannot locate formula source `{path}`: {source}; check the source path and permissions",
+    BEADS_DIRECT_SOURCE_FAILED as beads_direct_source_failed(path) => EXECUTION, Error,
+        "cannot locate formula source `{path}`; check the source path and permissions",
         "Check the reported path, source includes, and filesystem permissions, then retry.", description = "The formula source could not be located. Check the source path and permissions.";
-    BEADS_DIRECT_SNAPSHOT_FAILED as beads_direct_snapshot_failed(path, source) => EXECUTION, Error,
-        "cannot snapshot formula source `{path}`: {source}; check source includes and destination permissions",
+    BEADS_DIRECT_SNAPSHOT_FAILED as beads_direct_snapshot_failed(path) => EXECUTION, Error,
+        "cannot snapshot formula source `{path}`; check source includes and destination permissions",
         "Check the reported path, source includes, and filesystem permissions, then retry.", description = "The formula source or its includes could not be copied into staging. Check source includes and destination permissions.";
     BEADS_REQUEST_DESERIALIZATION_FAILED as beads_request_deserialization_failed(message) => REQUEST, Error,
         "invalid Beads composition request: {message}", "Correct the Beads request JSON as the message describes.", description = "The Beads composition request does not match the request schema. Fix the request JSON.";
@@ -63,14 +63,14 @@ sc_error::error_codes! {
         "persistent Beads creation authorization is invalid", "Set pour_authorization to CreatePersistentBeads.", description = "The pour authorization in the request is not the recognized value. Use CreatePersistentBeads.";
     BEADS_BD_UNAVAILABLE as beads_bd_unavailable(executable) => EXECUTION, Error,
         "Beads executable is unavailable: {executable}", "Install bd, put it on PATH and make sure it is executable.", description = "The bd process could not be started: bd is not installed or not on PATH, or it could not be run for another reason such as permission denied. Install bd, fix PATH or fix permissions.";
-    BEADS_BD_CAPTURE_FAILED as beads_bd_capture_failed(executable, source) => EXECUTION, Error,
-        "failed to capture Beads process `{executable}`: {source}", "", description = "The bd process started, but its output could not be captured. Check that bd runs normally and retry.";
+    BEADS_BD_CAPTURE_FAILED as beads_bd_capture_failed(executable) => EXECUTION, Error,
+        "failed to capture Beads process `{executable}`", "", description = "The bd process started, but its output could not be captured. Check that bd runs normally and retry.";
     BEADS_PROCESS_ARGUMENT_INVALID as beads_process_argument_invalid(executable, message) => EXECUTION, Error,
         "invalid argument for Beads executable `{executable}`: {message}", "", description = "The operating system rejected an argument when starting the bd process, for example an argument it cannot pass. Correct the value named in the message.";
     BEADS_PROCESS_OUTPUT_LIMIT as beads_process_output_limit(stage, limit_bytes) => EXECUTION, Error,
         "Beads {stage} output exceeded the {limit_bytes}-byte capture limit", "", description = "A bd stage wrote more output than the capture limit allows. Reduce the output of the formula or graph.";
     BEADS_RENDER_FAILED as beads_render_failed(message) => EXECUTION, Error,
-        "formula rendering failed: {message}", "", description = "Rendering the formula template failed. Fix the template or its variables.";
+        "formula rendering failed{message}", "", description = "Rendering the formula template failed. Fix the template or its variables.";
     BEADS_COOK_FAILED as beads_cook_failed(cause) => EXECUTION, Error,
         "Beads formula validation failed: {cause}", "Fix the formula as the reported cause describes.", description = "bd rejected the rendered formula during validation. Fix the formula using the reported cause.";
     BEADS_WHERE_FAILED as beads_where_failed() => EXECUTION, Error,

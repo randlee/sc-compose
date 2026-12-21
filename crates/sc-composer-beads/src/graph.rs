@@ -237,7 +237,7 @@ fn execute_revision_plan(
                 failed_operation: "read-back".into(),
                 outcome_uncertain: true,
                 cause_code: error_code(&error).into(),
-                cause: error.to_string(),
+                cause: crate::error::error_chain(&error),
             })
         })?;
     }
@@ -394,7 +394,7 @@ fn partial_error(
         failed_operation: failed_operation(runtime, prior_stages),
         outcome_uncertain,
         cause_code: error_code(&error).into(),
-        cause: command_cause.unwrap_or_else(|| error.to_string()),
+        cause: command_cause.unwrap_or_else(|| crate::error::error_chain(&error)),
     })
 }
 
@@ -835,7 +835,7 @@ mod presentation_tests {
             compare_only: false,
             applied_changes: Vec::new(),
         };
-        let failure = crate::codes::beads_bd_capture_failed("bd", "controlled capture failure")
+        let failure = crate::codes::beads_bd_capture_failed("bd")
             .with_source(crate::runner::controlled_capture_failure());
         let pending = [crate::GraphChange::AddNode {
             step: crate::StepId::new("first").unwrap(),
@@ -893,7 +893,7 @@ mod presentation_tests {
         let pending = [crate::GraphChange::AddNode {
             step: crate::StepId::new("new").unwrap(),
         }];
-        let error = crate::codes::beads_bd_capture_failed("bd", "controlled capture failure")
+        let error = crate::codes::beads_bd_capture_failed("bd")
             .with_source(crate::runner::controlled_capture_failure());
 
         let partial = partial_error(error, &applied, &pending, Some(1), 1, 2, &runtime);

@@ -100,32 +100,19 @@ impl From<sc_error::Error> for CommandError {
 }
 
 impl CommandError {
-    /// The message followed by each distinct source, skipping any link that repeats
-    /// the message or the text already printed.
+    /// The message, its causes, then a render location once. A located render error's first
+    /// cause is the engine error, whose text and location the message and location replace.
     fn chain_text(&self) -> String {
-        let mut text = String::new();
-        let mut seen: Vec<String> = Vec::new();
-        for (index, link) in self.error.chain().enumerate() {
-            let mut link = link.to_string();
-            // A trailing "(in <location>)" that the printed text already shows is not repeated.
-            if let Some(start) = link.rfind(" (in ")
-                && link.ends_with(')')
-                && text.contains(&format!("({}", &link[start + 5..]))
-            {
-                link.truncate(start);
-            }
-            if index > 0
-                && seen
-                    .iter()
-                    .any(|shown| shown.contains(&link) || link.contains(shown))
-            {
-                continue;
-            }
-            if index > 0 {
-                text.push_str(": ");
-            }
-            text.push_str(&link);
-            seen.push(link);
+        let compose = self.error.downcast_ref::<ComposeError>();
+        let shown = compose.and_then(sc_composer::shown_location);
+        let mut links = self.error.chain();
+        let mut text = links.next().map(ToString::to_string).unwrap_or_default();
+        for link in links.skip(usize::from(shown.is_some())) {
+            text.push_str(": ");
+            text.push_str(&link.to_string());
+        }
+        if let Some(shown) = shown {
+            text.extend([" (in ", shown.as_str(), ")"]);
         }
         text
     }

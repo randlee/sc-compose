@@ -235,7 +235,7 @@ fn render_expanded(
         let renderer = if let Some((open, close)) = variable_delimiters {
             Renderer::with_delimiters(open, close, TemplateEscapeMode::Json(json_escape_mode))
                 .map_err(|error| {
-                    crate::codes::err_config_parse(error.to_string()).with_source(error)
+                    crate::codes::err_config_parse("custom delimiters rejected").with_source(error)
                 })?
         } else {
             Renderer::with_json_escape_mode(json_escape_mode)

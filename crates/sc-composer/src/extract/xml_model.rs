@@ -47,9 +47,9 @@ pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ComposeError> {
     let mut root = None;
     let mut elements = Vec::new();
     loop {
-        let event = reader.read_event().map_err(|error| {
-            super::malformed_with_source(sc_error::fill(XML_PARSER_REJECTED, &[&error]), error)
-        })?;
+        let event = reader
+            .read_event()
+            .map_err(|error| super::malformed_with_source(XML_PARSER_REJECTED.to_owned(), error))?;
         match event {
             Event::Start(element) => {
                 validate_parse_depth(stack.len())?;
@@ -131,35 +131,26 @@ fn configured_reader(source: &str) -> Reader<&[u8]> {
 fn decode_reference(reference: &quick_xml::events::BytesRef<'_>) -> Result<String, ComposeError> {
     let name = reference
         .decode()
-        .map_err(|error| {
-            super::malformed_with_source(sc_error::fill(INVALID_XML_ENTITY, &[&error]), error)
-        })?
+        .map_err(|error| super::malformed_with_source(INVALID_XML_ENTITY.to_owned(), error))?
         .into_owned();
     let value = unescape(&format!("&{name};"))
-        .map_err(|error| {
-            super::malformed_with_source(sc_error::fill(INVALID_XML_ENTITY, &[&error]), error)
-        })?
+        .map_err(|error| super::malformed_with_source(INVALID_XML_ENTITY.to_owned(), error))?
         .into_owned();
     Ok(value)
 }
 
 fn decode_xml_text(bytes: &[u8]) -> Result<String, ComposeError> {
-    let raw = std::str::from_utf8(bytes).map_err(|error| {
-        super::malformed_with_source(sc_error::fill(INVALID_XML_TEXT, &[&error]), error)
-    })?;
+    let raw = std::str::from_utf8(bytes)
+        .map_err(|error| super::malformed_with_source(INVALID_XML_TEXT.to_owned(), error))?;
     unescape(raw)
         .map(std::borrow::Cow::into_owned)
-        .map_err(|error| {
-            super::malformed_with_source(sc_error::fill(INVALID_XML_TEXT_2, &[&error]), error)
-        })
+        .map_err(|error| super::malformed_with_source(INVALID_XML_TEXT_2.to_owned(), error))
 }
 
 fn decode_xml_cdata(bytes: &[u8]) -> Result<String, ComposeError> {
     std::str::from_utf8(bytes)
         .map(str::to_owned)
-        .map_err(|error| {
-            super::malformed_with_source(sc_error::fill(INVALID_XML_CDATA, &[&error]), error)
-        })
+        .map_err(|error| super::malformed_with_source(INVALID_XML_CDATA.to_owned(), error))
 }
 
 fn reject_post_root_content(
@@ -177,9 +168,7 @@ fn reject_post_root_content(
 fn decode_name(bytes: &[u8]) -> Result<String, ComposeError> {
     std::str::from_utf8(bytes)
         .map(str::to_owned)
-        .map_err(|error| {
-            super::malformed_with_source(sc_error::fill(XML_NAME_IS, &[&error]), error)
-        })
+        .map_err(|error| super::malformed_with_source(XML_NAME_IS.to_owned(), error))
 }
 
 fn decode_attributes(
@@ -189,16 +178,13 @@ fn decode_attributes(
     let mut attributes = BTreeMap::new();
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|error| {
-            super::malformed_with_source(sc_error::fill(INVALID_XML_ATTRIBUTE, &[&error]), error)
+            super::malformed_with_source(INVALID_XML_ATTRIBUTE.to_owned(), error)
         })?;
         let name = decode_name(attribute.key.as_ref())?;
         let value = attribute
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
             .map_err(|error| {
-                super::malformed_with_source(
-                    sc_error::fill(INVALID_XML_ATTRIBUTE_2, &[&error]),
-                    error,
-                )
+                super::malformed_with_source(INVALID_XML_ATTRIBUTE_2.to_owned(), error)
             })?
             .into_owned();
         attributes.insert(name, value);

@@ -91,7 +91,18 @@ impl Error {
     /// Attaches the underlying cause, replacing any earlier one.
     #[must_use]
     pub fn with_source(mut self, source: impl Into<Box<dyn StdError + Send + Sync>>) -> Self {
-        self.source = Some(Arc::from(source.into()));
+        let source: Box<dyn StdError + Send + Sync> = source.into();
+        // A message never repeats its source: printing the chain would show the text twice.
+        debug_assert!(
+            {
+                let text = source.to_string();
+                text.is_empty() || !self.message().contains(&text)
+            },
+            "error message {:?} contains its source text {:?}",
+            self.message(),
+            source.to_string()
+        );
+        self.source = Some(Arc::from(source));
         self
     }
 

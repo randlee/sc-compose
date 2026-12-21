@@ -233,7 +233,7 @@ fn extract_var_map_rejects_invalid_variable_names() {
             .unwrap();
 
         assert_eq!(exc.get_type().name().unwrap(), "ScValidationError");
-        assert_eq!(code, None);
+        assert_eq!(code.as_deref(), Some("ERR_CONFIG_PARSE"));
     });
 }
 

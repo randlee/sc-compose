@@ -152,7 +152,7 @@ fn display_is_the_message_and_debug_names_code_without_the_detail() {
 #[test]
 fn clone_shares_source_and_detail() {
     let err = codes::t_missing("p")
-        .with_source(Cause("c"))
+        .with_source(Cause("why not"))
         .with_detail(Located { line: 1 })
         .with_class(codes::NOTICE);
     let copy = err.clone();
@@ -165,7 +165,7 @@ fn clone_shares_source_and_detail() {
 
 #[test]
 fn error_crosses_threads_and_boxes() {
-    let err = codes::t_missing("t").with_source(Cause("c"));
+    let err = codes::t_missing("t").with_source(Cause("why not"));
     let text = std::thread::spawn(move || err.to_string())
         .join()
         .expect("join");

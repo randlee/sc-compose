@@ -85,6 +85,7 @@ pub use custom_render::compose_with_delimiters;
 pub use details::{
     AttemptedPaths, IncludeChain, RecoveryHints, RenderLocation, ValidationDiagnostics,
     diagnostics, error_column, error_location, hints, include_chain, recovery_hints,
+    shown_location,
 };
 #[doc(inline)]
 pub use diagnostics::{
@@ -322,7 +323,7 @@ mod tests {
     #[test]
     fn render_error_constructor_is_documented_and_usable() {
         let error = sc_error::Error::uncoded(crate::codes::RENDER, "boom")
-            .with_source(std::io::Error::other("boom"));
+            .with_source(std::io::Error::other("boom cause"));
         assert!(error.source().is_some());
     }
 }

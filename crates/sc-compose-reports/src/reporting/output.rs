@@ -380,9 +380,9 @@ mod tests {
             crate::error::write(Path::new("dir"), std::io::Error::other("create")),
             crate::error::render_write(
                 sc_error::fill(crate::messages::REPORT_COPY_ARTIFACT, &[&"from", &"to"]),
-                std::io::Error::other("copy"),
+                std::io::Error::other("copy cause"),
             ),
-            crate::error::write(Path::new("metadata"), std::io::Error::other("write")),
+            crate::error::write(Path::new("metadata"), std::io::Error::other("write cause")),
             crate::error::config(
                 crate::messages::REPORT_SERIALIZE_METADATA.to_owned(),
                 serialize_error,

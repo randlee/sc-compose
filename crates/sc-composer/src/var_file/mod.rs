@@ -13,7 +13,7 @@ mod validate;
 mod yaml;
 
 #[cfg(test)]
-use json::find_out_of_range_json_integer;
+use decode::out_of_range_integer;
 #[cfg(test)]
 use yaml::scan_yaml_line;
 
@@ -155,13 +155,11 @@ mod tests {
     #[test]
     fn out_of_range_json_integer_scanner_ignores_quoted_digit_runs() {
         assert_eq!(
-            find_out_of_range_json_integer(
-                r#"{"text":"-9223372036854775809 and 18446744073709551616"}"#
-            ),
+            out_of_range_integer(r#"{"text":"-9223372036854775809 and 18446744073709551616"}"#),
             None
         );
         assert_eq!(
-            find_out_of_range_json_integer(r#"{"n":18446744073709551616}"#),
+            out_of_range_integer(r#"{"n":18446744073709551616}"#),
             Some("18446744073709551616".to_owned())
         );
     }
@@ -187,7 +185,7 @@ mod tests {
 
         for (contents, expected) in cases {
             assert_eq!(
-                find_out_of_range_json_integer(contents).as_deref(),
+                out_of_range_integer(contents).as_deref(),
                 expected,
                 "contents: {contents}"
             );
@@ -213,6 +211,39 @@ mod tests {
         for (contents, expected) in cases {
             let vars = parse_var_file_contents(contents).unwrap();
             assert_eq!(vars[&VariableName::new("n").unwrap()], expected);
+        }
+    }
+
+    #[test]
+    fn yaml_integers_follow_the_i64_u64_range_in_every_resolved_form() {
+        for contents in [
+            "x: 18446744073709551616\n",
+            "x: -9223372036854775809\n",
+            "a: &x 18446744073709551616\nb: *x\n",
+            "18446744073709551616: x\n",
+            "x: [1, {y: 18446744073709551616}]\n",
+            "x: 0x10000000000000000\n",
+            "x: 0o3777777777777777777777\n",
+            "x: !!int 18446744073709551616\n",
+            "x: -0x8000000000000001\n",
+        ] {
+            let error = parse_var_file_contents(contents).unwrap_err();
+            assert_eq!(
+                error.code(),
+                Some(crate::codes::ERR_CONFIG_VARFILE),
+                "contents: {contents}"
+            );
+        }
+        for contents in [
+            "x: 18446744073709551615\n",
+            "x: -9223372036854775808\n",
+            "x: 0xFFFFFFFFFFFFFFFF\n",
+            "x: 0b1_0000000000000000000000000000000000000000000000000000000000000000\n",
+        ] {
+            assert!(
+                parse_var_file_contents(contents).is_ok(),
+                "contents: {contents}"
+            );
         }
     }
 

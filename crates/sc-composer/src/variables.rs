@@ -91,7 +91,7 @@ pub fn collect_variables(
     }
     for (key, value) in variables {
         let name = VariableName::new(key.clone()).map_err(|error| {
-            crate::codes::err_config_parse(sc_error::fill(INVALID_VAR_NAME, &[&key, &error]))
+            crate::codes::err_config_parse(sc_error::fill(INVALID_VAR_NAME, &[&error]))
                 .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
                     key: "use variable names containing only ASCII letters, digits, ., _, or -"
                         .to_owned(),

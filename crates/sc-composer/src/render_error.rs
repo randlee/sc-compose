@@ -3,6 +3,7 @@ use std::error::Error as StdError;
 use std::fmt;
 use std::path::Path;
 
+use crate::details::ShownLocation;
 use crate::include::{ExpandedTemplate, SourceLocation};
 use crate::{ComposeError, ConfiningRoot, RenderLocation};
 
@@ -36,6 +37,8 @@ pub(crate) fn coded_engine_error(
 ) -> ComposeError {
     let line = engine.line();
     let offset = engine.range().map(|range| range.start);
+    // The message is sc-compose's own text; the location lives in `RenderLocation` and the
+    // engine error stays as the source.
     let mut error = sc_error::Error::from_code(code, &message)
         .with_message(message)
         .with_source(engine);
@@ -61,6 +64,7 @@ pub(crate) fn coded_engine_error(
             source: None,
             pass_input_path: None,
         });
+        error = error.with_detail(ShownLocation(format!("{template_name}:{line}")));
     }
     error
 }
@@ -122,16 +126,16 @@ pub(crate) fn relocate(error: ComposeError, replacement: &str) -> ComposeError {
     let (Some(name), Some(line)) = (&detail.template_name, detail.line) else {
         return error;
     };
-    let message = replace_engine_location(error.message(), name, line, replacement);
     let Some(cause) = error.source() else {
-        return error.with_message(message);
+        return error;
     };
     let rewritten = replace_engine_location(&cause.to_string(), name, line, replacement);
+    let error = error.with_detail(ShownLocation(replacement.to_owned()));
     let cause = RenderCause {
         original: error.clone(),
         rewritten,
     };
-    error.with_message(message).with_source(cause)
+    error.with_source(cause)
 }
 
 fn replace_engine_location(message: &str, name: &str, line: usize, replacement: &str) -> String {
@@ -178,7 +182,11 @@ mod tests {
         assert_eq!(after.template_name, before.template_name);
         assert_eq!(after.line, before.line);
         assert_eq!(after.column, before.column);
-        assert!(error.message().contains("source.j2:7"));
+        assert!(!error.message().contains("source.j2"));
+        assert_eq!(
+            crate::shown_location(&error).as_deref(),
+            Some("source.j2:7")
+        );
         assert!(error.source().unwrap().to_string().contains("source.j2:7"));
     }
 

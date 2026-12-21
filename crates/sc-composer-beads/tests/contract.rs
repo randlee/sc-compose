@@ -135,7 +135,7 @@ fn every_advertised_error_has_its_stable_code() {
             "BEADS_BD_UNAVAILABLE",
         ),
         (
-            sc_composer_beads::codes::beads_bd_capture_failed(path.display(), "capture failed")
+            sc_composer_beads::codes::beads_bd_capture_failed(path.display())
                 .with_source(std::io::Error::other("capture failed")),
             "BEADS_BD_CAPTURE_FAILED",
         ),

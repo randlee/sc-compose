@@ -401,7 +401,7 @@ pub(crate) fn classify_process_error(
     if let Some(limit_bytes) = output_limit_bytes(&error) {
         crate::error::process_output_limit(stage, limit_bytes)
     } else if is_post_spawn_error(&error) {
-        crate::codes::beads_bd_capture_failed(executable, &error).with_source(error)
+        crate::codes::beads_bd_capture_failed(executable).with_source(error)
     } else if error.kind() == io::ErrorKind::InvalidInput {
         let message = presented_message.unwrap_or_else(|| error.to_string());
         crate::codes::beads_process_argument_invalid(executable, message)
