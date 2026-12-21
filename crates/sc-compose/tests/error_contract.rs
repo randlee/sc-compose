@@ -97,12 +97,12 @@ fn normalise(text: &str, roots: &[String]) -> String {
     result
 }
 
-fn normalise_json(value: &mut Value, roots: &[String], io_cause: bool) {
+fn normalise_json(value: &mut Value, roots: &[String], io_cause: bool, windows: bool) {
     match value {
         Value::String(text) => *text = normalise(text, roots),
         Value::Array(values) => {
             for item in values {
-                normalise_json(item, roots, io_cause);
+                normalise_json(item, roots, io_cause, windows);
             }
         }
         Value::Object(values) => {
@@ -112,9 +112,9 @@ fn normalise_json(value: &mut Value, roots: &[String], io_cause: bool) {
                 } else if key == "cause" && io_cause && !item.is_null() {
                     tokenise_io_cause(item, roots);
                 } else {
-                    normalise_json(item, roots, io_cause);
-                    if key == "cause" {
-                        slash_separators(item, cfg!(windows));
+                    normalise_json(item, roots, io_cause, windows);
+                    if matches!(key.as_str(), "cause" | "site" | "template") {
+                        slash_separators(item, windows);
                     }
                 }
             }
@@ -169,7 +169,7 @@ fn tokenise_io_cause(value: &mut Value, roots: &[String]) {
             values.insert("message".into(), json!("<IO_CAUSE>"));
             values.insert("os_error".into(), json!("<OS_ERROR>"));
         }
-        Value::Object(_) => normalise_json(value, roots, true),
+        Value::Object(_) => normalise_json(value, roots, true, cfg!(windows)),
         _ => panic!("unexpected I/O cause shape: {value}"),
     }
 }
@@ -262,7 +262,7 @@ fn every_case_matches_the_captured_contract() {
         "kind": format!("{:?}", std::io::Error::from_raw_os_error(2).kind()),
         "os_error": 2
     }]});
-    normalise_json(&mut native_cause, &[], true);
+    normalise_json(&mut native_cause, &[], true, cfg!(windows));
     assert_eq!(
         native_cause,
         json!({"cause": [{
@@ -321,7 +321,7 @@ fn every_case_matches_the_captured_contract() {
             case.id,
             case.code
         );
-        normalise_json(&mut actual, &roots, is_io_cause(&case.code));
+        normalise_json(&mut actual, &roots, is_io_cause(&case.code), cfg!(windows));
         assert_eq!(actual, snapshot.json, "{}", case.id);
     }
 }
@@ -569,4 +569,14 @@ fn windows_cause_separators_become_forward_slashes() {
     let mut native = json!([{"message":"in examples\\a.j2:1"}]);
     slash_separators(&mut native, false);
     assert_eq!(native, json!([{"message":"in examples\\a.j2:1"}]));
+    let mut location = json!({"location": {
+        "template": "examples\\a.j2", "site": "examples\\a.j2:1", "line_text": "{{ 'a\\b' }}"
+    }});
+    normalise_json(&mut location, &[], false, true);
+    assert_eq!(
+        location,
+        json!({"location": {
+            "template": "examples/a.j2", "site": "examples/a.j2:1", "line_text": "{{ 'a\\b' }}"
+        }})
+    );
 }
