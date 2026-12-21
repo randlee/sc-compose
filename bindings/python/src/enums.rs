@@ -4,7 +4,7 @@ use sc_composer::{
     UnknownVariablePolicy, VariableSource,
 };
 
-use crate::errors::compose_error_to_pyerr;
+use crate::convert::Fail;
 
 macro_rules! enum_classes {
     ($($wrapper:ident = $name:literal: $core:ident),+ $(,)?) => {
@@ -47,26 +47,23 @@ fn add_values(
     Ok(())
 }
 
-pub(crate) fn parse_runtime_kind(value: &Bound<'_, PyAny>) -> PyResult<RuntimeKind> {
+pub(crate) fn parse_runtime_kind(value: &Bound<'_, PyAny>) -> Result<RuntimeKind, Fail> {
     let value: String = crate::convert::arg("enum.runtime", value)?;
-    sc_composer::parse_enum("runtime kind", &value, RuntimeKind::ALL)
-        .map_err(compose_error_to_pyerr)
+    sc_composer::parse_enum("runtime kind", &value, RuntimeKind::ALL).map_err(Fail::from)
 }
 
-pub(crate) fn parse_profile_kind(value: &Bound<'_, PyAny>) -> PyResult<ProfileKind> {
+pub(crate) fn parse_profile_kind(value: &Bound<'_, PyAny>) -> Result<ProfileKind, Fail> {
     let value: String = crate::convert::arg("enum.profile", value)?;
-    sc_composer::parse_enum("profile kind", &value, ProfileKind::ALL)
-        .map_err(compose_error_to_pyerr)
+    sc_composer::parse_enum("profile kind", &value, ProfileKind::ALL).map_err(Fail::from)
 }
 
-pub(crate) fn parse_unknown_variable_policy(value: &str) -> PyResult<UnknownVariablePolicy> {
+pub(crate) fn parse_unknown_variable_policy(value: &str) -> Result<UnknownVariablePolicy, Fail> {
     sc_composer::parse_enum("unknown-variable policy", value, UnknownVariablePolicy::ALL)
-        .map_err(compose_error_to_pyerr)
+        .map_err(Fail::from)
 }
 
-pub(crate) fn parse_json_escape_mode(value: &str) -> PyResult<JsonEscapeMode> {
-    sc_composer::parse_enum("JSON escape mode", value, JsonEscapeMode::ALL)
-        .map_err(compose_error_to_pyerr)
+pub(crate) fn parse_json_escape_mode(value: &str) -> Result<JsonEscapeMode, Fail> {
+    sc_composer::parse_enum("JSON escape mode", value, JsonEscapeMode::ALL).map_err(Fail::from)
 }
 
 pub(crate) fn parse_extract_format(value: &str) -> Result<ExtractFormat, crate::convert::Fail> {
@@ -173,12 +170,11 @@ mod tests {
 
     #[test]
     fn invalid_unknown_variable_policy_returns_the_library_argument_error() {
-        Python::initialize();
-        Python::attach(|py| {
-            let err = parse_unknown_variable_policy("bogus").unwrap_err();
-            let exc = err.value(py);
-
-            assert_eq!(exc.get_type().name().unwrap(), "ScComposeError");
-        });
+        let err = parse_unknown_variable_policy("bogus").unwrap_err();
+        let Fail::Error(error) = err else {
+            panic!("expected native error")
+        };
+        assert_eq!(error.code().wire(), "ERR_ARGUMENT");
+        assert!(error.message().contains("bogus"));
     }
 }

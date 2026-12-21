@@ -92,14 +92,13 @@ fn extract_allowed_roots_rejects_unconfinable_paths() {
         let roots = PyList::empty(py);
         roots.append(missing.display().to_string()).unwrap();
 
-        let (ty, _message, code) = py_error_details(
-            py,
-            &extract_allowed_roots("ComposePolicy.allowed_roots", Some(roots.as_any()))
-                .unwrap_err(),
-        );
-
-        assert_eq!(ty, "ScComposeError");
-        assert_eq!(code.as_deref(), Some("ERR_IO"));
+        let super::Fail::Error(error) =
+            extract_allowed_roots("ComposePolicy.allowed_roots", Some(roots.as_any())).unwrap_err()
+        else {
+            panic!("expected native error");
+        };
+        assert_eq!(error.code().wire(), "ERR_IO");
+        assert!(error.message().contains("not-created"));
     });
 }
 
@@ -108,9 +107,11 @@ fn extract_string_map_rejects_non_dict_and_accepts_recursive_values() {
     Python::initialize();
     Python::attach(|py| {
         let list = PyList::empty(py);
-        let (ty, _, code) = py_error_details(py, &extract_string_map(list.as_any()).unwrap_err());
-        assert_eq!(ty, "ScComposeError");
-        assert_eq!(code.as_deref(), Some("ERR_ARGUMENT"));
+        let super::Fail::Error(error) = extract_string_map(list.as_any()).unwrap_err() else {
+            panic!("expected native error");
+        };
+        assert_eq!(error.code().wire(), "ERR_ARGUMENT");
+        assert!(error.message().contains("context"));
 
         let dict = PyDict::new(py);
         dict.set_item("nested", vec![vec!["nope"]]).unwrap();

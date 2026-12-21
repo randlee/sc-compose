@@ -7,13 +7,12 @@ use super::arguments::param;
 use crate::convert::helpers::collect_optional;
 use crate::convert::maps::extract_var_map;
 use crate::convert::{Fail, arg, arg_error};
-use crate::errors::compose_error_to_pyerr;
 use crate::types::{PyNamedTemplateAsset, PyPassConfig, PyProfileName, PyVariableName};
 
 pub(crate) fn extract_supporting_templates(
     id: &'static str,
     value: Option<&Bound<'_, PyAny>>,
-) -> PyResult<Vec<NamedTemplateAsset>> {
+) -> Result<Vec<NamedTemplateAsset>, Fail> {
     collect_optional(id, value, |item| {
         let asset: PyRef<'_, PyNamedTemplateAsset> =
             arg("convert.supporting_templates.item", item)?;
@@ -21,12 +20,12 @@ pub(crate) fn extract_supporting_templates(
     })
 }
 
-pub(crate) fn extract_profile_name(value: &Bound<'_, PyAny>) -> PyResult<ProfileName> {
+pub(crate) fn extract_profile_name(value: &Bound<'_, PyAny>) -> Result<ProfileName, Fail> {
     if let Ok(profile_name) = value.extract::<PyRef<'_, PyProfileName>>() {
         return Ok(profile_name.inner.clone());
     }
     let value: String = arg("ComposeMode.profile.name", value)?;
-    ProfileName::new(value).map_err(compose_error_to_pyerr)
+    ProfileName::new(value).map_err(Fail::from)
 }
 
 pub(crate) fn extract_variable_names(
@@ -46,7 +45,7 @@ pub(crate) fn extract_variable_names(
 pub(crate) fn extract_pass_configs(
     id: &'static str,
     value: Option<&Bound<'_, PyAny>>,
-) -> PyResult<Vec<sc_composer::PassConfig>> {
+) -> Result<Vec<sc_composer::PassConfig>, Fail> {
     collect_optional(id, value, |item| {
         let pass: PyRef<'_, PyPassConfig> = arg("convert.passes.item", item)?;
         Ok(pass.inner.clone())
