@@ -240,7 +240,7 @@ mod exit_class_tests {
         Notice,
     }
     use V190Class::*;
-    const V190: &[(&str, V190Class, i32, Option<&str>)] =
+    const V190: &[(&str, V190Class, i32)] =
         include!("../../sc-composer/tests/data/error_class_v190.in");
 
     #[test]
@@ -251,7 +251,7 @@ mod exit_class_tests {
             .collect();
         assert_eq!(codes.len(), 93);
         assert_eq!(V190.len(), 93);
-        for (wire, _, exit, _) in V190 {
+        for (wire, _, exit) in V190 {
             let code = codes
                 .iter()
                 .find(|code| code.wire() == *wire)

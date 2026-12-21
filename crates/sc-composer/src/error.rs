@@ -169,15 +169,14 @@ mod tests {
             Notice,
         }
         use V190Class::*;
-        let rows: &[(&str, V190Class, i32, Option<&str>)] =
-            include!("../tests/data/error_class_v190.in");
+        let rows: &[(&str, V190Class, i32)] = include!("../tests/data/error_class_v190.in");
         for code in codes::ALL {
             let args: Vec<&dyn std::fmt::Display> =
                 code.params().iter().map(|_| &"x" as _).collect();
             let error = sc_error::Error::new(*code, &args);
             let text = error.message();
             assert!(!text.contains("<missing:"), "{}: {text}", code.wire());
-            let (wire, class, _, _) = rows.iter().find(|row| row.0 == code.wire()).unwrap();
+            let (wire, class, _) = rows.iter().find(|row| row.0 == code.wire()).unwrap();
             assert_eq!(*wire, code.wire());
             assert_eq!(
                 format!("{class:?}").to_uppercase(),
