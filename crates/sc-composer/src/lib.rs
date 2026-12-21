@@ -56,6 +56,7 @@ mod test_helpers;
 mod wire_enum;
 mod yaml_events;
 pub use template_ext::is_j2_template;
+pub use yaml_events::{YamlMappingError, parse_yaml_mapping};
 mod template_edit;
 mod template_init;
 mod template_lint;
