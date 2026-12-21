@@ -15,15 +15,12 @@ fn fixture_case(path: &str) -> Value {
 }
 
 #[test]
-fn shared_decoder_matches_frozen_serde_yaml_corpus_case() {
+fn shared_decoder_matches_frozen_corpus_case() {
     let case =
         fixture_case("crates/sc-composer/tests/fixtures/reverse-extract/yaml-atm-config.yaml");
     let input = case["input"].as_str().unwrap();
     let expected = case["expected"]["value"].clone();
 
-    let retired = serde_yaml::from_str::<serde_yaml::Value>(input).unwrap();
-    let retired = serde_json::to_value(retired).unwrap();
-    assert_eq!(retired, expected, "frozen serde_yaml oracle drifted");
     assert_eq!(
         serde_json::to_value(parse_var_file_contents(input).unwrap()).unwrap(),
         expected
@@ -40,8 +37,6 @@ fn shared_decoder_preserves_json_compatible_yaml_scalar_kinds() {
         "integer": 31
     });
 
-    let retired = serde_yaml::from_str::<serde_yaml::Value>(input).unwrap();
-    assert_eq!(serde_json::to_value(retired).unwrap(), expected);
     assert_eq!(
         serde_json::to_value(parse_var_file_contents(input).unwrap()).unwrap(),
         expected

@@ -51,8 +51,8 @@ fn yaml_safe_round_trips_control_characters() {
             BTreeMap::from([("value", value)]),
         )
         .unwrap();
-    let decoded: serde_yaml::Value =
-        serde_yaml::from_str(&rendered).expect("yaml_safe must produce legal YAML");
+    let decoded = sc_composer::var_file::parse_input_value_contents(&rendered)
+        .expect("yaml_safe must produce legal YAML");
     assert_eq!(decoded["value"].as_str(), Some(value));
 }
 
