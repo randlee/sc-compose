@@ -150,10 +150,17 @@ fn is_recognized_frontmatter(content: &str) -> bool {
 
     // Read just the root keys here: a duplicate nested key must not make a
     // genuine stacked configuration block look like rendered YAML body.
-    let Some(keys) = crate::yaml_events::root_string_keys(content) else {
+    let Ok(Some(Yaml::Map(entries, _))) =
+        crate::yaml_events::parse(content, Policy::FRONTMATTER_ROOT_KEYS)
+    else {
         return false;
     };
-    keys.iter().all(|key| is_recognized_key(key))
+    entries.iter().all(|(key, _)| {
+        let Yaml::Scalar(key, Resolved::Str, _) = key else {
+            return false;
+        };
+        is_recognized_key(key)
+    })
 }
 
 fn is_recognized_key(key: &str) -> bool {
