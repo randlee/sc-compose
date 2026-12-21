@@ -242,17 +242,31 @@ fn extract_var_map_rejects_invalid_variable_names() {
         let dict = PyDict::new(py);
         dict.set_item("", "value").unwrap();
 
-        let err = extract_var_map("ComposeRequest.vars_input", Some(dict.as_any())).unwrap_err();
-        let exc = err.value(py);
+        let failure =
+            extract_var_map("ComposeRequest.vars_input", Some(dict.as_any())).unwrap_err();
+        let super::Fail::Error(error) = failure else {
+            panic!("expected the library's coded variable-name error");
+        };
+        assert_eq!(error.class(), sc_error::standard::ARGUMENT);
+        assert_eq!(error.code().wire(), "ERR_ARGUMENT");
+        let expected = sc_composer::VariableName::new("").unwrap_err();
+        assert_eq!(error.to_json(), expected.to_json());
+    });
+}
 
-        let code = exc
-            .getattr("code")
-            .unwrap()
-            .extract::<Option<String>>()
+#[test]
+fn extract_pass_contexts_preserves_the_coded_library_variable_error() {
+    Python::initialize();
+    Python::attach(|py| {
+        let contexts = py
+            .eval(pyo3::ffi::c_str!("[(1, {'': 'value'})]"), None, None)
             .unwrap();
-
-        assert_eq!(exc.get_type().name().unwrap(), "ScComposeError");
-        assert_eq!(code.as_deref(), Some("ERR_ARGUMENT"));
+        let failure = super::extract_pass_contexts("render_all.contexts", &contexts).unwrap_err();
+        let super::Fail::Error(error) = failure else {
+            panic!("expected the nested library error to remain coded");
+        };
+        let expected = sc_composer::VariableName::new("").unwrap_err();
+        assert_eq!(error.to_json(), expected.to_json());
     });
 }
 

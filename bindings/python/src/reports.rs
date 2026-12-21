@@ -9,7 +9,7 @@ use sc_compose_reports as reports;
 use crate::convert::{arg, arg_error, arg_opt, arg_or, json_to_py};
 use crate::errors::{compose_error_to_pyerr, serde_failure};
 
-fn serialized(value: &impl serde::Serialize) -> PyResult<serde_json::Value> {
+fn serialized(value: &impl serde::Serialize) -> Result<serde_json::Value, crate::convert::Fail> {
     serde_json::to_value(value).map_err(serde_failure("failed to serialize report result"))
 }
 

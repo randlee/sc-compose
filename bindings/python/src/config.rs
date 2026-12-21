@@ -3,14 +3,14 @@
 use pyo3::prelude::*;
 use sc_composer::{ComposePolicy, ConfiningRoot};
 
-use crate::errors::compose_error_to_pyerr;
+use crate::convert::Fail;
 
 pub(crate) fn apply_config(
     py: Python<'_>,
     root: &ConfiningRoot,
     policy: &mut ComposePolicy,
-) -> PyResult<()> {
-    let settings = sc_compose_config::load_from(root.as_path()).map_err(compose_error_to_pyerr)?;
+) -> Result<(), Fail> {
+    let settings = sc_compose_config::load_from(root.as_path())?;
     warn_all(py, &settings.warnings)?;
     apply_settings(settings, policy);
     Ok(())

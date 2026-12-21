@@ -69,9 +69,9 @@ pub(crate) fn parse_json_escape_mode(value: &str) -> PyResult<JsonEscapeMode> {
         .map_err(compose_error_to_pyerr)
 }
 
-pub(crate) fn parse_extract_format(value: &str) -> PyResult<ExtractFormat> {
+pub(crate) fn parse_extract_format(value: &str) -> Result<ExtractFormat, crate::convert::Fail> {
     sc_composer::parse_enum("extraction format", value, ExtractFormat::ALL)
-        .map_err(compose_error_to_pyerr)
+        .map_err(crate::convert::Fail::from)
 }
 
 #[cfg(test)]

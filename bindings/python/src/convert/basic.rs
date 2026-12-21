@@ -56,7 +56,7 @@ pub(crate) fn extract_pass_configs(
 pub(crate) fn extract_pass_contexts(
     id: &'static str,
     value: &Bound<'_, PyAny>,
-) -> PyResult<Vec<(u8, BTreeMap<VariableName, InputValue>)>> {
+) -> Result<Vec<(u8, BTreeMap<VariableName, InputValue>)>, Fail> {
     let items = value
         .try_iter()
         .map_err(|cause| arg_error(id, value, cause))?;
