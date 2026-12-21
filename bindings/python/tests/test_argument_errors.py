@@ -1,44 +1,21 @@
 """One argument table, exercised through real Python entry points.
 
-Composition, packs and reports functions return ScError. Other entry points
-retain their legacy raising contract until their assigned migration.
+All entry points return ScError for argument failures; caller special exceptions
+continue to propagate unchanged.
 """
 
 import ast
 import json
-import re
 from pathlib import Path
 
 import pytest
 import sc_compose as sc
 
+from _errors import expect_error
+
 PACKAGE = Path(__file__).resolve().parents[1]
 ROWS = json.loads((PACKAGE / "src/convert/params.json").read_text())
 BY_ID = {row["id"]: row for row in ROWS}
-
-
-# Shared converters are classified by
-# the public entry point used in invoke(), never by the observed result.
-COMPOSITION_FUNCTIONS = set(re.findall(
-    r"wrap_pyfunction!\((\w+), module\)",
-    (PACKAGE / "src/functions.rs").read_text(),
-))
-PACK_REPORT_FUNCTIONS = {
-    name
-    for source in ("packs.rs", "reports.rs")
-    for name in re.findall(r"wrap_pyfunction!\((\w+), module\)", (PACKAGE / "src" / source).read_text())
-}
-assert len(COMPOSITION_FUNCTIONS) == 26
-assert len(PACK_REPORT_FUNCTIONS) == 15
-OUTCOME_FUNCTIONS = COMPOSITION_FUNCTIONS | PACK_REPORT_FUNCTIONS
-assert len(OUTCOME_FUNCTIONS) == 41
-
-
-def is_function_row(row):
-    row_id = row["id"]
-    return (row_id.split(".", 1)[0] in OUTCOME_FUNCTIONS
-            or row_id.startswith("convert.contexts.")
-            or row_id == "convert.variables")
 
 
 def assert_argument_document(error, name, expected, given):
@@ -89,16 +66,16 @@ def wrong_value(row_id, kind):
 
 
 def request(root, **kwargs):
-    return sc.ComposeRequest(root, sc.ComposeMode.file("template.j2"), **kwargs)
+    return sc.ComposeRequest.create(root, sc.ComposeMode.file("template.j2"), **kwargs)
 
 
 def invoke(row_id, value, root):
     """Inject the table's wrong value at its actual public call site."""
     prefix, parameter = row_id.rsplit(".", 1)
     if prefix in {"VariableName", "ProfileName", "ConfiningRoot"}:
-        return getattr(sc, prefix)(value)
+        return getattr(sc, prefix).create(value)
     if row_id == "ConfiningRoot.confine.candidate":
-        return sc.ConfiningRoot(root).confine(value)
+        return sc.ConfiningRoot.create(root).confine(value)
     if row_id == "ComposeMode.file.template_path":
         return sc.ComposeMode.file(value)
     if row_id == "ComposeMode.profile.name":
@@ -108,32 +85,32 @@ def invoke(row_id, value, root):
     if row_id == "enum.runtime":
         return request(root, runtime=value)
     if prefix == "ComposePolicy":
-        return sc.ComposePolicy(**{parameter: value})
+        return sc.ComposePolicy.create(**{parameter: value})
     if prefix == "PassConfig":
-        return sc.PassConfig(value) if parameter == "pass_number" else sc.PassConfig(1, **{parameter: value})
+        return sc.PassConfig.create(value) if parameter == "pass_number" else sc.PassConfig.create(1, **{parameter: value})
     if prefix == "ComposeRequest":
         if parameter == "root":
-            return sc.ComposeRequest(value, sc.ComposeMode.file("template.j2"))
+            return sc.ComposeRequest.create(value, sc.ComposeMode.file("template.j2"))
         if parameter == "mode":
-            return sc.ComposeRequest(root, value)
+            return sc.ComposeRequest.create(root, value)
         return request(root, **{parameter: value})
     if prefix in {"NamedTemplateAsset", "LoadedTemplateRequest"}:
         kwargs = {"template_name": "row", "template_text": "hello"}
         if prefix == "LoadedTemplateRequest":
             kwargs["context"] = {}
         kwargs[parameter] = value
-        return getattr(sc, prefix)(**kwargs)
+        return getattr(sc, prefix).create(**kwargs)
     if row_id == "convert.supporting_templates.item":
-        return sc.LoadedTemplateRequest("row", "hello", {}, [value])
+        return sc.LoadedTemplateRequest.create("row", "hello", {}, [value])
     if row_id in {"extract_variables.include.item", "extract_variables.exclude.item"}:
         field = row_id.split(".")[1]
         return sc.extract_variables("hello", "hello", format="raw", **{field: [value]})
     if row_id == "convert.variable_names.item":
-        return sc.PassConfig(1, required_variables=[value])
+        return sc.PassConfig.create(1, required_variables=[value])
     if row_id == "convert.passes.item":
-        return sc.ComposePolicy(passes=[value])
+        return sc.ComposePolicy.create(passes=[value])
     if row_id == "convert.allowed_roots.item":
-        return sc.ComposePolicy(allowed_roots=[value])
+        return sc.ComposePolicy.create(allowed_roots=[value])
     if row_id.startswith("convert.contexts") or row_id == "render_all.contexts":
         contexts = value
         if row_id == "convert.contexts.item":
@@ -142,13 +119,13 @@ def invoke(row_id, value, root):
             contexts = [(value, {})]
         return sc.render_all(sc.parse_template_document("hello"), contexts)
     if row_id in {"convert.context", "convert.context.key"}:
-        return sc.LoadedTemplateRequest("row", "hello", {value: 0} if parameter == "key" else value)
+        return sc.LoadedTemplateRequest.create("row", "hello", {value: 0} if parameter == "key" else value)
     if row_id == "convert.variables":
         return sc.render_all(sc.parse_template_document("hello"), [(1, value)])
     if row_id == "convert.variables.key":
         return request(root, vars_input={value: 0})
     if row_id in {"convert.metadata", "convert.metadata.key"}:
-        return sc.PassConfig(1, metadata={value: 0} if parameter == "key" else value)
+        return sc.PassConfig.create(1, metadata={value: 0} if parameter == "key" else value)
     if row_id.startswith("value."):
         node = {value: 0} if row_id == "value.mapping.key" else value
         return sc.Renderer().render("hello", {"node": node})
@@ -194,7 +171,7 @@ def invoke(row_id, value, root):
     elif prefix == "extract_variables":
         kwargs = {"template": "hello", "rendered": "hello", "format": "raw"}
     elif prefix == "render_loaded_template":
-        kwargs = {"request": sc.LoadedTemplateRequest("row", "hello", {})}
+        kwargs = {"request": sc.LoadedTemplateRequest.create("row", "hello", {})}
     elif prefix == "parse_template_document":
         kwargs = {"input": "hello"}
     elif prefix == "render_all":
@@ -207,7 +184,7 @@ def invoke(row_id, value, root):
         kwargs = {"path": root / "template.j2", "passes": [(1, {})]}
     elif prefix == "write_composed":
         (root / "valid.j2").write_text("hello", encoding="utf-8")
-        kwargs = {"result": sc.compose(sc.ComposeRequest(root, sc.ComposeMode.file("valid.j2")))}
+        kwargs = {"result": sc.compose(sc.ComposeRequest.create(root, sc.ComposeMode.file("valid.j2")))}
     elif prefix == "frontmatter_init":
         kwargs = {"path": root / "template.j2"}
     elif prefix in {"init_workspace", "lint_templates"}:
@@ -223,47 +200,44 @@ def invoke(row_id, value, root):
 @pytest.mark.parametrize("row,kind", [(row, kind) for row in ROWS for kind in row["wrong"]], ids=[f"{row['id']}:{kind}" for row in ROWS for kind in row["wrong"]])
 def test_argument_rows(row, kind, tmp_path):
     value = wrong_value(row["id"], kind)
-    if is_function_row(row):
-        error = invoke(row["id"], value, tmp_path)
-    else:
-        with pytest.raises(sc.ScComposeError) as raised:
-            invoke(row["id"], value, tmp_path)
-        error = raised.value
+    error = invoke(row["id"], value, tmp_path)
     assert error.code == "ERR_ARGUMENT"
     given = repr(value) if kind in {"neg", "big"} else type(value).__name__
     if len(given) > 40:
         given = given[:40] + "..."
     assert error.message == f"argument `{row['name']}` must be {row['expected']}; got {given}"
-    if is_function_row(row):
-        document = assert_argument_document(error, row["name"], row["expected"], given)
-        semantic = kind == "str" and row["id"] in {
-            "lint_templates.templates", "extract_variables.include", "extract_variables.exclude",
-        }
-        semantic = semantic or row["id"] in {
-            "render_template.context", "validate_input_value.value",
-            "report_render_many.template_without_family",
-        }
-        if semantic:
-            assert document["cause"] == []
-        else:
-            assert len(document["cause"]) == 1
-            assert set(document["cause"][0]) == {"message"}
-            native = document["cause"][0]["message"]
-            exception = "OverflowError" if kind in {"neg", "big"} else "TypeError"
-            assert native.startswith(f"{exception}: ")
-            assert native != f"{exception}: "
+    document = assert_argument_document(error, row["name"], row["expected"], given)
+    semantic = kind == "str" and row["id"] in {
+        "lint_templates.templates", "extract_variables.include", "extract_variables.exclude",
+        "ComposePolicy.allowed_roots", "ComposePolicy.passes",
+        "PassConfig.required_variables", "LoadedTemplateRequest.supporting_templates",
+    }
+    semantic = semantic or row["id"] in {
+        "render_template.context", "validate_input_value.value",
+        "report_render_many.template_without_family",
+        "value.depth", "value.float", "value.unsupported",
+    }
+    if semantic:
+        assert document["cause"] == []
     else:
-        assert error.recovery_hints[-1] == f"Pass `{row['name']}` as {row['expected']}."
-
+        assert len(document["cause"]) == 1
+        assert set(document["cause"][0]) == {"message"}
+        native = document["cause"][0]["message"]
+        exception = "OverflowError" if kind in {"neg", "big"} else "TypeError"
+        if row["id"] == "value.string":
+            exception = "UnicodeEncodeError"
+        assert native.startswith(f"{exception}: ")
+        assert native != f"{exception}: "
 
 
 def test_defaulted_policy_values_are_equivalent():
-    omitted = sc.ComposePolicy()
-    explicit = sc.ComposePolicy(False, "ignore", None, 32)
-    nulls = sc.ComposePolicy(None, None, None, None)
+    omitted = sc.ComposePolicy.create()
+    explicit = sc.ComposePolicy.create(False, "ignore", None, 32)
+    nulls = sc.ComposePolicy.create(None, None, None, None)
     assert repr(omitted) == repr(explicit) == repr(nulls)
-    assert "strict_undeclared_variables=False" in sc.ComposePolicy.__text_signature__
-    assert "max_include_depth=32" in sc.ComposePolicy.__text_signature__
+    assert all("ComposePolicy.create(" in repr(value) for value in (omitted, explicit, nulls))
+    assert "strict_undeclared_variables=False" in sc.ComposePolicy.create.__text_signature__
+    assert "max_include_depth=32" in sc.ComposePolicy.create.__text_signature__
 
 
 def test_every_typed_parameter_has_a_row():
@@ -309,7 +283,7 @@ def test_special_protocol_exceptions_pass_through_unchanged(exception):
             raise sentinel
 
     with pytest.raises(exception) as raised:
-        sc.ConfiningRoot(Broken())
+        sc.ConfiningRoot.create(Broken())
     assert raised.value is sentinel
 
 
@@ -318,11 +292,10 @@ def test_recursion_error_from_argument_protocol_becomes_argument_error():
         def __fspath__(self):
             raise RecursionError("controlled caller recursion")
 
-    with pytest.raises(sc.ScComposeError) as raised:
-        sc.ConfiningRoot(Broken())
-    assert raised.value.code == "ERR_ARGUMENT"
-    assert raised.value.message == "argument `path` must be a path; got Broken"
-    assert "RecursionError: controlled caller recursion" in str(raised.value.__cause__)
+    error = expect_error(sc.ConfiningRoot.create(Broken()), "ERR_ARGUMENT")
+    assert error.code == "ERR_ARGUMENT"
+    assert error.message == "argument `path` must be a path; got Broken"
+    assert "RecursionError: controlled caller recursion" in error.cause[0]["message"]
 
 
 def test_python_mapping_protocol_is_still_accepted():
@@ -351,7 +324,7 @@ def test_exception_str_secondary_special_passes_through_once(exception):
             raise OriginalError()
 
     with pytest.raises(exception) as raised:
-        sc.ConfiningRoot(Broken())
+        sc.ConfiningRoot.create(Broken())
     assert raised.value is sentinel
     assert calls == ["original"]
 
@@ -373,12 +346,9 @@ def test_exception_str_ordinary_failure_uses_native_qualified_names_once():
         def __fspath__(self):
             raise OriginalError()
 
-    with pytest.raises(sc.ScComposeError) as raised:
-        sc.ConfiningRoot(Broken())
-    assert raised.value.code == "ERR_ARGUMENT"
-    assert str(raised.value.__cause__) == (
-        f"{OriginalError.__qualname__}: __str__ raised {SecondaryError.__qualname__}"
-    )
+    error = expect_error(sc.ConfiningRoot.create(Broken()), "ERR_ARGUMENT")
+    assert error.code == "ERR_ARGUMENT"
+    assert error.cause == [{"message": f"{OriginalError.__qualname__}: __str__ raised {SecondaryError.__qualname__}"}]
     assert calls == ["original"]
 
 
@@ -386,21 +356,14 @@ def test_exception_str_ordinary_failure_uses_native_qualified_names_once():
 @pytest.mark.parametrize("given", ["", "bad/name", "has space"])
 def test_invalid_variable_names_keep_the_callers_parameter(field, given):
     if field == "required_variables":
-        with pytest.raises(sc.ScComposeError) as raised:
-            sc.PassConfig(1, required_variables=[given])
-        error = raised.value
+        error = sc.PassConfig.create(1, required_variables=[given])
     else:
         error = sc.extract_variables("hello", "hello", format="raw", **{field: [given]})
     expected = "a non-empty name containing only ASCII letters, digits, '.', '_' or '-'"
     assert error.code == "ERR_ARGUMENT"
     assert error.message == f"argument `{field}` must be {expected}; got {given}"
-    if field == "required_variables":
-        assert error.recovery_hints == [f"Pass `{field}` as {expected}."]
-        assert error.__cause__ is None
-    else:
-        document = assert_argument_document(error, field, expected, given)
-        assert document["cause"] == []
-
+    document = assert_argument_document(error, field, expected, given)
+    assert document["cause"] == []
 
 
 @pytest.mark.parametrize("exception", [RuntimeError, KeyboardInterrupt, SystemExit, MemoryError])
@@ -417,10 +380,9 @@ def test_value_type_names_bypass_hostile_metaclass_metadata(exception):
     class Value(metaclass=HostileMeta):
         pass
 
-    with pytest.raises(sc.ScComposeError) as raised:
-        sc.ConfiningRoot(Value())
-    assert raised.value.code == "ERR_ARGUMENT"
-    assert raised.value.message == "argument `path` must be a path; got Value"
+    error = expect_error(sc.ConfiningRoot.create(Value()), "ERR_ARGUMENT")
+    assert error.code == "ERR_ARGUMENT"
+    assert error.message == "argument `path` must be a path; got Value"
     assert calls == []
 
 
@@ -452,14 +414,13 @@ def test_exception_qualified_names_bypass_hostile_metaclass_metadata(exception, 
         def __fspath__(self):
             raise OriginalError()
 
-    with pytest.raises(sc.ScComposeError) as raised:
-        sc.ConfiningRoot(Value())
+    error = expect_error(sc.ConfiningRoot.create(Value()), "ERR_ARGUMENT")
     original = type.__getattribute__(OriginalError, "__qualname__")
     secondary = type.__getattribute__(SecondaryError, "__qualname__")
     expected = f"{original}: __str__ raised {secondary}" if fallback else f"{original}: controlled original text"
-    assert raised.value.code == "ERR_ARGUMENT"
-    assert raised.value.message == "argument `path` must be a path; got Value"
-    assert str(raised.value.__cause__) == expected
+    assert error.code == "ERR_ARGUMENT"
+    assert error.message == "argument `path` must be a path; got Value"
+    assert error.cause[0]["message"] == expected
     assert calls == ["original str"]
 
 
@@ -519,11 +480,10 @@ def test_failing_inherited_float_protocol_keeps_its_real_type_error_once():
     class Number(Base, metaclass=HidingMeta):
         pass
 
-    with pytest.raises(sc.ScComposeError) as raised:
-        sc.Renderer().render("hello", {"item": Number()})
-    assert raised.value.code == "ERR_ARGUMENT"
-    assert raised.value.message == "argument `value` must be a finite floating-point value; got Number"
-    assert str(raised.value.__cause__) == "TypeError: controlled float failure"
+    error = expect_error(sc.Renderer().render("hello", {"item": Number()}), "ERR_ARGUMENT")
+    assert error.code == "ERR_ARGUMENT"
+    assert error.message == "argument `value` must be a finite floating-point value; got Number"
+    assert error.cause == [{"message": "TypeError: controlled float failure"}]
     assert calls == ["float"]
 
 
