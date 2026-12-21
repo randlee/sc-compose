@@ -6,6 +6,8 @@ you can use it in a file, a pipeline, or another command. With no `--output`,
 the result goes to standard output. The same manual is available in the
 installed binary with `sc-compose help render`.
 
+On Unix, closed standard output behaves like `/dev/null` and rendering exits successfully without output; use `--output PATH` to write to a file and report write failures.
+
 ## Basic usage
 
 ```text
