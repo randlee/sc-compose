@@ -383,7 +383,7 @@ impl Renderer {
         close: &str,
         escape_mode: TemplateEscapeMode,
     ) -> Result<Self, ComposeError> {
-        let probe = format!("{open}x{close}");
+        let probe = format!("{open} x {close}");
         let (open, close) = (open.to_owned(), close.to_owned());
         let invalid = |error: minijinja::Error| {
             codes::err_val_argument("argument 'delimiters' is not valid").with_source(error)
@@ -394,8 +394,16 @@ impl Renderer {
                 .build()
                 .map_err(invalid)?;
             env.set_syntax(syntax);
-            // The engine decides what a delimiter pair is: one expression must render with it.
-            env.render_str(&probe, ()).map_err(invalid)?;
+            // The engine decides what a delimiter pair is: the pair must render one expression.
+            let rendered = env
+                .render_str(&probe, minijinja::context! { x => "ok" })
+                .map_err(invalid)?;
+            if rendered != "ok" {
+                return Err(
+                    codes::err_val_argument("argument 'delimiters' is not valid")
+                        .with_source(format!("the delimiters rendered {rendered:?}, not \"ok\"")),
+                );
+            }
             Ok(())
         })
     }
@@ -1405,13 +1413,30 @@ mod tests {
     #[test]
     fn bad_delimiters_are_an_argument_error_whose_source_is_the_engine_error() {
         let mode = || super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto);
-        for (open, close) in [
-            ("", ""),
-            ("", "}}"),
-            ("{%", "%}"),
-            (" ", " "),
-            ("{{", " }}"),
-            ("{{", "\t}}"),
+        for (open, close, engine) in [
+            ("", "", "invalid custom delimiters"),
+            ("", "}}", "invalid custom delimiters"),
+            ("{%", "%}", "invalid custom delimiters"),
+            (
+                "{{",
+                "",
+                "syntax error: unexpected end of variable block (in <string>:1)",
+            ),
+            (
+                " ",
+                " ",
+                "syntax error: unexpected end of input, expected end of variable block (in <string>:1)",
+            ),
+            (
+                "{{",
+                " }}",
+                "syntax error: unexpected `}`, expected end of variable block (in <string>:1)",
+            ),
+            (
+                "{{",
+                "\t}}",
+                "syntax error: unexpected `}`, expected end of variable block (in <string>:1)",
+            ),
         ] {
             let Err(error) = Renderer::with_delimiters(open, close, mode()) else {
                 panic!("{open:?} {close:?} is rejected");
@@ -1419,10 +1444,23 @@ mod tests {
             assert_eq!(error.code(), Some(crate::codes::ERR_VAL_ARGUMENT));
             assert_eq!(error.message(), "argument 'delimiters' is not valid");
             let cause = std::error::Error::source(&error).expect("the engine error is the source");
-            let engine = cause
-                .downcast_ref::<minijinja::Error>()
-                .expect("the source is minijinja's error");
-            assert!(!engine.to_string().is_empty(), "{open:?} {close:?}");
+            assert_eq!(cause.to_string(), engine, "{open:?} {close:?}");
+        }
+    }
+    #[test]
+    fn word_like_delimiter_pairs_the_engine_renders_are_accepted() {
+        let mode = || super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto);
+        for (open, close, template) in [
+            ("[[", "end]]", "[[ name end]]"),
+            ("a", "b", "a name b"),
+            ("{%x", "x%}", "{%x name x%}"),
+        ] {
+            let engine = Renderer::with_delimiters(open, close, mode())
+                .unwrap_or_else(|error| panic!("{open:?} {close:?}: {error}"));
+            let rendered = engine
+                .render(template, serde_json::json!({ "name": "Ada" }))
+                .unwrap();
+            assert_eq!(rendered, "Ada", "{open:?} {close:?}");
         }
     }
 }

@@ -233,7 +233,9 @@ fn append_json_record_with_lock(
             return Err(WriteError::new(
                 crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE,
                 crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE.message(),
-                Vec::new(),
+                vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
+                    path: output.to_path_buf(),
+                })],
             )
             .with_path(output));
         }
@@ -535,7 +537,7 @@ mod tests {
     }
 
     #[test]
-    fn append_rejects_missing_final_newline_with_the_path() {
+    fn append_rejects_missing_final_newline_with_path_hint() {
         let (_root, output) = temp_output("records.jsonl");
         std::fs::write(&output, "{\"old\":1}").unwrap();
         let result = result("{\"new\":2}", "template.json.j2");
@@ -555,7 +557,14 @@ mod tests {
             crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE
         );
         assert_eq!(error.diagnostic().path.as_deref(), Some(output.as_path()));
-        assert!(error.recovery_hints().is_empty());
+        assert_eq!(
+            error.recovery_hints(),
+            &[crate::RecoveryHint::new(
+                crate::RecoveryHintKind::InspectPath {
+                    path: output.clone()
+                }
+            )]
+        );
         assert_eq!(std::fs::read_to_string(&output).unwrap(), "{\"old\":1}");
     }
 

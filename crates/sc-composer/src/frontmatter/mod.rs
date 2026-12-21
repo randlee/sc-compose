@@ -57,6 +57,23 @@ mod tests {
     }
 
     #[test]
+    fn a_duplicate_required_variable_has_exactly_the_catalog_hint() {
+        let Err(error) =
+            parse_template_document("---\nrequired_variables: [a, a]\n---\nHello {{a}}\n")
+        else {
+            panic!("a repeated required variable is rejected")
+        };
+        assert_eq!(error.code(), Some(crate::codes::ERR_VAL_DUPLICATE));
+        assert!(crate::recovery_hints(&error).is_empty());
+        let hints = crate::hints(&error);
+        assert_eq!(hints.len(), 1);
+        assert_eq!(
+            hints[0].to_string(),
+            "Declare the variable once in frontmatter."
+        );
+    }
+
+    #[test]
     fn recognizes_declared_required_variables_map() {
         let parsed = parse_template_document(
             "---\nvariables:\n  name:\n    required: true\n---\nHello {{name}}\n",

@@ -91,17 +91,17 @@ fn validate_value_limits(value: &toml::Value, depth: usize) -> Result<(), Compos
 /// TOML 0.9.11 rejects duplicate keys before a seed runs and exposes no typed
 /// error kind. Keep this third-party wording dependency in one adapter so the
 /// existing duplicate-code tests reveal an incompatible TOML upgrade.
-fn is_duplicate_toml_error(message: &str) -> bool {
-    message.contains("duplicate key")
+fn is_duplicate_toml_error(error: &toml::de::Error) -> bool {
+    // `message()` is the parser's reason alone; `Display` also quotes the input line.
+    error.message().contains("duplicate key")
 }
 
 fn parse_document(source: &str, template: bool) -> Result<toml::Value, ComposeError> {
     toml::from_str::<toml::Value>(source).map_err(|error| {
-        let message = error.to_string();
-        if is_duplicate_toml_error(&message) {
+        if is_duplicate_toml_error(&error) {
             // The key is the input text at the error's typed span, never the error's own text.
             let context = error.span().and_then(|span| source.get(span)).map_or_else(
-                || "duplicate key in extracted input".to_owned(),
+                || crate::messages::DUPLICATE_KEY_UNNAMED.to_owned(),
                 |key| sc_error::fill(crate::messages::DUPLICATE_KEY_IN_EXTRACTED_INPUT, &[&key]),
             );
             ERRORS.duplicate.with_source(context, error)
@@ -159,6 +159,19 @@ mod tests {
             "{}",
             error.message()
         );
+    }
+
+    #[test]
+    fn input_text_that_says_duplicate_key_is_not_a_duplicate_key() {
+        let request = ExtractRequest::new(
+            "a = \"{{ x }}\"\n",
+            "a = \"duplicate key (unterminated)\n",
+            ExtractFormat::Toml,
+            &[],
+            &[],
+        );
+        let error = extract_toml(&request).unwrap_err();
+        assert_eq!(error.code(), Some(crate::codes::ERR_EXTRACT_TOML_MALFORMED));
     }
 
     #[test]

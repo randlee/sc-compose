@@ -120,3 +120,5 @@ pub(crate) const OF_THE_PASS: &str = "{located}:{located2} of the pass {pass} in
 
 /// Context for duplicate keys discovered in structured extraction input.
 pub(crate) const DUPLICATE_KEY_IN_EXTRACTED_INPUT: &str = "duplicate key in extracted input: {key}";
+pub(crate) const DUPLICATE_KEY_UNNAMED: &str = "duplicate key in extracted input";
+pub(crate) const DUPLICATE_MAPPING_KEY: &str = "duplicate mapping key `{key}`";

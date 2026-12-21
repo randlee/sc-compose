@@ -76,7 +76,7 @@ fn map_parse_error(
 ) -> ComposeError {
     if matches!(failure, Some(DecodeFailure::Duplicate)) {
         let context = duplicate_key.map_or_else(
-            || "duplicate key in extracted input".to_owned(),
+            || crate::messages::DUPLICATE_KEY_UNNAMED.to_owned(),
             |key| sc_error::fill(crate::messages::DUPLICATE_KEY_IN_EXTRACTED_INPUT, &[&key]),
         );
         ERRORS.duplicate.with_source(context, error)

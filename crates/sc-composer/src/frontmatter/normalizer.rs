@@ -42,13 +42,7 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
     let mut add_required_variable = |variable: String, section_name: &str| {
         let variable = parse_variable_name(&variable, section_name)?;
         if !seen.insert(variable.clone()) {
-            return Err(
-                crate::codes::err_val_duplicate(&variable).with_recovery_hint(RecoveryHint::new(
-                    RecoveryHintKind::ReviewConfiguration {
-                        key: "required_variables".to_owned(),
-                    },
-                )),
-            );
+            return Err(crate::codes::err_val_duplicate(&variable));
         }
         required_variables.push(variable);
         Ok::<(), ComposeError>(())

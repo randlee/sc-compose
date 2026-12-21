@@ -12,6 +12,7 @@ use serde_json::{Map, Number, Value};
 
 use super::VarFileDecodeError;
 use super::decode::integer;
+use crate::messages::DUPLICATE_MAPPING_KEY;
 
 /// The most nodes one document may expand to, aliases included.
 const MAX_NODES: usize = 1_000_000;
@@ -181,18 +182,20 @@ impl Builder {
         }
         match self.stack.last_mut() {
             Some(Frame::Sequence(_, items, _)) => items.push(value),
-            Some(Frame::Mapping(_, _, key @ None, _)) => match value {
-                Value::String(text) => *key = Some(text),
+            Some(Frame::Mapping(_, map, key @ None, _)) => match value {
+                Value::String(text) => {
+                    // Checked at the key, so the error is located at the key and names it.
+                    let repeated = map.contains_key(&text);
+                    let name = text.clone();
+                    *key = Some(text);
+                    if repeated {
+                        return Err(invalid(sc_error::fill(DUPLICATE_MAPPING_KEY, &[&name])));
+                    }
+                }
                 _ => return Err(shape("expected object/map keys to be strings")),
             },
             Some(Frame::Mapping(_, map, key, _)) => {
-                let name = key.take().unwrap_or_default();
-                if map.insert(name.clone(), value).is_some() {
-                    // The key stays in the frame so the path names it: `b.c`.
-                    let reason = format!("duplicate mapping key `{name}`");
-                    *key = Some(name);
-                    return Err(invalid(reason));
-                }
+                map.insert(key.take().unwrap_or_default(), value);
             }
             None => self.root = Some(value),
         }
