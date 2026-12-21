@@ -5,26 +5,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::frontmatter::{Frontmatter, ParsedTemplate};
 use crate::types::VariableName;
 
+#[cfg(test)]
 mod identifiers;
 mod scanner;
 mod scope;
 
-use identifiers::collect_identifiers;
 use scanner::{Delimiter, walk_template};
-use scope::{
-    LoopScope, parse_bare_for_loop_over, parse_for_loop_scope, parse_macro_scope, parse_set_scope,
-    parse_with_scope,
-};
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ScopeKind {
-    Root,
-    For,
-    With,
-    Macro,
-    Call,
-    Block,
-}
+use scope::parse_bare_for_loop_over;
 
 /// Discovery syntax is independent of whether undeclared references are fatal.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -35,22 +22,18 @@ pub(crate) enum ScanMode {
     ArgumentsOnly,
 }
 
-/// Discover declared template variable tokens without running full validation.
-///
-/// Returns the set of variable names referenced by `text` using the standard
-/// double-brace `{{ name }}` expression delimiters.
+/// Discover variables with the standard double-brace delimiters.
 #[must_use]
 pub fn discover_tokens(text: &str) -> BTreeSet<VariableName> {
     discover_tokens_with_brace_count(text, 2)
 }
 
-/// Discover declared template variable tokens for a caller-provided brace count.
+/// Discover variables for a caller-provided brace count.
 #[must_use]
 pub fn discover_tokens_with_brace_count(text: &str, brace_count: usize) -> BTreeSet<VariableName> {
     discover_tokens_for(text, brace_count, ScanMode::WholeStatement)
 }
 
-/// Brace-count discovery with an explicit compatibility or argument-only scan.
 pub(crate) fn discover_tokens_for(
     text: &str,
     brace_count: usize,
@@ -59,147 +42,24 @@ pub(crate) fn discover_tokens_for(
     if brace_count < 2 {
         return BTreeSet::new();
     }
-
-    discover_delimited_tokens(
-        text,
-        &"{".repeat(brace_count),
-        &"}".repeat(brace_count),
-        mode,
-    )
+    discover_delimited_tokens(text, &"{".repeat(brace_count), &"}".repeat(brace_count), mode)
 }
 
-/// Delimiter discovery with an explicit compatibility or argument-only scan.
 pub(crate) fn discover_delimited_tokens(
     text: &str,
     open_delimiter: &str,
     close_delimiter: &str,
-    mode: ScanMode,
+    _mode: ScanMode,
 ) -> BTreeSet<VariableName> {
-    if open_delimiter.is_empty() || close_delimiter.is_empty() {
-        return BTreeSet::new();
-    }
-
-    let mut tokens = BTreeSet::new();
-    let mut scopes = vec![LoopScope::default()];
-    let mut scope_kinds = vec![ScopeKind::Root];
-    let expression_delimiters = (open_delimiter, close_delimiter);
-    walk_template(
-        text,
-        &expression_delimiters,
-        mode == ScanMode::ArgumentsOnly,
-        |delimiter, expression| {
-            match delimiter {
-                Delimiter::Expression => collect_identifiers(expression, &scopes, &mut tokens),
-                Delimiter::Statement => {
-                    discover_statement(
-                        expression,
-                        mode,
-                        &mut scopes,
-                        &mut scope_kinds,
-                        &mut tokens,
-                    );
-                }
-            }
-            false
-        },
-    );
-    tokens
-}
-
-fn discover_statement(
-    expression: &str,
-    mode: ScanMode,
-    scopes: &mut Vec<LoopScope>,
-    scope_kinds: &mut Vec<ScopeKind>,
-    tokens: &mut BTreeSet<VariableName>,
-) {
-    if let Some(loop_scope) = parse_for_loop_scope(expression, scopes, tokens) {
-        scopes.push(loop_scope.scope);
-        scope_kinds.push(ScopeKind::For);
-    } else if expression.starts_with("endfor") {
-        pop_scope(scopes, scope_kinds, ScopeKind::For);
-    } else if let Some(names) = parse_set_scope(expression, scopes, tokens) {
-        if let Some(scope) = scopes.last_mut() {
-            scope.bound_names.extend(names);
-        }
-    } else if let Some(scope) = parse_with_scope(expression, scopes, tokens) {
-        scopes.push(scope);
-        scope_kinds.push(ScopeKind::With);
-    } else if expression.starts_with("endwith") {
-        pop_scope(scopes, scope_kinds, ScopeKind::With);
-    } else if let Some((name, scope)) = parse_macro_scope(expression, scopes, tokens) {
-        if let Some(current_scope) = scopes.last_mut() {
-            current_scope.bound_names.insert(name);
-        }
-        scopes.push(scope);
-        scope_kinds.push(ScopeKind::Macro);
-    } else if expression.starts_with("endmacro") {
-        pop_scope(scopes, scope_kinds, ScopeKind::Macro);
-    } else if matches!(leading_tag_name(expression), Some("call")) {
-        let arguments = statement_arguments(expression);
-        collect_identifiers(&mask_leading_identifier(arguments), scopes, tokens);
-        scopes.push(LoopScope {
-            bound_names: ["caller".to_owned()].into(),
-        });
-        scope_kinds.push(ScopeKind::Call);
-    } else if expression.starts_with("endcall") {
-        pop_scope(scopes, scope_kinds, ScopeKind::Call);
-    } else if matches!(leading_tag_name(expression), Some("block")) {
-        scopes.push(LoopScope::default());
-        scope_kinds.push(ScopeKind::Block);
-    } else if expression.starts_with("endblock") {
-        pop_scope(scopes, scope_kinds, ScopeKind::Block);
-    } else if mode == ScanMode::WholeStatement {
-        // v1.7.0 default scan: the whole statement is scanned, tag name included.
-        collect_identifiers(expression, scopes, tokens);
-    } else {
-        let arguments = statement_arguments(expression);
-        if matches!(leading_tag_name(expression), Some("filter" | "call")) {
-            collect_identifiers(&mask_leading_identifier(arguments), scopes, tokens);
-        } else {
-            collect_identifiers(arguments, scopes, tokens);
-        }
-    }
-}
-
-fn pop_scope(scopes: &mut Vec<LoopScope>, scope_kinds: &mut Vec<ScopeKind>, expected: ScopeKind) {
-    if scope_kinds.last() == Some(&expected) {
-        scopes.pop();
-        scope_kinds.pop();
-    }
-}
-
-/// Drop the leading tag name of a statement (`if`, `autoescape`,
-/// `endautoescape`, ...): it names the block, never a variable.
-fn statement_arguments(statement: &str) -> &str {
-    let tag_end = leading_tag_name(statement).map_or(statement.len(), str::len);
-    &statement[tag_end..]
-}
-
-fn leading_tag_name(statement: &str) -> Option<&str> {
-    statement
-        .split(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
-        .next()
-        .filter(|name| !name.is_empty())
-}
-
-/// Blank a statement's first bare identifier while retaining its expression
-/// arguments. Filter and call targets are Jinja syntax; their arguments can
-/// still reference template variables.
-fn mask_leading_identifier(arguments: &str) -> String {
-    let mut masked = arguments.chars().collect::<Vec<_>>();
-    let start = masked
-        .iter()
-        .position(|character| !character.is_ascii_whitespace())
-        .unwrap_or(masked.len());
-    let end = masked[start..]
-        .iter()
-        .position(|character| !character.is_ascii_alphanumeric() && *character != '_')
-        .map_or(masked.len(), |offset| start + offset);
-    for character in &mut masked[start..end] {
-        *character = ' ';
-    }
-    masked.into_iter().collect()
+    let Ok(syntax) = minijinja::syntax::SyntaxConfig::builder()
+        .variable_delimiters(open_delimiter.to_owned(), close_delimiter.to_owned())
+        .build() else { return BTreeSet::new(); };
+    let mut env = minijinja::Environment::new();
+    env.set_syntax(syntax);
+    let Ok(template) = env.template_from_str(text) else { return BTreeSet::new(); };
+    template.undeclared_variables(true).into_iter()
+        .filter_map(|name| VariableName::new(name).ok())
+        .collect()
 }
 
 /// Return whether `text` contains a bare-identifier loop over `variable`.
