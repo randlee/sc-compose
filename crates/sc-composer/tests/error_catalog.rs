@@ -13,6 +13,43 @@ fn committed_catalog_matches_the_linked_catalog() {
 }
 
 #[test]
+fn every_class_is_described() {
+    let catalog = &sc_composer::codes::CATALOG;
+    assert_eq!(
+        catalog.class_descriptions.len(),
+        sc_composer::codes::CLASSES.len()
+    );
+    assert!(
+        catalog
+            .class_descriptions
+            .iter()
+            .all(|text| !text.is_empty())
+    );
+}
+
+#[test]
+fn every_detail_placeholder_is_documented() {
+    let mut checked = 0;
+    for entry in sc_composer::codes::CATALOG.errors {
+        if !entry.code.params().contains(&"detail") {
+            continue;
+        }
+        let detail = entry
+            .placeholders
+            .iter()
+            .find(|item| item.name == "detail")
+            .unwrap();
+        assert_eq!(detail.kind, "text", "{}", entry.code.wire());
+        assert!(!detail.description.is_empty(), "{}", entry.code.wire());
+        checked += 1;
+    }
+    assert!(
+        checked >= 35,
+        "only {checked} detail placeholders were checked"
+    );
+}
+
+#[test]
 fn committed_snapshots_refuse_to_replace_existing_files() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("catalog.json");
