@@ -509,6 +509,23 @@ Each adapter maps `Error` to its exception, error record or `--json` object from
 consumer adopts it, not in phase aa (Hexide default 17). A `detail` that crosses a binding is
 converted by the adapter that knows its type; `Debug` never prints a detail.
 
+### D9. Standard codes, one error document, no uncoded errors (amendment, Rand 2026-12-21)
+
+This amendment applies ADR-HEX-0003 (randlee/hexide#21). Where it conflicts with D3 or D8, it supersedes them.
+
+1. `sc-error` defines generic standard codes with helpers. None of them names anything from sc-compose:
+   - internal: `Error::internal`, for a panic caught at an adapter boundary;
+   - argument: `Error::argument(name, expected, given)`;
+   - I/O: `From<std::io::Error>`, with the path in details;
+   - usage: `Error::usage`.
+   A library code that duplicates a standard code is deleted in favour of the standard one.
+2. `Error::uncoded` is removed. Every error carries a code.
+3. `sc-error` owns the one serialised form of an error, `Error::to_json`, and stays free of dependencies. The CLI `--json` error, the Python value and any HTTP body emit that same document for the same failure. No adapter formats, rewords or reclassifies an error.
+4. Python bindings return `T | ScError` and raise no exception for a library failure. `ScError` exposes the error unchanged. The class-to-exception tables and the per-class exception types are removed.
+5. Every adapter catches a panic at its boundary and returns it as the internal standard code.
+6. A class override (`with_class`) is used only where no standard or library code fits, and each remaining override is listed here.
+7. Wire names that change under this amendment ship in one breaking release, with a CHANGELOG entry. Consumers named for a matching change: atm-bd.
+
 ## Prototype gate
 
 Settled by the prototypes (sc-error `f15ee556 356958b0 699cd4e7 2decea00`, 474 production lines by sc-lint 0.8.9, 548 with the compile-time placeholder check of D1;
