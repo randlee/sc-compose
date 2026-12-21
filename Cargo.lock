@@ -808,7 +808,6 @@ dependencies = [
  "tempfile",
  "time",
  "toml",
- "yaml_serde",
 ]
 
 [[package]]
@@ -827,7 +826,6 @@ dependencies = [
  "thiserror",
  "time",
  "toml",
- "yaml_serde",
 ]
 
 [[package]]

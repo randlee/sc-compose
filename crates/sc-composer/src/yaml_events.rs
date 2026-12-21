@@ -658,9 +658,8 @@ pub enum YamlMappingError {
 pub fn parse_yaml_mapping(
     text: &str,
 ) -> Result<serde_json::Map<String, serde_json::Value>, YamlMappingError> {
-    let entries = match parse(text, Policy::FRONTMATTER) {
-        Ok(Some(Yaml::Map(entries, _))) => entries,
-        _ => return Err(YamlMappingError::Malformed),
+    let Ok(Some(Yaml::Map(entries, _))) = parse(text, Policy::FRONTMATTER) else {
+        return Err(YamlMappingError::Malformed);
     };
     entries
         .into_iter()
