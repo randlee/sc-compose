@@ -180,6 +180,11 @@ fn to_json(value: impl serde::Serialize) -> Result<serde_json::Value, CommandErr
     serde_json::to_value(value).map_err(|error| CommandError::usage(error.into()))
 }
 
+/// The escaped coded line of a diagnostic for the terminal.
+fn warning_line(warning: impl Into<sc_composer_beads::BeadDiagnostic>) -> String {
+    escape_human_text(&warning.into().coded_message())
+}
+
 fn print_receipt_output(
     receipt: &BeadComposeReceipt,
     error: Option<&sc_composer_beads::BeadDiagnostic>,
@@ -207,11 +212,7 @@ fn print_receipt_output(
         || {
             let values = if let Some(error) = error {
                 for warning in &warnings {
-                    eprintln!(
-                        "{}: {}",
-                        warning.code.wire(),
-                        escape_human_text(&warning.message)
-                    );
+                    eprintln!("{}", warning_line(warning));
                 }
                 vec![to_json(error)?]
             } else {
@@ -245,7 +246,7 @@ fn print_bead_error(
         )?;
     } else {
         if let Some(warning) = sc_composer_beads::cleanup_warning(error) {
-            eprintln!("{}: {}", warning.code, escape_human_text(&warning.message));
+            eprintln!("{}", warning_line(warning));
         }
         eprintln!(
             "{}",
@@ -258,11 +259,7 @@ fn print_bead_error(
 /// Present the library's canonical error envelope without duplicating its recovery rules.
 fn human_bead_error(error: &BeadComposeError) -> Result<String, serde_json::Error> {
     let envelope = serde_json::to_value(ErrorJson(error))?;
-    let mut output = format!(
-        "{}: {}",
-        sc_composer_beads::error_code(error),
-        escape_human_text(&error.to_string())
-    );
+    let mut output = warning_line(sc_composer_beads::BeadDiagnostic::from_error(error));
     if let Some(source) =
         std::error::Error::source(error).filter(|_| error.code() == codes::BEADS_WHERE_FAILED)
     {
@@ -582,6 +579,33 @@ mod tests {
             human_bead_error(&error)
                 .unwrap()
                 .contains(sc_composer_beads::error_code(&error))
+        );
+    }
+
+    #[test]
+    fn warning_line_is_the_escaped_coded_message_for_both_diagnostic_types() {
+        let bead = sc_composer_beads::BeadDiagnostic {
+            code: "WARN_BEADS_STAGING_CLEANUP".into(),
+            message: "denied\u{1b}[2J".into(),
+            details: None,
+            recovery: None,
+        };
+        let composer = sc_composer::Diagnostic::new(
+            sc_composer::DiagnosticSeverity::Warning,
+            sc_composer::codes::WARN_BEADS_STAGING_CLEANUP,
+            "denied\u{1b}[2J",
+        );
+        let expected = "WARN_BEADS_STAGING_CLEANUP: denied\\u{001B}[2J";
+        assert_eq!(super::warning_line(bead), expected);
+        assert_eq!(super::warning_line(&composer), expected);
+    }
+
+    #[test]
+    fn error_line_is_the_presented_diagnostic() {
+        let error = graph_scope_mismatch(GraphIdField::Parent, "other-parent");
+        assert_eq!(
+            human_bead_error(&error).unwrap().lines().next().unwrap(),
+            super::warning_line(sc_composer_beads::BeadDiagnostic::from_error(&error))
         );
     }
 
