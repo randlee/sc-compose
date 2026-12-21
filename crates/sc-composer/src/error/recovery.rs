@@ -13,6 +13,16 @@ impl RecoveryHint {
     pub const fn new(kind: RecoveryHintKind) -> Self {
         Self { kind }
     }
+
+    /// An `inspect path` hint, or none when the path is empty (there is nothing to inspect).
+    #[must_use]
+    pub fn inspect_path(path: &std::path::Path) -> Option<Self> {
+        (!path.as_os_str().is_empty()).then(|| {
+            Self::new(RecoveryHintKind::InspectPath {
+                path: path.to_path_buf(),
+            })
+        })
+    }
 }
 
 /// Structured recovery-hint payload.

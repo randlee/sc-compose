@@ -1003,16 +1003,8 @@
             "class": "CONFIG",
             "severity": "error",
             "message": "",
-            "details": {
-              "hint_kinds": [
-                {
-                  "kind": "run_command",
-                  "command": "sc-compose help --list"
-                }
-              ]
-            },
+            "details": {},
             "hints": [
-              "run `sc-compose help --list`",
               "Use one of the topics the error lists."
             ],
             "cause": []

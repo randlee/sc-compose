@@ -385,20 +385,17 @@ fn default_pack_name(source: &Path) -> String {
 
 fn example_name_collision_error(name: &str, mut paths: Vec<PathBuf>) -> PackError {
     paths.sort();
-    review(
-        sc_composer::codes::err_config_pack_not_renderable(sc_error::fill(
-            EXAMPLE_PACK_NAME,
-            &[
-                &name,
-                &paths
-                    .iter()
-                    .map(|path| path.display().to_string())
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            ],
-        )),
-        "rename one colliding example",
-    )
+    sc_composer::codes::err_config_pack_not_renderable(sc_error::fill(
+        EXAMPLE_PACK_NAME,
+        &[
+            &name,
+            &paths
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", "),
+        ],
+    ))
 }
 
 fn load_manifest(path: &Path) -> Result<TemplateManifest> {
@@ -439,20 +436,9 @@ fn resolve_template_entrypoint(path: &Path) -> Result<PathBuf> {
 
     match templates.len() {
         1 => Ok(templates.remove(0)),
-        count => {
-            let hint = if count == 0 {
-                "add a root .j2 file"
-            } else {
-                "keep exactly one root .j2 file"
-            };
-            Err(review(
-                sc_composer::codes::err_config_pack_not_renderable(sc_error::fill(
-                    PACK_NOT_RENDERABLE,
-                    &[&path.display(), &count],
-                )),
-                hint,
-            ))
-        }
+        count => Err(sc_composer::codes::err_config_pack_not_renderable(
+            sc_error::fill(PACK_NOT_RENDERABLE, &[&path.display(), &count]),
+        )),
     }
 }
 
@@ -461,16 +447,11 @@ fn copy_import(source: &Path, destination: &Path) -> Result<()> {
         if error.kind() == std::io::ErrorKind::AlreadyExists {
             with_recovery(
                 sc_composer::codes::err_config_template_exists(destination.display()),
-                sc_composer::RecoveryHints(vec![
-                    sc_composer::RecoveryHint::new(sc_composer::RecoveryHintKind::InspectPath {
-                        path: destination.to_path_buf(),
-                    }),
-                    sc_composer::RecoveryHint::new(
-                        sc_composer::RecoveryHintKind::ReviewConfiguration {
-                            key: "delete the existing template or use a different name".to_owned(),
-                        },
-                    ),
-                ]),
+                sc_composer::RecoveryHints(
+                    sc_composer::RecoveryHint::inspect_path(destination)
+                        .into_iter()
+                        .collect(),
+                ),
             )
         } else {
             ctx(destination)(error)
@@ -610,6 +591,15 @@ mod failure_regressions {
         std::fs::create_dir(&destination).unwrap();
         let error = copy_import(&source, &destination).unwrap_err();
         assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS);
+        assert_eq!(
+            error.fields().hints,
+            [
+                format!("inspect {}", destination.display()),
+                sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS
+                    .hint()
+                    .to_owned(),
+            ]
+        );
     }
 
     #[test]

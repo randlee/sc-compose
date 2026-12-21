@@ -9,7 +9,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-use crate::{ComposeResult, OutputFormat, RecoveryHint, RecoveryHintKind, check_rendered_output};
+use crate::{ComposeResult, OutputFormat, RecoveryHint, check_rendered_output};
 
 /// Options for persisting or previewing a completed composition.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -172,9 +172,7 @@ fn append_json_record_with_lock(
             return Err(write_error(
                 crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE,
                 crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE.message(),
-                vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
-                    path: output.to_path_buf(),
-                })],
+                RecoveryHint::inspect_path(output).into_iter().collect(),
             )
             .with_field("path", output));
         }
@@ -239,9 +237,7 @@ fn append_failure(
                     &crate::escape_human_text(&output.display().to_string()),
                 ],
             ),
-            vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: output.to_path_buf(),
-            })],
+            RecoveryHint::inspect_path(output).into_iter().collect(),
         )
         .with_field("path", output)
         .with_source(error),
@@ -516,6 +512,12 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_path_gets_no_inspect_path_hint() {
+        assert!(crate::RecoveryHint::inspect_path(std::path::Path::new("")).is_none());
+        assert!(crate::RecoveryHint::inspect_path(std::path::Path::new("out.jsonl")).is_some());
+    }
+
+    #[test]
     fn append_rejects_missing_final_newline_with_path_hint() {
         let (_root, output) = temp_output("records.jsonl");
         std::fs::write(&output, "{\"old\":1}").unwrap();
@@ -543,6 +545,20 @@ mod tests {
                     path: output.clone()
                 }
             )]
+        );
+        // The emitted hints: the path the site knows, then the catalog hint, each once.
+        let emitted: Vec<String> = crate::hints(&sc_error::Error::from(error))
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(
+            emitted,
+            [
+                format!("inspect {}", output.display()),
+                crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE
+                    .hint()
+                    .to_owned(),
+            ]
         );
         assert_eq!(std::fs::read_to_string(&output).unwrap(), "{\"old\":1}");
     }

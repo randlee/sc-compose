@@ -93,7 +93,7 @@ fn symlink_loop_is_not_a_missing_store_or_pack() {
 
 #[test]
 fn recovery_distinguishes_collisions_missing_and_multiple_templates() {
-    use sc_composer::{RecoveryHintKind, codes};
+    use sc_composer::codes;
     let root = temp_root("pack-test");
     let examples = root.join("examples");
     std::fs::create_dir(&examples).unwrap();
@@ -101,17 +101,6 @@ fn recovery_distinguishes_collisions_missing_and_multiple_templates() {
         std::fs::write(examples.join(name), "hello").unwrap();
     }
     let collision = TemplateStore::examples(examples).list().unwrap_err();
-    assert_eq!(
-        collision.fields().hints,
-        [
-            "review configuration: rename one colliding example".to_owned(),
-            codes::ERR_CONFIG_PACK_NOT_RENDERABLE.hint().to_owned(),
-        ]
-    );
-    let hints = sc_composer::recovery_hints(&collision);
-    assert!(
-        matches!(&hints[0].kind, RecoveryHintKind::ReviewConfiguration { key } if key.contains("rename"))
-    );
     let templates = root.join("templates");
     std::fs::create_dir_all(templates.join("empty")).unwrap();
     std::fs::create_dir_all(templates.join("many")).unwrap();
@@ -120,17 +109,20 @@ fn recovery_distinguishes_collisions_missing_and_multiple_templates() {
     let store = TemplateStore::templates(templates);
     let empty = store.get_template("empty").unwrap_err();
     let many = store.get_template("many").unwrap_err();
-    assert_eq!(empty.code(), codes::ERR_CONFIG_PACK_NOT_RENDERABLE);
-    assert_eq!(many.code(), codes::ERR_CONFIG_PACK_NOT_RENDERABLE);
+    for error in [&collision, &empty, &many] {
+        assert_eq!(error.code(), codes::ERR_CONFIG_PACK_NOT_RENDERABLE);
+        assert!(sc_composer::recovery_hints(error).is_empty());
+        assert_eq!(
+            error.fields().hints,
+            [codes::ERR_CONFIG_PACK_NOT_RENDERABLE.hint()]
+        );
+    }
+    assert_ne!(empty.message(), many.message());
+    assert_ne!(collision.message(), many.message());
     assert!(
-        matches!(&sc_composer::recovery_hints(&empty)[0].kind, RecoveryHintKind::ReviewConfiguration { key } if key.contains("add"))
-    );
-    assert!(
-        matches!(&sc_composer::recovery_hints(&many)[0].kind, RecoveryHintKind::ReviewConfiguration { key } if key.contains("one"))
-    );
-    assert_ne!(
-        sc_composer::recovery_hints(&empty),
-        sc_composer::recovery_hints(&many)
+        collision.message().contains("demo"),
+        "{}",
+        collision.message()
     );
 }
 

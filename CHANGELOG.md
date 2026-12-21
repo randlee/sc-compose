@@ -56,8 +56,41 @@ All notable changes to this project will be documented in this file.
 - A direct-pour formula operand that names no existing file or registry formula and is not a valid formula name (for example `..`, `-x`, `a/b`) reports `BEADS_GRAPH_ID_INVALID` instead of `BEADS_DIRECT_SOURCE_FAILED`; exit status is unchanged.
 - Layered sc-compose configuration supplies read roots and optional path overrides to the CLI and Python bindings.
 
+### Behavior changes
+
+- A lone `-` as a YAML flow-collection entry (`[-]`, `{a: -}`) in a `--var-file` is invalid YAML 1.2 and now fails with `ERR_CONFIG_PARSE` (a configuration-class code, exit 3 from `render --var-file`). v1.9.0 and earlier accepted it. Scope: var-files only; frontmatter and `extract --format yaml` still accept it.
+
+### Error code changes
+
+Codes are contract. Each row is a failure whose code changed from v1.9.0 (the old code was wrong for that failure). Evidence: the fuzz run 13 two-binary run (v1.9.0 against this branch); rows marked "source" come from a comparison with the v1.9.0 source.
+
+| Command or call | Old code | New code |
+|---|---|---|
+| `sc-compose templates add <missing source>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
+| `sc-compose frontmatter-init --file <missing file>` with a bare relative filename such as `nofile.md` (an absolute path, or a relative path with a directory component, is unchanged) | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
+| `sc-compose frontmatter-init --file <missing parent directory>` | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
+| `sc-compose frontmatter-init --file <directory>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
+| `sc-compose frontmatter-init --file <file that already has frontmatter>` with a bare relative filename such as `has.md` (an absolute path is unchanged) | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READONLY` |
+| `sc-compose frontmatter-init --file <file that already has frontmatter>` with a relative path that has a directory component, such as `fm/has.md` | `ERR_RESOLVE_NOT_FOUND` | `ERR_CONFIG_READONLY` |
+| `sc-compose template-init --file <directory>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
+| `sc-compose init --root <root with an unreadable subdirectory>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
+| `sc-compose render --var-file <YAML integer above u64::MAX>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
+| `sc-compose render --var-file <YAML integer below i64::MIN>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
+| `sc-compose render --var-file <nesting deeper than 128>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
+| `sc-compose render --var-file <top-level non-string key, such as 1: x>` | `ERR_CONFIG_VARFILE` | `ERR_VAL_OBJECT_SHAPE` (configuration class, exit 3) |
+| `sc-compose render --var-file` with `v: [-]` | none (exit 0) | `ERR_CONFIG_PARSE` |
+| `sc-compose render --var a=1 --pass 1` without `--all` | none (exit 0) | `ERR_CONFIG_PARSE` |
+| `sc-compose extract --format raw` with a static mismatch | `ERR_EXTRACT_UNSUPPORTED` | `ERR_EXTRACT_RAW_STATIC_MISMATCH` |
+| `sc-compose render` of a template that calls `raise_exception` | `ERR_RENDER_TEMPLATE` | `ERR_RENDER_RAISED` |
+| Python `extract_variables(include=..., exclude=...)` with an invalid filter entry (source) | `ERR_EXTRACT_INVALID_REQUEST` (`ScConfigError`) | `ERR_VAL_ARGUMENT` (`ScValidationError`) |
+| Python call with a wrong-type or wrong-shape argument (non-dict variables or metadata, invalid variable name, non-finite float, non-string object key, non-integer pass number) (source) | no code (`ScValidationError`) | `ERR_VAL_ARGUMENT` (`ScValidationError`) |
+| Rust `Renderer::with_delimiters` and Python `with_delimiters` with a pair the engine cannot use (source) | no code | `ERR_VAL_ARGUMENT` |
+
+Not changed in 1.10.0: Python `template_init(path, passes)` with a wrongly typed `passes` (for example `'abc'`) still raises `ScConfigError` with `ERR_CONFIG_PARSE`.
+
 ### Fixed
 
+- `frontmatter-init` on a valid file succeeds when it is given as a relative path. v1.9.0 failed a bare relative filename such as `ok.md` with `ERR_CONFIG_PARSE` (`failed to canonicalize root`), and a relative path with a directory component such as `fm2/ok.md` with `ERR_RESOLVE_NOT_FOUND`.
 - Template-edit content read failures and workspace template-directory scan failures now report `ERR_CONFIG_READ` instead of `ERR_CONFIG_PARSE`; malformed input still reports `ERR_CONFIG_PARSE`.
 - Beads request validation checks all variable names before values, restoring the v1.9.0 error precedence when both are invalid.
 - Windows Beads allowed-root path errors omit the verbatim path prefix.
@@ -69,7 +102,7 @@ All notable changes to this project will be documented in this file.
 - Beads `BeadComposeError::RenderFailed` retains its underlying error source.
 - Report error messages no longer repeat their causes; causes remain available through error sources and the `cause` field.
 
-- Examples and template pack listings report `ERR_RENDER_WRITE` and exit status 2 when stdout cannot be written; templates list exited 3 in v1.9.0.
+- Commands report `ERR_RENDER_WRITE` and exit 2 on a broken stdout pipe (v1.9.0 panicked with exit 101).
 
 - Lint findings template paths no longer show the Windows verbatim prefix.
 

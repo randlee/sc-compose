@@ -35,7 +35,7 @@ pub(crate) fn run_templates_render(
     let store = templates_store(context)?;
     let pack = store
         .get_template(name)?
-        .ok_or_else(|| pack_not_found_error("template", name, "sc-compose templates list"))?;
+        .ok_or_else(|| pack_not_found_error("template", name))?;
     let mut request = build_named_request(&pack, &args.input, read_block_pair(&args.render)?)?;
     context.apply_roots(&mut request);
     execute_render(&request, &args.render, observer, context)
