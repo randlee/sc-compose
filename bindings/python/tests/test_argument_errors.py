@@ -209,10 +209,13 @@ def test_argument_rows(row, kind, tmp_path):
     document = assert_argument_document(error, row["name"], row["expected"], given)
     semantic = kind == "str" and row["id"] in {
         "lint_templates.templates", "extract_variables.include", "extract_variables.exclude",
+        "ComposePolicy.allowed_roots", "ComposePolicy.passes",
+        "PassConfig.required_variables", "LoadedTemplateRequest.supporting_templates",
     }
     semantic = semantic or row["id"] in {
         "render_template.context", "validate_input_value.value",
         "report_render_many.template_without_family",
+        "value.depth", "value.float", "value.unsupported",
     }
     if semantic:
         assert document["cause"] == []
@@ -221,6 +224,8 @@ def test_argument_rows(row, kind, tmp_path):
         assert set(document["cause"][0]) == {"message"}
         native = document["cause"][0]["message"]
         exception = "OverflowError" if kind in {"neg", "big"} else "TypeError"
+        if row["id"] == "value.string":
+            exception = "UnicodeEncodeError"
         assert native.startswith(f"{exception}: ")
         assert native != f"{exception}: "
 
