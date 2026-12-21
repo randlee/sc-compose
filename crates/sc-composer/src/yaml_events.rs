@@ -597,8 +597,23 @@ fn key_signature(value: &Yaml) -> String {
         Yaml::Scalar(_, Resolved::Bool(value), _) => format!("bool:{value}"),
         Yaml::Scalar(_, Resolved::Int(value), _) => format!("int:{value}"),
         Yaml::Scalar(_, Resolved::Float(value), _) => format!("float:{:016x}", value.to_bits()),
-        Yaml::Scalar(text, Resolved::Str, _) => format!("str:{text}"),
-        Yaml::Seq(_, _) | Yaml::Map(_, _) => format!("complex:{value:?}"),
+        Yaml::Scalar(text, Resolved::Str, _) => format!("str:{text:?}"),
+        Yaml::Seq(items, _) => format!(
+            "seq:[{}]",
+            items
+                .iter()
+                .map(key_signature)
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        Yaml::Map(entries, _) => {
+            let mut entries = entries
+                .iter()
+                .map(|(key, value)| format!("{}=>{}", key_signature(key), key_signature(value)))
+                .collect::<Vec<_>>();
+            entries.sort_unstable();
+            format!("map:{{{}}}", entries.join(","))
+        }
         Yaml::Tagged(_, value, _) => key_signature(value),
     }
 }
@@ -650,6 +665,133 @@ pub(crate) fn plain_scalar_is_string(text: &str) -> bool {
         && bool_literal(text).is_none()
         && int_literal(text).is_none()
         && float_literal(text).is_none()
+}
+
+/// Return root mapping keys without decoding nested values. This is used to
+/// distinguish a stacked frontmatter block from rendered YAML body even when
+/// a nested value contains a duplicate key.
+pub(crate) fn root_string_keys(input: &str) -> Option<Vec<String>> {
+    let mut scanner = RootKeyScanner::default();
+    for event in Parser::new_from_str(input) {
+        let (event, _) = event.ok()?;
+        scanner.push(event)?;
+    }
+    scanner.finish()
+}
+
+#[derive(Default)]
+struct RootKeyScanner {
+    frames: Vec<RootFrame>,
+    root_is_mapping: bool,
+    root_started: bool,
+    keys: Vec<String>,
+}
+
+impl RootKeyScanner {
+    fn push(&mut self, event: Event<'_>) -> Option<()> {
+        match event {
+            Event::MappingStart(_, _) => self.open_mapping()?,
+            Event::SequenceStart(_, _) => self.open_sequence()?,
+            Event::Scalar(value, style, _, tag) => {
+                self.scalar(value.into_owned(), style, tag.as_deref())?;
+            }
+            Event::Alias(_) => {
+                if self.root_key_is_next() {
+                    return None;
+                }
+                consume_root_node(&mut self.frames);
+            }
+            Event::MappingEnd | Event::SequenceEnd => {
+                self.frames.pop()?;
+            }
+            Event::Nothing
+            | Event::StreamStart
+            | Event::StreamEnd
+            | Event::DocumentStart(_)
+            | Event::DocumentEnd => {}
+        }
+        Some(())
+    }
+
+    fn open_mapping(&mut self) -> Option<()> {
+        if self.frames.is_empty() {
+            if self.root_started {
+                return None;
+            }
+            self.root_started = true;
+            self.root_is_mapping = true;
+        } else if self.root_key_is_next() {
+            return None;
+        }
+        consume_root_node(&mut self.frames);
+        self.frames.push(RootFrame::Mapping {
+            expecting_key: true,
+        });
+        Some(())
+    }
+
+    fn open_sequence(&mut self) -> Option<()> {
+        if self.frames.is_empty() {
+            if self.root_started {
+                return None;
+            }
+            self.root_started = true;
+        } else if self.root_key_is_next() {
+            return None;
+        }
+        consume_root_node(&mut self.frames);
+        self.frames.push(RootFrame::Sequence);
+        Some(())
+    }
+
+    fn scalar(&mut self, text: String, style: ScalarStyle, tag: Option<&Tag>) -> Option<()> {
+        if self.frames.is_empty() {
+            if self.root_started {
+                return None;
+            }
+            self.root_started = true;
+        } else if self.root_key_is_next() {
+            let is_string = match tag {
+                Some(tag) if tag.is_yaml_core_schema() => tag.suffix == "str",
+                Some(_) => false,
+                None if style == ScalarStyle::Plain => plain_scalar_is_string(&text),
+                None => true,
+            };
+            if !is_string {
+                return None;
+            }
+            self.keys.push(text);
+            consume_root_node(&mut self.frames);
+            return Some(());
+        }
+        consume_root_node(&mut self.frames);
+        Some(())
+    }
+
+    fn root_key_is_next(&self) -> bool {
+        self.frames.len() == 1
+            && matches!(
+                self.frames.last(),
+                Some(RootFrame::Mapping {
+                    expecting_key: true
+                })
+            )
+    }
+
+    fn finish(self) -> Option<Vec<String>> {
+        (self.root_started && self.root_is_mapping && self.frames.is_empty()).then_some(self.keys)
+    }
+}
+
+enum RootFrame {
+    Mapping { expecting_key: bool },
+    Sequence,
+}
+
+fn consume_root_node(frames: &mut [RootFrame]) {
+    if let Some(RootFrame::Mapping { expecting_key }) = frames.last_mut() {
+        *expecting_key = !*expecting_key;
+    }
 }
 
 /// Parse an integer literal with the shared i64/u64 range contract.
