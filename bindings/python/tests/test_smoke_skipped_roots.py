@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 import sc_compose
+from _errors import expect_error
 
 
 def test_smoke_escape_under_a_skipped_root(
@@ -17,8 +18,8 @@ def test_smoke_escape_under_a_skipped_root(
         "[allowed_roots]\nblocked = 'missing'\n", encoding="utf-8"
     )
     with pytest.warns(UserWarning, match="root blocked does not exist"):
-        with pytest.raises(sc_compose.ScIncludeError) as raised:
-            sc_compose.reports_smoke(root, fixture="fixture.j2", vars="vars.json")
-    assert raised.value.code == "ERR_INCLUDE_ESCAPE"
-    assert "Allowed roots" not in raised.value.message
-    assert raised.value.recovery_hints
+        raised = expect_error(sc_compose.reports_smoke(root, fixture="fixture.j2", vars="vars.json"), "ERR_INCLUDE_ESCAPE")
+    assert raised.code == "ERR_INCLUDE_ESCAPE"
+    assert raised.class_name == "INCLUDE"
+    assert "Allowed roots" not in raised.message
+    assert raised.hints

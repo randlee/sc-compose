@@ -11,9 +11,15 @@ import sc_compose
 
 from _cli import cli_payload as _cli_payload
 from _cli import cli_run as _cli_run
+from _errors import assert_document, expect_error
 
 
 OPERATIONS = ["init", "smoke", "index", "verify", "many", "catalog", "finalize", "spec", "publish"]
+
+
+def _cause_messages(causes: list[dict]) -> list[str]:
+    return [message for cause in causes for message in
+            [cause["message"], *_cause_messages(cause.get("cause", []))]]
 
 
 def _write(root: Path, path: str, text: str) -> None:
@@ -102,19 +108,27 @@ def test_reports_cli_parity(tmp_path: Path, operation: str, sc_compose_cli: Path
 
 def test_report_failures_keep_cli_codes(tmp_path: Path, sc_compose_cli: Path) -> None:
     _cli_payload(sc_compose_cli, "reports", "init", "--root", str(tmp_path), "--json")
-    with pytest.raises(sc_compose.ScComposeError) as caught:
-        sc_compose.reports_verify(tmp_path)
+    caught = expect_error(sc_compose.reports_verify(tmp_path), "ERR_ARGUMENT")
+    assert caught.class_name == "ARGUMENT"
     output = _cli_run(sc_compose_cli, "reports", "verify", "--root", str(tmp_path), "--json")
     assert output.returncode != 0
-    assert caught.value.code == json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_ARGUMENT"
-    with pytest.raises(sc_compose.ScComposeError) as missing:
-        sc_compose.report_render_many(tmp_path, id="none", glob="*.txt", output_dir="out")
-    assert missing.value.code == "ERR_ARGUMENT"
-    assert missing.value.recovery_hints == ["Pass `template selector` as a non-empty selector."]
+    assert caught.code == json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_ARGUMENT"
+    missing = expect_error(sc_compose.report_render_many(tmp_path, id="none", glob="*.txt", output_dir="out"), "ERR_ARGUMENT")
+    assert missing.code == "ERR_ARGUMENT"
+    hints = ["Pass `template selector` as a non-empty selector."]
+    assert missing.hints == hints
+    inner = {
+        "schema": "sc-error/1", "code": "ERR_ARGUMENT", "class": "ARGUMENT", "severity": "error",
+        "message": "argument `template selector` must be a non-empty selector; got ",
+        "details": {"argument": {"name": "template selector", "expected": "a non-empty selector", "given": ""}},
+        "hints": hints, "cause": [],
+    }
+    middle = {**inner, "message": "failed to resolve render-many template", "cause": [inner]}
+    assert_document(missing, {**inner, "message": "failed to render the source set", "cause": [middle]})
     assert not (tmp_path / "out").exists()
-    with pytest.raises(sc_compose.ScComposeError) as conflicting:
-        sc_compose.report_render_many(tmp_path, id="both", glob="*.txt", output_dir="out", template="one", family="two")
-    assert conflicting.value.code == "ERR_ARGUMENT"
+    conflicting = expect_error(sc_compose.report_render_many(tmp_path, id="both", glob="*.txt", output_dir="out", template="one", family="two"), "ERR_ARGUMENT")
+    assert conflicting.class_name == "ARGUMENT"
+    assert conflicting.code == "ERR_ARGUMENT"
 
 
 def test_reports_smoke_uses_configured_allowed_roots(
@@ -154,25 +168,23 @@ def test_reports_write_failure_keeps_render_error(tmp_path: Path, sc_compose_cli
     _write(tmp_path, "main.j2", "plain body")
     _write(tmp_path, "vars.json", "{}")
     _write(tmp_path, "reports/latest/smoke", "blocking output directory")
-    with pytest.raises(sc_compose.ScRenderError) as caught:
-        sc_compose.reports_smoke(tmp_path, fixture="main.j2", vars="vars.json")
+    caught = expect_error(sc_compose.reports_smoke(tmp_path, fixture="main.j2", vars="vars.json"), "ERR_RENDER_WRITE")
+    assert caught.class_name == "RENDER"
     output = _cli_run(sc_compose_cli, "reports", "smoke", "--root", str(tmp_path), "--fixture", "main.j2", "--vars", "vars.json", "--json")
     assert output.returncode != 0
-    assert caught.value.code == json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_RENDER_WRITE"
-    assert isinstance(caught.value.__cause__, Exception)
-    assert str(caught.value.__cause__)
+    assert caught.code == json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_RENDER_WRITE"
+    assert caught.cause
+    assert caught.cause[0]["message"]
 
 
 def test_report_catalog_error_message_is_the_context_and_the_cause_holds_the_detail(tmp_path: Path) -> None:
-    with pytest.raises(sc_compose.ScComposeError) as caught:
-        sc_compose.report_catalog(tmp_path)
-    assert type(caught.value) is sc_compose.ScComposeError
-    assert caught.value.code == "ERR_IO"
-    assert caught.value.message == "failed to load the report catalog"
-    cause = caught.value.__cause__
-    assert isinstance(cause, Exception)
-    assert str(cause) == f"I/O failed: failed to access {tmp_path / 'reports/catalog/reports.toml'}"
-    assert isinstance(cause.__cause__, FileNotFoundError)
+    caught = expect_error(sc_compose.report_catalog(tmp_path), "ERR_IO")
+    assert type(caught) is sc_compose.ScError
+    assert caught.code == "ERR_IO"
+    assert caught.message == "failed to load the report catalog"
+    cause = caught.cause[0]
+    assert cause["message"] == f"I/O failed: failed to access {tmp_path / 'reports/catalog/reports.toml'}"
+    assert cause["cause"][0]["kind"] == "NotFound"
 
 
 def test_reports_output_directory_error_matches_cli(tmp_path: Path, sc_compose_cli: Path) -> None:
@@ -180,21 +192,16 @@ def test_reports_output_directory_error_matches_cli(tmp_path: Path, sc_compose_c
     output = _cli_run(sc_compose_cli, "reports", "init", "--root", str(tmp_path), "--json")
     assert output.returncode == 2
     assert json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_RENDER_WRITE"
-    with pytest.raises(sc_compose.ScRenderError) as caught:
-        sc_compose.reports_init(tmp_path)
-    assert type(caught.value) is sc_compose.ScRenderError
-    assert caught.value.code == "ERR_RENDER_WRITE"
+    caught = expect_error(sc_compose.reports_init(tmp_path), "ERR_RENDER_WRITE")
+    assert caught.class_name == "RENDER"
+    assert type(caught) is sc_compose.ScError
+    assert caught.code == "ERR_RENDER_WRITE"
 
 
 def test_reports_init_write_cause_appears_once(tmp_path: Path) -> None:
     (tmp_path / "reports").write_text("not a directory", encoding="utf-8")
-    with pytest.raises(sc_compose.ScRenderError) as caught:
-        sc_compose.reports_init(tmp_path)
-    cause = caught.value.__cause__
-    messages = [str(caught.value)]
-    while cause is not None:
-        messages.append(str(cause))
-        last_cause = cause
-        cause = cause.__cause__
+    caught = expect_error(sc_compose.reports_init(tmp_path), "ERR_RENDER_WRITE")
+    assert caught.class_name == "RENDER"
+    messages = [caught.message, *_cause_messages(caught.cause)]
     assert len(messages) > 1
-    assert ": ".join(messages).count(str(last_cause)) == 1
+    assert ": ".join(messages).count(messages[-1]) == 1

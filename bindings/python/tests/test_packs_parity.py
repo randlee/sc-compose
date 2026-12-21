@@ -8,6 +8,7 @@ import sc_compose
 
 from _cli import cli_payload as _cli_payload
 from _cli import cli_run as _cli_run
+from _errors import assert_document, expect_error
 
 
 def test_pt018_examples_discovery_and_lookup(
@@ -103,11 +104,11 @@ def test_pt020_add_template_and_duplicate_error(
     assert isinstance(result, sc_compose.TemplateAddResult)
     assert {key: getattr(result, key) for key in ("name", "source", "destination", "changed")} == cli
     assert {item.name: item.read_bytes() for item in destination.iterdir()} == original
-    with pytest.raises(sc_compose.ScConfigError) as caught:
-        sc_compose.add_template(source, name="hello", templates_dir=templates)
+    caught = expect_error(sc_compose.add_template(source, name="hello", templates_dir=templates), "ERR_CONFIG_TEMPLATE_EXISTS")
+    assert caught.class_name == "CONFIG"
     failed = _cli_run(sc_compose_cli, "templates", "add", str(source), "hello", "--json")
     assert failed.returncode != 0
-    assert caught.value.code == json.loads(failed.stdout)["diagnostics"][0]["code"] == "ERR_CONFIG_TEMPLATE_EXISTS"
+    assert caught.code == json.loads(failed.stdout)["diagnostics"][0]["code"] == "ERR_CONFIG_TEMPLATE_EXISTS"
     assert sc_compose.add_template(source, name="default-root").destination == (templates / "default-root").as_posix()
 
 
@@ -119,22 +120,21 @@ def test_suggest_example_matches_and_reports_listing_failure(tmp_path: Path) -> 
     assert sc_compose.suggest_example("helo", data_dir=data) == "hello"
     assert sc_compose.suggest_example("completely-different", data_dir=data) is None
     (examples / "hello.html.j2").write_text("collision", encoding="utf-8")
-    with pytest.raises(sc_compose.ScConfigError) as listed:
-        sc_compose.list_examples(data_dir=data)
-    with pytest.raises(sc_compose.ScConfigError) as suggested:
-        sc_compose.suggest_example("helo", data_dir=data)
-    assert suggested.value.code == listed.value.code
+    listed = sc_compose.list_examples(data_dir=data)
+    suggested = sc_compose.suggest_example("helo", data_dir=data)
+    assert isinstance(listed, sc_compose.ScError)
+    assert isinstance(suggested, sc_compose.ScError)
+    assert listed.class_name == suggested.class_name == "CONFIG"
+    assert suggested.code == listed.code
 
 
 def test_suggest_example_reports_same_read_error_as_listing(tmp_path: Path) -> None:
     data = tmp_path / "data"
     data.mkdir()
     (data / "examples").write_text("not a directory", encoding="utf-8")
-    with pytest.raises(sc_compose.ScComposeError) as listed:
-        sc_compose.list_examples(data_dir=data)
-    with pytest.raises(sc_compose.ScComposeError) as suggested:
-        sc_compose.suggest_example("helo", data_dir=data)
-    assert listed.value.code == suggested.value.code == "ERR_IO"
+    listed = expect_error(sc_compose.list_examples(data_dir=data), "ERR_IO")
+    suggested = expect_error(sc_compose.suggest_example("helo", data_dir=data), "ERR_IO")
+    assert listed.code == suggested.code == "ERR_IO"
 
 
 def test_pack_manifest_error_keeps_cause_in_the_chain_once(tmp_path: Path) -> None:
@@ -144,25 +144,33 @@ def test_pack_manifest_error_keeps_cause_in_the_chain_once(tmp_path: Path) -> No
     manifest = pack / "template.json"
     manifest.write_text("{", encoding="utf-8")
 
-    with pytest.raises(sc_compose.ScConfigError) as caught:
-        sc_compose.get_template("broken", templates_dir=templates)
+    caught = expect_error(sc_compose.get_template("broken", templates_dir=templates), "ERR_CONFIG_PARSE")
+    assert caught.class_name == "CONFIG"
 
-    assert caught.value.code == "ERR_CONFIG_PARSE"
+    assert caught.code == "ERR_CONFIG_PARSE"
     cause = "EOF while parsing an object at line 1 column 1"
-    assert caught.value.message == f"failed to parse {manifest}"
-    assert cause in str(caught.value.__cause__)
-    assert cause not in caught.value.message
+    assert caught.message == f"failed to parse {manifest}"
+    assert cause in caught.cause[0]["message"]
+    assert cause not in caught.message
 
 
 def test_get_template_recovery_hint_uses_library_display(tmp_path: Path) -> None:
     templates = tmp_path / "templates"
     (templates / "broken").mkdir(parents=True)
 
-    with pytest.raises(sc_compose.ScConfigError) as caught:
-        sc_compose.get_template("broken", templates_dir=templates)
+    caught = expect_error(sc_compose.get_template("broken", templates_dir=templates), "ERR_CONFIG_PACK_NOT_RENDERABLE")
+    assert caught.class_name == "CONFIG"
 
-    assert caught.value.code == "ERR_CONFIG_PACK_NOT_RENDERABLE"
-    assert caught.value.recovery_hints == [
+    assert caught.code == "ERR_CONFIG_PACK_NOT_RENDERABLE"
+    hints = [
         "review configuration: add a root .j2 file",
         "Keep exactly one root .j2 file in the pack and give each example pack a unique name.",
     ]
+    assert caught.hints == hints
+    assert_document(caught, {
+        "schema": "sc-error/1", "code": "ERR_CONFIG_PACK_NOT_RENDERABLE",
+        "class": "CONFIG", "severity": "error",
+        "message": f"template pack {templates / 'broken'} is not renderable because it has 0 root-level `*.j2` files",
+        "details": {"hint_kinds": [{"kind": "review_configuration", "key": "add a root .j2 file"}]},
+        "hints": hints, "cause": [],
+    })
