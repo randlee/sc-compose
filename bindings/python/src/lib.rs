@@ -34,6 +34,7 @@ fn native(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(py, BUILTIN_VARIABLE_NAMES)?,
     )?;
 
+    module.add_class::<errors::PyScError>()?;
     errors::register(module)?;
     enums::register(module)?;
     types::register(module)?;

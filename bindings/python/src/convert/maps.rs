@@ -3,9 +3,8 @@ use std::collections::BTreeMap;
 use pyo3::prelude::*;
 use sc_composer::{InputValue, MetadataValue, VariableName};
 
-use crate::convert::arg;
 use crate::convert::py_to_json_value_for;
-use crate::errors::compose_error_to_pyerr;
+use crate::convert::{Fail, arg};
 use pyo3::types::PyDict;
 
 pub(crate) fn extract_string_map(
@@ -24,7 +23,7 @@ pub(crate) fn extract_string_map(
 pub(crate) fn extract_var_map(
     id: &'static str,
     value: Option<&Bound<'_, PyAny>>,
-) -> PyResult<BTreeMap<VariableName, InputValue>> {
+) -> Result<BTreeMap<VariableName, InputValue>, Fail> {
     let Some(value) = value else {
         return Ok(BTreeMap::new());
     };
@@ -32,7 +31,7 @@ pub(crate) fn extract_var_map(
     let mut vars = BTreeMap::new();
     for (key, value) in dict.iter() {
         let key: String = arg("convert.variables.key", &key)?;
-        let variable = VariableName::new(key).map_err(compose_error_to_pyerr)?;
+        let variable = VariableName::new(key)?;
         let input = py_to_json_value_for(None, &value)?;
         vars.insert(variable, input);
     }
