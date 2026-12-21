@@ -13,6 +13,7 @@ use sc_composer::{
 };
 
 use crate::convert::{arg, json_to_py, py_to_json_value_for};
+use crate::errors::guard;
 use crate::types::PyVariableName;
 use crate::types::policy::python_bool_repr;
 
@@ -535,16 +536,15 @@ impl PyRenderer {
         open: &Bound<'_, PyAny>,
         close: &Bound<'_, PyAny>,
     ) -> PyResult<Py<PyAny>> {
-        crate::errors::guard(|| {
+        guard(|| {
             let open: String = arg("Renderer.with_delimiters.open", open)?;
             let close: String = arg("Renderer.with_delimiters.close", close)?;
-            Renderer::with_delimiters(
+            let inner = Renderer::with_delimiters(
                 &open,
                 &close,
                 sc_composer::TemplateEscapeMode::Json(sc_composer::JsonEscapeMode::Auto),
-            )
-            .map(|inner| Self { inner })
-            .map_err(crate::convert::Fail::from)
+            )?;
+            Ok(Self { inner })
         })
     }
 
@@ -553,14 +553,10 @@ impl PyRenderer {
         template: &Bound<'_, PyAny>,
         context: &Bound<'_, PyAny>,
     ) -> PyResult<Py<PyAny>> {
-        crate::errors::guard(|| {
+        guard(|| {
             let template: String = arg("Renderer.render.template", template)?;
-            self.inner
-                .render(
-                    &template,
-                    py_to_json_value_for("Renderer.render.context", context)?,
-                )
-                .map_err(crate::convert::Fail::from)
+            let context = py_to_json_value_for("Renderer.render.context", context)?;
+            Ok(self.inner.render(&template, context)?)
         })
     }
 
@@ -570,16 +566,11 @@ impl PyRenderer {
         template: &Bound<'_, PyAny>,
         context: &Bound<'_, PyAny>,
     ) -> PyResult<Py<PyAny>> {
-        crate::errors::guard(|| {
+        guard(|| {
             let name: String = arg("Renderer.render_named.name", name)?;
             let template: String = arg("Renderer.render_named.template", template)?;
-            self.inner
-                .render_named(
-                    &name,
-                    &template,
-                    py_to_json_value_for("Renderer.render_named.context", context)?,
-                )
-                .map_err(crate::convert::Fail::from)
+            let context = py_to_json_value_for("Renderer.render_named.context", context)?;
+            Ok(self.inner.render_named(&name, &template, context)?)
         })
     }
 }
@@ -608,6 +599,33 @@ mod outcome_tests {
             let valid = PyString::new(py, "hello");
             let result = renderer.render(valid.as_any(), context.as_any()).unwrap();
             assert_eq!(result.bind(py).extract::<String>().unwrap(), "hello");
+        });
+    }
+
+    #[test]
+    fn renderer_named_and_delimiters_return_expected_outcomes() {
+        Python::initialize();
+        Python::attach(|py| {
+            let bad = 1_i32.into_pyobject(py).unwrap().into_any();
+            let open = PyString::new(py, "{{");
+            let close = PyString::new(py, "}}");
+            let cls = py.get_type::<PyRenderer>();
+            let actual = PyRenderer::with_delimiters(&cls, &bad, close.as_any()).unwrap();
+            assert_eq!(
+                crate::wire::error_document(py, &actual).unwrap()["code"],
+                "ERR_ARGUMENT"
+            );
+            let actual = PyRenderer::with_delimiters(&cls, open.as_any(), close.as_any()).unwrap();
+            assert!(actual.bind(py).is_instance_of::<PyRenderer>());
+            let renderer = PyRenderer::new();
+            let ctx = PyDict::new(py);
+            let actual = renderer
+                .render_named(&bad, open.as_any(), ctx.as_any())
+                .unwrap();
+            assert_eq!(
+                crate::wire::error_document(py, &actual).unwrap()["code"],
+                "ERR_ARGUMENT"
+            );
         });
     }
 }
