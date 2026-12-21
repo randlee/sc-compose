@@ -141,11 +141,8 @@ outcome_fns! {
     #[pyo3(signature = (*, templates_dir=None))]
     fn list_templates(py: Python<'_>, templates_dir: Option<&Bound<'_, PyAny>>) -> Vec<PyTemplateMeta> {
         let templates_dir: Option<PathBuf> = arg_opt("list_templates.templates_dir", templates_dir)?;
-        Ok(store(py, templates_dir, StoreKind::Templates)?
-            .list()?
-            .into_iter()
-            .map(PyTemplateMeta::from)
-            .collect())
+        let items = store(py, templates_dir, StoreKind::Templates)?.list()?;
+        Ok(items.into_iter().map(PyTemplateMeta::from).collect())
     }
 
     #[pyfunction]
@@ -227,7 +224,7 @@ mod tests {
         assert!(value.is_instance_of::<PyScError>());
         let actual: String = value.call_method0("to_json").unwrap().extract().unwrap();
         assert_eq!(actual, expected.to_json());
-        let document: Value = serde_json::from_str(&actual).unwrap();
+        let document = crate::wire::error_document(py, &value.clone().unbind()).unwrap();
         for (getter, key) in [
             ("code", "code"),
             ("class_name", "class"),

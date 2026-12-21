@@ -381,4 +381,30 @@ for name, options in cases:
             }
         });
     }
+    #[test]
+    fn serialized_failure_is_err_internal() {
+        struct Failure;
+        impl serde::Serialize for Failure {
+            fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+                Err(serde::ser::Error::custom(
+                    "controlled report serialization failure",
+                ))
+            }
+        }
+        let failure = super::serialized(&Failure).unwrap_err();
+        let crate::convert::Fail::Error(error) = &failure else {
+            panic!("serialization must retain the typed library error");
+        };
+        assert_eq!(error.code(), sc_error::standard::ERR_INTERNAL);
+        Python::initialize();
+        Python::attach(|py| {
+            let result = crate::errors::guard::<()>(|| Err(failure)).unwrap();
+            let document = crate::wire::error_document(py, &result).unwrap();
+            assert_eq!(document["code"], "ERR_INTERNAL");
+            assert_eq!(
+                document["cause"][0]["message"],
+                "controlled report serialization failure"
+            );
+        });
+    }
 }
