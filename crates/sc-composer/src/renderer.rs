@@ -383,7 +383,9 @@ impl Renderer {
         close: &str,
         escape_mode: TemplateEscapeMode,
     ) -> Result<Self, ComposeError> {
-        let probe = format!("{open} x {close}");
+        let probe = ('a'..='z')
+            .find(|letter| !open.contains(*letter) && !close.contains(*letter))
+            .map(|letter| (format!("{open} {letter} {close}"), letter.to_string()));
         let given = format!("{open:?}, {close:?}");
         let (open, close) = (open.to_owned(), close.to_owned());
         let argument = || sc_error::Error::argument("delimiters", "valid delimiter tokens", &given);
@@ -395,8 +397,11 @@ impl Renderer {
                 .map_err(invalid)?;
             env.set_syntax(syntax);
             // The engine decides what a delimiter pair is: the pair must render one expression.
+            let Some((template, name)) = &probe else {
+                return Ok(());
+            };
             let rendered = env
-                .render_str(&probe, minijinja::context! { x => "ok" })
+                .render_str(template, std::collections::BTreeMap::from([(name, "ok")]))
                 .map_err(invalid)?;
             if rendered != "ok" {
                 return Err(argument()
@@ -1463,6 +1468,8 @@ mod tests {
             ("[[", "end]]", "[[ name end]]"),
             ("a", "b", "a name b"),
             ("{%x", "x%}", "{%x name x%}"),
+            ("[[", "x", "[[ name x"),
+            ("x", "x", "x name x"),
         ] {
             let engine = Renderer::with_delimiters(open, close, mode())
                 .unwrap_or_else(|error| panic!("{open:?} {close:?}: {error}"));
@@ -1471,5 +1478,10 @@ mod tests {
                 .unwrap();
             assert_eq!(rendered, "Ada", "{open:?} {close:?}");
         }
+    }
+    #[test]
+    fn a_pair_that_contains_every_letter_skips_the_probe_and_builds() {
+        let mode = super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto);
+        Renderer::with_delimiters("abcdefghijklm", "nopqrstuvwxyz", mode).unwrap();
     }
 }

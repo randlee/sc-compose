@@ -67,7 +67,7 @@ pub(crate) fn write_stdout(
         write!(stdout, "{args}")
     };
     result.and_then(|()| stdout.flush()).map_err(|error| {
-        CommandError::new(
+        CommandError::stdout_write(
             sc_error::Error::from_code(
                 sc_composer::codes::ERR_RENDER_WRITE,
                 "failed to write stdout",
@@ -230,7 +230,7 @@ fn write_json_to<D: Serialize>(
     writeln!(writer, "{output}")
         .and_then(|()| writer.flush())
         .map_err(|error| {
-            CommandError::new(
+            CommandError::stdout_write(
                 sc_error::Error::from_code(
                     sc_composer::codes::ERR_RENDER_WRITE,
                     "failed to write JSON output",
@@ -271,7 +271,7 @@ fn report_error(
     wants_json: bool,
     context: Option<&config_context::CommandContext>,
 ) -> i32 {
-    if wants_json {
+    if wants_json && !error.stdout_failed {
         if let Err(print_error) = print_json_error(&mut std::io::stdout().lock(), context, error) {
             eprintln!("{error}\n{print_error:#}");
             return print_error.exit_code;

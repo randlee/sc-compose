@@ -149,7 +149,7 @@ mod tests {
             .iter()
             .find(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER)
             .unwrap();
-        let path = root.canonicalize().unwrap().join("main.md.j2");
+        let path = crate::display_path(&root.canonicalize().unwrap().join("main.md.j2"));
         assert_eq!(
             diagnostic.message,
             format!(
@@ -173,7 +173,7 @@ mod tests {
             .iter()
             .find(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER)
             .unwrap();
-        let path = root.canonicalize().unwrap().join("child.md.j2");
+        let path = crate::display_path(&root.canonicalize().unwrap().join("child.md.j2"));
         assert_eq!(
             diagnostic.message,
             format!(

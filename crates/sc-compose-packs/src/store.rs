@@ -6,7 +6,7 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{PackError, Result, ctx, review, with_recovery};
+use crate::{PackError, Result, ctx, review};
 
 use sc_composer::{InputValue, VariableName, is_j2_template};
 use serde::Deserialize;
@@ -385,20 +385,22 @@ fn default_pack_name(source: &Path) -> String {
 
 fn example_name_collision_error(name: &str, mut paths: Vec<PathBuf>) -> PackError {
     paths.sort();
-    review(
-        sc_composer::codes::err_config_pack_not_renderable(sc_error::fill(
-            EXAMPLE_PACK_NAME,
-            &[
-                &name,
-                &paths
-                    .iter()
-                    .map(|path| path.display().to_string())
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            ],
-        )),
-        "rename one colliding example",
-    )
+    let error = sc_composer::codes::err_config_pack_not_renderable(sc_error::fill(
+        EXAMPLE_PACK_NAME,
+        &[
+            &name,
+            &paths
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", "),
+        ],
+    ));
+    error.with_detail(sc_composer::RecoveryHints(vec![
+        sc_composer::RecoveryHint::new(sc_composer::RecoveryHintKind::ReviewConfiguration {
+            key: "rename one colliding example".to_owned(),
+        }),
+    ]))
 }
 
 fn load_manifest(path: &Path) -> Result<TemplateManifest> {
@@ -445,13 +447,19 @@ fn resolve_template_entrypoint(path: &Path) -> Result<PathBuf> {
             } else {
                 "keep exactly one root .j2 file"
             };
-            Err(review(
+            Err(
                 sc_composer::codes::err_config_pack_not_renderable(sc_error::fill(
                     PACK_NOT_RENDERABLE,
                     &[&path.display(), &count],
-                )),
-                hint,
-            ))
+                ))
+                .with_detail(sc_composer::RecoveryHints(vec![
+                    sc_composer::RecoveryHint::new(
+                        sc_composer::RecoveryHintKind::ReviewConfiguration {
+                            key: hint.to_owned(),
+                        },
+                    ),
+                ])),
+            )
         }
     }
 }
@@ -459,19 +467,19 @@ fn resolve_template_entrypoint(path: &Path) -> Result<PathBuf> {
 fn copy_import(source: &Path, destination: &Path) -> Result<()> {
     fs::create_dir(destination).map_err(|error| {
         if error.kind() == std::io::ErrorKind::AlreadyExists {
-            with_recovery(
-                sc_composer::codes::err_config_template_exists(destination.display()),
-                sc_composer::RecoveryHints(vec![
-                    sc_composer::RecoveryHint::new(sc_composer::RecoveryHintKind::InspectPath {
-                        path: destination.to_path_buf(),
-                    }),
-                    sc_composer::RecoveryHint::new(
-                        sc_composer::RecoveryHintKind::ReviewConfiguration {
-                            key: "delete the existing template or use a different name".to_owned(),
-                        },
-                    ),
-                ]),
-            )
+            let path_hint = sc_composer::RecoveryHint::inspect_path(destination);
+            let mut error = sc_composer::codes::err_config_template_exists(destination.display());
+            let mut hints = Vec::new();
+            if let Some(hint) = path_hint {
+                error = error.with_hint(format!("inspect {}", destination.display()));
+                hints.push(hint);
+            }
+            hints.push(sc_composer::RecoveryHint::new(
+                sc_composer::RecoveryHintKind::ReviewConfiguration {
+                    key: "delete the existing template or use a different name".to_owned(),
+                },
+            ));
+            error.with_detail(sc_composer::RecoveryHints(hints))
         } else {
             ctx(destination)(error)
         }
@@ -610,6 +618,15 @@ mod failure_regressions {
         std::fs::create_dir(&destination).unwrap();
         let error = copy_import(&source, &destination).unwrap_err();
         assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS);
+        assert_eq!(
+            error.fields().hints,
+            [
+                format!("inspect {}", destination.display()),
+                sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS
+                    .hint()
+                    .to_owned(),
+            ]
+        );
     }
 
     #[test]

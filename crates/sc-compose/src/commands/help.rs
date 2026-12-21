@@ -23,13 +23,8 @@ pub(crate) fn run_help(
         }
 
         let valid_topics = help_topics::topic_names().join(", ");
-        let hint = sc_composer::RecoveryHint::new(sc_composer::RecoveryHintKind::RunCommand {
-            command: "sc-compose help --list".to_owned(),
-        });
         return Err(CommandError::new(
-            sc_composer::codes::err_config_help_topic_not_found(topic, valid_topics)
-                .with_hint(hint.to_string())
-                .with_detail(sc_composer::RecoveryHints(vec![hint])),
+            sc_composer::codes::err_config_help_topic_not_found(topic, &valid_topics),
         ));
     }
 

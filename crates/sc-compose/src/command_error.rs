@@ -8,6 +8,8 @@ pub(crate) struct CommandError {
     pub(crate) exit_code: i32,
     pub(crate) error: Error,
     pub(crate) show_allowed_roots: bool,
+    /// The failure is a write to stdout, so the JSON error document cannot be written there either.
+    pub(crate) stdout_failed: bool,
 }
 
 impl CommandError {
@@ -21,7 +23,14 @@ impl CommandError {
             exit_code,
             error,
             show_allowed_roots: true,
+            stdout_failed: false,
         }
+    }
+
+    pub(crate) fn stdout_write(error: Error) -> Self {
+        let mut result = Self::new(error);
+        result.stdout_failed = true;
+        result
     }
 
     pub(crate) fn without_allowed_roots(mut self) -> Self {

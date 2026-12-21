@@ -1,6 +1,4 @@
-use sc_composer::{
-    CompositionObserver, RecoveryHint, RecoveryHintKind, RecoveryHints, to_forward_slash,
-};
+use sc_composer::{CompositionObserver, to_forward_slash};
 
 use crate::CommandError;
 use crate::cli::ExamplesArgs;
@@ -71,18 +69,11 @@ fn example_not_found(store: &TemplateStore, name: &str) -> CommandError {
     // stable missing-pack diagnostic or its list recovery.
     let suggestion = suggest(store, name).ok().flatten();
     let Some(suggestion) = suggestion else {
-        return pack_not_found_error("example", name, "sc-compose examples list");
+        return pack_not_found_error("example", name);
     };
-    let hint = RecoveryHint::new(RecoveryHintKind::RunCommand {
-        command: "sc-compose examples list".into(),
-    });
-    CommandError::new(
-        sc_composer::codes::err_config_pack_not_found(format!(
-            "example pack `{name}` was not found; did you mean `{suggestion}`?"
-        ))
-        .with_hint(hint.to_string())
-        .with_detail(RecoveryHints(vec![hint])),
-    )
+    CommandError::new(sc_composer::codes::err_config_pack_not_found(format!(
+        "example pack `{name}` was not found; did you mean `{suggestion}`?"
+    )))
 }
 
 #[cfg(test)]

@@ -154,11 +154,7 @@ mod tests {
         assert_eq!(error.message(), "duplicate key in extracted input: a");
         let cause = std::error::Error::source(&error).unwrap().to_string();
         assert!(cause.contains("duplicate key"), "{cause}");
-        assert!(
-            !error.message().contains("duplicate key\n"),
-            "{}",
-            error.message()
-        );
+        assert!(!error.message().contains(&cause), "{}", error.message());
     }
 
     #[test]

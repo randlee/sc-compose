@@ -105,11 +105,7 @@ impl RenderCheckMeta {
         let meta = Self::for_template(template);
         let mode = if meta.output_format == OutputFormat::Json {
             let source = std::fs::read_to_string(template).map_err(|error| {
-                sc_error::Error::io(template, error).with_recovery_hint(crate::RecoveryHint::new(
-                    crate::RecoveryHintKind::InspectPath {
-                        path: template.to_owned(),
-                    },
-                ))
+                sc_error::Error::io(template, error).with_inspect_path(template)
             })?;
             Some(resolve_json_escape_mode(
                 request.policy.json_escape_mode,
@@ -491,7 +487,10 @@ pub fn check_rendered_output_with_meta(
             let diagnostic = Diagnostic::new(
                 DiagnosticSeverity::Error,
                 crate::codes::ERR_RENDER_JSON_MALFORMED,
-                format!("rendered JSON is invalid at line {line}, column {column}, byte offset {byte_offset}"),
+                crate::codes::err_render_json_malformed(format!(
+                    "rendered JSON is invalid at line {line}, column {column}, byte offset {byte_offset}"
+                ))
+                .message(),
             )
             .with_path(&meta.template)
             .with_location(line, column);
@@ -613,7 +612,7 @@ mod tests {
             check_rendered_output(OutputFormat::Json, Path::new("message.json"), "{").unwrap_err();
         assert_eq!(
             error.diagnostics[0].message,
-            "rendered JSON is invalid at line 1, column 1, byte offset 1"
+            "the rendered output failed its checked-render contract: rendered JSON is invalid at line 1, column 1, byte offset 1"
         );
     }
 
