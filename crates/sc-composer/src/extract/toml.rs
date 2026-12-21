@@ -1,7 +1,7 @@
 //! Deterministic structural matching for known-template TOML.
 
 use super::error::TOML as ERRORS;
-use super::{ComposeError, ExtractRequest, ExtractionReport, structural};
+use super::{ComposeError, ExtractRequest, ExtractionReport, placeholder, structural};
 use crate::messages::{TOML_NESTING_DEPTH, TOML_PARSER_REJECTED, TOML_TEMPLATE_IS};
 
 use super::pipeline::MAXIMUM_NESTING_DEPTH;
@@ -105,7 +105,7 @@ fn parse_document(source: &str, template: bool) -> Result<toml::Value, ComposeEr
                 |key| sc_error::fill(crate::messages::DUPLICATE_KEY_IN_EXTRACTED_INPUT, &[&key]),
             );
             ERRORS.duplicate.with_source(context, error)
-        } else if template && source.contains("{{") {
+        } else if template && placeholder::toml_error_in_placeholder(source, &error) {
             ERRORS.value.with_source(
                 "TOML placeholders are only supported in basic or literal string values",
                 error,

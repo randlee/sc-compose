@@ -11,6 +11,9 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - JSON envelope keys now follow declaration order.
 
+### Fixed
+- JSON and TOML extraction reports `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` for a template syntax error outside every placeholder; `ERR_EXTRACT_*_VALUE_UNSUPPORTED` is reported only when the parser stops inside a placeholder.
+
 ## [1.10.0]
 
 ### Added
