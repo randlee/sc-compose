@@ -631,7 +631,7 @@ fn invalid_identifier_messages_name_only_the_failing_fields_rule() {
             GraphIdField::Formula,
             "../bad",
             FormulaName::new("../bad").expect_err("invalid formula"),
-            "formula contains ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots",
+            "formula contains ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots; an operand that is not an existing file or a registry formula is read as a formula name, so check the path too",
         ),
         (
             GraphIdField::DependencyType,
