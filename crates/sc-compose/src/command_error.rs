@@ -266,8 +266,8 @@ mod exit_class_tests {
             .iter()
             .chain(sc_compose_config::codes::ALL)
             .collect();
-        assert_eq!(codes.len(), 96);
-        assert_eq!(V190.len(), 96);
+        assert_eq!(codes.len(), 97);
+        assert_eq!(V190.len(), 97);
         for (wire, _, exit, _) in V190 {
             let code = codes
                 .iter()

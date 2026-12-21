@@ -50,8 +50,9 @@ pub(super) fn collect_policy_diagnostics(
     warnings.extend(default_usage_diagnostics(state));
     errors.extend(super::required_paths::required_path_diagnostics(state));
 
+    let locator = Locator::new(state, expanded, origins);
     for variable in undeclared_referenced_variables(state) {
-        let mut diagnostic = at(
+        let diagnostic = at(
             if request.policy.strict_undeclared_variables {
                 DiagnosticSeverity::Error
             } else {
@@ -61,15 +62,7 @@ pub(super) fn collect_policy_diagnostics(
             crate::codes::err_val_undeclared_token(&variable).message(),
             resolved_path,
         );
-        if let Some((source, column)) = state.reference_offsets.get(&variable).and_then(|offset| {
-            let (line, column) = line_column(&expanded.text, *offset);
-            origins.location(line, Some(column))
-        }) {
-            diagnostic = diagnostic
-                .with_path(source.path)
-                .with_location(source.line, column.unwrap_or(1))
-                .with_include_chain(source.include_chain);
-        }
+        let diagnostic = locator.place(diagnostic, &variable);
 
         if request.policy.strict_undeclared_variables {
             errors.push(diagnostic);
@@ -79,7 +72,14 @@ pub(super) fn collect_policy_diagnostics(
     }
 
     push_extra_input_diagnostics(request, state, resolved_path, &mut warnings, &mut errors);
-    push_unbound_variable_diagnostics(request, state, resolved_path, &mut warnings, &mut errors);
+    push_unbound_variable_diagnostics(
+        request,
+        state,
+        resolved_path,
+        &locator,
+        &mut warnings,
+        &mut errors,
+    );
 
     (warnings, errors)
 }
@@ -206,6 +206,7 @@ fn push_unbound_variable_diagnostics(
     request: &ComposeRequest,
     state: &ValidationState,
     resolved_path: &Path,
+    locator: &Locator<'_>,
     warnings: &mut Vec<Diagnostic>,
     errors: &mut Vec<Diagnostic>,
 ) {
@@ -231,7 +232,7 @@ fn push_unbound_variable_diagnostics(
             resolved_path,
         );
 
-        target.push(diagnostic);
+        target.push(locator.place(diagnostic, variable));
     }
 }
 
@@ -310,18 +311,52 @@ pub(super) fn missing_frontmatter_warnings_for_path(
         .collect()
 }
 
-/// The 1-based line and character column of a byte offset in the expanded text.
-fn line_column(text: &str, offset: usize) -> (usize, usize) {
-    let before = &text[..offset];
-    let line_start = before.rfind('\n').map_or(0, |at| at + 1);
-    (
-        before[..line_start]
-            .bytes()
-            .filter(|byte| *byte == b'\n')
-            .count()
-            + 1,
-        before[line_start..].chars().count() + 1,
-    )
+/// Where a variable's token sits in the expanded text, resolved to its file, line and column.
+struct Locator<'a> {
+    state: &'a ValidationState,
+    expanded: &'a ExpandedTemplate,
+    origins: &'a crate::include::SourceOrigins,
+    /// Byte offset of each line start in the expanded text, computed once.
+    line_starts: Vec<usize>,
+}
+
+impl<'a> Locator<'a> {
+    fn new(
+        state: &'a ValidationState,
+        expanded: &'a ExpandedTemplate,
+        origins: &'a crate::include::SourceOrigins,
+    ) -> Self {
+        let line_starts = std::iter::once(0)
+            .chain(expanded.text.match_indices('\n').map(|(at, _)| at + 1))
+            .collect();
+        Self {
+            state,
+            expanded,
+            origins,
+            line_starts,
+        }
+    }
+
+    /// Puts the diagnostic where the token is: its file, line, column and include chain.
+    fn place(&self, diagnostic: Diagnostic, variable: &crate::VariableName) -> Diagnostic {
+        let located = self
+            .state
+            .reference_offsets
+            .get(variable)
+            .and_then(|offset| {
+                let line = self.line_starts.partition_point(|start| start <= offset);
+                let start = self.line_starts[line - 1];
+                let column = self.expanded.text[start..*offset].chars().count() + 1;
+                self.origins.location(line, Some(column))
+            });
+        match located {
+            Some((source, column)) => diagnostic
+                .with_path(source.path)
+                .with_location(source.line, column.unwrap_or(1))
+                .with_include_chain(source.include_chain),
+            None => diagnostic,
+        }
+    }
 }
 
 fn file_references_variables(path: &Path, expanded: &ExpandedTemplate, mode: ScanMode) -> bool {

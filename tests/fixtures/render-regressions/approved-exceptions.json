@@ -358,7 +358,7 @@
       "approval": {
         "kind": "explicit-user",
         "reference": "Rand ruling relayed by arch-comp via team-lead message 01MABNABRZYF4ZB74SF19HV2W7 (FR-24.2 field-presence change)",
-        "date": "2026-12-21"
+        "date": "2026-12-20"
       },
       "case": "every error_contract case whose --json output has an ERR_VAL_UNDECLARED_TOKEN diagnostic: val_undeclared_token, json_legacy_escape_mode, val_missing_frontmatter, json_escape_mode_non_json, json_legacy_non_string, json_mode_include_conflict, json_quoted_placeholder (crates/sc-compose/tests/fixtures/error_contract_v190.json; only the line, column and include_chain fields of that diagnostic changed)",
       "before": {

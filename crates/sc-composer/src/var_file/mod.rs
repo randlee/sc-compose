@@ -47,13 +47,12 @@ pub fn parse_var_file_contents(
 /// # Errors
 /// Returns a typed parse, merge-key, integer-range, or input-value failure.
 pub fn parse_input_value_contents(contents: &str) -> Result<InputValue, crate::ComposeError> {
-    let value =
-        match decode::decode_input(contents).map_err(VarFileDecodeError::into_config_error)? {
-            decode::DecodedInput::Json(value) => value,
-            decode::DecodedInput::Yaml(value) => crate::input_value_from_yaml(value)
-                .map_err(|error| sc_error::Error::from_code(error.code(), error.to_string()))?,
-        };
-    Ok(value)
+    decode::decode_input(contents).map_err(|error| match error {
+        VarFileDecodeError::Shape(shape) => {
+            sc_error::Error::from_code(shape.code(), shape.message())
+        }
+        other => other.into_config_error(),
+    })
 }
 
 #[derive(Debug)]
@@ -62,6 +61,8 @@ enum VarFileDecodeError {
     OutOfRangeInteger { value: String },
     UnsupportedYamlMergeKey { line: usize, column: usize },
     NotAnObject,
+    RecursionLimit,
+    Shape(crate::InvalidInputValueError),
 }
 
 impl VarFileDecodeError {
@@ -77,6 +78,11 @@ impl VarFileDecodeError {
             Self::UnsupportedYamlMergeKey { line, column } => crate::codes::err_config_varfile(
                 sc_error::fill(UNSUPPORTED_YAML_MERGE, &[&line, &column]),
             ),
+            Self::RecursionLimit => {
+                crate::codes::err_config_varfile("var-file nesting exceeds the recursion limit")
+            }
+            Self::Shape(shape) => sc_error::Error::from_code(shape.code(), shape.message())
+                .with_class(crate::codes::CONFIG),
             Self::NotAnObject => crate::codes::err_config_varfile(
                 "var-file top-level value must be an object (JSON) or mapping (YAML)",
             ),
@@ -304,13 +310,28 @@ mod tests {
             "x: 18446744073709551615\n",
             "x: -9223372036854775808\n",
             "x: 0xFFFFFFFFFFFFFFFF\n",
-            "x: 0b1_0000000000000000000000000000000000000000000000000000000000000000\n",
         ] {
             assert!(
                 parse_var_file_contents(contents).is_ok(),
                 "contents: {contents}"
             );
         }
+        let binary = format!("x: 0b{}\n", "1".repeat(64));
+        let vars = parse_var_file_contents(&binary).unwrap();
+        assert_eq!(
+            vars[&VariableName::new("x").unwrap()],
+            serde_json::json!(u64::MAX)
+        );
+    }
+
+    #[test]
+    fn block_nesting_is_bounded_without_overflowing_the_stack() {
+        let nested = |depth: usize| format!("{}1\n", "- ".repeat(depth));
+        parse_input_value_contents(&nested(128)).unwrap();
+        let error = parse_input_value_contents(&nested(129)).unwrap_err();
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert!(error.message().contains("recursion limit"));
+        parse_input_value_contents(&nested(100_000)).unwrap_err();
     }
 
     #[test]

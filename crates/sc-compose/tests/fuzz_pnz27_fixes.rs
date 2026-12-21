@@ -291,3 +291,81 @@ fn undeclared_token_in_the_root_file_is_reported_with_line_column_and_chain() {
     assert_eq!(token["column"], 6);
     assert_eq!(token["include_chain"], serde_json::json!([file]));
 }
+
+#[test]
+fn unbound_variable_in_an_included_file_is_reported_at_its_token() {
+    let root = temp_root("pnz27-fuzz14");
+    write_file(&root.join("u.md"), "a\n{{ u.x }}\n");
+    write_file(&root.join("t.md"), "@<u.md>\n");
+    let output = sc_compose()
+        .current_dir(&root)
+        .args([
+            "validate",
+            "--file",
+            "t.md",
+            "--unknown-var-mode",
+            "error",
+            "--json",
+        ])
+        .run();
+    let value = support::parse_stdout(&output);
+    let unbound = value["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["code"] == "ERR_VAL_UNBOUND_VARIABLE")
+        .unwrap_or_else(|| panic!("{value}"));
+    let path = unbound["path"].as_str().unwrap();
+    assert!(path.ends_with("u.md"), "{path}");
+    assert_eq!(unbound["line"], 2);
+    let chain: Vec<_> = unbound["include_chain"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|file| file.as_str().unwrap().rsplit(['/', '\\']).next().unwrap())
+        .collect();
+    assert_eq!(chain, ["t.md", "u.md"]);
+}
+
+#[test]
+fn json_causes_never_repeat_the_message_or_the_engine_location() {
+    let root = temp_root("pnz27-fuzz15");
+    write_file(&root.join("syntax.md"), "x {{ a b }}\n");
+    write_file(&root.join("filter.md"), "{{ a|nosuch }}\n");
+    write_file(&root.join("nested.md"), "ok\n@<inner.md>\n");
+    write_file(&root.join("inner.md"), "q\n{{ nope( }}\n");
+    write_file(&root.join("raise.md"), "{{ raise_exception(\"boom\") }}\n");
+    let cases: [(&str, serde_json::Value); 4] = [
+        ("syntax.md", serde_json::Value::Null),
+        ("filter.md", serde_json::Value::Null),
+        ("nested.md", serde_json::Value::Null),
+        (
+            "raise.md",
+            serde_json::json!(["template raised an exception"]),
+        ),
+    ];
+    for (file, causes) in cases {
+        let output = sc_compose()
+            .current_dir(&root)
+            .args(["render", "--file", file, "--json"])
+            .run();
+        let value = support::parse_stdout(&output);
+        let diagnostic = &value["diagnostics"][0];
+        assert_eq!(diagnostic["cause"], causes, "{file}: {value}");
+        let message = diagnostic["message"].as_str().unwrap();
+        assert!(!message.contains("(in "), "{file}: {message}");
+    }
+}
+
+#[test]
+fn a_lone_dash_in_a_yaml_flow_collection_is_a_parse_error() {
+    let root = temp_root("pnz27-fuzz13");
+    write_file(&root.join("t.md"), "{{ v }}");
+    for body in ["v: [-]\n", "v: [a, -]\n", "v: {a: -}\n"] {
+        write_file(&root.join("v.yaml"), body);
+        let (code, stderr) =
+            stderr_of(&["render", "--file", "t.md", "--var-file", "v.yaml"], &root);
+        assert_eq!(code, Some(3), "{body}: {stderr}");
+        assert!(stderr.starts_with("ERR_CONFIG_PARSE:"), "{body}: {stderr}");
+    }
+}

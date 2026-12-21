@@ -122,16 +122,9 @@ pub(crate) fn checked_compose_error_to_pyerr(error: ComposeError) -> PyErr {
     }
 }
 
-/// An argument of the wrong type or shape: the catalog's `ERR_VAL_OBJECT_SHAPE`.
+/// An argument of the wrong type or shape: the catalog's `ERR_VAL_ARGUMENT`.
 pub(crate) fn validation_error(message: impl std::fmt::Display) -> PyErr {
-    compose_error_to_pyerr(codes::err_val_object_shape(message))
-}
-
-/// A bad variable name: the one retained class override. The released contract (pinned by
-/// `test_invalid_variable_name_message_is_not_repeated_and_has_the_cli_code`) is
-/// `ScValidationError` carrying the CLI's `ERR_CONFIG_PARSE`.
-pub(crate) fn variable_name_error(error: impl std::fmt::Display) -> PyErr {
-    compose_error_to_pyerr(codes::err_config_parse(error).with_class(codes::VALIDATION))
+    compose_error_to_pyerr(codes::err_val_argument(message))
 }
 
 pub(crate) fn parse_error(error: impl std::fmt::Display) -> PyErr {
@@ -382,7 +375,7 @@ mod tests {
                     .unwrap()
                     .extract::<Option<String>>()
                     .unwrap(),
-                Some("ERR_VAL_OBJECT_SHAPE".to_owned())
+                Some("ERR_VAL_ARGUMENT".to_owned())
             );
 
             let err = compose_error_to_pyerr(codes::err_config_parse("bad config"));

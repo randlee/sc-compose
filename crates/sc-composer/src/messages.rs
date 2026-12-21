@@ -54,7 +54,6 @@ pub(crate) const FAILED_TO_READ_5: &str = "failed to read var-file {path}";
 pub(crate) const JSON_INTEGER_IS: &str = "JSON integer {value} is outside the representable range";
 pub(crate) const UNSUPPORTED_YAML_MERGE: &str = "unsupported YAML merge key `<<` at line {line}, column {column}; expand the mapping explicitly to preserve inherited fields";
 pub(crate) const INVALID_VAR_FILE: &str = "invalid var-file key `{key}`: {error}";
-pub(crate) const INVALID_VAR_FILE_2: &str = "invalid var-file value for `{key}`: {error}";
 pub(crate) const DUPLICATE_ENTRY_WITH: &str = "duplicate entry with key {key}";
 pub(crate) const INVALID_FRONTMATTER_VARIABLE: &str = "invalid frontmatter variable name: {error}";
 pub(crate) const INVALID_FRONTMATTER_VARIABLE_2: &str =

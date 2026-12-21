@@ -11,10 +11,7 @@ pub(super) fn decode_json_object(
     let serde_json::Value::Object(object) = value else {
         return Err(VarFileDecodeError::NotAnObject);
     };
-    Ok(object
-        .into_iter()
-        .map(|(key, value)| (Ok(key), Ok(value)))
-        .collect())
+    Ok(object.into_iter().collect())
 }
 
 pub(super) fn parse_json_value_rejecting_duplicate_keys(

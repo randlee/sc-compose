@@ -178,6 +178,9 @@
     "ERR_RESOLVE_ESCAPE": {
       "python_exception": "ScResolveError"
     },
+    "ERR_VAL_ARGUMENT": {
+      "python_exception": "ScValidationError"
+    },
     "ERR_VAL_ARRAY_SHAPE_MISMATCH": {
       "python_exception": "ScValidationError"
     },

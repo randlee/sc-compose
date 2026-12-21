@@ -36,6 +36,7 @@ table is kept as history; do not emit these codes.
 | `ERR_INCLUDE_CYCLE` | `INCLUDE` | error | include graph revisits a file already on the active include stack | include engine |
 | `ERR_INCLUDE_DEPTH` | `INCLUDE` | error | include depth exceeds configured maximum | include engine |
 | `ERR_INCLUDE_DYNAMIC_UNRESOLVED` | `INCLUDE` | error | include target cannot be exhaustively enumerated as a static dependency | include engine |
+| `ERR_VAL_ARGUMENT` | `VALIDATION` | error | a host-language adapter argument (Python wheel) has the wrong type or shape, including an invalid variable name | Python adapter argument conversion |
 | `ERR_VAL_OBJECT_SHAPE` | `VALIDATION` | error | structured input object uses an unsupported shape such as a non-string key | structured input parsing, validation pipeline |
 | `ERR_VAL_NESTED_ARRAY_UNSUPPORTED` | `VALIDATION` | reserved | legacy H2 nested-array restriction; retained for compatibility and not emitted for recursive JSON/YAML-compatible values | compatibility only |
 | `ERR_VAL_DUPLICATE` | `VALIDATION` | error | duplicate frontmatter variable declaration | frontmatter normalization, validation pipeline |

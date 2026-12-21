@@ -1,30 +1,19 @@
-use serde_yaml::Number;
+use serde_json::Number;
 
 use super::{VarFileDecodeError, json, yaml_events};
 
-pub(super) type DecodedVarObject = Vec<(
-    Result<String, crate::ComposeError>,
-    Result<crate::InputValue, crate::InvalidInputValueError>,
-)>;
-
-pub(super) enum DecodedInput {
-    Json(serde_json::Value),
-    Yaml(serde_yaml::Value),
-}
+pub(super) type DecodedVarObject = Vec<(String, crate::InputValue)>;
 
 pub(super) fn decode_var_file(contents: &str) -> Result<DecodedVarObject, VarFileDecodeError> {
-    match decode_input(contents)? {
-        DecodedInput::Json(value) => json::decode_json_object(value),
-        DecodedInput::Yaml(value) => yaml_events::decode_yaml_object(value),
-    }
+    json::decode_json_object(decode_input(contents)?)
 }
 
-pub(super) fn decode_input(contents: &str) -> Result<DecodedInput, VarFileDecodeError> {
+pub(super) fn decode_input(contents: &str) -> Result<serde_json::Value, VarFileDecodeError> {
     if let Ok(value) = json::parse_json_value_rejecting_duplicate_keys(contents) {
         json_integers_in_range(contents)?;
-        return Ok(DecodedInput::Json(value));
+        return Ok(value);
     }
-    yaml_events::parse(contents).map(DecodedInput::Yaml)
+    yaml_events::parse(contents)
 }
 
 /// The one integer rule for both grammars: an integer literal is an `i64` or a `u64`, or it is

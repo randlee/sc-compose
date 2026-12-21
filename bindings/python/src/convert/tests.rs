@@ -107,7 +107,7 @@ fn extract_string_map_rejects_non_dict_and_accepts_recursive_values() {
         let list = PyList::empty(py);
         let (ty, _, code) = py_error_details(py, &extract_string_map(list.as_any()).unwrap_err());
         assert_eq!(ty, "ScValidationError");
-        assert_eq!(code.as_deref(), Some("ERR_VAL_OBJECT_SHAPE"));
+        assert_eq!(code.as_deref(), Some("ERR_VAL_ARGUMENT"));
 
         let dict = PyDict::new(py);
         dict.set_item("nested", vec![vec!["nope"]]).unwrap();
@@ -139,21 +139,21 @@ fn py_to_json_value_rejects_non_string_object_keys_non_finite_and_unsupported_ty
         dict.set_item(7, "value").unwrap();
         let (ty, _, code) = py_error_details(py, &py_to_json_value(dict.as_any()).unwrap_err());
         assert_eq!(ty, "ScValidationError");
-        assert_eq!(code.as_deref(), Some("ERR_VAL_OBJECT_SHAPE"));
+        assert_eq!(code.as_deref(), Some("ERR_VAL_ARGUMENT"));
 
         let inf = py
             .eval(pyo3::ffi::c_str!("float('inf')"), None, None)
             .unwrap();
         let (ty, _, code) = py_error_details(py, &py_to_json_value(&inf).unwrap_err());
         assert_eq!(ty, "ScValidationError");
-        assert_eq!(code.as_deref(), Some("ERR_VAL_OBJECT_SHAPE"));
+        assert_eq!(code.as_deref(), Some("ERR_VAL_ARGUMENT"));
 
         let complex = py
             .eval(pyo3::ffi::c_str!("complex(1, 2)"), None, None)
             .unwrap();
         let (ty, _, code) = py_error_details(py, &py_to_json_value(&complex).unwrap_err());
         assert_eq!(ty, "ScValidationError");
-        assert_eq!(code.as_deref(), Some("ERR_VAL_OBJECT_SHAPE"));
+        assert_eq!(code.as_deref(), Some("ERR_VAL_ARGUMENT"));
     });
 }
 
@@ -182,7 +182,7 @@ fn py_to_json_value_accepts_mappings_and_list_tuple_sequences_only() {
         let assert_unsupported = |value: &Bound<'_, PyAny>| {
             let (ty, _, code) = py_error_details(py, &py_to_json_value(value).unwrap_err());
             assert_eq!(ty, "ScValidationError");
-            assert_eq!(code.as_deref(), Some("ERR_VAL_OBJECT_SHAPE"));
+            assert_eq!(code.as_deref(), Some("ERR_VAL_ARGUMENT"));
         };
         assert_unsupported(
             &py.eval(pyo3::ffi::c_str!("iter([1, 2])"), None, None)
@@ -202,7 +202,7 @@ fn py_to_json_value_bounds_depth_and_rejects_cycles_with_a_typed_error() {
         cycle.append(cycle.as_any()).unwrap();
         let (ty, _, code) = py_error_details(py, &py_to_json_value(cycle.as_any()).unwrap_err());
         assert_eq!(ty, "ScValidationError");
-        assert_eq!(code.as_deref(), Some("ERR_VAL_OBJECT_SHAPE"));
+        assert_eq!(code.as_deref(), Some("ERR_VAL_ARGUMENT"));
 
         let mut nested = pyo3::types::PyInt::new(py, 0).into_any();
         for _ in 0..=sc_composer::render_check::MAX_JSON_NESTING_DEPTH {
@@ -212,7 +212,7 @@ fn py_to_json_value_bounds_depth_and_rejects_cycles_with_a_typed_error() {
         }
         let (ty, _, code) = py_error_details(py, &py_to_json_value(&nested).unwrap_err());
         assert_eq!(ty, "ScValidationError");
-        assert_eq!(code.as_deref(), Some("ERR_VAL_OBJECT_SHAPE"));
+        assert_eq!(code.as_deref(), Some("ERR_VAL_ARGUMENT"));
     });
 }
 
@@ -233,7 +233,7 @@ fn extract_var_map_rejects_invalid_variable_names() {
             .unwrap();
 
         assert_eq!(exc.get_type().name().unwrap(), "ScValidationError");
-        assert_eq!(code.as_deref(), Some("ERR_CONFIG_PARSE"));
+        assert_eq!(code.as_deref(), Some("ERR_VAL_ARGUMENT"));
     });
 }
 

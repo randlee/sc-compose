@@ -6,7 +6,7 @@ use sc_composer::{InputValue, NamedTemplateAsset, ProfileName, VariableName};
 use crate::convert::helpers::collect_optional;
 use crate::convert::maps::extract_var_map;
 
-use crate::errors::{validation_error, variable_name_error};
+use crate::errors::validation_error;
 use crate::types::{PyNamedTemplateAsset, PyPassConfig, PyProfileName, PyVariableName};
 
 pub(crate) fn extract_supporting_templates(
@@ -41,7 +41,7 @@ pub(crate) fn extract_variable_names(
                 "{field} entries must be strings or VariableName instances"
             ))
         })?;
-        VariableName::new(raw.clone()).map_err(variable_name_error)
+        VariableName::new(raw.clone()).map_err(validation_error)
     })
 }
 

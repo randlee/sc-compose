@@ -42,6 +42,12 @@
         Some("ScValidationError"),
     ),
     (
+        "ERR_VAL_ARGUMENT",
+        Validation,
+        2,
+        Some("ScValidationError"),
+    ),
+    (
         "ERR_VAL_NESTED_ARRAY_UNSUPPORTED",
         Validation,
         2,

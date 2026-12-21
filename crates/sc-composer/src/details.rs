@@ -25,6 +25,8 @@ pub struct RenderLocation {
     pub source: Option<SourceLocation>,
     /// Path of the pass input.
     pub pass_input_path: Option<PathBuf>,
+    /// The multi-pass render pass whose input the line belongs to.
+    pub pass: Option<u8>,
 }
 /// Validation diagnostics attached to a failure.
 #[derive(Clone, Debug)]
@@ -174,6 +176,7 @@ mod tests {
                 line_text: None,
                 source: Some(source.clone()),
                 pass_input_path: None,
+                pass: None,
             });
         assert_eq!(error_location(&error), Some(7));
         assert_eq!(error_column(&error), Some(3));
@@ -200,6 +203,7 @@ mod tests {
                 include_chain: vec![],
             }),
             pass_input_path: None,
+            pass: None,
         };
         let located = codes::err_render_template("bad").with_detail(location.clone());
         assert_eq!(error_location(&located), Some(7));

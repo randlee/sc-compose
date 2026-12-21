@@ -325,6 +325,9 @@
     "ERR_RESOLVE_ESCAPE": {
       "exit_status": 3
     },
+    "ERR_VAL_ARGUMENT": {
+      "exit_status": 2
+    },
     "ERR_VAL_ARRAY_SHAPE_MISMATCH": {
       "exit_status": 2
     },

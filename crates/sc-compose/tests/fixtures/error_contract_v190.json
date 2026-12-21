@@ -7,9 +7,6 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "syntax error: unexpected identifier, expected end of variable block (in child.md:2)"
-            ],
             "code": "ERR_RENDER_TEMPLATE",
             "column": 8,
             "hints": [
@@ -35,9 +32,6 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "undefined value (in child.md:2)"
-            ],
             "code": "ERR_VAL_UNBOUND_VARIABLE",
             "column": 4,
             "hints": [
@@ -209,8 +203,7 @@
         "diagnostics": [
           {
             "cause": [
-              "template rendering failed",
-              "invalid custom delimiters"
+              "template rendering failed"
             ],
             "code": "ERR_CONFIG_PARSE",
             "column": null,
@@ -1206,7 +1199,6 @@
         "diagnostics": [
           {
             "cause": [
-              "invalid operation: channel must be stable or beta, got: nightly (in examples/release-checklist.md.j2:16)",
               "template raised an exception"
             ],
             "code": "ERR_RENDER_RAISED",

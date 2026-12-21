@@ -1,20 +1,22 @@
-//! The var-file YAML decoder: `saphyr-parser` events built into a value.
+//! The var-file YAML decoder: `saphyr-parser` events built straight into an `InputValue`.
 //!
-//! Scalars resolve by the YAML 1.2 core schema (`resolve_plain`); integers go through
+//! Scalars resolve as `yaml_serde` did (`resolve_plain`); integers go through
 //! `decode::integer`, the one range rule. Anchors and aliases are expanded (bounded by
 //! `MAX_NODES`), tags other than the core scalar tags are ignored, and a duplicate key or a
-//! `<<` merge key is an error.
+//! `<<` merge key is an error. Nesting is bounded by `MAX_DEPTH`.
 
 use std::collections::HashMap;
 
 use saphyr_parser::{Event, Parser, ScalarStyle, Span, Tag};
-use serde_yaml::{Mapping, Number, Value};
+use serde_json::{Map, Number, Value};
 
 use super::VarFileDecodeError;
-use super::decode::{DecodedVarObject, integer};
+use super::decode::integer;
 
 /// The most nodes one document may expand to, aliases included.
 const MAX_NODES: usize = 1_000_000;
+/// The deepest collection nesting; `saphyr-parser` limits flow nesting only.
+const MAX_DEPTH: usize = 128;
 
 /// A document the YAML grammar rejects, with the parser's reason.
 #[derive(Debug)]
@@ -32,9 +34,16 @@ fn invalid(reason: impl Into<String>) -> VarFileDecodeError {
     VarFileDecodeError::InvalidFormat(YamlError(reason.into()))
 }
 
+fn shape(message: &str) -> VarFileDecodeError {
+    VarFileDecodeError::Shape(crate::InvalidInputValueError::new(
+        crate::codes::ERR_VAL_OBJECT_SHAPE,
+        message,
+    ))
+}
+
 enum Frame {
     Sequence(usize, Vec<Value>),
-    Mapping(usize, Mapping, Option<Value>),
+    Mapping(usize, Map<String, Value>, Option<String>),
 }
 
 #[derive(Default)]
@@ -87,21 +96,28 @@ impl Builder {
                 self.nodes += weight(&value);
                 self.place(value, 0)?;
             }
-            Event::SequenceStart(anchor, _) => self.stack.push(Frame::Sequence(anchor, Vec::new())),
+            Event::SequenceStart(anchor, _) => self.open(Frame::Sequence(anchor, Vec::new()))?,
             Event::MappingStart(anchor, _) => {
-                self.stack
-                    .push(Frame::Mapping(anchor, Mapping::new(), None));
+                self.open(Frame::Mapping(anchor, Map::new(), None))?;
             }
             Event::SequenceEnd | Event::MappingEnd => {
                 let (anchor, value) = match self.stack.pop() {
-                    Some(Frame::Sequence(anchor, items)) => (anchor, Value::Sequence(items)),
-                    Some(Frame::Mapping(anchor, map, _)) => (anchor, Value::Mapping(map)),
+                    Some(Frame::Sequence(anchor, items)) => (anchor, Value::Array(items)),
+                    Some(Frame::Mapping(anchor, map, _)) => (anchor, Value::Object(map)),
                     None => return Err(invalid("unbalanced collection")),
                 };
                 self.place(value, anchor)?;
             }
             Event::Nothing | Event::StreamStart | Event::StreamEnd | Event::DocumentEnd => {}
         }
+        Ok(())
+    }
+
+    fn open(&mut self, frame: Frame) -> Result<(), VarFileDecodeError> {
+        if self.stack.len() >= MAX_DEPTH {
+            return Err(VarFileDecodeError::RecursionLimit);
+        }
+        self.stack.push(frame);
         Ok(())
     }
 
@@ -119,9 +135,12 @@ impl Builder {
         }
         match self.stack.last_mut() {
             Some(Frame::Sequence(_, items)) => items.push(value),
-            Some(Frame::Mapping(_, _, key @ None)) => *key = Some(value),
+            Some(Frame::Mapping(_, _, key @ None)) => match value {
+                Value::String(text) => *key = Some(text),
+                _ => return Err(shape("expected object/map keys to be strings")),
+            },
             Some(Frame::Mapping(_, map, key)) => {
-                let key = key.take().unwrap_or(Value::Null);
+                let key = key.take().unwrap_or_default();
                 if map.insert(key, value).is_some() {
                     return Err(invalid("duplicate mapping key"));
                 }
@@ -134,8 +153,8 @@ impl Builder {
 
 fn weight(value: &Value) -> usize {
     1 + match value {
-        Value::Sequence(items) => items.iter().map(weight).sum(),
-        Value::Mapping(map) => map.iter().map(|(k, v)| weight(k) + weight(v)).sum(),
+        Value::Array(items) => items.iter().map(weight).sum(),
+        Value::Object(map) => map.values().map(|v| 1 + weight(v)).sum(),
         _ => 0,
     }
 }
@@ -150,12 +169,23 @@ fn scalar(text: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, Va
         Some("int") => int_literal(text)
             .map(|(n, r, d)| integer(text, n, r, d).map(Value::Number))
             .transpose()?,
-        Some("float") => float_literal(text).map(|f| Value::Number(Number::from(f))),
+        Some("float") => return float_literal(text).map_or_else(mismatch, float),
         Some("null") => (!text.is_empty() && is_null(text)).then_some(Value::Null),
         None if style == ScalarStyle::Plain => return resolve_plain(text),
         _ => return Ok(Value::String(text.to_owned())),
     };
     resolved.ok_or_else(|| invalid("scalar does not match its tag"))
+}
+
+fn mismatch<T>() -> Result<T, VarFileDecodeError> {
+    Err(invalid("scalar does not match its tag"))
+}
+
+/// A float as a JSON number; `.inf` and `.nan` have none.
+fn float(value: f64) -> Result<Value, VarFileDecodeError> {
+    Number::from_f64(value)
+        .map(Value::Number)
+        .ok_or_else(|| shape("expected a JSON-compatible number"))
 }
 
 fn is_null(text: &str) -> bool {
@@ -170,7 +200,7 @@ fn bool_literal(text: &str) -> Option<bool> {
     }
 }
 
-/// The core-schema resolution of a plain scalar.
+/// The resolution of a plain scalar.
 fn resolve_plain(text: &str) -> Result<Value, VarFileDecodeError> {
     if is_null(text) {
         return Ok(Value::Null);
@@ -181,15 +211,12 @@ fn resolve_plain(text: &str) -> Result<Value, VarFileDecodeError> {
     if let Some((negative, radix, digits)) = int_literal(text) {
         return integer(text, negative, radix, digits).map(Value::Number);
     }
-    Ok(float_literal(text).map_or_else(
-        || Value::String(text.to_owned()),
-        |float| Value::Number(Number::from(float)),
-    ))
+    float_literal(text).map_or_else(|| Ok(Value::String(text.to_owned())), float)
 }
 
 /// An integer literal as `(negative, radix, digits)`: an optional sign, then `0x`/`0o`/`0b`
 /// digits or decimal digits without a leading zero.
-fn int_literal(text: &str) -> Option<(bool, u32, &str)> {
+pub(super) fn int_literal(text: &str) -> Option<(bool, u32, &str)> {
     let (negative, rest) = match text.as_bytes().first()? {
         b'-' => (true, &text[1..]),
         b'+' => (false, &text[1..]),
@@ -234,45 +261,15 @@ fn float_literal(text: &str) -> Option<f64> {
     }
 }
 
-pub(super) fn decode_yaml_object(value: Value) -> Result<DecodedVarObject, VarFileDecodeError> {
-    let Value::Mapping(object) = value else {
-        return Err(VarFileDecodeError::NotAnObject);
-    };
-    Ok(object
-        .into_iter()
-        .map(|(key, value)| {
-            (
-                key.as_str().map(str::to_owned).ok_or_else(|| {
-                    crate::codes::err_config_varfile("var-file keys must be strings")
-                }),
-                crate::input_value_from_yaml(value),
-            )
-        })
-        .collect())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// What the retired `yaml_serde` path produced, as `input_value_from_yaml` sees it: tags
-    /// dropped.
-    fn old(text: &str) -> Result<Value, serde_yaml::Error> {
-        fn untagged(value: Value) -> Value {
-            match value {
-                Value::Tagged(tagged) => untagged(tagged.value),
-                Value::Sequence(items) => {
-                    Value::Sequence(items.into_iter().map(untagged).collect())
-                }
-                Value::Mapping(map) => Value::Mapping(
-                    map.into_iter()
-                        .map(|(key, value)| (untagged(key), untagged(value)))
-                        .collect(),
-                ),
-                other => other,
-            }
-        }
-        serde_yaml::from_str::<Value>(text).map(untagged)
+    /// What the retired `yaml_serde` path produced: its value converted by
+    /// `input_value_from_yaml`, which drops tags.
+    fn old(text: &str) -> Option<Value> {
+        let value = serde_yaml::from_str::<serde_yaml::Value>(text).ok()?;
+        crate::input_value_from_yaml(value).ok()
     }
 
     fn fixture_texts() -> Vec<String> {
@@ -345,17 +342,24 @@ mod tests {
             if serde_json::from_str::<serde::de::IgnoredAny>(text).is_ok() {
                 continue;
             }
-            let new = parse(text);
-            match (old(text), new) {
-                (Ok(old), Ok(new)) if old == new => compared += 1,
-                (
-                    Ok(_),
-                    Err(
-                        VarFileDecodeError::OutOfRangeInteger { .. }
-                        | VarFileDecodeError::UnsupportedYamlMergeKey { .. },
-                    ),
-                ) => {}
-                (Err(_), Err(_)) => compared += 1,
+            match (old(text), parse(text)) {
+                (Some(old), Ok(new)) if old == new => compared += 1,
+                (_, Err(VarFileDecodeError::OutOfRangeInteger { value })) => {
+                    let (negative, radix, digits) =
+                        int_literal(&value).expect("an integer literal");
+                    let fits = u128::from_str_radix(digits, radix).is_ok_and(|m| {
+                        if negative {
+                            m <= i64::MIN.unsigned_abs().into()
+                        } else {
+                            u64::try_from(m).is_ok()
+                        }
+                    });
+                    assert!(!fits, "{value} fits in i64..=u64: {text:?}");
+                }
+                (_, Err(VarFileDecodeError::UnsupportedYamlMergeKey { .. })) => {
+                    assert!(text.contains("<<"), "{text:?}");
+                }
+                (None, Err(_)) => compared += 1,
                 (old, new) => differences.push(format!("{text:?}\n  old: {old:?}\n  new: {new:?}")),
             }
         }

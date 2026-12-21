@@ -1584,12 +1584,12 @@ def test_load_var_file_yaml_radix_and_tagged_out_of_range_integers(tmp_path: Pat
 
 
 @pytest.mark.parametrize("name", ["a b", ""])
-def test_invalid_variable_name_message_is_not_repeated_and_has_the_cli_code(name: str) -> None:
+def test_invalid_variable_name_message_is_not_repeated_and_is_a_validation_argument_error(name: str) -> None:
     with pytest.raises(sc_compose.ScValidationError) as caught:
         sc_compose.ComposeRequest(
             root=".", mode=sc_compose.ComposeMode.file("m.md"), vars_input={name: 1}
         )
-    assert caught.value.code == "ERR_CONFIG_PARSE"
+    assert caught.value.code == "ERR_VAL_ARGUMENT"
     assert str(caught.value).count("invalid variable name") == 1
 
 

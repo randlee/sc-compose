@@ -87,20 +87,72 @@ def _var_file_big_integer(tmp_path: Path):
     return sc_compose.load_var_file(path)
 
 
-# One trigger per code the wheel raises. The adapter itself builds the first six; the rest are
+ARGUMENT_HINT = "Pass the argument as the type and shape the message names."
+
+# One trigger per code the wheel raises, each with its literal expectation: the exact exception
+# class, the code, the hints (attached hints first, then the catalog hint) and the cause text,
+# or None when the error has no cause. The adapter builds the first five itself; the rest are
 # composer errors the one builder passes through.
 TRIGGERS = [
-    (_invalid_argument, "ERR_VAL_OBJECT_SHAPE"),
-    (_invalid_variable_name, "ERR_CONFIG_PARSE"),
-    (_unknown_mode, "ERR_CONFIG_MODE"),
-    (_extract_format, "ERR_EXTRACT_FORMAT_UNSUPPORTED"),
-    (_extract_filter, "ERR_EXTRACT_INVALID_REQUEST"),
-    (_missing_template, "ERR_RESOLVE_NOT_FOUND"),
-    (_raised, "ERR_RENDER_RAISED"),
-    (_syntax, "ERR_RENDER_TEMPLATE"),
-    (_var_file_big_integer, "ERR_CONFIG_VARFILE"),
-    (_write_to_directory, "ERR_RENDER_WRITE"),
-    (_broken_pack, "ERR_CONFIG_PARSE"),
+    (_invalid_argument, sc_compose.ScValidationError, "ERR_VAL_ARGUMENT", [ARGUMENT_HINT], None),
+    (_invalid_variable_name, sc_compose.ScValidationError, "ERR_VAL_ARGUMENT", [ARGUMENT_HINT], None),
+    (_unknown_mode, sc_compose.ScConfigError, "ERR_CONFIG_MODE", [], None),
+    (
+        _extract_format,
+        sc_compose.ScConfigError,
+        "ERR_EXTRACT_FORMAT_UNSUPPORTED",
+        ["Use one of xml, json, yaml, toml or raw."],
+        None,
+    ),
+    (
+        _extract_filter,
+        sc_compose.ScConfigError,
+        "ERR_EXTRACT_INVALID_REQUEST",
+        ["Correct the request field the message names (sources, variable filters or confidence)."],
+        None,
+    ),
+    (
+        _missing_template,
+        sc_compose.ScResolveError,
+        "ERR_RESOLVE_NOT_FOUND",
+        ["Check that the path named in the message exists and is readable, or name an existing profile."],
+        "No such file or directory (os error 2)",
+    ),
+    (
+        _raised,
+        sc_compose.ScRenderError,
+        "ERR_RENDER_RAISED",
+        [],
+        "invalid operation: boom (in r.md.j2:1)",
+    ),
+    (
+        _syntax,
+        sc_compose.ScRenderError,
+        "ERR_RENDER_TEMPLATE",
+        ["Fix the template at the reported location."],
+        "syntax error: unexpected end of input, expected end of variable block (in s.md.j2:1)",
+    ),
+    (
+        _var_file_big_integer,
+        sc_compose.ScConfigError,
+        "ERR_CONFIG_VARFILE",
+        ["Correct the var-file as the message describes."],
+        None,
+    ),
+    (
+        _write_to_directory,
+        sc_compose.ScRenderError,
+        "ERR_RENDER_WRITE",
+        [],
+        "Is a directory (os error 21)",
+    ),
+    (
+        _broken_pack,
+        sc_compose.ScConfigError,
+        "ERR_CONFIG_PARSE",
+        [],
+        "EOF while parsing an object at line 1 column 1",
+    ),
 ]
 
 # Codes the adapter builds itself that no wheel call can reach: `err_val_empty` needs an empty
@@ -108,20 +160,28 @@ TRIGGERS = [
 UNREACHABLE_FROM_THE_WHEEL = {"ERR_VAL_EMPTY"}
 
 
-@pytest.mark.parametrize(("trigger", "expected"), TRIGGERS)
-def test_wheel_errors_carry_their_code_one_message_and_catalog_hint(
-    tmp_path: Path, trigger, expected: str
+@pytest.mark.parametrize(("trigger", "exception", "code", "hints", "cause"), TRIGGERS)
+def test_wheel_errors_carry_their_class_code_hints_and_cause(
+    tmp_path: Path, trigger, exception, code: str, hints: list, cause
 ) -> None:
-    with pytest.raises(Exception) as caught:
+    try:
         trigger(tmp_path)
-    error = caught.value
-    assert error.code == expected, (error.code, str(error))
-    cause = error.__cause__
-    if cause is not None and str(cause):
-        assert str(cause) not in error.message, error.message
-    catalog = CATALOG[expected]
-    attached = [hint for hint in error.recovery_hints if hint != catalog]
-    assert error.recovery_hints == attached + ([catalog] if catalog else [])
+    except Exception as error:  # the class is asserted below
+        caught = error
+    else:
+        raise AssertionError(f"{trigger.__name__} raised nothing")
+    assert type(caught) is exception, (type(caught), str(caught))
+    assert caught.code == code
+    assert caught.recovery_hints == hints
+    assert (None if caught.__cause__ is None else str(caught.__cause__)) == cause
+    if cause is not None:
+        assert cause not in caught.message
+
+
+def test_catalog_hint_is_the_last_hint_of_every_coded_error() -> None:
+    for _, _, code, hints, _ in TRIGGERS:
+        if CATALOG[code]:
+            assert hints[-1] == CATALOG[code], code
 
 
 def test_every_code_the_adapter_builds_has_a_trigger_or_a_stated_reason() -> None:
@@ -133,5 +193,5 @@ def test_every_code_the_adapter_builds_has_a_trigger_or_a_stated_reason() -> Non
         match.group(1).upper()
         for match in re.finditer(r"codes::(err_[a-z0-9_]+)\(", source)
     }
-    covered = {code for _, code in TRIGGERS} | UNREACHABLE_FROM_THE_WHEEL
+    covered = {code for _, _, code, _, _ in TRIGGERS} | UNREACHABLE_FROM_THE_WHEEL
     assert built <= covered, sorted(built - covered)
