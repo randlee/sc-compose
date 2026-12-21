@@ -1,0 +1,5 @@
+<repo-qa-task>
+  <description>description-value</description>
+  <references>references-value</references>
+  <workflow>workflow-value</workflow>
+</repo-qa-task>
