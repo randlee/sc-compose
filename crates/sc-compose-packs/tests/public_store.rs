@@ -111,7 +111,10 @@ fn recovery_distinguishes_collisions_missing_and_multiple_templates() {
     let many = store.get_template("many").unwrap_err();
     for error in [&collision, &empty, &many] {
         assert_eq!(error.code(), codes::ERR_CONFIG_PACK_NOT_RENDERABLE);
-        assert!(sc_composer::recovery_hints(error).is_empty());
+        assert!(matches!(
+            sc_composer::recovery_hints(error)[0].kind,
+            sc_composer::RecoveryHintKind::ReviewConfiguration { .. }
+        ));
         assert_eq!(
             error.fields().hints,
             [codes::ERR_CONFIG_PACK_NOT_RENDERABLE.hint()]
@@ -324,10 +327,7 @@ fn pack_refusal_fields_keep_occurrence_and_catalog_hints() {
     let empty = store.get_template("empty").unwrap_err();
     assert_eq!(
         empty.fields().hints,
-        [
-            "review configuration: add a root .j2 file".to_owned(),
-            codes::ERR_CONFIG_PACK_NOT_RENDERABLE.hint().to_owned(),
-        ]
+        [codes::ERR_CONFIG_PACK_NOT_RENDERABLE.hint().to_owned(),]
     );
     assert!(matches!(
         &sc_composer::recovery_hints(&empty)[0].kind,
@@ -342,7 +342,6 @@ fn pack_refusal_fields_keep_occurrence_and_catalog_hints() {
         exists.fields().hints,
         [
             format!("inspect {}", destination.display()),
-            "review configuration: delete the existing template or use a different name".to_owned(),
             codes::ERR_CONFIG_TEMPLATE_EXISTS.hint().to_owned(),
         ]
     );

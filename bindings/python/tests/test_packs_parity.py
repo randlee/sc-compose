@@ -175,7 +175,7 @@ def test_get_template_recovery_hint_uses_library_display(tmp_path: Path) -> None
         "schema": "sc-error/1", "code": "ERR_CONFIG_PACK_NOT_RENDERABLE",
         "class": "CONFIG", "severity": "error",
         "message": f"template pack {templates / 'broken'} is not renderable because it has 0 root-level `*.j2` files",
-        "details": {},
+        "details": {"hint_kinds": [{"kind": "review_configuration", "key": "add a root .j2 file"}]},
         "hints": hints, "cause": [],
     })
 
