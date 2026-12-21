@@ -20,6 +20,11 @@ first draft's Appendix A are restored under D1.
 Amended 2026-12-19 (arch-comp, wave 1 triage of comp-phase-aa.57, .59 and .61): `CATALOG` no longer repeats
 each row's facts (D1, D7), and the macro checks at compile time that a row's class is declared in the same call (D1).
 
+Amended 2026-12-21 (phase ab; D9): the sections above D9 keep the text they were accepted with. Three
+things they describe no longer exist: `Error::uncoded`, the `ErrorJson` wrapper (every surface emits
+`Error::to_json`), and exceptions raised by the wheels (they return `T | ScError`; a missing, surplus or
+unknown argument stays a Python `TypeError`). Where an earlier section names one of them, D9 applies.
+
 ## Rulings by Rand
 
 - **RULED (semver; decision bead comp-phase-aa.2, closed).** requirements.md
@@ -508,6 +513,36 @@ Each adapter maps `Error` to its exception, error record or `--json` object from
 `sc-error` has no serde feature, and a default-off `serde` feature is built when the first serde
 consumer adopts it, not in phase aa (Hexide default 17). A `detail` that crosses a binding is
 converted by the adapter that knows its type; `Debug` never prints a detail.
+
+### D9. Standard codes, one error document, no uncoded errors (amendment, Rand 2026-12-21)
+
+This amendment applies ADR-HEX-0003 (randlee/hexide#21). Where it conflicts with D3 or D8, it supersedes them.
+
+1. `sc-error` defines generic standard codes with helpers. None of them names anything from sc-compose:
+   - internal: `Error::internal`, for a panic caught at an adapter boundary;
+   - argument: `Error::argument(name, expected, given)`;
+   - I/O: `Error::io(path, source)`, which always carries the path in details. There is no bare `From<std::io::Error>`, so an I/O error always says which path failed.
+   - usage: `Error::usage`.
+   Each standard code has default text in its catalog row, used when the caller gives none, and also accepts custom message text and details from the caller. The code classifies the failure; the text describes this occurrence. A library therefore does not add a code just to get different wording: a library code that differs from a standard code only in its text is deleted in favour of the standard one.
+2. `Error::uncoded` is removed. Every error carries a code.
+2a. Errors are read by agents, so every error gives corrective direction:
+   - Every code, standard and library alike, has a non-empty default hint in its catalog row that says what to change.
+   - The helpers take structured details that let an agent act without parsing text: the argument name, the expected and given values, the path, the location, the allowed values.
+   - A caller may add hints specific to the occurrence.
+   - `Error::to_json` always emits the code, the message, the details and the hints.
+   - A catalog check fails the build when a row has an empty hint.
+3. `sc-error` owns the one serialised form of an error, `Error::to_json`, and stays free of dependencies. The CLI `--json` error, the Python value and any HTTP body emit that same document for the same failure. No adapter formats, rewords or reclassifies an error.
+4. Python bindings return `T | ScError` and raise no exception for a library failure. `ScError` exposes the error unchanged. The class-to-exception tables and the per-class exception types are removed.
+4a. No surface reduces error information. Every field the library produces reaches every surface (CLI, binding, HTTP) unchanged: the code, the message, the details, the hints, the locations and the whole cause chain. A test feeds one failure that fills every field and asserts that each surface emits all of it.
+4b. `sc-error` is the reference implementation of this pattern for every product that adopts it. It ships:
+   - a versioned JSON schema for the error document, so any language reads and writes the same data and libraries interoperate;
+   - documentation and an example showing the path from library to CLI, to Python and to HTTP;
+   - a conformance test that other adapters reuse.
+4c. Every surface is covered by 4a, including the beads receipts: `BeadDiagnostic` carries the full error document, and its four legacy keys are a projection of it. Each wheel has its own `ScError` class with the same fields. Boundary rule 13 forbids a shared crate, so the duplication is accepted. `sc-error` has its own catalog base file, `docs/errors/sc-error.errors.json` (D7).
+4d. The sc-sha bindings are outside D9, because sc-sha does not depend on sc-error (boundary rule 8).
+5. Every adapter that depends on sc-error catches a panic at its boundary and returns it as the internal standard code.
+6. A class override (`with_class`) is used only where no standard or library code fits, and each remaining override is listed here. The remaining overrides are `render_check.rs:38`, `renderer.rs:470`, `resolver.rs:142`, `var_file/validate.rs:19`, `include/expansion.rs:352` and `include/fingerprint.rs:83` (crates/sc-composer/src; the last two keep `ERR_CONFIG_READ` in class INCLUDE for a user's include target, per ADR-0026 D12). The removed Python exception types are `ScComposeError`'s five subclasses (`ScRenderError`, `ScValidationError`, `ScResolveError`, `ScIncludeError`, `ScConfigError`). `ScComposeError` itself is replaced by the returned `ScError` value.
+7. Wire names that change under this amendment ship in one breaking release, with a CHANGELOG entry. Consumers named for a matching change: atm-bd.
 
 ## Prototype gate
 

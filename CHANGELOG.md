@@ -99,7 +99,7 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 - Direct Beads formula discovery limits failure-cause text to the shared short diagnostic.
 - Beads subprocesses receive closed standard input rather than inheriting the caller's input, so they cannot wait for an interactive response.
 - Directive inspection recognizes directives after an `endraw` inside a literal `{# #}` in a raw block, matching the renderer.
-- Beads `BeadComposeError::RenderFailed` retains its underlying error source.
+- Beads render failures retain their underlying error source.
 - Report error messages no longer repeat their causes; causes remain available through error sources and the `cause` field.
 
 - Commands report `ERR_RENDER_WRITE` and exit 2 on a broken stdout pipe (v1.9.0 could panic with exit 101; `extract --json` exited 3).
@@ -129,7 +129,7 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 - On Windows, Beads now displays verbatim paths with a lowercase drive letter in uppercase, matching sc-compose.
 
 
-- `sc_composer::ExtractError` displays its message without the diagnostic code or source; use `code()` for the code and `Error::source()` for the cause.
+- Extraction errors display their message without the diagnostic code or source; use `code()` for the code and `Error::source()` for the cause.
 - Removed Rust `Renderer::with_delimiters_and_json_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
 - Removed Rust `Renderer::with_delimiters_and_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
 - Removed Rust `discover_tokens_with_delimiters`; there is no public replacement.
@@ -159,16 +159,16 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 - Extraction `--json` errors include an optional cause chain and recovery hints.
 - Beads subprocess spawn failures report `BEADS_BD_UNAVAILABLE`; output-capture or wait failures after spawn report `BEADS_BD_CAPTURE_FAILED` with the cause, retaining an uncertain write outcome when process completion cannot be captured.
 - `template-init` resolves relative paths against the current directory and, like `frontmatter-init`, confines the edited target to its containing directory; a target escaping through a symlink is refused with `ERR_RESOLVE_ESCAPE`.
-- `RenderCheckMeta::for_request` (public since 1.8.0) returns `Result<RenderCheckMeta, ConfigError>` and reports unreadable JSON template metadata as `ERR_CONFIG_READ` with its native cause. `RenderCheckMeta::for_template_with_format` is unchanged.
+- `RenderCheckMeta::for_request` (public since 1.8.0) returns `Result<RenderCheckMeta, sc_composer::ComposeError>` and reports unreadable JSON template metadata as `ERR_IO` with its native cause. `RenderCheckMeta::for_template_with_format` is unchanged.
 - On Windows, include-escape diagnostics display a round-trip-checked canonical path for entry templates and absolute or verbatim includes; diagnostic codes and exit behavior are unchanged.
 - CLI pass inputs return exit 3 with `ERR_USAGE` for global `--var`/`--var-file` inputs before `--pass` without `--all`, pass groups without `--all`, and global inputs mixed with `--all`. Use pass-scoped inputs with `--all`.
 - Custom expression delimiters now share standard composition semantics: `TEMPLATE_NAME` contains the filename rather than the absolute path, defaults from included templates apply to rendering, and `variable_sources` includes builtins and included defaults exactly as standard rendering does.
 - YAML extraction reports nested depth violations as `ERR_EXTRACT_INPUT_LIMIT` and nested duplicate keys as `ERR_EXTRACT_YAML_DUPLICATE_KEY`, replacing parser-dependent `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` or `ERR_EXTRACT_YAML_MALFORMED` fallbacks.
 - Report output write, copy, and directory-creation failures now return `ERR_RENDER_WRITE` (CLI exit 2; Python returns `ScError`) instead of `ERR_CONFIG_PARSE` (exit 3).
 - The Rust Beads direct-pour input now requires a formula operand rather than accepting an absent one.
-- Beads template-path normalization errors retain the underlying filesystem error. The public `BeadComposeError::TemplatePathInvalid` variant (available since v1.7.0) now includes an optional error source; its diagnostic code and JSON envelope remain unchanged.
+- Beads template-path normalization errors retain the underlying filesystem error.
 - Variable collection decodes process environment entries only when an environment prefix is configured.
-- Direct Beads formula discovery reports a failed `bd where` command with code `BEADS_WHERE_FAILED`; failed `bd formula list` commands retain their underlying cause. The public `BeadComposeError::ActiveRegistryResolutionFailed` variant (available since v1.7.0) now carries an optional error source.
+- Direct Beads formula discovery reports a failed `bd where` command with code `BEADS_WHERE_FAILED`; failed `bd formula list` commands retain their underlying cause.
 - The Beads Python `pour_formula` entry point now uses its native keyword signature.
 - Beads wheel staging cleanup warnings are emitted as Python warnings.
 
