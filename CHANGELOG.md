@@ -8,6 +8,9 @@ All notable changes to this project will be documented in this file.
 ### Added
 - Error hints added for 107 codes.
 
+### Changed
+- JSON envelope keys now follow declaration order.
+
 ## [1.10.0]
 
 ### Added

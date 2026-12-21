@@ -61,6 +61,18 @@ pub fn recovery_hints(error: &Error) -> &[RecoveryHint] {
         .detail::<RecoveryHints>()
         .map_or(&[], |hints| &hints.0)
 }
+/// Return the attached recovery hints, then the catalog hint when it adds text.
+#[must_use]
+pub fn hints(error: &Error) -> Vec<RecoveryHint> {
+    let mut hints = recovery_hints(error).to_vec();
+    let catalog = error.hint();
+    if !catalog.is_empty() && !hints.iter().any(|hint| hint.to_string() == catalog) {
+        hints.push(RecoveryHint::new(crate::RecoveryHintKind::Text {
+            text: catalog,
+        }));
+    }
+    hints
+}
 /// Project a shared error to the existing diagnostic representation.
 #[must_use]
 pub fn diagnostics(error: &Error) -> Vec<Diagnostic> {
@@ -76,6 +88,8 @@ pub fn diagnostics(error: &Error) -> Vec<Diagnostic> {
     }
     let mut diagnostic = Diagnostic::new(DiagnosticSeverity::Error, code, message)
         .with_include_chain(include_chain(error).to_vec());
+    let hints: Vec<String> = hints(error).iter().map(ToString::to_string).collect();
+    diagnostic.hints = (!hints.is_empty()).then_some(hints);
     if let Some(location) = error.detail::<RenderLocation>() {
         if let Some(source) = &location.source {
             diagnostic = diagnostic

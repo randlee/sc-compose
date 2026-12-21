@@ -88,6 +88,7 @@ mod injected_settings_tests {
             json: false,
             passes: Vec::new(),
             settings,
+            enforced_root: std::path::PathBuf::new(),
             diagnostics: Vec::new(),
             prepared_bead: std::cell::RefCell::new(None),
         };

@@ -84,7 +84,7 @@ pub use custom_render::compose_with_delimiters;
 #[doc(inline)]
 pub use details::{
     AttemptedPaths, IncludeChain, RecoveryHints, RenderLocation, ValidationDiagnostics,
-    diagnostics, error_column, error_location, include_chain, recovery_hints,
+    diagnostics, error_column, error_location, hints, include_chain, recovery_hints,
 };
 #[doc(inline)]
 pub use diagnostics::{

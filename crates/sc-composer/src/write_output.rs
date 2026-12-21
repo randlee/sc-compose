@@ -95,6 +95,19 @@ impl WriteError {
     pub fn recovery_hints(&self) -> &[RecoveryHint] {
         &self.recovery_hints
     }
+
+    /// Return recovery guidance plus the code's catalog hint when it adds text.
+    #[must_use]
+    pub fn hints(&self) -> Vec<RecoveryHint> {
+        let mut hints = self.recovery_hints.clone();
+        let catalog = self.diagnostic.code.hint();
+        if !catalog.is_empty() && !hints.iter().any(|hint| hint.to_string() == catalog) {
+            hints.push(RecoveryHint::new(crate::RecoveryHintKind::Text {
+                text: catalog.to_owned(),
+            }));
+        }
+        hints
+    }
 }
 
 impl fmt::Display for WriteError {

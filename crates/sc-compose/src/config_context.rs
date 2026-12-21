@@ -15,6 +15,7 @@ pub(crate) struct CommandContext {
     pub json: bool,
     pub(crate) passes: Vec<crate::cli::PassInputArgs>,
     pub settings: Settings,
+    pub(crate) enforced_root: std::path::PathBuf,
     pub diagnostics: Vec<Diagnostic>,
     pub(crate) prepared_bead: std::cell::RefCell<Option<PreparedBead>>,
 }
@@ -37,6 +38,7 @@ impl CommandContext {
         Ok(Self {
             json: cli.json,
             passes: cli.pass_inputs.clone(),
+            enforced_root: command_root(&cli.command).map_or(display_cwd, Path::to_path_buf),
             settings,
             diagnostics,
             prepared_bead: std::cell::RefCell::new(prepared_bead),

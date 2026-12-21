@@ -217,12 +217,12 @@ mod tests {
     }
 
     #[test]
-    fn yaml_out_of_range_integer_still_fails_to_parse() {
+    fn yaml_out_of_range_integer_has_the_json_varfile_code() {
         for contents in ["n: -9223372036854775809\n", "n: 18446744073709551616\n"] {
             let error = parse_var_file_contents(contents).unwrap_err();
             assert_eq!(
                 error.code(),
-                Some(crate::codes::ERR_CONFIG_PARSE),
+                Some(crate::codes::ERR_CONFIG_VARFILE),
                 "contents: {contents}"
             );
         }

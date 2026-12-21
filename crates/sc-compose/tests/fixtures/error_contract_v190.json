@@ -12,6 +12,9 @@
             ],
             "code": "ERR_RENDER_TEMPLATE",
             "column": 8,
+            "hints": [
+              "Fix the template at the reported location."
+            ],
             "include_chain": [
               "<ROOT>/main.md",
               "<ROOT>/child.md"
@@ -37,6 +40,9 @@
             ],
             "code": "ERR_VAL_UNBOUND_VARIABLE",
             "column": 4,
+            "hints": [
+              "Provide a value for the variable in the input variables, or give it a default in frontmatter."
+            ],
             "include_chain": [
               "<ROOT>/main.md",
               "<ROOT>/child.md"
@@ -59,6 +65,9 @@
           {
             "code": "ERR_INCLUDE_ESCAPE",
             "column": null,
+            "hints": [
+              "Keep the include inside a configured root, or add its directory as an allowed root."
+            ],
             "include_chain": [
               "<ROOT>/repo/template.md.j2"
             ],
@@ -83,6 +92,9 @@
             ],
             "code": "ERR_INCLUDE_NOT_FOUND",
             "column": null,
+            "hints": [
+              "Check the include path and that the included file exists."
+            ],
             "include_chain": [
               "<ROOT>/repo/template.md.j2"
             ],
@@ -104,6 +116,9 @@
           {
             "code": "ERR_RESOLVE_ESCAPE",
             "column": null,
+            "hints": [
+              "Keep the template inside a configured root, or add its directory as an allowed root."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -123,6 +138,9 @@
           {
             "code": "ERR_RESOLVE_AMBIGUOUS",
             "column": null,
+            "hints": [
+              "Remove or rename the duplicate profile files listed in the attempted paths, or name the runtime with --runtime if you have not."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -145,6 +163,9 @@
             ],
             "code": "ERR_INCLUDE_FILESYSTEM_LOOP",
             "column": null,
+            "hints": [
+              "Remove or repair the symbolic-link loop in the path."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -167,6 +188,9 @@
             ],
             "code": "ERR_RESOLVE_NOT_FOUND",
             "column": null,
+            "hints": [
+              "Check that the path named in the message exists and is readable, or name an existing profile."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -231,6 +255,9 @@
           {
             "code": "ERR_VAL_OBJECT_SHAPE",
             "column": null,
+            "hints": [
+              "Use string keys and numbers that JSON can represent."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -349,6 +376,9 @@
           {
             "code": "WARN_EXTRACT_NOT_OBSERVED",
             "column": null,
+            "hints": [
+              "Check that the rendered input follows the template."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -421,7 +451,8 @@
             "code": "ERR_EXTRACT_AMBIGUOUS",
             "column": null,
             "hints": [
-              "disambiguate occurrences: select one XML occurrence path or rename the repeated variable"
+              "disambiguate occurrences: select one XML occurrence path or rename the repeated variable",
+              "Add static text between adjacent placeholders, or make each repeated variable occurrence distinct."
             ],
             "include_chain": [],
             "line": null,
@@ -467,6 +498,9 @@
           {
             "code": "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED",
             "column": null,
+            "hints": [
+              "Emit the XML without bytes before the root element."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -539,7 +573,8 @@
             "code": "ERR_EXTRACT_MALFORMED",
             "column": null,
             "hints": [
-              "inspect input: inspect the rendered XML for well-formed elements and entities"
+              "inspect input: inspect the rendered XML for well-formed elements and entities",
+              "Inspect the rendered XML for one well-formed document."
             ],
             "include_chain": [],
             "line": null,
@@ -561,7 +596,8 @@
             "code": "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
             "column": null,
             "hints": [
-              "replace unsupported construct: use supported scalar XML placeholders"
+              "replace unsupported construct: use supported scalar XML placeholders",
+              "Use static text with scalar placeholders in the known template."
             ],
             "include_chain": [],
             "line": null,
@@ -605,7 +641,8 @@
             "code": "ERR_EXTRACT_INPUT_LIMIT",
             "column": null,
             "hints": [
-              "inspect input: reduce XML input size, nesting depth, or occurrence count"
+              "inspect input: reduce XML input size, nesting depth, or occurrence count",
+              "Reduce the input size, nesting depth or occurrence count."
             ],
             "include_chain": [],
             "line": null,
@@ -629,6 +666,9 @@
             ],
             "code": "ERR_RENDER_JSON_DEPTH_LIMIT",
             "column": 636,
+            "hints": [
+              "Reduce the nesting of the rendered JSON."
+            ],
             "include_chain": [],
             "line": 1,
             "message": "",
@@ -648,6 +688,9 @@
           {
             "code": "ERR_VAL_MISSING_FRONTMATTER",
             "column": null,
+            "hints": [
+              "Run frontmatter-init on the file to add frontmatter."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -657,6 +700,9 @@
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
             "column": null,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -669,6 +715,9 @@
             {
               "code": "ERR_VAL_MISSING_FRONTMATTER",
               "column": null,
+              "hints": [
+                "Run frontmatter-init on the file to add frontmatter."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -678,6 +727,9 @@
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
               "column": null,
+              "hints": [
+                "Declare the variable in frontmatter, or remove the reference."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -725,7 +777,8 @@
             "code": "ERR_VAL_MISSING_REQUIRED",
             "column": null,
             "hints": [
-              "inspect path: <ROOT>/record.json.j2"
+              "inspect path: <ROOT>/record.json.j2",
+              "Provide a value for the variable in the input variables."
             ],
             "include_chain": [
               "<ROOT>/record.json.j2"
@@ -748,6 +801,9 @@
           {
             "code": "ERR_JSON_MODE_CONTRACT",
             "column": 12,
+            "hints": [
+              "Use a bare placeholder."
+            ],
             "include_chain": [
               "<ROOT>/payload.json.j2"
             ],
@@ -764,6 +820,9 @@
               "diagnostic": {
                 "code": "ERR_JSON_MODE_CONTRACT",
                 "column": 12,
+                "hints": [
+                  "Use a bare placeholder."
+                ],
                 "include_chain": [
                   "<ROOT>/payload.json.j2"
                 ],
@@ -788,6 +847,9 @@
                 {
                   "code": "ERR_JSON_MODE_CONTRACT",
                   "column": 12,
+                  "hints": [
+                    "Use a bare placeholder."
+                  ],
                   "include_chain": [
                     "<ROOT>/payload.json.j2"
                   ],
@@ -816,6 +878,9 @@
           {
             "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
             "column": null,
+            "hints": [
+              "Migrate the template to bare placeholders (auto escape mode)."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -825,6 +890,9 @@
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
             "column": null,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -837,6 +905,9 @@
             {
               "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
               "column": null,
+              "hints": [
+                "Migrate the template to bare placeholders (auto escape mode)."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -846,6 +917,9 @@
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
               "column": null,
+              "hints": [
+                "Declare the variable in frontmatter, or remove the reference."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -871,7 +945,8 @@
             "code": "ERR_RENDER_APPEND_NOT_OBJECT",
             "column": null,
             "hints": [
-              "inspect input: the rendered output; --append requires a JSON object"
+              "inspect input: the rendered output; --append requires a JSON object",
+              "Render a JSON object, or write without --append."
             ],
             "include_chain": [],
             "line": null,
@@ -893,7 +968,8 @@
             "code": "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
             "column": null,
             "hints": [
-              "inspect path: <ROOT>/records.jsonl"
+              "inspect path: <ROOT>/records.jsonl",
+              "Add a final newline to the append target."
             ],
             "include_chain": [],
             "line": null,
@@ -917,6 +993,9 @@
             ],
             "code": "ERR_RENDER_JSON_MALFORMED",
             "column": 2,
+            "hints": [
+              "Fix the template or its variables so the rendered output is valid JSON."
+            ],
             "include_chain": [],
             "line": 1,
             "message": "",
@@ -936,6 +1015,9 @@
           {
             "code": "ERR_CONFIG_VARFILE",
             "column": null,
+            "hints": [
+              "Correct the var-file as the message describes."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -956,7 +1038,8 @@
             "code": "ERR_VAL_EXTRA_INPUT",
             "column": null,
             "hints": [
-              "inspect path: <ROOT>/record.json.j2"
+              "inspect path: <ROOT>/record.json.j2",
+              "Remove the variable from the input, or declare it in frontmatter."
             ],
             "include_chain": [],
             "line": null,
@@ -967,6 +1050,9 @@
           {
             "code": "ERR_VAL_EXTRA_INPUT",
             "column": null,
+            "hints": [
+              "Remove the variable from the input, or declare it in frontmatter."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -987,7 +1073,8 @@
             "code": "ERR_VAL_ARRAY_SHAPE_MISMATCH",
             "column": 5,
             "hints": [
-              "inspect path: <ROOT>/jagged-array-values.md.j2"
+              "inspect path: <ROOT>/jagged-array-values.md.j2",
+              "Provide a list for the variable."
             ],
             "include_chain": [
               "<ROOT>/jagged-array-values.md.j2"
@@ -1010,6 +1097,9 @@
           {
             "code": "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
             "column": null,
+            "hints": [
+              "Keep only one of defaults and input_defaults."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1031,6 +1121,9 @@
             {
               "code": "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
               "column": null,
+              "hints": [
+                "Keep only one of defaults and input_defaults."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1064,6 +1157,9 @@
           {
             "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             "column": null,
+            "hints": [
+              "Move custom data under metadata."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1076,6 +1172,9 @@
             {
               "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
               "column": null,
+              "hints": [
+                "Move custom data under metadata."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1125,6 +1224,9 @@
           {
             "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             "column": null,
+            "hints": [
+              "Move custom data under metadata."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1134,6 +1236,9 @@
           {
             "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             "column": null,
+            "hints": [
+              "Move custom data under metadata."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1143,6 +1248,9 @@
           {
             "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             "column": null,
+            "hints": [
+              "Move custom data under metadata."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1152,6 +1260,9 @@
           {
             "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             "column": null,
+            "hints": [
+              "Move custom data under metadata."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1212,6 +1323,9 @@
           {
             "code": "ERR_VAL_MISSING_FRONTMATTER",
             "column": null,
+            "hints": [
+              "Run frontmatter-init on the file to add frontmatter."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1221,6 +1335,9 @@
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
             "column": null,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1246,6 +1363,9 @@
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
             "column": null,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1255,6 +1375,9 @@
           {
             "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
             "column": null,
+            "hints": [
+              "Make the included template declare the same JSON escape mode as the root template."
+            ],
             "include_chain": [
               "<ROOT>/payload.json.j2",
               "<ROOT>/fragment.json.j2"
@@ -1267,6 +1390,9 @@
           {
             "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
             "column": null,
+            "hints": [
+              "Make the included template declare the same JSON escape mode as the root template."
+            ],
             "include_chain": [
               "<ROOT>/payload.json.j2",
               "<ROOT>/fragment.json.j2"
@@ -1282,6 +1408,9 @@
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
               "column": null,
+              "hints": [
+                "Declare the variable in frontmatter, or remove the reference."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1291,6 +1420,9 @@
             {
               "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
               "column": null,
+              "hints": [
+                "Make the included template declare the same JSON escape mode as the root template."
+              ],
               "include_chain": [
                 "<ROOT>/payload.json.j2",
                 "<ROOT>/fragment.json.j2"
@@ -1303,6 +1435,9 @@
             {
               "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
               "column": null,
+              "hints": [
+                "Make the included template declare the same JSON escape mode as the root template."
+              ],
               "include_chain": [
                 "<ROOT>/payload.json.j2",
                 "<ROOT>/fragment.json.j2"
@@ -1330,6 +1465,9 @@
           {
             "code": "WARN_LINT_REDUNDANT_FILTER_CHAIN",
             "column": 19,
+            "hints": [
+              "Use yaml_safe alone."
+            ],
             "include_chain": [
               "<ROOT>/template.md.j2"
             ],
@@ -1344,6 +1482,9 @@
             {
               "code": "WARN_LINT_REDUNDANT_FILTER_CHAIN",
               "column": 19,
+              "hints": [
+                "Use yaml_safe alone."
+              ],
               "include_chain": [
                 "<ROOT>/template.md.j2"
               ],
@@ -1371,7 +1512,8 @@
             "code": "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME",
             "column": null,
             "hints": [
-              "replace unsupported construct: use static XML element names"
+              "replace unsupported construct: use static XML element names",
+              "Use static XML element names."
             ],
             "include_chain": [],
             "line": null,
@@ -1396,7 +1538,8 @@
             "code": "ERR_EXTRACT_JSON_MALFORMED",
             "column": null,
             "hints": [
-              "inspect input: inspect the rendered JSON for one well-formed value"
+              "inspect input: inspect the rendered JSON for one well-formed value",
+              "Inspect the rendered JSON for one well-formed value."
             ],
             "include_chain": [],
             "line": null,
@@ -1418,7 +1561,8 @@
             "code": "ERR_EXTRACT_RAW_STATIC_MISMATCH",
             "column": null,
             "hints": [
-              "inspect input: align rendered static text with the known template"
+              "inspect input: align rendered static text with the known template",
+              "Align the rendered static text with the known template."
             ],
             "include_chain": [],
             "line": null,
@@ -1443,7 +1587,8 @@
             "code": "ERR_EXTRACT_JSON_DUPLICATE_KEY",
             "column": null,
             "hints": [
-              "inspect input: remove duplicate JSON object keys"
+              "inspect input: remove duplicate JSON object keys",
+              "Remove duplicate JSON object keys."
             ],
             "include_chain": [],
             "line": null,
@@ -1468,7 +1613,8 @@
             "code": "ERR_EXTRACT_TOML_DUPLICATE_KEY",
             "column": null,
             "hints": [
-              "inspect input: remove duplicate TOML keys or table declarations"
+              "inspect input: remove duplicate TOML keys or table declarations",
+              "Remove duplicate TOML keys or table declarations."
             ],
             "include_chain": [],
             "line": null,
@@ -1489,6 +1635,9 @@
           {
             "code": "ERR_RENDER_STDIN_DOUBLE_READ",
             "column": null,
+            "hints": [
+              "Read only one of guidance and prompt from standard input."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1546,6 +1695,9 @@
           {
             "code": "ERR_VAL_MISSING_FRONTMATTER",
             "column": null,
+            "hints": [
+              "Run frontmatter-init on the file to add frontmatter."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1555,6 +1707,9 @@
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
             "column": null,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1564,6 +1719,9 @@
           {
             "code": "WARN_JSON_QUOTED_PLACEHOLDER",
             "column": 12,
+            "hints": [
+              "Use a bare placeholder or an explicit raw JSON field."
+            ],
             "include_chain": [
               "<ROOT>/payload.json.j2"
             ],
@@ -1578,6 +1736,9 @@
             {
               "code": "ERR_VAL_MISSING_FRONTMATTER",
               "column": null,
+              "hints": [
+                "Run frontmatter-init on the file to add frontmatter."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1587,6 +1748,9 @@
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
               "column": null,
+              "hints": [
+                "Declare the variable in frontmatter, or remove the reference."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1596,6 +1760,9 @@
             {
               "code": "WARN_JSON_QUOTED_PLACEHOLDER",
               "column": 12,
+              "hints": [
+                "Use a bare placeholder or an explicit raw JSON field."
+              ],
               "include_chain": [
                 "<ROOT>/payload.json.j2"
               ],
@@ -1622,6 +1789,9 @@
           {
             "code": "ERR_VAL_MISSING_FRONTMATTER",
             "column": null,
+            "hints": [
+              "Run frontmatter-init on the file to add frontmatter."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1631,6 +1801,9 @@
           {
             "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
             "column": null,
+            "hints": [
+              "Migrate the template to bare placeholders (auto escape mode)."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1640,6 +1813,9 @@
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
             "column": null,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1649,6 +1825,9 @@
           {
             "code": "ERR_JSON_LEGACY_NON_STRING",
             "column": null,
+            "hints": [
+              "Pass a string value, or use a bare placeholder."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1661,6 +1840,9 @@
             {
               "code": "ERR_VAL_MISSING_FRONTMATTER",
               "column": null,
+              "hints": [
+                "Run frontmatter-init on the file to add frontmatter."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1670,6 +1852,9 @@
             {
               "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
               "column": null,
+              "hints": [
+                "Migrate the template to bare placeholders (auto escape mode)."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1679,6 +1864,9 @@
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
               "column": null,
+              "hints": [
+                "Declare the variable in frontmatter, or remove the reference."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1688,6 +1876,9 @@
             {
               "code": "ERR_JSON_LEGACY_NON_STRING",
               "column": null,
+              "hints": [
+                "Pass a string value, or use a bare placeholder."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1712,6 +1903,9 @@
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
             "column": null,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1721,6 +1915,9 @@
           {
             "code": "ERR_JSON_ESCAPE_MODE_NON_JSON",
             "column": null,
+            "hints": [
+              "Remove the JSON escape mode, or use a JSON template."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1733,6 +1930,9 @@
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
               "column": null,
+              "hints": [
+                "Declare the variable in frontmatter, or remove the reference."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1742,6 +1942,9 @@
             {
               "code": "ERR_JSON_ESCAPE_MODE_NON_JSON",
               "column": null,
+              "hints": [
+                "Remove the JSON escape mode, or use a JSON template."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1766,6 +1969,9 @@
           {
             "code": "ERR_INCLUDE_DEPTH",
             "column": null,
+            "hints": [
+              "Flatten the include chain so it nests less deeply."
+            ],
             "include_chain": [
               "<ROOT>/root.md.j2",
               "<ROOT>/0001.md",

@@ -284,9 +284,12 @@ pub(super) fn missing_frontmatter_warnings_for_path(
             } else {
                 "included file"
             };
-            let message = crate::codes::err_val_missing_frontmatter(subject, path.display())
-                .message()
-                .to_owned();
+            let message = crate::codes::err_val_missing_frontmatter(
+                subject,
+                crate::path_utils::shell_arg(path),
+            )
+            .message()
+            .to_owned();
             Some(at(
                 DiagnosticSeverity::Warning,
                 crate::codes::ERR_VAL_MISSING_FRONTMATTER,

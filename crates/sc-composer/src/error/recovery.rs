@@ -43,6 +43,11 @@ pub enum RecoveryHintKind {
         /// Description of the ambiguity to resolve.
         description: String,
     },
+    /// Free-text advice, such as a catalog hint.
+    Text {
+        /// The advice, shown as written.
+        text: String,
+    },
     /// Suggest replacing a construct outside the supported contract.
     UnsupportedConstruct {
         /// Description of the unsupported construct and its supported alternative.
@@ -54,6 +59,7 @@ impl std::fmt::Display for RecoveryHint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.kind {
             RecoveryHintKind::RunCommand { command } => write!(f, "run `{command}`"),
+            RecoveryHintKind::Text { text } => f.write_str(text),
             RecoveryHintKind::InspectPath { path } => write!(f, "inspect path: {}", path.display()),
             RecoveryHintKind::ReviewConfiguration { key } => {
                 write!(f, "review configuration: {key}")

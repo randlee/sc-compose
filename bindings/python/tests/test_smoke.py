@@ -1498,3 +1498,20 @@ def test_profile_repr_uses_python_string_escaping(tmp_path: Path, name: str) -> 
     assert repr(mode) == expected
     request = sc_compose.ComposeRequest(root=tmp_path, mode=mode)
     assert f"mode={expected}" in repr(request)
+
+
+@pytest.mark.parametrize("literal", ["18446744073709551616", "-9223372036854775809"])
+def test_load_var_file_yaml_out_of_range_integer_has_the_varfile_code(tmp_path: Path, literal: str) -> None:
+    variables = tmp_path / "variables.yaml"
+    variables.write_text(f"v: {literal}\n", encoding="utf-8")
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.load_var_file(variables)
+    assert caught.value.code == "ERR_CONFIG_VARFILE"
+
+
+def test_load_var_file_top_level_array_carries_the_catalog_hint(tmp_path: Path) -> None:
+    variables = tmp_path / "top.json"
+    variables.write_text("[1]", encoding="utf-8")
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.load_var_file(variables)
+    assert "Correct the var-file as the message describes." in caught.value.recovery_hints

@@ -24,10 +24,28 @@ pub(super) fn decode_input(contents: &str) -> Result<DecodedInput, VarFileDecode
         }
         return Ok(DecodedInput::Json(value));
     }
-    let value = serde_yaml::from_str::<serde_yaml::Value>(contents)
-        .map_err(VarFileDecodeError::InvalidFormat)?;
+    let value = serde_yaml::from_str::<serde_yaml::Value>(contents).map_err(|error| {
+        match out_of_range_literal_at(contents, &error) {
+            Some(value) => VarFileDecodeError::OutOfRangeInteger { value },
+            None => VarFileDecodeError::InvalidFormat(error),
+        }
+    })?;
     if let Some((line, column)) = yaml::find_yaml_merge_key(contents) {
         return Err(VarFileDecodeError::UnsupportedYamlMergeKey { line, column });
     }
     Ok(DecodedInput::Yaml(value))
+}
+
+/// The plain integer literal a YAML error points at, when it lies outside `i64..=u64`.
+fn out_of_range_literal_at(contents: &str, error: &serde_yaml::Error) -> Option<String> {
+    let index = error.location()?.index();
+    let rest = contents.get(index..)?;
+    let end = rest
+        .find(|c: char| c.is_whitespace() || matches!(c, ',' | ']' | '}' | '#'))
+        .unwrap_or(rest.len());
+    let literal = &rest[..end];
+    let digits = literal.strip_prefix(['-', '+']).unwrap_or(literal);
+    let plain = !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit());
+    (plain && literal.parse::<i64>().is_err() && literal.parse::<u64>().is_err())
+        .then(|| literal.to_owned())
 }

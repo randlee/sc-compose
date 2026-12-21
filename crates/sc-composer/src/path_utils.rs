@@ -9,6 +9,24 @@ pub fn to_forward_slash(path: &Path) -> String {
     path.replace('\\', "/")
 }
 
+/// Render `path` as one shell word that is safe to paste into a printed command.
+///
+/// Plain paths stay bare so ordinary output is unchanged; anything else is quoted
+/// (single quotes on Unix, double quotes on Windows, where paths cannot contain `"`).
+pub(crate) fn shell_arg(path: &Path) -> String {
+    let text = path.display().to_string();
+    let bare = |c: char| {
+        c.is_ascii_alphanumeric() || "_./:@%+,=-".contains(c) || (cfg!(windows) && c == '\\')
+    };
+    if !text.is_empty() && text.chars().all(bare) {
+        text
+    } else if cfg!(windows) {
+        format!("\"{text}\"")
+    } else {
+        format!("'{}'", text.replace('\'', "'\\''"))
+    }
+}
+
 /// Return a readable lexical path without performing filesystem I/O.
 #[must_use]
 pub fn public_path_display(path: &Path) -> String {
@@ -194,5 +212,28 @@ mod public_display_tests {
             assert_eq!(public_path_display(Path::new(input)), expected);
             assert_eq!(Path::new(expected), lexical_display(Path::new(input)));
         }
+    }
+
+    #[test]
+    fn shell_arg_keeps_plain_paths_bare() {
+        assert_eq!(shell_arg(Path::new("/tmp/a-b_c.md")), "/tmp/a-b_c.md");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn shell_arg_single_quotes_unsafe_paths() {
+        assert_eq!(shell_arg(Path::new("/t/a b.md")), "'/t/a b.md'");
+        assert_eq!(
+            shell_arg(Path::new("/t/x;touch P;.md")),
+            "'/t/x;touch P;.md'"
+        );
+        assert_eq!(shell_arg(Path::new("/t/it's.md")), r"'/t/it'\''s.md'");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn shell_arg_double_quotes_unsafe_paths_and_keeps_backslashes_bare() {
+        assert_eq!(shell_arg(Path::new(r"C:\t\a.md")), r"C:\t\a.md");
+        assert_eq!(shell_arg(Path::new(r"C:\t\a b.md")), r#""C:\t\a b.md""#);
     }
 }

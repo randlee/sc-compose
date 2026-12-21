@@ -12,7 +12,7 @@ pub(crate) fn apply_config(
 ) -> PyResult<Vec<String>> {
     let settings = sc_compose_config::load_from(root.as_path()).map_err(parse_error)?;
     warn_all(py, &settings.warnings)?;
-    let report = settings.root_report();
+    let report = settings.root_report_for(root.as_path());
     policy.allowed_roots.extend(
         settings
             .allowed_roots

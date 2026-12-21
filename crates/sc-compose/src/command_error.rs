@@ -61,7 +61,7 @@ impl CommandError {
             recovery_hints: if checked {
                 Vec::new()
             } else {
-                sc_composer::recovery_hints(&error).to_vec()
+                sc_composer::hints(&error)
             },
             error: anyhow!(error),
             show_allowed_roots: true,
@@ -79,7 +79,7 @@ impl CommandError {
 
     pub(crate) fn write_output(error: WriteError) -> Self {
         let mut diagnostic = error.diagnostic().clone();
-        let recovery_hints = error.recovery_hints().to_vec();
+        let recovery_hints = error.hints();
         let error = anyhow!(error);
         diagnostic.message = format!("{error:#}");
         Self {
@@ -96,6 +96,27 @@ impl CommandError {
 impl From<sc_error::Error> for CommandError {
     fn from(error: sc_error::Error) -> Self {
         Self::compose(error)
+    }
+}
+
+impl CommandError {
+    /// The message followed by each distinct source, skipping any link that repeats
+    /// the message or the text already printed.
+    fn chain_text(&self) -> String {
+        let mut text = String::new();
+        let mut seen: Vec<String> = Vec::new();
+        for (index, link) in self.error.chain().enumerate() {
+            let link = link.to_string();
+            if index > 0 && (link == text || seen.contains(&link)) {
+                continue;
+            }
+            if index > 0 {
+                text.push_str(": ");
+            }
+            text.push_str(&link);
+            seen.push(link);
+        }
+        text
     }
 }
 
@@ -119,7 +140,7 @@ impl fmt::Display for CommandError {
                 )?;
             }
         } else if let Some(code) = self.code {
-            write!(f, "{}: {:#}", code.wire(), self.error)?;
+            write!(f, "{}: {}", code.wire(), self.chain_text())?;
         } else {
             write!(f, "{:#}", self.error)?;
         }

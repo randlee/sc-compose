@@ -94,7 +94,15 @@ fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
         ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
     );
     if is_display || !wants_json {
-        if let Err(write_error) = print_rendered(&rendered, error.use_stderr()) {
+        let text = if is_display {
+            rendered.clone()
+        } else {
+            format!(
+                "{}: {rendered}",
+                sc_composer::codes::ERR_CONFIG_PARSE.wire()
+            )
+        };
+        if let Err(write_error) = print_rendered(&text, error.use_stderr()) {
             eprintln!("{write_error}");
             return write_error.exit_code;
         }
@@ -248,7 +256,12 @@ fn report_error(
     };
     let escaped = error.show_allowed_roots && diagnostics.iter().any(is_escape);
     let roots = context
-        .map(|context| context.settings.root_report().join("\n"))
+        .map(|context| {
+            context
+                .settings
+                .root_report_for(&context.enforced_root)
+                .join("\n")
+        })
         .unwrap_or_default();
     if escaped && !roots.is_empty() {
         for diagnostic in diagnostics

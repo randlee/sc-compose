@@ -439,6 +439,22 @@ impl Loader<'_> {
 }
 
 impl Settings {
+    /// Like [`Settings::root_report`], listing the enforced `root` first without duplicating it.
+    #[must_use]
+    pub fn root_report_for(&self, root: &Path) -> Vec<String> {
+        let mut lines = self.root_report();
+        let configured = self
+            .allowed_roots
+            .iter()
+            .position(|configured| configured.display_path == root || configured.path == root);
+        let first = match configured {
+            Some(index) => lines.remove(index),
+            None => format!("root: {} (enforced root)", root.display()),
+        };
+        lines.insert(0, first);
+        lines
+    }
+
     /// Describe effective and skipped roots for confinement diagnostics.
     #[must_use]
     pub fn root_report(&self) -> Vec<String> {

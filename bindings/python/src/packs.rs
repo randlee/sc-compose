@@ -110,7 +110,7 @@ fn classified_pack_error(error: &PackError) -> PyErr {
         message.push_str(&current.to_string());
         cause = current.source();
     }
-    let hints = sc_composer::recovery_hints(error)
+    let hints = sc_composer::hints(error)
         .iter()
         .map(ToString::to_string)
         .collect();

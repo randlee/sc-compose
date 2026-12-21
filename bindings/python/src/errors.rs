@@ -5,9 +5,7 @@ use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::PyType;
-use sc_composer::{
-    ComposeError, ExtractionDiagnostic, OutputCheckError, WriteError, codes, recovery_hints,
-};
+use sc_composer::{ComposeError, ExtractionDiagnostic, OutputCheckError, WriteError, codes, hints};
 
 #[derive(Default)]
 struct ExceptionDetails {
@@ -107,7 +105,7 @@ pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
         error.class(),
         error.message(),
         error.code().map(sc_error::Code::wire),
-        ExceptionDetails::with_hints(recovery_hints(&error)),
+        ExceptionDetails::with_hints(&hints(&error)),
     );
     attach_error_source(py_error, std::error::Error::source(&error))
 }
@@ -138,7 +136,7 @@ pub(crate) fn output_check_error_to_pyerr(error: &OutputCheckError) -> PyErr {
 
 pub(crate) fn write_error_to_pyerr(error: &WriteError) -> PyErr {
     let diagnostic = error.diagnostic();
-    let details = ExceptionDetails::with_hints(error.recovery_hints());
+    let details = ExceptionDetails::with_hints(&error.hints());
     let source = std::error::Error::source(error);
     let message = source.map_or_else(
         || diagnostic.message.clone(),
@@ -187,7 +185,7 @@ pub(crate) fn extract_error_to_pyerr(error: &ComposeError) -> PyErr {
         diagnostic_message: diagnostic.map(|diagnostic| diagnostic.message.clone()),
         diagnostic_occurrence: diagnostic
             .and_then(|diagnostic| diagnostic.occurrence.map(|index| index.0)),
-        ..ExceptionDetails::with_hints(recovery_hints(error))
+        ..ExceptionDetails::with_hints(&hints(error))
     };
     exception_with_details(
         error.class(),

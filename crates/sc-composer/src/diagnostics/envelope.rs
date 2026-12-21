@@ -34,7 +34,9 @@ impl<T> DiagnosticEnvelope<T> {
                 }
             }
             diagnostic.cause = (!causes.is_empty()).then(|| causes.to_vec());
-            diagnostic.hints = (!hints.is_empty()).then(|| hints.to_vec());
+            if !hints.is_empty() {
+                diagnostic.hints = Some(hints.to_vec());
+            }
         }
     }
 
@@ -102,7 +104,10 @@ mod tests {
         let envelope = DiagnosticEnvelope::new(json!({}), diagnostics);
         let value = serde_json::to_value(&envelope).unwrap();
         assert!(value["diagnostics"][0].get("cause").is_none());
-        assert!(value["diagnostics"][0].get("hints").is_none());
+        assert_eq!(
+            value["diagnostics"][0]["hints"],
+            json!([crate::codes::WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY.hint()])
+        );
         assert_eq!(value["diagnostics"][1]["message"], "open failed");
         assert_eq!(value["diagnostics"][1]["cause"], json!(["missing"]));
         assert_eq!(value["diagnostics"][1]["hints"], json!(["inspect"]));

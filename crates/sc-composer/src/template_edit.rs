@@ -26,6 +26,20 @@ impl TemplateEdit {
         let absolute =
             std::path::absolute(path).map_err(|error| io_error(error, not_found_code, path))?;
         let root = absolute.parent().unwrap_or(&absolute);
+        if not_found_code != codes::ERR_CONFIG_PARSE
+            && let Err(source) = std::fs::canonicalize(root)
+            && source.kind() == std::io::ErrorKind::NotFound
+        {
+            // A missing parent is the same not-found failure render reports for a missing file.
+            let (code, message) = crate::diagnostics::filesystem_failure(
+                &absolute,
+                &source,
+                crate::diagnostics::FilesystemOperation::ResolvePath,
+            );
+            return Err(crate::resolver::resolver_io_error(
+                code, message, absolute, source,
+            ));
+        }
         let path = crate::resolver::canonicalize_with_roots(&absolute, root, &[])?;
         let contents = std::fs::read_to_string(&path).map_err(|error| {
             let code = if error.kind() == std::io::ErrorKind::InvalidData {

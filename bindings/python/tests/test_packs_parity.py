@@ -161,4 +161,7 @@ def test_get_template_recovery_hint_uses_library_display(tmp_path: Path) -> None
         sc_compose.get_template("broken", templates_dir=templates)
 
     assert caught.value.code == "ERR_CONFIG_PACK_NOT_RENDERABLE"
-    assert caught.value.recovery_hints == ["review configuration: add a root .j2 file"]
+    assert caught.value.recovery_hints == [
+        "review configuration: add a root .j2 file",
+        "Keep exactly one root .j2 file in the pack and give each example pack a unique name.",
+    ]

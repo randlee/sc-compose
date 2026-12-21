@@ -131,7 +131,7 @@ pub(crate) fn canonicalize_with_roots(
     }
 }
 
-fn resolver_io_error(
+pub(crate) fn resolver_io_error(
     code: sc_error::Code,
     message: String,
     candidate: PathBuf,
