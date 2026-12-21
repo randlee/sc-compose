@@ -1,7 +1,7 @@
 use crate::template_scanner::is_identifier_char;
 use std::collections::BTreeSet;
 
-use crate::types::VariableName;
+use crate::types::{VariableName, is_variable_name_char};
 
 use super::scope::LoopScope;
 
@@ -63,9 +63,7 @@ pub(super) fn collect_identifiers(
 
     let masked_expression = mask_test_names(&mask_filter_names(&mask_quoted_literals(expression)));
     let masked_expression = join_indexed_attributes(&masked_expression);
-    for candidate in masked_expression.split(|character: char| {
-        !(character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.'))
-    }) {
+    for candidate in masked_expression.split(|character: char| !is_variable_name_char(character)) {
         if candidate.is_empty()
             || KEYWORDS.contains(&candidate)
             || !candidate
@@ -92,14 +90,10 @@ fn is_builtin_function_call(candidate: &str, expression: &str) -> bool {
             let end = start + candidate.len();
             let before = expression[..start].chars().next_back();
             let after = &expression[end..];
-            before.is_some_and(is_candidate_char)
-                || after.chars().next().is_some_and(is_candidate_char)
+            before.is_some_and(is_variable_name_char)
+                || after.chars().next().is_some_and(is_variable_name_char)
                 || after.trim_start().starts_with('(')
         })
-}
-
-fn is_candidate_char(character: char) -> bool {
-    character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.')
 }
 
 fn join_indexed_attributes(expression: &str) -> String {
@@ -110,9 +104,7 @@ fn join_indexed_attributes(expression: &str) -> String {
         if chars[cursor] == '[' {
             let prefix_start = (0..cursor)
                 .rev()
-                .find(|&i| {
-                    !(chars[i].is_ascii_alphanumeric() || matches!(chars[i], '_' | '-' | '.'))
-                })
+                .find(|&i| !is_variable_name_char(chars[i]))
                 .map_or(0, |i| i + 1);
             let mut end = cursor + 1;
             while end < chars.len() && chars[end].is_ascii_digit() {
@@ -240,6 +232,16 @@ fn mask_test_names(expression: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn candidate_splitter_uses_the_variable_name_rule() {
+        let found = crate::discovery::discover_tokens("{{ a-b.c_d }} {{ é }} {{ x.y1 | upper }}");
+        let expected = ["a-b.c_d", "x.y1"]
+            .into_iter()
+            .map(|name| crate::VariableName::new(name).unwrap())
+            .collect();
+        assert_eq!(found, expected);
+    }
+
     #[test]
     fn quoted_literals_mask_escaped_quotes_and_keep_outer_identifiers() {
         let expression = r#"outside + 'inner\'quoted' + "also\"quoted" + final"#;
