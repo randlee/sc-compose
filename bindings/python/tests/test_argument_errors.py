@@ -1,10 +1,12 @@
 """One argument table, exercised through real Python entry points.
 
-Full document checks live beside the actual Rust converters until phase ab.8.
+The 26 composition functions return ScError in phase ab.8.1. Other entry
+points retain their legacy raising contract until their assigned migration.
 """
 
 import ast
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -13,6 +15,39 @@ import sc_compose as sc
 PACKAGE = Path(__file__).resolve().parents[1]
 ROWS = json.loads((PACKAGE / "src/convert/params.json").read_text())
 BY_ID = {row["id"]: row for row in ROWS}
+
+
+# These call sites alone migrated in .8.1. Shared converters are classified by
+# the public entry point used in invoke(), never by the observed result.
+OUTCOME_FUNCTIONS = set(re.findall(
+    r"wrap_pyfunction!\((\w+), module\)",
+    (PACKAGE / "src/functions.rs").read_text(),
+))
+assert len(OUTCOME_FUNCTIONS) == 26
+
+
+def is_function_row(row):
+    row_id = row["id"]
+    return (row_id.split(".", 1)[0] in OUTCOME_FUNCTIONS
+            or row_id.startswith("convert.contexts.")
+            or row_id == "convert.variables")
+
+
+def assert_argument_document(error, name, expected, given):
+    """Check every canonical field and its Python getter at a returned boundary."""
+    assert type(error) is sc.ScError
+    document = json.loads(error.to_json())
+    assert set(document) == {"schema", "code", "class", "severity", "message", "details", "hints", "cause"}
+    assert document["schema"] == "sc-error/1"
+    assert document["code"] == error.code == "ERR_ARGUMENT"
+    assert document["class"] == error.class_name == "ARGUMENT"
+    assert document["severity"] == error.severity == "error"
+    assert document["message"] == error.message == str(error) == f"argument `{name}` must be {expected}; got {given}"
+    assert document["details"] == error.details == {"argument": {"name": name, "expected": expected, "given": given}}
+    assert document["hints"] == error.hints == [f"Pass `{name}` as {expected}."]
+    assert document["cause"] == error.cause
+    assert not isinstance(error, BaseException)
+    return document
 
 
 class BrokenMapping(dict):
@@ -180,15 +215,35 @@ def invoke(row_id, value, root):
 @pytest.mark.parametrize("row,kind", [(row, kind) for row in ROWS for kind in row["wrong"]], ids=[f"{row['id']}:{kind}" for row in ROWS for kind in row["wrong"]])
 def test_argument_rows(row, kind, tmp_path):
     value = wrong_value(row["id"], kind)
-    with pytest.raises(Exception) as raised:
-        invoke(row["id"], value, tmp_path)
-    error = raised.value
+    if is_function_row(row):
+        error = invoke(row["id"], value, tmp_path)
+    else:
+        with pytest.raises(sc.ScComposeError) as raised:
+            invoke(row["id"], value, tmp_path)
+        error = raised.value
     assert error.code == "ERR_ARGUMENT"
     given = repr(value) if kind in {"neg", "big"} else type(value).__name__
     if len(given) > 40:
         given = given[:40] + "..."
     assert error.message == f"argument `{row['name']}` must be {row['expected']}; got {given}"
-    assert error.recovery_hints[-1] == f"Pass `{row['name']}` as {row['expected']}."
+    if is_function_row(row):
+        document = assert_argument_document(error, row["name"], row["expected"], given)
+        semantic = kind == "str" and row["id"] in {
+            "lint_templates.templates", "extract_variables.include", "extract_variables.exclude",
+        }
+        semantic = semantic or row["id"] in {"render_template.context", "validate_input_value.value"}
+        if semantic:
+            assert document["cause"] == []
+        else:
+            assert len(document["cause"]) == 1
+            assert set(document["cause"][0]) == {"message"}
+            native = document["cause"][0]["message"]
+            exception = "OverflowError" if kind in {"neg", "big"} else "TypeError"
+            assert native.startswith(f"{exception}: ")
+            assert native != f"{exception}: "
+    else:
+        assert error.recovery_hints[-1] == f"Pass `{row['name']}` as {row['expected']}."
+
 
 
 def test_defaulted_policy_values_are_equivalent():
@@ -319,16 +374,22 @@ def test_exception_str_ordinary_failure_uses_native_qualified_names_once():
 @pytest.mark.parametrize("field", ["include", "exclude", "required_variables"])
 @pytest.mark.parametrize("given", ["", "bad/name", "has space"])
 def test_invalid_variable_names_keep_the_callers_parameter(field, given):
-    with pytest.raises(sc.ScComposeError) as raised:
-        if field == "required_variables":
+    if field == "required_variables":
+        with pytest.raises(sc.ScComposeError) as raised:
             sc.PassConfig(1, required_variables=[given])
-        else:
-            sc.extract_variables("hello", "hello", format="raw", **{field: [given]})
+        error = raised.value
+    else:
+        error = sc.extract_variables("hello", "hello", format="raw", **{field: [given]})
     expected = "a non-empty name containing only ASCII letters, digits, '.', '_' or '-'"
-    assert raised.value.code == "ERR_ARGUMENT"
-    assert raised.value.message == f"argument `{field}` must be {expected}; got {given}"
-    assert raised.value.recovery_hints == [f"Pass `{field}` as {expected}."]
-    assert raised.value.__cause__ is None
+    assert error.code == "ERR_ARGUMENT"
+    assert error.message == f"argument `{field}` must be {expected}; got {given}"
+    if field == "required_variables":
+        assert error.recovery_hints == [f"Pass `{field}` as {expected}."]
+        assert error.__cause__ is None
+    else:
+        document = assert_argument_document(error, field, expected, given)
+        assert document["cause"] == []
+
 
 
 @pytest.mark.parametrize("exception", [RuntimeError, KeyboardInterrupt, SystemExit, MemoryError])
