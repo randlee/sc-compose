@@ -2334,7 +2334,7 @@ still selects one branch. Other dynamic targets remain
 
 ## Phase V external documentation adapter contract
 
-FR-26 uses the external `docli` binary from pinned `sc-docli` 0.3.0; the
+FR-26 uses the external `docli` binary from pinned `sc-docli` 0.4.0; the
 workspace takes no docli crate dependency. V4 folds the shared command
 registration and thin live-Clap serializer into its existing CLI repair:
 `sc-compose reference --json` emits the normal diagnostic envelope with
@@ -2354,6 +2354,7 @@ V8 owns registration and current/stale production-path tests of the supported
 consumer preflight_checks entry; V6 consumes it after V8 on final references.
 The supported entry runs the same --check command
 on every publish. No separate documentation engine or competing generator.
+The same generator passes `--error-catalog-dir docs/errors`, so the error reference is generated from `docs/errors` into `site/cli/errors/`, and the same `--check` refuses drift there. After changing a catalog with `SC_ERROR_CATALOG_UPDATE=1` (delete the stale `docs/errors/*.errors.json`, then run the tests), run `python3 scripts/generate_cli_reference.py --write` and commit `site/cli/`.
 Current implementation limitation, separate from this guarantee: individual
 publish workflows are not yet mechanically gated by the Release Preflight
 entry (FR-26).
