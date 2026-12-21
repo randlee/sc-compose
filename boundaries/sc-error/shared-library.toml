@@ -4,7 +4,7 @@ owner_crate_path = "sc_error"
 name = "ScErrorSharedLibrary"
 
 [public]
-facade = "Error,ErrorFields,Class,ClassRow,Code,CodeRow,Severity,fill,uncovered_classes,duplicate_wires,Catalog,CatalogEntry,error_codes"
+facade = "Error,ErrorFields,Class,ClassRow,Code,CodeRow,Severity,fill,uncovered_classes,duplicate_wires,Catalog,CatalogEntry,PlaceholderDoc,error_codes"
 
 [implementation]
 type = "shared_error_library"

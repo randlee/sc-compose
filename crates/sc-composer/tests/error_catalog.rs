@@ -61,3 +61,36 @@ fn config_parse_from_a_file_carries_a_path() {
     let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
     assert_eq!(document["details"]["path"], path.to_string_lossy().as_ref());
 }
+
+#[test]
+fn catalog_value_omits_undocumented_class_and_placeholder_keys() {
+    mod plain {
+        sc_error::error_codes! {
+            classes { PLAIN }
+            PLAIN_X as plain_x(name) => PLAIN, Error, "x {name}", "";
+        }
+    }
+    mod documented {
+        sc_error::error_codes! {
+            classes { DOC = "d" }
+            DOC_X as doc_x(name: "text" = "n") => DOC, Error, "x {name}", "";
+        }
+    }
+    let plain = catalog_json::catalog_value(&plain::CATALOG);
+    assert_eq!(plain["classes"], serde_json::json!([{"name": "PLAIN"}]));
+    assert_eq!(
+        plain["errors"][0]["placeholders"],
+        serde_json::json!([{"name": "name"}])
+    );
+    let documented = catalog_json::catalog_value(&documented::CATALOG);
+    assert_eq!(
+        documented["classes"],
+        serde_json::json!([{"name": "DOC", "description": "d"}])
+    );
+    assert_eq!(
+        documented["errors"][0]["placeholders"],
+        serde_json::json!([{"name": "name", "type": "text", "description": "n"}])
+    );
+    assert_eq!(plain::plain_x("a").to_string(), "x a");
+    assert_eq!(documented::doc_x("a").to_string(), "x a");
+}

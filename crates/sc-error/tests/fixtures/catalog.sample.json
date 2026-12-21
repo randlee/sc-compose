@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "classes": [
     {
-      "name": "INPUT"
+      "name": "INPUT",
+      "description": "Inputs a caller supplied."
     }
   ],
   "errors": [
@@ -19,7 +20,9 @@
       "description": "The named input could not be used.",
       "placeholders": [
         {
-          "name": "name"
+          "name": "name",
+          "type": "text",
+          "description": "The input name."
         }
       ],
       "shares_wire": false
@@ -35,7 +38,9 @@
       "description": "The named input could not be used.",
       "placeholders": [
         {
-          "name": "name"
+          "name": "name",
+          "type": "text",
+          "description": "The input name."
         }
       ],
       "shares_wire": true
