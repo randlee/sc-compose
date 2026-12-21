@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- sc-compose-config adds `ConfigWarning::InvalidRoot` for an invalid allowed-roots entry; its code and message are unchanged.
 - Error hints added for 107 codes.
 
 ### Changed

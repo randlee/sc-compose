@@ -172,6 +172,12 @@ pub enum ConfigWarning {
         path: PathBuf,
         source: SettingSource,
     },
+    /// An allowed-roots entry has an invalid value.
+    InvalidRoot {
+        name: String,
+        source: SettingSource,
+        message: String,
+    },
     /// A value is invalid.
     InvalidValue {
         key: String,
@@ -205,7 +211,9 @@ impl ConfigWarning {
             Self::UnknownKey { .. } => codes::WARN_CONFIG_UNKNOWN_KEY,
             Self::RootMissing { .. } => codes::WARN_CONFIG_ROOT_MISSING,
             Self::RootNotFolder { .. } => codes::WARN_CONFIG_ROOT_NOT_FOLDER,
-            Self::InvalidValue { .. } => codes::WARN_CONFIG_INVALID_VALUE,
+            Self::InvalidValue { .. } | Self::InvalidRoot { .. } => {
+                codes::WARN_CONFIG_INVALID_VALUE
+            }
         }
     }
 }
@@ -233,6 +241,13 @@ impl fmt::Display for ConfigWarning {
                 "root {name} is not a directory: {} ({source})",
                 path.display()
             ),
+            Self::InvalidRoot {
+                name,
+                source,
+                message,
+            } => {
+                write!(f, "invalid allowed_roots.{name} ({source}): {message}")
+            }
             Self::InvalidValue {
                 key,
                 source,

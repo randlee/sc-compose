@@ -45,6 +45,14 @@ fn warning_codes_are_the_six_wires() {
             "WARN_CONFIG_ROOT_NOT_FOLDER",
         ),
         (
+            ConfigWarning::InvalidRoot {
+                name: "bad".into(),
+                source: source.clone(),
+                message: "x".into(),
+            },
+            "WARN_CONFIG_INVALID_VALUE",
+        ),
+        (
             ConfigWarning::InvalidValue {
                 key: "log_root".into(),
                 source,
