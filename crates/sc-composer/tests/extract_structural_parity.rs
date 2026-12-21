@@ -407,7 +407,7 @@ fn legacy_yaml_indent_false_positive_and_typed_rendered_depth_stay_visible() {
     for level in 0..66 {
         writeln!(literal, "{}text", " ".repeat(level + 2)).unwrap();
     }
-    let parsed: serde_yaml::Value = serde_yaml::from_str(&literal).unwrap();
+    let parsed = sc_composer::var_file::parse_input_value_contents(&literal).unwrap();
     assert_eq!(parsed["value"].as_str().unwrap().lines().count(), 66);
     let error = extract(&ExtractRequest::new(
         &literal,

@@ -1040,8 +1040,10 @@ mod tests {
             .unwrap();
 
         assert_eq!(standalone_frontmatter_delimiter_count(&rendered), 2);
-        let frontmatter: serde_yaml::Value =
-            serde_yaml::from_str(generated_sprint_plan_frontmatter(&rendered)).unwrap();
+        let frontmatter = crate::var_file::parse_input_value_contents(
+            generated_sprint_plan_frontmatter(&rendered),
+        )
+        .unwrap();
         assert_eq!(frontmatter["title"], title);
         assert!(frontmatter.get("malicious").is_none());
     }
@@ -1056,8 +1058,10 @@ mod tests {
             .unwrap();
 
         assert_eq!(standalone_frontmatter_delimiter_count(&rendered), 2);
-        let frontmatter: serde_yaml::Value =
-            serde_yaml::from_str(generated_sprint_plan_frontmatter(&rendered)).unwrap();
+        let frontmatter = crate::var_file::parse_input_value_contents(
+            generated_sprint_plan_frontmatter(&rendered),
+        )
+        .unwrap();
         assert_eq!(frontmatter["worktree"], worktree);
         assert!(frontmatter.get("malicious").is_none());
     }
@@ -1178,7 +1182,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(output, r#""ADR-001: with colon""#);
-        let parsed: String = serde_yaml::from_str(&output).unwrap();
+        let parsed = crate::var_file::parse_input_value_contents(&output).unwrap();
         assert_eq!(parsed, original);
     }
 
@@ -1191,7 +1195,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(output, r#""backslash \\ and \"quote\"""#);
-        let parsed: String = serde_yaml::from_str(&output).unwrap();
+        let parsed = crate::var_file::parse_input_value_contents(&output).unwrap();
         assert_eq!(parsed, original);
     }
 
@@ -1205,7 +1209,7 @@ mod tests {
 
         assert_eq!(output, r#""line\nnext\tcolumn\r""#);
         assert!(!output[1..output.len() - 1].contains('\n'));
-        let parsed: String = serde_yaml::from_str(&output).unwrap();
+        let parsed = crate::var_file::parse_input_value_contents(&output).unwrap();
         assert_eq!(parsed, original);
     }
 
@@ -1217,7 +1221,7 @@ mod tests {
             .render("{{ value | yaml_safe }}", json!({"value": original}))
             .unwrap();
 
-        let parsed: String = serde_yaml::from_str(&output).unwrap();
+        let parsed = crate::var_file::parse_input_value_contents(&output).unwrap();
         assert_eq!(parsed, original);
     }
 
@@ -1229,7 +1233,7 @@ mod tests {
             .render("{{ value | yaml_safe }}", json!({"value": original}))
             .unwrap();
 
-        let parsed: String = serde_yaml::from_str(&output).unwrap();
+        let parsed = crate::var_file::parse_input_value_contents(&output).unwrap();
         assert_eq!(parsed, original);
     }
 
@@ -1242,8 +1246,10 @@ mod tests {
             .render_named("sprint-plan.md.j2", sprint_plan_body(), context)
             .unwrap();
 
-        let frontmatter: serde_yaml::Value =
-            serde_yaml::from_str(generated_sprint_plan_frontmatter(&rendered)).unwrap();
+        let frontmatter = crate::var_file::parse_input_value_contents(
+            generated_sprint_plan_frontmatter(&rendered),
+        )
+        .unwrap();
         assert_eq!(frontmatter["title"], title);
         assert_eq!(frontmatter["worktree"], "/tmp/sc-compose");
     }

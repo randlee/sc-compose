@@ -117,94 +117,52 @@ pub(crate) fn single_pass_header(names: &[crate::VariableName], json: bool) -> S
 mod tests {
     use std::collections::BTreeMap;
 
-    use serde::ser::SerializeMap;
-
     use super::{TemplateHeader, render_header};
 
-    struct LegacyHeader<'a>(&'a TemplateHeader);
-
-    impl serde::Serialize for LegacyHeader<'_> {
-        fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-            let header = self.0;
-            let mut map = serializer.serialize_map(None)?;
-            if let Some(pass) = header.pass {
-                map.serialize_entry("pass", &pass)?;
-            }
-            if header.pass.is_none() && header.required_variables.is_empty() {
-                map.serialize_entry("required_variables", &Option::<()>::None)?;
-            } else {
-                map.serialize_entry("required_variables", &header.required_variables)?;
-            }
-            if header.pass.is_none()
-                && let Some(mode) = header.json_escape_mode
-            {
-                map.serialize_entry("json_escape_mode", mode)?;
-            }
-            map.serialize_entry("defaults", &header.defaults)?;
-            if header.pass.is_none() {
-                map.serialize_entry("metadata", &BTreeMap::<String, String>::new())?;
-            } else if let Some(mode) = header.json_escape_mode {
-                map.serialize_entry("json_escape_mode", mode)?;
-            }
-            map.end()
-        }
-    }
-
-    fn legacy(header: &TemplateHeader) -> String {
-        let yaml = serde_yaml::to_string(&LegacyHeader(header)).unwrap();
-        yaml.lines()
-            .map(|line| {
-                if line.starts_with("- ") {
-                    format!("  {line}\n")
-                } else if line == "required_variables: null" {
-                    "required_variables:\n".to_owned()
-                } else {
-                    format!("{line}\n")
-                }
-            })
-            .collect()
-    }
-
     #[test]
-    fn header_emitter_matches_retired_serializer_table() {
+    fn header_emitter_matches_frozen_layout_table() {
         let cases = [
-            TemplateHeader {
-                pass: None,
-                required_variables: vec!["name".into()],
-                defaults: BTreeMap::new(),
-                json_escape_mode: None,
-            },
-            TemplateHeader {
-                pass: Some(2),
-                required_variables: vec!["name".into(), "task.id".into()],
-                defaults: [
-                    ("name".into(), "Ada".into()),
-                    ("note".into(), "two words".into()),
-                ]
-                .into(),
-                json_escape_mode: Some("auto"),
-            },
-            TemplateHeader {
-                pass: None,
-                required_variables: Vec::new(),
-                defaults: [
-                    ("empty".into(), String::new()),
-                    ("quote".into(), "it's fine".into()),
-                    ("line".into(), "one\ntwo".into()),
-                    ("line-ending".into(), "one\ntwo\n".into()),
-                    ("unicode-separator".into(), "one\u{2028}two".into()),
-                ]
-                .into(),
-                json_escape_mode: Some("legacy"),
-            },
+            (
+                TemplateHeader {
+                    pass: None,
+                    required_variables: vec!["name".into()],
+                    defaults: BTreeMap::new(),
+                    json_escape_mode: None,
+                },
+                "required_variables:\n  - name\ndefaults: {}\nmetadata: {}\n",
+            ),
+            (
+                TemplateHeader {
+                    pass: Some(2),
+                    required_variables: vec!["name".into(), "task.id".into()],
+                    defaults: [
+                        ("name".into(), "Ada".into()),
+                        ("note".into(), "two words".into()),
+                    ]
+                    .into(),
+                    json_escape_mode: Some("auto"),
+                },
+                "pass: 2\nrequired_variables:\n  - name\n  - task.id\ndefaults:\n  name: Ada\n  note: two words\njson_escape_mode: auto\n",
+            ),
+            (
+                TemplateHeader {
+                    pass: None,
+                    required_variables: Vec::new(),
+                    defaults: [
+                        ("empty".into(), String::new()),
+                        ("quote".into(), "it's fine".into()),
+                        ("line".into(), "one\ntwo".into()),
+                        ("line-ending".into(), "one\ntwo\n".into()),
+                        ("unicode-separator".into(), "one\u{2028}two".into()),
+                    ]
+                    .into(),
+                    json_escape_mode: Some("legacy"),
+                },
+                "required_variables:\njson_escape_mode: legacy\ndefaults:\n  empty: ''\n  line: |-\n    one\n    two\n  line-ending: |\n    one\n    two\n  quote: it's fine\n  unicode-separator: 'one\u{2028}    two'\nmetadata: {}\n",
+            ),
         ];
-        for header in &cases {
-            assert_eq!(
-                render_header(header),
-                legacy(header),
-                "header: {:?}",
-                header.required_variables
-            );
+        for (index, (header, expected)) in cases.into_iter().enumerate() {
+            assert_eq!(render_header(&header), expected, "header case {index}");
         }
     }
 }

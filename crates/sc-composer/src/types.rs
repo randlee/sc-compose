@@ -788,8 +788,8 @@ mod tests {
 
     #[test]
     fn pass_config_explicit_zero_normalizes_to_default_pass_number() {
-        let pass_config = serde_yaml::from_str::<PassConfig>(
-            "pass_number: 0\nrequired_variables: []\ndefaults: {}\n",
+        let pass_config = serde_json::from_str::<PassConfig>(
+            r#"{"pass_number":0,"required_variables":[],"defaults":{}}"#,
         )
         .unwrap();
 
