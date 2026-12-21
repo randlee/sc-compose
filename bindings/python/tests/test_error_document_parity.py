@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import sc_compose
 from _cli import cli_run
-from _errors import assert_document, expect_error
+from _errors import assert_document, canonical, expect_error
 
 
 @pytest.mark.parametrize(
@@ -158,7 +158,7 @@ def _io_cause(code: int, kind: str):
 
 
 def _render_details(root: Path, filename: str, line_text: str):
-    path = str(root / filename)
+    path = canonical(root / filename)
     return {"location": {"template": filename, "line": 1, "column": 4, "line_text": line_text,
                          "path": path, "pass_input_path": None, "pass": None, "site": f"{filename}:1"},
             "include_chain": [path]}
@@ -180,8 +180,10 @@ def _expected(row: str, root: Path):
         return _argument("allowed_roots", "an iterable of paths or ConfiningRoot instances", "str")
     if row == "_missing_template":
         path = str(root / "absent.md.j2")
+        canonical_path = canonical(root / "absent.md.j2")
         return {"schema": "sc-error/1", "code": "ERR_RESOLVE_NOT_FOUND", "class": "RESOLVE", "severity": "error",
-                "message": f"template path not found: {path}", "details": {"path": path, "attempted_paths": [path]},
+                "message": f"template path not found: {path}",
+                "details": {"path": canonical_path, "attempted_paths": [canonical_path]},
                 "hints": [_CATALOG["ERR_RESOLVE_NOT_FOUND"]], "cause": [_io_cause(2, "NotFound")]}
     if row in {"_raised", "_syntax"}:
         raised = row == "_raised"

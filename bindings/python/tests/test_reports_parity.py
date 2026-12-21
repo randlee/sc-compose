@@ -183,7 +183,7 @@ def test_report_catalog_error_message_is_the_context_and_the_cause_holds_the_det
     assert caught.code == "ERR_IO"
     assert caught.message == "failed to load the report catalog"
     cause = caught.cause[0]
-    assert cause["message"] == f"I/O failed: failed to access {tmp_path / 'reports/catalog/reports.toml'}"
+    assert cause["message"] == f"I/O failed: failed to access {tmp_path}{os.sep}reports/catalog/reports.toml"
     assert cause["cause"][0]["kind"] == "NotFound"
 
 

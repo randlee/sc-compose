@@ -1,4 +1,5 @@
 """Configured roots are applied to Python composition requests."""
+import sys
 from pathlib import Path
 
 import sc_compose
@@ -60,7 +61,9 @@ def test_escape_error_reports_configured_and_skipped_roots(tmp_path: Path, confi
     error = expect_error(sc_compose.compose(request), "ERR_INCLUDE_ESCAPE")
     assert type(error) is sc_compose.ScError
     assert error.code == "ERR_INCLUDE_ESCAPE"
-    assert error.message == f"include path escapes confinement root: {root / '..' / 'outside.md'}"
+    # A verbatim Windows root resolves `..` when the include is joined to it.
+    escaped = root.parent / "outside.md" if sys.platform == "win32" else root / ".." / "outside.md"
+    assert error.message == f"include path escapes confinement root: {escaped}"
     assert "Allowed roots" not in error.message
     assert error.hints == [
         "Keep the include inside a configured root, or add its directory as an allowed root."

@@ -10,7 +10,7 @@ import textwrap
 
 import pytest
 import sc_compose
-from _errors import expect_error
+from _errors import canonical, expect_error
 
 from _cli import run_with_failure_output
 
@@ -136,7 +136,7 @@ def test_workspace_default_creates_prompts_and_gitignore(tmp_path: Path) -> None
         root.mkdir()
         result = sc_compose.init_workspace(root, **options)
         assert (root / ".prompts").is_dir()
-        assert Path(result.prompts_dir) == root / ".prompts"
+        assert result.prompts_dir == canonical(root / ".prompts")
         observed.append(((root / ".gitignore").read_text(encoding="utf-8"),
                          result.gitignore_updated, result.validation_passed,
                          result.scanned_templates, [item.code for item in result.recommendations]))

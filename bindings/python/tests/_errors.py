@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import sys
+from pathlib import Path
 from typing import Any
 
 import sc_compose
@@ -12,6 +14,12 @@ class StartsWith(str):
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, str) and other.startswith(str(self))
+
+
+def canonical(path: Path) -> str:
+    """Spell a local path as Rust's `fs::canonicalize` does: verbatim on Windows."""
+    resolved = str(path.resolve())
+    return "\\\\?\\" + resolved if sys.platform == "win32" else resolved
 
 
 def expect_error(result: object, code: str) -> sc_compose.ScError:
