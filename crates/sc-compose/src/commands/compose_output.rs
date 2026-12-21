@@ -105,7 +105,7 @@ fn prepare_render_output(
     let bytes_written = if args.dry_run {
         None
     } else if output_path.is_none() {
-        // Plain stdout uses println!, so the logical render target includes
+        // Plain stdout is written with a trailing newline, so the logical render target includes
         // its trailing newline even though the JSON body does not.
         Some(rendered_text.len() + usize::from(add_stdout_newline))
     } else {
@@ -187,7 +187,7 @@ fn emit_stdout(
             }
         })
         .and_then(|()| stdout.flush())
-        .map_err(|error| CommandError::render_write(anyhow!(error)))
+        .map_err(|error| CommandError::stdout_write(anyhow!(error)))
 }
 
 fn add_render_check(

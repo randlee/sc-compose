@@ -248,3 +248,20 @@ def test_init_of_a_regular_file_names_the_root_in_cli_and_wheel(
     assert str(not_a_directory) in diagnostic["message"]
     assert ".gitignore" not in caught.value.message
     assert ".gitignore" not in diagnostic["message"]
+
+
+def test_render_template_bytes_equal_the_cli_render_of_a_newline_terminated_template(
+    tmp_path: Path, sc_compose_cli: Path
+) -> None:
+    source = "Hello {{ name }}\n"
+    template = tmp_path / "t.md"
+    template.write_text(source, encoding="utf-8", newline="")
+    output = tmp_path / "out.md"
+    common = ["render", "--root", str(tmp_path), "--file", str(template), "--var", "name=Ada"]
+    wheel = sc_compose.render_template(source, {"name": "Ada"})
+    assert _cli_run(sc_compose_cli, *common, "--output", str(output)).returncode == 0
+    # The renderer drops one final newline; the wheel and the CLI file output agree byte for byte.
+    assert wheel.encode("utf-8") == output.read_bytes() == b"Hello Ada"
+    assert _cli_payload(sc_compose_cli, *common, "--json")["body"] == wheel
+    # Plain CLI stdout is the same text plus the newline `render` prints after it.
+    assert _cli_run(sc_compose_cli, *common).stdout == wheel + "\n"

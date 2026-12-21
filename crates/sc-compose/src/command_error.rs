@@ -14,6 +14,8 @@ pub(crate) struct CommandError {
     pub(crate) recovery_hints: Vec<RecoveryHint>,
     pub(crate) error: Error,
     pub(crate) show_allowed_roots: bool,
+    /// The failure is a write to stdout, so the JSON error document cannot be written there either.
+    pub(crate) stdout_failed: bool,
 }
 
 impl CommandError {
@@ -25,6 +27,7 @@ impl CommandError {
             recovery_hints: Vec::new(),
             error,
             show_allowed_roots: true,
+            stdout_failed: false,
         }
     }
 
@@ -52,6 +55,7 @@ impl CommandError {
                 .collect(),
             error,
             show_allowed_roots: true,
+            stdout_failed: false,
         }
     }
 
@@ -68,6 +72,7 @@ impl CommandError {
             },
             error: anyhow!(error),
             show_allowed_roots: true,
+            stdout_failed: false,
         }
     }
 
@@ -78,6 +83,13 @@ impl CommandError {
 
     pub(crate) fn render_write(error: Error) -> Self {
         Self::coded(error, sc_composer::codes::ERR_RENDER_WRITE)
+    }
+
+    pub(crate) fn stdout_write(error: Error) -> Self {
+        Self {
+            stdout_failed: true,
+            ..Self::render_write(error)
+        }
     }
 
     pub(crate) fn write_output(error: WriteError) -> Self {
@@ -93,6 +105,7 @@ impl CommandError {
             recovery_hints,
             error,
             show_allowed_roots: true,
+            stdout_failed: false,
         }
     }
 }

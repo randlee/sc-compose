@@ -67,7 +67,7 @@ pub(crate) fn write_stdout(
     };
     result
         .and_then(|()| stdout.flush())
-        .map_err(|error| CommandError::render_write(anyhow!(error)))
+        .map_err(|error| CommandError::stdout_write(anyhow!(error)))
 }
 
 #[macro_export]
@@ -211,7 +211,7 @@ fn write_json_to(
             .map_err(|error| CommandError::render_write(error.into()))?;
     writeln!(writer, "{output}")
         .and_then(|()| writer.flush())
-        .map_err(|error| CommandError::render_write(error.into()))
+        .map_err(|error| CommandError::stdout_write(error.into()))
 }
 
 fn print_json_error(
@@ -266,7 +266,7 @@ fn report_error(
             diagnostic.message.push_str(&roots);
         }
     }
-    if wants_json {
+    if wants_json && !error.stdout_failed {
         if let Err(print_error) = print_json_error(context, error, diagnostics) {
             eprintln!("{error}\n{print_error:#}");
             return print_error.exit_code;
