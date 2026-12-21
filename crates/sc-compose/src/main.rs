@@ -220,14 +220,7 @@ fn print_json_error(
     mut diagnostics: Vec<Diagnostic>,
 ) -> Result<(), CommandError> {
     with_context(context, &mut diagnostics);
-    // Each cause is its own error's message; the top message is never a cause.
-    let top = error.error.to_string();
-    let mut causes = Vec::<String>::new();
-    for message in error.site_and_causes().1 {
-        if message != top && causes.last() != Some(&message) {
-            causes.push(message);
-        }
-    }
+    let causes = error.site_and_causes().1;
     let hints = error
         .recovery_hints
         .iter()

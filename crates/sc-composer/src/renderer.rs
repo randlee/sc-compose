@@ -383,15 +383,18 @@ impl Renderer {
         close: &str,
         escape_mode: TemplateEscapeMode,
     ) -> Result<Self, ComposeError> {
-        let open = open.to_owned();
-        let close = close.to_owned();
+        if open.is_empty() || close.is_empty() {
+            return Err(codes::err_val_argument(
+                "argument 'delimiters' must be non-empty",
+            ));
+        }
+        let (open, close) = (open.to_owned(), close.to_owned());
         Self::try_with_escape_mode(escape_mode, |env| {
             let syntax = minijinja::syntax::SyntaxConfig::builder()
                 .variable_delimiters(open, close)
                 .build()
                 .map_err(|error| {
-                    codes::err_val_argument("variable delimiters must be non-empty")
-                        .with_source(error)
+                    codes::err_val_argument("argument 'delimiters' is not valid").with_source(error)
                 })?;
             env.set_syntax(syntax);
             Ok(())
@@ -1410,6 +1413,23 @@ mod tests {
         .unwrap_err();
 
         assert_eq!(error.code(), Some(crate::codes::ERR_VAL_ARGUMENT));
-        assert_eq!(error.message(), "variable delimiters must be non-empty");
+        assert_eq!(error.message(), "argument 'delimiters' must be non-empty");
+    }
+
+    #[test]
+    fn delimiters_fail_at_build_with_their_own_reason() {
+        let mode = || super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto);
+        let Err(empty_close) = Renderer::with_delimiters("{{", "", mode()) else {
+            panic!("an empty close delimiter is rejected");
+        };
+        assert_eq!(empty_close.code(), Some(crate::codes::ERR_VAL_ARGUMENT));
+        let Err(clash) = Renderer::with_delimiters("{%", "%}", mode()) else {
+            panic!("a clash with the block delimiters is rejected");
+        };
+        assert_eq!(clash.code(), Some(crate::codes::ERR_VAL_ARGUMENT));
+        assert_eq!(clash.message(), "argument 'delimiters' is not valid");
+        // The engine's reason is the cause, not the message.
+        let cause = std::error::Error::source(&clash).expect("the engine error is the source");
+        assert!(!cause.to_string().is_empty());
     }
 }

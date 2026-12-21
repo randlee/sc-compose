@@ -105,6 +105,15 @@ impl MetadataValue {
     }
 }
 
+impl From<serde_json::Value> for MetadataValue {
+    fn from(value: serde_json::Value) -> Self {
+        Self(
+            serde_yaml::to_value(value)
+                .expect("serde_json Number without arbitrary_precision is u64, i64 or f64"),
+        )
+    }
+}
+
 /// Validated variable identifier used in the public API.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]

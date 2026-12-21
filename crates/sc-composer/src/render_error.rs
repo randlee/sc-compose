@@ -176,7 +176,7 @@ fn replace_engine_location(message: &str, old: &str, replacement: &str) -> Strin
 
 #[cfg(test)]
 mod tests {
-    use crate::{Renderer, TemplateEscapeMode, codes};
+    use crate::{Renderer, codes};
     use std::error::Error as _;
 
     #[test]
@@ -237,17 +237,5 @@ mod tests {
             .unwrap_err();
         assert_eq!(error.code(), Some(codes::ERR_VAL_UNBOUND_VARIABLE));
         assert_eq!(error.class(), codes::RENDER);
-    }
-
-    #[test]
-    fn with_delimiters_error_is_an_argument_error() {
-        let error = Renderer::with_delimiters(
-            "",
-            "",
-            TemplateEscapeMode::Json(crate::JsonEscapeMode::Auto),
-        )
-        .unwrap_err();
-        assert_eq!(error.code(), Some(codes::ERR_VAL_ARGUMENT));
-        assert!(error.source().is_some());
     }
 }

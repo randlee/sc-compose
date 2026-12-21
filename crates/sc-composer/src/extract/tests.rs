@@ -3,8 +3,6 @@
 use serde_json::json;
 use std::error::Error as _;
 
-use crate::error::RecoveryHintKind;
-
 use super::*;
 
 fn variable(name: &str) -> VariableName {
@@ -165,36 +163,15 @@ fn errors_expose_canonical_codes_and_recovery_hints() {
         unsupported.code(),
         Some(crate::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED)
     );
-    assert!(matches!(
-        &crate::recovery_hints(&unsupported)[0].kind,
-        RecoveryHintKind::UnsupportedConstruct { .. }
-    ));
 
     let malformed = extract(&xml_request("<x>{{ value }}</x>", "<x")).unwrap_err();
-    assert!(matches!(
-        &crate::recovery_hints(&malformed)[0].kind,
-        RecoveryHintKind::InspectInput { .. }
-    ));
+    // One hint, from the catalog; nothing is attached beside it.
+    assert!(crate::recovery_hints(&malformed).is_empty());
+    assert_eq!(crate::hints(&malformed).len(), 1);
 
     let ambiguous =
         extract(&xml_request("<x>{{ first }}{{ second }}</x>", "<x>AB</x>")).unwrap_err();
-    assert!(matches!(
-        &crate::recovery_hints(&ambiguous)[0].kind,
-        RecoveryHintKind::DisambiguateOccurrences { .. }
-    ));
-
-    let duplicate = crate::extract::error::ambiguous(
-        "variable has multiple structural occurrences: name",
-        Some(OccurrenceIndex(1)),
-        RecoveryHintKind::DisambiguateOccurrences {
-            description: "select one XML occurrence path or rename the repeated variable"
-                .to_owned(),
-        },
-    );
-    assert!(matches!(
-        &crate::recovery_hints(&duplicate)[0].kind,
-        RecoveryHintKind::DisambiguateOccurrences { .. }
-    ));
+    assert_eq!(crate::hints(&ambiguous).len(), 1);
 }
 
 #[test]
@@ -629,13 +606,9 @@ fn extract_error_carries_hint_kinds_per_format() {
     ] {
         let error =
             extract(&ExtractRequest::new(template, rendered, format, &[], &[])).unwrap_err();
-        assert!(
-            matches!(
-                crate::recovery_hints(&error).first().map(|hint| &hint.kind),
-                Some(RecoveryHintKind::InspectInput { .. })
-            ),
-            "{format:?}: {error}"
-        );
+        // The catalog is the one source of the hint.
+        assert!(crate::recovery_hints(&error).is_empty(), "{format:?}");
+        assert_eq!(crate::hints(&error).len(), 1, "{format:?}: {error}");
         assert!(
             error.detail::<ExtractionDiagnostic>().is_some(),
             "{format:?}"

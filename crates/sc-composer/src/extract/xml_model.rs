@@ -48,7 +48,7 @@ pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ComposeError> {
     let mut elements = Vec::new();
     loop {
         let event = reader.read_event().map_err(|error| {
-            super::malformed_with_source(XML_PARSER_REJECTED.to_owned(), InnerXmlError(error))
+            super::malformed_with_source(XML_PARSER_REJECTED.to_owned(), inner_error(error))
         })?;
         match event {
             Event::Start(element) => {
@@ -97,7 +97,6 @@ pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ComposeError> {
             Event::DocType(_) => {
                 return Err(crate::extract::error::unsupported(
                     "XML DTD declarations are outside the reversible extraction subset",
-                    super::unsupported_hint(),
                 ));
             }
             Event::Eof => break,
@@ -121,21 +120,22 @@ fn finish_document(
     Ok(XmlDocument { root, elements })
 }
 
-/// quick-xml's own error is a wrapper whose text repeats its inner error's; the inner error is
-/// the cause.
-#[derive(Debug)]
-struct InnerXmlError(quick_xml::Error);
-
-impl std::fmt::Display for InnerXmlError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match std::error::Error::source(&self.0) {
-            Some(inner) => std::fmt::Display::fmt(inner, f),
-            None => std::fmt::Display::fmt(&self.0, f),
-        }
+/// quick-xml's own error only wraps one of these; the wrapped error is the cause.
+fn inner_error(error: quick_xml::Error) -> Box<dyn std::error::Error + Send + Sync> {
+    use quick_xml::Error;
+    match error {
+        Error::Io(error) => Box::new(
+            std::sync::Arc::try_unwrap(error)
+                .unwrap_or_else(|shared| std::io::Error::new(shared.kind(), shared.to_string())),
+        ),
+        Error::Syntax(error) => Box::new(error),
+        Error::IllFormed(error) => Box::new(error),
+        Error::InvalidAttr(error) => Box::new(error),
+        Error::Encoding(error) => Box::new(error),
+        Error::Escape(error) => Box::new(error),
+        Error::Namespace(error) => Box::new(error),
     }
 }
-
-impl std::error::Error for InnerXmlError {}
 
 fn configured_reader(source: &str) -> Reader<&[u8]> {
     let mut reader = Reader::from_str(source);

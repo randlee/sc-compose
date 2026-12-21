@@ -18,25 +18,12 @@ const MAX_NODES: usize = 1_000_000;
 /// The deepest collection nesting; `saphyr-parser` limits flow nesting only.
 const MAX_DEPTH: usize = 128;
 
-/// A document the YAML grammar rejects, with the parser's reason.
-#[derive(Debug)]
-pub(super) struct YamlError(String);
-
-impl std::fmt::Display for YamlError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for YamlError {}
-
 fn invalid(reason: impl Into<String>) -> VarFileDecodeError {
-    VarFileDecodeError::InvalidFormat(YamlError(reason.into()))
+    VarFileDecodeError::InvalidFormat(reason.into())
 }
 
 fn shape(message: &str) -> VarFileDecodeError {
     VarFileDecodeError::Shape {
-        path: String::new(),
         error: crate::InvalidInputValueError::new(crate::codes::ERR_VAL_OBJECT_SHAPE, message),
     }
 }
@@ -72,7 +59,7 @@ pub(super) fn parse(contents: &str) -> Result<Value, VarFileDecodeError> {
         let (event, span) = event.map_err(|error| invalid(error.to_string()))?;
         builder
             .event(event, span)
-            .map_err(|error| builder.locate(error))?;
+            .map_err(|error| builder.locate(error, span.start.line()))?;
     }
     match builder.merge_key {
         Some((line, column)) => Err(VarFileDecodeError::UnsupportedYamlMergeKey { line, column }),
@@ -132,21 +119,33 @@ impl Builder {
         Ok(())
     }
 
-    /// Names where a shape error happened, from the frames being built: `a.b[1]`.
-    fn locate(&self, error: VarFileDecodeError) -> VarFileDecodeError {
-        let VarFileDecodeError::Shape { error, .. } = error else {
-            return error;
-        };
+    /// Names where any decode error happened, from the frames being built (`a.b[1]`), and its line.
+    fn locate(&self, error: VarFileDecodeError, line: usize) -> VarFileDecodeError {
         let mut path = String::new();
         for frame in &self.stack {
             match frame {
                 Frame::Sequence(_, items, _) => path.extend(["[", &items.len().to_string(), "]"]),
-                Frame::Mapping(_, _, Some(key), _) if path.is_empty() => path.push_str(key),
-                Frame::Mapping(_, _, Some(key), _) => path.extend([".", key.as_str()]),
+                Frame::Mapping(_, _, Some(key), _) => {
+                    // A key that could be read as nesting is quoted: `v["a.b"].c`, `v[""].c`.
+                    let plain = !key.is_empty() && !key.contains(['.', '[', ']', '"']);
+                    match (plain, path.is_empty()) {
+                        (true, true) => path.push_str(key),
+                        (true, false) => path.extend([".", key.as_str()]),
+                        (false, _) => path.extend([
+                            "[",
+                            &serde_json::Value::from(key.as_str()).to_string(),
+                            "]",
+                        ]),
+                    }
+                }
                 Frame::Mapping(..) => {}
             }
         }
-        VarFileDecodeError::Shape { path, error }
+        VarFileDecodeError::At {
+            path,
+            line,
+            error: Box::new(error),
+        }
     }
 
     fn open(&mut self, frame: Frame) -> Result<(), VarFileDecodeError> {
@@ -215,16 +214,16 @@ fn scalar(text: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, Va
         Some("int") => int_literal(text)
             .map(|(n, r, d)| integer(text, n, r, d).map(Value::Number))
             .transpose()?,
-        Some("float") => return float_literal(text).map_or_else(mismatch, float),
+        Some("float") => {
+            return float_literal(text)
+                .ok_or_else(|| invalid("scalar does not match its tag"))
+                .and_then(float);
+        }
         Some("null") => (!text.is_empty() && is_null(text)).then_some(Value::Null),
         None if style == ScalarStyle::Plain => return resolve_plain(text),
         _ => return Ok(Value::String(text.to_owned())),
     };
     resolved.ok_or_else(|| invalid("scalar does not match its tag"))
-}
-
-fn mismatch<T>() -> Result<T, VarFileDecodeError> {
-    Err(invalid("scalar does not match its tag"))
 }
 
 /// A float as a JSON number; `.inf` and `.nan` have none.

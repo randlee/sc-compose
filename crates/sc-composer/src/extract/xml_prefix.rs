@@ -1,7 +1,6 @@
 //! Bounded normalization of the approved rendered-XML preamble.
 
 use super::ComposeError;
-use super::xml::{malformed_hint, unsupported_hint};
 
 pub(super) struct NormalizedXml {
     pub(super) source: String,
@@ -30,7 +29,6 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ComposeE
             let Some(end) = source[cursor + 4..].find("-->") else {
                 return Err(crate::extract::error::malformed(
                     "XML preamble contains an unterminated comment".to_owned(),
-                    malformed_hint(),
                 ));
             };
             retained_start.get_or_insert(cursor);
@@ -43,7 +41,6 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ComposeE
             let Some(end) = source[cursor + 2..].find("?>") else {
                 return Err(crate::extract::error::malformed(
                     "XML preamble contains an unterminated processing instruction".to_owned(),
-                    malformed_hint(),
                 ));
             };
             let declaration = source[cursor..].starts_with("<?xml")
@@ -53,7 +50,6 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ComposeE
             if declaration && saw_prolog {
                 return Err(crate::extract::error::malformed(
                     "XML declaration must be first in the retained prolog".to_owned(),
-                    malformed_hint(),
                 ));
             }
             retained_start.get_or_insert(cursor);
@@ -65,7 +61,6 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ComposeE
         if source[cursor..].starts_with("<!") {
             return Err(crate::extract::error::unsupported(
                 "XML DTD or declaration markup is outside the reversible extraction subset",
-                unsupported_hint(),
             ));
         }
 
@@ -77,7 +72,6 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ComposeE
         {
             return Err(crate::extract::error::malformed(
                 "XML preamble contains ambiguous or malformed markup".to_owned(),
-                malformed_hint(),
             ));
         }
         let start = retained_start.unwrap_or(cursor);
@@ -94,6 +88,5 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ComposeE
 
     Err(crate::extract::error::malformed(
         "XML input has no root element".to_owned(),
-        malformed_hint(),
     ))
 }

@@ -66,13 +66,8 @@ pub fn recovery_hints(error: &Error) -> &[RecoveryHint] {
 /// Return the attached recovery hints, then the catalog hint when it adds text.
 #[must_use]
 pub fn hints(error: &Error) -> Vec<RecoveryHint> {
-    with_catalog_hint(recovery_hints(error).to_vec(), error.hint())
-}
-/// The attached hints, then the catalog hint when it adds text: the one hint rule.
-pub(crate) fn with_catalog_hint(
-    mut hints: Vec<RecoveryHint>,
-    catalog: String,
-) -> Vec<RecoveryHint> {
+    let mut hints = recovery_hints(error).to_vec();
+    let catalog = error.hint();
     if !catalog.is_empty() && !hints.iter().any(|hint| hint.to_string() == catalog) {
         hints.push(RecoveryHint::new(crate::RecoveryHintKind::Text {
             text: catalog,

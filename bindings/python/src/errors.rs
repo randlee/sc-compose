@@ -176,6 +176,18 @@ fn fallback_exception(
     }
 }
 
+/// `OSError` for an operating-system code. On Windows the code is a Win32 error, which Python
+/// maps to its own errno from `winerror`; elsewhere it is the errno itself.
+#[cfg(windows)]
+fn os_error(code: i32, message: String) -> PyErr {
+    pyo3::exceptions::PyOSError::new_err((None::<i32>, message, None::<String>, code))
+}
+
+#[cfg(not(windows))]
+fn os_error(code: i32, message: String) -> PyErr {
+    pyo3::exceptions::PyOSError::new_err((code, message))
+}
+
 fn attach_error_source(
     py_error: PyErr,
     source: Option<&(dyn std::error::Error + 'static)>,
@@ -195,7 +207,7 @@ fn attach_error_source(
         for (message, io) in links.into_iter().rev() {
             // An I/O failure keeps its Python identity: `OSError` with its errno.
             let next = match io.and_then(std::io::Error::raw_os_error) {
-                Some(errno) => pyo3::exceptions::PyOSError::new_err((errno, message)),
+                Some(code) => os_error(code, message),
                 None => PyException::new_err(message),
             };
             next.set_cause(py, cause);

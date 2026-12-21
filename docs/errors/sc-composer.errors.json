@@ -908,7 +908,7 @@
       "code": "ERR_EXTRACT_UNSUPPORTED",
       "crate": "sc-composer",
       "description": "The template or rendered XML uses a construct outside the extraction subset, such as a DTD declaration or unsupported template syntax. Use the supported subset.",
-      "hint": "",
+      "hint": "Replace the unsupported construct with supported XML scalar placeholders and static structure.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [

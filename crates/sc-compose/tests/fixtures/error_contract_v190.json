@@ -203,8 +203,7 @@
         "diagnostics": [
           {
             "cause": [
-              "variable delimiters must be non-empty",
-              "invalid custom delimiters"
+              "argument 'delimiters' must be non-empty"
             ],
             "code": "ERR_CONFIG_PARSE",
             "column": null,
@@ -445,7 +444,6 @@
             "code": "ERR_EXTRACT_AMBIGUOUS",
             "column": null,
             "hints": [
-              "disambiguate occurrences: select one XML occurrence path or rename the repeated variable",
               "Add static text between adjacent placeholders, or make each repeated variable occurrence distinct."
             ],
             "include_chain": [],
@@ -567,7 +565,6 @@
             "code": "ERR_EXTRACT_MALFORMED",
             "column": null,
             "hints": [
-              "inspect input: inspect the rendered XML for well-formed elements and entities",
               "Inspect the rendered XML for one well-formed document."
             ],
             "include_chain": [],
@@ -590,7 +587,6 @@
             "code": "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
             "column": null,
             "hints": [
-              "replace unsupported construct: use supported scalar XML placeholders",
               "Use static text with scalar placeholders in the known template."
             ],
             "include_chain": [],
@@ -613,7 +609,7 @@
             "code": "ERR_EXTRACT_UNSUPPORTED",
             "column": null,
             "hints": [
-              "replace unsupported construct: replace it with supported XML scalar placeholders and static structure"
+              "Replace the unsupported construct with supported XML scalar placeholders and static structure."
             ],
             "include_chain": [],
             "line": null,
@@ -635,7 +631,6 @@
             "code": "ERR_EXTRACT_INPUT_LIMIT",
             "column": null,
             "hints": [
-              "inspect input: reduce XML input size, nesting depth, or occurrence count",
               "Reduce the input size, nesting depth or occurrence count."
             ],
             "include_chain": [],
@@ -775,7 +770,6 @@
             "code": "ERR_VAL_MISSING_REQUIRED",
             "column": null,
             "hints": [
-              "inspect path: <ROOT>/record.json.j2",
               "Provide a value for the variable in the input variables."
             ],
             "include_chain": [
@@ -947,7 +941,6 @@
             "code": "ERR_RENDER_APPEND_NOT_OBJECT",
             "column": null,
             "hints": [
-              "inspect input: the rendered output; --append requires a JSON object",
               "Render a JSON object, or write without --append."
             ],
             "include_chain": [],
@@ -1040,7 +1033,6 @@
             "code": "ERR_VAL_EXTRA_INPUT",
             "column": null,
             "hints": [
-              "inspect path: <ROOT>/record.json.j2",
               "Remove the variable from the input, or declare it in frontmatter."
             ],
             "include_chain": [],
@@ -1075,7 +1067,6 @@
             "code": "ERR_VAL_ARRAY_SHAPE_MISMATCH",
             "column": 5,
             "hints": [
-              "inspect path: <ROOT>/jagged-array-values.md.j2",
               "Provide a list for the variable."
             ],
             "include_chain": [
@@ -1519,7 +1510,6 @@
             "code": "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME",
             "column": null,
             "hints": [
-              "replace unsupported construct: use static XML element names",
               "Use static XML element names."
             ],
             "include_chain": [],
@@ -1545,7 +1535,6 @@
             "code": "ERR_EXTRACT_JSON_MALFORMED",
             "column": null,
             "hints": [
-              "inspect input: inspect the rendered JSON for one well-formed value",
               "Inspect the rendered JSON for one well-formed value."
             ],
             "include_chain": [],
@@ -1568,7 +1557,6 @@
             "code": "ERR_EXTRACT_RAW_STATIC_MISMATCH",
             "column": null,
             "hints": [
-              "inspect input: align rendered static text with the known template",
               "Align the rendered static text with the known template."
             ],
             "include_chain": [],
@@ -1594,7 +1582,6 @@
             "code": "ERR_EXTRACT_JSON_DUPLICATE_KEY",
             "column": null,
             "hints": [
-              "inspect input: remove duplicate JSON object keys",
               "Remove duplicate JSON object keys."
             ],
             "include_chain": [],
@@ -1620,7 +1607,6 @@
             "code": "ERR_EXTRACT_TOML_DUPLICATE_KEY",
             "column": null,
             "hints": [
-              "inspect input: remove duplicate TOML keys or table declarations",
               "Remove duplicate TOML keys or table declarations."
             ],
             "include_chain": [],

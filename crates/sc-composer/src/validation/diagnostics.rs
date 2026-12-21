@@ -50,7 +50,10 @@ pub(super) fn collect_policy_diagnostics(
     warnings.extend(default_usage_diagnostics(state));
     errors.extend(super::required_paths::required_path_diagnostics(state));
 
-    let locator = Locator::new(state, expanded, origins);
+    // Byte offset of each line start in the expanded text, computed once.
+    let line_starts: Vec<usize> = std::iter::once(0)
+        .chain(expanded.text.match_indices('\n').map(|(at, _)| at + 1))
+        .collect();
     for variable in undeclared_referenced_variables(state) {
         let diagnostic = Diagnostic::new(
             if request.policy.strict_undeclared_variables {
@@ -61,7 +64,14 @@ pub(super) fn collect_policy_diagnostics(
             crate::codes::ERR_VAL_UNDECLARED_TOKEN,
             crate::codes::err_val_undeclared_token(&variable).message(),
         );
-        let diagnostic = locator.place(diagnostic, &variable);
+        let diagnostic = place(
+            diagnostic,
+            &variable,
+            state,
+            expanded,
+            &line_starts,
+            origins,
+        );
 
         if request.policy.strict_undeclared_variables {
             errors.push(diagnostic);
@@ -71,7 +81,13 @@ pub(super) fn collect_policy_diagnostics(
     }
 
     push_extra_input_diagnostics(request, state, resolved_path, &mut warnings, &mut errors);
-    push_unbound_variable_diagnostics(request, state, &locator, &mut warnings, &mut errors);
+    push_unbound_variable_diagnostics(
+        request,
+        state,
+        (expanded, &line_starts, origins),
+        &mut warnings,
+        &mut errors,
+    );
 
     (warnings, errors)
 }
@@ -197,7 +213,7 @@ fn policy_target<'a>(
 fn push_unbound_variable_diagnostics(
     request: &ComposeRequest,
     state: &ValidationState,
-    locator: &Locator<'_>,
+    (expanded, line_starts, origins): (&ExpandedTemplate, &[usize], &crate::include::SourceOrigins),
     warnings: &mut Vec<Diagnostic>,
     errors: &mut Vec<Diagnostic>,
 ) {
@@ -222,7 +238,14 @@ fn push_unbound_variable_diagnostics(
             format!("unbound variable: {variable}"),
         );
 
-        target.push(locator.place(diagnostic, variable));
+        target.push(place(
+            diagnostic,
+            variable,
+            state,
+            expanded,
+            line_starts,
+            origins,
+        ));
     }
 }
 
@@ -301,52 +324,30 @@ pub(super) fn missing_frontmatter_warnings_for_path(
         .collect()
 }
 
-/// Where a variable's token sits in the expanded text, resolved to its file, line and column.
-struct Locator<'a> {
-    state: &'a ValidationState,
-    expanded: &'a ExpandedTemplate,
-    origins: &'a crate::include::SourceOrigins,
-    /// Byte offset of each line start in the expanded text, computed once.
-    line_starts: Vec<usize>,
-}
-
-impl<'a> Locator<'a> {
-    fn new(
-        state: &'a ValidationState,
-        expanded: &'a ExpandedTemplate,
-        origins: &'a crate::include::SourceOrigins,
-    ) -> Self {
-        let line_starts = std::iter::once(0)
-            .chain(expanded.text.match_indices('\n').map(|(at, _)| at + 1))
-            .collect();
-        Self {
-            state,
-            expanded,
-            origins,
-            line_starts,
-        }
-    }
-
-    /// Puts the diagnostic where the token is: its file, line, column and include chain. A token
-    /// with no origin stays unlocated; the root is never assumed.
-    fn place(&self, diagnostic: Diagnostic, variable: &crate::VariableName) -> Diagnostic {
-        let located = self
-            .state
-            .reference_offsets
-            .get(variable)
-            .and_then(|offset| {
-                let line = self.line_starts.partition_point(|start| start <= offset);
-                let start = self.line_starts[line - 1];
-                let column = self.expanded.text[start..*offset].chars().count() + 1;
-                self.origins.location(line, Some(column))
-            });
-        match located {
-            Some((source, column)) => diagnostic
-                .with_path(source.path)
-                .with_location(source.line, column.unwrap_or(1))
-                .with_include_chain(source.include_chain),
-            None => diagnostic,
-        }
+/// Puts the diagnostic where the variable's token is: its file, line, column and include chain.
+/// A token with no origin stays unlocated; the root is never assumed.
+fn place(
+    diagnostic: Diagnostic,
+    variable: &crate::VariableName,
+    state: &ValidationState,
+    expanded: &ExpandedTemplate,
+    line_starts: &[usize],
+    origins: &crate::include::SourceOrigins,
+) -> Diagnostic {
+    let located = state.reference_offsets.get(variable).and_then(|offset| {
+        let line = line_starts.partition_point(|start| start <= offset);
+        let column = expanded.text[line_starts[line - 1]..*offset]
+            .chars()
+            .count()
+            + 1;
+        origins.location(line, Some(column))
+    });
+    match located {
+        Some((source, column)) => diagnostic
+            .with_path(source.path)
+            .with_location(source.line, column.unwrap_or(1))
+            .with_include_chain(source.include_chain),
+        None => diagnostic,
     }
 }
 

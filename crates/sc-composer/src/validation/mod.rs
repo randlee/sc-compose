@@ -46,7 +46,6 @@ pub(crate) struct ValidationState {
 pub(crate) use state::{collect_validation_state, inject_builtin_vars};
 
 pub(crate) fn validation_error(diagnostics: Vec<crate::Diagnostic>) -> crate::ComposeError {
-    use crate::details::ErrorExt;
     let code = diagnostics
         .first()
         .map_or(crate::codes::ERR_VAL_EMPTY, |diagnostic| diagnostic.code);
@@ -55,18 +54,9 @@ pub(crate) fn validation_error(diagnostics: Vec<crate::Diagnostic>) -> crate::Co
         .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join("\n");
-    let path = diagnostics
-        .iter()
-        .find_map(|diagnostic| diagnostic.path.clone());
-    let mut error = sc_error::Error::from_code(code, &message)
+    sc_error::Error::from_code(code, &message)
         .with_message(&message)
-        .with_detail(crate::ValidationDiagnostics(diagnostics));
-    if let Some(path) = path {
-        error = error.with_recovery_hint(crate::RecoveryHint::new(
-            crate::RecoveryHintKind::InspectPath { path },
-        ));
-    }
-    error
+        .with_detail(crate::ValidationDiagnostics(diagnostics))
 }
 
 pub(crate) fn validate_expanded_with_delimiters(

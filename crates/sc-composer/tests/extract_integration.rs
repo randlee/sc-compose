@@ -471,12 +471,7 @@ fn fixture_wrong_structure_returns_unsupported_error() {
         error.code(),
         Some(sc_composer::codes::ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH)
     );
-    assert!(sc_composer::recovery_hints(&error).iter().any(|hint| {
-        matches!(
-            &hint.kind,
-            sc_composer::RecoveryHintKind::InspectInput { .. }
-        )
-    }));
+    assert_eq!(sc_composer::hints(&error).len(), 1);
 }
 
 #[test]

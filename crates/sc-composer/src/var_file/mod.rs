@@ -2,7 +2,7 @@
 
 use crate::details::ErrorExt;
 use crate::messages::{
-    FAILED_TO_READ_5, INVALID_VAR_FILE_2, JSON_INTEGER_IS, UNSUPPORTED_YAML_MERGE,
+    FAILED_TO_READ_5, INVALID_VAR_FILE_2, JSON_INTEGER_IS, UNSUPPORTED_YAML_MERGE, VAR_FILE_AT_LINE,
 };
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -38,8 +38,7 @@ pub fn load_var_file(path: &Path) -> Result<BTreeMap<VariableName, InputValue>, 
 pub fn parse_var_file_contents(
     contents: &str,
 ) -> Result<BTreeMap<VariableName, InputValue>, ComposeError> {
-    let object =
-        decode::decode_var_file(contents).map_err(VarFileDecodeError::into_config_error)?;
+    let object = decode::decode_var_file(contents).map_err(|error| error.into_error(true))?;
     validate::validate_var_object(object)
 }
 
@@ -49,17 +48,12 @@ pub fn parse_var_file_contents(
 /// # Errors
 /// Returns a typed parse, merge-key, integer-range, or input-value failure.
 pub fn parse_input_value_contents(contents: &str) -> Result<InputValue, crate::ComposeError> {
-    decode::decode_input(contents).map_err(|error| match error {
-        VarFileDecodeError::Shape { error, .. } => {
-            sc_error::Error::from_code(error.code(), error.message())
-        }
-        other => other.into_config_error(),
-    })
+    decode::decode_input(contents).map_err(|error| error.into_error(false))
 }
 
 #[derive(Debug)]
 enum VarFileDecodeError {
-    InvalidFormat(yaml_events::YamlError),
+    InvalidFormat(String),
     OutOfRangeInteger {
         value: String,
     },
@@ -69,15 +63,22 @@ enum VarFileDecodeError {
     },
     NotAnObject,
     RecursionLimit,
-    /// A value no JSON number or string can hold, with its key path (`a.b[1]`).
+    /// A value no JSON number or string can hold.
     Shape {
-        path: String,
         error: crate::InvalidInputValueError,
+    },
+    /// Any of the above, with the key path (`a.b[1]`) and line where the document went wrong.
+    At {
+        path: String,
+        line: usize,
+        error: Box<VarFileDecodeError>,
     },
 }
 
 impl VarFileDecodeError {
-    fn into_config_error(self) -> ComposeError {
+    /// `config` makes a value-shape failure a configuration error (a var-file's, per C3); an
+    /// input value keeps the shape code's own class.
+    fn into_error(self, config: bool) -> ComposeError {
         match self {
             Self::InvalidFormat(error) => {
                 crate::codes::err_config_parse("var-file must be valid JSON or YAML")
@@ -92,10 +93,25 @@ impl VarFileDecodeError {
             Self::RecursionLimit => {
                 crate::codes::err_config_varfile("var-file nesting exceeds the recursion limit")
             }
-            // The one class override: error_contract (C3) pins var-file shape errors at exit 3.
-            Self::Shape { path, error } => {
-                let message = sc_error::fill(INVALID_VAR_FILE_2, &[&path, &error.message()]);
-                sc_error::Error::from_code(error.code(), message).with_class(crate::codes::CONFIG)
+            Self::Shape { error } => {
+                let shape = sc_error::Error::from_code(error.code(), error.message());
+                // The one class override: error_contract (C3) pins var-file shape errors at exit 3.
+                if config {
+                    shape.with_class(crate::codes::CONFIG)
+                } else {
+                    shape
+                }
+            }
+            Self::At { path, line, error } => {
+                let error = error.into_error(config);
+                let message = error.message().to_owned();
+                let message = if path.is_empty() {
+                    message
+                } else {
+                    sc_error::fill(INVALID_VAR_FILE_2, &[&path, &message])
+                };
+                let message = sc_error::fill(VAR_FILE_AT_LINE, &[&message, &line]);
+                error.with_message(message)
             }
             Self::NotAnObject => crate::codes::err_config_varfile(
                 "var-file top-level value must be an object (JSON) or mapping (YAML)",
@@ -339,6 +355,42 @@ mod tests {
     }
 
     #[test]
+    fn an_input_value_shape_error_names_its_key_path() {
+        let error =
+            parse_input_value_contents("a:\n  b:\n    - 1\n    - !!float .inf\n").unwrap_err();
+        assert!(error.message().contains("`a.b[1]`"), "{}", error.message());
+    }
+
+    #[test]
+    fn an_out_of_range_integer_names_its_path_and_line() {
+        let error =
+            parse_var_file_contents("v:\n  a:\n    b: 99999999999999999999999\n").unwrap_err();
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(
+            error.message(),
+            "invalid var-file value for `v.a.b`: JSON integer 99999999999999999999999 is outside the representable range (line 3)"
+        );
+    }
+
+    #[test]
+    fn keys_that_read_as_nesting_are_quoted_in_the_path() {
+        let dotted = parse_var_file_contents("v:\n  \"a.b\":\n    c: 99999999999999999999999\n")
+            .unwrap_err();
+        assert!(
+            dotted.message().contains("`v[\"a.b\"].c`"),
+            "{}",
+            dotted.message()
+        );
+        let empty =
+            parse_var_file_contents("v:\n  \"\":\n    c: 99999999999999999999999\n").unwrap_err();
+        assert!(
+            empty.message().contains("`v[\"\"].c`"),
+            "{}",
+            empty.message()
+        );
+    }
+
+    #[test]
     fn a_nested_bad_shape_names_its_key_path() {
         let error = parse_var_file_contents("a:\n  b:\n    - 1\n    - .inf\n").unwrap_err();
         assert_eq!(error.code(), Some(crate::codes::ERR_VAL_OBJECT_SHAPE));
@@ -371,13 +423,19 @@ mod tests {
                 .chain(links)
                 .collect::<String>()
         };
-        // Pasted at the top level the value is 127 deep; each `[*aN]` link adds one.
+        // The 127-deep anchor, defined and then pasted by alias inside the top-level sequence,
+        // is 1 + 127 = 128 deep: accepted. One more link makes 129: rejected.
         parse_input_value_contents(&chain(0)).unwrap();
-        let error = parse_input_value_contents(&chain(2)).unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
-        assert!(error.message().contains("recursion limit"));
-        // Many links, each adding one level, still stop at the limit and never recurse deeply.
-        parse_input_value_contents(&chain(500)).unwrap_err();
+        parse_input_value_contents(&format!("- &a0 {anchor}\n- *a0\n")).unwrap();
+        for links in [1, 2, 500] {
+            let error = parse_input_value_contents(&chain(links)).unwrap_err();
+            assert_eq!(
+                error.code(),
+                Some(crate::codes::ERR_CONFIG_VARFILE),
+                "{links}"
+            );
+            assert!(error.message().contains("recursion limit"), "{links}");
+        }
     }
 
     #[test]

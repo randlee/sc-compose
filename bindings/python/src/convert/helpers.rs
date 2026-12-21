@@ -26,5 +26,9 @@ pub(crate) fn collect_optional<T>(
     let Some(value) = value else {
         return Ok(Vec::new());
     };
+    // A string iterates into characters: a list-of-things argument given one is a shape error.
+    if value.is_instance_of::<pyo3::types::PyString>() {
+        return Err(validation_error("expected a list, not a string"));
+    }
     value.try_iter()?.map(|item| convert(&item?)).collect()
 }

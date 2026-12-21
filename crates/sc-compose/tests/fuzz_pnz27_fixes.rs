@@ -184,10 +184,12 @@ fn undeclared_token_in_an_included_file_is_reported_at_that_file() {
         .args(["render", "--file", "t.md", "--strict"])
         .run();
     let stderr = String::from_utf8_lossy(&render.stderr);
+    // The location names the file; the hint is the catalog advice, not the path again.
     assert!(
-        stderr.contains("recovery: inspect ") && stderr.contains("a.md"),
+        stderr.contains("recovery: Declare the variable in frontmatter"),
         "{stderr}"
     );
+    assert!(!stderr.contains("recovery: inspect "), "{stderr}");
 }
 
 /// Render failures print one message and one location in text; `--json` keeps the bare message
@@ -387,12 +389,17 @@ fn mismatched_xml_end_tag_names_the_parser_error_once() {
     };
     let text = String::from_utf8_lossy(&run(false).stderr).into_owned();
     let value = support::parse_stdout(&run(true));
-    let causes = value["diagnostics"][0]["cause"].clone();
-    let list = causes
-        .as_array()
-        .unwrap_or_else(|| panic!("{text} {value}"));
-    assert_eq!(list.len(), 1, "{text} {value}");
-    let cause = list[0].as_str().unwrap();
-    assert!(cause.contains("</b>") || cause.contains("</a>"), "{cause}");
+    let cause = "expected `</b>`, but `</a>` was found";
+    assert_eq!(
+        value["diagnostics"][0]["cause"],
+        serde_json::json!([cause]),
+        "{value}"
+    );
+    assert!(
+        text.contains(&format!(
+            "ERR_EXTRACT_MALFORMED: XML parser rejected input: {cause}\n"
+        )),
+        "{text}"
+    );
     assert_eq!(text.matches(cause).count(), 1, "{text}");
 }

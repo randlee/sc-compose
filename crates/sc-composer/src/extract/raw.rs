@@ -52,7 +52,6 @@ pub(crate) fn extract_raw(
             &super::error::RAW_TEMPLATE,
             &super::error::RAW_SHAPE,
             None,
-            None,
         )
     };
     let segments = raw_text::parse_raw_text_segments(template).map_err(map_raw)?;

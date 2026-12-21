@@ -35,17 +35,6 @@ mod tests {
     }
 
     #[test]
-    fn empty_custom_delimiter_error_is_an_argument_error() {
-        let error = crate::renderer::Renderer::with_delimiters(
-            "",
-            "",
-            crate::TemplateEscapeMode::Json(crate::JsonEscapeMode::Auto),
-        )
-        .unwrap_err();
-        assert_eq!(error.code(), Some(codes::ERR_VAL_ARGUMENT));
-    }
-
-    #[test]
     fn non_delimiter_render_error_keeps_source_detail() {
         let error = sc_error::Error::uncoded(codes::RENDER, "render failed")
             .with_source(std::io::Error::other("render failed cause"));
@@ -159,7 +148,7 @@ mod tests {
         let error = crate::validation::validation_error(diagnostics.clone());
         assert_eq!(error.code(), Some(codes::ERR_VAL_MISSING_REQUIRED));
         assert_eq!(crate::diagnostics(&error), diagnostics);
-        assert_eq!(crate::recovery_hints(&error).len(), 1);
+        assert!(crate::recovery_hints(&error).is_empty());
     }
     #[test]
     fn every_declared_code_renders_and_keeps_its_v190_wire_and_class() {

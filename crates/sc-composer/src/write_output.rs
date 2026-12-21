@@ -256,9 +256,7 @@ fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, Wr
         return Err(WriteError::new(
             crate::codes::ERR_RENDER_APPEND_NOT_OBJECT,
             crate::codes::ERR_RENDER_APPEND_NOT_OBJECT.message(),
-            vec![RecoveryHint::new(RecoveryHintKind::InspectInput {
-                description: "the rendered output; --append requires a JSON object".to_owned(),
-            })],
+            Vec::new(),
         ));
     }
     let object: std::collections::BTreeMap<String, Box<serde_json::value::RawValue>> =
@@ -509,10 +507,7 @@ mod tests {
         );
         assert_eq!(std::fs::read_to_string(&output).unwrap(), "{\"old\":1}\n");
         assert_eq!(error.diagnostic().path, None);
-        assert!(matches!(
-            &error.recovery_hints()[0].kind,
-            crate::RecoveryHintKind::InspectInput { .. }
-        ));
+        assert!(error.recovery_hints().is_empty());
     }
 
     #[test]

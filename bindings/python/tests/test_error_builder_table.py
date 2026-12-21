@@ -1,6 +1,7 @@
 """Every error the wheel raises goes through one builder: exact code, one message, catalog hints."""
 
 import errno
+import sys
 import json
 import re
 from pathlib import Path
@@ -156,6 +157,9 @@ TRIGGERS = [
     ),
 ]
 
+# The OSError subclass Python gives each errno row when the OS is Windows (Win32 code in winerror).
+_WINDOWS_OS_ERRORS = {errno.ENOENT: FileNotFoundError, errno.EISDIR: PermissionError}
+
 # Codes the adapter builds itself that no wheel call can reach: `err_val_empty` needs an empty
 # template body, which the wheel's compose path rejects before the adapter sees it.
 UNREACHABLE_FROM_THE_WHEEL = {"ERR_VAL_EMPTY"}
@@ -176,7 +180,11 @@ def test_wheel_errors_carry_their_class_code_hints_and_cause(
     assert caught.recovery_hints == hints
     if isinstance(cause, int):
         assert isinstance(caught.__cause__, OSError), repr(caught.__cause__)
-        assert caught.__cause__.errno == cause
+        if sys.platform == "win32":
+            # Windows reports Win32 codes; Python maps them to its own subclass, not our errno.
+            assert isinstance(caught.__cause__, _WINDOWS_OS_ERRORS[cause]), repr(caught.__cause__)
+        else:
+            assert caught.__cause__.errno == cause
     else:
         assert (None if caught.__cause__ is None else str(caught.__cause__)) == cause
         if cause is not None:
@@ -207,3 +215,10 @@ def test_extract_filter_error_is_the_inner_error_not_a_formatted_copy() -> None:
         sc_compose.extract_variables("a", "a", include=[1])
     assert caught.value.code == "ERR_VAL_ARGUMENT"
     assert caught.value.message == "include entries must be strings or VariableName instances"
+
+
+@pytest.mark.parametrize("field", ["include", "exclude"])
+def test_a_string_for_a_name_list_is_an_argument_error(field: str) -> None:
+    with pytest.raises(sc_compose.ScValidationError) as caught:
+        sc_compose.extract_variables("a {{ x }}", "a 1", format="raw", **{field: "name"})
+    assert caught.value.code == "ERR_VAL_ARGUMENT"
