@@ -20,6 +20,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+sc-error = { workspace = true, features = ["conformance"] }
 tempfile = "3"
 toml.workspace = true
 

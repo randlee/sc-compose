@@ -71,7 +71,8 @@ fn run_direct_pour_with_cleanup(
     runner: &dyn ProcessRunner,
     remove: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> Result<DirectPourOutcome, BeadComposeError> {
-    let (request, staging) = direct_pour_request(&input, runner)?;
+    let (request, staging) = direct_pour_request(&input, runner)
+        .map_err(|error| crate::error::with_default_stage(error, crate::BeadStage::Request))?;
     let options = BeadExecutionOptions {
         render_by: input.render_by,
         strict: input.strict,
@@ -109,6 +110,7 @@ pub(crate) fn cleanup_warning(path: &Path, error: &std::io::Error) -> crate::Bea
             serde_json::json!({"path": path.to_string_lossy(), "cause": error.to_string()}),
         ),
         recovery: row.fields().hints.pop().filter(|hint| !hint.is_empty()),
+        error: None,
     }
 }
 
@@ -858,7 +860,7 @@ mod tests {
         assert_eq!(warning.code, "WARN_BEADS_STAGING_CLEANUP");
         assert!(warning.message.contains("controlled cleanup failure"));
         assert_eq!(
-            serde_json::to_value(crate::ErrorJson(&error)).unwrap()["code"],
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["code"],
             "BEADS_BD_UNAVAILABLE"
         );
     }
@@ -1240,10 +1242,18 @@ mod tests {
         ] {
             assert_eq!(crate::error_code(&error), code);
             assert!(error.source().is_some());
-            let json = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
+            let json = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
             assert!(json["details"]["path"].as_str().is_some());
             assert!(json["details"]["cause"].as_str().is_some());
-            assert!(json["recovery"].as_str().is_some());
+            assert!(
+                json["hints"]
+                    .as_array()
+                    .unwrap()
+                    .last()
+                    .unwrap()
+                    .as_str()
+                    .is_some()
+            );
         }
     }
 

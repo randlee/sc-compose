@@ -975,8 +975,11 @@ fn fuzz_021_invalid_refs_and_relation_steps_keep_typed_errors() {
                 error.message(),
                 sc_composer_beads::error::graph_id_invalid(GraphIdField::Ref, reference).message()
             );
-            let wire = serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap();
-            assert_eq!(wire["details"], json!({"field":"ref", "value":reference}));
+            let wire = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
+            assert_eq!(
+                wire["details"],
+                json!({"field":"ref", "value":reference, "rule": GraphIdField::Ref.rule(), "stage":"validate"})
+            );
             for endpoint_field in ["from", "to"] {
                 let mut relation_request = request.clone();
                 relation_request["ref"] = json!("valid");
@@ -1326,8 +1329,11 @@ fn assert_native_bead_id_error(error: &BeadComposeError, invalid: &str) {
         error.message(),
         sc_composer_beads::error::graph_id_invalid(GraphIdField::Bead, invalid).message()
     );
-    let wire = serde_json::to_value(sc_composer_beads::ErrorJson(error)).unwrap();
-    assert_eq!(wire["details"], json!({"field":"bead", "value":invalid}));
+    let wire = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
+    assert_eq!(
+        wire["details"],
+        json!({"field":"bead", "value":invalid, "rule": GraphIdField::Bead.rule(), "stage":"validate"})
+    );
 }
 
 struct ScriptedByPathRunner {
@@ -1552,12 +1558,12 @@ fn fuzz_042_missing_rendered_formula_directory_is_typed() {
     );
     assert!(error.to_string().contains("m.formula.toml"));
     assert!(error.to_string().contains("missing_dir"));
-    let details = serde_json::to_value(sc_composer_beads::ErrorJson(&error))
+    let details = serde_json::from_str::<serde_json::Value>(&error.to_json())
         .expect("serialize output-path diagnostic")["details"]
         .clone();
     assert_eq!(details["field"], "rendered_formula");
     assert_eq!(details["value"], public_path(&w.req.rendered_formula));
-    assert!(details["rule"].is_string());
+    assert!(details["path_rule"]["rule"].is_string());
     assert!(runner.calls().is_empty(), "{:#?}", runner.calls());
 }
 
@@ -1754,7 +1760,10 @@ fn fuzz_021_refused_parse_preserves_native_details_and_legacy_consumers() {
             let legacy: BeadComposeReceipt = serde_json::from_value(wire.clone()).unwrap();
             assert_eq!(legacy, refused.receipt);
             assert_eq!(
-                serde_json::from_value::<RefusedBeadComposeReceipt>(wire).unwrap(),
+                serde_json::from_str::<RefusedBeadComposeReceipt>(
+                    &serde_json::to_string(&refused).unwrap()
+                )
+                .unwrap(),
                 refused
             );
         }

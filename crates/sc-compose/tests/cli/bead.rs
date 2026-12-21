@@ -1843,7 +1843,7 @@ fn revision_cli_reports_partial_revision() {
         body["payload"]["error"]["code"],
         "BEADS_GRAPH_APPLY_PARTIAL"
     );
-    let details = &body["payload"]["error"]["details"];
+    let details = &body["payload"]["error"]["details"]["partial"];
     assert_eq!(
         details["applied"],
         json!([{"change":"add_node", "step":"build"}])
@@ -1990,8 +1990,10 @@ fn direct_where_failure_retains_human_stderr_without_changing_json() {
     assert_eq!(
         envelope["payload"]["error"],
         json!({
-            "code": "BEADS_WHERE_FAILED", "message": "active Beads registry resolution failed",
-            "details": null, "recovery": null
+            "schema": "sc-error/1", "code": "BEADS_WHERE_FAILED", "class": "EXECUTION", "severity": "error",
+            "message": "active Beads registry resolution failed", "details": {"stage":"resolve_active_registry"},
+            "hints": ["Check that bd can resolve the active registry from the working directory, then retry."],
+            "cause": [{"message":"registry-sentinel"}]
         })
     );
 }

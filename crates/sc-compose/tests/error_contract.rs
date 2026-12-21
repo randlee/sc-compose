@@ -130,6 +130,8 @@ fn is_io_cause(code: &str) -> bool {
             | "ERR_INCLUDE_FILESYSTEM_LOOP"
             | "ERR_INCLUDE_NOT_FOUND"
             | "ERR_RESOLVE_NOT_FOUND"
+            | "BEADS_REQUEST_READ_FAILED"
+            | "BEADS_TEMPLATE_PATH_INVALID"
     )
 }
 

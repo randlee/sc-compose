@@ -74,6 +74,7 @@ pub(crate) fn execute(
             Err(error)
         }
     };
+    let result = result.map_err(|error| crate::error::with_default_stage(error, stage));
     let missing_edges = missing_edges(result.as_ref().err());
     let (graph, outcome) = match result {
         Ok(graph) => (Some(graph), BeadOutcome::Succeeded),
@@ -972,6 +973,8 @@ mod presentation_tests {
         let error = crate::render::validate_output_destination(&path)
             .map_err(graph_plan_path_error)
             .unwrap_err();
+        assert_eq!(crate::error_code(&error), "BEADS_OUTPUT_PATH_INVALID");
+        assert_eq!(crate::error_stage(&error), Some(BeadStage::Repour));
         let diagnostic = crate::BeadDiagnostic::refused(&error).unwrap();
         let wire = serde_json::to_value(diagnostic).unwrap();
         assert_eq!(wire["code"], "BEADS_OUTPUT_PATH_INVALID");
@@ -1075,7 +1078,11 @@ mod presentation_tests {
             )
             .unwrap_err();
         assert_eq!(error.code(), crate::codes::BEADS_PROCESS_ARGUMENT_INVALID);
-        let wire = serde_json::to_string(&(crate::ErrorJson(&error), runtime.stages)).unwrap();
+        let wire = serde_json::to_string(&(
+            serde_json::value::RawValue::from_string(error.to_json()).unwrap(),
+            runtime.stages,
+        ))
+        .unwrap();
         assert!(wire.contains(public.to_string_lossy().as_ref()), "{wire}");
         assert!(!wire.contains(".sc-compose-input-"), "{wire}");
     }

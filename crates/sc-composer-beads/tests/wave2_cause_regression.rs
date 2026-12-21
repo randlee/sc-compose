@@ -39,17 +39,26 @@ fn failed_path_canonicalization_preserves_io_source() {
             "BEADS_TEMPLATE_PATH_INVALID",
             "{field}"
         );
-        let wire = serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap();
+        let wire = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
         assert_eq!(
             wire.as_object()
                 .unwrap()
                 .keys()
                 .map(String::as_str)
                 .collect::<Vec<_>>(),
-            ["code", "details", "message", "recovery"]
+            [
+                "cause", "class", "code", "details", "hints", "message", "schema", "severity"
+            ]
         );
-        assert!(wire["details"].is_null());
-        assert!(wire["recovery"].is_null());
+        assert_eq!(wire["details"]["stage"], "request");
+        assert!(
+            wire["hints"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap()
+                .is_string()
+        );
         let source = error.source().expect("filesystem cause is retained");
         assert_eq!(
             source.downcast_ref::<std::io::Error>().unwrap().kind(),

@@ -4,8 +4,8 @@ use pyo3::prelude::*;
 use sc_composer_beads::{BeadId, BeadOperation, BeadRenderBy, DirectPourInput, run_direct_pour};
 
 use super::{
-    PyBeadComposeReceipt, coerce_path, load_execution_config, parse_bead_variables,
-    rust_error_to_pyerr, warn_diagnostics,
+    Fail, PyBeadComposeReceipt, Reply, coerce_path, load_execution_config, parse_bead_variables,
+    reply, warn_diagnostics,
 };
 
 /// Execute a formula using the direct-pour Beads interface.
@@ -18,47 +18,47 @@ pub(super) fn pour_formula(
     render_by: Option<&str>,
     strict: bool,
     allow_uncommitted: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    let py = formula.py();
-    let formula = coerce_path(py, formula, "formula")?;
-    let operand = formula.to_string_lossy().into_owned();
-    let variables = parse_bead_variables(py, variables)?;
-    let parent = root
-        .map(|value| {
-            coerce_path(py, value, "root").and_then(|path| {
-                BeadId::new(path.to_string_lossy().into_owned())
-                    .map_err(|error| rust_error_to_pyerr(py, &error))
+) -> Reply<PyBeadComposeReceipt> {
+    reply(|| {
+        let py = formula.py();
+        let formula = coerce_path(py, formula, "formula")?;
+        let operand = formula.to_string_lossy().into_owned();
+        let variables = parse_bead_variables(py, variables)?;
+        let parent = root
+            .map(|value| {
+                let path = coerce_path(py, value, "root")?;
+                BeadId::new(path.to_string_lossy().into_owned()).map_err(Fail::Error)
             })
-        })
-        .transpose()?;
-    let working_directory = PathBuf::from(".");
-    let (allowed_roots, bd_executable) = load_execution_config(py, &working_directory)?;
-    let render_by = BeadRenderBy::try_from(render_by.unwrap_or("sc-compose"))
-        .map_err(|message| super::request_error(py, message))?;
-    let input = DirectPourInput {
-        operand,
-        working_directory,
-        variables: variables.into_iter().collect(),
-        operation: BeadOperation::pour(dry_run),
-        parent,
-        render_by,
-        strict,
-        allow_uncommitted,
-        bd_executable,
-        allowed_roots,
-    };
-    project_direct(py, py.detach(|| run_direct_pour(input)))
+            .transpose()?;
+        let working_directory = PathBuf::from(".");
+        let (allowed_roots, bd_executable) = load_execution_config(py, &working_directory)?;
+        let render_by = BeadRenderBy::try_from(render_by.unwrap_or("sc-compose"))
+            .map_err(super::request_error)?;
+        let input = DirectPourInput {
+            operand,
+            working_directory,
+            variables: variables.into_iter().collect(),
+            operation: BeadOperation::pour(dry_run),
+            parent,
+            render_by,
+            strict,
+            allow_uncommitted,
+            bd_executable,
+            allowed_roots,
+        };
+        project_direct(py, py.detach(|| run_direct_pour(input)))
+    })
 }
 
 fn project_direct(
     py: Python<'_>,
     result: Result<sc_composer_beads::DirectPourOutcome, sc_composer_beads::BeadComposeError>,
-) -> PyResult<PyBeadComposeReceipt> {
+) -> Result<PyBeadComposeReceipt, Fail> {
     let outcome = result.map_err(|error| {
         if let Some(warning) = sc_composer_beads::cleanup_warning(&error) {
             let _ = warn_diagnostics(py, &[warning]);
         }
-        rust_error_to_pyerr(py, &error)
+        Fail::Error(error)
     })?;
     super::project_receipt(
         py,
@@ -90,6 +90,7 @@ mod tests {
                 message: "controlled cleanup failure".into(),
                 details: None,
                 recovery: None,
+                error: None,
             }],
             refusal: None,
             ephemeral_paths: vec![],
@@ -187,22 +188,18 @@ mod tests {
             } else {
                 let projected = project_direct(py, Err(cleanup_failed_error()))
                     .expect_err("original error must survive warning escalation");
-                let code: String = projected
-                    .value(py)
-                    .getattr("code")
-                    .unwrap()
-                    .extract()
-                    .unwrap();
+                let Fail::Error(error) = projected else {
+                    panic!("expected native error value")
+                };
+                let code = error.code().wire();
                 assert_eq!(code, "BEADS_BD_UNAVAILABLE");
                 let (caught, records) = warning_recorder(py);
                 let projected = project_direct(py, Err(cleanup_failed_error()))
                     .expect_err("original error must survive recorded warning");
-                let code: String = projected
-                    .value(py)
-                    .getattr("code")
-                    .unwrap()
-                    .extract()
-                    .unwrap();
+                let Fail::Error(error) = projected else {
+                    panic!("expected native error value")
+                };
+                let code = error.code().wire();
                 assert_eq!(code, "BEADS_BD_UNAVAILABLE");
                 assert_one_cleanup_warning(
                     &records,

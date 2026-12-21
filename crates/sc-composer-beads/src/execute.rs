@@ -137,8 +137,10 @@ fn merge_bead_variables(request: &mut BeadComposeRequest) -> Result<(), BeadComp
 }
 
 fn prepare_sc_compose_request(request: &mut BeadComposeRequest) -> Result<(), BeadComposeError> {
-    validate_request_preamble(request, BeadRenderBy::ScCompose, false)?;
+    validate_request_preamble(request, BeadRenderBy::ScCompose, false)
+        .map_err(|error| crate::error::with_default_stage(error, BeadStage::Request))?;
     merge_bead_variables(request)
+        .map_err(|error| crate::error::with_default_stage(error, BeadStage::Request))
 }
 
 pub(crate) fn execute_graph_revision_with_diagnostics(
@@ -349,8 +351,9 @@ fn prepare(
     reserve_error: fn(&Path, BeadComposeError) -> BeadComposeError,
     apply_relations: bool,
 ) -> Result<Prepared, PrepareFailure> {
-    let mut normalized =
-        validate_request(request, options.render_by).map_err(PrepareFailure::Native)?;
+    let mut normalized = validate_request(request, options.render_by).map_err(|error| {
+        PrepareFailure::Native(crate::error::with_default_stage(error, BeadStage::Request))
+    })?;
     normalized.advanced = options.render_by == BeadRenderBy::ScCompose;
     let mut request = request.clone();
     if apply_relations {
@@ -1086,7 +1089,8 @@ pub(crate) mod tests {
         let receipt =
             super::execute_with_runner_and_diagnostics(&request, &FailingCook, &mut |error| {
                 assert!(!error.to_string().contains(".sc-compose-input-"));
-                diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+                diagnostics
+                    .push(serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
             })
             .unwrap();
         let public = public_path_display(&request.rendered_formula);
@@ -1139,7 +1143,8 @@ pub(crate) mod tests {
                 super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
                     assert_eq!(error.code(), crate::codes::BEADS_GRAPH_APPLY_FAILED);
                     assert!(!error.to_string().contains(".sc-compose-input-"));
-                    diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+                    diagnostics
+                        .push(serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
                 })
                 .unwrap();
             let public = public_path_display(&PathBuf::from(format!(
@@ -1148,9 +1153,9 @@ pub(crate) mod tests {
             )));
             assert_eq!(diagnostics.len(), 1);
             let error = &diagnostics[0];
-            assert_eq!(error["details"]["command"][3], public);
+            assert_eq!(error["details"]["graph_command"]["command"][3], public);
             assert!(
-                error["details"]["cause"]
+                error["details"]["graph_command"]["cause"]
                     .as_str()
                     .unwrap()
                     .contains(&public)
@@ -1179,7 +1184,7 @@ pub(crate) mod tests {
         ]);
         let mut diagnostics = Vec::new();
         let receipt = super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
-            diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+            diagnostics.push(serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
         })
         .unwrap();
         assert_eq!(
@@ -1222,7 +1227,8 @@ pub(crate) mod tests {
                 super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
                     assert_eq!(error.code(), crate::codes::BEADS_GRAPH_PLAN_PATH_INVALID);
                     assert!(error.message().contains(&*public.display().to_string()));
-                    diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+                    diagnostics
+                        .push(serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
                 })
                 .unwrap();
             assert_eq!(diagnostics.len(), 1);
@@ -1260,11 +1266,14 @@ pub(crate) mod tests {
                 error.message(),
                 crate::codes::beads_graph_parent_not_found("nosuch").message()
             );
-            diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+            diagnostics.push(serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
         })
         .unwrap();
         assert_eq!(diagnostics.len(), 1);
-        assert_eq!(diagnostics[0]["details"], json!({"parent":"nosuch"}));
+        assert_eq!(
+            diagnostics[0]["details"],
+            json!({"parent":"nosuch", "stage":"preview_attach"})
+        );
         let wire = serde_json::to_value(&receipt).unwrap();
         assert_eq!(
             wire["outcome"],
@@ -1272,6 +1281,74 @@ pub(crate) mod tests {
         );
         assert!(wire.get("error").is_none());
         assert!(wire.get("diagnostics").is_none());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn output_path_error_in_preflight_has_request_stage() {
+        let root = workspace();
+        let mut request = request(&root, BeadOperation::Render);
+        request.rendered_formula = root.join("missing/output.formula.toml");
+        let error = crate::execute(super::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &FakeRunner::default(),
+        ))
+        .unwrap_err();
+        assert_eq!(error.code(), crate::codes::BEADS_OUTPUT_PATH_INVALID);
+        assert_eq!(crate::error_stage(&error), Some(crate::BeadStage::Request));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn receipt_diagnostic_is_the_document() {
+        let root = workspace();
+        let mut request = request(&root, BeadOperation::PreviewAttach);
+        request.parent = Some(crate::BeadId::new("nosuch").unwrap());
+        request.ref_ = Some(crate::GraphRef::new("r").unwrap());
+        request.bead_variables.clear();
+        fs::write(&request.template, "formula = \"example\"\n").unwrap();
+        let outputs = || {
+            [
+                success(
+                    r#"{"formula":"example","type":"workflow","steps":[{"id":"a","title":"A"}]}"#,
+                ),
+                success("[]"),
+            ]
+        };
+        let mut expected = String::new();
+        super::execute_with_runner_and_diagnostics(
+            &request,
+            &FakeRunner::with_outputs(outputs()),
+            &mut |error| {
+                expected = error.to_json();
+            },
+        )
+        .unwrap();
+        let outcome = super::execute(super::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &FakeRunner::with_outputs(outputs()),
+        ))
+        .unwrap();
+        let diagnostic = outcome
+            .diagnostics
+            .first()
+            .expect("diagnostic from real execution");
+        assert_eq!(diagnostic.error.as_ref().unwrap().0.get(), expected);
+        let document: serde_json::Value = serde_json::from_str(&expected).unwrap();
+        assert_eq!(diagnostic.code, document["code"]);
+        assert_eq!(diagnostic.message, document["message"]);
+        assert_eq!(diagnostic.details.as_ref().unwrap(), &document["details"]);
+        assert_eq!(
+            diagnostic.recovery.as_deref(),
+            document["hints"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap()
+                .as_str()
+        );
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -1793,7 +1870,7 @@ mod public_path_error_tests {
     fn assert_public(error: &BeadComposeError, code: &str) {
         assert_eq!(crate::error_code(error), code);
         let display = error.to_string();
-        let json = serde_json::to_string(&crate::ErrorJson(error)).expect("error JSON");
+        let json = error.to_json();
         for text in [&display, &json] {
             assert!(
                 text.contains(MARKER),
@@ -1839,7 +1916,8 @@ mod public_path_error_tests {
         let receipt =
             super::execute_with_runner_and_diagnostics(&request, &EchoFailingCook, &mut |error| {
                 assert!(!error.to_string().contains(".sc-compose-input-"), "{error}");
-                diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+                diagnostics
+                    .push(serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
             })
             .unwrap();
         assert_eq!(diagnostics.len(), 1);
