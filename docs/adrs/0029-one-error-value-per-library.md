@@ -528,6 +528,11 @@ This amendment applies ADR-HEX-0003 (randlee/hexide#21). Where it conflicts with
    - A catalog check fails the build when a row has an empty hint.
 3. `sc-error` owns the one serialised form of an error, `Error::to_json`, and stays free of dependencies. The CLI `--json` error, the Python value and any HTTP body emit that same document for the same failure. No adapter formats, rewords or reclassifies an error.
 4. Python bindings return `T | ScError` and raise no exception for a library failure. `ScError` exposes the error unchanged. The class-to-exception tables and the per-class exception types are removed.
+4a. No surface reduces error information. Every field the library produces reaches every surface (CLI, binding, HTTP) unchanged: the code, the message, the details, the hints, the locations and the whole cause chain. A test feeds one failure that fills every field and asserts that each surface emits all of it.
+4b. `sc-error` is the reference implementation of this pattern for every product that adopts it. It ships:
+   - a versioned JSON schema for the error document, so any language reads and writes the same data and libraries interoperate;
+   - documentation and an example showing the path from library to CLI, to Python and to HTTP;
+   - a conformance test that other adapters reuse.
 5. Every adapter catches a panic at its boundary and returns it as the internal standard code.
 6. A class override (`with_class`) is used only where no standard or library code fits, and each remaining override is listed here.
 7. Wire names that change under this amendment ship in one breaking release, with a CHANGELOG entry. Consumers named for a matching change: atm-bd.
