@@ -114,6 +114,11 @@ impl From<serde_json::Value> for MetadataValue {
     }
 }
 
+/// Character rule shared by variable names and discovery candidates.
+pub(crate) const fn is_variable_name_char(character: char) -> bool {
+    character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.')
+}
+
 /// Validated variable identifier used in the public API.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -128,10 +133,7 @@ impl VariableName {
     /// characters outside the supported identifier set.
     pub fn new(name: impl Into<String>) -> Result<Self, InvalidVariableNameError> {
         let name = name.into();
-        let is_valid = !name.is_empty()
-            && name
-                .chars()
-                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'));
+        let is_valid = !name.is_empty() && name.chars().all(is_variable_name_char);
 
         if is_valid {
             Ok(Self(name))
@@ -705,6 +707,20 @@ mod tests {
             assert_eq!(value.to_string(), *wire);
             assert_eq!(serde_json::from_str::<T>(&json).unwrap(), *value);
         }
+    }
+
+    #[test]
+    fn variable_name_rule_is_the_one_char_predicate() {
+        for byte in 0u8..128 {
+            let character = char::from(byte);
+            assert_eq!(
+                VariableName::new(character.to_string()).is_ok(),
+                super::is_variable_name_char(character),
+                "{byte}"
+            );
+        }
+        assert!(!super::is_variable_name_char('é'));
+        assert!(!super::is_variable_name_char('雪'));
     }
 
     #[test]
