@@ -138,9 +138,6 @@ pub(crate) fn run_validate(
     } else {
         Vec::new()
     };
-    let lint_failed = lint_diagnostics
-        .iter()
-        .any(|diagnostic| diagnostic.severity == sc_composer::DiagnosticSeverity::Error);
     if args.check_render {
         if args.all {
             request = policy.bind_resolved(&request, observer)?;
@@ -164,15 +161,19 @@ pub(crate) fn run_validate(
         .chain(report.errors.iter())
         .cloned()
         .collect::<Vec<_>>();
+    let valid = report.ok
+        && !lint_diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.severity == sc_composer::DiagnosticSeverity::Error);
     diagnostics.extend(lint_diagnostics);
-    present_static_validation(&request, &report, &diagnostics, lint_failed, context)
+    present_static_validation(&request, &report, &diagnostics, valid, context)
 }
 
 fn present_static_validation(
     request: &sc_composer::ComposeRequest,
     report: &sc_composer::ValidationReport,
     diagnostics: &[sc_composer::Diagnostic],
-    lint_failed: bool,
+    valid: bool,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let render_report = sc_composer::RenderCheckReport::StaticOnly {
@@ -184,9 +185,9 @@ fn present_static_validation(
     };
     emit_with(
         context,
-        || report_payload(&render_report, report.ok),
+        || report_payload(&render_report, valid),
         diagnostics,
-        validation_exit(report.ok && !lint_failed),
+        validation_exit(valid),
         || {
             if diagnostics.is_empty() {
                 print_static_valid()
