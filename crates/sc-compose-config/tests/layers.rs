@@ -605,3 +605,18 @@ fn skipped_roots_lists_an_invalid_root() {
             .any(|root| root.name == "bad" && root.reason.contains("allowed_roots.bad"))
     );
 }
+
+#[test]
+fn bare_allowed_roots_table_error_is_not_a_skipped_root() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "allowed_roots = 3\n",
+    );
+    let settings = load(&context(dir.path(), None));
+    assert!(settings.warnings.iter().any(|warning| matches!(
+        warning,
+        ConfigWarning::InvalidValue { key, .. } if key == "allowed_roots"
+    )));
+    assert!(settings.skipped_roots().is_empty());
+}

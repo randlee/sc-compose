@@ -320,9 +320,6 @@ impl Settings {
                     ConfigWarning::RootMissing { name, .. }
                     | ConfigWarning::RootNotFolder { name, .. }
                     | ConfigWarning::InvalidRoot { name, .. } => name.as_str(),
-                    ConfigWarning::InvalidValue { key, .. } => {
-                        key.strip_prefix("allowed_roots.")?
-                    }
                     _ => return None,
                 };
                 Some(SkippedRoot {

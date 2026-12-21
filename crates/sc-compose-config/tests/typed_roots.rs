@@ -61,7 +61,7 @@ fn skipped_roots_lists_the_skipped_warnings() {
             .iter()
             .map(|root| root.name.as_str())
             .collect::<Vec<_>>(),
-        ["missing", "file", "invalid", "legacy"]
+        ["missing", "file", "invalid"]
     );
     for (root, warning) in skipped.iter().zip(&settings.warnings) {
         assert_eq!(root.reason, warning.to_string());
