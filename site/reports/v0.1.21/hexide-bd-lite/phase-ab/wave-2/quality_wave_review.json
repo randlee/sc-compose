@@ -1,0 +1,105 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "d27ff32df2299d1036c818b5574936f69c9b51b3...d93e4702fd4b3909f90b438348caac791d9b767d"
+ ],
+ "frozen_head": "d93e4702fd4b3909f90b438348caac791d9b767d",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2717,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5103,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 689,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 576,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2097,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12565,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6651,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 779,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error",
+   "lines": 912,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-ab.259",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/structural.rs:103",
+   "summary": "unreachable! on non-string YAML map key; invariant held only by a Policy flag, not by the tree type",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.260",
+   "severity": "important",
+   "location": "crates/sc-composer/src/yaml_events.rs:654",
+   "summary": "parse_yaml_mapping returns Result<Option<Map>, &'static str>; callers distinguish failures by message text and Ok(None) folds several causes",
+   "net_line_delta": 12,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.261",
+   "severity": "minor",
+   "location": "bindings/python/src/convert/values.rs:10",
+   "summary": "json_to_py serde failure raises a bare PyValueError instead of a coded error",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.262",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/error_json.rs:40",
+   "summary": "expect(\"error document is JSON\") on a round trip of a self-produced ErrorDocument; documented public panic (also contract.rs:231)",
+   "net_line_delta": -4,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 16
+}

@@ -1,0 +1,179 @@
+{
+ "reviewer": "hexide-bd-architect arch-comp",
+ "mode": "triage",
+ "scope": [
+  "d27ff32df2299d1036c818b5574936f69c9b51b3...c0b5cb9f6368ddb162d9839561b319c2387ac14c"
+ ],
+ "frozen_head": "c0b5cb9f6368ddb162d9839561b319c2387ac14c",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2689,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5105,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 689,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 576,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2097,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12565,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6651,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 789,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error",
+   "lines": 912,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-ab.259",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/structural.rs:103",
+   "summary": "unreachable! on non-string YAML map key; invariant held only by a Policy flag, not by the tree type",
+   "net_line_delta": 6,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.260",
+   "severity": "important",
+   "location": "crates/sc-composer/src/yaml_events.rs:654",
+   "summary": "parse_yaml_mapping returns Result<Option<Map>, &'static str>; callers distinguish failures by message text and Ok(None) folds several causes",
+   "net_line_delta": 12,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.261",
+   "severity": "minor",
+   "location": "bindings/python/src/convert/values.rs:10",
+   "summary": "json_to_py serde failure raises a bare PyValueError instead of a coded error",
+   "net_line_delta": 2,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.262",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/error_json.rs:40",
+   "summary": "expect(\"error document is JSON\") on a round trip of a self-produced ErrorDocument; documented public panic (also contract.rs:231)",
+   "net_line_delta": -4,
+   "outcome": "fix bead comp-phase-ab.wave3-fix_deep_details"
+  },
+  {
+   "id": "comp-phase-ab.263",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/bead.rs:266",
+   "summary": "bead_text re-parses a serialized ErrorDocument and duplicates command_error::human_text",
+   "net_line_delta": -25,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.264",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/frontmatter/parser.rs:65",
+   "summary": "required_variable_location reparses the whole template twice per diagnostic",
+   "net_line_delta": -3,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.265",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:513",
+   "summary": "hand-written text_signature duplicates Arg defaults with no check",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  }
+ ],
+ "net_line_delta": -12,
+ "triage": [
+  {
+   "finding": "comp-phase-ab.259",
+   "call": "declined",
+   "reason": "No path reaches the branch: yaml_events.rs place() refuses every non-string key under Policy::EXTRACT with a coded error; ten unusual key forms checked."
+  },
+  {
+   "finding": "comp-phase-ab.260",
+   "call": "declined",
+   "reason": "No caller matches message text: source_entry.rs:85 and :90 pass it to invalid_metadata as the cause."
+  },
+  {
+   "finding": "comp-phase-ab.261",
+   "call": "declined",
+   "reason": "convert/values.rs:10 json_to_py receives only values already in JSON form, so the serde failure cannot occur."
+  },
+  {
+   "finding": "comp-phase-ab.262",
+   "call": "fix",
+   "reason": "error_json.rs:40 panics when details nest 126 levels or more; reachable from stored bead metadata in a repour conflict. contract.rs:231 has no such limit and stays.",
+   "fix_bead": "comp-phase-ab.wave3-fix_deep_details"
+  },
+  {
+   "finding": "comp-phase-ab.263",
+   "call": "declined",
+   "reason": "The renderers read different inputs. Receipt diagnostics carry only the serialised document (bead.rs:340), so bead_text and push_causes must stay; human_text prints no details line and does not escape the message, which the tests at bead.rs:622 and :698 require. Switching saves nothing and drops output."
+  },
+  {
+   "finding": "comp-phase-ab.264",
+   "call": "declined",
+   "reason": "The header check (parser.rs:72) picks the pass that declares the variable, and tests pin the location rules. Error path only: 100 missing variables take 0.06 s in a debug build; saving 3 lines is not worth a changed location."
+  },
+  {
+   "finding": "comp-phase-ab.265",
+   "call": "declined",
+   "reason": "Asks for an added test with no wrong value found: all signature strings in lib.rs and direct.rs match their defaults at c0b5cb9f, and no record requires the check."
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-composer-beads-python",
+   "plan_followed": "Yes. comp-phase-ab.248 landed +50 against +45 and comp-phase-ab.254 +10 against +25; comp-phase-ab.245 removed less here than planned.",
+   "over_designed": "No.",
+   "wrong_layer": "No.",
+   "missed_in_plan": "comp-phase-ab.248 left out create and pour_formula; comp-phase-ab.254 added them.",
+   "action": "none; the growth is the coded-argument contract. No crate limit is set."
+  }
+ ],
+ "limit_changes": [],
+ "summary": "Wave 2 finished the ScError wheel, repaired both 1.9.0 regressions from wave 1 and removed code: net -727 production lines against budgets that sum to -500.\n\nEvery finding was decided by arch-comp in comp-phase-ab.wave2_end-hexide_wave_triage.\n\n| measure | value |\n|---|---|\n| net production lines, wave 2 | -727 |\n| sum of dev and fix line budgets | -500 |\n| dev design questions | not counted during the wave; two bead designs (comp-phase-ab.244, comp-8hhfm.3) were corrected mid-task |\n| findings triaged, wave 2 | 7: 1 fix, 6 declined |\n| fix beads, wave 2 | 1, holding 1 finding |\n| phase | 68 fix findings in 17 fix beads; 22 declined, 96 decision, 1 duplicate |\n\nHow it went: the fix beads carried full designs and mostly came in under budget. Misses were small: comp-phase-ab.248 +50 against +45, comp-phase-ab.245 -16 against -28, comp-phase-ab.249 -4 against -8, comp-8hhfm.2 -1 against -6. The beads wheel grew 56 lines because it now returns a coded error for every wrong-typed argument.\n\nDiscrepancies:\n- CI has not run on the frozen head. PR #1266 conflicts with integrate/phase-ab in docs/error-code-registry.md, so GitHub started no checks. The last CI run, on d93e4702, was green. Local gates pass at the frozen head: workspace 2225, bindings/python 744, scripts 768 with 28 skipped, beads wheel 231, lint 13 of 13. Wave 3 starts with the merge that resolves the conflict and gives this code its CI run.\n- The quality review ran at d93e4702; the hexide review covered the frozen head. The crate sizes here are the quality review's counts plus the later commits.\n- 30 findings were closed in wave 1 without a triage_reason; they are listed in the wave-1 report.\n- comp-phase-ab.258 (two requirement texts name old error codes) waits for the owner's approval of the wording.\n\nRemoval accounting for the phase. Landed lines are counted per fix bead from git without tests, not by sc-lint, and shared over that bead's findings by estimate. Docs pending is mostly comp-phase-ab.64, which needs the owner's approval to delete.\n\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| docs | 139709 | 0 | 0 | 0 | 139666 |\n| release-tooling | 429 | 0 | 0 | 0 | 429 |\n| sc-compose | 186 | 4 | 42 | 0 | 134 |\n| sc-compose-config | 59 | 0 | 0 | 0 | 59 |\n| sc-compose-packs | 68 | 36 | 32 | 0 | 0 |\n| sc-compose-py | 121 | 28 | 49 | 0 | 30 |\n| sc-compose-reports | 187 | 26 | 0 | 0 | 158 |\n| sc-composer | 450 | 311 | 12 | 0 | 164 |\n| sc-composer-beads | 274 | 8 | 41 | 0 | 221 |\n| sc-composer-beads-python | 16 | -42 | 0 | 0 | 0 |\n| sc-error | 75 | 89 | 23 | 0 | 0 |\n\n| finding | call | fix bead | reason |\n|---|---|---|---|\n| comp-phase-ab.259 | declined |  | No path reaches the branch: yaml_events.rs place() refuses every non-string key under Policy::EXTRACT with a coded error; ten unusual key forms checked. |\n| comp-phase-ab.260 | declined |  | No caller matches message text: source_entry.rs:85 and :90 pass it to invalid_metadata as the cause. |\n| comp-phase-ab.261 | declined |  | convert/values.rs:10 json_to_py receives only values already in JSON form, so the serde failure cannot occur. |\n| comp-phase-ab.262 | fix | comp-phase-ab.wave3-fix_deep_details | error_json.rs:40 panics when details nest 126 levels or more; reachable from stored bead metadata in a repour conflict. contract.rs:231 has no such limit and stays. |\n| comp-phase-ab.263 | declined |  | The renderers read different inputs. Receipt diagnostics carry only the serialised document (bead.rs:340), so bead_text and push_causes must stay; human_text prints no details line and does not escape the message, which the tests at bead.rs:622 and :698 require. Switching saves nothing and drops output. |\n| comp-phase-ab.264 | declined |  | The header check (parser.rs:72) picks the pass that declares the variable, and tests pin the location rules. Error path only: 100 missing variables take 0.06 s in a debug build; saving 3 lines is not worth a changed location. |\n| comp-phase-ab.265 | declined |  | Asks for an added test with no wrong value found: all signature strings in lib.rs and direct.rs match their defaults at c0b5cb9f, and no record requires the check. |"
+}
