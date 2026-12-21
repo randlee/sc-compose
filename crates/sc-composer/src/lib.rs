@@ -32,6 +32,7 @@ mod fs_fixture;
 pub mod include;
 /// Workspace bootstrap helper.
 pub mod init_workspace;
+mod json_strict;
 mod messages;
 mod messages_tests;
 mod multi_pass;
@@ -53,6 +54,7 @@ pub mod template_ext;
 #[cfg(test)]
 mod test_helpers;
 mod wire_enum;
+mod yaml_events;
 pub use template_ext::is_j2_template;
 mod template_edit;
 mod template_init;
@@ -159,7 +161,7 @@ pub use types::{
     FrontmatterInitResult, IncludeDepth, InitResult, InputValue, MetadataValue, MultiPassPolicy,
     PassConfig, ProfileKind, ProfileName, ResolveResult, ResolverPolicy, RootLabel, RuntimeKind,
     SkippedRoot, UnknownVariablePolicy, ValidationReport, VariableName, VariableSource,
-    VerifyResult, input_value_from_yaml, normalize_pass_number, parse_enum,
+    VerifyResult, normalize_pass_number, parse_enum,
 };
 #[doc(inline)]
 pub use validate::{

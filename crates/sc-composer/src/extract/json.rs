@@ -3,11 +3,9 @@
 use crate::messages::{
     JSON_PARSER_REJECTED, JSON_RENDERED_INPUT, JSON_TEMPLATE_CONTAINS, JSON_TEMPLATE_IS,
 };
-use std::cell::{Cell, RefCell};
+use serde::{Deserialize, Serialize, de::Error as _};
 
-use serde::{Deserialize, Serialize};
-
-use crate::frontmatter::duplicates::CheckedValue;
+use crate::json_strict::StrictJsonError;
 
 use super::error::{DecodeFailure, JSON as ERRORS};
 use super::{ComposeError, ExtractRequest, ExtractionReport, placeholder, structural};
@@ -97,34 +95,28 @@ fn map_parse_error(
 }
 
 fn parse_document(source: &str, template: bool) -> Result<serde_json::Value, ComposeError> {
-    let mut deserializer = serde_json::Deserializer::from_str(source);
-    let duplicate = Cell::new(false);
-    let duplicate_key = RefCell::new(None);
-    let CheckedValue(value) =
-        CheckedValue::deserialize_checked(&mut deserializer, &duplicate, &duplicate_key).map_err(
-            |error| {
-                map_parse_error(
-                    error,
-                    duplicate.get().then_some(DecodeFailure::Duplicate),
-                    template,
-                    source,
-                    duplicate_key.borrow().as_deref(),
-                )
-            },
-        )?;
-    deserializer.end().map_err(|error| {
-        if template {
-            ERRORS
-                .template
-                .with_source(JSON_TEMPLATE_CONTAINS.to_owned(), error)
-        } else {
-            ERRORS
-                .malformed
-                .with_source(JSON_RENDERED_INPUT.to_owned(), error)
+    crate::json_strict::parse(source).map_err(|error| match error {
+        StrictJsonError::DuplicateKey { key, source: error } => map_parse_error(
+            error,
+            Some(DecodeFailure::Duplicate),
+            template,
+            source,
+            Some(&key),
+        ),
+        StrictJsonError::Syntax(error) => map_parse_error(error, None, template, source, None),
+        StrictJsonError::TrailingData => {
+            let error = serde_json::Error::custom("trailing characters");
+            if template {
+                ERRORS
+                    .template
+                    .with_source(JSON_TEMPLATE_CONTAINS.to_owned(), error)
+            } else {
+                ERRORS
+                    .malformed
+                    .with_source(JSON_RENDERED_INPUT.to_owned(), error)
+            }
         }
-    })?;
-    serde_json::to_value(value)
-        .map_err(|error| map_parse_error(error, None, template, source, None))
+    })
 }
 
 #[cfg(test)]

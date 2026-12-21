@@ -4,7 +4,7 @@ use crate::messages::{VALUES_COULD_NOT, VALUES_NOT_FOUND};
 use std::path::Path;
 
 use crate::details::ErrorExt;
-use crate::template_header::{TemplateHeader, serialize_header};
+use crate::template_header::{TemplateHeader, render_header};
 use crate::types::{default_pass_number, normalize_pass_number};
 use crate::{
     ComposeError, FrontmatterInitResult, RecoveryHint, RecoveryHintKind, VariableName,
@@ -102,7 +102,7 @@ pub fn template_init(
     let replacements = plan_replacements(passes);
     let rewritten_body =
         apply_replacements(contents, &replacements, is_json_template_path(canonical))?;
-    let frontmatter_text = build_stacked_frontmatter(passes, is_json_template_path(canonical))?;
+    let frontmatter_text = build_stacked_frontmatter(passes, is_json_template_path(canonical));
     let template_text = format!(
         "{frontmatter_text}{}",
         rewritten_body.trim_start_matches(['\n', '\r'])
@@ -250,10 +250,7 @@ fn find_available_spans(
     spans
 }
 
-fn build_stacked_frontmatter(
-    passes: &[TemplateInitPass],
-    is_json_template: bool,
-) -> Result<String, ComposeError> {
+fn build_stacked_frontmatter(passes: &[TemplateInitPass], is_json_template: bool) -> String {
     let single_pass_compat =
         passes.len() == 1 && normalize_pass_number(passes[0].pass_number) == default_pass_number();
     if single_pass_compat {
@@ -281,20 +278,19 @@ fn build_stacked_frontmatter(
                 .collect(),
             json_escape_mode: is_json_template.then_some("auto"),
         };
-        let yaml = serialize_header(&header)?;
+        let yaml = render_header(&header);
         text.push_str("---\n");
         text.push_str(&yaml);
         text.push_str("---\n");
     }
-    Ok(text)
+    text
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{TemplateInitPass, normalize_pass_number, serialize_header, template_init};
+    use super::{TemplateInitPass, normalize_pass_number, template_init};
     use crate::fs_fixture::{temp_root, write_file};
     use crate::{Renderer, VariableName, parse_template_document};
-    use serde::ser::{Error as _, Serializer};
 
     #[test]
     fn template_init_builds_multi_pass_template() {
@@ -567,27 +563,6 @@ mod tests {
     #[test]
     fn init_pass_zero_normalizes_to_default_pass_number() {
         assert_eq!(normalize_pass_number(0), 1);
-    }
-
-    #[test]
-    fn build_stacked_frontmatter_serialization_failure_is_structured() {
-        struct FailingSerialize;
-
-        impl serde::Serialize for FailingSerialize {
-            fn serialize<S>(&self, _serializer: S) -> Result<S::Ok, S::Error>
-            where
-                S: Serializer,
-            {
-                Err(S::Error::custom("boom"))
-            }
-        }
-
-        let error = serialize_header(&FailingSerialize).unwrap_err();
-        assert!(
-            std::error::Error::source(&error)
-                .unwrap()
-                .is::<serde_yaml::Error>()
-        );
     }
 }
 

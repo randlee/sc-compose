@@ -52,7 +52,6 @@ mod tests {
         (Template::Text(m::UNSUPPORTED_YAML_MERGE), &["<line>", "<column>"], "unsupported YAML merge key `<<` at line <line>, column <column>; expand the mapping explicitly to preserve inherited fields"),
         (Template::Text(m::INVALID_VAR_FILE), &["<key>", "<error>"], "invalid var-file key `<key>`: <error>"),
         (Template::Text(m::INVALID_VAR_FILE_2), &["<key>", "<error>"], "invalid var-file value for `<key>`: <error>"),
-        (Template::Text(m::DUPLICATE_ENTRY_WITH), &["<key>"], "duplicate entry with key <key>"),
         (Template::Text(m::INVALID_FRONTMATTER_VARIABLE), &["<error>"], "invalid frontmatter variable name: <error>"),
         (Template::Text(m::INVALID_FRONTMATTER_VARIABLE_2), &["<section_name>", "<error>"], "invalid frontmatter <section_name> variable name: <error>"),
         (Template::Text(m::DUPLICATE_EXPLICIT_PASS), &["<frontmatter>"], "duplicate explicit pass number in stacked frontmatter: <frontmatter>"),

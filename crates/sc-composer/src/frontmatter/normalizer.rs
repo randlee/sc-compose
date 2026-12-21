@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::details::ErrorExt;
 use crate::diagnostics::{Diagnostic, DiagnosticSeverity};
 use crate::error::{ComposeError, RecoveryHint, RecoveryHintKind};
-use crate::types::{InputValue, MetadataValue, VariableName, input_value_from_yaml};
+use crate::types::{InputValue, VariableName};
 
 use super::model::{Frontmatter, RawFrontmatter};
 
@@ -59,11 +59,6 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
 
     let (defaults, diagnostics) = normalize_defaults(raw_defaults, raw_input_defaults)?;
 
-    let metadata = raw_metadata
-        .into_iter()
-        .map(|(key, value)| (key, MetadataValue::new(value)))
-        .collect();
-
     Ok(Frontmatter {
         pass_number: crate::types::normalize_pass_number(pass.unwrap_or_default()),
         has_explicit_pass_number: pass.is_some(),
@@ -71,7 +66,7 @@ pub(super) fn normalize_frontmatter(raw: RawFrontmatter) -> Result<Frontmatter, 
         declared_variables,
         required_variables,
         defaults,
-        metadata,
+        metadata: raw_metadata,
         json_escape_mode,
         diagnostics,
     })
@@ -87,8 +82,8 @@ fn parse_variable_name(name: &str, section: &str) -> Result<VariableName, Compos
 }
 
 fn normalize_defaults(
-    raw_defaults: BTreeMap<String, serde_yaml::Value>,
-    raw_input_defaults: BTreeMap<String, serde_yaml::Value>,
+    raw_defaults: BTreeMap<String, crate::yaml_events::Yaml>,
+    raw_input_defaults: BTreeMap<String, crate::yaml_events::Yaml>,
 ) -> Result<(BTreeMap<VariableName, InputValue>, Vec<Diagnostic>), ComposeError> {
     let mut diagnostics = Vec::new();
     let mut defaults = BTreeMap::new();
@@ -113,7 +108,7 @@ fn normalize_defaults(
 fn parse_default_entry(
     section_name: &str,
     name: String,
-    value: serde_yaml::Value,
+    value: crate::yaml_events::Yaml,
 ) -> Result<(VariableName, InputValue), ComposeError> {
     let variable = VariableName::new(name).map_err(|error| {
         crate::codes::err_config_parse(sc_error::fill(
@@ -124,7 +119,17 @@ fn parse_default_entry(
             key: section_name.to_owned(),
         }))
     })?;
-    let input_value = input_value_from_yaml(value)?;
+    let input_value = value.into_input("").map_err(|error| {
+        let message = match error.kind {
+            crate::yaml_events::YamlErrorKind::NonStringKey => {
+                "expected object/map keys to be strings"
+            }
+            _ => "expected a JSON-compatible number",
+        };
+        sc_error::Error::from_code(crate::codes::ERR_VAL_OBJECT_SHAPE, message).with_message(
+            format!("{message} at line {}, column {}", error.line, error.column),
+        )
+    })?;
     Ok((variable, input_value))
 }
 

@@ -80,7 +80,6 @@ pub(crate) fn ambiguous(
 
 #[derive(Clone, Copy)]
 pub(super) enum DecodeFailure {
-    Depth,
     Duplicate,
 }
 

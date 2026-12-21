@@ -12,7 +12,6 @@ use crate::{ComposeError, InputValue, RecoveryHint, RecoveryHintKind, VariableNa
 mod decode;
 mod json;
 mod validate;
-mod yaml_events;
 
 /// Read a variable file, detecting JSON or YAML from its contents.
 ///
@@ -55,7 +54,13 @@ pub fn parse_var_file_contents(
 /// # Errors
 /// Returns a typed parse, merge-key, integer-range, or input-value failure.
 pub fn parse_input_value_contents(contents: &str) -> Result<InputValue, crate::ComposeError> {
-    decode::decode_input(contents).map_err(|error| error.into_error(None))
+    match decode::decode_input(contents).map_err(|error| error.into_error(None))? {
+        decode::DecodedInput::Json(value) => Ok(value),
+        decode::DecodedInput::Yaml(None) => Ok(serde_json::Value::Null),
+        decode::DecodedInput::Yaml(Some(value)) => {
+            decode::into_input(value, "").map_err(|error| error.into_error(None))
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -444,6 +449,11 @@ mod tests {
             "{}",
             error.message()
         );
+        assert!(
+            error.message().contains("line 4, column 7"),
+            "{}",
+            error.message()
+        );
         let error = parse_var_file_contents("a:\n  ? [1]\n  : x\n").unwrap_err();
         assert!(
             error
@@ -454,6 +464,22 @@ mod tests {
         );
         let error = parse_var_file_contents("- 1\n").unwrap_err();
         assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
+    }
+
+    #[test]
+    fn yaml_too_many_nodes_maps_to_invalid_format_not_recursion_limit() {
+        let error = decode::map_yaml_error(crate::yaml_events::YamlError::new(
+            crate::yaml_events::YamlErrorKind::TooManyNodes,
+            1,
+            1,
+            String::new(),
+        ));
+        let error = match error {
+            VarFileDecodeError::At { error, .. } => *error,
+            error => error,
+        };
+
+        assert!(matches!(error, VarFileDecodeError::InvalidFormat(_)));
     }
 
     #[test]

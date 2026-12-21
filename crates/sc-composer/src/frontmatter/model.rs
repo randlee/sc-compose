@@ -2,11 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Deserialize;
-
+use crate::details::ErrorExt;
 use crate::diagnostics::Diagnostic;
 use crate::renderer::JsonEscapeMode;
 use crate::types::{InputValue, MetadataValue, VariableName, default_pass_number};
+use crate::yaml_events::{Resolved, Yaml};
 
 /// Typed YAML frontmatter parsed from a template header.
 #[derive(Clone, Debug, PartialEq)]
@@ -125,20 +125,14 @@ impl ParsedTemplate {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default)]
 pub(super) struct RawFrontmatter {
     pub(super) pass: Option<u8>,
-    #[serde(default)]
     pub(super) required_variables: Declared<Vec<String>>,
-    #[serde(default)]
     pub(super) variables: Declared<BTreeMap<String, RawVariable>>,
-    #[serde(default)]
-    pub(super) defaults: Declared<BTreeMap<String, serde_yaml::Value>>,
-    #[serde(default)]
-    pub(super) input_defaults: Declared<BTreeMap<String, serde_yaml::Value>>,
-    #[serde(default)]
-    pub(super) metadata: BTreeMap<String, serde_yaml::Value>,
-    #[serde(default)]
+    pub(super) defaults: Declared<BTreeMap<String, Yaml>>,
+    pub(super) input_defaults: Declared<BTreeMap<String, Yaml>>,
+    pub(super) metadata: BTreeMap<String, MetadataValue>,
     pub(super) json_escape_mode: Option<JsonEscapeMode>,
 }
 
@@ -157,17 +151,144 @@ impl<T: Default> Default for Declared<T> {
     }
 }
 
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for Declared<T> {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        T::deserialize(deserializer).map(|value| Self {
-            present: true,
-            value,
-        })
+#[derive(Debug, Default)]
+pub(super) struct RawVariable {
+    pub(super) required: bool,
+}
+
+impl RawFrontmatter {
+    pub(super) fn from_yaml(value: Option<Yaml>) -> Result<Option<Self>, crate::ComposeError> {
+        let Some(value) = value else {
+            return Ok(None);
+        };
+        let Yaml::Map(entries, _) = value else {
+            return Err(parse_error());
+        };
+        let mut raw = Self::default();
+        for (key, value) in entries {
+            let Yaml::Scalar(name, Resolved::Str, _) = key else {
+                continue;
+            };
+            match name.as_str() {
+                "pass" => raw.pass = parse_pass(value)?,
+                "required_variables" => {
+                    raw.required_variables = Declared::new(parse_required(value)?);
+                }
+                "variables" => raw.variables = Declared::new(parse_variables(value)?),
+                "defaults" => raw.defaults = Declared::new(parse_defaults(value)?),
+                "input_defaults" => raw.input_defaults = Declared::new(parse_defaults(value)?),
+                "metadata" => raw.metadata = parse_metadata(value)?,
+                "json_escape_mode" => raw.json_escape_mode = parse_mode(value)?,
+                _ => {}
+            }
+        }
+        Ok(Some(raw))
     }
 }
 
-#[derive(Debug, Deserialize)]
-pub(super) struct RawVariable {
-    #[serde(default)]
-    pub(super) required: bool,
+impl<T> Declared<T> {
+    fn new(value: T) -> Self {
+        Self {
+            present: true,
+            value,
+        }
+    }
+}
+
+fn parse_required(value: Yaml) -> Result<Vec<String>, crate::ComposeError> {
+    match value {
+        Yaml::Scalar(text, Resolved::Null, _) if text.is_empty() => Ok(Vec::new()),
+        Yaml::Seq(items, _) => items.into_iter().map(source_text).collect(),
+        _ => Err(parse_error()),
+    }
+}
+
+fn parse_variables(value: Yaml) -> Result<BTreeMap<String, RawVariable>, crate::ComposeError> {
+    let entries = entries(value)?;
+    let mut variables = BTreeMap::new();
+    for (key, value) in entries {
+        let name = source_text(key)?;
+        let Yaml::Map(fields, _) = value else {
+            return Err(parse_error());
+        };
+        let mut required = false;
+        for (field, value) in fields {
+            if matches!(field, Yaml::Scalar(ref name, Resolved::Str, _) if name == "required") {
+                let Yaml::Scalar(_, Resolved::Bool(value), _) = value else {
+                    return Err(parse_error());
+                };
+                required = value;
+            }
+        }
+        variables.insert(name, RawVariable { required });
+    }
+    Ok(variables)
+}
+
+fn parse_defaults(value: Yaml) -> Result<BTreeMap<String, Yaml>, crate::ComposeError> {
+    let entries = entries(value)?;
+    let mut defaults = BTreeMap::new();
+    for (key, value) in entries {
+        defaults.insert(source_text(key)?, value);
+    }
+    Ok(defaults)
+}
+
+fn parse_metadata(value: Yaml) -> Result<BTreeMap<String, MetadataValue>, crate::ComposeError> {
+    let entries = entries(value)?;
+    let mut metadata = BTreeMap::new();
+    for (key, value) in entries {
+        let key = source_text(key)?;
+        let value = value.into_metadata().map_err(|_error| parse_error())?;
+        metadata.insert(key, MetadataValue::from(value));
+    }
+    Ok(metadata)
+}
+
+fn parse_pass(value: Yaml) -> Result<Option<u8>, crate::ComposeError> {
+    match value {
+        Yaml::Scalar(_, Resolved::Null, _) => Ok(None),
+        Yaml::Scalar(_, Resolved::Int(value), _) => value
+            .as_u64()
+            .and_then(|value| u8::try_from(value).ok())
+            .map(Some)
+            .ok_or_else(parse_error),
+        _ => Err(parse_error()),
+    }
+}
+
+fn parse_mode(value: Yaml) -> Result<Option<JsonEscapeMode>, crate::ComposeError> {
+    match value {
+        Yaml::Scalar(_, Resolved::Null, _) => Ok(None),
+        Yaml::Scalar(text, Resolved::Str, _) => match text.as_str() {
+            "legacy" => Ok(Some(JsonEscapeMode::Legacy)),
+            "auto" => Ok(Some(JsonEscapeMode::Auto)),
+            _ => Err(parse_error()),
+        },
+        _ => Err(parse_error()),
+    }
+}
+
+fn entries(value: Yaml) -> Result<Vec<(Yaml, Yaml)>, crate::ComposeError> {
+    match value {
+        Yaml::Scalar(text, Resolved::Null, _) if text.is_empty() => Ok(Vec::new()),
+        Yaml::Map(entries, _) => Ok(entries),
+        _ => Err(parse_error()),
+    }
+}
+
+fn source_text(value: Yaml) -> Result<String, crate::ComposeError> {
+    match value {
+        Yaml::Scalar(text, _, _) => Ok(text),
+        Yaml::Tagged(_, value, _) => source_text(*value),
+        Yaml::Seq(_, _) | Yaml::Map(_, _) => Err(parse_error()),
+    }
+}
+
+fn parse_error() -> crate::ComposeError {
+    crate::codes::err_config_parse("failed to parse YAML frontmatter").with_recovery_hint(
+        crate::RecoveryHint::new(crate::RecoveryHintKind::ReviewConfiguration {
+            key: "frontmatter".to_owned(),
+        }),
+    )
 }

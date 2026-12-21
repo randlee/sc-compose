@@ -3,15 +3,9 @@
 use crate::messages::{
     DUPLICATE_YAML_MAPPING, YAML_NESTING_DEPTH, YAML_PARSER_REJECTED, YAML_TEMPLATE_IS,
 };
-use std::cell::Cell;
+use crate::yaml_events::{Policy, Resolved, Yaml};
 
-use std::collections::HashSet;
-use std::fmt;
-
-use serde::Deserialize;
-use serde::de::{self, DeserializeSeed, Deserializer, Error as _, MapAccess, SeqAccess, Visitor};
-
-use super::error::{DecodeFailure, YAML as ERRORS};
+use super::error::YAML as ERRORS;
 
 #[path = "yaml_limits.rs"]
 mod limits;
@@ -59,152 +53,35 @@ pub(super) enum YamlScalar {
     Null,
 }
 
-struct YamlKey(String);
-
-impl<'de> Deserialize<'de> for YamlKey {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        struct KeyVisitor;
-
-        impl Visitor<'_> for KeyVisitor {
-            type Value = YamlKey;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a YAML string mapping key")
+fn node(value: Yaml) -> Result<YamlNode, crate::yaml_events::YamlErrorKind> {
+    Ok(match value {
+        Yaml::Scalar(_, Resolved::Null, _) => YamlNode::Other(YamlScalar::Null),
+        Yaml::Scalar(_, Resolved::Bool(value), _) => YamlNode::Other(YamlScalar::Bool(value)),
+        Yaml::Scalar(_, Resolved::Int(value), _) => {
+            YamlNode::Other(YamlScalar::Number(value.to_string()))
+        }
+        Yaml::Scalar(_, Resolved::Float(value), _) if !value.is_finite() => {
+            YamlNode::Other(YamlScalar::Null)
+        }
+        Yaml::Scalar(_, Resolved::Float(value), _) => {
+            YamlNode::Other(YamlScalar::Number(value.to_string()))
+        }
+        Yaml::Scalar(text, Resolved::Str, _) => YamlNode::String(text),
+        Yaml::Seq(items, _) => {
+            YamlNode::Sequence(items.into_iter().map(node).collect::<Result<_, _>>()?)
+        }
+        Yaml::Map(entries, _) => {
+            let mut values = Vec::with_capacity(entries.len());
+            for (key, value) in entries {
+                let Yaml::Scalar(key, Resolved::Str, _) = key else {
+                    return Err(crate::yaml_events::YamlErrorKind::NonStringKey);
+                };
+                values.push((key, node(value)?));
             }
-
-            fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
-            where
-                E: de::Error,
-            {
-                Ok(YamlKey(v.to_owned()))
-            }
+            YamlNode::Mapping(values)
         }
-
-        deserializer.deserialize_any(KeyVisitor)
-    }
-}
-
-struct YamlNodeSeed<'a> {
-    depth: usize,
-    failure: &'a Cell<Option<DecodeFailure>>,
-}
-
-impl<'de> DeserializeSeed<'de> for YamlNodeSeed<'_> {
-    type Value = YamlNode;
-
-    fn deserialize<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        if self.depth > MAXIMUM_NESTING_DEPTH {
-            self.failure.set(Some(DecodeFailure::Depth));
-            return Err(D::Error::custom(sc_error::fill(
-                YAML_NESTING_DEPTH,
-                &[&MAXIMUM_NESTING_DEPTH],
-            )));
-        }
-        deserializer.deserialize_any(NodeVisitor {
-            depth: self.depth,
-            failure: self.failure,
-        })
-    }
-}
-
-struct NodeVisitor<'a> {
-    depth: usize,
-    failure: &'a Cell<Option<DecodeFailure>>,
-}
-
-impl<'de> Visitor<'de> for NodeVisitor<'_> {
-    type Value = YamlNode;
-
-    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("a YAML document value")
-    }
-
-    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-    where
-        A: MapAccess<'de>,
-    {
-        let mut entries = Vec::new();
-        let mut keys = HashSet::new();
-        while let Some(YamlKey(key)) = map.next_key::<YamlKey>()? {
-            if !keys.insert(key.clone()) {
-                self.failure.set(Some(DecodeFailure::Duplicate));
-                return Err(de::Error::custom(sc_error::fill(
-                    DUPLICATE_YAML_MAPPING,
-                    &[&key],
-                )));
-            }
-            entries.push((
-                key,
-                map.next_value_seed(YamlNodeSeed {
-                    depth: self.depth + 1,
-                    failure: self.failure,
-                })?,
-            ));
-        }
-        Ok(YamlNode::Mapping(entries))
-    }
-
-    fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
-    where
-        A: SeqAccess<'de>,
-    {
-        let mut values = Vec::new();
-        while let Some(value) = seq.next_element_seed(YamlNodeSeed {
-            depth: self.depth + 1,
-            failure: self.failure,
-        })? {
-            values.push(value);
-        }
-        Ok(YamlNode::Sequence(values))
-    }
-
-    fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::String(v.to_owned()))
-    }
-
-    fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Bool(v)))
-    }
-
-    fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Number(v.to_string())))
-    }
-
-    fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Number(v.to_string())))
-    }
-
-    fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Number(v.to_string())))
-    }
-
-    fn visit_unit<E>(self) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Null))
-    }
+        Yaml::Tagged(_, value, _) => return node(*value),
+    })
 }
 
 pub(crate) fn extract_yaml(
@@ -231,53 +108,43 @@ fn parse_input(source: &str, template: bool) -> Result<YamlNode, ComposeError> {
     if template {
         structural::Format::Yaml.reject_statements(source)?;
     }
-    parse_document(source, template)
-}
-
-fn map_parse_error(
-    error: &serde_yaml::Error,
-    failure: Option<DecodeFailure>,
-    template: bool,
-) -> ComposeError {
-    let message = error.to_string();
-    if matches!(failure, Some(DecodeFailure::Depth)) {
-        ERRORS.input_limit.error(message)
-    } else if matches!(failure, Some(DecodeFailure::Duplicate)) {
-        ERRORS.duplicate.error(message)
-    } else if template {
-        ERRORS
-            .template
-            .error(sc_error::fill(YAML_TEMPLATE_IS, &[&message]))
-    } else {
-        ERRORS
-            .malformed
-            .error(sc_error::fill(YAML_PARSER_REJECTED, &[&message]))
-    }
-}
-
-fn parse_document(source: &str, template: bool) -> Result<YamlNode, ComposeError> {
     if contains_yaml_features(source) {
         return Err(alias_error(
             "YAML anchors, aliases, or tags are unsupported in extraction input",
         ));
     }
-    let mut documents = serde_yaml::Deserializer::from_str(source);
-    let Some(document) = documents.next() else {
-        return Err(ERRORS
+    match crate::yaml_events::parse(source, Policy::EXTRACT) {
+        Ok(Some(value)) => node(value).map_err(|kind| {
+            let message = crate::yaml_events::YamlError::new(kind, 1, 1, String::new()).to_string();
+            ERRORS
+                .malformed
+                .error(sc_error::fill(YAML_PARSER_REJECTED, &[&message]))
+        }),
+        Ok(None) => Err(ERRORS
             .malformed
-            .error("YAML input must contain one document"));
-    };
-    let failure = Cell::new(None);
-    let node = YamlNodeSeed {
-        depth: 0,
-        failure: &failure,
+            .error("YAML input must contain one document")),
+        Err(error) => Err(map_yaml_error(error, template)),
     }
-    .deserialize(document)
-    .map_err(|error| map_parse_error(&error, failure.get(), template))?;
-    if documents.next().is_some() {
-        return Err(document_stream_error());
+}
+
+fn map_yaml_error(error: crate::yaml_events::YamlError, template: bool) -> ComposeError {
+    let message = error.to_string();
+    match error.kind {
+        crate::yaml_events::YamlErrorKind::TooDeep => ERRORS.input_limit.error(sc_error::fill(
+            YAML_NESTING_DEPTH,
+            &[&MAXIMUM_NESTING_DEPTH],
+        )),
+        crate::yaml_events::YamlErrorKind::DuplicateKey(key) => ERRORS
+            .duplicate
+            .error(sc_error::fill(DUPLICATE_YAML_MAPPING, &[&key])),
+        crate::yaml_events::YamlErrorKind::MultipleDocuments => document_stream_error(),
+        _ if template => ERRORS
+            .template
+            .error(sc_error::fill(YAML_TEMPLATE_IS, &[&message])),
+        _ => ERRORS
+            .malformed
+            .error(sc_error::fill(YAML_PARSER_REJECTED, &[&message])),
     }
-    Ok(node)
 }
 
 fn contains_yaml_features(source: &str) -> bool {
@@ -452,40 +319,5 @@ mod tests {
             error.code(),
             crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
         );
-    }
-}
-
-#[cfg(test)]
-mod typed_parse_tests {
-    use super::*;
-
-    #[test]
-    fn yaml_custom_parse_error_category_does_not_depend_on_message() {
-        use crate::ExtractionDiagnosticKind;
-        for message in [
-            "renamed parser failure",
-            "duplicate YAML object key",
-            "YAML nesting depth exceeds the maximum",
-        ] {
-            for (failure, code) in [
-                (
-                    Some(DecodeFailure::Depth),
-                    crate::codes::ERR_EXTRACT_INPUT_LIMIT,
-                ),
-                (
-                    Some(DecodeFailure::Duplicate),
-                    crate::codes::ERR_EXTRACT_YAML_DUPLICATE_KEY,
-                ),
-                (None, crate::codes::ERR_EXTRACT_YAML_MALFORMED),
-            ] {
-                let source = <serde_yaml::Error as serde::de::Error>::custom(message);
-                let error = map_parse_error(&source, failure, false);
-                assert_eq!(error.code(), code);
-                assert_eq!(
-                    error.detail::<crate::ExtractionDiagnostic>().unwrap().kind,
-                    ExtractionDiagnosticKind::Malformed
-                );
-            }
-        }
     }
 }
