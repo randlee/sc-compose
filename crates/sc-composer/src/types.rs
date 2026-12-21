@@ -37,67 +37,14 @@ where
     Ok(normalize_pass_number(pass_number))
 }
 
-/// Convert a YAML value into a supported caller-provided input value.
-///
-/// # Errors
-///
-/// Returns [`sc_error::Error`] when the YAML value uses non-string
-/// object keys or contains an unsupported scalar representation.
-pub fn input_value_from_yaml(value: serde_yaml::Value) -> Result<InputValue, sc_error::Error> {
-    match value {
-        serde_yaml::Value::Null => Ok(serde_json::Value::Null),
-        serde_yaml::Value::Bool(value) => Ok(serde_json::Value::Bool(value)),
-        serde_yaml::Value::Number(value) => {
-            match serde_json::from_str::<serde_json::Value>(&value.to_string()) {
-                Ok(serde_json::Value::Number(number)) => Ok(serde_json::Value::Number(number)),
-                _ => Err(sc_error::Error::from_code(
-                    crate::codes::ERR_VAL_OBJECT_SHAPE,
-                    "expected a JSON-compatible number",
-                )),
-            }
-        }
-        serde_yaml::Value::String(value) => Ok(serde_json::Value::String(value)),
-        serde_yaml::Value::Sequence(values) => values
-            .into_iter()
-            .map(input_value_from_yaml)
-            .collect::<Result<Vec<_>, _>>()
-            .map(serde_json::Value::Array),
-        serde_yaml::Value::Tagged(tagged) => input_value_from_yaml(tagged.value),
-        serde_yaml::Value::Mapping(mapping) => mapping
-            .into_iter()
-            .map(|(key, value)| {
-                let serde_yaml::Value::String(key) = key else {
-                    return Err(sc_error::Error::from_code(
-                        crate::codes::ERR_VAL_OBJECT_SHAPE,
-                        "expected object/map keys to be strings",
-                    ));
-                };
-                let value = input_value_from_yaml(value)?;
-                Ok((key, value))
-            })
-            .collect::<Result<serde_json::Map<String, serde_json::Value>, _>>()
-            .map(serde_json::Value::Object),
-    }
-}
-
 /// Arbitrary metadata value used only for descriptive frontmatter fields.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct MetadataValue(serde_yaml::Value);
-
-impl MetadataValue {
-    /// Create a metadata value from an internal YAML representation.
-    pub(crate) fn new(value: serde_yaml::Value) -> Self {
-        Self(value)
-    }
-}
+pub struct MetadataValue(InputValue);
 
 impl From<serde_json::Value> for MetadataValue {
     fn from(value: serde_json::Value) -> Self {
-        Self(
-            serde_yaml::to_value(value)
-                .expect("serde_json Number without arbitrary_precision is u64, i64 or f64"),
-        )
+        Self(value)
     }
 }
 
@@ -607,13 +554,11 @@ impl InvalidProfileNameError {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-    use serde_yaml::from_str;
-
     use super::{
-        InputValue, PassConfig, ProfileKind, ProfileName, RuntimeKind, UnknownVariablePolicy,
-        VariableName, default_pass_number, input_value_from_yaml,
+        PassConfig, ProfileKind, ProfileName, RuntimeKind, UnknownVariablePolicy, VariableName,
+        default_pass_number,
     };
+    use serde_json::json;
 
     #[test]
     fn init_result_deserializes_legacy_data_without_created() {
@@ -702,81 +647,6 @@ mod tests {
     fn variable_name_display_matches_inner_string() {
         let variable = VariableName::new("agent.name").unwrap();
         assert_eq!(format!("{variable}"), "agent.name");
-    }
-
-    #[test]
-    fn input_value_from_yaml_mapping_becomes_object() {
-        let yaml = from_str::<serde_yaml::Value>(
-            "pr:\n  number: 43\n  url: https://example.test/pr/43\n  labels:\n    - bug\n    - release\n",
-        )
-        .unwrap();
-
-        let value = input_value_from_yaml(yaml).unwrap();
-        let encoded = serde_json::to_string(&value).unwrap();
-        assert_eq!(serde_json::from_str::<InputValue>(&encoded).unwrap(), value);
-
-        assert_eq!(
-            value,
-            json!({
-                "pr": {
-                    "number": 43,
-                    "url": "https://example.test/pr/43",
-                    "labels": ["bug", "release"]
-                }
-            })
-        );
-    }
-
-    #[test]
-    fn input_value_from_yaml_sequence_of_objects_becomes_array() {
-        let yaml = from_str::<serde_yaml::Value>(
-            "- id: S1\n  stage: qa\n  pr:\n    number: 43\n- id: S2\n  stage: merged\n  pr:\n    number: 44\n",
-        )
-        .unwrap();
-
-        let value = input_value_from_yaml(yaml).unwrap();
-        let encoded = serde_json::to_string(&value).unwrap();
-        assert_eq!(serde_json::from_str::<InputValue>(&encoded).unwrap(), value);
-
-        assert_eq!(
-            value,
-            json!([
-                { "id": "S1", "stage": "qa", "pr": { "number": 43 } },
-                { "id": "S2", "stage": "merged", "pr": { "number": 44 } }
-            ])
-        );
-    }
-
-    #[test]
-    fn input_value_from_yaml_accepts_recursive_arrays_and_objects() {
-        let yaml = from_str::<serde_yaml::Value>(
-            "categories:\n  - name: Added\n    items:\n      - summary: new feature\n        prs: [588, 589]\nrows:\n  - [1, 2, 3]\n  - [4, 5]\n",
-        )
-        .unwrap();
-
-        let value = input_value_from_yaml(yaml).unwrap();
-        let encoded = serde_json::to_string(&value).unwrap();
-        assert_eq!(serde_json::from_str::<InputValue>(&encoded).unwrap(), value);
-
-        assert_eq!(
-            value,
-            json!({
-                "categories": [{
-                    "name": "Added",
-                    "items": [{"summary": "new feature", "prs": [588, 589]}]
-                }],
-                "rows": [[1, 2, 3], [4, 5]]
-            })
-        );
-    }
-
-    #[test]
-    fn input_value_from_yaml_rejects_non_string_map_keys() {
-        let yaml = from_str::<serde_yaml::Value>("1: invalid-key\n").unwrap();
-
-        let error = input_value_from_yaml(yaml).unwrap_err();
-
-        assert_eq!(error.code(), crate::codes::ERR_VAL_OBJECT_SHAPE);
     }
 
     #[test]

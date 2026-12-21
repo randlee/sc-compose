@@ -5,8 +5,10 @@ use crate::details::ErrorExt;
 use crate::diagnostics::{Diagnostic, DiagnosticSeverity};
 use crate::error::{ComposeError, RecoveryHint, RecoveryHintKind};
 use crate::messages::FAILED_TO_PARSE_2;
+use saphyr_parser::{Event, Parser};
 
 use super::model::{ParsedTemplate, RawFrontmatter};
+use crate::yaml_events::{Policy, Resolved, Yaml};
 
 /// Parse a full template document and normalize its frontmatter if present.
 ///
@@ -25,29 +27,28 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
 
     let mut passes = Vec::with_capacity(frontmatter_texts.len());
     for (frontmatter_text, block_line) in frontmatter_texts {
-        if let Err((error, duplicate)) = super::duplicates::check_yaml(frontmatter_text, None) {
-            // Value decoding detects duplicate keys even in unknown fields. Other
-            // parse errors retain the established typed frontmatter diagnostic.
-            if duplicate {
-                return Err(crate::codes::err_config_parse(sc_error::fill(
-                    FAILED_TO_PARSE_2,
-                    &[&block_line],
-                ))
-                .with_source(error));
-            }
-        }
-        let raw = serde_yaml::from_str::<RawFrontmatter>(frontmatter_text).map_err(|error| {
-            crate::codes::err_config_parse("failed to parse YAML frontmatter")
-                .with_source(error)
-                .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                    key: "frontmatter".to_owned(),
-                }))
-        })?;
+        let parsed =
+            crate::yaml_events::parse(frontmatter_text, Policy::FRONTMATTER).map_err(|error| {
+                let duplicate = matches!(
+                    error.kind,
+                    crate::yaml_events::YamlErrorKind::DuplicateKey(_)
+                );
+                let message = if duplicate {
+                    sc_error::fill(FAILED_TO_PARSE_2, &[&block_line])
+                } else {
+                    "failed to parse YAML frontmatter".to_owned()
+                };
+                crate::codes::err_config_parse(message)
+                    .with_source(error)
+                    .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+                        key: "frontmatter".to_owned(),
+                    }))
+            })?;
+        let unknown = root_unknown_keys(parsed.as_ref());
+        let raw = RawFrontmatter::from_yaml(parsed)?.unwrap_or_default();
         let mut frontmatter = super::normalizer::normalize_frontmatter(raw)?;
         if passes.is_empty() {
-            frontmatter
-                .diagnostics
-                .extend(unknown_key_diagnostics(frontmatter_text));
+            frontmatter.diagnostics.extend(unknown);
         }
         passes.push(frontmatter);
     }
@@ -67,15 +68,11 @@ pub(crate) fn required_variable_location(
     let parsed = parse_template_document(input).ok()?;
     let (blocks, _) = split_frontmatter(input).ok()??;
     for ((text, first_line), header) in blocks.into_iter().zip(parsed.passes()) {
-        if header.required_variables().contains(name) {
-            let (error, _) = super::duplicates::check_yaml(text, Some(name.as_str())).err()?;
-            if error
-                .to_string()
-                .contains(super::duplicates::DECLARATION_MARK)
-            {
-                let location = error.location()?;
-                return Some((first_line + location.line() - 1, location.column()));
-            }
+        if header.required_variables().contains(name)
+            && let Some((line, column)) =
+                sequence_item_position(text, "required_variables", name.as_str())
+        {
+            return Some((first_line + line - 1, column));
         }
     }
     None
@@ -153,11 +150,12 @@ fn is_recognized_frontmatter(content: &str) -> bool {
 
     // Read just the root keys here: a duplicate nested key must not make a
     // genuine stacked configuration block look like rendered YAML body.
-    let Some(keys) = super::duplicates::header_keys(content) else {
+    let Ok(Some(Yaml::Map(entries, _))) = crate::yaml_events::parse(content, Policy::FRONTMATTER)
+    else {
         return false;
     };
-    keys.keys().all(|key| {
-        let serde_yaml::Value::String(key) = key else {
+    entries.iter().all(|(key, _)| {
+        let Yaml::Scalar(key, Resolved::Str, _) = key else {
             return false;
         };
         is_recognized_key(key)
@@ -177,15 +175,14 @@ fn is_recognized_key(key: &str) -> bool {
     )
 }
 
-fn unknown_key_diagnostics(content: &str) -> Vec<Diagnostic> {
-    // Normalization has already validated the header. Empty/null headers have
-    // no mapping keys and retain their existing no-diagnostic behavior.
-    let Ok(keys) = serde_yaml::from_str::<serde_yaml::Mapping>(content) else {
+fn root_unknown_keys(value: Option<&Yaml>) -> Vec<Diagnostic> {
+    let Some(Yaml::Map(entries, _)) = value else {
         return Vec::new();
     };
-    keys.keys()
-        .filter_map(|key| {
-            let serde_yaml::Value::String(key) = key else {
+    entries
+        .iter()
+        .filter_map(|(key, _)| {
+            let Yaml::Scalar(key, Resolved::Str, _) = key else {
                 return None;
             };
             (!is_recognized_key(key)).then(|| {
@@ -197,6 +194,74 @@ fn unknown_key_diagnostics(content: &str) -> Vec<Diagnostic> {
             })
         })
         .collect()
+}
+
+fn sequence_item_position(text: &str, root_key: &str, item: &str) -> Option<(usize, usize)> {
+    enum Container {
+        Mapping {
+            expecting_key: bool,
+            key: Option<String>,
+        },
+        Sequence,
+    }
+
+    let mut stack = Vec::new();
+    let mut target_sequence_depth = None;
+    for event in Parser::new_from_str(text) {
+        let (event, span) = event.ok()?;
+        if target_sequence_depth == Some(stack.len())
+            && let Event::Scalar(value, _, _, _) = &event
+            && value == item
+        {
+            return Some((span.start.line(), span.start.col() + 1));
+        }
+
+        match event {
+            Event::Scalar(value, _, _, _) => {
+                if let Some(Container::Mapping { expecting_key, key }) = stack.last_mut() {
+                    if *expecting_key {
+                        *key = Some(value.into_owned());
+                        *expecting_key = false;
+                    } else {
+                        *key = None;
+                        *expecting_key = true;
+                    }
+                }
+            }
+            Event::SequenceStart(_, _) => {
+                let is_target = match stack.last_mut() {
+                    Some(Container::Mapping { expecting_key, key }) if !*expecting_key => {
+                        let is_target = key.as_deref() == Some(root_key);
+                        *key = None;
+                        *expecting_key = true;
+                        is_target
+                    }
+                    _ => false,
+                };
+                stack.push(Container::Sequence);
+                if is_target {
+                    target_sequence_depth = Some(stack.len());
+                }
+            }
+            Event::MappingStart(_, _) => {
+                if let Some(Container::Mapping { expecting_key, key }) = stack.last_mut()
+                    && !*expecting_key
+                {
+                    *key = None;
+                    *expecting_key = true;
+                }
+                stack.push(Container::Mapping {
+                    expecting_key: true,
+                    key: None,
+                });
+            }
+            Event::SequenceEnd | Event::MappingEnd => {
+                stack.pop()?;
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 fn opening_delimiter_len(input: &str, cursor: usize) -> Option<usize> {
@@ -270,8 +335,12 @@ mod tests {
     fn malformed_frontmatter_preserves_yaml_error_source() {
         let error = parse_template_document("---\ndefaults: [\n---\nbody").unwrap_err();
 
-        let source = error.source().expect("serde_yaml source error");
-        assert!(source.downcast_ref::<serde_yaml::Error>().is_some());
+        let source = error.source().expect("YAML parser source error");
+        assert!(
+            source
+                .downcast_ref::<crate::yaml_events::YamlError>()
+                .is_some()
+        );
     }
 }
 
@@ -310,7 +379,7 @@ mod unknown_key_tests {
 
 #[cfg(test)]
 mod declaration_location_tests {
-    use super::{parse_template_document, required_variable_location};
+    use super::{parse_template_document, required_variable_location, sequence_item_position};
     use std::error::Error as _;
     #[test]
     fn real_header_error_keeps_native_location_and_never_leaks_the_sentinel() {
@@ -322,14 +391,17 @@ mod declaration_location_tests {
         let native = error
             .source()
             .unwrap()
-            .downcast_ref::<serde_yaml::Error>()
+            .downcast_ref::<crate::yaml_events::YamlError>()
             .unwrap();
-        let location = native.location().unwrap();
-        assert_eq!((location.line(), location.column()), (2, 11));
-        assert!(
-            !native
-                .to_string()
-                .contains(super::super::duplicates::DECLARATION_MARK)
+        assert_eq!((native.line, native.column), (2, 12));
+    }
+
+    #[test]
+    fn sequence_item_location_keeps_nested_key_matching() {
+        let source = "metadata:\n  required_variables:\n    - nested_name\n";
+        assert_eq!(
+            sequence_item_position(source, "required_variables", "nested_name"),
+            Some((3, 7))
         );
     }
 }

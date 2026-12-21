@@ -20,7 +20,7 @@ pub fn frontmatter_init(
     let discovered = discover_tokens(parsed.body())
         .into_iter()
         .collect::<Vec<_>>();
-    let frontmatter_text = crate::template_header::single_pass_header(&discovered, false)?;
+    let frontmatter_text = crate::template_header::single_pass_header(&discovered, false);
     let template_text = format!("{frontmatter_text}{}", parsed.body());
     let would_change = edit.write(&template_text, dry_run)?;
 
