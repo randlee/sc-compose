@@ -99,18 +99,16 @@ pub fn error_cleanup_warning(error: &crate::BeadComposeError) -> Option<crate::B
 }
 
 pub(crate) fn cleanup_warning(path: &Path, error: &std::io::Error) -> crate::BeadDiagnostic {
+    let row = sc_composer::codes::warn_beads_staging_cleanup(path.display(), error);
     crate::BeadDiagnostic {
         code: sc_composer::codes::WARN_BEADS_STAGING_CLEANUP
             .wire()
             .to_owned(),
-        message: format!(
-            "could not remove staging directory {}: {error}",
-            path.display()
-        ),
+        message: row.message().to_owned(),
         details: Some(
             serde_json::json!({"path": path.to_string_lossy(), "cause": error.to_string()}),
         ),
-        recovery: Some("Remove the private staging directory when it is safe to do so.".to_owned()),
+        recovery: Some(row.hint()).filter(|hint| !hint.is_empty()),
     }
 }
 
