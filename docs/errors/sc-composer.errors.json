@@ -60,8 +60,8 @@
       "class": "RESOLVE",
       "code": "ERR_RESOLVE_AMBIGUOUS",
       "crate": "sc-composer",
-      "description": "More than one profile with the same name matched for the profile kind. Name the runtime to choose one.",
-      "hint": "Name the runtime to choose one profile.",
+      "description": "More than one profile file matched the name for the profile kind, for example duplicate files or a shared fallback match. Remove or rename the duplicates listed in the attempted paths, or name the runtime if you have not.",
+      "hint": "Remove or rename the duplicate profile files listed in the attempted paths, or name the runtime with --runtime if you have not.",
       "message": "multiple {kind} profiles named `{name}` matched; specify a runtime",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -280,7 +280,7 @@
       "code": "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK",
       "crate": "sc-composer",
       "description": "--all was requested for a template without stacked headers, so a single pass runs. Drop --all or add stacked headers.",
-      "hint": "Drop --all, or add stacked headers to the template.",
+      "hint": "Drop --all (or call compose instead of compose_multi_pass), or add stacked headers.",
       "message": "--all requested for a template without stacked headers; proceeding in single-pass mode",
       "module": "sc_composer::codes",
       "placeholders": [],
@@ -405,7 +405,7 @@
       "crate": "sc-composer",
       "description": "A template has no frontmatter. Run frontmatter-init on it to add one.",
       "hint": "Run frontmatter-init on the file to add frontmatter.",
-      "message": "{subject} has no frontmatter; run `sc-compose frontmatter-init {path}`",
+      "message": "{subject} has no frontmatter; run `sc-compose frontmatter-init --file {path}`",
       "module": "sc_composer::codes",
       "placeholders": [
         {
@@ -860,7 +860,7 @@
       "code": "ERR_EXTRACT_INVALID_REQUEST",
       "crate": "sc-composer",
       "description": "The extraction request is invalid: a source is empty, a variable filter is repeated or appears in both filters, a variable name is invalid, or the confidence is out of range. Correct the request.",
-      "hint": "Correct the extraction request or report values the message names (sources, variable filters, confidence).",
+      "hint": "Correct the request field the message names (sources, variable filters or confidence).",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -908,7 +908,7 @@
       "code": "ERR_EXTRACT_AMBIGUOUS",
       "crate": "sc-composer",
       "description": "Extraction cannot tell where one variable ends and the next begins, or a variable occurs more than once so no single value can be chosen. Add static text between adjacent placeholders or make each occurrence distinct.",
-      "hint": "",
+      "hint": "Add static text between adjacent placeholders, or make each repeated variable occurrence distinct.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [

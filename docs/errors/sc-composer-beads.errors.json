@@ -361,7 +361,7 @@
       "code": "BEADS_VARIABLE_VALUE_INVALID",
       "crate": "sc-composer-beads",
       "description": "A Beads variable value is not valid for its key. Provide a supported value.",
-      "hint": "",
+      "hint": "Remove NUL characters from the named variable value.",
       "message": "invalid Beads variable value for `{key}`: {value}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -876,7 +876,7 @@
       "code": "BEADS_RECEIPT_DESERIALIZATION_FAILED",
       "crate": "sc-composer-beads",
       "description": "An adapter could not deserialize a receipt returned by this library.",
-      "hint": "",
+      "hint": "Pass the receipt JSON exactly as this library emitted it.",
       "message": "{detail}",
       "module": "sc_composer_beads::codes",
       "placeholders": [

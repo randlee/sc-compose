@@ -158,7 +158,7 @@ mod tests {
         assert_eq!(
             diagnostic.message,
             format!(
-                "root template has no frontmatter; run `sc-compose frontmatter-init {}`",
+                "root template has no frontmatter; run `sc-compose frontmatter-init --file {}`",
                 path.display()
             )
         );
@@ -182,7 +182,7 @@ mod tests {
         assert_eq!(
             diagnostic.message,
             format!(
-                "included file has no frontmatter; run `sc-compose frontmatter-init {}`",
+                "included file has no frontmatter; run `sc-compose frontmatter-init --file {}`",
                 path.display()
             )
         );

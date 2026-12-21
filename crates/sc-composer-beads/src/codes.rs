@@ -54,7 +54,7 @@ sc_error::error_codes! {
     BEADS_VARIABLE_KEY_DUPLICATE as beads_variable_key_duplicate(key) => REQUEST, Error,
         "duplicate Beads variable key `{key}`", "Give each Beads variable key once.", description = "A Beads variable key is given more than once. Give each key once.";
     BEADS_VARIABLE_VALUE_INVALID as beads_variable_value_invalid(key, value) => REQUEST, Error,
-        "invalid Beads variable value for `{key}`: {value}", "", description = "A Beads variable value is not valid for its key. Provide a supported value.";
+        "invalid Beads variable value for `{key}`: {value}", "Remove NUL characters from the named variable value.", description = "A Beads variable value is not valid for its key. Provide a supported value.";
     BEADS_FORMULA_NAME_REQUIRED as beads_formula_name_required() => REQUEST, Error,
         "formula name is required for pour operations", "Set formula_name in the request.", description = "A pour operation has no formula name. Set formula_name in the request.";
     BEADS_POUR_AUTH_REQUIRED as beads_pour_auth_required() => REQUEST, Error,
@@ -128,7 +128,7 @@ sc_error::error_codes! {
         "graph apply unconfirmed: {cause}; {command}; bd exited 0, so beads may have been created; {reconcile}",
         "bd exited 0, so beads may have been created. Reconcile before pouring again: run bd show on the listed ids (bd list when none are listed); a retry can create a second molecule.", description = "bd exited 0 but the apply was not confirmed, so beads may exist. Check with bd show before pouring again.";
     BEADS_RECEIPT_DESERIALIZATION_FAILED as beads_receipt_deserialization_failed(detail) => ADAPTER, Error,
-        "{detail}", "", description = "An adapter could not deserialize a receipt returned by this library.";
+        "{detail}", "Pass the receipt JSON exactly as this library emitted it.", description = "An adapter could not deserialize a receipt returned by this library.";
     BEADS_OUTPUT_SERIALIZATION_FAILED as beads_output_serialization_failed(detail) => ADAPTER, Error,
         "{detail}", "", description = "An adapter could not serialize a value it returns to its caller.";
 }
