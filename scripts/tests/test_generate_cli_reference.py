@@ -76,10 +76,23 @@ class GenerateCliReferenceTests(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("payload.model", done.stderr)
 
+    def test_write_generates_error_pages_and_check_refuses_stale_error_file(self):
+        self.assertEqual(run(self.out, "--write").returncode, 0)
+        errors = self.out / "html" / "errors"
+        self.assertTrue((errors / "index.html").is_file())
+        page = next(p for p in errors.rglob("*.html") if p.name != "index.html")
+        self.assertEqual(run(self.out, "--check").returncode, 0)
+        page.write_text(page.read_text(encoding="utf-8") + "<!-- stale -->", encoding="utf-8")
+        stale = run(self.out, "--check")
+        self.assertEqual(stale.returncode, 1)
+        self.assertIn("errors", stale.stderr)
+        (errors / "unexpected.html").write_text("x", encoding="utf-8")
+        self.assertIn("unexpected.html", run(self.out, "--check").stderr)
+
     def test_missing_docli_names_pinned_install(self):
         done = run(self.out, "--write", docli="docli-does-not-exist")
         self.assertNotEqual(done.returncode, 0)
-        self.assertIn("sc-docli --version 0.3.0", done.stderr)
+        self.assertIn("sc-docli --version 0.4.0", done.stderr)
 
 
 def fake_tool(directory: Path, name: str, body: str) -> Path:
@@ -120,7 +133,18 @@ class DocliProvisioningTests(unittest.TestCase):
         fake_tool(self.bin, "docli", 'echo "docli 0.1.9"\n')
         done = self.invoke()
         self.assertNotEqual(done.returncode, 0)
-        self.assertIn("docli 0.3.0 required, found docli 0.1.9", done.stderr)
+        self.assertIn("docli 0.4.0 required, found docli 0.1.9", done.stderr)
+
+    def test_generate_command_passes_the_error_catalog_dir(self):
+        log = Path(self._tmp.name) / "docli.log"
+        fake_tool(
+            self.bin,
+            "docli",
+            f'if [ "$1" = --version ]; then echo "docli 0.4.0"; exit 0; fi\necho "$@" > {log}\nexit 3\n',
+        )
+        self.invoke()
+        argv = log.read_text(encoding="utf-8").split()
+        self.assertEqual(argv[argv.index("--error-catalog-dir") + 1], str(ROOT / "docs" / "errors"))
 
     def test_missing_docli_fails_closed_without_install_flag(self):
         done = self.invoke()
@@ -130,11 +154,11 @@ class DocliProvisioningTests(unittest.TestCase):
     def test_install_flag_runs_pinned_locked_install_then_checks_version(self):
         log = Path(self._tmp.name) / "cargo.log"
         real = shutil.which("docli")
-        self.assertIsNotNone(real, "real docli 0.3.0 must be installed for this test")
+        self.assertIsNotNone(real, "real docli 0.4.0 must be installed for this test")
         # Fake cargo "installs" by exposing the real pinned docli on the fake bin dir.
         fake_tool(self.bin, "cargo", f'echo "$@" > {log}\nln -s {real} {self.bin}/docli\n')
         done = self.invoke("--install-docli")
-        self.assertEqual(log.read_text(encoding="utf-8").strip(), "install sc-docli --version 0.3.0 --locked")
+        self.assertEqual(log.read_text(encoding="utf-8").strip(), "install sc-docli --version 0.4.0 --locked")
         self.assertEqual(done.returncode, 1, done.stderr)  # provisioned; outputs absent -> stale, not a docli error
         self.assertIn("out of date", done.stderr)
 

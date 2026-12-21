@@ -125,8 +125,8 @@ jobs:
 
       - name: Install and verify pinned sc-docli
         run: |
-          cargo install sc-docli --version 0.3.0 --locked
-          test "$(docli --version)" = "docli 0.3.0"
+          cargo install sc-docli --version 0.4.0 --locked
+          test "$(docli --version)" = "docli 0.4.0"
 
       - name: Build and install sc-compose renderer bindings
         run: |
