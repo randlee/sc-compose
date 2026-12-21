@@ -44,7 +44,7 @@ fn library_template_init_dry_run_and_write_preserve_single_pass_bytes() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_READONLY));
+    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_READONLY);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
 }
 
@@ -62,7 +62,7 @@ fn library_template_init_validates_passes_before_io_and_keeps_path_recovery() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
     assert_eq!(error.class(), sc_composer::codes::CONFIG);
     assert!(matches!(
         &sc_composer::recovery_hints(&error)[0].kind,
@@ -78,7 +78,7 @@ fn library_template_init_validates_passes_before_io_and_keeps_path_recovery() {
     )
     .unwrap_err();
     assert_eq!(error.class(), sc_composer::codes::CONFIG);
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
     assert!(
         matches!(&sc_composer::recovery_hints(&error)[0].kind, RecoveryHintKind::InspectPath { path: target } if target == &path)
     );

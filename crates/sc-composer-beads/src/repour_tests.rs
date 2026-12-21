@@ -1080,7 +1080,7 @@ mod tests {
         let error = execute_request_with_runner(&w.request, &bd).unwrap_err();
         assert_eq!(
             error.code(),
-            Some(crate::codes::BEADS_POUR_AUTH_REQUIRED),
+            crate::codes::BEADS_POUR_AUTH_REQUIRED,
             "{error:?}"
         );
         assert_eq!(bd.mutation_count(), 0);
@@ -1537,7 +1537,7 @@ mod tests {
             },
         )
         .unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::BEADS_BD_UNAVAILABLE));
+        assert_eq!(error.code(), crate::codes::BEADS_BD_UNAVAILABLE);
         assert_eq!(bd.snapshot(), before);
         assert_eq!(bd.mutation_count(), 0);
         let error = execute_revision_with_runner(
@@ -1735,7 +1735,7 @@ mod tests {
             assert_eq!(envelope["code"], "BEADS_REQUEST_DESERIALIZATION_FAILED");
             assert_eq!(
                 error.code(),
-                Some(crate::codes::BEADS_REQUEST_DESERIALIZATION_FAILED)
+                crate::codes::BEADS_REQUEST_DESERIALIZATION_FAILED
             );
             assert!(bd.calls.lock().unwrap().is_empty());
             assert!(!workspace.request.rendered_formula.exists());

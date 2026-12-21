@@ -120,7 +120,7 @@ mod tests {
             Path::new("reports"),
             std::io::Error::other("controlled io failure"),
         );
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_RENDER_WRITE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_eq!(error.class(), sc_composer::codes::RENDER);
         assert_eq!(error.to_string(), "failed to write reports");
         let mut messages = vec![error.to_string()];
@@ -204,7 +204,7 @@ mod tests {
             archive: false,
         };
         let error = super::finalize_report_outputs(&root, &request).unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.class(), sc_composer::codes::CONFIG);
         let latest_report_root = super::layout::latest_report_root("demo");
         assert_eq!(
@@ -262,10 +262,7 @@ mod tests {
         missing.artifacts[1] = PathBuf::from("reports/latest/demo/missing.css");
         write_file(&missing_root, &missing.artifacts[0], "entrypoint");
         let copy_error = finalize_report_outputs(&missing_root, &missing).unwrap_err();
-        assert_eq!(
-            copy_error.code(),
-            Some(sc_composer::codes::ERR_RENDER_WRITE)
-        );
+        assert_eq!(copy_error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_eq!(copy_error.class(), sc_composer::codes::RENDER);
         let archive_label = fs::read_dir(missing_root.join("reports/archive"))
             .unwrap()
@@ -296,10 +293,7 @@ mod tests {
         fs::write(create_root.join("reports"), "not-a-directory").unwrap();
         let create_request = latest_request(false);
         let create_error = finalize_report_outputs(&create_root, &create_request).unwrap_err();
-        assert_eq!(
-            create_error.code(),
-            Some(sc_composer::codes::ERR_RENDER_WRITE)
-        );
+        assert_eq!(create_error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_eq!(create_error.class(), sc_composer::codes::RENDER);
         assert_eq!(
             create_error.to_string(),
@@ -322,10 +316,7 @@ mod tests {
         write_file(&write_root, &write_request.artifacts[1], "style");
         fs::create_dir_all(write_root.join("reports/latest/demo/report.json")).unwrap();
         let write_error = finalize_report_outputs(&write_root, &write_request).unwrap_err();
-        assert_eq!(
-            write_error.code(),
-            Some(sc_composer::codes::ERR_RENDER_WRITE)
-        );
+        assert_eq!(write_error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_eq!(write_error.class(), sc_composer::codes::RENDER);
         assert_eq!(
             write_error.to_string(),
@@ -358,7 +349,7 @@ mod tests {
                 root.join(archive)
             };
             let error = super::materialization::archive_artifacts(&root, archive, &[]).unwrap_err();
-            assert_eq!(error.code(), Some(sc_composer::codes::ERR_RENDER_WRITE));
+            assert_eq!(error.code(), sc_composer::codes::ERR_RENDER_WRITE);
             assert_eq!(error.class(), sc_composer::codes::RENDER);
             assert_eq!(
                 error.to_string(),
@@ -413,7 +404,7 @@ mod tests {
         ];
         for (error, (message, code)) in errors.into_iter().zip(expected) {
             assert_eq!(error.to_string(), message);
-            assert_eq!(error.code(), Some(code));
+            assert_eq!(error.code(), code);
             assert_eq!(
                 error.class(),
                 if code == sc_composer::codes::ERR_RENDER_WRITE {

@@ -95,12 +95,22 @@ fn wire_strings_are_unique_except_the_declared_variant() {
 #[test]
 fn constructors_fill_message_and_hint_by_placeholder_name() {
     let err = codes::demo_graph_cycle("n1", "n1->n2");
-    assert_eq!(err.code(), Some(codes::DEMO_GRAPH_CYCLE));
+    assert_eq!(err.code(), codes::DEMO_GRAPH_CYCLE);
     assert_eq!(err.class(), codes::GRAPH);
     assert_eq!(err.message(), "graph has a cycle through n1");
-    assert_eq!(err.hint(), "remove the edge n1->n2");
+    assert_eq!(
+        err.fields().hints.pop().unwrap_or_default(),
+        "remove the edge n1->n2"
+    );
     assert_eq!(codes::demo_pour_failed().message(), "pour failed");
-    assert_eq!(codes::demo_pour_failed().hint(), "");
+    assert_eq!(
+        codes::demo_pour_failed()
+            .fields()
+            .hints
+            .pop()
+            .unwrap_or_default(),
+        ""
+    );
 }
 
 #[test]
@@ -114,7 +124,7 @@ fn constructor_accepts_any_display_and_repeats_a_placeholder() {
 fn braces_escape_in_rows() {
     let err = codes::demo_warn_braces("x");
     assert_eq!(err.message(), "literal {name} is x");
-    assert_eq!(err.hint(), "use {braces}");
+    assert_eq!(err.fields().hints.pop().unwrap_or_default(), "use {braces}");
 }
 
 #[test]
@@ -129,8 +139,8 @@ fn undeclared_placeholder_renders_a_marker_instead_of_panicking() {
 fn from_code_fills_the_detail_placeholder() {
     let err = sc_error::Error::from_code(codes::DEMO_POUR_DETAIL, "free text {not_filled}");
     assert_eq!(err.message(), "free text {not_filled}");
-    assert_eq!(err.hint(), "see the log");
-    assert_eq!(err.code(), Some(codes::DEMO_POUR_DETAIL));
+    assert_eq!(err.fields().hints.pop().unwrap_or_default(), "see the log");
+    assert_eq!(err.code(), codes::DEMO_POUR_DETAIL);
 }
 
 #[test]
@@ -141,7 +151,14 @@ fn every_row_renders_without_a_missing_marker() {
             args.iter().map(|a| a as &dyn std::fmt::Display).collect();
         let err = sc_error::Error::new(*code, &refs);
         assert!(!err.message().contains("<missing:"), "{code}");
-        assert!(!err.hint().contains("<missing:"), "{code}");
+        assert!(
+            !err.fields()
+                .hints
+                .pop()
+                .unwrap_or_default()
+                .contains("<missing:"),
+            "{code}"
+        );
     }
 }
 
@@ -162,7 +179,7 @@ fn shared_wire_variant_has_its_own_class_severity_message_and_catalog_text() {
     assert_ne!(primary, variant);
     assert!(!primary.shares_wire() && variant.shares_wire());
     let err = codes::demo_path_invalid_staged("p");
-    assert_eq!(err.code(), Some(variant));
+    assert_eq!(err.code(), variant);
     assert_eq!(err.class(), codes::GRAPH);
     assert_eq!(err.severity(), Severity::Warning);
     assert_eq!(err.message(), "invalid staged path p");

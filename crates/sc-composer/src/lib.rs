@@ -322,7 +322,9 @@ mod tests {
 
     #[test]
     fn render_error_constructor_is_documented_and_usable() {
-        let error = sc_error::Error::uncoded(crate::codes::RENDER, "boom")
+        let error = sc_error::Error::internal("boom")
+            .with_class(crate::codes::RENDER)
+            .with_message("boom")
             .with_source(std::io::Error::other("boom cause"));
         assert!(error.source().is_some());
     }

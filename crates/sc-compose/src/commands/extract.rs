@@ -317,7 +317,7 @@ mod tests {
         let code = error.code();
         let cause = error.source().unwrap().to_string();
         let converted = super::extract_error(error);
-        assert_eq!(converted.code, code);
+        assert_eq!(converted.code, Some(code));
         let chain = converted
             .error
             .chain()

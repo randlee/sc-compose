@@ -509,7 +509,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
     }
 
     #[test]
@@ -568,7 +568,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
     }
 
     #[test]

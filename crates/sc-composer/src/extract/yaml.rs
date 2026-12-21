@@ -409,7 +409,7 @@ mod tests {
 
         let error = extract_yaml(&request).unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_EXTRACT_AMBIGUOUS));
+        assert_eq!(error.code(), crate::codes::ERR_EXTRACT_AMBIGUOUS);
     }
 
     #[test]
@@ -418,7 +418,7 @@ mod tests {
         let error = extract_yaml(&request).unwrap_err();
         assert_eq!(
             error.code(),
-            Some(crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED)
+            crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
         );
     }
 
@@ -434,7 +434,7 @@ mod tests {
         let error = extract_yaml(&request).unwrap_err();
         assert_eq!(
             error.code(),
-            Some(crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED)
+            crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
         );
     }
 
@@ -450,7 +450,7 @@ mod tests {
         let error = extract_yaml(&request).unwrap_err();
         assert_eq!(
             error.code(),
-            Some(crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED)
+            crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
         );
     }
 }
@@ -480,7 +480,7 @@ mod typed_parse_tests {
             ] {
                 let source = <serde_yaml::Error as serde::de::Error>::custom(message);
                 let error = map_parse_error(&source, failure, false);
-                assert_eq!(error.code(), Some(code));
+                assert_eq!(error.code(), code);
                 assert_eq!(
                     error.detail::<crate::ExtractionDiagnostic>().unwrap().kind,
                     ExtractionDiagnosticKind::Malformed

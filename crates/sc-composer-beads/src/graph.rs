@@ -722,10 +722,10 @@ fn graph_plan_path(runtime: &Runtime<'_>) -> Result<(PathBuf, PathBuf), BeadComp
 
 fn graph_plan_path_error(error: BeadComposeError) -> BeadComposeError {
     match (error.code(), error.detail::<PathRule>()) {
-        (Some(code), Some(PathRule { path, rule })) if code == codes::BEADS_OUTPUT_PATH_INVALID => {
+        (code, Some(PathRule { path, rule })) if code == codes::BEADS_OUTPUT_PATH_INVALID => {
             graph_plan_path_invalid(path, rule)
         }
-        (Some(code), Some(PathRule { path, .. })) if code == codes::BEADS_OUTPUT_PATH_SYMLINK => {
+        (code, Some(PathRule { path, .. })) if code == codes::BEADS_OUTPUT_PATH_SYMLINK => {
             graph_plan_path_invalid(path, crate::error::messages::PLAN_SYMLINK)
         }
         _ => error,
@@ -1074,10 +1074,7 @@ mod presentation_tests {
                 Some(&paths),
             )
             .unwrap_err();
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::BEADS_PROCESS_ARGUMENT_INVALID)
-        );
+        assert_eq!(error.code(), crate::codes::BEADS_PROCESS_ARGUMENT_INVALID);
         let wire = serde_json::to_string(&(crate::ErrorJson(&error), runtime.stages)).unwrap();
         assert!(wire.contains(public.to_string_lossy().as_ref()), "{wire}");
         assert!(!wire.contains(".sc-compose-input-"), "{wire}");

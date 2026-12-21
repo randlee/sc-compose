@@ -82,7 +82,7 @@ mod tests {
                 code,
                 Path::new("file.j2"),
             );
-            assert_eq!(error.code(), Some(code));
+            assert_eq!(error.code(), code);
             assert_eq!(error.class(), crate::codes::CONFIG);
             assert_eq!(error.message(), "failed to edit template: file.j2");
             assert_eq!(crate::recovery_hints(&error).len(), 1);

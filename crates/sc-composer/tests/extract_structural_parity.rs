@@ -54,7 +54,7 @@ fn compare_cases(format: ExtractFormat, cases: &[(&str, &str, &str, bool)]) {
                     "adjacent" => ExtractionDiagnosticKind::Ambiguous,
                     _ => ExtractionDiagnosticKind::Unsupported,
                 };
-                assert_eq!(error.code(), Some(code), "{format:?}/{label}");
+                assert_eq!(error.code(), code, "{format:?}/{label}");
                 assert_eq!(
                     error
                         .detail::<sc_composer::ExtractionDiagnostic>()
@@ -284,10 +284,7 @@ fn toml_depth_guards_cover_arrays_and_dotted_tables() {
             &[],
         ))
         .expect_err("deep TOML input");
-        assert_eq!(
-            error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-        );
+        assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
         assert_eq!(
             error
                 .detail::<sc_composer::ExtractionDiagnostic>()
@@ -310,10 +307,7 @@ fn xml_parser_enforces_removed_duplicate_and_end_name_guards() {
             &[],
         ))
         .expect_err("malformed XML");
-        assert_eq!(
-            error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_MALFORMED)
-        );
+        assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_MALFORMED);
         assert_eq!(
             error
                 .detail::<sc_composer::ExtractionDiagnostic>()
@@ -359,7 +353,7 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
                 } else {
                     assert_eq!(
                         result.expect_err("65 flow containers").code(),
-                        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+                        sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT
                     );
                 }
             }
@@ -378,7 +372,7 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
                     result
                         .expect_err("65 block containers and scalar leaf")
                         .code(),
-                    Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+                    sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT
                 );
             }
         }
@@ -403,7 +397,7 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
         ))
         .expect_err("65 flow containers after a document marker")
         .code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+        sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT
     );
 }
 
@@ -423,10 +417,7 @@ fn legacy_yaml_indent_false_positive_and_typed_rendered_depth_stay_visible() {
         &[],
     ))
     .expect_err("legacy literal-indentation heuristic");
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-    );
+    assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
     let block = block_yaml(65, false);
     let error = extract(&ExtractRequest::new(
         "{}",
@@ -436,10 +427,7 @@ fn legacy_yaml_indent_false_positive_and_typed_rendered_depth_stay_visible() {
         &[],
     ))
     .expect_err("rendered block depth limit");
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-    );
+    assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
 }
 
 #[test]
@@ -454,10 +442,7 @@ fn hundred_thousand_json_containers_return_input_limit_without_stack_overflow() 
             &[],
         ))
         .expect_err("bounded JSON parsing path");
-        assert_eq!(
-            error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-        );
+        assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
         assert_eq!(
             error
                 .detail::<sc_composer::ExtractionDiagnostic>()
@@ -498,6 +483,6 @@ fn nested_yaml_duplicate_keys_use_one_code() {
             &[],
         ))
         .expect_err("nested duplicate classification");
-        assert_eq!(error.code(), Some(code));
+        assert_eq!(error.code(), code);
     }
 }

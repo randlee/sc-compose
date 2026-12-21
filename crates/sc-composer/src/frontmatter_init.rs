@@ -106,7 +106,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::RESOLVE);
-            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_NOT_FOUND));
+            assert_eq!(error.code(), crate::codes::ERR_RESOLVE_NOT_FOUND);
         }
     }
 
@@ -124,7 +124,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::RESOLVE);
-            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+            assert_eq!(error.code(), crate::codes::ERR_RESOLVE_ESCAPE);
         }
     }
 

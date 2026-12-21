@@ -156,7 +156,7 @@ fn finish_parsed_request(
             &[],
             context,
         )),
-        Err(error) if error.code() == Some(codes::BEADS_GRAPH_ID_INVALID) => Err(print_bead_error(
+        Err(error) if error.code() == codes::BEADS_GRAPH_ID_INVALID => Err(print_bead_error(
             &error,
             operation,
             Some(exit_codes::USAGE_FAIL),
@@ -264,7 +264,7 @@ fn human_bead_error(error: &BeadComposeError) -> Result<String, serde_json::Erro
         escape_human_text(&error.to_string())
     );
     if let Some(source) =
-        std::error::Error::source(error).filter(|_| error.code() == Some(codes::BEADS_WHERE_FAILED))
+        std::error::Error::source(error).filter(|_| error.code() == codes::BEADS_WHERE_FAILED)
     {
         output.push_str("\nCause: ");
         output.push_str(&escape_human_text(&source.to_string()));

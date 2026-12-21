@@ -243,7 +243,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::CONFIG);
-            assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READONLY));
+            assert_eq!(error.code(), crate::codes::ERR_CONFIG_READONLY);
         }
     }
 
@@ -257,7 +257,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::CONFIG);
-            assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READ));
+            assert_eq!(error.code(), crate::codes::ERR_CONFIG_READ);
         }
     }
 }

@@ -86,7 +86,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 /// Adapt composition failures while retaining configured-root escape diagnostics.
 pub(crate) fn roots_err(roots: &[String]) -> impl Fn(ComposeError) -> PyErr + '_ {
     move |error| match error.code() {
-        Some(code) if code == codes::ERR_RESOLVE_ESCAPE || code == codes::ERR_INCLUDE_ESCAPE => {
+        code if code == codes::ERR_RESOLVE_ESCAPE || code == codes::ERR_INCLUDE_ESCAPE => {
             let message = format!("{}\n{}", error.message(), roots.join("\n"));
             compose_error_to_pyerr(error.with_message(message))
         }
@@ -113,7 +113,7 @@ pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
     let py_error = exception_with_details(
         error.class(),
         error.message(),
-        error.code().map(sc_error::Code::wire),
+        Some(error.code().wire()),
         details,
     );
     attach_error_source(py_error, std::error::Error::source(&error))

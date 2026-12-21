@@ -358,8 +358,8 @@ fn request_shape_and_authorization_fail_before_render_or_bd() {
         .map(|outcome| outcome.receipt)
         .expect_err("authorization")
         .code()
-        .map(sc_error::Code::wire),
-        Some("BEADS_POUR_AUTH_REQUIRED")
+        .wire(),
+        "BEADS_POUR_AUTH_REQUIRED"
     );
 }
 

@@ -1253,7 +1253,7 @@ fn graph_private_inputs_are_cleaned_after_failed_reads_and_apply() {
         if failure == "spawn" {
             assert_eq!(
                 result.unwrap_err().code(),
-                Some(sc_composer_beads::codes::BEADS_BD_UNAVAILABLE)
+                sc_composer_beads::codes::BEADS_BD_UNAVAILABLE
             );
         } else {
             let receipt = result.expect("failure receipt");
@@ -1771,8 +1771,8 @@ fn fuzz_021_refused_parse_preserves_native_details_and_legacy_consumers() {
             parse_request_with_outcome(&invalid.to_string())
                 .unwrap_err()
                 .code()
-                .map(sc_error::Code::wire),
-            Some("BEADS_REQUEST_DESERIALIZATION_FAILED")
+                .wire(),
+            "BEADS_REQUEST_DESERIALIZATION_FAILED"
         );
         if operation == "attach" {
             invalid["operation"] = json!(operation);
@@ -1784,8 +1784,8 @@ fn fuzz_021_refused_parse_preserves_native_details_and_legacy_consumers() {
                 parse_request_with_outcome(&invalid.to_string())
                     .unwrap_err()
                     .code()
-                    .map(sc_error::Code::wire),
-                Some("BEADS_POUR_AUTH_REQUIRED")
+                    .wire(),
+                "BEADS_POUR_AUTH_REQUIRED"
             );
         }
     }

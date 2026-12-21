@@ -26,7 +26,7 @@ pub(crate) fn write(path: &Path, source: std::io::Error) -> ReportsError {
 }
 
 pub(crate) fn classify(error: ReportsError, context: &str) -> ReportsError {
-    if error.code() == Some(sc_composer::codes::ERR_RENDER_WRITE) {
+    if error.code() == sc_composer::codes::ERR_RENDER_WRITE {
         error
     } else {
         config(context.to_owned(), error)
@@ -45,7 +45,7 @@ mod tests {
             "controlled context".to_owned(),
             std::io::Error::other("original source"),
         );
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.class(), sc_composer::codes::CONFIG);
         assert_eq!(error.to_string(), "controlled context");
         let source = error.source().expect("whole original source");
@@ -59,7 +59,7 @@ mod tests {
             Path::new("out/report.html"),
             std::io::Error::other("controlled io failure"),
         );
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_RENDER_WRITE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_eq!(error.class(), sc_composer::codes::RENDER);
         assert_eq!(error.to_string(), "failed to write out/report.html");
         let source = error.source().expect("original I/O source");
@@ -80,7 +80,7 @@ mod tests {
         );
         assert_eq!(
             classify(direct_write, "outer context").code(),
-            Some(sc_composer::codes::ERR_RENDER_WRITE)
+            sc_composer::codes::ERR_RENDER_WRITE
         );
 
         let config = config(
@@ -88,10 +88,7 @@ mod tests {
             std::io::Error::other("controlled source"),
         );
         let classified = classify(config, "outer context");
-        assert_eq!(
-            classified.code(),
-            Some(sc_composer::codes::ERR_CONFIG_PARSE)
-        );
+        assert_eq!(classified.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(classified.to_string(), "outer context");
     }
 }

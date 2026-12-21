@@ -601,12 +601,12 @@ mod tests {
                 json!({}),
             )
             .unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_RAISED));
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_RAISED);
         assert_eq!(error.message(), "stop now");
         let other = renderer
             .render("{{ 'not-a-number' | int }}", json!({}))
             .unwrap_err();
-        assert_eq!(other.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
+        assert_eq!(other.code(), crate::codes::ERR_RENDER_TEMPLATE);
         assert_eq!(
             renderer
                 .render("hello {{ name }}\n", json!({"name": "Ada"}))
@@ -624,7 +624,7 @@ mod tests {
             supporting_templates: vec![],
         };
         let error = render_loaded_template(request).unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_RAISED));
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_RAISED);
         assert_eq!(error.message(), "loaded failure");
         let engine = error
             .source()
@@ -649,7 +649,7 @@ mod tests {
             .refusing_undefined()
             .render(template, json!({}))
             .expect_err("printing an undefined value is refused");
-        assert_eq!(error.code(), Some(crate::codes::ERR_VAL_UNBOUND_VARIABLE));
+        assert_eq!(error.code(), crate::codes::ERR_VAL_UNBOUND_VARIABLE);
 
         assert_eq!(
             Renderer::new()
@@ -1341,7 +1341,7 @@ mod tests {
             .render(r#"{{ row.get("k", "n/a") }}"#, json!({"row": "text"}))
             .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_TEMPLATE);
     }
 
     #[test]
@@ -1351,7 +1351,7 @@ mod tests {
             .render("{{ row.items() }}", json!({"row": {"k": "v"}}))
             .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_TEMPLATE);
     }
 
     #[test]
@@ -1363,7 +1363,7 @@ mod tests {
                 .render(template, json!({"row": {"k": "v"}}))
                 .unwrap_err();
 
-            assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
+            assert_eq!(error.code(), crate::codes::ERR_RENDER_TEMPLATE);
         }
     }
 
@@ -1407,7 +1407,7 @@ mod tests {
         })
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_TEMPLATE);
     }
 
     #[test]
@@ -1441,7 +1441,7 @@ mod tests {
             let Err(error) = Renderer::with_delimiters(open, close, mode()) else {
                 panic!("{open:?} {close:?} is rejected");
             };
-            assert_eq!(error.code(), Some(crate::codes::ERR_VAL_ARGUMENT));
+            assert_eq!(error.code(), crate::codes::ERR_VAL_ARGUMENT);
             assert_eq!(error.message(), "argument 'delimiters' is not valid");
             let cause = std::error::Error::source(&error).expect("the engine error is the source");
             assert_eq!(cause.to_string(), engine, "{open:?} {close:?}");

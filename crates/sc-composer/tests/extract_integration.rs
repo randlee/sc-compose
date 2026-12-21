@@ -43,7 +43,7 @@ fn raw_request<'a>(template: &'a str, rendered: &'a str) -> ExtractRequest<'a> {
 fn assert_input_limit(request: &ExtractRequest<'_>) {
     assert_eq!(
         extract(request).unwrap_err().code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+        sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT
     );
 }
 
@@ -97,10 +97,7 @@ fn raw_fixture_corpus_preserves_rejection_codes() {
         include_str!("fixtures/reverse-extract/markdown-adjacent.raw"),
     ))
     .unwrap_err();
-    assert_eq!(
-        adjacent.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_AMBIGUOUS)
-    );
+    assert_eq!(adjacent.code(), sc_composer::codes::ERR_EXTRACT_AMBIGUOUS);
 
     let delimiter = extract(&raw_request(
         include_str!("fixtures/reverse-extract/markdown-delimiter-count.raw.j2"),
@@ -109,7 +106,7 @@ fn raw_fixture_corpus_preserves_rejection_codes() {
     .unwrap_err();
     assert_eq!(
         delimiter.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED)
+        sc_composer::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED
     );
 
     let static_mismatch = extract(&raw_request(
@@ -119,7 +116,7 @@ fn raw_fixture_corpus_preserves_rejection_codes() {
     .unwrap_err();
     assert_eq!(
         static_mismatch.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_RAW_STATIC_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_RAW_STATIC_MISMATCH
     );
 }
 
@@ -239,10 +236,7 @@ fn dirty_xml_prefix_rejections_are_not_silently_dropped() {
         include_str!("fixtures/reverse-extract/xml-dirty-prefix-post-root.xml"),
     ] {
         let error = extract(&request(template, rendered)).unwrap_err();
-        assert_eq!(
-            error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_MALFORMED)
-        );
+        assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_MALFORMED);
     }
 
     let dtd = extract(&request(
@@ -250,10 +244,7 @@ fn dirty_xml_prefix_rejections_are_not_silently_dropped() {
         include_str!("fixtures/reverse-extract/xml-dirty-prefix-doctype.xml"),
     ))
     .unwrap_err();
-    assert_eq!(
-        dtd.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_UNSUPPORTED)
-    );
+    assert_eq!(dtd.code(), sc_composer::codes::ERR_EXTRACT_UNSUPPORTED);
 }
 
 #[test]
@@ -304,7 +295,7 @@ fn xml_block_multiple_placeholders_remain_unsupported() {
 
     assert_eq!(
         error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH
     );
 }
 
@@ -318,7 +309,7 @@ fn xml_block_static_child_structure_mismatch_remains_unsupported() {
 
     assert_eq!(
         error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_XML_STATIC_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_XML_STATIC_MISMATCH
     );
 }
 
@@ -332,7 +323,7 @@ fn xml_block_dynamic_element_names_remain_unsupported() {
 
     assert_eq!(
         error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME)
+        sc_composer::codes::ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME
     );
 }
 
@@ -346,7 +337,7 @@ fn xml_rejects_dynamic_element_names_after_xml_parsing() {
 
     assert_eq!(
         error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME)
+        sc_composer::codes::ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME
     );
 }
 
@@ -360,7 +351,7 @@ fn xml_block_control_flow_is_rejected_before_matching_rendered_children() {
 
     assert_eq!(
         error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_XML_CONTROL_FLOW_UNSUPPORTED)
+        sc_composer::codes::ERR_EXTRACT_XML_CONTROL_FLOW_UNSUPPORTED
     );
 }
 
@@ -379,10 +370,7 @@ fn fixture_adjacent_variables_fail_closed_as_ambiguous() {
             .kind,
         ExtractionDiagnosticKind::Ambiguous
     );
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_AMBIGUOUS)
-    );
+    assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_AMBIGUOUS);
 }
 
 #[test]
@@ -410,10 +398,7 @@ fn fixture_malformed_xml_returns_stable_error() {
     ))
     .unwrap_err();
 
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_MALFORMED)
-    );
+    assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_MALFORMED);
     assert_eq!(
         error
             .detail::<sc_composer::ExtractionDiagnostic>()
@@ -433,7 +418,7 @@ fn fixture_unsupported_filter_returns_stable_error() {
 
     assert_eq!(
         error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED)
+        sc_composer::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED
     );
 }
 
@@ -469,7 +454,7 @@ fn fixture_wrong_structure_returns_unsupported_error() {
     );
     assert_eq!(
         error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH
     );
     assert_eq!(sc_composer::hints(&error).len(), 1);
 }
@@ -489,7 +474,7 @@ fn fixture_wrong_tag_structure_returns_unsupported_error() {
     );
     assert_eq!(
         error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_XML_ELEMENT_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_XML_ELEMENT_MISMATCH
     );
 }
 
@@ -523,7 +508,7 @@ fn fixture_wrong_child_kind_structure_returns_unsupported_error() {
     );
     assert_eq!(
         error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH
     );
 }
 
@@ -537,7 +522,7 @@ fn fixture_namespace_policy_fails_closed() {
 
     assert_eq!(
         error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_XML_NAMESPACE_UNSUPPORTED)
+        sc_composer::codes::ERR_EXTRACT_XML_NAMESPACE_UNSUPPORTED
     );
 }
 
@@ -687,7 +672,7 @@ fn json_rejects_malformed_duplicate_missing_and_unsupported_boundaries() {
     .unwrap_err();
     assert_eq!(
         malformed.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_JSON_MALFORMED)
+        sc_composer::codes::ERR_EXTRACT_JSON_MALFORMED
     );
 
     let duplicate = extract(&json_request(
@@ -697,7 +682,7 @@ fn json_rejects_malformed_duplicate_missing_and_unsupported_boundaries() {
     .unwrap_err();
     assert_eq!(
         duplicate.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_JSON_DUPLICATE_KEY)
+        sc_composer::codes::ERR_EXTRACT_JSON_DUPLICATE_KEY
     );
 
     let missing = extract(&json_request(
@@ -707,7 +692,7 @@ fn json_rejects_malformed_duplicate_missing_and_unsupported_boundaries() {
     .unwrap_err();
     assert_eq!(
         missing.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_JSON_PATH_MISSING)
+        sc_composer::codes::ERR_EXTRACT_JSON_PATH_MISSING
     );
 
     let key = extract(&json_request(
@@ -717,13 +702,13 @@ fn json_rejects_malformed_duplicate_missing_and_unsupported_boundaries() {
     .unwrap_err();
     assert_eq!(
         key.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_JSON_VALUE_UNSUPPORTED)
+        sc_composer::codes::ERR_EXTRACT_JSON_VALUE_UNSUPPORTED
     );
 
     let typed = extract(&json_request(r#"{"count":{{ count }}}"#, r#"{"count":42}"#)).unwrap_err();
     assert_eq!(
         typed.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_JSON_VALUE_UNSUPPORTED)
+        sc_composer::codes::ERR_EXTRACT_JSON_VALUE_UNSUPPORTED
     );
 }
 
@@ -735,10 +720,7 @@ fn json_fixture_rejects_malformed_payload_with_stable_diagnostic() {
     ))
     .unwrap_err();
 
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_JSON_MALFORMED)
-    );
+    assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_JSON_MALFORMED);
 }
 
 #[test]
@@ -763,7 +745,7 @@ fn json_rejects_array_shape_static_and_adjacent_variable_mismatches() {
     .unwrap_err();
     assert_eq!(
         array_shape.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_JSON_SHAPE_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_JSON_SHAPE_MISMATCH
     );
 
     let static_mismatch = extract(&json_request(
@@ -773,7 +755,7 @@ fn json_rejects_array_shape_static_and_adjacent_variable_mismatches() {
     .unwrap_err();
     assert_eq!(
         static_mismatch.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_JSON_SHAPE_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_JSON_SHAPE_MISMATCH
     );
 
     extract(&json_request(
@@ -787,10 +769,7 @@ fn json_rejects_array_shape_static_and_adjacent_variable_mismatches() {
         r#"{"value":"AB"}"#,
     ))
     .unwrap_err();
-    assert_eq!(
-        adjacent.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_AMBIGUOUS)
-    );
+    assert_eq!(adjacent.code(), sc_composer::codes::ERR_EXTRACT_AMBIGUOUS);
 }
 
 #[test]
@@ -868,7 +847,7 @@ fn yaml_fixture_rejects_malformed_and_duplicate_documents() {
     .unwrap_err();
     assert_eq!(
         malformed.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_YAML_MALFORMED)
+        sc_composer::codes::ERR_EXTRACT_YAML_MALFORMED
     );
 
     let duplicate = extract(&ExtractRequest::new(
@@ -881,7 +860,7 @@ fn yaml_fixture_rejects_malformed_and_duplicate_documents() {
     .unwrap_err();
     assert_eq!(
         duplicate.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_YAML_DUPLICATE_KEY)
+        sc_composer::codes::ERR_EXTRACT_YAML_DUPLICATE_KEY
     );
 
     let stream = extract(&ExtractRequest::new(
@@ -894,7 +873,7 @@ fn yaml_fixture_rejects_malformed_and_duplicate_documents() {
     .unwrap_err();
     assert_eq!(
         stream.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_YAML_DOCUMENT_STREAM)
+        sc_composer::codes::ERR_EXTRACT_YAML_DOCUMENT_STREAM
     );
 
     let alias = extract(&ExtractRequest::new(
@@ -907,7 +886,7 @@ fn yaml_fixture_rejects_malformed_and_duplicate_documents() {
     .unwrap_err();
     assert_eq!(
         alias.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED)
+        sc_composer::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
     );
 
     let typed = extract(&ExtractRequest::new(
@@ -920,7 +899,7 @@ fn yaml_fixture_rejects_malformed_and_duplicate_documents() {
     .unwrap_err();
     assert_eq!(
         typed.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_YAML_SHAPE_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_YAML_SHAPE_MISMATCH
     );
 
     let missing = extract(&ExtractRequest::new(
@@ -933,7 +912,7 @@ fn yaml_fixture_rejects_malformed_and_duplicate_documents() {
     .unwrap_err();
     assert_eq!(
         missing.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_YAML_PATH_MISSING)
+        sc_composer::codes::ERR_EXTRACT_YAML_PATH_MISSING
     );
 
     let sequence_shape = extract(&ExtractRequest::new(
@@ -946,7 +925,7 @@ fn yaml_fixture_rejects_malformed_and_duplicate_documents() {
     .unwrap_err();
     assert_eq!(
         sequence_shape.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_YAML_SHAPE_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_YAML_SHAPE_MISMATCH
     );
 
     let null = extract(&ExtractRequest::new(
@@ -966,7 +945,7 @@ fn yaml_flow_aliases_adjacent_to_delimiters_are_rejected() {
         let error = extract(&yaml_request("values: [\"{{ value }}\"]\n", rendered)).unwrap_err();
         assert_eq!(
             error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED),
+            sc_composer::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED,
             "flow-style YAML features must be rejected at delimiters"
         );
     }
@@ -978,7 +957,7 @@ fn yaml_non_specific_tags_are_rejected_by_the_feature_scanner() {
         let error = extract(&yaml_request("value: \"{{ value }}\"\n", rendered)).unwrap_err();
         assert_eq!(
             error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED)
+            sc_composer::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
         );
     }
 }
@@ -1012,10 +991,7 @@ fn raw_text_mismatch_diagnostics_preserve_utf8_candidate_byte_spans() {
     ))
     .unwrap_err();
     assert!(json.detail::<sc_composer::ExtractionDiagnostic>().is_some());
-    assert_eq!(
-        json.code().map(sc_error::Code::wire),
-        Some("ERR_EXTRACT_JSON_SHAPE_MISMATCH")
-    );
+    assert_eq!(json.code().wire(), "ERR_EXTRACT_JSON_SHAPE_MISMATCH");
 
     let yaml = extract(&yaml_request(
         "profile:\n  name: \"prefix-{{ id }}-suffix\"\n",
@@ -1023,10 +999,7 @@ fn raw_text_mismatch_diagnostics_preserve_utf8_candidate_byte_spans() {
     ))
     .unwrap_err();
     assert!(yaml.detail::<sc_composer::ExtractionDiagnostic>().is_some());
-    assert_eq!(
-        yaml.code().map(sc_error::Code::wire),
-        Some("ERR_EXTRACT_YAML_SHAPE_MISMATCH")
-    );
+    assert_eq!(yaml.code().wire(), "ERR_EXTRACT_YAML_SHAPE_MISMATCH");
 
     let xml = extract(&request(
         "<root><profile><name>prefix-{{ id }}-suffix</name></profile></root>",
@@ -1034,10 +1007,7 @@ fn raw_text_mismatch_diagnostics_preserve_utf8_candidate_byte_spans() {
     ))
     .unwrap_err();
     assert!(xml.detail::<sc_composer::ExtractionDiagnostic>().is_some());
-    assert_eq!(
-        xml.code().map(sc_error::Code::wire),
-        Some("ERR_EXTRACT_XML_STATIC_MISMATCH")
-    );
+    assert_eq!(xml.code().wire(), "ERR_EXTRACT_XML_STATIC_MISMATCH");
 }
 
 #[test]
@@ -1151,7 +1121,7 @@ fn toml_repeated_table_shape_mismatch_fails_closed() {
 
     assert_eq!(
         error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_TOML_SHAPE_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_TOML_SHAPE_MISMATCH
     );
 }
 
@@ -1164,7 +1134,7 @@ fn toml_fixture_rejects_malformed_duplicate_and_shape_boundaries() {
     .unwrap_err();
     assert_eq!(
         malformed.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_TOML_MALFORMED)
+        sc_composer::codes::ERR_EXTRACT_TOML_MALFORMED
     );
 
     let duplicate = extract(&toml_request(
@@ -1174,20 +1144,20 @@ fn toml_fixture_rejects_malformed_duplicate_and_shape_boundaries() {
     .unwrap_err();
     assert_eq!(
         duplicate.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_TOML_DUPLICATE_KEY)
+        sc_composer::codes::ERR_EXTRACT_TOML_DUPLICATE_KEY
     );
 
     let typed = extract(&toml_request("count = \"{{ count }}\"\n", "count = 42\n")).unwrap_err();
     assert_eq!(
         typed.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_TOML_SHAPE_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_TOML_SHAPE_MISMATCH
     );
 
     let typed_placeholder =
         extract(&toml_request("count = {{ count }}\n", "count = 42\n")).unwrap_err();
     assert_eq!(
         typed_placeholder.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_TOML_VALUE_UNSUPPORTED)
+        sc_composer::codes::ERR_EXTRACT_TOML_VALUE_UNSUPPORTED
     );
 
     let dynamic_key = extract(&toml_request(
@@ -1197,7 +1167,7 @@ fn toml_fixture_rejects_malformed_duplicate_and_shape_boundaries() {
     .unwrap_err();
     assert_eq!(
         dynamic_key.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_TOML_VALUE_UNSUPPORTED)
+        sc_composer::codes::ERR_EXTRACT_TOML_VALUE_UNSUPPORTED
     );
 
     let missing = extract(&toml_request(
@@ -1207,7 +1177,7 @@ fn toml_fixture_rejects_malformed_duplicate_and_shape_boundaries() {
     .unwrap_err();
     assert_eq!(
         missing.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_TOML_PATH_MISSING)
+        sc_composer::codes::ERR_EXTRACT_TOML_PATH_MISSING
     );
 
     let array_shape = extract(&toml_request(
@@ -1217,7 +1187,7 @@ fn toml_fixture_rejects_malformed_duplicate_and_shape_boundaries() {
     .unwrap_err();
     assert_eq!(
         array_shape.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_TOML_SHAPE_MISMATCH)
+        sc_composer::codes::ERR_EXTRACT_TOML_SHAPE_MISMATCH
     );
 }
 
@@ -1225,10 +1195,7 @@ fn toml_fixture_rejects_malformed_duplicate_and_shape_boundaries() {
 fn toml_extraction_rejects_oversized_and_deep_inputs() {
     let oversized = format!("value = \"{}\"\n", "x".repeat(1_048_577));
     let error = extract(&toml_request("value = \"{{ value }}\"\n", &oversized)).unwrap_err();
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-    );
+    assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
 
     let path = (0..66)
         .map(|index| format!("level{index}"))
@@ -1237,10 +1204,7 @@ fn toml_extraction_rejects_oversized_and_deep_inputs() {
     let template = format!("{path} = \"{{{{ value }}}}\"\n");
     let rendered = format!("{path} = \"Ada\"\n");
     let error = extract(&toml_request(&template, &rendered)).unwrap_err();
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-    );
+    assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
 
     let mut nested_template = String::from("value = ");
     let mut nested_rendered = String::from("value = ");
@@ -1257,7 +1221,7 @@ fn toml_extraction_rejects_oversized_and_deep_inputs() {
     let nested_error = extract(&toml_request(&nested_template, &nested_rendered)).unwrap_err();
     assert_eq!(
         nested_error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+        sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT
     );
 }
 
@@ -1350,10 +1314,7 @@ fn json_depth_past_serde_recursion_guard_returns_input_limit() {
     }
 
     let error = extract(&json_request(&template, &rendered)).unwrap_err();
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-    );
+    assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
 }
 
 #[test]
@@ -1371,10 +1332,7 @@ fn yaml_depth_past_serde_recursion_guard_returns_input_limit() {
     let _ = writeln!(rendered, "{indent}value: Ada");
 
     let error = extract(&yaml_request(&template, &rendered)).unwrap_err();
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-    );
+    assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
 }
 
 #[test]
@@ -1490,12 +1448,7 @@ fn cross_format_corpus_preserves_equivalent_contracts() {
             }
             "malformed" | "unsupported" => {
                 let error = extract(&request).unwrap_err();
-                assert_eq!(
-                    Some(error.code().unwrap().wire()),
-                    expected_code,
-                    "{}",
-                    case["id"]
-                );
+                assert_eq!(Some(error.code().wire()), expected_code, "{}", case["id"]);
             }
             other => panic!("unknown corpus case kind {other}"),
         }
@@ -1511,10 +1464,7 @@ fn toml_occurrence_limit_is_a_durable_boundary() {
         let _ = writeln!(rendered, "value{index} = \"Ada\"");
     }
     let error = extract(&toml_request(&template, &rendered)).unwrap_err();
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-    );
+    assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
 }
 
 #[test]
@@ -1523,7 +1473,7 @@ fn json_syntax_error_outside_a_placeholder_is_a_template_error() {
         let error = extract(&json_request(template, "{}")).unwrap_err();
         assert_eq!(
             error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED),
+            sc_composer::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED,
             "{template}"
         );
     }
@@ -1538,7 +1488,7 @@ fn json_syntax_error_inside_a_placeholder_is_value_unsupported() {
         let error = extract(&json_request(template, "{}")).unwrap_err();
         assert_eq!(
             error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_JSON_VALUE_UNSUPPORTED),
+            sc_composer::codes::ERR_EXTRACT_JSON_VALUE_UNSUPPORTED,
             "{template}"
         );
     }
@@ -1550,7 +1500,7 @@ fn toml_syntax_error_outside_a_placeholder_is_a_template_error() {
     let error = extract(&toml_request(template, "a = 1\n")).unwrap_err();
     assert_eq!(
         error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED)
+        sc_composer::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED
     );
 }
 
@@ -1560,7 +1510,7 @@ fn toml_syntax_error_inside_a_placeholder_is_value_unsupported() {
         let error = extract(&toml_request(template, "a = 1\n")).unwrap_err();
         assert_eq!(
             error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_TOML_VALUE_UNSUPPORTED),
+            sc_composer::codes::ERR_EXTRACT_TOML_VALUE_UNSUPPORTED,
             "{template}"
         );
     }

@@ -56,7 +56,7 @@ impl CommandError {
         let checked = error.detail::<sc_composer::OutputCheckError>().is_some();
         Self {
             exit_code: exit_for(error.class()),
-            code: error.code(),
+            code: Some(error.code()),
             diagnostics: sc_composer::diagnostics(&error),
             recovery_hints: if checked {
                 Vec::new()

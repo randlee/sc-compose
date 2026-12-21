@@ -44,7 +44,7 @@ fn scaffold_catalog_and_missing_evidence_are_available_from_library() {
     assert_eq!(index_json["report_count"], 1);
     assert_eq!(index_json["entries"][0]["report_id"], "smoke");
     let error = reports_verify(&root.0).expect_err("smoke evidence is absent");
-    assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn missing_template_is_rejected_before_creating_output() {
         output_dir: "out".into(),
     };
     let error = report_render_many(&root.0, &options).expect_err("missing template must fail");
-    assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
     assert!(!root.0.join("out").exists());
 }
 
@@ -91,7 +91,7 @@ fn finalize_refuses_traversal_and_absolute_report_ids_before_writing() {
             },
         )
         .expect_err("unsafe output must be rejected");
-        assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
         assert!(!root.0.join("reports/latest/demo/report.json").exists());
     }
 }
@@ -126,7 +126,7 @@ fn duplicate_render_outputs_are_rejected_before_creating_output() {
         output_dir: "out".into(),
     };
     let error = report_render_many(&root.0, &options).expect_err("duplicate output must fail");
-    assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
     assert!(!root.0.join("out").exists());
 }
 
@@ -180,7 +180,7 @@ fn render_spec_rejects_traversal_before_writing() {
         },
     )
     .expect_err("unsafe report ID");
-    assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
     assert!(!root.0.join("reports/outside/index.mmd").exists());
 }
 
@@ -242,7 +242,7 @@ fn catalog_rejects_report_id_traversal() {
         .replace("id = \"smoke\"", "id = \"../..\"");
     fs::write(path, text).unwrap();
     let error = report_catalog(&root.0).expect_err("catalog ID traversal must be refused");
-    assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
 }
 
 fn verify_invalid_metadata(report_id: &str, absolute: bool) {
@@ -263,7 +263,7 @@ fn verify_invalid_metadata(report_id: &str, absolute: bool) {
     )
     .unwrap();
     let error = reports_verify(&root.0).expect_err("invalid metadata must be rejected");
-    assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
 }
 
 #[test]
@@ -281,7 +281,7 @@ fn report_error_displays_the_underlying_cause() {
     use std::error::Error as _;
     let root = Scratch::new();
     let error = report_catalog(&root.0).expect_err("missing catalog");
-    assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
     assert_eq!(error.to_string(), "failed to load the report catalog");
     assert!(
         error
@@ -304,7 +304,7 @@ fn verify_reports_evidence_lookup_errors() {
     fs::create_dir_all(&latest).unwrap();
     symlink("index.html", latest.join("index.html")).unwrap();
     let error = reports_index(&root.0).expect_err("symlink loop must be reported as I/O error");
-    assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
     assert_eq!(error.to_string(), "failed to build the report index");
     assert!(
         error
@@ -372,7 +372,7 @@ fn smoke_write_failure_names_the_unwritable_output_path() {
     )
     .expect_err("blocked output parent must fail");
 
-    assert_eq!(error.code(), Some(codes::ERR_RENDER_WRITE));
+    assert_eq!(error.code(), codes::ERR_RENDER_WRITE);
     assert_eq!(error.class(), codes::RENDER);
     assert_eq!(
         error.to_string(),
@@ -386,7 +386,7 @@ fn scaffold_output_directory_failure_is_render_write() {
     let root = Scratch::new();
     fs::write(root.0.join("reports"), "not a directory").unwrap();
     let error = reports_init(&root.0).unwrap_err();
-    assert_eq!(error.code(), Some(codes::ERR_RENDER_WRITE));
+    assert_eq!(error.code(), codes::ERR_RENDER_WRITE);
 }
 
 #[test]
@@ -406,7 +406,7 @@ fn finalize_output_directory_failure_is_render_write() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.code(), Some(codes::ERR_RENDER_WRITE));
+    assert_eq!(error.code(), codes::ERR_RENDER_WRITE);
 }
 
 #[test]
@@ -426,7 +426,7 @@ fn finalize_copy_failure_is_render_write() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.code(), Some(codes::ERR_RENDER_WRITE));
+    assert_eq!(error.code(), codes::ERR_RENDER_WRITE);
     assert_eq!(error.class(), codes::RENDER);
     let source = error.source().expect("copy failure context");
     assert!(source.is::<std::io::Error>());
@@ -449,7 +449,7 @@ fn render_many_output_directory_failure_is_render_write() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.code(), Some(codes::ERR_RENDER_WRITE));
+    assert_eq!(error.code(), codes::ERR_RENDER_WRITE);
 }
 
 #[test]
@@ -460,7 +460,7 @@ fn publish_manifest_output_directory_failure_is_render_write() {
     fs::write(root.0.join("reports/catalog/reports.toml"), "report = []\n").unwrap();
     fs::write(root.0.join("reports/latest"), "not a directory").unwrap();
     let error = reports_publish_manifest(&root.0).unwrap_err();
-    assert_eq!(error.code(), Some(codes::ERR_RENDER_WRITE));
+    assert_eq!(error.code(), codes::ERR_RENDER_WRITE);
 }
 
 #[test]
@@ -477,7 +477,7 @@ fn render_many_invalid_glob_is_config_error() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
 }
 
 #[test]
@@ -487,7 +487,7 @@ fn reports_init_write_error_chain_names_cause_once() {
     fs::write(root.0.join("reports"), "not a directory").unwrap();
     let error = reports_init(&root.0).expect_err("write must fail");
     assert_eq!(error.class(), codes::RENDER);
-    assert_eq!(error.code(), Some(codes::ERR_RENDER_WRITE));
+    assert_eq!(error.code(), codes::ERR_RENDER_WRITE);
     let mut messages = vec![error.to_string()];
     let mut cause = error.source();
     let mut io_message = None;
@@ -518,7 +518,7 @@ fn malformed_family_error(configuration: &str) -> sc_compose_reports::ReportsErr
     )
     .unwrap_err();
     assert_eq!(error.class(), codes::CONFIG);
-    assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
     error
 }
 
@@ -582,7 +582,7 @@ fn family_lookup_rejects_malformed_report_shape() {
         fs::write(root.0.join("reports/catalog/reports.toml"), configuration).unwrap();
         assert_eq!(
             report_catalog(&root.0).unwrap_err().code(),
-            Some(codes::ERR_CONFIG_PARSE)
+            codes::ERR_CONFIG_PARSE
         );
     }
 }
@@ -638,7 +638,7 @@ fn index_and_verify_reject_artifacts_in_another_report_root() {
         sc_compose_reports::reports_publish_manifest(&root.0).unwrap_err(),
     ] {
         assert_eq!(error.class(), codes::CONFIG);
-        assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
     }
 }
 

@@ -35,6 +35,131 @@ pub struct ValidationDiagnostics(pub Vec<Diagnostic>);
 #[derive(Clone, Debug)]
 pub struct AttemptedPaths(pub Vec<PathBuf>);
 
+impl sc_error::Detail for RenderLocation {
+    fn field(&self) -> (&'static str, sc_error::Field) {
+        use sc_error::Field;
+        (
+            "location",
+            Field::Object(vec![
+                ("template".into(), self.template_name.clone().into()),
+                (
+                    "line".into(),
+                    self.source.as_ref().map(|source| source.line).into(),
+                ),
+                (
+                    "column".into(),
+                    self.source.as_ref().and(self.column).into(),
+                ),
+                ("line_text".into(), self.line_text.clone().into()),
+                (
+                    "path".into(),
+                    self.source
+                        .as_ref()
+                        .map(|source| source.path.as_path())
+                        .or(self.pass_input_path.as_deref())
+                        .into(),
+                ),
+                (
+                    "pass_input_path".into(),
+                    self.pass_input_path.as_deref().into(),
+                ),
+                ("pass".into(), self.pass.map(usize::from).into()),
+            ]),
+        )
+    }
+}
+
+impl sc_error::Detail for IncludeChain {
+    fn field(&self) -> (&'static str, sc_error::Field) {
+        ("include_chain", path_fields(&self.0))
+    }
+}
+
+impl sc_error::Detail for AttemptedPaths {
+    fn field(&self) -> (&'static str, sc_error::Field) {
+        ("attempted_paths", path_fields(&self.0))
+    }
+}
+
+fn path_fields(paths: &[PathBuf]) -> sc_error::Field {
+    sc_error::Field::List(paths.iter().map(|path| path.as_path().into()).collect())
+}
+
+impl sc_error::Detail for ValidationDiagnostics {
+    fn field(&self) -> (&'static str, sc_error::Field) {
+        use sc_error::Field;
+        (
+            "diagnostics",
+            Field::List(
+                self.0
+                    .iter()
+                    .map(|diagnostic| {
+                        Field::Object(vec![
+                            ("severity".into(), diagnostic.severity.to_string().into()),
+                            ("code".into(), diagnostic.code.wire().into()),
+                            ("message".into(), diagnostic.message.clone().into()),
+                            ("path".into(), diagnostic.path.as_deref().into()),
+                            ("line".into(), diagnostic.line.into()),
+                            ("column".into(), diagnostic.column.into()),
+                            (
+                                "include_chain".into(),
+                                path_fields(&diagnostic.include_chain),
+                            ),
+                            ("cause".into(), diagnostic.cause.clone().into()),
+                            ("hints".into(), diagnostic.hints.clone().into()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        )
+    }
+}
+
+impl sc_error::Detail for RecoveryHints {
+    fn field(&self) -> (&'static str, sc_error::Field) {
+        use crate::RecoveryHintKind;
+        use sc_error::Field;
+        (
+            "hint_kinds",
+            Field::List(
+                self.0
+                    .iter()
+                    .map(|hint| {
+                        let (kind, key, value): (_, _, Field) = match &hint.kind {
+                            RecoveryHintKind::RunCommand { command } => {
+                                ("run_command", "command", command.clone().into())
+                            }
+                            RecoveryHintKind::InspectPath { path } => {
+                                ("inspect_path", "path", path.as_path().into())
+                            }
+                            RecoveryHintKind::ReviewConfiguration { key } => {
+                                ("review_configuration", "key", key.clone().into())
+                            }
+                            RecoveryHintKind::InspectInput { description } => {
+                                ("inspect_input", "description", description.clone().into())
+                            }
+                            RecoveryHintKind::DisambiguateOccurrences { description } => (
+                                "disambiguate_occurrences",
+                                "description",
+                                description.clone().into(),
+                            ),
+                            RecoveryHintKind::Text { text } => {
+                                ("text", "text", text.clone().into())
+                            }
+                            RecoveryHintKind::UnsupportedConstruct { description } => (
+                                "unsupported_construct",
+                                "description",
+                                description.clone().into(),
+                            ),
+                        };
+                        Field::Object(vec![("kind".into(), kind.into()), (key.into(), value)])
+                    })
+                    .collect(),
+            ),
+        )
+    }
+}
+
 /// Return the recorded line, if available.
 #[must_use]
 pub fn error_location(error: &Error) -> Option<usize> {
@@ -67,7 +192,7 @@ pub fn recovery_hints(error: &Error) -> &[RecoveryHint] {
 #[must_use]
 pub fn hints(error: &Error) -> Vec<RecoveryHint> {
     let mut hints = recovery_hints(error).to_vec();
-    let catalog = error.hint();
+    let catalog = error.fields().hints.pop().unwrap_or_default();
     if !catalog.is_empty() {
         hints.push(RecoveryHint::new(crate::RecoveryHintKind::Text {
             text: catalog,
@@ -83,7 +208,7 @@ pub fn diagnostics(error: &Error) -> Vec<Diagnostic> {
     {
         return diagnostics.0.clone();
     }
-    let code = error.code().unwrap_or(crate::codes::ERR_RENDER_WRITE);
+    let code = error.code();
     let mut message = error.message().to_owned();
     if error.class() == crate::codes::CONFIG {
         crate::error::append_source_chain(&mut message, error);
@@ -219,8 +344,13 @@ mod tests {
         assert_eq!(diagnostics(&error), vec![collected]);
         let config = codes::err_config_read("config").with_source(std::io::Error::other("cause"));
         assert_eq!(diagnostics(&config)[0].message, "config: cause");
-        let uncoded = Error::uncoded(codes::RENDER, "uncoded");
-        assert_eq!(diagnostics(&uncoded)[0].code, codes::ERR_RENDER_WRITE);
+        let uncoded = sc_error::Error::internal("uncoded")
+            .with_class(codes::RENDER)
+            .with_message("uncoded");
+        assert_eq!(
+            diagnostics(&uncoded)[0].code,
+            sc_error::standard::ERR_INTERNAL
+        );
     }
 
     #[test]

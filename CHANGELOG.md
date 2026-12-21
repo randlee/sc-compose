@@ -9,6 +9,8 @@ All notable changes to this project will be documented in this file.
 - Error hints added for 107 codes.
 
 ### Changed
+- Breaking: `sc-error::Error::code()` now returns `Code`; `Error::uncoded`, `Error::hint`, and `ErrorFields::{hint,sources}` are removed. Read occurrence hints, structured details, and recursive typed causes through `fields()`. Typed payloads attached by `with_detail` implement `Detail`.
+- `sc-error` adds neutral standard codes (`ERR_INTERNAL`, `ERR_ARGUMENT`, `ERR_IO`, `ERR_USAGE`), path-carrying `Error::io`, and the dependency-free `sc-error/1` JSON document, schema, and reusable conformance reference. Structured maps preserve runtime keys and signed, unsigned, and finite floating-point numbers.
 - JSON envelope keys now follow declaration order.
 
 ### Fixed

@@ -27,6 +27,26 @@ struct Located {
     line: u32,
 }
 
+impl sc_error::Detail for Located {
+    fn field(&self) -> (&'static str, sc_error::Field) {
+        ("location", i64::from(self.line).into())
+    }
+}
+#[derive(Debug, PartialEq)]
+struct Chain(String);
+impl sc_error::Detail for Chain {
+    fn field(&self) -> (&'static str, sc_error::Field) {
+        ("chain", self.0.clone().into())
+    }
+}
+#[derive(Debug, PartialEq)]
+struct Count(u32);
+impl sc_error::Detail for Count {
+    fn field(&self) -> (&'static str, sc_error::Field) {
+        ("count", i64::from(self.0).into())
+    }
+}
+
 const fn assert_send_sync<T: Send + Sync + 'static>() {}
 const _: () = assert_send_sync::<Error>();
 const _: () = assert_send_sync::<Class>();
@@ -36,8 +56,8 @@ const _: () = assert_send_sync::<Code>();
 fn new_binds_args_in_param_order() {
     let err = Error::new(codes::T_MISSING, &[&"a.txt"]);
     assert_eq!(err.message(), "cannot find a.txt");
-    assert_eq!(err.hint(), "check a.txt");
-    assert_eq!(err.code(), Some(codes::T_MISSING));
+    assert_eq!(err.fields().hints.pop().unwrap_or_default(), "check a.txt");
+    assert_eq!(err.code(), codes::T_MISSING);
     assert_eq!(err.class(), codes::RESOLVE);
     assert_eq!(err.severity(), Severity::Error);
 }
@@ -56,12 +76,14 @@ fn new_with_wrong_arg_count_never_panics() {
 }
 
 #[test]
-fn uncoded_has_no_code_and_keeps_its_class() {
-    let err = Error::uncoded(codes::RESOLVE, "free {text}");
-    assert_eq!(err.code(), None);
+fn internal_code_can_keep_an_explicit_class_and_custom_message() {
+    let err = sc_error::Error::internal("free {text}")
+        .with_class(codes::RESOLVE)
+        .with_message("free {text}");
+    assert_eq!(err.code(), sc_error::standard::ERR_INTERNAL);
     assert_eq!(err.class(), codes::RESOLVE);
     assert_eq!(err.message(), "free {text}");
-    assert_eq!(err.hint(), "");
+    assert!(!err.fields().hints.pop().unwrap_or_default().is_empty());
     assert_eq!(err.severity(), Severity::Error);
     assert_eq!(err.to_string(), "free {text}");
 }
@@ -70,7 +92,7 @@ fn uncoded_has_no_code_and_keeps_its_class() {
 fn with_class_overrides_the_row_class_only() {
     let err = codes::t_family().with_class(codes::NOTICE);
     assert_eq!(err.class(), codes::NOTICE);
-    assert_eq!(err.code().map(Code::class), Some(codes::RESOLVE));
+    assert_eq!(err.code().class(), codes::RESOLVE);
     assert_eq!(err.fields().class, codes::NOTICE);
     assert_eq!(err.message(), "family code");
 }
@@ -80,15 +102,18 @@ fn with_message_replaces_message_and_keeps_code_and_hint() {
     let err = codes::t_missing("a").with_message("rewritten");
     assert_eq!(err.message(), "rewritten");
     assert_eq!(err.to_string(), "rewritten");
-    assert_eq!(err.code(), Some(codes::T_MISSING));
-    assert_eq!(err.hint(), "check a");
+    assert_eq!(err.code(), codes::T_MISSING);
+    assert_eq!(err.fields().hints.pop().unwrap_or_default(), "check a");
 }
 
 #[test]
-fn with_message_on_uncoded_replaces_the_message() {
-    let err = Error::uncoded(codes::RESOLVE, "one").with_message("two");
+fn with_message_on_internal_replaces_the_message() {
+    let err = sc_error::Error::internal("one")
+        .with_class(codes::RESOLVE)
+        .with_message("one")
+        .with_message("two");
     assert_eq!(err.message(), "two");
-    assert_eq!(err.code(), None);
+    assert_eq!(err.code(), sc_error::standard::ERR_INTERNAL);
 }
 
 #[test]
@@ -113,29 +138,37 @@ fn source_is_reachable_through_std_error() {
 #[test]
 fn source_accepts_boxed_and_nested_errors() {
     let boxed: Box<dyn StdError + Send + Sync> = Box::new(Cause("boxed"));
-    assert_eq!(
-        codes::t_family().with_source(boxed).fields().sources.len(),
-        1
-    );
+    assert_eq!(codes::t_family().with_source(boxed).fields().cause.len(), 1);
     let inner = codes::t_missing("in").with_source(Cause("deep"));
     let outer = codes::t_family().with_source(inner);
     let fields = outer.fields();
-    let chain: Vec<String> = fields.sources.iter().map(ToString::to_string).collect();
-    assert_eq!(chain, ["cannot find in", "deep"]);
+    assert_eq!(fields.cause.len(), 1);
+    let sc_error::Cause::Error {
+        message, document, ..
+    } = &fields.cause[0]
+    else {
+        panic!("nested document")
+    };
+    assert_eq!(message, "cannot find in");
+    assert!(document.ends_with("\"cause\":[{\"message\":\"deep\"}]}"));
 }
 
 #[test]
 fn fields_reports_everything() {
     let err = codes::t_note("x").with_source(Cause("why"));
     let fields = err.fields();
-    assert_eq!(fields.code, Some(codes::T_NOTE));
+    assert_eq!(fields.code, codes::T_NOTE);
     assert_eq!(fields.class, codes::NOTICE);
     assert_eq!(fields.severity, Severity::Warning);
     assert_eq!(fields.message, "note x");
-    assert_eq!(fields.hint, "");
-    assert_eq!(fields.sources.len(), 1);
-    let bare = Error::uncoded(codes::NOTICE, "m").fields().code;
-    assert_eq!(bare, None);
+    assert_eq!(fields.hints, [""]);
+    assert_eq!(fields.cause.len(), 1);
+    let bare = sc_error::Error::internal("m")
+        .with_class(codes::NOTICE)
+        .with_message("m")
+        .fields()
+        .code;
+    assert_eq!(bare, sc_error::standard::ERR_INTERNAL);
 }
 
 #[test]
@@ -160,7 +193,7 @@ fn clone_shares_source_and_detail() {
     assert_eq!(copy.class(), codes::NOTICE);
     assert_eq!(copy.code(), err.code());
     assert_eq!(copy.detail::<Located>(), Some(&Located { line: 1 }));
-    assert_eq!(copy.fields().sources.len(), 1);
+    assert_eq!(copy.fields().cause.len(), 1);
 }
 
 #[test]
@@ -178,15 +211,18 @@ fn error_crosses_threads_and_boxes() {
 fn details_of_different_types_coexist_and_survive_clone() {
     let err = codes::t_family()
         .with_detail(Located { line: 1 })
-        .with_detail(String::from("chain"))
-        .with_detail(7_u32)
+        .with_detail(Chain(String::from("chain")))
+        .with_detail(Count(7))
         .with_detail(Located { line: 2 });
     assert_eq!(err.detail::<Located>(), Some(&Located { line: 2 }));
-    assert_eq!(err.detail::<String>().map(String::as_str), Some("chain"));
-    assert_eq!(err.detail::<u32>(), Some(&7));
+    assert_eq!(
+        err.detail::<Chain>().map(|value| value.0.as_str()),
+        Some("chain")
+    );
+    assert_eq!(err.detail::<Count>(), Some(&Count(7)));
     assert_eq!(err.detail::<u64>(), None);
     assert!(format!("{err:?}").contains("details: 3"));
-    assert_eq!(err.clone().detail::<u32>(), Some(&7));
+    assert_eq!(err.clone().detail::<Count>(), Some(&Count(7)));
 }
 
 #[test]

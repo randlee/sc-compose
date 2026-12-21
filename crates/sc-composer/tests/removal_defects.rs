@@ -72,10 +72,7 @@ fn yaml_block_depth_has_the_input_limit_code_for_both_sources() {
             &[],
         ))
         .unwrap_err();
-        assert_eq!(
-            error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-        );
+        assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
     }
 }
 
@@ -96,7 +93,7 @@ fn nested_yaml_duplicates_have_the_duplicate_code_for_both_sources() {
             .unwrap_err();
             assert_eq!(
                 error.code(),
-                Some(sc_composer::codes::ERR_EXTRACT_YAML_DUPLICATE_KEY)
+                sc_composer::codes::ERR_EXTRACT_YAML_DUPLICATE_KEY
             );
         }
     }
@@ -114,7 +111,7 @@ fn checked_render_does_not_hide_template_read_failure() {
         "missing template metadata must not silently use auto mode"
     );
     let error = checked.unwrap_err();
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_READ));
+    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_READ);
     assert!(error.source().is_some(), "retain native read cause");
 }
 

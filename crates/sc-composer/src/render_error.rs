@@ -98,6 +98,7 @@ pub(crate) fn located(
             .display()
             .to_string(),
     );
+    let error = error.with_detail(crate::IncludeChain(source.include_chain.clone()));
     detail.line = Some(source.line);
     detail.source = Some(source);
     relocate(error, detail)
@@ -184,7 +185,7 @@ mod tests {
         let error = Renderer::new()
             .render_named("inline", "{{ broken", ())
             .unwrap_err();
-        assert_eq!(error.code(), Some(codes::ERR_RENDER_TEMPLATE));
+        assert_eq!(error.code(), codes::ERR_RENDER_TEMPLATE);
         assert_eq!(error.to_string(), error.message());
     }
 
@@ -235,7 +236,7 @@ mod tests {
             .refusing_undefined()
             .render_named("inline", "{{ missing }}", ())
             .unwrap_err();
-        assert_eq!(error.code(), Some(codes::ERR_VAL_UNBOUND_VARIABLE));
+        assert_eq!(error.code(), codes::ERR_VAL_UNBOUND_VARIABLE);
         assert_eq!(error.class(), codes::RENDER);
     }
 }
