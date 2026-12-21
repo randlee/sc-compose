@@ -376,6 +376,141 @@
         "include_chain": "[<root file>]"
       },
       "regression_test": "crates/sc-compose/tests/error_contract.rs::every_case_matches_the_captured_contract"
+    },
+    {
+      "id": "sc-compose-beads-json-workflow.formula.json",
+      "case_id": "sc-compose-beads-json-workflow.formula.json",
+      "origin": "sc-compose:crates/sc-composer-beads/tests/fixtures/beads/json-workflow.formula.json.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this template syntax error as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-beads-json-workflow.formula.json",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "sc-compose-beads-toml-workflow.formula.toml",
+      "case_id": "sc-compose-beads-toml-workflow.formula.toml",
+      "origin": "sc-compose:crates/sc-composer-beads/tests/fixtures/beads/toml-workflow.formula.toml.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this template syntax error as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-beads-toml-workflow.formula.toml",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "sc-compose-diagram-report.html",
+      "case_id": "sc-compose-diagram-report.html",
+      "origin": "sc-compose:crates/sc-compose/assets/reports/templates/diagram/report.html.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this missing included template as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-diagram-report.html",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "sc-compose-release-under-epic-release.formula.toml",
+      "case_id": "sc-compose-release-under-epic-release.formula.toml",
+      "origin": "sc-compose:examples/beads/release-under-epic/release.formula.toml.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this template syntax error as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-release-under-epic-release.formula.toml",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "sc-compose-reverse-extract-markdown-delimiter-count.raw",
+      "case_id": "sc-compose-reverse-extract-markdown-delimiter-count.raw",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/markdown-delimiter-count.raw.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this template syntax error as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-reverse-extract-markdown-delimiter-count.raw",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
     }
   ]
 }

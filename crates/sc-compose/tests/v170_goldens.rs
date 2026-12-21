@@ -30,6 +30,11 @@ struct Case {
     code: Option<String>,
 }
 
+#[derive(serde::Deserialize)]
+struct ApprovedExceptions {
+    exceptions: Vec<serde_json::Value>,
+}
+
 const V170_COMMIT: &str = "f4fda4b9da1d515286152b86208917d6d2125407";
 
 fn v170_dir() -> PathBuf {
@@ -38,6 +43,51 @@ fn v170_dir() -> PathBuf {
 
 fn load_manifest() -> Manifest {
     serde_json::from_slice(&fs::read(v170_dir().join("manifest.json")).unwrap()).unwrap()
+}
+
+fn load_approved_exceptions() -> ApprovedExceptions {
+    let path = repo_root().join("tests/fixtures/render-regressions/approved-exceptions.json");
+    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+
+fn expected_diagnostic_code(
+    case: &Case,
+    exceptions: &ApprovedExceptions,
+) -> Result<String, String> {
+    let matches: Vec<_> = exceptions
+        .exceptions
+        .iter()
+        .filter(|entry| entry["case_id"].as_str() == Some(case.id.as_str()))
+        .collect();
+    match matches.as_slice() {
+        [] => case
+            .code
+            .clone()
+            .ok_or_else(|| format!("{} has no manifest diagnostic code", case.id)),
+        [entry] => {
+            let approved = entry["approved_value"]
+                .as_str()
+                .ok_or_else(|| format!("{} exception has no approved code", case.id))?;
+            if entry["id"].as_str() != Some(case.id.as_str())
+                || entry["origin"].as_str() != Some(case.origin.as_str())
+                || entry["field"].as_str() != Some("code")
+                || entry["v1.7.0_value"].as_str() != case.code.as_deref()
+                || entry["requirement"].as_str() != Some("FR-24.2")
+                || entry["approval"]["kind"].as_str() != Some("explicit-user")
+            {
+                return Err(format!(
+                    "{} exception does not match its approved case",
+                    case.id
+                ));
+            }
+            Ok(approved.to_owned())
+        }
+        _ => Err(format!("{} has duplicate approved exceptions", case.id)),
+    }
+}
+
+fn diagnostic_code_matches(case: &Case, actual: &str, exceptions: &ApprovedExceptions) -> bool {
+    expected_diagnostic_code(case, exceptions).is_ok_and(|expected| actual == expected)
 }
 
 fn run_case(
@@ -139,11 +189,67 @@ fn golden_manifest_matches_the_corpus_directory() {
 }
 
 #[test]
+fn approved_exceptions_name_unique_manifest_cases() {
+    let manifest = load_manifest();
+    let exceptions = load_approved_exceptions();
+    let case_ids: HashSet<_> = manifest.cases.iter().map(|case| case.id.as_str()).collect();
+    let mut exception_ids = HashSet::new();
+    for entry in &exceptions.exceptions {
+        if let Some(case_id) = entry["case_id"].as_str() {
+            assert!(
+                case_ids.contains(case_id),
+                "exception names unknown case {case_id}"
+            );
+            assert!(
+                exception_ids.insert(case_id),
+                "duplicate exception for {case_id}"
+            );
+        }
+    }
+}
+
+#[test]
+fn approved_codes_do_not_exempt_unlisted_or_stale_differences() {
+    let exceptions = load_approved_exceptions();
+    let approved_case = Case {
+        id: "sc-compose-beads-json-workflow.formula.json".to_owned(),
+        origin:
+            "sc-compose:crates/sc-composer-beads/tests/fixtures/beads/json-workflow.formula.json.j2"
+                .to_owned(),
+        exit: 2,
+        code: Some("ERR_RENDER_WRITE".to_owned()),
+    };
+    assert!(diagnostic_code_matches(
+        &approved_case,
+        "ERR_RENDER_TEMPLATE",
+        &exceptions
+    ));
+    assert!(!diagnostic_code_matches(
+        &approved_case,
+        "ERR_RENDER_WRITE",
+        &exceptions
+    ));
+
+    let unlisted_case = Case {
+        id: "unlisted-case".to_owned(),
+        origin: "unlisted/template.j2".to_owned(),
+        exit: 2,
+        code: Some("ERR_RENDER_WRITE".to_owned()),
+    };
+    assert!(!diagnostic_code_matches(
+        &unlisted_case,
+        "ERR_RENDER_TEMPLATE",
+        &exceptions
+    ));
+}
+
+#[test]
 fn candidate_matches_every_v170_golden() {
     let fixture_root = v170_dir();
     let corpus = fixture_root.join("corpus");
     let golden = fixture_root.join("golden");
     let manifest = load_manifest();
+    let exceptions = load_approved_exceptions();
     let mut failures = Vec::new();
 
     for case in &manifest.cases {
@@ -215,10 +321,18 @@ fn candidate_matches_every_v170_golden() {
             }
             match serde_json::from_slice::<serde_json::Value>(&json.stdout) {
                 Ok(value)
-                    if value["diagnostics"][0]["code"] == case.code.as_deref().unwrap_or("") => {}
+                    if value["diagnostics"][0]["code"]
+                        .as_str()
+                        .is_some_and(|actual| {
+                            expected_diagnostic_code(case, &exceptions)
+                                .is_ok_and(|expected| actual == expected)
+                        }) => {}
                 Ok(value) => failures.push(format!(
                     "{} ({}): diagnostic code {:?} != {:?}",
-                    case.id, case.origin, value["diagnostics"][0]["code"], case.code
+                    case.id,
+                    case.origin,
+                    value["diagnostics"][0]["code"],
+                    expected_diagnostic_code(case, &exceptions)
                 )),
                 Err(error) => failures.push(format!(
                     "{} ({}): invalid --json output: {error}",
