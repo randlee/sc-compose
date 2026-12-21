@@ -100,11 +100,11 @@ where
 }
 
 macro_rules! outcome_fns {
-    ($($(#[$attribute:meta])* $visibility:vis fn $name:ident($($args:tt)*) -> $value:ty $body:block)*) => {
+    ($($(#[$attribute:meta])* $visibility:vis fn $name:ident($($args:tt)*) -> $value:ty { $($body:tt)* })*) => {
         $(
             $(#[$attribute])*
             $visibility fn $name($($args)*) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
-                $crate::errors::guard(|| -> Result<$value, $crate::convert::Fail> { $body })
+                $crate::errors::guard(|| -> Result<$value, $crate::convert::Fail> { $($body)* })
             }
         )*
     };
@@ -569,7 +569,7 @@ mod tests {
 
 #[cfg(test)]
 mod outcome_tests {
-    use super::{PyScError, guard, outcome_fns};
+    use super::{PyScError, guard};
     use crate::convert::Fail;
     use pyo3::exceptions::{
         PyAttributeError, PyKeyboardInterrupt, PyMemoryError, PySystemExit, PyTypeError,

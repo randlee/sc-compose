@@ -244,7 +244,7 @@ outcome_fns! {
         let inner = sc_composer::render_loaded_template(request.inner.clone())?;
         let format = sc_composer::OutputFormat::from_template_path(Path::new(&inner.template_name));
         sc_composer::check_rendered_output(format, Path::new(&inner.template_name), &inner.rendered)
-            .map_err(|error| error.into_error())?;
+            .map_err(sc_composer::OutputCheckError::into_error)?;
         Ok(PyRenderedArtifact { inner })
     }
 
@@ -440,9 +440,9 @@ outcome_fns! {
     }
 
     #[pyfunction]
-    fn validate_input_value(value: &Bound<'_, PyAny>) -> () {
+    fn validate_input_value(value: &Bound<'_, PyAny>) -> Py<PyAny> {
         py_to_json_value_for("validate_input_value.value", value)?;
-        Ok(())
+        Ok(value.py().None())
     }
 
     #[pyfunction]

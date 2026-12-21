@@ -70,10 +70,11 @@ def test_composition_success_and_library_error_are_values(tmp_path):
     assert sc.validate_input_value({"nested": [1, True, None]}) is None
     result = sc.load_var_file(tmp_path / "absent.yaml")
     assert type(result) is sc.ScError
-    assert result.code == "ERR_CONFIG_VARFILE"
+    assert result.code == "ERR_IO"
     document = json.loads(result.to_json())
     assert document["cause"] == result.cause
-    assert result.cause
+    assert result.cause[0]["kind"] == "NotFound"
+    assert result.details["path"] == str(tmp_path / "absent.yaml")
 
 
 def test_composition_call_shape_errors_still_raise():
