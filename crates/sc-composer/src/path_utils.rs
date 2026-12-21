@@ -14,7 +14,7 @@ pub fn to_forward_slash(path: &Path) -> String {
 /// Plain paths stay bare so ordinary output is unchanged; anything else is quoted
 /// (single quotes on Unix and in PowerShell on Windows; not `cmd.exe`).
 pub(crate) fn shell_arg(path: &Path) -> String {
-    quote_shell_arg(&path.display().to_string(), cfg!(windows))
+    quote_shell_arg(&display_path(path).display().to_string(), cfg!(windows))
 }
 
 /// Characters PowerShell treats as a single quote (U+0027 and U+2018..=U+201B).
@@ -187,6 +187,15 @@ mod display_tests {
                 .to_string_lossy()
                 .starts_with(r"\\?\")
         );
+    }
+
+    #[test]
+    fn a_printed_command_path_has_no_verbatim_prefix() {
+        let root = temp_root("shell-arg-verbatim-path");
+        let canonical = root.canonicalize().unwrap();
+        let word = shell_arg(&canonical.join("main.md.j2"));
+        assert!(!word.contains(r"\\?\"), "{word}");
+        assert!(word.contains("main.md.j2"), "{word}");
     }
 
     #[test]
