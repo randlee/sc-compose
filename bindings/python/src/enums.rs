@@ -47,52 +47,31 @@ fn add_values(
     Ok(())
 }
 
-fn parse_enum<T: serde::de::DeserializeOwned>(
-    value: &str,
-    error: impl FnOnce() -> PyErr,
-) -> PyResult<T> {
-    T::deserialize(serde::de::value::StrDeserializer::<serde::de::value::Error>::new(value))
-        .map_err(|_error| error())
-}
-
-fn parse_mode<T: serde::de::DeserializeOwned>(
-    value: &str,
-    noun: &str,
-    expected: &str,
-) -> PyResult<T> {
-    parse_enum(value, || {
-        compose_error_to_pyerr(sc_error::Error::argument(noun, expected, value))
-    })
-}
-
 pub(crate) fn parse_runtime_kind(value: &Bound<'_, PyAny>) -> PyResult<RuntimeKind> {
-    parse_mode(
-        &value.extract::<String>()?,
-        "runtime kind",
-        "claude, codex, gemini, hermes or opencode",
-    )
+    let value: String = crate::convert::arg("enum.runtime", value)?;
+    sc_composer::parse_enum("runtime kind", &value, RuntimeKind::ALL)
+        .map_err(compose_error_to_pyerr)
 }
 
 pub(crate) fn parse_profile_kind(value: &Bound<'_, PyAny>) -> PyResult<ProfileKind> {
-    parse_mode(
-        &value.extract::<String>()?,
-        "profile kind",
-        "agent, command or skill",
-    )
+    let value: String = crate::convert::arg("enum.profile", value)?;
+    sc_composer::parse_enum("profile kind", &value, ProfileKind::ALL)
+        .map_err(compose_error_to_pyerr)
 }
 
 pub(crate) fn parse_unknown_variable_policy(value: &str) -> PyResult<UnknownVariablePolicy> {
-    parse_mode(value, "unknown-variable policy", "ignore, warn or error")
+    sc_composer::parse_enum("unknown-variable policy", value, UnknownVariablePolicy::ALL)
+        .map_err(compose_error_to_pyerr)
 }
 
 pub(crate) fn parse_json_escape_mode(value: &str) -> PyResult<JsonEscapeMode> {
-    parse_mode(value, "JSON escape mode", "legacy or auto")
+    sc_composer::parse_enum("JSON escape mode", value, JsonEscapeMode::ALL)
+        .map_err(compose_error_to_pyerr)
 }
 
 pub(crate) fn parse_extract_format(value: &str) -> PyResult<ExtractFormat> {
-    parse_enum(value, || {
-        compose_error_to_pyerr(sc_composer::codes::err_extract_format_unsupported(value))
-    })
+    sc_composer::parse_enum("extraction format", value, ExtractFormat::ALL)
+        .map_err(compose_error_to_pyerr)
 }
 
 #[cfg(test)]
@@ -193,7 +172,7 @@ mod tests {
     }
 
     #[test]
-    fn invalid_unknown_variable_policy_maps_to_config_error() {
+    fn invalid_unknown_variable_policy_returns_the_library_argument_error() {
         Python::initialize();
         Python::attach(|py| {
             let err = parse_unknown_variable_policy("bogus").unwrap_err();

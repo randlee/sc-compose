@@ -91,7 +91,6 @@ pub(crate) const DUPLICATE_YAML_MAPPING: &str = "duplicate YAML mapping key: {ke
 pub(crate) const YAML_TEMPLATE_IS: &str =
     "YAML template is not a supported known document: {message}";
 pub(crate) const YAML_PARSER_REJECTED: &str = "YAML parser rejected rendered input: {message}";
-pub(crate) const INVALID_LINT_ROOT: &str = "invalid template lint root";
 pub(crate) const OF_THE_PASS: &str = "{located}:{located2} of the pass {pass} input";
 
 /// Context for duplicate keys discovered in structured extraction input.

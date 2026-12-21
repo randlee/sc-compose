@@ -7,8 +7,8 @@ use pyo3::prelude::*;
 use sc_compose_packs::{Example, StoreKind, TemplateStore, load_examples};
 use sc_composer::to_forward_slash;
 
-use crate::convert::json_to_py;
-use crate::errors::parse_error;
+use crate::convert::{arg, arg_opt, json_to_py};
+use crate::errors::compose_error_to_pyerr;
 
 #[pyclass(name = "TemplateMeta", frozen, get_all)]
 struct PyTemplateMeta {
@@ -79,13 +79,12 @@ struct PyTemplateAddResult {
     changed: bool,
 }
 
-fn store(
-    py: Python<'_>,
-    explicit: Option<&Bound<'_, PyAny>>,
-    kind: StoreKind,
-) -> PyResult<TemplateStore> {
-    let cwd = std::env::current_dir().map_err(parse_error)?;
-    let mut context = sc_compose_config::LoadContext::from_process(cwd).map_err(parse_error)?;
+fn store(py: Python<'_>, explicit: Option<PathBuf>, kind: StoreKind) -> PyResult<TemplateStore> {
+    let cwd = std::env::current_dir().map_err(|error| {
+        compose_error_to_pyerr(sc_error::Error::io(std::path::Path::new("."), error))
+    })?;
+    let mut context = sc_compose_config::LoadContext::from_process(cwd.clone())
+        .map_err(|error| compose_error_to_pyerr(sc_error::Error::io(&cwd, error)))?;
     if let Some(path) = explicit {
         let key = match kind {
             StoreKind::Examples => sc_compose_config::DATA_DIR_ENV,
@@ -94,17 +93,17 @@ fn store(
         context.environment.retain(|(name, _)| name != key);
         context
             .environment
-            .push((key.into(), path.extract::<PathBuf>()?.into_os_string()));
+            .push((key.into(), path.into_os_string()));
     }
     let settings = sc_compose_config::load(&context);
     crate::config::warn_all(py, &settings.warnings)?;
-    TemplateStore::from_settings(&settings, kind)
-        .ok_or_else(|| parse_error("pack directory is unavailable"))
+    TemplateStore::from_settings(&settings, kind).map_err(compose_error_to_pyerr)
 }
 
 #[pyfunction]
 #[pyo3(signature = (*, data_dir=None))]
 fn list_examples(py: Python<'_>, data_dir: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<PyExample>> {
+    let data_dir: Option<PathBuf> = arg_opt("list_examples.data_dir", data_dir)?;
     load_examples(&store(py, data_dir, StoreKind::Examples)?)
         .map(|items| items.into_iter().map(PyExample::from).collect())
         .map_err(crate::errors::compose_error_to_pyerr)
@@ -114,10 +113,12 @@ fn list_examples(py: Python<'_>, data_dir: Option<&Bound<'_, PyAny>>) -> PyResul
 #[pyo3(signature = (name, *, data_dir=None))]
 fn suggest_example(
     py: Python<'_>,
-    name: &str,
+    name: &Bound<'_, PyAny>,
     data_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Option<String>> {
-    sc_compose_packs::suggest(&store(py, data_dir, StoreKind::Examples)?, name)
+    let name: String = arg("suggest_example.name", name)?;
+    let data_dir: Option<PathBuf> = arg_opt("suggest_example.data_dir", data_dir)?;
+    sc_compose_packs::suggest(&store(py, data_dir, StoreKind::Examples)?, &name)
         .map_err(crate::errors::compose_error_to_pyerr)
 }
 
@@ -125,11 +126,13 @@ fn suggest_example(
 #[pyo3(signature = (name, *, data_dir=None))]
 fn get_example(
     py: Python<'_>,
-    name: &str,
+    name: &Bound<'_, PyAny>,
     data_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Option<PyTemplatePack>> {
+    let name: String = arg("get_example.name", name)?;
+    let data_dir: Option<PathBuf> = arg_opt("get_example.data_dir", data_dir)?;
     store(py, data_dir, StoreKind::Examples)?
-        .get_example(name)
+        .get_example(&name)
         .map(|pack| pack.map(|inner| PyTemplatePack { inner }))
         .map_err(crate::errors::compose_error_to_pyerr)
 }
@@ -140,6 +143,7 @@ fn list_templates(
     py: Python<'_>,
     templates_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Vec<PyTemplateMeta>> {
+    let templates_dir: Option<PathBuf> = arg_opt("list_templates.templates_dir", templates_dir)?;
     store(py, templates_dir, StoreKind::Templates)?
         .list()
         .map(|items| items.into_iter().map(PyTemplateMeta::from).collect())
@@ -150,11 +154,13 @@ fn list_templates(
 #[pyo3(signature = (name, *, templates_dir=None))]
 fn get_template(
     py: Python<'_>,
-    name: &str,
+    name: &Bound<'_, PyAny>,
     templates_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Option<PyTemplatePack>> {
+    let name: String = arg("get_template.name", name)?;
+    let templates_dir: Option<PathBuf> = arg_opt("get_template.templates_dir", templates_dir)?;
     store(py, templates_dir, StoreKind::Templates)?
-        .get_template(name)
+        .get_template(&name)
         .map(|pack| pack.map(|inner| PyTemplatePack { inner }))
         .map_err(crate::errors::compose_error_to_pyerr)
 }
@@ -164,12 +170,14 @@ fn get_template(
 fn add_template(
     py: Python<'_>,
     source: &Bound<'_, PyAny>,
-    name: Option<&str>,
+    name: Option<&Bound<'_, PyAny>>,
     templates_dir: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyTemplateAddResult> {
-    let source = source.extract::<PathBuf>()?;
+    let name: Option<String> = arg_opt("add_template.name", name)?;
+    let templates_dir: Option<PathBuf> = arg_opt("add_template.templates_dir", templates_dir)?;
+    let source: PathBuf = arg("add_template.source", source)?;
     let value = store(py, templates_dir, StoreKind::Templates)?
-        .add(&source, name)
+        .add(&source, name.as_deref())
         .map_err(crate::errors::compose_error_to_pyerr)?;
     Ok(PyTemplateAddResult {
         name: value.name,

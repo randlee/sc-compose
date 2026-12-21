@@ -160,7 +160,7 @@ pub(crate) fn row_stage(code: Code) -> Option<BeadStage> {
         .find(|candidate| candidate.as_str() == stage)
 }
 
-/// Return the stage this error belongs to, or `None` for a request error found before any stage ran.
+/// Return the stored or code-declared stage, or `None` when neither is assigned.
 #[must_use]
 pub fn error_stage(error: &Error) -> Option<BeadStage> {
     error
@@ -427,7 +427,10 @@ pub fn direct_failure(code: Code, path: &Path, source: Box<dyn StdError + Send +
 
 /// A template path could not be normalized safely.
 #[must_use]
-pub fn template_path_invalid(path: &Path, source: Option<std::io::Error>) -> Error {
+pub fn template_path_invalid(
+    path: &Path,
+    source: Option<Box<dyn StdError + Send + Sync>>,
+) -> Error {
     with_source_opt(codes::beads_template_path_invalid(path.display()), source)
 }
 

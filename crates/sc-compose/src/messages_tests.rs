@@ -9,7 +9,6 @@ mod tests {
     /// `(template, sample arguments, text the former format! produced)`.
     #[rustfmt::skip]
     const ROWS: &[(&str, &[&str], &str)] = &[
-        (m::FAILED_TO_DETERMINE, &["<name>"], "failed to determine <name>"),
         (m::INVALID_PASS_NUMBER, &["<value>", "<error>"], "invalid pass number `<value>`: <error>"),
         (m::ACTIVE_LOG_PATH, &["<to_forward_slash>"], "active_log_path: <to_forward_slash>"),
         (m::DROPPED_EVENTS_TOTAL, &["<health>"], "dropped_events_total: <health>"),
@@ -18,7 +17,6 @@ mod tests {
         (m::MAINTENANCE_STATE, &["<maintenance_state_text>"], "maintenance_state: <maintenance_state_text>"),
         (m::LAST_ERROR, &["<last_error>"], "last_error: <last_error>"),
         (m::EPHEMERAL_REMOVED_WHEN, &["<text>"], "<text> (ephemeral: removed when this command exited)"),
-        (m::USE_A_VALID, &["<filter_name>"], "use a valid <filter_name> variable name"),
     ];
 
     #[test]

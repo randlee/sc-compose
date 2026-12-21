@@ -3,7 +3,7 @@ use sc_composer::CompositionObserver;
 use crate::CommandError;
 use crate::cli::{TemplatesAddArgs, TemplatesArgs};
 use crate::commands::compose::execute_render;
-use crate::commands::{emit, pack_not_found_error, print_pack_list, store_root_error};
+use crate::commands::{emit, pack_not_found_error, print_pack_list};
 use crate::render_request::{build_named_request, read_block_pair};
 use sc_compose_packs::{StoreKind, TemplateStore};
 use sc_composer::to_forward_slash;
@@ -11,15 +11,8 @@ use sc_composer::to_forward_slash;
 fn templates_store(
     context: &crate::config_context::CommandContext,
 ) -> Result<TemplateStore, CommandError> {
-    TemplateStore::from_settings(&context.settings, StoreKind::Templates).ok_or_else(|| {
-        store_root_error(
-            sc_error::fill(
-                crate::messages::FAILED_TO_DETERMINE,
-                &[&"platform user-data directory"],
-            ),
-            sc_compose_config::TEMPLATE_DIR_ENV,
-        )
-    })
+    TemplateStore::from_settings(&context.settings, StoreKind::Templates)
+        .map_err(CommandError::from)
 }
 
 pub(crate) fn run_templates_list(
@@ -87,13 +80,16 @@ mod injected_settings_tests {
             json: false,
             passes: Vec::new(),
             settings,
-            enforced_root: std::path::PathBuf::new(),
             diagnostics: Vec::new(),
             prepared_bead: std::cell::RefCell::new(None),
         };
         let error = super::templates_store(&context).unwrap_err();
         assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
         assert_eq!(error.error.code(), sc_error::standard::ERR_ARGUMENT);
+        assert_eq!(
+            error.error.message(),
+            "failed to determine platform user-data directory"
+        );
         assert!(
             matches!(&error.error.detail::<sc_composer::RecoveryHints>().unwrap().0[0].kind,
             sc_composer::RecoveryHintKind::ReviewConfiguration { key }

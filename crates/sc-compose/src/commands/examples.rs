@@ -12,18 +12,7 @@ use sc_compose_packs::{StoreKind, TemplateStore, load_examples, suggest};
 fn examples_store(
     context: &crate::config_context::CommandContext,
 ) -> Result<TemplateStore, CommandError> {
-    TemplateStore::from_settings(&context.settings, StoreKind::Examples).ok_or_else(|| {
-        CommandError::with_exit(
-            sc_error::Error::internal("failed to determine executable directory")
-                .with_hint("review configuration: set SC_COMPOSE_DATA_DIR")
-                .with_detail(RecoveryHints(vec![RecoveryHint::new(
-                    RecoveryHintKind::ReviewConfiguration {
-                        key: "set SC_COMPOSE_DATA_DIR".into(),
-                    },
-                )])),
-            crate::exit_codes::USAGE_FAIL,
-        )
-    })
+    TemplateStore::from_settings(&context.settings, StoreKind::Examples).map_err(CommandError::from)
 }
 
 pub(crate) fn run_examples_list(
@@ -117,19 +106,22 @@ mod injected_settings_tests {
             json: false,
             passes: Vec::new(),
             settings,
-            enforced_root: std::path::PathBuf::new(),
             diagnostics: Vec::new(),
             prepared_bead: std::cell::RefCell::new(None),
         };
         let error = super::examples_store(&context).unwrap_err();
         assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
-        assert_eq!(error.error.code(), sc_error::standard::ERR_INTERNAL);
+        assert_eq!(error.error.code(), sc_error::standard::ERR_ARGUMENT);
+        assert_eq!(
+            error.error.message(),
+            "failed to determine executable directory"
+        );
         assert!(
             matches!(&error.error.detail::<sc_composer::RecoveryHints>().unwrap().0[0].kind,
             sc_composer::RecoveryHintKind::ReviewConfiguration { key }
                 if key == "set SC_COMPOSE_DATA_DIR")
         );
         let document: serde_json::Value = serde_json::from_str(&error.error.to_json()).unwrap();
-        assert_eq!(document["code"], "ERR_INTERNAL");
+        assert_eq!(document["code"], "ERR_ARGUMENT");
     }
 }

@@ -2910,28 +2910,34 @@ fn json_escape_diagnostic_preserves_configured_root_paths() {
         .run();
     assert!(!output.status.success());
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let diagnostics = envelope["diagnostics"].as_array().unwrap();
-    let message = diagnostics
+    let error = &envelope["diagnostics"][0];
+    assert_eq!(error["code"], "ERR_INCLUDE_ESCAPE");
+    assert!(
+        !error["message"]
+            .as_str()
+            .unwrap()
+            .contains("Allowed roots:")
+    );
+    let roots = error["details"]["allowed_roots"].as_array().unwrap();
+    let configured_peer = roots
         .iter()
-        .filter_map(|item| item["message"].as_str())
-        .find(|message| message.contains("peer:"))
-        .expect("root report");
+        .find(|item| item["name"] == "peer")
+        .expect("configured peer root");
+    assert_eq!(
+        configured_peer,
+        &serde_json::json!({
+            "name": "peer",
+            "path": root.join("..").join("peer"),
+            // isolated_config_command makes this directory HOME, so the file is the user layer.
+            "source": format!("user:{}", root.join(".sc/sc-compose.toml").display()),
+        })
+    );
     #[cfg(windows)]
-    assert!(!message.contains(r"\\?\"), "{message}");
     assert!(
-        message.contains(&root.join("..").join("peer").display().to_string()),
-        "{message}"
+        !configured_peer["path"].as_str().unwrap().contains(r"\\?\"),
+        "{configured_peer}"
     );
-    assert!(
-        message.contains(
-            &root
-                .join(".sc")
-                .join("sc-compose.toml")
-                .display()
-                .to_string()
-        ),
-        "{message}"
-    );
+    assert!(error["details"].get("skipped_roots").is_none());
 }
 
 #[test]

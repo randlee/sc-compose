@@ -93,6 +93,13 @@
             "severity": "error",
             "message": "",
             "details": {
+              "allowed_roots": [
+                {
+                  "name": "root",
+                  "path": "<ROOT>/repo",
+                  "source": "enforced root"
+                }
+              ],
               "include_chain": [
                 "<ROOT>/repo/template.md.j2"
               ]
@@ -152,6 +159,13 @@
             "severity": "error",
             "message": "",
             "details": {
+              "allowed_roots": [
+                {
+                  "name": "root",
+                  "path": "<ROOT>/root",
+                  "source": "enforced root"
+                }
+              ],
               "attempted_paths": [
                 "<ROOT>/root/.claude/agents/only.md"
               ]
@@ -470,10 +484,19 @@
         "diagnostics": [],
         "payload": {
           "error": {
-            "cause": [{"kind": "NotFound", "message": "<IO_CAUSE>", "os_error": "<OS_ERROR>"}],
+            "cause": [{
+              "schema": "sc-error/1",
+              "code": "ERR_IO",
+              "class": "IO",
+              "severity": "error",
+              "message": "",
+              "details": {"path": "<ROOT>/missing-workspace"},
+              "hints": ["Check that the path in details exists, is the right kind of file and is readable or writable by this user, then retry."],
+              "cause": [{"kind": "NotFound", "message": "<IO_CAUSE>", "os_error": "<OS_ERROR>"}]
+            }],
             "class": "REQUEST",
             "code": "BEADS_TEMPLATE_PATH_INVALID",
-            "details": {},
+            "details": {"stage": "request"},
             "hints": ["Check that the template path and its parent exist and are accessible from the working directory."],
             "message": "",
             "schema": "sc-error/1",
@@ -554,13 +577,12 @@
             "details": {
               "argument": {
                 "name": "include",
-                "expected": "a valid variable name",
+                "expected": "a non-empty name containing only ASCII letters, digits, '.', '_' or '-'",
                 "given": "bad/name"
               }
             },
             "hints": [
-              "review configuration: use a valid include variable name",
-              "Pass `include` as a valid variable name."
+              "Pass `include` as a non-empty name containing only ASCII letters, digits, '.', '_' or '-'."
             ],
             "cause": []
           }

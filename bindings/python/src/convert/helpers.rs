@@ -1,40 +1,27 @@
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::PyString;
 
-use crate::errors::validation_error_with_message;
+use super::{Fail, arg_error};
 
-pub(super) fn expect_dict<'py>(
-    value: &'py Bound<'py, PyAny>,
-    message: &str,
-) -> PyResult<&'py Bound<'py, PyDict>> {
-    let given = value.get_type().name()?;
-    value
-        .cast::<PyDict>()
-        .map_err(|_error| validation_error_with_message("a Python dict", &given, message))
-}
-
-pub(super) fn extract_string_key(value: &Bound<'_, PyAny>, message: &str) -> PyResult<String> {
-    let given = value.get_type().name()?;
-    value
-        .extract::<String>()
-        .map_err(|_error| validation_error_with_message("string dict keys", &given, message))
-}
-
-/// Convert an optional iterable without restricting its Python iterable protocol.
-pub(crate) fn collect_optional<T>(
-    value: Option<&Bound<'_, PyAny>>,
-    mut convert: impl FnMut(&Bound<'_, PyAny>) -> PyResult<T>,
-) -> PyResult<Vec<T>> {
+/// Convert a caller iterable once; stop at the first conversion or protocol error.
+pub(crate) fn collect_optional<'py, T, E: From<Fail>>(
+    id: &'static str,
+    value: Option<&Bound<'py, PyAny>>,
+    mut convert: impl FnMut(&Bound<'py, PyAny>) -> Result<T, E>,
+) -> Result<Vec<T>, E> {
     let Some(value) = value else {
         return Ok(Vec::new());
     };
-    // A string iterates into characters: a list-of-things argument given one is a shape error.
-    if value.is_instance_of::<pyo3::types::PyString>() {
-        return Err(validation_error_with_message(
-            "a non-string iterable",
-            "str",
-            "expected a list, not a string",
-        ));
+    if value.is_instance_of::<PyString>() {
+        return Err(arg_error(id, value, None).into());
     }
-    value.try_iter()?.map(|item| convert(&item?)).collect()
+    let iterator = value
+        .try_iter()
+        .map_err(|cause| E::from(arg_error(id, value, cause)))?;
+    iterator
+        .map(|item| {
+            let item = item.map_err(|cause| E::from(arg_error(id, value, cause)))?;
+            convert(&item)
+        })
+        .collect()
 }

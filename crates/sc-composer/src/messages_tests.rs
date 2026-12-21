@@ -33,7 +33,6 @@ mod tests {
         (Template::Text(crate::codes::ERR_JSON_MODE_CONTRACT.message()), &["<expression>"], "quoted JSON placeholder `<expression>` is incompatible with auto escape mode; migrate to a bare placeholder. See docs/migration/json-escape-mode.md"),
         (Template::Text(crate::codes::WARN_JSON_QUOTED_PLACEHOLDER.message()), &["<expression>"], "quoted JSON placeholder `<expression>` is too complex to classify safely; migrate to a bare placeholder or an explicit raw JSON field"),
         (Template::Text(m::ENVIRONMENT_VARIABLE), &["<name>"], "environment variable `<name>`"),
-        (Template::Text(m::INVALID_LINT_ROOT), &[], "invalid template lint root"),
         (Template::Text(m::DEPLOYED_FILE_IS), &["<deployed_path>"], "deployed file is not valid UTF-8 text: <deployed_path>"),
         (Template::Text(m::USE_ONE_OF), &["<BUILTIN_VARIABLE_NAMES>"], "use one of <BUILTIN_VARIABLE_NAMES>"),
         (Template::Text(m::FAILED_TO_WRITE), &["<output>"], "failed to write <output>"),

@@ -110,8 +110,56 @@ impl fmt::Display for CommandError {
         for hint in &fields.hints {
             write!(f, "\nrecovery: {}", format_recovery_hint(hint))?;
         }
+        if self.show_allowed_roots {
+            let roots = detail_list(&fields, "allowed_roots");
+            let skipped = detail_list(&fields, "skipped_roots");
+            if !roots.is_empty() || !skipped.is_empty() {
+                write!(f, "\nAllowed roots:")?;
+                for root in roots {
+                    let name = detail_text(root, "name")
+                        .map(|name| format!("{name}: "))
+                        .unwrap_or_default();
+                    let source = detail_text(root, "source")
+                        .map(|source| format!(" ({source})"))
+                        .unwrap_or_default();
+                    write!(
+                        f,
+                        "\n{name}{}{source}",
+                        detail_text(root, "path").unwrap_or_default()
+                    )?;
+                }
+                for root in skipped {
+                    write!(
+                        f,
+                        "\n{}, skipped",
+                        detail_text(root, "reason").unwrap_or_default()
+                    )?;
+                }
+            }
+        }
         Ok(())
     }
+}
+
+fn detail_list<'a>(fields: &'a sc_error::ErrorFields<'_>, name: &str) -> &'a [sc_error::Field] {
+    fields
+        .details
+        .iter()
+        .find_map(|(key, value)| match value {
+            sc_error::Field::List(items) if *key == name => Some(items.as_slice()),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+fn detail_text<'a>(field: &'a sc_error::Field, name: &str) -> Option<&'a str> {
+    let sc_error::Field::Object(entries) = field else {
+        return None;
+    };
+    entries.iter().find_map(|(key, value)| match value {
+        sc_error::Field::Text(text) if key == name => Some(text.as_str()),
+        _ => None,
+    })
 }
 
 impl std::error::Error for CommandError {}

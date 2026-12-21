@@ -11,6 +11,7 @@ pub(crate) fn run_lint(
 ) -> Result<i32, CommandError> {
     let policy = sc_composer::ComposePolicy {
         allowed_roots: context.confining_roots(),
+        resolver_policy: context.resolver_policy(),
         ..sc_composer::ComposePolicy::default()
     };
     let root = if args.templates.is_empty() {

@@ -40,14 +40,7 @@ impl TemplateInitPass {
     ) -> Result<Self, ComposeError> {
         let variables = pairs
             .into_iter()
-            .map(|(name, value)| {
-                VariableName::new(name.clone())
-                    .map(|name| (name, value))
-                    .map_err(|error| {
-                        sc_error::Error::argument("variable name", "a valid variable name", &name)
-                            .with_source(error)
-                    })
-            })
+            .map(|(name, value)| VariableName::new(name).map(|name| (name, value)))
             .collect::<Result<_, _>>()?;
         Ok(Self {
             pass_number,

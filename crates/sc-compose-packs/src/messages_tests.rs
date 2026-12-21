@@ -10,7 +10,6 @@ mod tests {
         (m::SAMPLE_VARS_JSON, &["<meta>"], "<meta>.sample-vars.json"),
         (m::EXAMPLE_PACK_NAME, &["<name>", "<paths>"], "example pack name `<name>` is ambiguous between <paths>"),
         (m::FAILED_TO_PARSE, &["<manifest_path>"], "failed to parse <manifest_path>"),
-        (m::INVALID_TEMPLATE_JSON, &["<key>", "<error>"], "invalid template.json input_defaults key `<key>`: <error>"),
         (m::PACK_NOT_RENDERABLE, &["<name>", "2"], "template pack <name> is not renderable because it has 2 root-level `*.j2` files"),
         (m::PACK_ROLLBACK_FAILED, &["<path>", "<cleanup>"], "failed to remove partial import <path>: <cleanup>"),
     ];

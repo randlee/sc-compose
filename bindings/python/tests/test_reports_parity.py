@@ -102,17 +102,19 @@ def test_reports_cli_parity(tmp_path: Path, operation: str, sc_compose_cli: Path
 
 def test_report_failures_keep_cli_codes(tmp_path: Path, sc_compose_cli: Path) -> None:
     _cli_payload(sc_compose_cli, "reports", "init", "--root", str(tmp_path), "--json")
-    with pytest.raises(sc_compose.ScConfigError) as caught:
+    with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.reports_verify(tmp_path)
     output = _cli_run(sc_compose_cli, "reports", "verify", "--root", str(tmp_path), "--json")
     assert output.returncode != 0
-    assert caught.value.code == json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_CONFIG_PARSE"
-    with pytest.raises(sc_compose.ScConfigError) as missing:
+    assert caught.value.code == json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_ARGUMENT"
+    with pytest.raises(sc_compose.ScComposeError) as missing:
         sc_compose.report_render_many(tmp_path, id="none", glob="*.txt", output_dir="out")
-    assert missing.value.code == "ERR_CONFIG_PARSE"
+    assert missing.value.code == "ERR_ARGUMENT"
+    assert missing.value.recovery_hints == ["Pass `template selector` as a non-empty selector."]
     assert not (tmp_path / "out").exists()
-    with pytest.raises(sc_compose.ScConfigError):
+    with pytest.raises(sc_compose.ScComposeError) as conflicting:
         sc_compose.report_render_many(tmp_path, id="both", glob="*.txt", output_dir="out", template="one", family="two")
+    assert conflicting.value.code == "ERR_ARGUMENT"
 
 
 def test_reports_smoke_uses_configured_allowed_roots(
@@ -162,12 +164,15 @@ def test_reports_write_failure_keeps_render_error(tmp_path: Path, sc_compose_cli
 
 
 def test_report_catalog_error_message_is_the_context_and_the_cause_holds_the_detail(tmp_path: Path) -> None:
-    with pytest.raises(sc_compose.ScConfigError) as caught:
+    with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.report_catalog(tmp_path)
-    assert caught.value.code == "ERR_CONFIG_PARSE"
+    assert type(caught.value) is sc_compose.ScComposeError
+    assert caught.value.code == "ERR_IO"
     assert caught.value.message == "failed to load the report catalog"
-    assert isinstance(caught.value.__cause__, Exception)
-    assert "failed to read report catalog" in str(caught.value.__cause__)
+    cause = caught.value.__cause__
+    assert isinstance(cause, Exception)
+    assert str(cause) == f"I/O failed: failed to access {tmp_path / 'reports/catalog/reports.toml'}"
+    assert isinstance(cause.__cause__, FileNotFoundError)
 
 
 def test_reports_output_directory_error_matches_cli(tmp_path: Path, sc_compose_cli: Path) -> None:

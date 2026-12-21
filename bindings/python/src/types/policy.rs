@@ -8,11 +8,11 @@ use sc_composer::{
 use std::path::PathBuf;
 
 use crate::convert::{
-    extract_allowed_roots, extract_metadata_map, extract_pass_configs, extract_profile_name,
-    extract_var_map, extract_variable_names, json_to_py,
+    arg, arg_opt, arg_or, extract_allowed_roots, extract_metadata_map, extract_pass_configs,
+    extract_profile_name, extract_var_map, extract_variable_names, json_to_py,
 };
 use crate::enums::{parse_json_escape_mode, parse_profile_kind, parse_unknown_variable_policy};
-use crate::errors::{compose_error_to_pyerr, parse_error, validation_error_with_message};
+use crate::errors::compose_error_to_pyerr;
 
 pub(crate) fn python_string_repr(py: Python<'_>, value: &str) -> PyResult<String> {
     PyString::new(py, value).repr()?.extract()
@@ -88,12 +88,11 @@ pub(crate) struct PyVariableName {
 #[pymethods]
 impl PyVariableName {
     #[new]
-    fn new(value: &str) -> PyResult<Self> {
+    fn new(value: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let value: String = arg("VariableName.value", value)?;
         VariableName::new(value)
             .map(|inner| Self { inner })
-            .map_err(|error| {
-                validation_error_with_message("a non-empty variable identifier", value, error)
-            })
+            .map_err(compose_error_to_pyerr)
     }
 
     fn __str__(&self) -> String {
@@ -114,19 +113,11 @@ pub(crate) struct PyProfileName {
 #[pymethods]
 impl PyProfileName {
     #[new]
-    pub(crate) fn new(value: &str) -> PyResult<Self> {
+    pub(crate) fn new(value: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let value: String = arg("ProfileName.value", value)?;
         sc_composer::ProfileName::new(value)
             .map(|inner| Self { inner })
-            .map_err(|error| {
-                compose_error_to_pyerr(
-                    sc_error::Error::argument(
-                        "profile",
-                        "a non-empty name without path separators",
-                        value,
-                    )
-                    .with_message(error.to_string()),
-                )
-            })
+            .map_err(compose_error_to_pyerr)
     }
 
     fn __str__(&self) -> String {
@@ -148,14 +139,14 @@ pub(crate) struct PyConfiningRoot {
 impl PyConfiningRoot {
     #[new]
     fn new(path: &Bound<'_, PyAny>) -> PyResult<Self> {
-        let path = path.extract::<PathBuf>()?;
+        let path: PathBuf = arg("ConfiningRoot.path", path)?;
         ConfiningRoot::new(&path)
             .map(|inner| Self { inner })
-            .map_err(parse_error)
+            .map_err(compose_error_to_pyerr)
     }
 
     fn confine(&self, candidate: &Bound<'_, PyAny>) -> PyResult<String> {
-        let candidate = candidate.extract::<PathBuf>()?;
+        let candidate: PathBuf = arg("ConfiningRoot.confine.candidate", candidate)?;
         self.inner
             .confine(candidate)
             .map(|path| path.display().to_string())
@@ -196,7 +187,7 @@ impl PyComposeMode {
     fn file(template_path: &Bound<'_, PyAny>) -> PyResult<Self> {
         Ok(Self {
             inner: ComposeMode::File {
-                template_path: template_path.extract::<PathBuf>()?,
+                template_path: arg("ComposeMode.file.template_path", template_path)?,
             },
         })
     }
@@ -256,28 +247,33 @@ py_getters! {
     }
     extra {
         #[new]
-        #[pyo3(signature = (strict_undeclared_variables=false, unknown_variable_policy="ignore", unbound_variable_policy=None, max_include_depth=32, allowed_roots=None, passes=None, json_escape_mode=None))]
+        #[pyo3(signature = (strict_undeclared_variables=None, unknown_variable_policy=None, unbound_variable_policy=None, max_include_depth=None, allowed_roots=None, passes=None, json_escape_mode=None), text_signature = "(strict_undeclared_variables=False, unknown_variable_policy='ignore', unbound_variable_policy=None, max_include_depth=32, allowed_roots=None, passes=None, json_escape_mode=None)")]
         fn new(
-            strict_undeclared_variables: bool,
-            unknown_variable_policy: &str,
-            unbound_variable_policy: Option<&str>,
-            max_include_depth: u16,
+            strict_undeclared_variables: Option<&Bound<'_, PyAny>>,
+            unknown_variable_policy: Option<&Bound<'_, PyAny>>,
+            unbound_variable_policy: Option<&Bound<'_, PyAny>>,
+            max_include_depth: Option<&Bound<'_, PyAny>>,
             allowed_roots: Option<&Bound<'_, PyAny>>,
             passes: Option<&Bound<'_, PyAny>>,
-            json_escape_mode: Option<&str>,
+            json_escape_mode: Option<&Bound<'_, PyAny>>,
         ) -> PyResult<Self> {
+            let strict_undeclared_variables = arg_or("ComposePolicy.strict_undeclared_variables", strict_undeclared_variables, false)?;
+            let unknown_variable_policy: String = arg_or("ComposePolicy.unknown_variable_policy", unknown_variable_policy, "ignore".to_owned())?;
+            let unbound_variable_policy: Option<String> = arg_opt("ComposePolicy.unbound_variable_policy", unbound_variable_policy)?;
+            let max_include_depth = arg_or("ComposePolicy.max_include_depth", max_include_depth, 32_u16)?;
+            let json_escape_mode: Option<String> = arg_opt("ComposePolicy.json_escape_mode", json_escape_mode)?;
             Ok(Self {
                 inner: ComposePolicy {
                     strict_undeclared_variables,
-                    unknown_variable_policy: parse_unknown_variable_policy(unknown_variable_policy)?,
+                    unknown_variable_policy: parse_unknown_variable_policy(&unknown_variable_policy)?,
                     unbound_variable_policy: unbound_variable_policy
-                        .map(parse_unknown_variable_policy)
+                        .as_deref().map(parse_unknown_variable_policy)
                         .transpose()?,
                     max_include_depth: sc_composer::IncludeDepth::new(max_include_depth),
-                    allowed_roots: extract_allowed_roots(allowed_roots)?,
+                    allowed_roots: extract_allowed_roots("ComposePolicy.allowed_roots", allowed_roots)?,
                     resolver_policy: ResolverPolicy::default(),
-                    passes: extract_pass_configs(passes)?,
-                    json_escape_mode: json_escape_mode.map(parse_json_escape_mode).transpose()?,
+                    passes: extract_pass_configs("ComposePolicy.passes", passes)?,
+                    json_escape_mode: json_escape_mode.as_deref().map(parse_json_escape_mode).transpose()?,
                 },
             })
         }
@@ -317,19 +313,21 @@ py_getters! {
         #[new]
         #[pyo3(signature = (pass_number, required_variables=None, defaults=None, metadata=None))]
         fn new(
-            pass_number: u8,
+            pass_number: &Bound<'_, PyAny>,
             required_variables: Option<&Bound<'_, PyAny>>,
             defaults: Option<&Bound<'_, PyAny>>,
             metadata: Option<&Bound<'_, PyAny>>,
         ) -> PyResult<Self> {
+            let pass_number = arg("PassConfig.pass_number", pass_number)?;
             Ok(Self {
                 inner: PassConfig {
                     pass_number: sc_composer::normalize_pass_number(pass_number),
                     required_variables: extract_variable_names(
+                        "PassConfig.required_variables",
+                        "convert.variable_names.item",
                         required_variables,
-                        "required_variables",
                     )?,
-                    defaults: extract_var_map(defaults)?,
+                    defaults: extract_var_map("PassConfig.defaults", defaults)?,
                     metadata: extract_metadata_map(metadata)?,
                 },
             })
@@ -399,7 +397,6 @@ mod tests {
             },
         };
         let request = PyComposeRequest {
-            root_report: Vec::new(),
             inner: ComposeRequest {
                 runtime: Some(sc_composer::RuntimeKind::Claude),
                 mode: mode.inner.clone(),

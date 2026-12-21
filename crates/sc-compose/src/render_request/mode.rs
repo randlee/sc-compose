@@ -16,7 +16,7 @@ pub(super) fn build_mode(args: &CommonArgs) -> Result<ComposeMode, CommandError>
 }
 
 pub(crate) fn build_root(root: &std::path::Path) -> Result<ConfiningRoot, CommandError> {
-    ConfiningRoot::new(root).map_err(|source| CommandError::new(sc_error::Error::io(root, source)))
+    ConfiningRoot::new(root).map_err(CommandError::new)
 }
 
 pub(super) fn required_file_path(args: &CommonArgs) -> Result<std::path::PathBuf, CommandError> {
@@ -39,16 +39,7 @@ pub(super) fn required_profile_name(
             CommandError::new(sc_error::Error::usage("--agent/--agent-type is required in profile mode")
                 .with_hint("review configuration: pass --agent or --agent-type when --mode profile is selected"))
         })?;
-    sc_composer::ProfileName::new(name.clone()).map_err(|_error| {
-        CommandError::new(
-            sc_error::Error::argument(
-                "agent",
-                "an alphanumeric profile name with . _ or - only",
-                name,
-            )
-            .with_hint("review configuration: use an alphanumeric profile name with . _ or - only"),
-        )
-    })
+    sc_composer::ProfileName::new(name).map_err(CommandError::new)
 }
 
 pub(super) const fn profile_kind(kind: Kind) -> ProfileKind {

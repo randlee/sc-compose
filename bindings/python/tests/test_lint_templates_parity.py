@@ -109,5 +109,7 @@ def test_native_lint_signature_and_generator_inputs_stay_compatible(tmp_path: Pa
     listed = sc_compose.lint_templates([template], root=tmp_path)
     generated = sc_compose.lint_templates((path for path in [template]), root=tmp_path)
     assert _wheel_report(generated) == _wheel_report(listed)
-    with pytest.raises(TypeError):
+    with pytest.raises(sc_compose.ScComposeError) as invalid:
         sc_compose.lint_templates(42, root=tmp_path)
+    assert invalid.value.code == "ERR_ARGUMENT"
+    assert invalid.value.message == "argument `templates` must be an iterable of paths; got int"

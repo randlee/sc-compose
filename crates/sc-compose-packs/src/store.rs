@@ -1,6 +1,5 @@
 use crate::messages::{
-    EXAMPLE_PACK_NAME, FAILED_TO_PARSE, INVALID_TEMPLATE_JSON, PACK_NOT_RENDERABLE,
-    PACK_ROLLBACK_FAILED,
+    EXAMPLE_PACK_NAME, FAILED_TO_PARSE, PACK_NOT_RENDERABLE, PACK_ROLLBACK_FAILED,
 };
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -66,14 +65,31 @@ struct TemplateManifest {
 }
 
 impl TemplateStore {
-    /// Select the store directory from a settings snapshot, if available.
-    #[must_use]
-    pub fn from_settings(settings: &sc_compose_config::Settings, kind: StoreKind) -> Option<Self> {
-        let source_dir = match kind {
-            StoreKind::Examples => settings.examples_dir(),
-            StoreKind::Templates => settings.templates_dir.clone(),
-        }?;
-        Some(Self { source_dir, kind })
+    /// Select the store directory from a settings snapshot.
+    ///
+    /// # Errors
+    /// Returns `ERR_ARGUMENT` when configuration cannot supply the selected store.
+    pub fn from_settings(settings: &sc_compose_config::Settings, kind: StoreKind) -> Result<Self> {
+        let (source_dir, env_var, message) = match kind {
+            StoreKind::Examples => (
+                settings.examples_dir(),
+                sc_compose_config::DATA_DIR_ENV,
+                "failed to determine executable directory",
+            ),
+            StoreKind::Templates => (
+                settings.templates_dir.clone(),
+                sc_compose_config::TEMPLATE_DIR_ENV,
+                "failed to determine platform user-data directory",
+            ),
+        };
+        let source_dir = source_dir.ok_or_else(|| {
+            review(
+                sc_error::Error::argument(env_var, "a directory path", "unavailable")
+                    .with_message(message),
+                &format!("set {env_var}"),
+            )
+        })?;
+        Ok(Self { source_dir, kind })
     }
 
     /// Create an example store at the resolved examples directory.
@@ -405,16 +421,7 @@ fn validate_manifest_defaults(
 ) -> Result<BTreeMap<VariableName, InputValue>> {
     input_defaults
         .into_iter()
-        .map(|(key, value)| {
-            VariableName::new(key.clone())
-                .map(|name| (name, value))
-                .map_err(|error| {
-                    sc_composer::codes::err_config_parse(sc_error::fill(
-                        INVALID_TEMPLATE_JSON,
-                        &[&key, &error],
-                    ))
-                })
-        })
+        .map(|(key, value)| VariableName::new(key).map(|name| (name, value)))
         .collect()
 }
 
@@ -606,12 +613,23 @@ mod failure_regressions {
     }
 
     #[test]
-    fn invalid_template_default_name_is_a_manifest_error() {
+    fn invalid_template_default_name_returns_the_library_argument_error() {
         let error = validate_manifest_defaults(BTreeMap::from([(
             "bad key".to_owned(),
             serde_json::Value::Null,
         )]))
         .unwrap_err();
-        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+        let original = sc_composer::VariableName::new("bad key").unwrap_err();
+        assert_eq!(error.to_json(), original.to_json());
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(
+            document["details"]["argument"],
+            serde_json::json!({
+                "name": "variable name",
+                "expected": "a non-empty name containing only ASCII letters, digits, '.', '_' or '-'",
+                "given": "bad key",
+            })
+        );
     }
 }

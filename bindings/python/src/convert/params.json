@@ -1,0 +1,1424 @@
+[
+  {
+    "id": "list_examples.data_dir",
+    "name": "data_dir",
+    "expected": "a path or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "suggest_example.name",
+    "name": "name",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "suggest_example.data_dir",
+    "name": "data_dir",
+    "expected": "a path or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "get_example.name",
+    "name": "name",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "get_example.data_dir",
+    "name": "data_dir",
+    "expected": "a path or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "list_templates.templates_dir",
+    "name": "templates_dir",
+    "expected": "a path or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "get_template.name",
+    "name": "name",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "get_template.templates_dir",
+    "name": "templates_dir",
+    "expected": "a path or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "add_template.source",
+    "name": "source",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "add_template.name",
+    "name": "name",
+    "expected": "a str or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "add_template.templates_dir",
+    "name": "templates_dir",
+    "expected": "a path or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_init.root",
+    "name": "root",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_smoke.root",
+    "name": "root",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_smoke.fixture",
+    "name": "fixture",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_smoke.vars",
+    "name": "vars",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_smoke.archive",
+    "name": "archive",
+    "expected": "a bool",
+    "wrong": [
+      "list"
+    ]
+  },
+  {
+    "id": "reports_index.root",
+    "name": "root",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_verify.root",
+    "name": "root",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "report_catalog.root",
+    "name": "root",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "report_render_many.root",
+    "name": "root",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "report_render_many.id",
+    "name": "id",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "report_render_many.glob",
+    "name": "glob",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "report_render_many.output_dir",
+    "name": "output_dir",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "report_render_many.template",
+    "name": "template",
+    "expected": "a str or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "report_render_many.family",
+    "name": "family",
+    "expected": "a str or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_finalize.root",
+    "name": "root",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_finalize.report_id",
+    "name": "report_id",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_finalize.kind",
+    "name": "kind",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_finalize.status",
+    "name": "status",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_finalize.entrypoint",
+    "name": "entrypoint",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_finalize.artifacts",
+    "name": "artifacts",
+    "expected": "a list of paths",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_finalize.archive",
+    "name": "archive",
+    "expected": "a bool",
+    "wrong": [
+      "list"
+    ]
+  },
+  {
+    "id": "reports_render_spec.root",
+    "name": "root",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_render_spec.spec_path",
+    "name": "spec_path",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "reports_render_spec.archive",
+    "name": "archive",
+    "expected": "a bool",
+    "wrong": [
+      "list"
+    ]
+  },
+  {
+    "id": "reports_publish_manifest.root",
+    "name": "root",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "Renderer.with_delimiters.open",
+    "name": "open",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "Renderer.with_delimiters.close",
+    "name": "close",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "Renderer.render.template",
+    "name": "template",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "Renderer.render.context",
+    "name": "context",
+    "expected": "a JSON-compatible value",
+    "wrong": [
+      "big"
+    ]
+  },
+  {
+    "id": "Renderer.render_named.name",
+    "name": "name",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "Renderer.render_named.template",
+    "name": "template",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "Renderer.render_named.context",
+    "name": "context",
+    "expected": "a JSON-compatible value",
+    "wrong": [
+      "big"
+    ]
+  },
+  {
+    "id": "VariableName.value",
+    "name": "value",
+    "expected": "a str",
+    "wrong": [
+      "int",
+      "list"
+    ]
+  },
+  {
+    "id": "ProfileName.value",
+    "name": "value",
+    "expected": "a str",
+    "wrong": [
+      "int",
+      "list"
+    ]
+  },
+  {
+    "id": "ConfiningRoot.path",
+    "name": "path",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "ConfiningRoot.confine.candidate",
+    "name": "candidate",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "ComposeMode.file.template_path",
+    "name": "template_path",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "ComposeRequest.root",
+    "name": "root",
+    "expected": "a path",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "ComposeMode.profile.name",
+    "name": "name",
+    "expected": "a str or ProfileName",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "enum.runtime",
+    "name": "runtime",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "enum.profile",
+    "name": "kind",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "ComposePolicy.strict_undeclared_variables",
+    "name": "strict_undeclared_variables",
+    "expected": "a bool",
+    "wrong": [
+      "list"
+    ]
+  },
+  {
+    "id": "ComposePolicy.unknown_variable_policy",
+    "name": "unknown_variable_policy",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "ComposePolicy.unbound_variable_policy",
+    "name": "unbound_variable_policy",
+    "expected": "a str or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "ComposePolicy.max_include_depth",
+    "name": "max_include_depth",
+    "expected": "an integer 0..=65535",
+    "wrong": [
+      "str",
+      "neg",
+      "big"
+    ]
+  },
+  {
+    "id": "ComposePolicy.json_escape_mode",
+    "name": "json_escape_mode",
+    "expected": "a str or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "PassConfig.pass_number",
+    "name": "pass_number",
+    "expected": "an integer 0..=255",
+    "wrong": [
+      "str",
+      "neg",
+      "big"
+    ]
+  },
+  {
+    "id": "ComposeRequest.mode",
+    "name": "mode",
+    "expected": "a ComposeMode",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "ComposeRequest.guidance_block",
+    "name": "guidance_block",
+    "expected": "a str or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "ComposeRequest.user_prompt",
+    "name": "user_prompt",
+    "expected": "a str or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "ComposeRequest.policy",
+    "name": "policy",
+    "expected": "a ComposePolicy or None",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "NamedTemplateAsset.template_name",
+    "name": "template_name",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "NamedTemplateAsset.template_text",
+    "name": "template_text",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "LoadedTemplateRequest.template_name",
+    "name": "template_name",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "LoadedTemplateRequest.template_text",
+    "name": "template_text",
+    "expected": "a str",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "convert.supporting_templates.item",
+    "name": "supporting_templates",
+    "expected": "NamedTemplateAsset instances",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "convert.variable_names.item",
+    "name": "required_variables",
+    "expected": "strings or VariableName instances",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "convert.passes.item",
+    "name": "passes",
+    "expected": "PassConfig instances",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "convert.allowed_roots.item",
+    "name": "allowed_roots",
+    "expected": "paths or ConfiningRoot instances",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "convert.contexts.item",
+    "name": "contexts",
+    "expected": "a tuple with exactly two items",
+    "wrong": [
+      "int",
+      "list"
+    ]
+  },
+  {
+    "id": "convert.contexts.pass_number",
+    "name": "pass_number",
+    "expected": "an integer 0..=255",
+    "wrong": [
+      "str",
+      "neg",
+      "big"
+    ]
+  },
+  {
+    "id": "convert.context",
+    "name": "context",
+    "expected": "a Python dict",
+    "wrong": [
+      "int",
+      "list"
+    ]
+  },
+  {
+    "id": "convert.context.key",
+    "name": "context",
+    "expected": "string dict keys",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "convert.variables",
+    "name": "variables",
+    "expected": "a Python dict",
+    "wrong": [
+      "int",
+      "list"
+    ]
+  },
+  {
+    "id": "convert.variables.key",
+    "name": "variables",
+    "expected": "string dict keys",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "convert.metadata",
+    "name": "metadata",
+    "expected": "a Python dict",
+    "wrong": [
+      "int",
+      "list"
+    ]
+  },
+  {
+    "id": "convert.metadata.key",
+    "name": "metadata",
+    "expected": "string dict keys",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "value.depth",
+    "name": "value",
+    "expected": "nesting at most 127 levels deep",
+    "wrong": [
+      "list"
+    ]
+  },
+  {
+    "id": "value.integer",
+    "name": "value",
+    "expected": "a signed or unsigned 64-bit integer",
+    "wrong": [
+      "big"
+    ]
+  },
+  {
+    "id": "value.float",
+    "name": "value",
+    "expected": "a finite floating-point value",
+    "wrong": [
+      "float"
+    ]
+  },
+  {
+    "id": "value.string",
+    "name": "value",
+    "expected": "a UTF-8 string",
+    "wrong": [
+      "str"
+    ]
+  },
+  {
+    "id": "value.mapping",
+    "name": "value",
+    "expected": "a readable Python mapping",
+    "wrong": [
+      "dict"
+    ]
+  },
+  {
+    "id": "value.mapping.key",
+    "name": "value",
+    "expected": "string dict keys",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "value.sequence",
+    "name": "value",
+    "expected": "a readable list or tuple",
+    "wrong": [
+      "list"
+    ]
+  },
+  {
+    "id": "value.unsupported",
+    "name": "value",
+    "expected": "str, int, float, bool, None, list, tuple or mapping",
+    "wrong": [
+      "object"
+    ]
+  },
+  {
+    "id": "report_render_many.template_without_family",
+    "name": "template",
+    "expected": "not supplied together with family",
+    "wrong": [
+      "str"
+    ]
+  },
+  {
+    "id": "collect_variables.env",
+    "name": "env",
+    "expected": "a dict of str to str or None",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "collect_variables.env_prefix",
+    "name": "env_prefix",
+    "expected": "a str",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "collect_variables.var",
+    "name": "var",
+    "expected": "a list of str",
+    "wrong": [
+      "int",
+      "str",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "compose.request",
+    "name": "request",
+    "expected": "a ComposeRequest",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "compose_multi_pass.passes",
+    "name": "passes",
+    "expected": "a list of pass entries",
+    "wrong": [
+      "int",
+      "str",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "compose_multi_pass.request",
+    "name": "request",
+    "expected": "a ComposeRequest",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "discover_all_pass_tokens.parsed",
+    "name": "parsed",
+    "expected": "a ParsedTemplate",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "discover_tokens.text",
+    "name": "text",
+    "expected": "a str",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "discover_tokens_with_brace_count.brace_count",
+    "name": "brace_count",
+    "expected": "a non-negative integer",
+    "wrong": [
+      "str",
+      "list",
+      "dict",
+      "float",
+      "neg",
+      "big"
+    ]
+  },
+  {
+    "id": "discover_tokens_with_brace_count.text",
+    "name": "text",
+    "expected": "a str",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "expand_includes.policy",
+    "name": "policy",
+    "expected": "a ComposePolicy or None",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "expand_includes.root",
+    "name": "root",
+    "expected": "a path-like value",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "expand_includes.template_path",
+    "name": "template_path",
+    "expected": "a path-like value",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "extract_variables.format",
+    "name": "format",
+    "expected": "a str",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "extract_variables.rendered",
+    "name": "rendered",
+    "expected": "a str",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "extract_variables.template",
+    "name": "template",
+    "expected": "a str",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "frontmatter_init.dry_run",
+    "name": "dry_run",
+    "expected": "a bool",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "float"
+    ]
+  },
+  {
+    "id": "frontmatter_init.force",
+    "name": "force",
+    "expected": "a bool",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "float"
+    ]
+  },
+  {
+    "id": "frontmatter_init.path",
+    "name": "path",
+    "expected": "a path-like value",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "init_workspace.dry_run",
+    "name": "dry_run",
+    "expected": "a bool",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "float"
+    ]
+  },
+  {
+    "id": "init_workspace.root",
+    "name": "root",
+    "expected": "a path-like value",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "input_value_from_yaml.input",
+    "name": "input",
+    "expected": "a str",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "lint_templates.root",
+    "name": "root",
+    "expected": "a path-like value",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "lint_templates.templates",
+    "name": "templates",
+    "expected": "an iterable of paths",
+    "wrong": [
+      "int",
+      "str",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "load_allowed_roots.start",
+    "name": "start",
+    "expected": "a path-like value",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "load_var_file.path",
+    "name": "path",
+    "expected": "a path-like value",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "parse_template_document.input",
+    "name": "input",
+    "expected": "a str",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "render_all.contexts",
+    "name": "contexts",
+    "expected": "an iterable of (pass_number, variables) pairs",
+    "wrong": [
+      "int",
+      "none",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "render_all.parsed",
+    "name": "parsed",
+    "expected": "a ParsedTemplate",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "render_loaded_template.request",
+    "name": "request",
+    "expected": "a LoadedTemplateRequest",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "render_template.context",
+    "name": "context",
+    "expected": "str, int, float, bool, None, list, tuple or mapping",
+    "wrong": [
+      "object"
+    ]
+  },
+  {
+    "id": "render_template.template",
+    "name": "template",
+    "expected": "a str",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "resolve_profile.request",
+    "name": "request",
+    "expected": "a ComposeRequest",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "resolve_template_path.request",
+    "name": "request",
+    "expected": "a ComposeRequest",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "template_init.dry_run",
+    "name": "dry_run",
+    "expected": "a bool",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "float"
+    ]
+  },
+  {
+    "id": "template_init.force",
+    "name": "force",
+    "expected": "a bool",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "float"
+    ]
+  },
+  {
+    "id": "template_init.passes",
+    "name": "passes",
+    "expected": "a list of (pass_number, variable-map) pairs",
+    "wrong": [
+      "int",
+      "str",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "template_init.path",
+    "name": "path",
+    "expected": "a path-like value",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "to_forward_slash.path",
+    "name": "path",
+    "expected": "a path-like value",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "validate.check_render",
+    "name": "check_render",
+    "expected": "a bool",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "float"
+    ]
+  },
+  {
+    "id": "validate.passes",
+    "name": "passes",
+    "expected": "a list of pass entries or None",
+    "wrong": [
+      "int",
+      "str",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "validate.request",
+    "name": "request",
+    "expected": "a ComposeRequest",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "validate_input_value.value",
+    "name": "value",
+    "expected": "str, int, float, bool, None, list, tuple or mapping",
+    "wrong": [
+      "object"
+    ]
+  },
+  {
+    "id": "verify.builtin_vars",
+    "name": "builtin_vars",
+    "expected": "a list of (str, str) pairs",
+    "wrong": [
+      "int",
+      "str",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "verify.deployed_path",
+    "name": "deployed_path",
+    "expected": "a path-like value",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "verify.passes",
+    "name": "passes",
+    "expected": "a list of pass entries or None",
+    "wrong": [
+      "int",
+      "str",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "verify.request",
+    "name": "request",
+    "expected": "a ComposeRequest",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "write_composed.append",
+    "name": "append",
+    "expected": "a bool",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "float"
+    ]
+  },
+  {
+    "id": "write_composed.dry_run",
+    "name": "dry_run",
+    "expected": "a bool",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "float"
+    ]
+  },
+  {
+    "id": "write_composed.output",
+    "name": "output",
+    "expected": "a path-like value",
+    "wrong": [
+      "int",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "write_composed.result",
+    "name": "result",
+    "expected": "a ComposeResult",
+    "wrong": [
+      "int",
+      "str",
+      "list",
+      "dict",
+      "bool",
+      "float"
+    ]
+  },
+  {
+    "id": "extract_variables.include.item",
+    "name": "include",
+    "expected": "strings or VariableName instances",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "extract_variables.exclude.item",
+    "name": "exclude",
+    "expected": "strings or VariableName instances",
+    "wrong": [
+      "int"
+    ]
+  },
+  {
+    "id": "ComposePolicy.allowed_roots",
+    "name": "allowed_roots",
+    "expected": "an iterable of paths or ConfiningRoot instances",
+    "wrong": [
+      "str",
+      "int"
+    ]
+  },
+  {
+    "id": "ComposePolicy.passes",
+    "name": "passes",
+    "expected": "an iterable of PassConfig instances",
+    "wrong": [
+      "str",
+      "int"
+    ]
+  },
+  {
+    "id": "PassConfig.required_variables",
+    "name": "required_variables",
+    "expected": "an iterable of strings or VariableName instances",
+    "wrong": [
+      "str",
+      "int"
+    ]
+  },
+  {
+    "id": "LoadedTemplateRequest.supporting_templates",
+    "name": "supporting_templates",
+    "expected": "an iterable of NamedTemplateAsset instances",
+    "wrong": [
+      "str",
+      "int"
+    ]
+  },
+  {
+    "id": "extract_variables.include",
+    "name": "include",
+    "expected": "an iterable of strings or VariableName instances",
+    "wrong": [
+      "str",
+      "int"
+    ]
+  },
+  {
+    "id": "extract_variables.exclude",
+    "name": "exclude",
+    "expected": "an iterable of strings or VariableName instances",
+    "wrong": [
+      "str",
+      "int"
+    ]
+  },
+  {
+    "id": "ComposeRequest.vars_input",
+    "name": "vars_input",
+    "expected": "a Python dict",
+    "wrong": [
+      "int",
+      "list"
+    ]
+  },
+  {
+    "id": "ComposeRequest.vars_env",
+    "name": "vars_env",
+    "expected": "a Python dict",
+    "wrong": [
+      "int",
+      "list"
+    ]
+  },
+  {
+    "id": "ComposeRequest.vars_defaults",
+    "name": "vars_defaults",
+    "expected": "a Python dict",
+    "wrong": [
+      "int",
+      "list"
+    ]
+  },
+  {
+    "id": "PassConfig.defaults",
+    "name": "defaults",
+    "expected": "a Python dict",
+    "wrong": [
+      "int",
+      "list"
+    ]
+  }
+]

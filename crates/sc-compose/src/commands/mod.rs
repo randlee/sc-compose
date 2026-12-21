@@ -81,15 +81,3 @@ fn pack_not_found_error(kind: &str, name: &str, list_command: &str) -> CommandEr
         .with_detail(RecoveryHints(vec![hint])),
     )
 }
-
-fn store_root_error(error: impl std::fmt::Display, env_var: &'static str) -> CommandError {
-    let hint = RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-        key: format!("set {env_var}"),
-    });
-    CommandError::new(
-        sc_error::Error::argument(env_var, "a directory path", "unavailable")
-            .with_message(error)
-            .with_hint(hint.to_string())
-            .with_detail(RecoveryHints(vec![hint])),
-    )
-}

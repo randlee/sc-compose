@@ -93,13 +93,23 @@ fn duplicate_top_level_key(input: &str) -> Result<Option<String>, BeadComposeErr
         .map_err(|error| request_error(&error))
 }
 
+/// Load request inputs while preserving or assigning their native request stage.
+///
+/// # Errors
+/// Returns the loader's error, assigning [`BeadStage::Request`] only when it has no stage.
+pub fn request_preflight<T>(
+    load: impl FnOnce() -> Result<T, sc_error::Error>,
+) -> Result<T, sc_error::Error> {
+    load().map_err(|error| crate::error::with_default_stage(error, BeadStage::Request))
+}
+
 /// Parse with `operation` (the CLI subcommand) overriding the request file's
 /// own `operation` for every operation-dependent check.
 pub(crate) fn parse_request_as(
     input: &str,
     operation: Option<BeadOperation>,
 ) -> Result<BeadComposeRequest, BeadComposeError> {
-    (|| {
+    request_preflight(|| {
         // Finish parsing the JSON before classifying semantic errors. The captured
         // duplicate is an exact decoded key, independent of serde's display format.
         if let Some(key) = duplicate_top_level_key(input)? {
@@ -145,8 +155,7 @@ pub(crate) fn parse_request_as(
             return Err(error);
         }
         deserialize_request(input, operation)
-    })()
-    .map_err(|error| crate::error::with_default_stage(error, crate::BeadStage::Request))
+    })
 }
 
 fn request_shape(

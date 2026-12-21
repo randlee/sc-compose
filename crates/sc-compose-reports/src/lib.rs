@@ -31,6 +31,10 @@ pub struct ReportsSmokeOptions {
     pub vars: PathBuf,
     pub archive: bool,
     pub allowed_roots: Vec<ConfiningRoot>,
+    /// Configured roots excluded from confined reads.
+    pub skipped_roots: Vec<sc_composer::SkippedRoot>,
+    /// Presentation metadata keyed by canonical confinement path.
+    pub root_labels: std::collections::BTreeMap<PathBuf, sc_composer::RootLabel>,
 }
 /// Options for rendering a semantic report spec.
 #[derive(Debug, Clone)]
@@ -53,13 +57,7 @@ pub fn reports_smoke(
     options: ReportsSmokeOptions,
     observer: &mut dyn CompositionObserver,
 ) -> Result<ReportsSmokeResult, ReportsError> {
-    let ReportsSmokeOptions {
-        fixture,
-        vars,
-        archive,
-        allowed_roots,
-    } = options;
-    reporting::init::run_smoke_report(root, &fixture, &vars, archive, observer, &allowed_roots)
+    reporting::init::run_smoke_report(root, options, observer)
 }
 /// Read the report catalog.
 /// # Errors

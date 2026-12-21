@@ -137,10 +137,10 @@ fn merge_bead_variables(request: &mut BeadComposeRequest) -> Result<(), BeadComp
 }
 
 fn prepare_sc_compose_request(request: &mut BeadComposeRequest) -> Result<(), BeadComposeError> {
-    validate_request_preamble(request, BeadRenderBy::ScCompose, false)
-        .map_err(|error| crate::error::with_default_stage(error, BeadStage::Request))?;
-    merge_bead_variables(request)
-        .map_err(|error| crate::error::with_default_stage(error, BeadStage::Request))
+    crate::request_preflight(|| {
+        validate_request_preamble(request, BeadRenderBy::ScCompose, false)?;
+        merge_bead_variables(request)
+    })
 }
 
 pub(crate) fn execute_graph_revision_with_diagnostics(
@@ -464,8 +464,9 @@ fn normalize_allowed_roots(
         .iter()
         .map(|root| {
             let path = working_directory.join(root);
-            let canonical = fs::canonicalize(&path)
-                .map_err(|error| template_path_invalid(&public_path_buf(&path), Some(error)))?;
+            let canonical = fs::canonicalize(&path).map_err(|error| {
+                template_path_invalid(&public_path_buf(&path), Some(error.into()))
+            })?;
             if !canonical.is_dir() {
                 return Err(template_path_invalid(&public_path_buf(&path), None));
             }
@@ -485,7 +486,7 @@ fn normalize_template(
         working_directory.join(&request.template)
     };
     let template = fs::canonicalize(template_path)
-        .map_err(|error| template_path_invalid(&request.template, Some(error)))?;
+        .map_err(|error| template_path_invalid(&request.template, Some(error.into())))?;
     validate_utf8_path(working_directory)?;
     validate_utf8_path(&template)?;
     if !template.is_file() {
@@ -509,7 +510,7 @@ fn validate_request(
 ) -> Result<NormalizedRequest, BeadComposeError> {
     validate_request_preamble(request, render_by, true)?;
     let working_directory = fs::canonicalize(&request.working_directory)
-        .map_err(|error| template_path_invalid(&request.working_directory, Some(error)))?;
+        .map_err(|error| template_path_invalid(&request.working_directory, Some(error.into())))?;
     let allowed_roots = normalize_allowed_roots(&request.allowed_roots, &working_directory)?;
     let template = normalize_template(request, &working_directory, &allowed_roots)?;
     let rendered_formula = normalize_output(&if request.rendered_formula.is_absolute() {

@@ -222,8 +222,40 @@ fn store_operations_preserve_specific_error_classifications() {
 fn settings_select_template_and_example_store_roots() {
     use sc_compose_packs::{StoreKind, TemplateStore};
     let mut settings = sc_compose_config::Settings::builtin(std::path::Path::new("."), &[]);
-    assert!(TemplateStore::from_settings(&settings, StoreKind::Templates).is_none());
-    assert!(TemplateStore::from_settings(&settings, StoreKind::Examples).is_none());
+    for (kind, env_var, message) in [
+        (
+            StoreKind::Templates,
+            sc_compose_config::TEMPLATE_DIR_ENV,
+            "failed to determine platform user-data directory",
+        ),
+        (
+            StoreKind::Examples,
+            sc_compose_config::DATA_DIR_ENV,
+            "failed to determine executable directory",
+        ),
+    ] {
+        let error = TemplateStore::from_settings(&settings, kind).unwrap_err();
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+        assert_eq!(error.message(), message);
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(
+            document["details"]["argument"],
+            serde_json::json!({
+                "name": env_var, "expected": "a directory path", "given": "unavailable"
+            })
+        );
+        assert_eq!(
+            error.fields().hints,
+            [
+                format!("review configuration: set {env_var}"),
+                format!("Pass `{env_var}` as a directory path."),
+            ]
+        );
+        assert!(matches!(
+            &sc_composer::recovery_hints(&error)[0].kind,
+            sc_composer::RecoveryHintKind::ReviewConfiguration { key } if key == &format!("set {env_var}")
+        ));
+    }
     settings.templates_dir = Some("templates-root".into());
     settings.data_dir = Some("data-root".into());
     assert_eq!(
@@ -248,16 +280,45 @@ fn config_parse_from_a_file_carries_a_path() {
     std::fs::write(pack.join("main.j2"), "body").unwrap();
     let manifest = pack.join("template.json");
     let store = TemplateStore::templates(root.to_path_buf());
-    for contents in ["{", r#"{"input_defaults":{"bad key":null}}"#] {
-        std::fs::write(&manifest, contents).unwrap();
-        let error = store.get_template("broken").unwrap_err();
-        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
-        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
-        assert_eq!(
-            document["details"]["path"],
-            manifest.to_string_lossy().as_ref()
-        );
-    }
+    std::fs::write(&manifest, "{").unwrap();
+    let error = store.get_template("broken").unwrap_err();
+    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
+    let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+    assert_eq!(
+        document["details"]["path"],
+        manifest.to_string_lossy().as_ref()
+    );
+}
+
+#[test]
+fn semantic_manifest_name_error_keeps_library_argument_and_file_path() {
+    let root = temp_root("pack-manifest-semantic-path");
+    let pack = root.join("broken");
+    std::fs::create_dir(&pack).unwrap();
+    std::fs::write(pack.join("main.j2"), "body").unwrap();
+    let manifest = pack.join("template.json");
+    std::fs::write(&manifest, r#"{"input_defaults":{"bad key":null}}"#).unwrap();
+    let error = TemplateStore::templates(root.to_path_buf())
+        .get_template("broken")
+        .unwrap_err();
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+    let original = sc_composer::VariableName::new("bad key")
+        .unwrap_err()
+        .with_field("path", manifest.as_path());
+    assert_eq!(error.to_json(), original.to_json());
+    let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+    assert_eq!(
+        document["details"]["path"],
+        manifest.to_string_lossy().as_ref()
+    );
+    assert_eq!(
+        document["details"]["argument"],
+        serde_json::json!({
+            "name": "variable name",
+            "expected": "a non-empty name containing only ASCII letters, digits, '.', '_' or '-'",
+            "given": "bad key",
+        })
+    );
 }
 
 #[test]

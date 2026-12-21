@@ -51,15 +51,20 @@ pub fn init_report_scaffold(root: &Path) -> Result<ReportsInitResult, ReportsErr
 
 pub fn run_smoke_report(
     root: &Path,
-    fixture: &Path,
-    vars: &Path,
-    archive: bool,
+    options: crate::ReportsSmokeOptions,
     observer: &mut dyn CompositionObserver,
-    allowed_roots: &[ConfiningRoot],
 ) -> Result<ReportsSmokeResult, ReportsError> {
+    let crate::ReportsSmokeOptions {
+        fixture,
+        vars,
+        archive,
+        allowed_roots,
+        skipped_roots,
+        root_labels,
+    } = options;
     let workspace_root = canonicalize_root(root)?;
-    let fixture_path = resolve_relative_path(&workspace_root, fixture)?;
-    let vars_path = resolve_relative_path(&workspace_root, vars)?;
+    let fixture_path = resolve_relative_path(&workspace_root, &fixture)?;
+    let vars_path = resolve_relative_path(&workspace_root, &vars)?;
     let template_path = fixture_path
         .strip_prefix(&workspace_root)
         .map_err(|error| {
@@ -76,8 +81,7 @@ pub fn run_smoke_report(
         mode: ComposeMode::File {
             template_path: template_path.to_path_buf(),
         },
-        root: ConfiningRoot::new(&workspace_root)
-            .map_err(|error| sc_error::Error::io(&workspace_root, error))?,
+        root: ConfiningRoot::new(&workspace_root)?,
         vars_input: sc_composer::load_var_file(&vars_path)?,
         vars_env: BTreeMap::new(),
         vars_defaults: BTreeMap::new(),
@@ -86,10 +90,9 @@ pub fn run_smoke_report(
         policy: ComposePolicy::default(),
     };
 
-    request
-        .policy
-        .allowed_roots
-        .extend_from_slice(allowed_roots);
+    request.policy.allowed_roots.extend(allowed_roots);
+    request.policy.resolver_policy.skipped_roots = skipped_roots;
+    request.policy.resolver_policy.root_labels = root_labels;
     let result = compose_with_observer(&request, observer)?;
     let entrypoint = workspace_root.join(SMOKE_ENTRYPOINT_RELATIVE_PATH);
     crate::path_utils::write_creating_parent(&entrypoint, result.rendered_text.as_bytes())?;
