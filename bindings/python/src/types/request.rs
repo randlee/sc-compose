@@ -159,3 +159,26 @@ impl PyLoadedTemplateRequest {
         })
     }
 }
+
+#[cfg(test)]
+mod outcome_tests {
+    use super::*;
+    use pyo3::types::PyString;
+
+    #[test]
+    fn asset_factories_return_argument_documents() {
+        Python::initialize();
+        Python::attach(|py| {
+            let bad = 1_i32.into_pyobject(py).unwrap().into_any();
+            let text = PyString::new(py, "text");
+            let named = PyNamedTemplateAsset::create(&bad, text.as_any()).unwrap();
+            let doc = crate::wire::error_document(py, &named).unwrap();
+            assert_eq!(doc["code"], "ERR_ARGUMENT");
+            assert_eq!(doc["details"]["argument"]["name"], "template_name");
+            let loaded = PyLoadedTemplateRequest::create(&bad, text.as_any(), &bad, None).unwrap();
+            let doc = crate::wire::error_document(py, &loaded).unwrap();
+            assert_eq!(doc["code"], "ERR_ARGUMENT");
+            assert_eq!(doc["details"]["argument"]["name"], "template_name");
+        });
+    }
+}
