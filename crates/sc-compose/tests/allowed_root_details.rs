@@ -28,9 +28,11 @@ fn escape_json_has_allowed_roots_details_and_one_human_block() {
     assert_eq!(roots[0]["name"], "root");
     assert_eq!(roots[0]["source"], "enforced root");
     let extra = roots.iter().find(|root| root["name"] == "extra").unwrap();
+    let extra_path = std::path::Path::new(extra["path"].as_str().unwrap());
+    assert!(extra_path.is_absolute());
     assert_eq!(
-        extra["path"],
-        serde_json::json!(workspace.canonicalize().unwrap().join("extra"))
+        extra_path.canonicalize().unwrap(),
+        workspace.join("extra").canonicalize().unwrap()
     );
     assert!(extra["source"].as_str().unwrap().starts_with("project:"));
     let skipped = error["details"]["skipped_roots"].as_array().unwrap();
