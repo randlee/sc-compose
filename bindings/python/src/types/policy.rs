@@ -188,11 +188,9 @@ impl PyComposeMode {
     #[staticmethod]
     fn file(template_path: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         guard(|| {
-            Ok(Self {
-                inner: ComposeMode::File {
-                    template_path: arg("ComposeMode.file.template_path", template_path)?,
-                },
-            })
+            let template_path = arg("ComposeMode.file.template_path", template_path)?;
+            let inner = ComposeMode::File { template_path };
+            Ok(Self { inner })
         })
     }
 
@@ -201,9 +199,8 @@ impl PyComposeMode {
         guard(|| {
             let kind = parse_profile_kind(kind)?;
             let name = extract_profile_name(name)?;
-            Ok(Self {
-                inner: ComposeMode::Profile { kind, name },
-            })
+            let inner = ComposeMode::Profile { kind, name };
+            Ok(Self { inner })
         })
     }
 
