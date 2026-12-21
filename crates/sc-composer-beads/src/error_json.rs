@@ -21,23 +21,6 @@ pub fn cleanup_diagnostics(warnings: &[crate::BeadDiagnostic]) -> Vec<sc_compose
         .collect()
 }
 
-fn error_envelope(error: &BeadComposeError) -> crate::BeadDiagnostic {
-    let document = crate::contract::ErrorDocument::from_error(error);
-    let value: serde_json::Value =
-        serde_json::from_str(document.0.get()).expect("error document is JSON");
-    let details = value
-        .get("details")
-        .filter(|details| details.as_object().is_some_and(|v| !v.is_empty()))
-        .cloned();
-    crate::BeadDiagnostic {
-        code: error.code().wire().to_owned(),
-        message: error.message().to_owned(),
-        details,
-        recovery: error_recovery(error),
-        error: Some(document),
-    }
-}
-
 impl crate::BeadDiagnostic {
     /// The one human presentation of a diagnostic: CODE: message.
     #[must_use]
@@ -45,31 +28,35 @@ impl crate::BeadDiagnostic {
         format!("{}: {}", self.code, self.message)
     }
 
-    /// Convert a native error to its canonical diagnostic, including identifier rules.
+    /// Convert a native error to its canonical diagnostic.
+    ///
+    /// # Panics
+    ///
+    /// Never in practice: an `ErrorDocument` is always valid JSON.
     #[must_use]
     pub fn from_error(error: &BeadComposeError) -> Self {
-        Self::graph_id_invalid(error).unwrap_or_else(|| error_envelope(error))
+        let document = crate::contract::ErrorDocument::from_error(error);
+        let value: serde_json::Value =
+            serde_json::from_str(document.0.get()).expect("error document is JSON");
+        let details = value
+            .get("details")
+            .filter(|details| details.as_object().is_some_and(|v| !v.is_empty()))
+            .cloned();
+        Self {
+            code: error.code().wire().to_owned(),
+            message: error.message().to_owned(),
+            details,
+            recovery: error_recovery(error),
+            error: Some(document),
+        }
     }
 
     /// Retain a refused receipt's structured diagnostic when available.
     #[must_use]
     pub fn refused(error: &BeadComposeError) -> Option<Self> {
-        match error.code() {
-            code if code == codes::BEADS_GRAPH_ID_INVALID => Self::graph_id_invalid(error),
-            code if code == codes::BEADS_GRAPH_PLAN_PATH_INVALID => Some(error_envelope(error)),
-            _ => None,
-        }
-    }
-
-    /// Retain a canonical identifier diagnostic, including its native rule.
-    /// Returns `None` for errors outside the identifier-refusal contract.
-    #[must_use]
-    pub fn graph_id_invalid(error: &BeadComposeError) -> Option<Self> {
-        if error.code() != codes::BEADS_GRAPH_ID_INVALID {
-            return None;
-        }
-        error.detail::<crate::GraphIdField>()?;
-        Some(error_envelope(error))
+        let code = error.code();
+        (code == codes::BEADS_GRAPH_ID_INVALID || code == codes::BEADS_GRAPH_PLAN_PATH_INVALID)
+            .then(|| Self::from_error(error))
     }
 }
 

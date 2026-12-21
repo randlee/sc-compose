@@ -27,13 +27,14 @@ struct PyEffectiveRoots {
 #[pyclass(name = "ScError", module = "sc_composer_beads", frozen)]
 pub(crate) struct PyScError {
     inner: sc_error::Error,
-    document: Value,
 }
 
 impl PyScError {
-    fn new(inner: sc_error::Error) -> Self {
-        let document = serde_json::from_str(&inner.to_json()).expect("sc-error document is JSON");
-        Self { inner, document }
+    fn item(&self, py: Python<'_>, key: &str) -> PyResult<Py<PyAny>> {
+        Ok(json_wire_to_py(py, &self.inner.to_json())?
+            .bind(py)
+            .get_item(key)?
+            .unbind())
     }
 }
 
@@ -57,15 +58,15 @@ impl PyScError {
     }
     #[getter]
     fn details(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        json_wire_to_py(py, &self.document["details"].to_string())
+        self.item(py, "details")
     }
     #[getter]
-    fn hints(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        json_wire_to_py(py, &self.document["hints"].to_string())
+    fn hints(&self) -> Vec<String> {
+        self.inner.fields().hints
     }
     #[getter]
     fn cause(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        json_wire_to_py(py, &self.document["cause"].to_string())
+        self.item(py, "cause")
     }
     fn to_json(&self) -> String {
         self.inner.to_json()
@@ -122,7 +123,7 @@ where
                 .map_err(Into::into)?
                 .into_bound()
                 .into_any()),
-            Err(Fail::Error(error)) => Ok(Py::new(py, PyScError::new(error))?
+            Err(Fail::Error(error)) => Ok(Py::new(py, PyScError { inner: error })?
                 .into_bound(py)
                 .into_any()),
             Err(Fail::Raise(error)) => Err(error),
@@ -425,13 +426,13 @@ py_request_getters! {
             .as_object()
             .cloned()
             .ok_or_else(|| request_error("compose_variables must be a string-keyed mapping"))?;
-        let pour_authorization = sc_composer_beads::request_preflight(|| pour_authorization
+        let pour_authorization = pour_authorization
             .map(PourAuthorization::try_from)
-            .transpose())?;
+            .transpose()?;
         let operation = operation_from_str(operation)?;
-        let formula_name = sc_composer_beads::request_preflight(|| formula_name
+        let formula_name = formula_name
             .map(|name| sc_composer_beads::FormulaName::for_operation(operation, name))
-            .transpose())?
+            .transpose()?
             .flatten();
         Ok(Self {
             inner: BeadComposeRequest {
@@ -448,17 +449,12 @@ py_request_getters! {
                     .map(|value| coerce_path(py, value, "bd_executable"))
                     .transpose()?,
                 pour_authorization,
-                parent: sc_composer_beads::request_preflight(|| parent
-                    .map(sc_composer_beads::BeadId::new)
-                    .transpose())?,
-                ref_: sc_composer_beads::request_preflight(|| r#ref
-                    .map(sc_composer_beads::GraphRef::new)
-                    .transpose())?,
+                parent: parent.map(sc_composer_beads::BeadId::new).transpose()?,
+                ref_: r#ref.map(sc_composer_beads::GraphRef::new).transpose()?,
                 relations: relations
                     .map(|value| {
                         py_to_json(py, value).and_then(|value| {
-                            sc_composer_beads::request_preflight(|| sc_composer_beads::parse_relations(value))
-                                .map_err(Fail::Error)
+                            sc_composer_beads::parse_relations(value).map_err(Fail::Error)
                         })
                     })
                     .transpose()?
@@ -740,25 +736,29 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    fn document(error: &PyScError) -> Value {
+        serde_json::from_str(&error.inner.to_json()).unwrap()
+    }
+
     #[test]
     fn typed_errors_keep_details_through_one_branch() {
         let output = sc_composer_beads::error::output_path_invalid(
             &PathBuf::from("out.formula.toml"),
             "must be inside",
         );
-        let value = PyScError::new(output);
+        let value = PyScError { inner: output };
         assert_eq!(value.code(), "BEADS_OUTPUT_PATH_INVALID");
-        assert_eq!(value.document["details"]["field"], "rendered_formula");
-        assert_eq!(value.document["details"]["value"], "out.formula.toml");
+        assert_eq!(document(&value)["details"]["field"], "rendered_formula");
+        assert_eq!(document(&value)["details"]["value"], "out.formula.toml");
         assert_eq!(
-            value.document["details"]["path_rule"]["rule"],
+            document(&value)["details"]["path_rule"]["rule"],
             "must be inside"
         );
         let Fail::Error(error) = request_error("bad") else {
             panic!("request error is native")
         };
-        let plain = PyScError::new(error);
-        assert_eq!(plain.document["details"]["stage"], "request");
+        let plain = PyScError { inner: error };
+        assert_eq!(document(&plain)["details"]["stage"], "request");
         assert_eq!(plain.code(), "BEADS_REQUEST_DESERIALIZATION_FAILED");
     }
 
@@ -803,14 +803,34 @@ mod tests {
     }
 
     #[test]
+    fn request_constructor_errors_carry_a_stage() {
+        let errors = [
+            PourAuthorization::try_from("invalid").unwrap_err(),
+            sc_composer_beads::FormulaName::for_operation(BeadOperation::Attach, "bad name".into())
+                .unwrap_err(),
+            BeadId::new("bad id").unwrap_err(),
+            sc_composer_beads::GraphRef::new("bad ref").unwrap_err(),
+            sc_composer_beads::parse_relations(json!("not a list")).unwrap_err(),
+        ];
+        for error in errors {
+            assert!(
+                sc_composer_beads::error::error_stage(&error).is_some(),
+                "{}",
+                error.code().wire()
+            );
+        }
+    }
+
+    #[test]
     fn unconfirmed_apply_exposes_core_recovery_and_details() {
         let error = sc_composer_beads::error::graph_apply_unconfirmed(
             vec!["bd".into(), "create".into()],
             "missing ids".into(),
             &[],
         );
-        let value = PyScError::new(error);
-        let recovery = value.document["hints"]
+        let value = PyScError { inner: error };
+        let document = document(&value);
+        let recovery = document["hints"]
             .as_array()
             .unwrap()
             .last()
@@ -818,10 +838,7 @@ mod tests {
             .as_str()
             .unwrap();
         assert!(recovery.contains("Reconcile"));
-        assert_eq!(
-            value.document["details"]["graph_command"]["cause"],
-            "missing ids"
-        );
+        assert_eq!(document["details"]["graph_command"]["cause"], "missing ids");
     }
 
     #[test]
@@ -888,21 +905,43 @@ mod tests {
     #[test]
     fn scerror_getters_equal_the_document() {
         let error = sc_error::conformance::full_failure();
-        let value = PyScError::new(error);
-        assert_eq!(value.code(), value.document["code"].as_str().unwrap());
+        let value = PyScError { inner: error };
+        assert_eq!(value.code(), document(&value)["code"].as_str().unwrap());
         assert_eq!(
             value.class_name(),
-            value.document["class"].as_str().unwrap()
+            document(&value)["class"].as_str().unwrap()
         );
         assert_eq!(
             value.severity(),
-            value.document["severity"].as_str().unwrap()
+            document(&value)["severity"].as_str().unwrap()
         );
-        assert_eq!(value.message(), value.document["message"].as_str().unwrap());
+        assert_eq!(
+            value.message(),
+            document(&value)["message"].as_str().unwrap()
+        );
         assert_eq!(
             serde_json::from_str::<Value>(&value.to_json()).unwrap(),
-            value.document
+            document(&value)
         );
+        Python::initialize();
+        Python::attach(|py| {
+            let json = py.import("json").unwrap();
+            let wire = json.call_method1("loads", (value.to_json(),)).unwrap();
+            for key in ["details", "cause"] {
+                let item = match key {
+                    "details" => value.details(py),
+                    _ => value.cause(py),
+                };
+                assert!(
+                    item.unwrap()
+                        .bind(py)
+                        .eq(wire.get_item(key).unwrap())
+                        .unwrap()
+                );
+            }
+            let hints: Vec<String> = wire.get_item("hints").unwrap().extract().unwrap();
+            assert_eq!(value.hints(), hints);
+        });
     }
 
     #[test]

@@ -1747,10 +1747,7 @@ fn fuzz_021_refused_parse_preserves_native_details_and_legacy_consumers() {
             else {
                 panic!("expected refused receipt")
             };
-            assert_eq!(
-                refused.error,
-                BeadDiagnostic::graph_id_invalid(&error).unwrap()
-            );
+            assert_eq!(refused.error, BeadDiagnostic::from_error(&error));
             assert_eq!(refused.error.details.as_ref().unwrap()["field"], field);
             assert_eq!(refused.error.details.as_ref().unwrap()["value"], value);
             assert!(refused.error.details.as_ref().unwrap()["rule"].is_string());

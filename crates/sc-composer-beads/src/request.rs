@@ -196,9 +196,10 @@ pub(crate) fn parse_request_with_outcome(
     match parse_request_as(input, operation) {
         Ok(request) => Ok(RequestParseOutcome::Ready(request)),
         Err(error) => {
-            let Some(diagnostic) = BeadDiagnostic::graph_id_invalid(&error) else {
+            if error.code() != codes::BEADS_GRAPH_ID_INVALID {
                 return Err(error);
-            };
+            }
+            let diagnostic = BeadDiagnostic::from_error(&error);
             let shape = request_shape(input, operation)?;
             if !crate::graph::is_attach(shape.operation) {
                 return Err(error);
