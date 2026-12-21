@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import sc_compose
+from _errors import expect_error
 
 
 def test_home_dropin_allows_peer_include(tmp_path: Path, config_layout) -> None:
@@ -56,14 +57,12 @@ def test_escape_error_reports_configured_and_skipped_roots(tmp_path: Path, confi
     (root / "template.md.j2").write_text("@<../outside.md>\n", encoding="utf-8")
     with pytest.warns(UserWarning, match="WARN_CONFIG_ROOT_MISSING"):
         request = sc_compose.ComposeRequest(root=root, mode=sc_compose.ComposeMode.file("template.md.j2"))
-    with pytest.raises(sc_compose.ScIncludeError) as error:
-        sc_compose.compose(request)
-    assert error.value.code == "ERR_INCLUDE_ESCAPE"
-    # Full roots/skipped-root document assertions exercise the same adapter copy in
-    # config::tests::settings_copy_preserves_roots_in_the_escape_document until .8.
-    assert error.value.message == f"include path escapes confinement root: {root / '..' / 'outside.md'}"
-    assert "Allowed roots" not in error.value.message
-    assert error.value.recovery_hints == [
+    error = expect_error(sc_compose.compose(request), "ERR_INCLUDE_ESCAPE")
+    assert type(error) is sc_compose.ScError
+    assert error.code == "ERR_INCLUDE_ESCAPE"
+    assert error.message == f"include path escapes confinement root: {root / '..' / 'outside.md'}"
+    assert "Allowed roots" not in error.message
+    assert error.hints == [
         "Keep the include inside a configured root, or add its directory as an allowed root."
     ]
 
