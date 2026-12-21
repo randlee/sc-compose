@@ -29,12 +29,17 @@ print(result)
 
 ## Argument errors
 
-Wrong argument types report `ERR_ARGUMENT` through `ScComposeError`, with the
-parameter contract in the message. Missing arguments, extra positional arguments,
-and unknown keywords remain Python `TypeError`s. For optional typed parameters,
-explicit `None` selects the documented default, just like omitting the argument.
-`KeyboardInterrupt`, `SystemExit`, and `MemoryError` raised while reading an
-argument propagate unchanged. Other argument-reading failures are coded errors.
+Fallible calls return `ScError` instead of raising. Test
+`isinstance(result, sc_compose.ScError)` and branch on `result.code`. A wrong
+argument type is `ERR_ARGUMENT`, with the offending parameter in
+`result.details`. The constructors of `VariableName`, `ProfileName`,
+`ConfiningRoot`, `ComposePolicy`, `PassConfig`, `ComposeRequest`,
+`NamedTemplateAsset`, and `LoadedTemplateRequest` are `.create(...)`.
+`result.to_json()` is the same document the CLI prints in `diagnostics[0]`.
+Missing arguments, extra positional arguments, and unknown keywords remain
+Python `TypeError`s. For optional typed parameters, explicit `None` selects the
+documented default, just like omitting the argument. Interpreter-level
+exceptions (`KeyboardInterrupt`, `SystemExit`, `MemoryError`) still propagate.
 
 ## Project
 
