@@ -1,7 +1,7 @@
 """One argument table, exercised through real Python entry points.
 
-The 26 composition functions return ScError in phase ab.8.1. Other entry
-points retain their legacy raising contract until their assigned migration.
+Composition, packs and reports functions return ScError. Other entry points
+retain their legacy raising contract until their assigned migration.
 """
 
 import ast
@@ -17,13 +17,21 @@ ROWS = json.loads((PACKAGE / "src/convert/params.json").read_text())
 BY_ID = {row["id"]: row for row in ROWS}
 
 
-# These call sites alone migrated in .8.1. Shared converters are classified by
+# Shared converters are classified by
 # the public entry point used in invoke(), never by the observed result.
-OUTCOME_FUNCTIONS = set(re.findall(
+COMPOSITION_FUNCTIONS = set(re.findall(
     r"wrap_pyfunction!\((\w+), module\)",
     (PACKAGE / "src/functions.rs").read_text(),
 ))
-assert len(OUTCOME_FUNCTIONS) == 26
+PACK_REPORT_FUNCTIONS = {
+    name
+    for source in ("packs.rs", "reports.rs")
+    for name in re.findall(r"wrap_pyfunction!\((\w+), module\)", (PACKAGE / "src" / source).read_text())
+}
+assert len(COMPOSITION_FUNCTIONS) == 26
+assert len(PACK_REPORT_FUNCTIONS) == 15
+OUTCOME_FUNCTIONS = COMPOSITION_FUNCTIONS | PACK_REPORT_FUNCTIONS
+assert len(OUTCOME_FUNCTIONS) == 41
 
 
 def is_function_row(row):
@@ -231,7 +239,10 @@ def test_argument_rows(row, kind, tmp_path):
         semantic = kind == "str" and row["id"] in {
             "lint_templates.templates", "extract_variables.include", "extract_variables.exclude",
         }
-        semantic = semantic or row["id"] in {"render_template.context", "validate_input_value.value"}
+        semantic = semantic or row["id"] in {
+            "render_template.context", "validate_input_value.value",
+            "report_render_many.template_without_family",
+        }
         if semantic:
             assert document["cause"] == []
         else:
