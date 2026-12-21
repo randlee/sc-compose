@@ -158,9 +158,12 @@ fn invalid_files_and_keys_warn_without_blocking_other_layers() {
             .iter()
             .any(|w| matches!(w, ConfigWarning::UnknownKey { key, .. } if key == "strict"))
     );
-    assert!(settings.warnings.iter().any(
-        |w| matches!(w, ConfigWarning::InvalidValue { key, .. } if key == "allowed_roots.bad")
-    ));
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|w| matches!(w, ConfigWarning::InvalidRoot { name, .. } if name == "bad"))
+    );
     assert!(
         settings
             .warnings
@@ -450,7 +453,7 @@ fn root_canonicalization_loop_reports_invalid_value_with_io_cause() {
     );
     let settings = load(&context(dir.path(), None));
     assert!(settings.warnings.iter().any(|warning| matches!(warning,
-        ConfigWarning::InvalidValue { key, message, .. } if key == "allowed_roots.looping" && message.contains(&io_error.to_string())
+        ConfigWarning::InvalidRoot { name, message, .. } if name == "looping" && message.contains(&io_error.to_string())
     )), "{:?}", settings.warnings);
     assert!(settings.warnings.iter().any(|warning| matches!(warning,
         ConfigWarning::RootMissing { name, .. } if name == "missing"
@@ -569,4 +572,36 @@ fn mixed_case_log_root_is_consistent_between_builtin_and_load() {
     let loaded = load(&ctx);
     assert_eq!(builtin.log_root, Path::new("chosen-logs"));
     assert_eq!(loaded.log_root, builtin.log_root);
+}
+
+#[test]
+fn invalid_root_displays_like_the_old_key_form() {
+    let warning = ConfigWarning::InvalidRoot {
+        name: "bad".into(),
+        source: SettingSource::BuiltIn,
+        message: "expected a path or false".into(),
+    };
+    assert_eq!(
+        warning.to_string(),
+        format!(
+            "invalid allowed_roots.bad ({}): expected a path or false",
+            SettingSource::BuiltIn
+        )
+    );
+}
+
+#[test]
+fn root_report_lists_an_invalid_root_as_skipped() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "[allowed_roots]\nbad = 3\n",
+    );
+    let settings = load(&context(dir.path(), None));
+    assert!(
+        settings
+            .root_report()
+            .iter()
+            .any(|line| line.contains("allowed_roots.bad") && line.ends_with(", skipped"))
+    );
 }

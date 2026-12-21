@@ -291,11 +291,11 @@ impl Loader<'_> {
             return;
         }
         let Some(path) = self.usable_path(value, base) else {
-            self.invalid(
-                &format!("allowed_roots.{name}"),
-                source,
-                "expected a path or false",
-            );
+            self.warnings.push(ConfigWarning::InvalidRoot {
+                name: name.into(),
+                source: source.clone(),
+                message: "expected a path or false".into(),
+            });
             return;
         };
         let outcome = match path.canonicalize() {
@@ -317,8 +317,8 @@ impl Loader<'_> {
                     source: source.clone(),
                 })
             }
-            Err(error) => Err(ConfigWarning::InvalidValue {
-                key: format!("allowed_roots.{name}"),
+            Err(error) => Err(ConfigWarning::InvalidRoot {
+                name: name.into(),
                 source: source.clone(),
                 message: error.to_string(),
             }),
@@ -473,9 +473,10 @@ impl Settings {
         for warning in &self.warnings {
             if matches!(
                 warning,
-                ConfigWarning::RootMissing { .. } | ConfigWarning::RootNotFolder { .. }
-            ) || matches!(warning, ConfigWarning::InvalidValue { key, .. } if key.starts_with("allowed_roots."))
-            {
+                ConfigWarning::RootMissing { .. }
+                    | ConfigWarning::RootNotFolder { .. }
+                    | ConfigWarning::InvalidRoot { .. }
+            ) {
                 lines.push(format!("{warning}, skipped"));
             }
         }
