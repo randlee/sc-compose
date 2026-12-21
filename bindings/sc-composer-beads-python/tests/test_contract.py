@@ -483,18 +483,16 @@ def test_unknown_operation_preserves_the_request_error(tmp_path: Path, name: str
         assert "preview_repour" in raised.message
 
 
-def test_cyclic_compose_variables_raise_typed_request_error_in_child() -> None:
+def test_cyclic_compose_variables_return_an_argument_error_in_child() -> None:
     code = """\
 import sc_composer_beads as b
 x = []
 x.append(x)
-try:
-    b.BeadComposeRequest.create('.', '.', '.', {'cycle': x})
-except ValueError as error:
-    assert 'Circular reference' in str(error)
-    print('typed-cycle-rejected')
-else:
-    raise AssertionError('cycle was accepted')
+error = b.BeadComposeRequest.create('.', '.', '.', {'cycle': x})
+assert type(error) is b.ScError and error.code == 'ERR_ARGUMENT', error
+assert error.details['argument']['name'] == 'compose_variables'
+assert 'Circular reference' in str(error.cause), error.cause
+print('typed-cycle-rejected')
 """
     completed = _run_cli_with_failure_output(
         [sys.executable, "-c", code], purpose="cyclic request child", cwd=REPOSITORY_ROOT,
@@ -798,9 +796,19 @@ def test_pour_formula_rejects_misspelled_keyword() -> None:
         beads.pour_formula("x", dryrun=True)
 
 
-def test_pour_formula_rejects_invalid_variables_with_python_type_error() -> None:
-    with pytest.raises(TypeError, match="str"):
-        beads.pour_formula("x", variables={1: 2})
+def _assert_argument(value: object, name: str, expected: str, given: str) -> None:
+    assert type(value) is beads.ScError
+    assert (value.code, value.class_name) == ("ERR_ARGUMENT", "ARGUMENT")
+    assert value.details["argument"] == {"name": name, "expected": expected, "given": given}
+
+
+def test_pour_formula_returns_an_argument_error_for_invalid_variables() -> None:
+    _assert_argument(
+        beads.pour_formula("x", variables={1: 2}),
+        "variables",
+        "a mapping of strings to strings",
+        "dict",
+    )
 
 
 def test_pour_formula_rejects_non_bool_dry_run() -> None:
@@ -833,14 +841,91 @@ def test_execute_preserves_the_request_operation(tmp_path: Path) -> None:
 
 def test_compose_variables_reject_unsupported_python_values(tmp_path: Path) -> None:
     executable, _trace = _write_fake_bd(tmp_path)
-    with pytest.raises(TypeError, match="not JSON serializable"):
-        beads.BeadComposeRequest.create(tmp_path, tmp_path / "template.toml.j2", tmp_path / "output.toml", {"unsupported": {1, 2, 3}}, bd_executable=executable)
+    value = beads.BeadComposeRequest.create(tmp_path, tmp_path / "template.toml.j2", tmp_path / "output.toml", {"unsupported": {1, 2, 3}}, bd_executable=executable)
+    _assert_argument(value, "compose_variables", "a JSON-compatible value", "dict")
 
 
 def test_compose_variables_reject_non_string_object_keys(tmp_path: Path) -> None:
     executable, _trace = _write_fake_bd(tmp_path)
-    with pytest.raises(TypeError, match="str"):
-        beads.BeadComposeRequest.create(tmp_path, tmp_path / "template.toml.j2", tmp_path / "output.toml", {"nested": {1: "value"}}, bd_executable=executable)
+    value = beads.BeadComposeRequest.create(tmp_path, tmp_path / "template.toml.j2", tmp_path / "output.toml", {"nested": {1: "value"}}, bd_executable=executable)
+    _assert_argument(value, "compose_variables", "a JSON-compatible value", "dict")
+
+
+def test_compose_variables_that_are_not_a_mapping_return_an_argument_error(tmp_path: Path) -> None:
+    value = beads.BeadComposeRequest.create(tmp_path, tmp_path / "t.j2", tmp_path / "o.toml", [1])
+    _assert_argument(value, "compose_variables", "a JSON-compatible value", "list")
+
+
+_REVISION_FUNCTIONS = {
+    "execute": (), "render": (), "validate": (), "preview_attach": (), "attach": (),
+    "preview_pour": ("root",), "pour": ("root", "dry_run"),
+    "repour": ("root", "dry_run", "allow_uncommitted"),
+    "preview_repour": ("root", "allow_uncommitted"),
+}
+_WRONG = {
+    "render_by": (1, "a str", "int"), "strict": ("yes", "a bool", "str"),
+    "root": (1, "a str", "int"), "dry_run": (None, "a bool", "NoneType"),
+    "allow_uncommitted": ("yes", "a bool", "str"),
+}
+
+
+@pytest.mark.parametrize(
+    ("function", "parameter"),
+    [
+        (name, parameter)
+        for name, extra in _REVISION_FUNCTIONS.items()
+        for parameter in ("request", "render_by", "strict", *extra)
+    ],
+)
+def test_revision_functions_return_argument_errors_for_wrong_types(
+    tmp_path: Path, function: str, parameter: str
+) -> None:
+    executable, trace = _write_fake_bd(tmp_path)
+    request = _request(tmp_path, executable)
+    if parameter == "request":
+        value = getattr(beads, function)(object())
+        _assert_argument(value, "request", "a BeadComposeRequest", "object")
+    else:
+        wrong, expected, given = _WRONG[parameter]
+        value = getattr(beads, function)(request, **{parameter: wrong})
+        _assert_argument(value, parameter, expected, given)
+    assert not trace.exists()
+
+
+@pytest.mark.parametrize(
+    ("call", "name", "expected"),
+    [
+        (lambda p: beads.BeadComposeRequest.create(1, p, p, {}), "working_directory", "a path-like value"),
+        (lambda p: beads.BeadComposeRequest.create(p, 1, p, {}), "template", "a path-like value"),
+        (lambda p: beads.BeadComposeRequest.create(p, p, 1, {}), "rendered_formula", "a path-like value"),
+        (lambda p: beads.BeadComposeRequest.create(p, p, p, {}, bd_executable=1), "bd_executable", "a path-like value"),
+        (lambda p: beads.BeadComposeRequest.create(p, p, p, {}, bead_variables=1), "bead_variables", "a mapping of strings to strings"),
+        (lambda p: beads.BeadComposeRequest.create(p, p, p, {}, relations={1}), "relations", "a JSON-compatible value"),
+        (lambda p: beads.load_allowed_roots(1), "start", "a path-like value"),
+        (lambda p: beads.pour_formula(1), "formula", "a path-like value"),
+        (lambda p: beads.pour_formula("x", root=1), "root", "a path-like value"),
+    ],
+)
+def test_path_json_and_mapping_arguments_return_argument_errors(
+    tmp_path: Path, call: object, name: str, expected: str
+) -> None:
+    value = call(tmp_path)
+    given = "set" if name == "relations" else "int"
+    _assert_argument(value, name, expected, given)
+
+
+def test_keyboard_interrupt_from_an_argument_still_raises(tmp_path: Path) -> None:
+    class Interrupting:
+        def __fspath__(self) -> str:
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        beads.BeadComposeRequest.create(Interrupting(), tmp_path, tmp_path, {})
+
+
+def test_missing_argument_still_raises_type_error() -> None:
+    with pytest.raises(TypeError):
+        beads.render()
 
 
 def test_attach_request_fields_reach_the_rust_graph_plan(tmp_path: Path) -> None:

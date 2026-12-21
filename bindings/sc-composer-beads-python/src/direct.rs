@@ -23,7 +23,7 @@ pub(super) fn pour_formula(
         let py = formula.py();
         let formula = coerce_path(py, formula, "formula")?;
         let operand = formula.to_string_lossy().into_owned();
-        let variables = parse_bead_variables(py, variables)?;
+        let variables = parse_bead_variables(py, "variables", variables)?;
         let parent = root
             .map(|value| {
                 let path = coerce_path(py, value, "root")?;
@@ -54,12 +54,15 @@ fn project_direct(
     py: Python<'_>,
     result: Result<sc_composer_beads::DirectPourOutcome, sc_composer_beads::BeadComposeError>,
 ) -> Result<PyBeadComposeReceipt, Fail> {
-    let outcome = result.map_err(|error| {
-        if let Some(warning) = sc_composer_beads::cleanup_warning(&error) {
-            let _ = warn_diagnostics(py, &[warning]);
+    let outcome = match result {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            if let Some(warning) = sc_composer_beads::cleanup_warning(&error) {
+                warn_diagnostics(py, &[warning])?;
+            }
+            return Err(Fail::Error(error));
         }
-        Fail::Error(error)
-    })?;
+    };
     super::project_receipt(
         py,
         outcome.receipt,

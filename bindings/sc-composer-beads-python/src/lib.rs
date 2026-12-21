@@ -31,10 +31,7 @@ pub(crate) struct PyScError {
 
 impl PyScError {
     fn item(&self, py: Python<'_>, key: &str) -> PyResult<Py<PyAny>> {
-        Ok(json_wire_to_py(py, &self.inner.to_json())?
-            .bind(py)
-            .get_item(key)?
-            .unbind())
+        json_wire_to_py(py, &self.inner.to_json())?.call_method1(py, "__getitem__", (key,))
     }
 }
 
@@ -135,12 +132,67 @@ fn request_error(message: impl std::fmt::Display) -> Fail {
     Fail::Error(codes::beads_request_deserialization_failed(message))
 }
 
-fn coerce_path(py: Python<'_>, value: &Bound<'_, PyAny>, _field: &str) -> PyResult<PathBuf> {
-    let path = py
-        .import("os")?
-        .call_method1("fspath", (value,))?
-        .extract::<String>()?;
-    Ok(PathBuf::from(path))
+const PATH_LIKE: &str = "a path-like value";
+const JSON_COMPATIBLE: &str = "a JSON-compatible value";
+const STRING_MAPPING: &str = "a mapping of strings to strings";
+const A_STR: &str = "a str";
+const A_BOOL: &str = "a bool";
+
+/// An argument whose conversion failure is kept for the body to return.
+struct Arg<T>(Result<T, (String, PyErr)>);
+impl<'a, 'py, T: FromPyObject<'a, 'py>> FromPyObject<'a, 'py> for Arg<T> {
+    type Error = std::convert::Infallible;
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> Result<Self, Self::Error> {
+        Ok(Self(
+            T::extract(obj).map_err(|cause| (type_name(&obj), cause.into())),
+        ))
+    }
+}
+impl<T> Arg<T> {
+    fn get(self, py: Python<'_>, name: &'static str, expected: &'static str) -> Result<T, Fail> {
+        self.0
+            .map_err(|(given, cause)| argument(py, name, expected, given, cause))
+    }
+}
+
+fn type_name(value: &Bound<'_, PyAny>) -> String {
+    value
+        .get_type()
+        .name()
+        .map_or_else(|_| "object".to_owned(), |name| name.to_string())
+}
+
+fn fatal(py: Python<'_>, cause: &PyErr) -> bool {
+    use pyo3::exceptions::{PyKeyboardInterrupt, PyMemoryError, PySystemExit};
+    cause.is_instance_of::<PyKeyboardInterrupt>(py)
+        || cause.is_instance_of::<PySystemExit>(py)
+        || cause.is_instance_of::<PyMemoryError>(py)
+}
+
+fn argument(
+    py: Python<'_>,
+    name: &'static str,
+    expected: &'static str,
+    given: String,
+    cause: PyErr,
+) -> Fail {
+    if fatal(py, &cause) {
+        return Fail::Raise(cause);
+    }
+    Fail::Error(sc_error::Error::argument(name, expected, given).with_source(cause.to_string()))
+}
+
+fn coerce_path(
+    py: Python<'_>,
+    value: &Bound<'_, PyAny>,
+    name: &'static str,
+) -> Result<PathBuf, Fail> {
+    let fspath = py.import("os")?.getattr("fspath")?;
+    fspath
+        .call1((value,))
+        .and_then(|path| path.extract::<String>())
+        .map(PathBuf::from)
+        .map_err(|cause| argument(py, name, PATH_LIKE, type_name(value), cause))
 }
 
 fn validate_json_input(value: &Bound<'_, PyAny>) -> PyResult<()> {
@@ -161,12 +213,13 @@ fn validate_json_input(value: &Bound<'_, PyAny>) -> PyResult<()> {
     Ok(())
 }
 
-fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>) -> Result<Value, Fail> {
-    let serialized = py
-        .import("json")?
-        .call_method1("dumps", (value,))?
-        .extract::<String>()?;
-    validate_json_input(value)?;
+fn py_to_json(py: Python<'_>, name: &'static str, value: &Bound<'_, PyAny>) -> Result<Value, Fail> {
+    let dumps = py.import("json")?.getattr("dumps")?;
+    let serialized = dumps
+        .call1((value,))
+        .and_then(|text| text.extract::<String>())
+        .and_then(|text| validate_json_input(value).map(|()| text))
+        .map_err(|cause| argument(py, name, JSON_COMPATIBLE, type_name(value), cause))?;
     serde_json::from_str(&serialized).map_err(request_error)
 }
 
@@ -189,15 +242,16 @@ fn operation_from_str(value: &str) -> Result<BeadOperation, Fail> {
 
 fn parse_bead_variables(
     py: Python<'_>,
+    name: &'static str,
     value: Option<&Bound<'_, PyAny>>,
-) -> PyResult<BTreeMap<String, String>> {
+) -> Result<BTreeMap<String, String>, Fail> {
     let Some(value) = value else {
         return Ok(BTreeMap::new());
     };
-    py.import("builtins")?
-        .getattr("dict")?
-        .call1((value,))?
-        .extract::<BTreeMap<String, String>>()
+    let dict = py.import("builtins")?.getattr("dict")?;
+    dict.call1((value,))
+        .and_then(|mapping| mapping.extract::<BTreeMap<String, String>>())
+        .map_err(|cause| argument(py, name, STRING_MAPPING, type_name(value), cause))
 }
 
 #[pyclass(name = "BeadOperation")]
@@ -421,11 +475,11 @@ py_request_getters! {
         schema: &str,
     ) -> Reply<Self> {
         reply(|| {
-        let compose_variables = py_to_json(py, compose_variables)?;
-        let compose_variables = compose_variables
+        let given = type_name(compose_variables);
+        let compose_variables = py_to_json(py, "compose_variables", compose_variables)?
             .as_object()
             .cloned()
-            .ok_or_else(|| request_error("compose_variables must be a string-keyed mapping"))?;
+            .ok_or_else(|| sc_error::Error::argument("compose_variables", JSON_COMPATIBLE, given))?;
         let pour_authorization = pour_authorization
             .map(PourAuthorization::try_from)
             .transpose()?;
@@ -444,7 +498,7 @@ py_request_getters! {
                 rendered_formula: coerce_path(py, rendered_formula, "rendered_formula")?,
                 compose_variables,
                 formula_name,
-                bead_variables: parse_bead_variables(py, bead_variables)?,
+                bead_variables: parse_bead_variables(py, "bead_variables", bead_variables)?,
                 bd_executable: bd_executable
                     .map(|value| coerce_path(py, value, "bd_executable"))
                     .transpose()?,
@@ -453,7 +507,7 @@ py_request_getters! {
                 ref_: r#ref.map(sc_composer_beads::GraphRef::new).transpose()?,
                 relations: relations
                     .map(|value| {
-                        py_to_json(py, value).and_then(|value| {
+                        py_to_json(py, "relations", value).and_then(|value| {
                             sc_composer_beads::parse_relations(value).map_err(Fail::Error)
                         })
                     })
@@ -494,12 +548,18 @@ fn load_execution_config(
     Ok((settings.allowed_root_paths(), settings.bd_executable))
 }
 
-pub(crate) fn warn_diagnostics(py: Python<'_>, diagnostics: &[BeadDiagnostic]) -> PyResult<()> {
-    let warnings = py.import("warnings")?;
-    for d in diagnostics {
-        warnings.call_method1("warn", (d.coded_message(),))?;
+/// Delivers warnings; an ordinary warning error is ignored so a receipt survives warnings-as-errors.
+pub(crate) fn warn_diagnostics(py: Python<'_>, diagnostics: &[BeadDiagnostic]) -> Result<(), Fail> {
+    let delivered = py.import("warnings").and_then(|warnings| {
+        for d in diagnostics {
+            warnings.call_method1("warn", (d.coded_message(),))?;
+        }
+        Ok(())
+    });
+    match delivered {
+        Err(cause) if fatal(py, &cause) => Err(Fail::Raise(cause)),
+        _ => Ok(()),
     }
-    Ok(())
 }
 
 #[pyfunction]
@@ -531,22 +591,27 @@ fn project_receipt(
     ephemeral_paths: &[&str],
     diagnostics: &[BeadDiagnostic],
 ) -> Result<PyBeadComposeReceipt, Fail> {
-    let _ = warn_diagnostics(py, diagnostics);
+    warn_diagnostics(py, diagnostics)?;
     PyBeadComposeReceipt::from_rust_with_extras(py, receipt, refusal, ephemeral_paths)
 }
 
 fn execute_revision(
     py: Python<'_>,
-    request: &PyBeadComposeRequest,
-    operation: BeadOperation,
-    render_by: &str,
-    strict: bool,
-    root: Option<&str>,
-    allow_uncommitted: bool,
+    request: Arg<PyRef<'_, PyBeadComposeRequest>>,
+    operation: Option<BeadOperation>,
+    render_by: Arg<String>,
+    strict: Arg<bool>,
+    root: Arg<Option<String>>,
+    allow_uncommitted: Arg<bool>,
 ) -> Result<PyBeadComposeReceipt, Fail> {
-    let render_by = BeadRenderBy::try_from(render_by).map_err(request_error)?;
+    let request = request.get(py, "request", "a BeadComposeRequest")?;
+    let render_by = render_by.get(py, "render_by", A_STR)?;
+    let render_by = BeadRenderBy::try_from(render_by.as_str()).map_err(request_error)?;
+    let strict = strict.get(py, "strict", A_BOOL)?;
+    let root = root.get(py, "root", A_STR)?;
+    let allow_uncommitted = allow_uncommitted.get(py, "allow_uncommitted", A_BOOL)?;
     let mut inner = request.inner.clone();
-    inner.operation = operation;
+    inner.operation = operation.unwrap_or(inner.operation);
     let root = root.map(BeadId::new).transpose().map_err(Fail::Error)?;
     let (host_roots, bd) = load_execution_config(py, &inner.working_directory)?;
     let options = BeadExecutionOptions { render_by, strict };
@@ -569,95 +634,77 @@ fn execute_revision(
     )
 }
 
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
-fn execute(
-    py: Python<'_>,
-    request: &PyBeadComposeRequest,
-    render_by: &str,
-    strict: bool,
-) -> Reply<PyBeadComposeReceipt> {
-    reply(|| {
-        execute_revision(
-            py,
-            request,
-            request.inner.operation,
-            render_by,
-            strict,
-            None,
-            false,
-        )
-    })
-}
-
 macro_rules! fixed_operation {
     ($name:ident, $operation:expr) => {
-        #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false))]
+        #[pyfunction(signature = (request, *, render_by=Arg(Ok("sc-compose".to_owned())), strict=Arg(Ok(false))), text_signature = "(request, *, render_by='sc-compose', strict=False)")]
         fn $name(
             py: Python<'_>,
-            request: &PyBeadComposeRequest,
-            render_by: &str,
-            strict: bool,
+            request: Arg<PyRef<'_, PyBeadComposeRequest>>,
+            render_by: Arg<String>,
+            strict: Arg<bool>,
         ) -> Reply<PyBeadComposeReceipt> {
-            reply(|| execute_revision(py, request, $operation, render_by, strict, None, false))
+            reply(|| execute_revision(py, request, $operation, render_by, strict, Arg(Ok(None)), Arg(Ok(false))))
         }
     };
 }
 
-fixed_operation!(render, BeadOperation::Render);
-fixed_operation!(validate, BeadOperation::Validate);
+fixed_operation!(execute, None);
+fixed_operation!(render, Some(BeadOperation::Render));
+fixed_operation!(validate, Some(BeadOperation::Validate));
 
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None))]
+#[pyfunction(signature = (request, *, render_by=Arg(Ok("sc-compose".to_owned())), strict=Arg(Ok(false)), root=Arg(Ok(None))), text_signature = "(request, *, render_by='sc-compose', strict=False, root=None)")]
 fn preview_pour(
     py: Python<'_>,
-    request: &PyBeadComposeRequest,
-    render_by: &str,
-    strict: bool,
-    root: Option<&str>,
+    request: Arg<PyRef<'_, PyBeadComposeRequest>>,
+    render_by: Arg<String>,
+    strict: Arg<bool>,
+    root: Arg<Option<String>>,
 ) -> Reply<PyBeadComposeReceipt> {
-    pour(py, request, render_by, strict, root, true)
+    pour(py, request, render_by, strict, root, Arg(Ok(true)))
 }
 
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, dry_run=false))]
+#[pyfunction(signature = (request, *, render_by=Arg(Ok("sc-compose".to_owned())), strict=Arg(Ok(false)), root=Arg(Ok(None)), dry_run=Arg(Ok(false))), text_signature = "(request, *, render_by='sc-compose', strict=False, root=None, dry_run=False)")]
 fn pour(
     py: Python<'_>,
-    request: &PyBeadComposeRequest,
-    render_by: &str,
-    strict: bool,
-    root: Option<&str>,
-    dry_run: bool,
+    request: Arg<PyRef<'_, PyBeadComposeRequest>>,
+    render_by: Arg<String>,
+    strict: Arg<bool>,
+    root: Arg<Option<String>>,
+    dry_run: Arg<bool>,
 ) -> Reply<PyBeadComposeReceipt> {
     reply(|| {
+        let operation = BeadOperation::pour(dry_run.get(py, "dry_run", A_BOOL)?);
         execute_revision(
             py,
             request,
-            BeadOperation::pour(dry_run),
+            Some(operation),
             render_by,
             strict,
             root,
-            false,
+            Arg(Ok(false)),
         )
     })
 }
 
-fixed_operation!(preview_attach, BeadOperation::PreviewAttach);
-fixed_operation!(attach, BeadOperation::Attach);
+fixed_operation!(preview_attach, Some(BeadOperation::PreviewAttach));
+fixed_operation!(attach, Some(BeadOperation::Attach));
 
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, dry_run=false, allow_uncommitted=false))]
+#[pyfunction(signature = (request, *, render_by=Arg(Ok("sc-compose".to_owned())), strict=Arg(Ok(false)), root=Arg(Ok(None)), dry_run=Arg(Ok(false)), allow_uncommitted=Arg(Ok(false))), text_signature = "(request, *, render_by='sc-compose', strict=False, root=None, dry_run=False, allow_uncommitted=False)")]
 fn repour(
     py: Python<'_>,
-    request: &PyBeadComposeRequest,
-    render_by: &str,
-    strict: bool,
-    root: Option<&str>,
-    dry_run: bool,
-    allow_uncommitted: bool,
+    request: Arg<PyRef<'_, PyBeadComposeRequest>>,
+    render_by: Arg<String>,
+    strict: Arg<bool>,
+    root: Arg<Option<String>>,
+    dry_run: Arg<bool>,
+    allow_uncommitted: Arg<bool>,
 ) -> Reply<PyBeadComposeReceipt> {
     reply(|| {
-        let operation = BeadOperation::repour(dry_run);
+        let operation = BeadOperation::repour(dry_run.get(py, "dry_run", A_BOOL)?);
         execute_revision(
             py,
             request,
-            operation,
+            Some(operation),
             render_by,
             strict,
             root,
@@ -666,14 +713,14 @@ fn repour(
     })
 }
 
-#[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, allow_uncommitted=false))]
+#[pyfunction(signature = (request, *, render_by=Arg(Ok("sc-compose".to_owned())), strict=Arg(Ok(false)), root=Arg(Ok(None)), allow_uncommitted=Arg(Ok(false))), text_signature = "(request, *, render_by='sc-compose', strict=False, root=None, allow_uncommitted=False)")]
 fn preview_repour(
     py: Python<'_>,
-    request: &PyBeadComposeRequest,
-    render_by: &str,
-    strict: bool,
-    root: Option<&str>,
-    allow_uncommitted: bool,
+    request: Arg<PyRef<'_, PyBeadComposeRequest>>,
+    render_by: Arg<String>,
+    strict: Arg<bool>,
+    root: Arg<Option<String>>,
+    allow_uncommitted: Arg<bool>,
 ) -> Reply<PyBeadComposeReceipt> {
     repour(
         py,
@@ -681,7 +728,7 @@ fn preview_repour(
         render_by,
         strict,
         root,
-        true,
+        Arg(Ok(true)),
         allow_uncommitted,
     )
 }
@@ -998,13 +1045,18 @@ mod tests {
         .expect("direct Rust render must succeed");
         Python::initialize();
         Python::attach(|py| {
-            let python_receipt = render(
+            let request = Py::new(
                 py,
-                &PyBeadComposeRequest {
+                PyBeadComposeRequest {
                     inner: request.clone(),
                 },
-                "sc-compose",
-                false,
+            )
+            .expect("request object");
+            let python_receipt = render(
+                py,
+                Arg(Ok(request.borrow(py))),
+                Arg(Ok("sc-compose".to_owned())),
+                Arg(Ok(false)),
             )
             .0
             .expect("Python adapter render must succeed");
