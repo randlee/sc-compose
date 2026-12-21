@@ -1,0 +1,82 @@
+{
+  "reviewer": "hexide-bd-reviewer team-lead",
+  "mode": "normal",
+  "scope": [
+    "sc-compose",
+    "sc-compose-config",
+    "sc-compose-packs",
+    "sc-compose-reports",
+    "sc-composer",
+    "sc-composer-beads",
+    "sc-error",
+    "sc-compose-py",
+    "sc-composer-beads-python"
+  ],
+  "frozen_head": "c0b5cb9f6368ddb162d9839561b319c2387ac14c",
+  "crates": [],
+  "net_line_delta": -589,
+  "lines_removable_by_crate": {
+    "sc-compose": 25,
+    "sc-composer": 3,
+    "sc-composer-beads-python": 0
+  },
+  "area_verdicts": {
+    "1_error_value_adoption": "clean apart from comp-phase-ab.263 (25 removable lines in sc-compose bead.rs); open .259-.262 not re-filed",
+    "2_frontmatter_yaml_location": "comp-phase-ab.264 (3 removable lines); sequence_item_position event scanner removal verified, required_item walks the one parsed tree",
+    "3_python_bindings": "comp-phase-ab.265 (0 lines, drift risk); legacy exception table removal (-485 in errors.rs) leaves no stale references"
+  },
+  "rh1_gate_edit_audit": "gate-bearing files in d27ff32d..c0b5cb9f checked: sc-lint.toml only drops the bindings/python/src/exception_table.rs data-only exemption because the file was deleted (no limit raised); boundaries/*.toml only remove the thiserror allowance (tightening); bindings/sc-composer-beads-python/Cargo.toml cargo-shear ignored list shrinks (sc-error now used); no added #[allow], #[ignore], should_panic, skip or xfail in any .rs/.py. Test edits: allowed_root_details.rs compares canonicalized paths instead of raw string (platform-robust, assertion still checks the same path; not weakened); cli/lint.rs adds a test. Not independently verified: the tests were not run.",
+  "not_reviewed": [
+    {
+      "what": "site/cli/errors (89 generated files), plugins/sc-publish vendored copies",
+      "why": "generated or upstream-owned"
+    },
+    {
+      "what": "tests and extract/yaml.rs internals line by line",
+      "why": "normal mode, time-boxed"
+    },
+    {
+      "what": "exact sc-lint line counts and crate limits",
+      "why": "sc-lint module not run; net_line_delta -589 is a local approximation over crates/*/src and bindings/*/src non-blank non-comment lines excluding trailing cfg(test) modules, messages.rs, exit_codes.rs, tests.rs and plugins (per crate: python -223, sc-composer -286, sc-error -49, sc-compose-packs -33, sc-compose-reports -25, sc-composer-beads -12, sc-compose -11, sc-composer-beads-python +50); limits unknown"
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ab.263",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/bead.rs:266",
+      "summary": "bead_text re-parses a serialized ErrorDocument and duplicates command_error::human_text",
+      "net_line_delta": -25,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.264",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/frontmatter/parser.rs:65",
+      "summary": "required_variable_location reparses the whole template twice per diagnostic",
+      "net_line_delta": -3,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.265",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:513",
+      "summary": "hand-written text_signature duplicates Arg defaults with no check",
+      "net_line_delta": 0,
+      "outcome": "open"
+    }
+  ],
+  "checked_clean": [
+    "python errors.rs removal of legacy exception table (-485) leaves no stale references",
+    "sc-error conformance MARKERS/assert_* removal has no consumers",
+    "fill.rs reuses macros::next_placeholder (one scanner)",
+    "render_error relocate/RenderCause removal"
+  ],
+  "already_open_not_refiled": [
+    "comp-phase-ab.259",
+    "comp-phase-ab.260",
+    "comp-phase-ab.261",
+    "comp-phase-ab.262",
+    "comp-phase-ab.235"
+  ]
+}
