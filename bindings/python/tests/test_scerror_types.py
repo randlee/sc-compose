@@ -13,12 +13,20 @@ PARAMS = {
 }
 
 
-def test_creators_replace_the_fallible_constructors():
-    for cls in (sc.VariableName, sc.ProfileName, sc.ConfiningRoot, sc.ComposePolicy,
-                sc.PassConfig, sc.ComposeRequest, sc.NamedTemplateAsset, sc.LoadedTemplateRequest):
+def test_creators_replace_the_fallible_constructors(tmp_path):
+    mode = sc.ComposeMode.file("template.j2")
+    constructors = (
+        (sc.VariableName, ("v",)), (sc.ProfileName, ("p",)),
+        (sc.ConfiningRoot, (tmp_path,)), (sc.ComposePolicy, ()),
+        (sc.PassConfig, (1,)), (sc.ComposeRequest, (tmp_path, mode)),
+        (sc.NamedTemplateAsset, ("n", "text")),
+        (sc.LoadedTemplateRequest, ("n", "text", {})),
+    )
+    for cls, args in constructors:
         assert callable(cls.create)
+        assert isinstance(cls.create(*args), cls)
         with pytest.raises(TypeError):
-            cls()
+            cls(*args)
 
 
 def _cases(tmp_path):
@@ -42,7 +50,14 @@ def _cases(tmp_path):
     ]
 
 
-@pytest.mark.parametrize("index", range(14))
+@pytest.mark.parametrize(
+    "index", range(14),
+    ids=["VariableName.create", "ProfileName.create", "ConfiningRoot.create",
+         "ComposePolicy.create", "PassConfig.create", "ComposeRequest.create",
+         "NamedTemplateAsset.create", "LoadedTemplateRequest.create",
+         "ConfiningRoot.confine", "ComposeMode.file", "ComposeMode.profile",
+         "Renderer.with_delimiters", "Renderer.render", "Renderer.render_named"],
+)
 def test_wrong_types_return_complete_error(index, tmp_path):
     row_id, call = _cases(tmp_path)[index]
     result = call()
@@ -73,8 +88,10 @@ def test_library_errors_and_values(tmp_path):
     assert isinstance(sc.VariableName.create("v"), sc.VariableName)
 
 
-def test_reprs_name_create():
+def test_reprs_name_create(tmp_path):
     assert repr(sc.VariableName.create("v")) == 'VariableName.create("v")'
     assert repr(sc.ProfileName.create("p")) == 'ProfileName.create("p")'
     assert repr(sc.ComposePolicy.create()).startswith("ComposePolicy.create(")
     assert repr(sc.PassConfig.create(1)).startswith("PassConfig.create(")
+    request = sc.ComposeRequest.create(tmp_path, sc.ComposeMode.file("template.j2"))
+    assert repr(request).startswith("ComposeRequest.create(")

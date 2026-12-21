@@ -502,6 +502,16 @@ mod outcome_tests {
                 crate::wire::error_document(py, &actual).unwrap()["code"],
                 "ERR_ARGUMENT"
             );
+            let bogus = PyString::new(py, "bogus");
+            let name = PyString::new(py, "name");
+            let actual = PyComposeMode::profile(bogus.as_any(), name.as_any()).unwrap();
+            let expected: serde_json::Value = serde_json::from_str(
+                &sc_composer::parse_enum("profile kind", "bogus", sc_composer::ProfileKind::ALL)
+                    .unwrap_err()
+                    .to_json(),
+            )
+            .unwrap();
+            assert_eq!(crate::wire::error_document(py, &actual).unwrap(), expected);
             let kind = PyString::new(py, "agent");
             let name = PyString::new(py, "");
             let actual = PyComposeMode::profile(kind.as_any(), name.as_any()).unwrap();
@@ -519,10 +529,17 @@ mod outcome_tests {
             let result =
                 PyComposePolicy::create(None, Some(bogus.as_any()), None, None, None, None, None)
                     .unwrap();
-            assert_eq!(
-                crate::wire::error_document(py, &result).unwrap()["code"],
-                "ERR_ARGUMENT"
-            );
+            let expected: serde_json::Value = serde_json::from_str(
+                &sc_composer::parse_enum(
+                    "unknown-variable policy",
+                    "bogus",
+                    sc_composer::UnknownVariablePolicy::ALL,
+                )
+                .unwrap_err()
+                .to_json(),
+            )
+            .unwrap();
+            assert_eq!(crate::wire::error_document(py, &result).unwrap(), expected);
             let result = PyPassConfig::create(bogus.as_any(), None, None, None).unwrap();
             assert_eq!(
                 crate::wire::error_document(py, &result).unwrap()["code"],
