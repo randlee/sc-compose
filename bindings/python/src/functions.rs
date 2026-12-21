@@ -9,7 +9,6 @@ use crate::convert::{
     Fail, arg, arg_opt, arg_or, collect_optional, extract_pass_contexts, json_to_py,
     py_to_json_value_for,
 };
-use crate::enums::parse_extract_format;
 use crate::errors::{outcome_fns, serde_failure};
 use crate::types::{
     PyComposePolicy, PyComposeRequest, PyComposeResult, PyEffectiveRoots, PyExpandedTemplate,
@@ -180,17 +179,13 @@ outcome_fns! {
     #[pyfunction]
     fn resolve_template_path(request: &Bound<'_, PyAny>) -> PyResolveResult {
         let request: PyRef<'_, PyComposeRequest> = arg("resolve_template_path.request", request)?;
-        sc_composer::resolve_template_path(&request.inner)
-            .map(|inner| PyResolveResult { inner })
-            .map_err(Fail::from)
+        Ok(PyResolveResult { inner: sc_composer::resolve_template_path(&request.inner)? })
     }
 
     #[pyfunction]
     fn resolve_profile(request: &Bound<'_, PyAny>) -> PyResolveResult {
         let request: PyRef<'_, PyComposeRequest> = arg("resolve_profile.request", request)?;
-        sc_composer::resolve_profile(&request.inner)
-            .map(|inner| PyResolveResult { inner })
-            .map_err(Fail::from)
+        Ok(PyResolveResult { inner: sc_composer::resolve_profile(&request.inner)? })
     }
 
     #[pyfunction]
@@ -217,7 +212,9 @@ outcome_fns! {
         let template: String = arg("extract_variables.template", template)?;
         let rendered: String = arg("extract_variables.rendered", rendered)?;
         let format: String = arg_or("extract_variables.format", format, "xml".to_owned())?;
-        let format = parse_extract_format(&format)?;
+        let format = sc_composer::parse_enum(
+            "extraction format", &format, sc_composer::ExtractFormat::ALL,
+        )?;
         let include = crate::convert::extract_variable_names(
             "extract_variables.include",
             "extract_variables.include.item",
@@ -230,9 +227,7 @@ outcome_fns! {
         )?;
         let request =
             sc_composer::ExtractRequest::new(&template, &rendered, format, &include, &exclude);
-        sc_composer::extract(&request)
-            .map(|inner| PyExtractionReport { inner })
-            .map_err(Fail::from)
+        Ok(PyExtractionReport { inner: sc_composer::extract(&request)? })
     }
 
     #[pyfunction]
@@ -249,9 +244,7 @@ outcome_fns! {
     #[pyfunction]
     fn parse_template_document(input: &Bound<'_, PyAny>) -> PyParsedTemplate {
         let input: String = arg("parse_template_document.input", input)?;
-        sc_composer::parse_template_document(&input)
-            .map(|inner| PyParsedTemplate { inner })
-            .map_err(Fail::from)
+        Ok(PyParsedTemplate { inner: sc_composer::parse_template_document(&input)? })
     }
 
     /// Render a parsed multi-pass template from fully resolved per-pass contexts.
@@ -286,9 +279,7 @@ outcome_fns! {
             inner = multi_pass_policy(passes)?.bind_resolved(&inner, &mut sc_composer::NoopObserver)?;
         }
         sc_composer::apply_builtin_overrides(&mut inner, &builtin_vars)?;
-        sc_composer::verify(&inner, deployed_path)
-            .map(|inner| PyVerifyResult { inner })
-            .map_err(Fail::from)
+        Ok(PyVerifyResult { inner: sc_composer::verify(&inner, deployed_path)? })
     }
 
     #[pyfunction]
@@ -309,9 +300,9 @@ outcome_fns! {
                 policy.inner.clone()
             });
         crate::config::apply_config(py, &root, &mut policy)?;
-        sc_composer::expand_includes(&template_path, &root, &policy)
-            .map(|inner| PyExpandedTemplate { inner })
-            .map_err(Fail::from)
+        Ok(PyExpandedTemplate {
+            inner: sc_composer::expand_includes(&template_path, &root, &policy)?,
+        })
     }
 
     /// Load configured allowed roots and their non-fatal warnings for a workspace.
@@ -381,13 +372,13 @@ outcome_fns! {
         let force: bool = arg_or("template_init.force", force, false)?;
         let dry_run: bool = arg_or("template_init.dry_run", dry_run, false)?;
         let passes = extract_template_init_passes(passes)?;
-        sc_composer::template_init(
-            &path,
-            &passes,
-            sc_composer::TemplateInitOptions { force, dry_run },
-        )
-        .map(|inner| PyFrontmatterInitResult { inner })
-        .map_err(Fail::from)
+        Ok(PyFrontmatterInitResult {
+            inner: sc_composer::template_init(
+                &path,
+                &passes,
+                sc_composer::TemplateInitOptions { force, dry_run },
+            )?,
+        })
     }
 
     /// Write, append, or preview the output of a completed composition.
@@ -403,13 +394,13 @@ outcome_fns! {
         let output: Option<PathBuf> = arg_opt("write_composed.output", output)?;
         let dry_run: bool = arg_or("write_composed.dry_run", dry_run, false)?;
         let append: bool = arg_or("write_composed.append", append, false)?;
-        sc_composer::write_composed(
-            &result.inner,
-            output.as_deref(),
-            sc_composer::WriteOptions { dry_run, append },
-        )
-        .map(|inner| PyWriteResult { inner })
-        .map_err(Fail::from)
+        Ok(PyWriteResult {
+            inner: sc_composer::write_composed(
+                &result.inner,
+                output.as_deref(),
+                sc_composer::WriteOptions { dry_run, append },
+            )?,
+        })
     }
 
     #[pyfunction]
@@ -422,9 +413,9 @@ outcome_fns! {
         let path: PathBuf = arg("frontmatter_init.path", path)?;
         let force: bool = arg_or("frontmatter_init.force", force, false)?;
         let dry_run: bool = arg_or("frontmatter_init.dry_run", dry_run, false)?;
-        sc_composer::frontmatter_init(path, force, dry_run)
-            .map(|inner| PyFrontmatterInitResult { inner })
-            .map_err(Fail::from)
+        Ok(PyFrontmatterInitResult {
+            inner: sc_composer::frontmatter_init(path, force, dry_run)?,
+        })
     }
 
     #[pyfunction]
@@ -432,9 +423,7 @@ outcome_fns! {
     fn init_workspace(root: &Bound<'_, PyAny>, dry_run: Option<&Bound<'_, PyAny>>) -> PyInitResult {
         let root: PathBuf = arg("init_workspace.root", root)?;
         let dry_run: bool = arg_or("init_workspace.dry_run", dry_run, false)?;
-        sc_composer::init_workspace(root, dry_run)
-            .map(|inner| PyInitResult { inner })
-            .map_err(Fail::from)
+        Ok(PyInitResult { inner: sc_composer::init_workspace(root, dry_run)? })
     }
 
     #[pyfunction]

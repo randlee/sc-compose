@@ -1,7 +1,7 @@
 use pyo3::prelude::*;
 use sc_composer::{
-    DiagnosticSeverity, ExtractFormat, JsonEscapeMode, ProfileKind, RuntimeKind,
-    UnknownVariablePolicy, VariableSource,
+    DiagnosticSeverity, JsonEscapeMode, ProfileKind, RuntimeKind, UnknownVariablePolicy,
+    VariableSource,
 };
 
 use crate::convert::Fail;
@@ -64,11 +64,6 @@ pub(crate) fn parse_unknown_variable_policy(value: &str) -> Result<UnknownVariab
 
 pub(crate) fn parse_json_escape_mode(value: &str) -> Result<JsonEscapeMode, Fail> {
     sc_composer::parse_enum("JSON escape mode", value, JsonEscapeMode::ALL).map_err(Fail::from)
-}
-
-pub(crate) fn parse_extract_format(value: &str) -> Result<ExtractFormat, crate::convert::Fail> {
-    sc_composer::parse_enum("extraction format", value, ExtractFormat::ALL)
-        .map_err(crate::convert::Fail::from)
 }
 
 #[cfg(test)]

@@ -10,21 +10,19 @@ pub(crate) fn serde_failure(
 #[pyclass(name = "ScError", module = "sc_compose", frozen)]
 pub(crate) struct PyScError {
     inner: sc_error::Error,
-    parsed: std::sync::OnceLock<serde_json::Value>,
 }
 impl From<sc_error::Error> for PyScError {
     fn from(inner: sc_error::Error) -> Self {
-        Self {
-            inner,
-            parsed: std::sync::OnceLock::new(),
-        }
+        Self { inner }
     }
 }
 impl PyScError {
-    fn document(&self) -> &serde_json::Value {
-        self.parsed.get_or_init(|| {
-            serde_json::from_str(&self.inner.to_json()).expect("sc-error emits valid JSON")
-        })
+    fn field(&self, py: Python<'_>, key: &str) -> PyResult<Py<PyAny>> {
+        Ok(py
+            .import("json")?
+            .call_method1("loads", (self.inner.to_json(),))?
+            .get_item(key)?
+            .unbind())
     }
 }
 #[pymethods]
@@ -47,7 +45,7 @@ impl PyScError {
     }
     #[getter]
     fn details(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        crate::convert::json_to_py(py, &self.document()["details"])
+        self.field(py, "details")
     }
     #[getter]
     fn hints(&self) -> Vec<String> {
@@ -55,7 +53,7 @@ impl PyScError {
     }
     #[getter]
     fn cause(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        crate::convert::json_to_py(py, &self.document()["cause"])
+        self.field(py, "cause")
     }
     fn to_json(&self) -> String {
         self.inner.to_json()
@@ -175,18 +173,23 @@ mod outcome_tests {
     }
 
     #[test]
-    fn details_and_cause_reuse_the_cache_without_exposing_mutable_state() {
+    fn details_and_cause_match_json_on_repeated_reads() {
         Python::initialize();
         Python::attach(|py| {
             let error = PyScError::from(sc_error::conformance::full_failure());
-            assert!(error.parsed.get().is_none());
+            let expected: Value = serde_json::from_str(&error.to_json()).unwrap();
             let first = error.details(py).unwrap();
-            let cached = std::ptr::from_ref(error.parsed.get().unwrap());
-            let expected = error.document()["details"].clone();
             first.bind(py).set_item("text", "changed").unwrap();
-            let _ = error.cause(py).unwrap();
-            assert_eq!(cached, std::ptr::from_ref(error.parsed.get().unwrap()));
-            assert_eq!(as_json(py, error.details(py).unwrap().bind(py)), expected);
+            for _ in 0..2 {
+                assert_eq!(
+                    as_json(py, error.details(py).unwrap().bind(py)),
+                    expected["details"]
+                );
+                assert_eq!(
+                    as_json(py, error.cause(py).unwrap().bind(py)),
+                    expected["cause"]
+                );
+            }
         });
     }
 

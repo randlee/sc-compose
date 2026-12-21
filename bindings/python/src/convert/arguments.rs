@@ -44,15 +44,6 @@ pub(super) fn param(id: &str) -> &'static Param {
         .expect("argument id must name a checked row")
 }
 
-#[derive(Debug)]
-struct PyCause(String);
-impl std::fmt::Display for PyCause {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-impl std::error::Error for PyCause {}
-
 pub(crate) fn special(py: Python<'_>, error: &PyErr) -> bool {
     error.is_instance_of::<PyKeyboardInterrupt>(py)
         || error.is_instance_of::<PySystemExit>(py)
@@ -110,7 +101,7 @@ pub(crate) fn arg_error(
     let error = sc_error::Error::argument(&row.name, &row.expected, given);
     Fail::Error(match cause {
         Some(cause) => match cause_text(value.py(), &cause) {
-            Ok(text) => error.with_source(PyCause(text)),
+            Ok(text) => error.with_source(text),
             Err(raised) => return Fail::Raise(raised),
         },
         None => error,

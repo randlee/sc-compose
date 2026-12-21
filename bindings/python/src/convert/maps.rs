@@ -1,23 +1,27 @@
 use std::collections::BTreeMap;
 
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
 use sc_composer::{InputValue, MetadataValue, VariableName};
 
 use crate::convert::py_to_json_value_for;
 use crate::convert::{Fail, arg};
-use pyo3::types::PyDict;
+
+fn map_entries<K: Ord>(
+    dict: &Bound<'_, PyDict>,
+    key: impl Fn(&Bound<'_, PyAny>) -> Result<K, Fail>,
+) -> Result<BTreeMap<K, InputValue>, Fail> {
+    dict.iter()
+        .map(|(name, value)| Ok((key(&name)?, py_to_json_value_for(None, &value)?)))
+        .collect()
+}
 
 pub(crate) fn extract_string_map(
     value: &Bound<'_, PyAny>,
 ) -> Result<BTreeMap<String, InputValue>, Fail> {
-    let dict: Bound<'_, PyDict> = arg("convert.context", value)?;
-    let mut vars = BTreeMap::new();
-    for (key, value) in dict.iter() {
-        let key: String = arg("convert.context.key", &key)?;
-        let value = py_to_json_value_for(None, &value)?;
-        vars.insert(key, value);
-    }
-    Ok(vars)
+    map_entries(&arg("convert.context", value)?, |key| {
+        arg("convert.context.key", key)
+    })
 }
 
 pub(crate) fn extract_var_map(
@@ -27,15 +31,12 @@ pub(crate) fn extract_var_map(
     let Some(value) = value else {
         return Ok(BTreeMap::new());
     };
-    let dict: Bound<'_, PyDict> = arg(id, value)?;
-    let mut vars = BTreeMap::new();
-    for (key, value) in dict.iter() {
-        let key: String = arg("convert.variables.key", &key)?;
-        let variable = VariableName::new(key)?;
-        let input = py_to_json_value_for(None, &value)?;
-        vars.insert(variable, input);
-    }
-    Ok(vars)
+    map_entries(&arg(id, value)?, |key| {
+        Ok(VariableName::new(arg::<String>(
+            "convert.variables.key",
+            key,
+        )?)?)
+    })
 }
 
 pub(crate) fn extract_metadata_map(
@@ -44,12 +45,10 @@ pub(crate) fn extract_metadata_map(
     let Some(value) = value else {
         return Ok(BTreeMap::new());
     };
-    let dict: Bound<'_, PyDict> = arg("convert.metadata", value)?;
-    let mut metadata = BTreeMap::new();
-    for (key, value) in dict.iter() {
-        let key: String = arg("convert.metadata.key", &key)?;
-        let json = py_to_json_value_for(None, &value)?;
-        metadata.insert(key, MetadataValue::from(json));
-    }
-    Ok(metadata)
+    Ok(map_entries(&arg("convert.metadata", value)?, |key| {
+        arg::<String>("convert.metadata.key", key)
+    })?
+    .into_iter()
+    .map(|(key, value)| (key, MetadataValue::from(value)))
+    .collect())
 }

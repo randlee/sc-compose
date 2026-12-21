@@ -108,6 +108,14 @@ def _unknown_mode(tmp_path: Path):
     return sc_compose.ComposePolicy.create(unknown_variable_policy="bogus")
 
 
+def _unbound_mode(tmp_path: Path):
+    return sc_compose.ComposePolicy.create(unbound_variable_policy="bogus")
+
+
+def _json_escape_mode(tmp_path: Path):
+    return sc_compose.ComposePolicy.create(json_escape_mode="bogus")
+
+
 def _extract_format(tmp_path: Path):
     return sc_compose.extract_variables("a", "a", format="bogus")
 
@@ -170,8 +178,10 @@ def _expected(row: str, root: Path):
         return _argument("value", "str, int, float, bool, None, list, tuple or mapping", "set")
     if row == "_invalid_variable_name":
         return _argument("variable name", name_rule, "")
-    if row == "_unknown_mode":
+    if row in {"_unknown_mode", "_unbound_mode"}:
         return _argument("unknown-variable policy", "one of error, warn, ignore", "bogus", allowed=["error", "warn", "ignore"])
+    if row == "_json_escape_mode":
+        return _argument("JSON escape mode", "one of legacy, auto", "bogus", allowed=["legacy", "auto"])
     if row == "_extract_format":
         return _argument("extraction format", "one of xml, json, yaml, toml, raw", "bogus", allowed=["xml", "json", "yaml", "toml", "raw"])
     if row == "_extract_filter":
@@ -215,7 +225,7 @@ def _expected(row: str, root: Path):
 
 
 TRIGGERS = [
-    _invalid_argument, _invalid_variable_name, _unknown_mode, _extract_format, _extract_filter,
+    _invalid_argument, _invalid_variable_name, _unknown_mode, _unbound_mode, _json_escape_mode, _extract_format, _extract_filter,
     _allowed_roots_string, _missing_template, _raised, _syntax, _var_file_big_integer,
     _write_to_directory, _broken_pack,
 ]
