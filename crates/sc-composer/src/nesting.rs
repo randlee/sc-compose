@@ -4,7 +4,6 @@
 pub(crate) enum Syntax {
     Json,
     Toml,
-    Yaml,
 }
 
 #[derive(Default)]
@@ -75,7 +74,6 @@ mod tests {
         for (syntax, source) in [
             (Syntax::Json, r#"["[[[",{}]"#),
             (Syntax::Toml, "value = [[1]] # [[[[["),
-            (Syntax::Yaml, "value: ['[[[', []]"),
         ] {
             assert_eq!(Nesting::default().excessive_depth(source, 2, syntax), None);
             assert_eq!(
@@ -89,7 +87,6 @@ mod tests {
         for (syntax, maximum) in [
             (Syntax::Json, crate::render_check::MAX_JSON_NESTING_DEPTH),
             (Syntax::Toml, 64),
-            (Syntax::Yaml, 64),
         ] {
             let boundary = format!("{}{}", "[".repeat(maximum), "]".repeat(maximum));
             assert_eq!(
@@ -102,15 +99,5 @@ mod tests {
                 Some(maximum)
             );
         }
-    }
-
-    #[test]
-    fn yaml_quote_escape_state_is_retained_between_lines() {
-        let mut scanner = Nesting::default();
-        assert_eq!(
-            scanner.excessive_depth("value: \"text\\", 2, Syntax::Yaml),
-            None
-        );
-        assert_eq!(scanner.excessive_depth("\"[[[", 2, Syntax::Yaml), None);
     }
 }

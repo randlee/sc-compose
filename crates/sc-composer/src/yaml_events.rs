@@ -17,7 +17,8 @@ pub(crate) enum MergeKey {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Policy {
     pub(crate) merge_key: MergeKey,
-    pub(crate) string_keys: bool,
+    /// Refuse what JSON cannot express: non-string keys, anchors, aliases and tags.
+    pub(crate) json_subset: bool,
     pub(crate) tagged_empty: bool,
     pub(crate) root_only_duplicates: bool,
     pub(crate) max_open: usize,
@@ -27,7 +28,7 @@ pub(crate) struct Policy {
 impl Policy {
     pub(crate) const VAR_FILE: Self = Self {
         merge_key: MergeKey::Reject,
-        string_keys: false,
+        json_subset: false,
         tagged_empty: false,
         root_only_duplicates: false,
         max_open: 128,
@@ -35,7 +36,7 @@ impl Policy {
     };
     pub(crate) const FRONTMATTER: Self = Self {
         merge_key: MergeKey::Plain,
-        string_keys: false,
+        json_subset: false,
         tagged_empty: true,
         root_only_duplicates: false,
         max_open: 128,
@@ -47,7 +48,7 @@ impl Policy {
     };
     pub(crate) const EXTRACT: Self = Self {
         merge_key: MergeKey::Plain,
-        string_keys: true,
+        json_subset: true,
         tagged_empty: false,
         root_only_duplicates: false,
         max_open: 65,
@@ -251,8 +252,14 @@ pub(crate) fn parse(contents: &str, policy: Policy) -> Result<Option<Yaml>, Yaml
     let mut builder = Builder::new(policy);
     for event in Parser::new_from_str(contents) {
         let (event, span) = event.map_err(|error| {
+            let alias =
+                policy.json_subset && contents.chars().nth(error.marker().index()) == Some('*');
             let mut mapped = YamlError::new(
-                YamlErrorKind::Syntax,
+                if alias {
+                    YamlErrorKind::UnresolvedAlias
+                } else {
+                    YamlErrorKind::Syntax
+                },
                 error.marker().line(),
                 error.marker().col() + 1,
                 builder.current_path(None),
@@ -352,6 +359,9 @@ impl Builder {
     fn event(&mut self, event: Event<'_>, span: Span) -> Result<(), YamlError> {
         let line = span.start.line();
         let column = span.start.col() + 1;
+        if self.policy.json_subset && has_anchor_alias_or_tag(&event) {
+            return Err(self.error(YamlErrorKind::UnresolvedAlias, line, column));
+        }
         match event {
             Event::DocumentStart(_) => self.documents += 1,
             Event::Scalar(text, style, anchor, tag) => {
@@ -463,7 +473,7 @@ impl Builder {
         match self.stack.last_mut() {
             Some(Frame::Sequence(_, _, items, _, _)) => items.push(value),
             Some(Frame::Mapping(_, _, _, key @ None, seen, _, _)) => {
-                if self.policy.string_keys && !matches!(value, Yaml::Scalar(_, Resolved::Str, _)) {
+                if self.policy.json_subset && !matches!(value, Yaml::Scalar(_, Resolved::Str, _)) {
                     return Err(self.error(YamlErrorKind::NonStringKey, line, column));
                 }
                 if !self.policy.root_only_duplicates || at_root_mapping {
@@ -553,6 +563,16 @@ impl Builder {
             Box::new(value),
             SourceLocation { line, column },
         ))
+    }
+}
+
+fn has_anchor_alias_or_tag(event: &Event<'_>) -> bool {
+    match event {
+        Event::Alias(_) => true,
+        Event::Scalar(_, _, anchor, tag)
+        | Event::SequenceStart(anchor, tag)
+        | Event::MappingStart(anchor, tag) => *anchor != 0 || tag.is_some(),
+        _ => false,
     }
 }
 

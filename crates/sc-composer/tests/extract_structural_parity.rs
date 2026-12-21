@@ -348,8 +348,8 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
             );
             for format in [ExtractFormat::Json, ExtractFormat::Yaml] {
                 let result = extract(&ExtractRequest::new(&flow, &flow, format, &[], &[]));
-                if containers == 64 {
-                    result.expect("64 flow containers");
+                if containers == 64 || (empty && matches!(format, ExtractFormat::Yaml)) {
+                    result.expect("accepted flow containers");
                 } else {
                     assert_eq!(
                         result.expect_err("65 flow containers").code(),
@@ -366,7 +366,7 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
                 &[],
             ));
             if containers == 64 || empty {
-                result.expect("legacy block-YAML boundary");
+                result.expect("accepted block-YAML boundary");
             } else {
                 assert_eq!(
                     result
@@ -386,7 +386,24 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
         &[],
     ))
     .expect("block root with 64 empty flow containers");
-    let rendered = format!("---\n# root document\n{}{}", "[".repeat(65), "]".repeat(65));
+    let too_open = format!("{}{}", "[".repeat(66), "]".repeat(66));
+    assert_eq!(
+        extract(&ExtractRequest::new(
+            &too_open,
+            &too_open,
+            ExtractFormat::Yaml,
+            &[],
+            &[]
+        ))
+        .expect_err("66 empty flow containers")
+        .code(),
+        sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT
+    );
+    let rendered = format!(
+        "---\n# root document\n{}1{}",
+        "[".repeat(65),
+        "]".repeat(65)
+    );
     assert_eq!(
         extract(&ExtractRequest::new(
             "[]",
@@ -402,22 +419,21 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
 }
 
 #[test]
-fn legacy_yaml_indent_false_positive_and_typed_rendered_depth_stay_visible() {
+fn literal_block_indentation_is_text_and_rendered_depth_is_limited() {
     let mut literal = String::from("value: |\n");
     for level in 0..66 {
         writeln!(literal, "{}text", " ".repeat(level + 2)).unwrap();
     }
     let parsed = sc_composer::var_file::parse_input_value_contents(&literal).unwrap();
     assert_eq!(parsed["value"].as_str().unwrap().lines().count(), 66);
-    let error = extract(&ExtractRequest::new(
+    extract(&ExtractRequest::new(
         &literal,
         &literal,
         ExtractFormat::Yaml,
         &[],
         &[],
     ))
-    .expect_err("legacy literal-indentation heuristic");
-    assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
+    .expect("literal block indentation is text");
     let block = block_yaml(65, false);
     let error = extract(&ExtractRequest::new(
         "{}",
