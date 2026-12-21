@@ -10,7 +10,7 @@ sc_error::error_codes! {
         "could not read Beads request `{path}`: {source}; check that the request path exists and is a readable UTF-8 file",
         "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it.", description = "The Beads request file could not be read. Check that the path exists and is readable UTF-8.";
     BEADS_DIRECT_REQUEST_INVALID as beads_direct_request_invalid(message) => REQUEST, Error,
-        "invalid direct-pour request: {message}", "", description = "A direct-pour request names an unsupported operation or lacks a required field, such as a root for repour. Correct the request.";
+        "invalid direct-pour request: {message}", "Correct the direct-pour request as the message describes.", description = "A direct-pour request names an unsupported operation or lacks a required field, such as a root for repour. Correct the request.";
     BEADS_DIRECT_STAGING_FAILED as beads_direct_staging_failed(path, source) => EXECUTION, Error,
         "cannot prepare private formula staging at `{path}`: {source}; check directory permissions",
         "Check the reported path, source includes, and filesystem permissions, then retry.", description = "The private staging directory for the formula could not be prepared. Check directory permissions.";
@@ -21,18 +21,18 @@ sc_error::error_codes! {
         "cannot snapshot formula source `{path}`: {source}; check source includes and destination permissions",
         "Check the reported path, source includes, and filesystem permissions, then retry.", description = "The formula source or its includes could not be copied into staging. Check source includes and destination permissions.";
     BEADS_REQUEST_DESERIALIZATION_FAILED as beads_request_deserialization_failed(message) => REQUEST, Error,
-        "invalid Beads composition request: {message}", "", description = "The Beads composition request does not match the request schema. Fix the request JSON.";
+        "invalid Beads composition request: {message}", "Correct the Beads request JSON as the message describes.", description = "The Beads composition request does not match the request schema. Fix the request JSON.";
     BEADS_RELATION_ENDPOINT_INVALID as beads_relation_endpoint_invalid(value) => REQUEST, Error,
-        "endpoint `{value}` must have a step: or bead: prefix (ADR-0023)", "", description = "A relation endpoint lacks a step: or bead: prefix. Add the prefix.";
+        "endpoint `{value}` must have a step: or bead: prefix (ADR-0023)", "Prefix the endpoint with step: or bead:.", description = "A relation endpoint lacks a step: or bead: prefix. Add the prefix.";
     BEADS_RELATION_RULE_INVALID as beads_relation_rule_invalid(path, reason, detail) => REQUEST, Error,
         "invalid relation rules in `{path}` ({reason}): {detail}",
         "Correct the named relation sidecar or supply the required Beads variables, then retry.", description = "The relation-rule sidecar for the formula could not be read or expanded. Correct the sidecar or supply the Beads variables it needs.";
     BEADS_UNKNOWN_SCHEMA as beads_unknown_schema(actual) => REQUEST, Error,
-        "unsupported Beads composition schema `{actual}`", "", description = "The request names a composition schema this library does not support. Use a supported schema version.";
+        "unsupported Beads composition schema `{actual}`", "Set the request schema to a supported version.", description = "The request names a composition schema this library does not support. Use a supported schema version.";
     BEADS_FORMULA_NOT_FILE as beads_formula_not_file(path) => REQUEST, Error,
-        "formula path is not a file: {path}", "", description = "The formula path is not a regular file. Point it at the formula file.";
+        "formula path is not a file: {path}", "Point the formula path at a regular file.", description = "The formula path is not a regular file. Point it at the formula file.";
     BEADS_FORMULA_EXTENSION_UNSUPPORTED as beads_formula_extension_unsupported(path) => REQUEST, Error,
-        "unsupported formula extension: {path}", "", description = "The formula file has an unsupported extension. Use a supported formula extension.";
+        "unsupported formula extension: {path}", "Use a formula file with a supported extension.", description = "The formula file has an unsupported extension. Use a supported formula extension.";
     BEADS_TEMPLATE_PATH_INVALID as beads_template_path_invalid(path) => REQUEST, Error,
         "invalid template path: {path}", "", description = "The template path could not be normalized safely. Check that it names a path the working directory can reach.";
     BEADS_OUTPUT_PATH_INVALID as beads_output_path_invalid(path, rule) => REQUEST, Error,
@@ -42,27 +42,27 @@ sc_error::error_codes! {
         => EXECUTION, Error, "invalid graph plan output path `{path}`: {rule}",
         "Choose a writable graph plan path beside rendered_formula.", description = "The graph plan output path is not valid. Choose a writable path beside rendered_formula.";
     BEADS_TEMPLATE_OUTSIDE_WORKING_DIR as beads_template_outside_working_dir(path) => REQUEST, Error,
-        "template path escapes working directory: {path}", "", description = "The template path is outside both the working directory and every allowed root. Move the template inside the working directory or an allowed root.";
+        "template path escapes working directory: {path}", "Move the template inside the working directory or an allowed root.", description = "The template path is outside both the working directory and every allowed root. Move the template inside the working directory or an allowed root.";
     BEADS_OUTPUT_OUTSIDE_WORKING_DIR as beads_output_outside_working_dir(path) => REQUEST, Error,
-        "output path escapes working directory: {path}", "", description = "The output path escapes the working directory. Keep the output inside it.";
+        "output path escapes working directory: {path}", "Keep the output path inside the working directory.", description = "The output path escapes the working directory. Keep the output inside it.";
     BEADS_OUTPUT_PATH_SYMLINK as beads_output_path_symlink(path) => REQUEST, Error,
-        "rendered output path is a symbolic link: {path}", "", description = "The rendered output path is a symbolic link, which is refused. Use a regular file path.";
+        "rendered output path is a symbolic link: {path}", "Use a regular file path, not a symbolic link, for the rendered output.", description = "The rendered output path is a symbolic link, which is refused. Use a regular file path.";
     BEADS_PATH_NOT_UTF8 as beads_path_not_utf8(path) => REQUEST, Error,
-        "Beads composition paths must be valid UTF-8: {path}", "", description = "A composition path is not valid UTF-8. Use UTF-8 paths.";
+        "Beads composition paths must be valid UTF-8: {path}", "Use paths that are valid UTF-8.", description = "A composition path is not valid UTF-8. Use UTF-8 paths.";
     BEADS_VARIABLE_KEY_INVALID as beads_variable_key_invalid(key) => REQUEST, Error,
-        "invalid Beads variable key `{key}`", "", description = "A Beads variable key is not valid. Use a valid variable name.";
+        "invalid Beads variable key `{key}`", "Use a valid variable name as the key.", description = "A Beads variable key is not valid. Use a valid variable name.";
     BEADS_VARIABLE_KEY_DUPLICATE as beads_variable_key_duplicate(key) => REQUEST, Error,
-        "duplicate Beads variable key `{key}`", "", description = "A Beads variable key is given more than once. Give each key once.";
+        "duplicate Beads variable key `{key}`", "Give each Beads variable key once.", description = "A Beads variable key is given more than once. Give each key once.";
     BEADS_VARIABLE_VALUE_INVALID as beads_variable_value_invalid(key, value) => REQUEST, Error,
         "invalid Beads variable value for `{key}`: {value}", "", description = "A Beads variable value is not valid for its key. Provide a supported value.";
     BEADS_FORMULA_NAME_REQUIRED as beads_formula_name_required() => REQUEST, Error,
-        "formula name is required for pour operations", "", description = "A pour operation has no formula name. Set formula_name in the request.";
+        "formula name is required for pour operations", "Set formula_name in the request.", description = "A pour operation has no formula name. Set formula_name in the request.";
     BEADS_POUR_AUTH_REQUIRED as beads_pour_auth_required() => REQUEST, Error,
-        "persistent Beads creation requires explicit authorization", "", description = "Creating persistent Beads requires explicit authorization, and none was given. Add the authorization.";
+        "persistent Beads creation requires explicit authorization", "Set pour_authorization to CreatePersistentBeads in the request.", description = "Creating persistent Beads requires explicit authorization, and none was given. Add the authorization.";
     BEADS_POUR_AUTH_INVALID as beads_pour_auth_invalid() => REQUEST, Error,
-        "persistent Beads creation authorization is invalid", "", description = "The pour authorization in the request is not the recognized value. Use CreatePersistentBeads.";
+        "persistent Beads creation authorization is invalid", "Set pour_authorization to CreatePersistentBeads.", description = "The pour authorization in the request is not the recognized value. Use CreatePersistentBeads.";
     BEADS_BD_UNAVAILABLE as beads_bd_unavailable(executable) => EXECUTION, Error,
-        "Beads executable is unavailable: {executable}", "", description = "The bd process could not be started: bd is not installed or not on PATH, or it could not be run for another reason such as permission denied. Install bd, fix PATH or fix permissions.";
+        "Beads executable is unavailable: {executable}", "Install bd, put it on PATH and make sure it is executable.", description = "The bd process could not be started: bd is not installed or not on PATH, or it could not be run for another reason such as permission denied. Install bd, fix PATH or fix permissions.";
     BEADS_BD_CAPTURE_FAILED as beads_bd_capture_failed(executable, source) => EXECUTION, Error,
         "failed to capture Beads process `{executable}`: {source}", "", description = "The bd process started, but its output could not be captured. Check that bd runs normally and retry.";
     BEADS_PROCESS_ARGUMENT_INVALID as beads_process_argument_invalid(executable, message) => EXECUTION, Error,
@@ -72,13 +72,13 @@ sc_error::error_codes! {
     BEADS_RENDER_FAILED as beads_render_failed(message) => EXECUTION, Error,
         "formula rendering failed: {message}", "", description = "Rendering the formula template failed. Fix the template or its variables.";
     BEADS_COOK_FAILED as beads_cook_failed(cause) => EXECUTION, Error,
-        "Beads formula validation failed: {cause}", "", description = "bd rejected the rendered formula during validation. Fix the formula using the reported cause.";
+        "Beads formula validation failed: {cause}", "Fix the formula as the reported cause describes.", description = "bd rejected the rendered formula during validation. Fix the formula using the reported cause.";
     BEADS_WHERE_FAILED as beads_where_failed() => EXECUTION, Error,
         "active Beads registry resolution failed", "", description = "The active Beads registry could not be resolved from bd. Check that bd works in this directory.";
     BEADS_FORMULA_OUTSIDE_ACTIVE_REGISTRY as beads_formula_outside_active_registry(path) => EXECUTION, Error,
-        "formula is outside the active Beads registry: {path}", "", description = "The rendered_formula path does not match the formula path in the active Beads registry. Set rendered_formula to the registry formula path.";
+        "formula is outside the active Beads registry: {path}", "Set rendered_formula to the registry formula path.", description = "The rendered_formula path does not match the formula path in the active Beads registry. Set rendered_formula to the registry formula path.";
     BEADS_FORMULA_REGISTRY_AMBIGUOUS as beads_formula_registry_ambiguous(formula_name) => EXECUTION, Error,
-        "active Beads registry has ambiguous formula `{formula_name}`", "", description = "More than one formula in the active registry has this name. Rename one so it is unique.";
+        "active Beads registry has ambiguous formula `{formula_name}`", "Remove one of the two same-named formula files from the registry.", description = "More than one formula in the active registry has this name. Rename one so it is unique.";
     BEADS_PREVIEW_POUR_FAILED as beads_preview_pour_failed() => EXECUTION, Error,
         "Beads pour preview failed", "", description = "The bd preview of a pour failed. Fix the bd failure and retry.";
     BEADS_POUR_FAILED as beads_pour_failed() => EXECUTION, Error,

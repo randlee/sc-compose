@@ -29,7 +29,7 @@
       "code": "ERR_RESOLVE_NOT_FOUND",
       "crate": "sc-composer",
       "description": "A template or profile path could not be found or read while resolving the template. Check that the path exists and is readable, or name an existing profile.",
-      "hint": "",
+      "hint": "Check that the template path exists and is readable, or name an existing profile.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -45,7 +45,7 @@
       "code": "ERR_RESOLVE_ESCAPE",
       "crate": "sc-composer",
       "description": "The template path resolves outside the configured roots. Keep the template inside a configured root or add its directory as an allowed root.",
-      "hint": "",
+      "hint": "Keep the template inside a configured root, or add its directory as an allowed root.",
       "message": "template path escapes configured roots: {path}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -80,7 +80,7 @@
       "code": "ERR_INCLUDE_ESCAPE",
       "crate": "sc-composer",
       "description": "An include target resolves outside the allowed roots. Keep includes inside a configured root or add the directory as an allowed root.",
-      "hint": "",
+      "hint": "Keep the include inside a configured root, or add its directory as an allowed root.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -96,7 +96,7 @@
       "code": "ERR_INCLUDE_NOT_FOUND",
       "crate": "sc-composer",
       "description": "An included file could not be found. Check the include path and that the file exists.",
-      "hint": "",
+      "hint": "Check the include path and that the included file exists.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -112,7 +112,7 @@
       "code": "ERR_INCLUDE_PERMISSION_DENIED",
       "crate": "sc-composer",
       "description": "An included file or one of its parent directories could not be read because of permissions. Fix the permissions or include a different file.",
-      "hint": "",
+      "hint": "Fix the permissions of the included file and its parent directories, or include a different file.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -128,7 +128,7 @@
       "code": "ERR_INCLUDE_IS_A_DIRECTORY",
       "crate": "sc-composer",
       "description": "An include target is a directory instead of a file. Point the include at a file.",
-      "hint": "",
+      "hint": "Point the include at a file, not a directory.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -144,7 +144,7 @@
       "code": "ERR_INCLUDE_FILESYSTEM_LOOP",
       "crate": "sc-composer",
       "description": "An include path passes through a symbolic-link loop in the filesystem. Remove or repair the looping link.",
-      "hint": "",
+      "hint": "Remove or repair the symbolic-link loop in the path.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -160,7 +160,7 @@
       "code": "ERR_INCLUDE_CYCLE",
       "crate": "sc-composer",
       "description": "Includes form a cycle, so a file includes itself directly or through other files. Remove the circular include.",
-      "hint": "",
+      "hint": "Remove the circular include.",
       "message": "include cycle detected at {path}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -176,7 +176,7 @@
       "code": "ERR_INCLUDE_DEPTH",
       "crate": "sc-composer",
       "description": "Includes nest deeper than the maximum depth. Flatten the include chain.",
-      "hint": "",
+      "hint": "Flatten the include chain so it nests less deeply.",
       "message": "include depth exceeded maximum of {max_depth}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -204,7 +204,7 @@
       "code": "ERR_VAL_OBJECT_SHAPE",
       "crate": "sc-composer",
       "description": "A YAML variable value is not JSON-compatible: a mapping key is not a string or a number cannot be represented in JSON. Use string keys and plain numbers.",
-      "hint": "",
+      "hint": "Use string keys and numbers that JSON can represent.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -236,7 +236,7 @@
       "code": "ERR_VAL_DUPLICATE",
       "crate": "sc-composer",
       "description": "The same variable is declared more than once in frontmatter. Declare it once.",
-      "hint": "",
+      "hint": "Declare the variable once in frontmatter.",
       "message": "duplicate frontmatter variable declaration: {name}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -292,7 +292,7 @@
       "code": "WARN_BEADS_STAGING_CLEANUP",
       "crate": "sc-composer",
       "description": "The temporary formula staging directory could not be removed after a Beads operation. Delete it by hand if it is not needed.",
-      "hint": "",
+      "hint": "Delete the named staging directory by hand if it is no longer needed.",
       "message": "could not remove staging directory {path}: {error}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -323,7 +323,7 @@
       "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
       "crate": "sc-composer",
       "description": "The template uses legacy JSON escape mode. Migrate to bare placeholders in auto mode.",
-      "hint": "",
+      "hint": "Migrate the template to bare placeholders (auto escape mode).",
       "message": "Template uses legacy JSON escape mode. Migrate to bare placeholders (auto mode) to avoid double-quoting issues. See docs/migration/json-escape-mode.md",
       "module": "sc_composer::codes",
       "placeholders": [],
@@ -392,7 +392,7 @@
       "code": "ERR_VAL_EMPTY",
       "crate": "sc-composer",
       "description": "Validation found the template body empty after include expansion. Add template content.",
-      "hint": "",
+      "hint": "Add content to the template body.",
       "message": "template body is empty",
       "module": "sc_composer::codes",
       "placeholders": [],
@@ -423,7 +423,7 @@
       "code": "ERR_VAL_MISSING_REQUIRED",
       "crate": "sc-composer",
       "description": "A required variable was not provided. Pass it with a var-file or --var.",
-      "hint": "",
+      "hint": "Provide a value for the variable in the input variables.",
       "message": "missing required variable: {name}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -439,7 +439,7 @@
       "code": "ERR_VAL_MISSING_NESTED_FIELD",
       "crate": "sc-composer",
       "description": "A required nested field is missing from the provided variables. Add the field to the input.",
-      "hint": "",
+      "hint": "Add the named field to the input variables.",
       "message": "missing required nested field: {path}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -455,7 +455,7 @@
       "code": "ERR_VAL_SHAPE_MISMATCH",
       "crate": "sc-composer",
       "description": "A required nested field path needs an object at some point, but the input has another type there. Provide an object at that path.",
-      "hint": "",
+      "hint": "Provide an object at the named path.",
       "message": "required nested field path {name} expected an object at {path}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -474,7 +474,7 @@
       "code": "ERR_VAL_ARRAY_SHAPE_MISMATCH",
       "crate": "sc-composer",
       "description": "A variable used in a for loop is not a list. Provide a list value.",
-      "hint": "",
+      "hint": "Provide a list for the variable.",
       "message": "required variable {name} is consumed as a list via `{% for %}` but received {found}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -493,7 +493,7 @@
       "code": "ERR_VAL_UNDECLARED_TOKEN",
       "crate": "sc-composer",
       "description": "The template uses a variable that frontmatter does not declare. Declare it in frontmatter or remove the reference.",
-      "hint": "",
+      "hint": "Declare the variable in frontmatter, or remove the reference.",
       "message": "undeclared referenced token: {name}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -509,7 +509,7 @@
       "code": "ERR_VAL_EXTRA_INPUT",
       "crate": "sc-composer",
       "description": "A provided variable is not declared by the template. Remove it from the input or declare it.",
-      "hint": "",
+      "hint": "Remove the variable from the input, or declare it in frontmatter.",
       "message": "extra provided variable: {name}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -525,7 +525,7 @@
       "code": "ERR_VAL_UNBOUND_VARIABLE",
       "crate": "sc-composer",
       "description": "Rendering referenced a variable or value that was not provided. Pass the variable with a var-file or --var, or give it a default in frontmatter.",
-      "hint": "",
+      "hint": "Provide a value for the variable in the input variables, or give it a default in frontmatter.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -560,7 +560,7 @@
       "code": "ERR_RENDER_STDIN_DOUBLE_READ",
       "crate": "sc-composer",
       "description": "Guidance and prompt both ask to read standard input, which can be read once. Read only one from stdin.",
-      "hint": "",
+      "hint": "Read only one of guidance and prompt from standard input.",
       "message": "guidance and prompt cannot both read from stdin",
       "module": "sc_composer::codes",
       "placeholders": [],
@@ -572,7 +572,7 @@
       "code": "ERR_RENDER_TEMPLATE",
       "crate": "sc-composer",
       "description": "The template engine failed while rendering, for example on a syntax error or an unsupported filter or expression. Fix the template at the reported location.",
-      "hint": "",
+      "hint": "Fix the template at the reported location.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -620,7 +620,7 @@
       "code": "ERR_RENDER_APPEND_NOT_OBJECT",
       "crate": "sc-composer",
       "description": "--append requires the rendered output to be a JSON object. Render an object or write without --append.",
-      "hint": "",
+      "hint": "Render a JSON object, or write without --append.",
       "message": "--append requires the rendered output to be a JSON object",
       "module": "sc_composer::codes",
       "placeholders": [],
@@ -632,7 +632,7 @@
       "code": "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
       "crate": "sc-composer",
       "description": "The append target does not end with a newline. Add a final newline to the file.",
-      "hint": "",
+      "hint": "Add a final newline to the append target.",
       "message": "append target must end with a newline",
       "module": "sc_composer::codes",
       "placeholders": [],
@@ -676,7 +676,7 @@
       "code": "ERR_JSON_ESCAPE_MODE_NON_JSON",
       "crate": "sc-composer",
       "description": "A JSON escape mode is set on a template that is not JSON. Remove the mode or use a JSON template.",
-      "hint": "",
+      "hint": "Remove the JSON escape mode, or use a JSON template.",
       "message": "JSON escape mode is only valid for JSON templates",
       "module": "sc_composer::codes",
       "placeholders": [],
@@ -688,7 +688,7 @@
       "code": "ERR_JSON_LEGACY_NON_STRING",
       "crate": "sc-composer",
       "description": "Legacy JSON escape mode got a non-string value for a quoted placeholder. Pass a string or use a bare placeholder.",
-      "hint": "",
+      "hint": "Pass a string value, or use a bare placeholder.",
       "message": "legacy JSON escape mode requires a string value for quoted placeholder `{name}`",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -704,7 +704,7 @@
       "code": "ERR_RENDER_JSON_MALFORMED",
       "crate": "sc-composer",
       "description": "The rendered output is not valid JSON. Fix the template or its variables so the rendered result parses as JSON.",
-      "hint": "",
+      "hint": "Fix the template or its variables so the rendered output is valid JSON.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -720,7 +720,7 @@
       "code": "ERR_RENDER_JSON_DEPTH_LIMIT",
       "crate": "sc-composer",
       "description": "The rendered JSON nests deeper than the allowed limit. Reduce the nesting.",
-      "hint": "",
+      "hint": "Reduce the nesting of the rendered JSON.",
       "message": "rendered JSON exceeds the maximum nesting depth of {limit} at line {line}, column {column}, byte offset {offset}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -777,7 +777,7 @@
       "code": "ERR_CONFIG_VARFILE",
       "crate": "sc-composer",
       "description": "A var-file is not usable: its top level is not an object or mapping, a YAML key is not a string, it holds an integer outside the JSON range, or it uses an unsupported YAML merge key. Correct the var-file contents.",
-      "hint": "",
+      "hint": "Correct the var-file as the message describes.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -793,7 +793,7 @@
       "code": "ERR_CONFIG_PACK_NOT_FOUND",
       "crate": "sc-composer",
       "description": "The named example or template pack does not exist in the pack store. List the available packs and use one of those names.",
-      "hint": "",
+      "hint": "List the available packs and use one of those names.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -828,7 +828,7 @@
       "code": "ERR_CONFIG_PACK_NOT_RENDERABLE",
       "crate": "sc-composer",
       "description": "A pack cannot be rendered: it does not contain exactly one root .j2 file, or its name collides with another example pack. Keep one root .j2 file and a unique name.",
-      "hint": "",
+      "hint": "Keep exactly one root .j2 file in the pack and give each example pack a unique name.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -844,7 +844,7 @@
       "code": "ERR_CONFIG_TEMPLATE_EXISTS",
       "crate": "sc-composer",
       "description": "A template pack already exists at the import destination. Delete it or use a different name.",
-      "hint": "",
+      "hint": "Delete the existing template or use a different name.",
       "message": "template pack already exists at {destination}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -860,7 +860,7 @@
       "code": "ERR_EXTRACT_INVALID_REQUEST",
       "crate": "sc-composer",
       "description": "The extraction request is invalid: a source is empty, a variable filter is repeated or appears in both filters, a variable name is invalid, or the confidence is out of range. Correct the request.",
-      "hint": "",
+      "hint": "Correct the extraction request sources and filters.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -876,7 +876,7 @@
       "code": "ERR_EXTRACT_MALFORMED",
       "crate": "sc-composer",
       "description": "The rendered XML could not be parsed for extraction, for example a stray closing tag or no root element. Fix the rendered input.",
-      "hint": "",
+      "hint": "Inspect the rendered XML for one well-formed document.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -924,7 +924,7 @@
       "code": "WARN_EXTRACT_NOT_OBSERVED",
       "crate": "sc-composer",
       "description": "A variable occurrence from the template was not seen in the rendered XML. Check that the rendered input follows the template.",
-      "hint": "",
+      "hint": "Check that the rendered input follows the template.",
       "message": "variable occurrence was not observed in rendered XML: {variable}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -956,7 +956,7 @@
       "code": "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED",
       "crate": "sc-composer",
       "description": "Bytes before the XML start were removed before extraction. Emit clean XML to avoid this.",
-      "hint": "",
+      "hint": "Emit the XML without bytes before the root element.",
       "message": "stripped rendered XML preamble bytes 0..{bytes} (line {line}, column {column})",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -978,7 +978,7 @@
       "code": "ERR_EXTRACT_JSON_MALFORMED",
       "crate": "sc-composer",
       "description": "The rendered JSON is not one well-formed value. Inspect the rendered input and fix the syntax.",
-      "hint": "",
+      "hint": "Inspect the rendered JSON for one well-formed value.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -994,7 +994,7 @@
       "code": "ERR_EXTRACT_JSON_DUPLICATE_KEY",
       "crate": "sc-composer",
       "description": "The rendered JSON repeats an object key. Remove the duplicate key.",
-      "hint": "",
+      "hint": "Remove duplicate JSON object keys.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1010,7 +1010,7 @@
       "code": "ERR_EXTRACT_JSON_PATH_MISSING",
       "crate": "sc-composer",
       "description": "A key the known JSON template requires is missing from the rendered JSON. Render the key.",
-      "hint": "",
+      "hint": "Render the object key required by the known JSON template.",
       "message": "{format} path {path} is missing {kind} key {key}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1035,7 +1035,7 @@
       "code": "ERR_EXTRACT_JSON_SHAPE_MISMATCH",
       "crate": "sc-composer",
       "description": "The rendered JSON shape differs from the template. Restore the expected objects, arrays and static values.",
-      "hint": "",
+      "hint": "Restore the rendered JSON object, array and static-value shape.",
       "message": "{message} at {path}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1054,7 +1054,7 @@
       "code": "ERR_EXTRACT_JSON_VALUE_UNSUPPORTED",
       "crate": "sc-composer",
       "description": "A JSON placeholder sits in a key or a non-string value, which extraction cannot reverse. Put placeholders only inside JSON string values.",
-      "hint": "",
+      "hint": "Put placeholders in JSON string values rather than keys or typed values.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1070,7 +1070,7 @@
       "code": "ERR_EXTRACT_JSON_AMBIGUOUS",
       "crate": "sc-composer",
       "description": "A variable occurs at more than one JSON path. Add static delimiters or use distinct paths.",
-      "hint": "",
+      "hint": "Add static delimiters or use distinct JSON occurrence paths.",
       "message": "variable has multiple structural occurrences: {name}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1086,7 +1086,7 @@
       "code": "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
       "crate": "sc-composer",
       "description": "The known template uses syntax extraction cannot reverse, such as statements or non-scalar placeholders. Use static text with scalar placeholders in the template.",
-      "hint": "",
+      "hint": "Use static text with scalar placeholders in the known template.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1102,7 +1102,7 @@
       "code": "ERR_EXTRACT_RAW_STATIC_MISMATCH",
       "crate": "sc-composer",
       "description": "Static text in the raw rendered input does not match the template. Align the rendered text with the known template.",
-      "hint": "",
+      "hint": "Align the rendered static text with the known template.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1118,7 +1118,7 @@
       "code": "ERR_EXTRACT_XML_ELEMENT_MISMATCH",
       "crate": "sc-composer",
       "description": "A rendered XML element name differs from the template. Align the element names.",
-      "hint": "",
+      "hint": "Align rendered element names with the known XML template.",
       "message": "rendered XML element does not match template structure: expected {expected}, found {found}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1137,7 +1137,7 @@
       "code": "ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH",
       "crate": "sc-composer",
       "description": "Rendered XML attributes differ from the template element. Align the attributes.",
-      "hint": "",
+      "hint": "Align rendered XML attributes with the known template.",
       "message": "rendered XML attributes do not match template element {element}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1153,7 +1153,7 @@
       "code": "ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH",
       "crate": "sc-composer",
       "description": "The child structure of a rendered XML element differs from the template. Align the children.",
-      "hint": "",
+      "hint": "Align the rendered XML child structure with the known template.",
       "message": "rendered XML {part} structure does not match template element {element}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1172,7 +1172,7 @@
       "code": "ERR_EXTRACT_XML_STATIC_MISMATCH",
       "crate": "sc-composer",
       "description": "Static content in the rendered XML does not match the known template. Align the rendered XML with the template.",
-      "hint": "",
+      "hint": "Align the rendered XML static content with the known template.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1188,7 +1188,7 @@
       "code": "ERR_EXTRACT_XML_CONTROL_FLOW_UNSUPPORTED",
       "crate": "sc-composer",
       "description": "The XML template uses Jinja statements or comments, which extraction does not support. Use scalar placeholders only.",
-      "hint": "",
+      "hint": "Use a known XML template with scalar placeholders.",
       "message": "XML block extraction does not support Jinja statements or comments",
       "module": "sc_composer::codes",
       "placeholders": [],
@@ -1200,7 +1200,7 @@
       "code": "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME",
       "crate": "sc-composer",
       "description": "The XML template builds an element name from a placeholder. Use static element names.",
-      "hint": "",
+      "hint": "Use static XML element names.",
       "message": "dynamic XML element names are outside the reversible extraction subset",
       "module": "sc_composer::codes",
       "placeholders": [],
@@ -1212,7 +1212,7 @@
       "code": "ERR_EXTRACT_XML_NAMESPACE_UNSUPPORTED",
       "crate": "sc-composer",
       "description": "The XML uses namespaces, which extraction does not support. Use unqualified names.",
-      "hint": "",
+      "hint": "Use unqualified XML element and attribute names.",
       "message": "XML namespaces are outside the unambiguous extraction subset",
       "module": "sc_composer::codes",
       "placeholders": [],
@@ -1240,7 +1240,7 @@
       "code": "ERR_EXTRACT_YAML_MALFORMED",
       "crate": "sc-composer",
       "description": "The rendered YAML is not one well-formed document. Inspect the rendered input and fix the syntax.",
-      "hint": "",
+      "hint": "Inspect the rendered YAML for one well-formed document.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1256,7 +1256,7 @@
       "code": "ERR_EXTRACT_YAML_DUPLICATE_KEY",
       "crate": "sc-composer",
       "description": "The rendered YAML repeats a mapping key. Remove the duplicate key.",
-      "hint": "",
+      "hint": "Remove duplicate YAML mapping keys.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1272,7 +1272,7 @@
       "code": "ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED",
       "crate": "sc-composer",
       "description": "The YAML uses anchors, aliases or tags. Expand them into explicit content.",
-      "hint": "",
+      "hint": "Expand YAML anchors and aliases into explicit content.",
       "message": "YAML anchors, aliases, or tags are unsupported in extraction input",
       "module": "sc_composer::codes",
       "placeholders": [],
@@ -1296,7 +1296,7 @@
       "code": "ERR_EXTRACT_YAML_PATH_MISSING",
       "crate": "sc-composer",
       "description": "A mapping key the known YAML template requires is missing from the rendered YAML. Render the key.",
-      "hint": "",
+      "hint": "Render the mapping key required by the known YAML template.",
       "message": "{format} path {path} is missing {kind} key {key}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1321,7 +1321,7 @@
       "code": "ERR_EXTRACT_YAML_SHAPE_MISMATCH",
       "crate": "sc-composer",
       "description": "The rendered YAML shape differs from the template. Restore the expected mappings, sequences and static values.",
-      "hint": "",
+      "hint": "Restore the rendered YAML mapping, sequence and static-value shape.",
       "message": "{message} at {path}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1340,7 +1340,7 @@
       "code": "ERR_EXTRACT_YAML_VALUE_UNSUPPORTED",
       "crate": "sc-composer",
       "description": "A YAML placeholder sits in a key or a non-string value, which extraction cannot reverse. Put placeholders only inside YAML string scalars.",
-      "hint": "",
+      "hint": "Put placeholders in YAML string scalar values rather than keys or typed values.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1356,7 +1356,7 @@
       "code": "ERR_EXTRACT_YAML_AMBIGUOUS",
       "crate": "sc-composer",
       "description": "A variable occurs at more than one YAML path. Add static delimiters or use distinct paths.",
-      "hint": "",
+      "hint": "Add static delimiters or use distinct YAML occurrence paths.",
       "message": "variable has multiple structural occurrences: {name}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1372,7 +1372,7 @@
       "code": "ERR_EXTRACT_TOML_MALFORMED",
       "crate": "sc-composer",
       "description": "The rendered TOML is not one well-formed document. Inspect the rendered input and fix the syntax.",
-      "hint": "",
+      "hint": "Inspect the rendered TOML for one well-formed document.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1388,7 +1388,7 @@
       "code": "ERR_EXTRACT_INPUT_LIMIT",
       "crate": "sc-composer",
       "description": "The extraction input exceeds a size, nesting-depth or occurrence-count limit. Reduce the input.",
-      "hint": "",
+      "hint": "Reduce the input size, nesting depth or occurrence count.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1404,7 +1404,7 @@
       "code": "ERR_EXTRACT_TOML_DUPLICATE_KEY",
       "crate": "sc-composer",
       "description": "The rendered TOML repeats a key or table declaration. Remove the duplicate.",
-      "hint": "",
+      "hint": "Remove duplicate TOML keys or table declarations.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1420,7 +1420,7 @@
       "code": "ERR_EXTRACT_TOML_PATH_MISSING",
       "crate": "sc-composer",
       "description": "A table or key the known TOML template requires is missing from the rendered TOML. Render it.",
-      "hint": "",
+      "hint": "Render the table or value key required by the known TOML template.",
       "message": "{format} path {path} is missing {kind} key {key}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1445,7 +1445,7 @@
       "code": "ERR_EXTRACT_TOML_SHAPE_MISMATCH",
       "crate": "sc-composer",
       "description": "The rendered TOML shape differs from the template. Restore the expected tables, arrays and static values.",
-      "hint": "",
+      "hint": "Restore the rendered TOML table, array and static-value shape.",
       "message": "{message} at {path}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1464,7 +1464,7 @@
       "code": "ERR_EXTRACT_TOML_VALUE_UNSUPPORTED",
       "crate": "sc-composer",
       "description": "A TOML placeholder sits in a key or a non-string value, which extraction cannot reverse. Put placeholders only inside TOML string values.",
-      "hint": "",
+      "hint": "Put placeholders in TOML string values rather than keys or typed values.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -1480,7 +1480,7 @@
       "code": "ERR_EXTRACT_TOML_AMBIGUOUS",
       "crate": "sc-composer",
       "description": "A variable occurs at more than one TOML path. Add static delimiters or use distinct paths.",
-      "hint": "",
+      "hint": "Add static delimiters or use distinct TOML occurrence paths.",
       "message": "variable has multiple structural occurrences: {name}",
       "module": "sc_composer::codes",
       "placeholders": [

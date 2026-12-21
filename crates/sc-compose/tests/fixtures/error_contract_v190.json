@@ -273,7 +273,7 @@
             "code": "BEADS_REQUEST_DESERIALIZATION_FAILED",
             "details": null,
             "message": "",
-            "recovery": null
+            "recovery": "Correct the Beads request JSON as the message describes."
           },
           "operation": "validate",
           "schema": "sc-compose/beads/v1"

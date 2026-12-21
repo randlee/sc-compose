@@ -71,7 +71,7 @@ fn codes_all_has_six_unique_rows() {
         code.class() == sc_compose_config::codes::NOTICE
             && code.severity() == Severity::Warning
             && code.message() == "{detail}"
-            && code.hint().is_empty()
+            && !code.hint().is_empty()
     }));
 }
 

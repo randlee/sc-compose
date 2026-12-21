@@ -36,7 +36,7 @@
       "code": "BEADS_DIRECT_REQUEST_INVALID",
       "crate": "sc-composer-beads",
       "description": "A direct-pour request names an unsupported operation or lacks a required field, such as a root for repour. Correct the request.",
-      "hint": "",
+      "hint": "Correct the direct-pour request as the message describes.",
       "message": "invalid direct-pour request: {message}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -109,7 +109,7 @@
       "code": "BEADS_REQUEST_DESERIALIZATION_FAILED",
       "crate": "sc-composer-beads",
       "description": "The Beads composition request does not match the request schema. Fix the request JSON.",
-      "hint": "",
+      "hint": "Correct the Beads request JSON as the message describes.",
       "message": "invalid Beads composition request: {message}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -125,7 +125,7 @@
       "code": "BEADS_RELATION_ENDPOINT_INVALID",
       "crate": "sc-composer-beads",
       "description": "A relation endpoint lacks a step: or bead: prefix. Add the prefix.",
-      "hint": "",
+      "hint": "Prefix the endpoint with step: or bead:.",
       "message": "endpoint `{value}` must have a step: or bead: prefix (ADR-0023)",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -163,7 +163,7 @@
       "code": "BEADS_UNKNOWN_SCHEMA",
       "crate": "sc-composer-beads",
       "description": "The request names a composition schema this library does not support. Use a supported schema version.",
-      "hint": "",
+      "hint": "Set the request schema to a supported version.",
       "message": "unsupported Beads composition schema `{actual}`",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -179,7 +179,7 @@
       "code": "BEADS_FORMULA_NOT_FILE",
       "crate": "sc-composer-beads",
       "description": "The formula path is not a regular file. Point it at the formula file.",
-      "hint": "",
+      "hint": "Point the formula path at a regular file.",
       "message": "formula path is not a file: {path}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -195,7 +195,7 @@
       "code": "BEADS_FORMULA_EXTENSION_UNSUPPORTED",
       "crate": "sc-composer-beads",
       "description": "The formula file has an unsupported extension. Use a supported formula extension.",
-      "hint": "",
+      "hint": "Use a formula file with a supported extension.",
       "message": "unsupported formula extension: {path}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -265,7 +265,7 @@
       "code": "BEADS_TEMPLATE_OUTSIDE_WORKING_DIR",
       "crate": "sc-composer-beads",
       "description": "The template path is outside both the working directory and every allowed root. Move the template inside the working directory or an allowed root.",
-      "hint": "",
+      "hint": "Move the template inside the working directory or an allowed root.",
       "message": "template path escapes working directory: {path}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -281,7 +281,7 @@
       "code": "BEADS_OUTPUT_OUTSIDE_WORKING_DIR",
       "crate": "sc-composer-beads",
       "description": "The output path escapes the working directory. Keep the output inside it.",
-      "hint": "",
+      "hint": "Keep the output path inside the working directory.",
       "message": "output path escapes working directory: {path}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -297,7 +297,7 @@
       "code": "BEADS_OUTPUT_PATH_SYMLINK",
       "crate": "sc-composer-beads",
       "description": "The rendered output path is a symbolic link, which is refused. Use a regular file path.",
-      "hint": "",
+      "hint": "Use a regular file path, not a symbolic link, for the rendered output.",
       "message": "rendered output path is a symbolic link: {path}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -313,7 +313,7 @@
       "code": "BEADS_PATH_NOT_UTF8",
       "crate": "sc-composer-beads",
       "description": "A composition path is not valid UTF-8. Use UTF-8 paths.",
-      "hint": "",
+      "hint": "Use paths that are valid UTF-8.",
       "message": "Beads composition paths must be valid UTF-8: {path}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -329,7 +329,7 @@
       "code": "BEADS_VARIABLE_KEY_INVALID",
       "crate": "sc-composer-beads",
       "description": "A Beads variable key is not valid. Use a valid variable name.",
-      "hint": "",
+      "hint": "Use a valid variable name as the key.",
       "message": "invalid Beads variable key `{key}`",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -345,7 +345,7 @@
       "code": "BEADS_VARIABLE_KEY_DUPLICATE",
       "crate": "sc-composer-beads",
       "description": "A Beads variable key is given more than once. Give each key once.",
-      "hint": "",
+      "hint": "Give each Beads variable key once.",
       "message": "duplicate Beads variable key `{key}`",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -380,7 +380,7 @@
       "code": "BEADS_FORMULA_NAME_REQUIRED",
       "crate": "sc-composer-beads",
       "description": "A pour operation has no formula name. Set formula_name in the request.",
-      "hint": "",
+      "hint": "Set formula_name in the request.",
       "message": "formula name is required for pour operations",
       "module": "sc_composer_beads::codes",
       "placeholders": [],
@@ -392,7 +392,7 @@
       "code": "BEADS_POUR_AUTH_REQUIRED",
       "crate": "sc-composer-beads",
       "description": "Creating persistent Beads requires explicit authorization, and none was given. Add the authorization.",
-      "hint": "",
+      "hint": "Set pour_authorization to CreatePersistentBeads in the request.",
       "message": "persistent Beads creation requires explicit authorization",
       "module": "sc_composer_beads::codes",
       "placeholders": [],
@@ -404,7 +404,7 @@
       "code": "BEADS_POUR_AUTH_INVALID",
       "crate": "sc-composer-beads",
       "description": "The pour authorization in the request is not the recognized value. Use CreatePersistentBeads.",
-      "hint": "",
+      "hint": "Set pour_authorization to CreatePersistentBeads.",
       "message": "persistent Beads creation authorization is invalid",
       "module": "sc_composer_beads::codes",
       "placeholders": [],
@@ -416,7 +416,7 @@
       "code": "BEADS_BD_UNAVAILABLE",
       "crate": "sc-composer-beads",
       "description": "The bd process could not be started: bd is not installed or not on PATH, or it could not be run for another reason such as permission denied. Install bd, fix PATH or fix permissions.",
-      "hint": "",
+      "hint": "Install bd, put it on PATH and make sure it is executable.",
       "message": "Beads executable is unavailable: {executable}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -505,7 +505,7 @@
       "code": "BEADS_COOK_FAILED",
       "crate": "sc-composer-beads",
       "description": "bd rejected the rendered formula during validation. Fix the formula using the reported cause.",
-      "hint": "",
+      "hint": "Fix the formula as the reported cause describes.",
       "message": "Beads formula validation failed: {cause}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -533,7 +533,7 @@
       "code": "BEADS_FORMULA_OUTSIDE_ACTIVE_REGISTRY",
       "crate": "sc-composer-beads",
       "description": "The rendered_formula path does not match the formula path in the active Beads registry. Set rendered_formula to the registry formula path.",
-      "hint": "",
+      "hint": "Set rendered_formula to the registry formula path.",
       "message": "formula is outside the active Beads registry: {path}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -549,7 +549,7 @@
       "code": "BEADS_FORMULA_REGISTRY_AMBIGUOUS",
       "crate": "sc-composer-beads",
       "description": "More than one formula in the active registry has this name. Rename one so it is unique.",
-      "hint": "",
+      "hint": "Remove one of the two same-named formula files from the registry.",
       "message": "active Beads registry has ambiguous formula `{formula_name}`",
       "module": "sc_composer_beads::codes",
       "placeholders": [

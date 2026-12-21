@@ -92,10 +92,10 @@ fn graph_errors_preserve_typed_details_and_recovery() {
 
 #[test]
 fn non_graph_error_preserves_existing_fields_and_adds_context_fields() {
-    let error = sc_composer_beads::codes::beads_unknown_schema("future");
+    let error = sc_composer_beads::codes::beads_pour_failed();
     assert_eq!(
         serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap()["code"],
-        "BEADS_UNKNOWN_SCHEMA"
+        "BEADS_POUR_FAILED"
     );
     assert!(
         serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap()["message"].is_string()
@@ -199,9 +199,9 @@ fn conflict_and_dry_run_recovery_describe_the_actual_operation() {
 
 #[test]
 fn error_json_preserves_key_order_and_null_fields() {
-    let error = sc_composer_beads::codes::beads_unknown_schema("future");
+    let error = sc_composer_beads::codes::beads_pour_failed();
     assert_eq!(
         serde_json::to_string(&sc_composer_beads::ErrorJson(&error)).unwrap(),
-        r#"{"code":"BEADS_UNKNOWN_SCHEMA","message":"unsupported Beads composition schema `future`","details":null,"recovery":null}"#,
+        r#"{"code":"BEADS_POUR_FAILED","message":"persistent Beads pour failed","details":null,"recovery":null}"#,
     );
 }
