@@ -78,8 +78,12 @@ table is kept as history; do not emit these codes.
 | `ERR_RENDER_APPEND_NO_FINAL_NEWLINE` | `RENDER` | error | JSON Lines append target has no final newline | CLI output layer |
 | `ERR_CONFIG_READONLY` | `CONFIG` | error | frontmatter rewrite or workspace update refused on read-only target | `frontmatter_init()`, `init_workspace()` |
 | `ERR_CONFIG_MODE` | `CONFIG` | error | command or helper invoked in an incompatible mode, including `--append` outside `render` | CLI argument validation, `resolve_profile()`, `examples`, `templates` |
-| `ERR_CONFIG_READ` | `CONFIG` | error | a required text/config file exists but cannot be read as valid text | include engine, `verify()`, workspace helpers |
-| `ERR_CONFIG_PARSE` | `CONFIG` | error | malformed or unreadable configuration input | var-file/config parsing |
+| `ERR_CONFIG_READ` | `CONFIG` | error | content is not valid UTF-8 text, or an include file name is not a valid canonical path (I/O failures are `ERR_IO`) | include engine, `verify()`, workspace helpers |
+| `ERR_CONFIG_PARSE` | `CONFIG` | error | input does not parse; `details.path` names the file when it came from one | var-file/config parsing |
+| `ERR_INTERNAL` | `INTERNAL` | error | a bug in the tool, including a panic caught at an adapter boundary (sc-error standard, ADR-0029 D9) | every adapter boundary |
+| `ERR_ARGUMENT` | `ARGUMENT` | error | an argument has the wrong type or value; details name it, the expected value and the given value (sc-error standard) | libraries, bindings |
+| `ERR_IO` | `IO` | error | an I/O operation failed; `details.path` names the path (sc-error standard) | libraries |
+| `ERR_USAGE` | `USAGE` | error | the command line is invalid (sc-error standard) | CLI |
 | `ERR_CONFIG_VARFILE` | `CONFIG` | error | invalid var-file shape or unsupported structure, including YAML merge keys (`<<`) rejected with a source line/column and explicit-mapping recovery guidance | var-file parsing |
 | `ERR_CONFIG_PACK_NOT_FOUND` | `CONFIG` | error | named example or template pack does not exist under the selected pack root | CLI `examples`, CLI `templates` |
 | `ERR_CONFIG_HELP_TOPIC_NOT_FOUND` | `CONFIG` | error | requested `sc-compose help <topic>` is not registered | CLI `help` |
