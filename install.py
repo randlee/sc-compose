@@ -831,14 +831,23 @@ def render_template(template: Path, values: dict[str, object], output: Path) -> 
             "sc-compose Python bindings are required to install; run "
             ".github/scripts/bootstrap_sc_compose.py first"
         ) from error
+
+    # Remove the 1.9.0 fallback when SC_COMPOSE_VERSION is 1.10.0 or later.
+    def checked(value):
+        if isinstance(value, getattr(sc_compose, "ScError", ())):
+            raise RuntimeError(value.message)
+        return value
+
+    policy = getattr(sc_compose.ComposePolicy, "create", sc_compose.ComposePolicy)
+    request = getattr(sc_compose.ComposeRequest, "create", sc_compose.ComposeRequest)
     template_path = template if template.is_absolute() else PACKAGE_ROOT / template
-    request: ComposeRequest = sc_compose.ComposeRequest(
+    compose_request: ComposeRequest = checked(request(
         root=PACKAGE_ROOT,
-        mode=sc_compose.ComposeMode.file(str(template_path.relative_to(PACKAGE_ROOT))),
+        mode=checked(sc_compose.ComposeMode.file(str(template_path.relative_to(PACKAGE_ROOT)))),
         vars_input=template_values(values),
-        policy=sc_compose.ComposePolicy(strict_undeclared_variables=True),
-    )
-    rendered = sc_compose.compose_file(request).rendered_text
+        policy=checked(policy(strict_undeclared_variables=True)),
+    ))
+    rendered = checked(sc_compose.compose_file(compose_request)).rendered_text
     tomllib.loads(rendered)
     output.write_text(rendered, encoding="utf-8")
 
