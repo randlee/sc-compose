@@ -57,7 +57,7 @@ pub use error::{
     GraphRelationInvalidReason, MissingEdges, PathRule, RelationRuleInvalidReason, error_code,
     error_stage,
 };
-pub use error_json::{ErrorJson, cleanup_diagnostics};
+pub use error_json::cleanup_diagnostics;
 #[doc(inline)]
 pub use execute::{ExecuteInput, ExecuteOutcome, execute};
 #[doc(inline)]

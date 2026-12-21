@@ -1,29 +1,17 @@
 //! Typed Python adapter for the versioned `sc-composer-beads` contract.
 
 use std::collections::BTreeMap;
-use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
 use pyo3::prelude::*;
-use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyDict, PyList, PyTuple, PyType};
 use sc_compose_config::{AllowedRoot, ConfigWarning};
 use sc_composer_beads::{
-    BEADS_SCHEMA_V1, BeadComposeError as RustBeadComposeError, BeadComposeReceipt,
-    BeadComposeRequest, BeadDiagnostic, BeadExecutionOptions, BeadId, BeadOperation, BeadOutcome,
-    BeadRenderBy, BeadStage, BeadStageOutcome, BeadStageReceipt, ExecuteInput, PourAuthorization,
-    StdProcessRunner, codes, error_code, error_stage,
+    BEADS_SCHEMA_V1, BeadComposeReceipt, BeadComposeRequest, BeadDiagnostic, BeadExecutionOptions,
+    BeadId, BeadOperation, BeadOutcome, BeadRenderBy, BeadStage, BeadStageOutcome,
+    BeadStageReceipt, ExecuteInput, PourAuthorization, StdProcessRunner, codes,
 };
 use serde_json::Value;
-
-const REQUEST_STAGE: &str = "request";
-const RECEIPT_STAGE: &str = "receipt";
-const OUTPUT_STAGE: &str = "output";
-const OUTPUT_CODE: &str = codes::BEADS_OUTPUT_SERIALIZATION_FAILED.wire();
-
-#[cfg(test)]
-#[path = "../../../crates/test-support/catalog_json.rs"]
-pub mod catalog_json;
 
 #[cfg(test)]
 #[path = "../../../crates/test-support/fs_fixture.rs"]
@@ -36,142 +24,176 @@ struct PyEffectiveRoots {
     warnings: Vec<BTreeMap<String, String>>,
 }
 
-static BEAD_ERROR_TYPE: PyOnceLock<Py<PyType>> = PyOnceLock::new();
-
-fn bead_error_type(py: Python<'_>) -> PyResult<Bound<'_, PyType>> {
-    let class = BEAD_ERROR_TYPE.get_or_try_init(py, || {
-        let source = CString::new(include_str!("exception.py"))
-            .expect("embedded exception source has no NUL bytes");
-        let helpers = PyModule::from_code(
-            py,
-            &source,
-            c"<sc-composer-beads-exception>",
-            c"sc_composer_beads._exception_helpers",
-        )?;
-        Ok::<_, PyErr>(
-            helpers
-                .getattr("BeadComposeError")?
-                .cast_into::<PyType>()?
-                .unbind(),
-        )
-    })?;
-    Ok(class.bind(py).clone())
+#[pyclass(name = "ScError", module = "sc_composer_beads", frozen)]
+pub(crate) struct PyScError {
+    inner: sc_error::Error,
+    document: Value,
 }
 
-fn error(
-    py: Python<'_>,
-    code: impl Into<String>,
-    stage: Option<&str>,
-    message: impl Into<String>,
-) -> PyErr {
-    match bead_error_type(py) {
-        Ok(class) => PyErr::from_type(
-            class,
-            (code.into(), message.into(), stage.map(str::to_owned)),
-        ),
-        Err(error) => error,
+impl PyScError {
+    fn new(inner: sc_error::Error) -> Self {
+        let document = serde_json::from_str(&inner.to_json()).expect("sc-error document is JSON");
+        Self { inner, document }
     }
 }
 
-fn request_error(py: Python<'_>, message: impl Into<String>) -> PyErr {
-    error(
-        py,
-        codes::BEADS_REQUEST_DESERIALIZATION_FAILED.wire(),
-        Some(REQUEST_STAGE),
-        message,
+#[pymethods]
+impl PyScError {
+    #[getter]
+    fn code(&self) -> &'static str {
+        self.inner.code().wire()
+    }
+    #[getter]
+    fn class_name(&self) -> &'static str {
+        self.inner.class().name()
+    }
+    #[getter]
+    fn severity(&self) -> &'static str {
+        self.inner.severity().as_str()
+    }
+    #[getter]
+    fn message(&self) -> &str {
+        self.inner.message()
+    }
+    #[getter]
+    fn details(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        json_wire_to_py(py, &self.document["details"].to_string())
+    }
+    #[getter]
+    fn hints(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        json_wire_to_py(py, &self.document["hints"].to_string())
+    }
+    #[getter]
+    fn cause(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        json_wire_to_py(py, &self.document["cause"].to_string())
+    }
+    fn to_json(&self) -> String {
+        self.inner.to_json()
+    }
+    fn __str__(&self) -> &str {
+        self.inner.message()
+    }
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        let code = pyo3::types::PyString::new(py, self.inner.code().wire())
+            .repr()?
+            .extract::<String>()?;
+        let message = pyo3::types::PyString::new(py, self.inner.message())
+            .repr()?
+            .extract::<String>()?;
+        Ok(format!("ScError(code={code}, message={message})"))
+    }
+}
+
+#[derive(Debug)]
+pub(crate) enum Fail {
+    Error(sc_error::Error),
+    Raise(PyErr),
+}
+impl From<PyErr> for Fail {
+    fn from(value: PyErr) -> Self {
+        Self::Raise(value)
+    }
+}
+impl From<sc_error::Error> for Fail {
+    fn from(value: sc_error::Error) -> Self {
+        Self::Error(value)
+    }
+}
+pub(crate) struct Reply<T>(Result<T, Fail>);
+pub(crate) fn reply<T>(body: impl FnOnce() -> Result<T, Fail>) -> Reply<T> {
+    Reply(
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(body))
+            .unwrap_or_else(|panic| Err(Fail::Error(sc_error::Error::from_panic(panic.as_ref())))),
+    )
+}
+impl<'py, T> IntoPyObject<'py> for Reply<T>
+where
+    T: IntoPyObject<'py>,
+    T::Error: Into<PyErr>,
+{
+    type Target = PyAny;
+    type Output = Bound<'py, PyAny>;
+    type Error = PyErr;
+    fn into_pyobject(self, py: Python<'py>) -> Result<Self::Output, Self::Error> {
+        use pyo3::BoundObject;
+        match self.0 {
+            Ok(value) => Ok(value
+                .into_pyobject(py)
+                .map_err(Into::into)?
+                .into_bound()
+                .into_any()),
+            Err(Fail::Error(error)) => Ok(Py::new(py, PyScError::new(error))?
+                .into_bound(py)
+                .into_any()),
+            Err(Fail::Raise(error)) => Err(error),
+        }
+    }
+}
+
+fn request_fail(error: sc_error::Error) -> Fail {
+    if sc_composer_beads::error_stage(&error).is_some() {
+        Fail::Error(error)
+    } else {
+        Fail::Error(error.with_detail(BeadStage::Request))
+    }
+}
+
+fn request_error(message: impl std::fmt::Display) -> Fail {
+    Fail::Error(
+        codes::beads_request_deserialization_failed(message).with_detail(BeadStage::Request),
     )
 }
 
-fn rust_error_to_pyerr(py: Python<'_>, error_kind: &RustBeadComposeError) -> PyErr {
-    let error = error(
-        py,
-        error_code(error_kind),
-        Some(error_stage(error_kind).map_or(REQUEST_STAGE, BeadStage::as_str)),
-        error_kind.to_string(),
-    );
-    let diagnostic = sc_composer_beads::BeadDiagnostic::from_error(error_kind);
-    let value = error.value(py);
-    if let Some(details) = diagnostic.details.as_ref() {
-        let details = match json_to_py(py, details) {
-            Ok(details) => details,
-            Err(error) => return error,
-        };
-        if let Err(error) = value.setattr("_details", details) {
-            return error;
-        }
-    }
-    if let Some(recovery) = diagnostic.recovery.as_deref()
-        && let Err(error) = value.setattr("_recovery", recovery)
-    {
-        return error;
-    }
-    error
-}
-
-fn coerce_path(py: Python<'_>, value: &Bound<'_, PyAny>, field: &str) -> PyResult<PathBuf> {
-    let os = py.import("os")?;
-    let path = os
+fn coerce_path(py: Python<'_>, value: &Bound<'_, PyAny>, _field: &str) -> PyResult<PathBuf> {
+    let path = py
+        .import("os")?
         .call_method1("fspath", (value,))?
-        .extract::<String>()
-        .map_err(|_error| request_error(py, format!("{field} must be a path-like string")))?;
+        .extract::<String>()?;
     Ok(PathBuf::from(path))
 }
 
-fn validate_json_input(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<()> {
+fn validate_json_input(value: &Bound<'_, PyAny>) -> PyResult<()> {
     if let Ok(dict) = value.cast::<PyDict>() {
         for (key, item) in dict.iter() {
-            key.extract::<String>().map_err(|_error| {
-                request_error(py, "compose_variables object keys must be strings")
-            })?;
-            validate_json_input(py, &item)?;
+            key.extract::<String>()?;
+            validate_json_input(&item)?;
         }
     } else if let Ok(items) = value.cast::<PyList>() {
         for item in items.iter() {
-            validate_json_input(py, &item)?;
+            validate_json_input(&item)?;
         }
     } else if let Ok(items) = value.cast::<PyTuple>() {
         for item in items.iter() {
-            validate_json_input(py, &item)?;
+            validate_json_input(&item)?;
         }
     }
     Ok(())
 }
 
-fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Value> {
-    let json = py
-        .import("json")
-        .map_err(|error| request_error(py, error.to_string()))?;
-    let serialized = json
-        .call_method1("dumps", (value,))
-        .map_err(|error| request_error(py, error.to_string()))?
-        .extract::<String>()
-        .map_err(|error| request_error(py, error.to_string()))?;
-    // Let Python's JSON encoder reject cycles before recursively checking keys.
-    validate_json_input(py, value)?;
-    serde_json::from_str(&serialized).map_err(|error| request_error(py, error.to_string()))
+fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>) -> Result<Value, Fail> {
+    let serialized = py
+        .import("json")?
+        .call_method1("dumps", (value,))?
+        .extract::<String>()?;
+    validate_json_input(value)?;
+    serde_json::from_str(&serialized).map_err(request_error)
 }
 
-fn json_to_py(py: Python<'_>, value: &impl serde::Serialize) -> PyResult<Py<PyAny>> {
-    let wire_error = |message: String| error(py, OUTPUT_CODE, Some(OUTPUT_STAGE), message);
-    let serialized = serde_json::to_string(value).map_err(|error| wire_error(error.to_string()))?;
-    json_wire_to_py(py, &serialized)
+fn json_to_py(py: Python<'_>, value: &impl serde::Serialize) -> Result<Py<PyAny>, Fail> {
+    let serialized = serde_json::to_string(value)
+        .map_err(|error| Fail::Error(codes::beads_output_serialization_failed(error)))?;
+    Ok(json_wire_to_py(py, &serialized)?)
 }
 
 fn json_wire_to_py(py: Python<'_>, serialized: &str) -> PyResult<Py<PyAny>> {
-    let wire_error = |message: String| error(py, OUTPUT_CODE, Some(OUTPUT_STAGE), message);
-    let json_module = py
-        .import("json")
-        .map_err(|error| wire_error(error.to_string()))?;
-    let json = json_module
-        .call_method1("loads", (serialized,))
-        .map_err(|error| wire_error(error.to_string()))?
-        .unbind();
-    Ok(json)
+    Ok(py
+        .import("json")?
+        .call_method1("loads", (serialized,))?
+        .unbind())
 }
 
-fn operation_from_str(py: Python<'_>, value: &str) -> PyResult<BeadOperation> {
-    serde_json::from_value(Value::String(value.to_owned()))
-        .map_err(|error| request_error(py, error.to_string()))
+fn operation_from_str(value: &str) -> Result<BeadOperation, Fail> {
+    serde_json::from_value(Value::String(value.to_owned())).map_err(request_error)
 }
 
 fn parse_bead_variables(
@@ -181,13 +203,10 @@ fn parse_bead_variables(
     let Some(value) = value else {
         return Ok(BTreeMap::new());
     };
-    let dict = py
-        .import("builtins")?
+    py.import("builtins")?
         .getattr("dict")?
-        .call1((value,))
-        .map_err(|_error| request_error(py, "bead_variables must be a string mapping"))?;
-    dict.extract::<BTreeMap<String, String>>()
-        .map_err(|_error| request_error(py, "bead_variables keys and values must be strings"))
+        .call1((value,))?
+        .extract::<BTreeMap<String, String>>()
 }
 
 #[pyclass(name = "BeadOperation")]
@@ -263,17 +282,16 @@ struct PyBeadComposeReceipt {
 impl PyBeadComposeReceipt {
     /// Decode a versioned Rust receipt into the Python receipt surface.
     #[classmethod]
-    fn from_json(class: &Bound<'_, PyType>, receipt_json: &str) -> PyResult<Self> {
-        let receipt =
-            serde_json::from_str::<BeadComposeReceipt>(receipt_json).map_err(|source| {
-                error(
-                    class.py(),
-                    codes::BEADS_RECEIPT_DESERIALIZATION_FAILED.wire(),
-                    Some(RECEIPT_STAGE),
-                    format!("failed to decode receipt: {source}"),
-                )
-            })?;
-        Self::from_rust_with_extras(class.py(), receipt, None, &[])
+    fn from_json(class: &Bound<'_, PyType>, receipt_json: &str) -> Reply<Self> {
+        reply(|| {
+            let receipt =
+                serde_json::from_str::<BeadComposeReceipt>(receipt_json).map_err(|source| {
+                    Fail::Error(codes::beads_receipt_deserialization_failed(format!(
+                        "failed to decode receipt: {source}"
+                    )))
+                })?;
+            Self::from_rust_with_extras(class.py(), receipt, None, &[])
+        })
     }
 
     /// Return the canonical Rust receipt JSON as Python JSON data.
@@ -321,8 +339,9 @@ impl PyBeadComposeReceipt {
         inner: BeadComposeReceipt,
         diagnostic: Option<&BeadDiagnostic>,
         ephemeral_paths: &[&str],
-    ) -> PyResult<Self> {
-        let wire_error = |message: String| error(py, OUTPUT_CODE, Some(OUTPUT_STAGE), message);
+    ) -> Result<Self, Fail> {
+        let wire_error =
+            |message: String| Fail::Error(codes::beads_output_serialization_failed(message));
         let wire = serde_json::to_string(&sc_composer_beads::ReceiptOutput {
             receipt: &inner,
             error: diagnostic,
@@ -388,13 +407,13 @@ py_request_getters! {
         r#ref -> Option<String>: |this: &PyBeadComposeRequest| this.inner.ref_.as_ref().map(ToString::to_string)
     }
     extra {
-    #[new]
+    #[staticmethod]
     #[pyo3(signature = (working_directory, template, rendered_formula, compose_variables, *, operation=BeadOperation::Render.as_str(), formula_name=None, bead_variables=None, bd_executable=None, pour_authorization=None, parent=None, r#ref=None, relations=None, schema=BEADS_SCHEMA_V1))]
     #[allow(
         clippy::too_many_arguments,
         reason = "The Python constructor mirrors the complete versioned Rust request contract."
     )]
-    fn new(
+    fn create(
         py: Python<'_>,
         working_directory: &Bound<'_, PyAny>,
         template: &Bound<'_, PyAny>,
@@ -409,21 +428,22 @@ py_request_getters! {
         r#ref: Option<String>,
         relations: Option<&Bound<'_, PyAny>>,
         schema: &str,
-    ) -> PyResult<Self> {
+    ) -> Reply<Self> {
+        reply(|| {
         let compose_variables = py_to_json(py, compose_variables)?;
         let compose_variables = compose_variables
             .as_object()
             .cloned()
-            .ok_or_else(|| request_error(py, "compose_variables must be a string-keyed mapping"))?;
+            .ok_or_else(|| request_error("compose_variables must be a string-keyed mapping"))?;
         let pour_authorization = pour_authorization
             .map(PourAuthorization::try_from)
             .transpose()
-            .map_err(|error| rust_error_to_pyerr(py, &error))?;
-        let operation = operation_from_str(py, operation)?;
+            .map_err(request_fail)?;
+        let operation = operation_from_str(operation)?;
         let formula_name = formula_name
             .map(|name| sc_composer_beads::FormulaName::for_operation(operation, name))
             .transpose()
-            .map_err(|error| rust_error_to_pyerr(py, &error))?
+            .map_err(request_fail)?
             .flatten();
         Ok(Self {
             inner: BeadComposeRequest {
@@ -443,56 +463,55 @@ py_request_getters! {
                 parent: parent
                     .map(sc_composer_beads::BeadId::new)
                     .transpose()
-                    .map_err(|error| rust_error_to_pyerr(py, &error))?,
+                    .map_err(request_fail)?,
                 ref_: r#ref
                     .map(sc_composer_beads::GraphRef::new)
                     .transpose()
-                    .map_err(|error| rust_error_to_pyerr(py, &error))?,
+                    .map_err(request_fail)?,
                 relations: relations
                     .map(|value| {
                         py_to_json(py, value).and_then(|value| {
                             sc_composer_beads::parse_relations(value)
-                                .map_err(|error| rust_error_to_pyerr(py, &error))
+                                .map_err(request_fail)
                         })
                     })
                     .transpose()?
                     .unwrap_or_default(),
             },
         })
+        })
     }
 
     #[getter]
     fn compose_variables(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        json_to_py(py, &Value::Object(self.inner.compose_variables.clone()))
+        json_wire_to_py(py, &Value::Object(self.inner.compose_variables.clone()).to_string())
     }
 
     #[getter]
     fn relations(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        json_to_py(py, &self.inner.relations)
+        let wire = serde_json::to_string(&self.inner.relations)
+            .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?;
+        json_wire_to_py(py, &wire)
     }
     }
 }
 
-fn load_settings(py: Python<'_>, start: &Path) -> PyResult<sc_compose_config::Settings> {
-    sc_compose_config::load_from(start).map_err(|error| {
-        request_error(
-            py,
-            format!("failed to resolve configuration workspace root: {error}"),
-        )
-    })
+fn load_settings(start: &Path) -> Result<sc_compose_config::Settings, Fail> {
+    sc_compose_config::load_from(start)
+        .map_err(|source| Fail::Error(sc_error::Error::io(start, source)))
 }
 
 fn load_execution_config(
     py: Python<'_>,
     working_directory: &Path,
-) -> PyResult<(Vec<PathBuf>, Option<PathBuf>)> {
+) -> Result<(Vec<PathBuf>, Option<PathBuf>), Fail> {
     std::fs::canonicalize(working_directory).map_err(|source| {
-        rust_error_to_pyerr(
-            py,
-            &sc_composer_beads::error::template_path_invalid(working_directory, Some(source)),
-        )
+        request_fail(sc_composer_beads::error::template_path_invalid(
+            working_directory,
+            Some(source),
+        ))
     })?;
-    let settings = load_settings(py, working_directory)?;
+    let settings = load_settings(working_directory)?;
     let warnings = py.import("warnings")?;
     for warning in &settings.warnings {
         warnings.call_method1("warn", (warning.coded_message(),))?;
@@ -509,20 +528,22 @@ pub(crate) fn warn_diagnostics(py: Python<'_>, diagnostics: &[BeadDiagnostic]) -
 }
 
 #[pyfunction]
-fn load_allowed_roots(py: Python<'_>, start: &Bound<'_, PyAny>) -> PyResult<PyEffectiveRoots> {
-    let start = coerce_path(py, start, "start")?;
-    let settings = load_settings(py, &start)?;
-    Ok(PyEffectiveRoots {
-        roots: settings
-            .allowed_roots
-            .iter()
-            .map(AllowedRoot::fields)
-            .collect(),
-        warnings: settings
-            .warnings
-            .iter()
-            .map(ConfigWarning::fields)
-            .collect(),
+fn load_allowed_roots(py: Python<'_>, start: &Bound<'_, PyAny>) -> Reply<PyEffectiveRoots> {
+    reply(|| {
+        let start = coerce_path(py, start, "start")?;
+        let settings = load_settings(&start)?;
+        Ok(PyEffectiveRoots {
+            roots: settings
+                .allowed_roots
+                .iter()
+                .map(AllowedRoot::fields)
+                .collect(),
+            warnings: settings
+                .warnings
+                .iter()
+                .map(ConfigWarning::fields)
+                .collect(),
+        })
     })
 }
 
@@ -534,7 +555,7 @@ fn project_receipt(
     refusal: Option<&BeadDiagnostic>,
     ephemeral_paths: &[&str],
     diagnostics: &[BeadDiagnostic],
-) -> PyResult<PyBeadComposeReceipt> {
+) -> Result<PyBeadComposeReceipt, Fail> {
     let _ = warn_diagnostics(py, diagnostics);
     PyBeadComposeReceipt::from_rust_with_extras(py, receipt, refusal, ephemeral_paths)
 }
@@ -547,15 +568,11 @@ fn execute_revision(
     strict: bool,
     root: Option<&str>,
     allow_uncommitted: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    let render_by =
-        BeadRenderBy::try_from(render_by).map_err(|message| request_error(py, message))?;
+) -> Result<PyBeadComposeReceipt, Fail> {
+    let render_by = BeadRenderBy::try_from(render_by).map_err(request_error)?;
     let mut inner = request.inner.clone();
     inner.operation = operation;
-    let root = root
-        .map(BeadId::new)
-        .transpose()
-        .map_err(|error| rust_error_to_pyerr(py, &error))?;
+    let root = root.map(BeadId::new).transpose().map_err(Fail::Error)?;
     let (host_roots, bd) = load_execution_config(py, &inner.working_directory)?;
     let options = BeadExecutionOptions { render_by, strict };
     let outcome = py
@@ -567,7 +584,7 @@ fn execute_revision(
             input.bd = bd.as_deref();
             sc_composer_beads::execute(input)
         })
-        .map_err(|error| rust_error_to_pyerr(py, &error))?;
+        .map_err(Fail::Error)?;
     project_receipt(
         py,
         outcome.receipt,
@@ -583,16 +600,18 @@ fn execute(
     request: &PyBeadComposeRequest,
     render_by: &str,
     strict: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_revision(
-        py,
-        request,
-        request.inner.operation,
-        render_by,
-        strict,
-        None,
-        false,
-    )
+) -> Reply<PyBeadComposeReceipt> {
+    reply(|| {
+        execute_revision(
+            py,
+            request,
+            request.inner.operation,
+            render_by,
+            strict,
+            None,
+            false,
+        )
+    })
 }
 
 macro_rules! fixed_operation {
@@ -603,8 +622,8 @@ macro_rules! fixed_operation {
             request: &PyBeadComposeRequest,
             render_by: &str,
             strict: bool,
-        ) -> PyResult<PyBeadComposeReceipt> {
-            execute_revision(py, request, $operation, render_by, strict, None, false)
+        ) -> Reply<PyBeadComposeReceipt> {
+            reply(|| execute_revision(py, request, $operation, render_by, strict, None, false))
         }
     };
 }
@@ -619,7 +638,7 @@ fn preview_pour(
     render_by: &str,
     strict: bool,
     root: Option<&str>,
-) -> PyResult<PyBeadComposeReceipt> {
+) -> Reply<PyBeadComposeReceipt> {
     pour(py, request, render_by, strict, root, true)
 }
 
@@ -631,16 +650,18 @@ fn pour(
     strict: bool,
     root: Option<&str>,
     dry_run: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    execute_revision(
-        py,
-        request,
-        BeadOperation::pour(dry_run),
-        render_by,
-        strict,
-        root,
-        false,
-    )
+) -> Reply<PyBeadComposeReceipt> {
+    reply(|| {
+        execute_revision(
+            py,
+            request,
+            BeadOperation::pour(dry_run),
+            render_by,
+            strict,
+            root,
+            false,
+        )
+    })
 }
 
 fixed_operation!(preview_attach, BeadOperation::PreviewAttach);
@@ -655,17 +676,19 @@ fn repour(
     root: Option<&str>,
     dry_run: bool,
     allow_uncommitted: bool,
-) -> PyResult<PyBeadComposeReceipt> {
-    let operation = BeadOperation::repour(dry_run);
-    execute_revision(
-        py,
-        request,
-        operation,
-        render_by,
-        strict,
-        root,
-        allow_uncommitted,
-    )
+) -> Reply<PyBeadComposeReceipt> {
+    reply(|| {
+        let operation = BeadOperation::repour(dry_run);
+        execute_revision(
+            py,
+            request,
+            operation,
+            render_by,
+            strict,
+            root,
+            allow_uncommitted,
+        )
+    })
 }
 
 #[pyfunction(signature = (request, *, render_by="sc-compose", strict=false, root=None, allow_uncommitted=false))]
@@ -676,7 +699,7 @@ fn preview_repour(
     strict: bool,
     root: Option<&str>,
     allow_uncommitted: bool,
-) -> PyResult<PyBeadComposeReceipt> {
+) -> Reply<PyBeadComposeReceipt> {
     repour(
         py,
         request,
@@ -695,7 +718,7 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     for code in codes::GRAPH_CODES {
         module.add(code.wire(), code.wire())?;
     }
-    module.add("BeadComposeError", bead_error_type(module.py())?)?;
+    module.add_class::<PyScError>()?;
     module.add_class::<PyBeadOperation>()?;
     module.add_class::<PyPourAuthorization>()?;
     module.add_class::<PyBeadStage>()?;
@@ -731,27 +754,6 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn committed_python_overlay_matches_the_single_exception() {
-        use crate::catalog_json::{assert_snapshot, errors_path, overlay_value};
-        let entries: Vec<_> = sc_composer_beads::codes::ALL
-            .iter()
-            .map(|code| (code.wire(), serde_json::json!("BeadComposeError")))
-            .collect();
-        assert_snapshot(
-            &errors_path(
-                env!("CARGO_MANIFEST_DIR"),
-                "sc-composer-beads-python.python.overlay.json",
-            ),
-            &overlay_value(
-                "sc-composer-beads-python",
-                "python_exception",
-                &entries,
-                &[],
-            ),
-        );
-    }
-
     use std::fs;
 
     use crate::fs_fixture::temp_root;
@@ -759,67 +761,48 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// Both detail-bearing errors share one branch and keep their exact
-    /// `details`; other errors carry none.
     #[test]
     fn typed_errors_keep_details_through_one_branch() {
-        Python::initialize();
-        Python::attach(|py| {
-            let output = sc_composer_beads::error::output_path_invalid(
-                &PathBuf::from("out.formula.toml"),
-                "must be inside",
-            );
-            let value = rust_error_to_pyerr(py, &output)
-                .into_value(py)
-                .into_bound(py);
-            assert_eq!(value.get_type().name().unwrap(), "BeadComposeError");
-            assert_eq!(
-                value.getattr("code").unwrap().extract::<String>().unwrap(),
-                error_code(&output)
-            );
-            let details: BTreeMap<String, String> =
-                value.getattr("details").unwrap().extract().unwrap();
-            assert_eq!(
-                details,
-                BTreeMap::from([
-                    ("field".to_owned(), "rendered_formula".to_owned()),
-                    ("rule".to_owned(), "must be inside".to_owned()),
-                    ("value".to_owned(), "out.formula.toml".to_owned()),
-                ])
-            );
-            let plain = request_error(py, "bad").into_value(py).into_bound(py);
-            assert!(plain.getattr("details").unwrap().is_none());
-            assert_eq!(
-                plain.getattr("stage").unwrap().extract::<String>().unwrap(),
-                REQUEST_STAGE
-            );
-        });
+        let output = sc_composer_beads::error::output_path_invalid(
+            &PathBuf::from("out.formula.toml"),
+            "must be inside",
+        );
+        let value = PyScError::new(output);
+        assert_eq!(value.code(), "BEADS_OUTPUT_PATH_INVALID");
+        assert_eq!(value.document["details"]["field"], "rendered_formula");
+        assert_eq!(value.document["details"]["value"], "out.formula.toml");
+        assert_eq!(
+            value.document["details"]["path_rule"]["rule"],
+            "must be inside"
+        );
+        let Fail::Error(error) = request_error("bad") else {
+            panic!("request error is native")
+        };
+        let plain = PyScError::new(error);
+        assert_eq!(plain.document["details"]["stage"], "request");
+        assert_eq!(plain.code(), "BEADS_REQUEST_DESERIALIZATION_FAILED");
     }
 
     #[test]
     fn unconfirmed_apply_exposes_core_recovery_and_details() {
-        Python::initialize();
-        Python::attach(|py| {
-            let error = sc_composer_beads::error::graph_apply_unconfirmed(
-                vec!["bd".into(), "create".into()],
-                "missing ids".into(),
-                &[],
-            );
-            let value = rust_error_to_pyerr(py, &error)
-                .into_value(py)
-                .into_bound(py);
-            let recovery: String = value.getattr("recovery").unwrap().extract().unwrap();
-            assert!(recovery.contains("Reconcile"));
-            let details = value.getattr("details").unwrap();
-            assert_eq!(
-                details
-                    .get_item("cause")
-                    .unwrap()
-                    .extract::<String>()
-                    .unwrap(),
-                "missing ids"
-            );
-        });
+        let error = sc_composer_beads::error::graph_apply_unconfirmed(
+            vec!["bd".into(), "create".into()],
+            "missing ids".into(),
+            &[],
+        );
+        let value = PyScError::new(error);
+        let recovery = value.document["hints"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .as_str()
+            .unwrap();
+        assert!(recovery.contains("Reconcile"));
+        assert_eq!(
+            value.document["details"]["graph_command"]["cause"],
+            "missing ids"
+        );
     }
 
     #[test]
@@ -828,11 +811,10 @@ mod tests {
             include_str!("../../../docs/error-code-registry.md")
                 .contains(codes::BEADS_OUTPUT_SERIALIZATION_FAILED.wire())
         );
-        assert_eq!(OUTPUT_STAGE, "output");
     }
 
     #[test]
-    fn output_serialization_failures_keep_class_code_and_stage() {
+    fn output_serialization_failures_keep_code_and_python_errors_are_raised() {
         struct Unserializable;
         impl serde::Serialize for Unserializable {
             fn serialize<S: serde::Serializer>(&self, _serializer: S) -> Result<S::Ok, S::Error> {
@@ -843,23 +825,65 @@ mod tests {
         }
         Python::initialize();
         Python::attach(|py| {
-            for error in [
-                json_to_py(py, &Unserializable).unwrap_err(),
-                json_wire_to_py(py, "{").unwrap_err(),
-            ] {
-                let value = error.value(py);
-                assert_eq!(value.get_type().name().unwrap(), "BeadComposeError");
-                assert_eq!(
-                    value.getattr("code").unwrap().extract::<String>().unwrap(),
-                    OUTPUT_CODE
-                );
-                assert_eq!(
-                    value.getattr("stage").unwrap().extract::<String>().unwrap(),
-                    OUTPUT_STAGE
-                );
-                assert!(!error.to_string().is_empty());
-            }
+            let Fail::Error(error) = json_to_py(py, &Unserializable).unwrap_err() else {
+                panic!("expected native error")
+            };
+            assert_eq!(error.code(), codes::BEADS_OUTPUT_SERIALIZATION_FAILED);
+            assert!(error.message().contains("controlled serialization failure"));
+            assert!(
+                json_wire_to_py(py, "{")
+                    .unwrap_err()
+                    .is_instance_of::<pyo3::exceptions::PyValueError>(py)
+            );
         });
+    }
+
+    #[test]
+    fn beads_reply_catches_a_panic() {
+        let result: Reply<()> = reply(|| panic!("boom"));
+        let Err(Fail::Error(error)) = result.0 else {
+            panic!("expected error")
+        };
+        assert_eq!(error.code(), sc_error::standard::ERR_INTERNAL);
+        assert!(error.message().contains("boom"));
+    }
+
+    #[test]
+    fn beads_reply_raises_base_exceptions() {
+        Python::initialize();
+        Python::attach(|py| {
+            let result: Reply<()> = reply(|| {
+                Err(Fail::Raise(pyo3::exceptions::PyKeyboardInterrupt::new_err(
+                    "stop",
+                )))
+            });
+            assert!(
+                result
+                    .into_pyobject(py)
+                    .unwrap_err()
+                    .is_instance_of::<pyo3::exceptions::PyKeyboardInterrupt>(py)
+            );
+        });
+    }
+
+    #[test]
+    fn scerror_getters_equal_the_document() {
+        let error = sc_error::conformance::full_failure();
+        let value = PyScError::new(error);
+        assert_eq!(value.code(), value.document["code"].as_str().unwrap());
+        assert_eq!(
+            value.class_name(),
+            value.document["class"].as_str().unwrap()
+        );
+        assert_eq!(
+            value.severity(),
+            value.document["severity"].as_str().unwrap()
+        );
+        assert_eq!(value.message(), value.document["message"].as_str().unwrap());
+        assert_eq!(
+            serde_json::from_str::<Value>(&value.to_json()).unwrap(),
+            value.document
+        );
     }
 
     #[test]
@@ -924,6 +948,7 @@ mod tests {
                 "sc-compose",
                 false,
             )
+            .0
             .expect("Python adapter render must succeed");
 
             assert_eq!(python_receipt.schema, rust_receipt.schema);

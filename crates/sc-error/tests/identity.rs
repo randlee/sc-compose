@@ -12,6 +12,7 @@ static CODE_A: CodeRow = CodeRow {
     message: "m",
     hint: "",
     params: &[],
+    details: &[],
     shares_wire: false,
 };
 static CODE_B: CodeRow = CodeRow {
@@ -21,6 +22,7 @@ static CODE_B: CodeRow = CodeRow {
     message: "m",
     hint: "",
     params: &[],
+    details: &[],
     shares_wire: false,
 };
 const CLASS_CONST: Class = Class::new(&ROW_A);

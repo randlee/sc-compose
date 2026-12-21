@@ -6,7 +6,7 @@ from sc_composer_beads import _native
 
 def test_public_exports_keep_their_names_and_tail_order() -> None:
     expected = [
-        "BeadComposeError",
+        "ScError",
         "BeadComposeReceipt",
         "BeadComposeRequest",
         "BeadOperation",

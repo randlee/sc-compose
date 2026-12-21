@@ -214,6 +214,31 @@ pub enum RequestParseOutcome {
     Refused(RefusedBeadComposeReceipt),
 }
 
+/// A complete `sc-error/1` document, retaining its serialized bytes.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ErrorDocument(pub Box<serde_json::value::RawValue>);
+
+impl ErrorDocument {
+    /// Preserve the complete native error document without reserializing it.
+    ///
+    /// # Panics
+    /// Panics if the native error serializer produces invalid JSON.
+    #[must_use]
+    pub fn from_error(error: &BeadComposeError) -> Self {
+        Self(
+            serde_json::value::RawValue::from_string(error.to_json())
+                .expect("error document is JSON"),
+        )
+    }
+}
+
+impl PartialEq for ErrorDocument {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.get() == other.0.get()
+    }
+}
+
 /// Canonical owned diagnostic retained alongside a refused receipt.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BeadDiagnostic {
@@ -227,6 +252,9 @@ pub struct BeadDiagnostic {
     /// Actionable recovery guidance from the core error contract.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recovery: Option<String>,
+    /// Complete error document, absent for legacy receipts and non-error warnings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<ErrorDocument>,
 }
 
 /// Existing receipt fields plus an additive canonical refusal diagnostic.
@@ -289,6 +317,12 @@ sc_composer::wire_enum! {
     /// One discrete execution stage.
     #[non_exhaustive]
     pub enum BeadStage {
+        /// Request decoding and validation.
+        Request = "request",
+        /// Receipt decoding.
+        Receipt = "receipt",
+        /// Output serialization.
+        Output = "output",
         /// Template rendering.
         Render = "render",
         /// `bd cook --dry-run` validation.
@@ -913,6 +947,7 @@ mod receipt_output_tests {
             message: "controlled".into(),
             details: None,
             recovery: None,
+            error: None,
         };
         let fields = ["rendered_formula"];
         let output = serde_json::to_value(ReceiptOutput {

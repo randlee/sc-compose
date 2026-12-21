@@ -331,18 +331,24 @@ impl Error {
             self.code.params(),
             &self.args,
         ));
+        let mut details: Vec<_> = self
+            .context
+            .details
+            .iter()
+            .map(|entry| (entry.key, entry.value.clone()))
+            .collect();
+        for &(key, value) in self.code.details() {
+            if !details.iter().any(|(existing, _)| *existing == key) {
+                details.push((key, value.into()));
+            }
+        }
         ErrorFields {
             code: self.code,
             class: self.class,
             severity: self.severity(),
             message: &self.message,
             hints,
-            details: self
-                .context
-                .details
-                .iter()
-                .map(|entry| (entry.key, entry.value.clone()))
-                .collect(),
+            details,
             cause,
         }
     }

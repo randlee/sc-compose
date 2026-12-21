@@ -369,13 +369,19 @@
         "diagnostics": [],
         "payload": {
           "error": {
+            "cause": [],
+            "class": "EXECUTION",
             "code": "BEADS_GRAPH_ID_INVALID",
             "details": {
               "field": "bead",
+              "rule": "bead ids are non-empty and contain no whitespace or control characters",
+              "stage": "validate",
               "value": "bad id!"
             },
+            "hints": ["Correct the identifier according to the named field's grammar."],
             "message": "",
-            "recovery": "Correct the identifier according to the named field's grammar."
+            "schema": "sc-error/1",
+            "severity": "error"
           },
           "operation": "repour",
           "schema": "sc-compose/beads/v1"
@@ -390,10 +396,14 @@
         "diagnostics": [],
         "payload": {
           "error": {
+            "cause": [],
+            "class": "REQUEST",
             "code": "BEADS_REQUEST_DESERIALIZATION_FAILED",
-            "details": null,
+            "details": {"stage": "request"},
+            "hints": ["Correct the Beads request JSON as the message describes."],
             "message": "",
-            "recovery": "Correct the Beads request JSON as the message describes."
+            "schema": "sc-error/1",
+            "severity": "error"
           },
           "operation": "validate",
           "schema": "sc-compose/beads/v1"
@@ -408,13 +418,18 @@
         "diagnostics": [],
         "payload": {
           "error": {
+            "cause": [{"kind": "NotFound", "message": "<IO_CAUSE>", "os_error": "<OS_ERROR>"}],
+            "class": "REQUEST",
             "code": "BEADS_REQUEST_READ_FAILED",
             "details": {
               "kind": "NotFound",
-              "path": "<ROOT>/missing-request.json"
+              "path": "<ROOT>/missing-request.json",
+              "stage": "request"
             },
+            "hints": ["Check that the request path names an existing UTF-8 JSON file and that you have permission to read it."],
             "message": "",
-            "recovery": "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it."
+            "schema": "sc-error/1",
+            "severity": "error"
           },
           "operation": "validate",
           "schema": "sc-compose/beads/v1"
@@ -429,13 +444,18 @@
         "diagnostics": [],
         "payload": {
           "error": {
+            "cause": [{"kind": "NotFound", "message": "<IO_CAUSE>", "os_error": "<OS_ERROR>"}],
+            "class": "REQUEST",
             "code": "BEADS_REQUEST_READ_FAILED",
             "details": {
               "kind": "NotFound",
-              "path": "<ROOT>/missing.json"
+              "path": "<ROOT>/missing.json",
+              "stage": "request"
             },
+            "hints": ["Check that the request path names an existing UTF-8 JSON file and that you have permission to read it."],
             "message": "",
-            "recovery": "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it."
+            "schema": "sc-error/1",
+            "severity": "error"
           },
           "operation": "render",
           "schema": "sc-compose/beads/v1"
@@ -450,10 +470,14 @@
         "diagnostics": [],
         "payload": {
           "error": {
+            "cause": [{"kind": "NotFound", "message": "<IO_CAUSE>", "os_error": "<OS_ERROR>"}],
+            "class": "REQUEST",
             "code": "BEADS_TEMPLATE_PATH_INVALID",
-            "details": null,
+            "details": {},
+            "hints": ["Check that the template path and its parent exist and are accessible from the working directory."],
             "message": "",
-            "recovery": null
+            "schema": "sc-error/1",
+            "severity": "error"
           },
           "operation": "render",
           "schema": "sc-compose/beads/v1"
@@ -2415,13 +2439,19 @@
         "diagnostics": [],
         "payload": {
           "error": {
+            "cause": [],
+            "class": "EXECUTION",
             "code": "BEADS_GRAPH_ID_INVALID",
             "details": {
               "field": "bead",
+              "rule": "bead ids are non-empty and contain no whitespace or control characters",
+              "stage": "validate",
               "value": "bad id"
             },
+            "hints": ["Correct the identifier according to the named field's grammar."],
             "message": "",
-            "recovery": "Correct the identifier according to the named field's grammar."
+            "schema": "sc-error/1",
+            "severity": "error"
           },
           "operation": "render",
           "schema": "sc-compose/beads/v1"
@@ -2440,7 +2470,18 @@
             "details": {
               "field": "ref",
               "rule": "ref is [A-Za-z0-9_-]{1,32}",
+              "stage": "validate",
               "value": "a.b"
+            },
+            "error": {
+              "cause": [],
+              "class": "EXECUTION",
+              "code": "BEADS_GRAPH_ID_INVALID",
+              "details": {"field": "ref", "rule": "ref is [A-Za-z0-9_-]{1,32}", "stage": "validate", "value": "a.b"},
+              "hints": ["Correct the identifier according to the named field's grammar."],
+              "message": "",
+              "schema": "sc-error/1",
+              "severity": "error"
             },
             "message": "",
             "recovery": "Correct the identifier according to the named field's grammar."

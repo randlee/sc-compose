@@ -11,6 +11,7 @@ static PROBE_ROW: crate::CodeRow = crate::CodeRow {
     message: "probe: {detail}",
     hint: "probe-row-hint",
     params: &["detail"],
+    details: &[],
     shares_wire: false,
 };
 

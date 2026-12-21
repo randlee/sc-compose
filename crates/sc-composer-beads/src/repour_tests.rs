@@ -1168,13 +1168,14 @@ mod tests {
             execute_revision_with_runner(&w.request, &options(UncommittedPolicy::Refuse), &bd)
                 .unwrap_err();
         assert_eq!(crate::error_code(&error), "BEADS_GRAPH_DIRTY_UNKNOWN");
-        let wire = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
+        let wire = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
         assert_eq!(wire["details"]["cause_code"], "BEADS_GRAPH_READ_FAILED");
         *bd.sql.lock().unwrap() = (0, "unreadable rows".into(), String::new());
         let malformed =
             execute_revision_with_runner(&w.request, &options(UncommittedPolicy::Refuse), &bd)
                 .unwrap_err();
-        let malformed_wire = serde_json::to_value(crate::ErrorJson(&malformed)).unwrap();
+        let malformed_wire =
+            serde_json::from_str::<serde_json::Value>(&malformed.to_json()).unwrap();
         assert_eq!(malformed_wire["code"], "BEADS_GRAPH_DIRTY_UNKNOWN");
         assert_eq!(
             malformed_wire["details"]["cause_code"],
@@ -1200,7 +1201,7 @@ mod tests {
             w.request.operation = operation;
             let error = execute_revision_with_runner(&w.request, &options, &bd).unwrap_err();
             assert_eq!(crate::error_code(&error), "BEADS_GRAPH_CONFLICT");
-            let json = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
+            let json = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
             assert_eq!(json["details"]["reason"], "plan_changed");
 
             assert_eq!(before, bd.snapshot());
@@ -1417,7 +1418,7 @@ mod tests {
         for operation in [BeadOperation::Pour, BeadOperation::PreviewPour] {
             w.request.operation = operation;
             let error = execute_revision_with_runner(&w.request, &options, &bd).unwrap_err();
-            let wire = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
+            let wire = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
             assert_eq!(wire["code"], "BEADS_GRAPH_CONFLICT");
             assert_eq!(wire["details"]["reason"], "plan_changed");
         }
@@ -1549,14 +1550,16 @@ mod tests {
             },
         )
         .unwrap_err();
-        let wire = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
+        let wire = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
         assert_eq!(wire["code"], "BEADS_GRAPH_APPLY_PARTIAL");
         assert_eq!(
-            wire["details"]["cause_code"],
+            wire["details"]["partial"]["cause_code"],
             "BEADS_GRAPH_APPLY_UNCONFIRMED"
         );
-        assert_eq!(wire["details"]["outcome_uncertain"], true);
-        let operation = wire["details"]["failed_operation"].as_str().unwrap();
+        assert_eq!(wire["details"]["partial"]["outcome_uncertain"], true);
+        let operation = wire["details"]["partial"]["failed_operation"]
+            .as_str()
+            .unwrap();
         assert!(
             operation.starts_with("'fake-bd' 'create' '--graph' "),
             "{operation}"
@@ -1592,7 +1595,7 @@ mod tests {
         let error =
             execute_revision_with_runner(&w.request, &options, &BlockPlanAfterPreflight(&bd))
                 .unwrap_err();
-        let wire = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
+        let wire = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
         assert_eq!(wire["code"], "BEADS_OUTPUT_PATH_INVALID");
         assert_eq!(wire["details"]["field"], "graph_plan");
         assert!(
@@ -1606,7 +1609,7 @@ mod tests {
         // An initially blocked plan also retains the same diagnostic before any bd call.
         bd.calls.lock().unwrap().clear();
         let error = execute_revision_with_runner(&w.request, &options, &bd).unwrap_err();
-        let wire = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
+        let wire = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
         assert_eq!(wire["details"]["field"], "graph_plan");
         assert!(bd.calls.lock().unwrap().is_empty());
     }
@@ -1731,7 +1734,7 @@ mod tests {
                 crate::error_code(&error),
                 "BEADS_REQUEST_DESERIALIZATION_FAILED"
             );
-            let envelope = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
+            let envelope = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
             assert_eq!(envelope["code"], "BEADS_REQUEST_DESERIALIZATION_FAILED");
             assert_eq!(
                 error.code(),

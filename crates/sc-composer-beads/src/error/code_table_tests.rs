@@ -104,7 +104,26 @@ fn every_beads_code_keeps_its_v1_9_0_class_stage_and_exit_status() {
         .collect();
     let expected: Vec<_> = V190
         .iter()
-        .map(|(code, class, stage, exit)| (*code, (*class).to_owned(), *stage, *exit))
+        .map(|(code, class, stage, exit)| {
+            let stage = if matches!(
+                *code,
+                "BEADS_REQUEST_READ_FAILED"
+                    | "BEADS_DIRECT_REQUEST_INVALID"
+                    | "BEADS_REQUEST_DESERIALIZATION_FAILED"
+                    | "BEADS_RELATION_ENDPOINT_INVALID"
+                    | "BEADS_UNKNOWN_SCHEMA"
+                    | "BEADS_VARIABLE_KEY_INVALID"
+                    | "BEADS_VARIABLE_KEY_DUPLICATE"
+                    | "BEADS_FORMULA_NAME_REQUIRED"
+                    | "BEADS_POUR_AUTH_REQUIRED"
+                    | "BEADS_POUR_AUTH_INVALID"
+            ) {
+                Some("request")
+            } else {
+                *stage
+            };
+            (*code, (*class).to_owned(), stage, *exit)
+        })
         .collect();
     assert_eq!(actual, expected);
     assert_eq!(

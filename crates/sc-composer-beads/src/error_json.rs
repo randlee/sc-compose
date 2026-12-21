@@ -1,12 +1,8 @@
 //! Shared adapter serialization for stable errors and graph recovery details.
 
-use serde::ser::SerializeMap;
-use serde::{Serialize, Serializer};
-use serde_json::Value;
-
 use crate::BeadComposeError;
 use crate::codes;
-use crate::error::{Details, error_code, error_recovery};
+use crate::error::error_recovery;
 
 /// Project staging-cleanup warnings into the shared diagnostic envelope.
 #[must_use]
@@ -25,33 +21,20 @@ pub fn cleanup_diagnostics(warnings: &[crate::BeadDiagnostic]) -> Vec<sc_compose
         .collect()
 }
 
-/// Serializes an error as the stable `{code, message, details, recovery}` object.
-///
-/// `details` and `recovery` are `null` for an error without structured context.
-#[derive(Clone, Copy, Debug)]
-pub struct ErrorJson<'a>(pub &'a BeadComposeError);
-
-impl Serialize for ErrorJson<'_> {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        let envelope = error_envelope(self.0);
-        let mut map = serializer.serialize_map(Some(4))?;
-        map.serialize_entry("code", &envelope.code)?;
-        map.serialize_entry("message", &envelope.message)?;
-        map.serialize_entry("details", &envelope.details)?;
-        map.serialize_entry("recovery", &envelope.recovery)?;
-        map.end()
-    }
-}
-
 fn error_envelope(error: &BeadComposeError) -> crate::BeadDiagnostic {
+    let document = crate::contract::ErrorDocument::from_error(error);
+    let value: serde_json::Value =
+        serde_json::from_str(document.0.get()).expect("error document is JSON");
+    let details = value
+        .get("details")
+        .filter(|details| details.as_object().is_some_and(|v| !v.is_empty()))
+        .cloned();
     crate::BeadDiagnostic {
-        code: error_code(error).to_owned(),
-        message: error.to_string(),
-        details: error.detail::<Details>().map(|details| details.0.clone()),
+        code: error.code().wire().to_owned(),
+        message: error.message().to_owned(),
+        details,
         recovery: error_recovery(error),
+        error: Some(document),
     }
 }
 
@@ -85,14 +68,8 @@ impl crate::BeadDiagnostic {
         if error.code() != codes::BEADS_GRAPH_ID_INVALID {
             return None;
         }
-        let field = error.detail::<crate::GraphIdField>()?;
-        let mut envelope = error_envelope(error);
-        envelope
-            .details
-            .as_mut()?
-            .as_object_mut()?
-            .insert("rule".into(), Value::String(field.rule().into()));
-        Some(envelope)
+        error.detail::<crate::GraphIdField>()?;
+        Some(error_envelope(error))
     }
 }
 
@@ -103,6 +80,7 @@ impl From<&sc_composer::Diagnostic> for crate::BeadDiagnostic {
             message: diagnostic.message.clone(),
             details: None,
             recovery: None,
+            error: None,
         }
     }
 }
@@ -118,6 +96,7 @@ mod tests {
             message: "m".into(),
             details: None,
             recovery: None,
+            error: None,
         };
         assert_eq!(warning.coded_message(), "WARN_BEADS_STAGING_CLEANUP: m");
     }
@@ -135,7 +114,8 @@ mod tests {
                 code: "ERR_VAL_MISSING_REQUIRED".into(),
                 message: "missing required variable: title".into(),
                 details: None,
-                recovery: None
+                recovery: None,
+                error: None
             }
         );
     }

@@ -265,3 +265,21 @@ fn full_failure_is_complete_and_each_marker_belongs_to_its_key() {
     let misplaced = missing.replace("custom-message-marker", "text-marker");
     assert!(assert_complete(&misplaced).is_err());
 }
+
+mod static_detail_rows {
+    sc_error::error_codes! {
+        classes { EXAMPLE }
+        EXAMPLE_STAGE as example_stage() => EXAMPLE, Error, "failure", "retry", details { stage: "validate", origin: "fixture" };
+    }
+}
+
+#[test]
+fn code_row_static_details_yield_to_occurrence_fields() {
+    let error = static_detail_rows::example_stage();
+    let document = error.to_json();
+    assert!(document.contains(r#""details":{"stage":"validate","origin":"fixture"}"#));
+    let overridden = static_detail_rows::example_stage().with_field("stage", "render");
+    let document = overridden.to_json();
+    assert!(document.contains(r#""details":{"stage":"render","origin":"fixture"}"#));
+    assert_eq!(document.matches(r#""stage":"#).count(), 1);
+}

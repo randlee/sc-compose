@@ -23,6 +23,7 @@ mod by_hand {
             message: "graph has a cycle through {node}",
             hint: "remove the edge {edge}",
             params: &["node", "edge"],
+            details: &[],
             shares_wire: false,
         };
         sc_error::Code::new(&ROW)

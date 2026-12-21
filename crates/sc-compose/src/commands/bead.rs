@@ -8,8 +8,8 @@ use sc_composer_beads::error::escape_human_text;
 use sc_composer_beads::error::shell_quote;
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeError, BeadComposeReceipt, BeadComposeRequest, BeadEdgeAction,
-    BeadExecutionOptions, BeadOperation, BeadOutcome, BeadRenderBy, BeadStageOutcome, ErrorJson,
-    ExecuteInput, RequestParseOutcome, codes, execute,
+    BeadExecutionOptions, BeadOperation, BeadOutcome, BeadRenderBy, BeadStageOutcome, ExecuteInput,
+    RequestParseOutcome, codes, execute,
 };
 
 use crate::CommandError;
@@ -231,6 +231,13 @@ fn print_receipt_output(
     )
 }
 
+#[derive(serde::Serialize)]
+struct BeadErrorOutput<'a> {
+    schema: &'static str,
+    operation: BeadOperation,
+    error: &'a sc_composer_beads::contract::ErrorDocument,
+}
+
 fn print_bead_error(
     error: &BeadComposeError,
     operation: BeadOperation,
@@ -238,13 +245,14 @@ fn print_bead_error(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     if context.json {
+        let document = sc_composer_beads::contract::ErrorDocument::from_error(error);
         print_json(
             Some(context),
-            serde_json::json!({
-                "schema": BEADS_SCHEMA_V1,
-                "operation": operation,
-                "error": ErrorJson(error),
-            }),
+            BeadErrorOutput {
+                schema: BEADS_SCHEMA_V1,
+                operation,
+                error: &document,
+            },
             sc_composer_beads::cleanup_diagnostics(
                 sc_composer_beads::cleanup_warning(error).as_slice(),
             ),
@@ -253,21 +261,17 @@ fn print_bead_error(
         if let Some(warning) = sc_composer_beads::cleanup_warning(error) {
             eprintln!("{}", warning_line(warning));
         }
-        eprintln!(
-            "{}",
-            human_bead_error(error).map_err(|error| CommandError::with_exit(
-                sc_error::Error::internal("failed to format bead error").with_source(error),
-                crate::exit_codes::USAGE_FAIL
-            ))?
-        );
+        eprintln!("{}", human_bead_error(error));
     }
     Ok(exit_override.unwrap_or_else(|| crate::command_error::exit_for(error.class())))
 }
 
 /// Present the library's canonical error envelope without duplicating its recovery rules.
-fn human_bead_error(error: &BeadComposeError) -> Result<String, serde_json::Error> {
-    let envelope = serde_json::to_value(ErrorJson(error))?;
-    let mut output = warning_line(sc_composer_beads::BeadDiagnostic::from_error(error));
+fn human_bead_error(error: &BeadComposeError) -> String {
+    let diagnostic = sc_composer_beads::BeadDiagnostic::from_error(error);
+    let mut output = warning_line(diagnostic.clone());
+    let envelope =
+        serde_json::json!({"details": diagnostic.details, "recovery": diagnostic.recovery});
     if let Some(source) =
         std::error::Error::source(error).filter(|_| error.code() == codes::BEADS_WHERE_FAILED)
     {
@@ -275,7 +279,7 @@ fn human_bead_error(error: &BeadComposeError) -> Result<String, serde_json::Erro
         output.push_str(&escape_human_text(&source.to_string()));
     }
     output.push_str(&human_error_fields(&envelope));
-    Ok(output)
+    output
 }
 
 fn human_error_fields(envelope: &serde_json::Value) -> String {
@@ -497,7 +501,7 @@ mod tests {
             sc_composer_beads::cleanup_warning(&error).as_slice(),
         );
         let serialized = serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
-            serde_json::json!({"error": sc_composer_beads::ErrorJson(&error)}),
+            serde_json::json!({"error": serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()}),
             warnings,
         ))
         .unwrap();
@@ -518,12 +522,14 @@ mod tests {
                 message: "cleanup denied".into(),
                 details: None,
                 recovery: None,
+                error: None,
             },
             sc_composer_beads::BeadDiagnostic {
                 code: "UNRELATED".into(),
                 message: "not in this scope".into(),
                 details: None,
                 recovery: None,
+                error: None,
             },
         ];
         let diagnostics = sc_composer_beads::cleanup_diagnostics(&warnings);
@@ -566,8 +572,8 @@ mod tests {
             }),
         ];
         for error in errors {
-            let envelope = serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap();
-            let human = human_bead_error(&error).unwrap();
+            let envelope = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
+            let human = human_bead_error(&error);
             assert!(human.contains(sc_composer_beads::error_code(&error)));
             let details = human
                 .lines()
@@ -583,11 +589,22 @@ mod tests {
     #[test]
     fn human_errors_without_additive_fields_keep_existing_text() {
         let error = codes::beads_unknown_schema("future");
-        assert!(
-            human_bead_error(&error)
-                .unwrap()
-                .contains(sc_composer_beads::error_code(&error))
-        );
+        assert!(human_bead_error(&error).contains(sc_composer_beads::error_code(&error)));
+    }
+
+    #[test]
+    fn beads_error_document_is_complete_on_the_cli() {
+        let error = sc_error::conformance::full_failure();
+        let document = sc_composer_beads::contract::ErrorDocument::from_error(&error);
+        let payload = super::BeadErrorOutput {
+            schema: sc_composer_beads::BEADS_SCHEMA_V1,
+            operation: sc_composer_beads::BeadOperation::Render,
+            error: &document,
+        };
+        let mut output = Vec::new();
+        crate::write_json_to(&mut output, payload, Vec::<sc_composer::Diagnostic>::new()).unwrap();
+        let output = String::from_utf8(output).unwrap();
+        assert!(output.contains(&error.to_json()), "{output}");
     }
 
     #[test]
@@ -597,6 +614,7 @@ mod tests {
             message: "denied\u{1b}[2J".into(),
             details: None,
             recovery: None,
+            error: None,
         };
         let composer = sc_composer::Diagnostic::new(
             sc_composer::DiagnosticSeverity::Warning,
@@ -612,7 +630,7 @@ mod tests {
     fn error_line_is_the_presented_diagnostic() {
         let error = graph_scope_mismatch(GraphIdField::Parent, "other-parent");
         assert_eq!(
-            human_bead_error(&error).unwrap().lines().next().unwrap(),
+            human_bead_error(&error).lines().next().unwrap(),
             super::warning_line(sc_composer_beads::BeadDiagnostic::from_error(&error))
         );
     }
@@ -632,7 +650,7 @@ mod tests {
             "item\u{7}\u{202e}\u{200b}\u{feff}\u{2028}\u{2029}\u{00ad}",
         );
 
-        let first_line = human_bead_error(&error).unwrap();
+        let first_line = human_bead_error(&error);
         let first_line = first_line.lines().next().unwrap();
         assert!(!first_line.chars().any(char::is_control), "{first_line:?}");
         assert!(
