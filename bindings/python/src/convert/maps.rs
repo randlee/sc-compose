@@ -9,7 +9,7 @@ use pyo3::types::PyDict;
 
 pub(crate) fn extract_string_map(
     value: &Bound<'_, PyAny>,
-) -> PyResult<BTreeMap<String, InputValue>> {
+) -> Result<BTreeMap<String, InputValue>, Fail> {
     let dict: Bound<'_, PyDict> = arg("convert.context", value)?;
     let mut vars = BTreeMap::new();
     for (key, value) in dict.iter() {
@@ -40,7 +40,7 @@ pub(crate) fn extract_var_map(
 
 pub(crate) fn extract_metadata_map(
     value: Option<&Bound<'_, PyAny>>,
-) -> PyResult<BTreeMap<String, MetadataValue>> {
+) -> Result<BTreeMap<String, MetadataValue>, Fail> {
     let Some(value) = value else {
         return Ok(BTreeMap::new());
     };
