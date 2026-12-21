@@ -356,6 +356,8 @@ HTML-Report follow-on design track:
   - `validate` must emit a generated-frontmatter recommendation,
   - diagnostics must include a direct fix command:
     `sc-compose frontmatter-init <file>.j2`.
+  - the printed path is quoted so the command is paste-safe for POSIX `sh` and
+    PowerShell (not `cmd.exe`).
 
 ### FR-2c: Built-In Render-Context Variables
 
