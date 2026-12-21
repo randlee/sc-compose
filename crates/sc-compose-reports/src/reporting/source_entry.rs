@@ -67,21 +67,17 @@ fn parse_metadata(
     source_path: &Path,
     raw_source: &str,
 ) -> Result<ParsedMetadata, crate::ReportsError> {
+    let ctx = |error| {
+        crate::error::classify(
+            error,
+            &sc_error::fill(SOURCE_ENTRY_METADATA, &[&source_path.display()]),
+        )
+    };
     if source_path.extension().and_then(|value| value.to_str()) == Some("toml")
         && let Some(spec) = parse_report_spec(raw_source).map_err(invalid_metadata(source_path))?
     {
-        let metadata = spec.report_metadata().map_err(|error| {
-            crate::error::classify(
-                error,
-                &sc_error::fill(SOURCE_ENTRY_METADATA, &[&source_path.display()]),
-            )
-        })?;
-        let body = render_mermaid(&spec).map_err(|error| {
-            crate::error::classify(
-                error,
-                &sc_error::fill(SOURCE_ENTRY_METADATA, &[&source_path.display()]),
-            )
-        })?;
+        let metadata = spec.report_metadata().map_err(ctx)?;
+        let body = render_mermaid(&spec).map_err(ctx)?;
         return Ok((metadata, spec.sets(), body));
     }
     if let Some((metadata_text, body)) = parse_block_comment_metadata(raw_source)
