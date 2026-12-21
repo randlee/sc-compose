@@ -547,7 +547,7 @@ mod tests {
             )]
         );
         // The emitted hints: the path the site knows, then the catalog hint, each once.
-        let emitted: Vec<String> = crate::hints(&sc_error::Error::from(error))
+        let emitted: Vec<String> = crate::hints(&error)
             .iter()
             .map(ToString::to_string)
             .collect();
