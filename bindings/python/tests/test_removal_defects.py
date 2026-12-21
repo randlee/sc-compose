@@ -48,17 +48,21 @@ def test_render_all_documents_its_own_contract() -> None:
 
 @pytest.mark.parametrize("field", ["vars_input", "vars_env", "vars_defaults"])
 def test_variable_map_validation_preserves_exception_detail(tmp_path: Path, field: str) -> None:
-    with pytest.raises(sc_compose.ScComposeError) as caught:
-        sc_compose.ComposeRequest(tmp_path, sc_compose.ComposeMode.file("t.md.j2"), **{field: {"": 1}})
-    assert caught.value.code == "ERR_ARGUMENT"
-    assert caught.value.message == "argument `variable name` must be a non-empty name containing only ASCII letters, digits, '.', '_' or '-'; got "
-    assert caught.value.__cause__ is None
+    error = expect_error(
+        sc_compose.ComposeRequest.create(
+            tmp_path, sc_compose.ComposeMode.file("t.md.j2"), **{field: {"": 1}}
+        ),
+        "ERR_ARGUMENT",
+    )
+    assert error.code == "ERR_ARGUMENT"
+    assert error.message == "argument `variable name` must be a non-empty name containing only ASCII letters, digits, '.', '_' or '-'; got "
+    assert error.cause == []
 
 
 def test_composition_fingerprint_getters_agree_and_track_source_changes(tmp_path: Path) -> None:
     template = tmp_path / "fingerprint.md.j2"
     template.write_text("first", encoding="utf-8")
-    request = sc_compose.ComposeRequest(tmp_path, sc_compose.ComposeMode.file(template.name))
+    request = sc_compose.ComposeRequest.create(tmp_path, sc_compose.ComposeMode.file(template.name))
     first = sc_compose.compose(request).composition_sha256
     expanded = sc_compose.expand_includes(template, tmp_path).composition_sha256
     assert first == expanded

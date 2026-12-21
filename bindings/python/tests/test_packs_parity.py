@@ -50,7 +50,7 @@ def test_pt018_examples_discovery_and_lookup(
         sc_compose_cli, "examples", "hello", "--var", "name=Casey", "--output", str(rendered)
     )
     assert output.returncode == 0, output.stderr
-    request = sc_compose.ComposeRequest(
+    request = sc_compose.ComposeRequest.create(
         root=examples,
         mode=sc_compose.ComposeMode.file("hello.j2"),
         vars_input={"name": "Casey"},
