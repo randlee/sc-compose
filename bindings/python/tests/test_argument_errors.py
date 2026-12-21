@@ -259,7 +259,7 @@ def test_every_typed_parameter_has_a_row():
                 continue
             if any(isinstance(item, ast.Name) and item.id == "property" for item in method.decorator_list):
                 continue
-            stem = node.name if method.name == "__init__" else f"{node.name}.{method.name}"
+            stem = node.name if method.name in {"__init__", "create"} else f"{node.name}.{method.name}"
             if not isinstance(node, ast.ClassDef):
                 stem = method.name
             for parameter in [*method.args.posonlyargs, *method.args.args, *method.args.kwonlyargs]:
