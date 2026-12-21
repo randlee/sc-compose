@@ -16,19 +16,21 @@ All notable changes to this project will be documented in this file.
 - A render error's `cause` no longer repeats its message and engine location; `details.location` adds `site`, the `file:line` that plain output prints (null when unknown). `sc_composer::is_render_engine_cause` is removed (never released).
 - `validate` and `lint` print the `caused by:` and `recovery:` lines that their `--json` diagnostics carry. Codes, exit status and `--json` output are unchanged.
 - `yaml_serde` and `libyaml-rs` are removed from the dependency tree; every YAML read uses the one `sc-composer` decoder (`saphyr-parser`).
-- `sc-compose-config::load_workspace_from` validates directory workspaces for CLI and Beads-wheel request loading; `load_from` retains its existing path acceptance.
-- `sc-composer-beads::request_preflight` gives request loading and validation one library boundary for stage metadata; CLI and wheel configuration failures retain identical complete error documents.
-- `sc-composer` removes the public `input_value_from_yaml` helper and shares its YAML decoder across variable files, frontmatter, and extraction. Frontmatter syntax-error columns are 1-based; YAML extraction maps non-finite floats to null. Template-init headers use a handwritten emitter with byte-compatible output.
+- `sc-composer` removes the public `input_value_from_yaml` helper and shares its YAML decoder across variable files, frontmatter, and extraction. Frontmatter syntax-error columns are 1-based.
+- `sc_composer_beads::BeadDiagnostic::graph_id_invalid` is removed; use the standard error API.
+- Every public Beads-wheel function returns `ScError` with `ERR_ARGUMENT` and `details.argument` (`name`, `expected`, `given`) for a wrong-typed argument; missing, surplus, and unknown arguments remain `TypeError`.
+- `validate --lint --json` reports `payload.valid: false` when lint reports an error; v1.9.0 reported `true` while exiting 2.
+- On Windows, messages for a template path not found or outside configured roots omit the verbatim `\\?\` prefix; `details.path` and `details.attempted_paths` are unchanged.
 - Breaking: Beads errors use the `sc-error/1` document; receipt diagnostics retain their legacy fields and add the complete document. The Beads Python wheel returns `ScError` instead of raising `BeadComposeError`; construct requests with `BeadComposeRequest.create`. `BeadComposeError` is no longer raisable or picklable.
 - Breaking: the sc-compose Python wheel returns `ScError` instead of raising. `ScComposeError`, `ScRenderError`, `ScValidationError`, `ScResolveError`, `ScIncludeError`, `ScConfigError`, and the `recovery_hints`, `diagnostic_kind`, `diagnostic_message`, and `diagnostic_occurrence` attributes are removed. Every fallible wheel function and method returns `T | ScError`; the eight constructors (`VariableName`, `ProfileName`, `ConfiningRoot`, `ComposePolicy`, `PassConfig`, `ComposeRequest`, `NamedTemplateAsset`, `LoadedTemplateRequest`) are `.create(...)` and `Class(...)` raises `TypeError`. `ScError` adds `code`, `class_name`, `severity`, `message`, `details`, `hints`, `cause`, and `to_json()`. The `sc-compose-py.python.overlay.json` catalog overlay is removed.
 - `sc-error::CodeRow` requires `details` for static structured fields; Beads adds `BeadStage::{Request, Receipt, Output}`.
 - The Beads Python stage now reflects the actual graph operation instead of the former `request` fallback for `BEADS_GRAPH_PARENT_NOT_FOUND`, `BEADS_GRAPH_SCOPE_MISMATCH`, `BEADS_GRAPH_FORMULA_UNSUPPORTED`, `BEADS_GRAPH_RELATION_INVALID`, `BEADS_GRAPH_CONFLICT`, `BEADS_GRAPH_EDGE_CONFLICT`, `BEADS_GRAPH_EDGE_MISSING`, `BEADS_GRAPH_READ_FAILED`, `BEADS_GRAPH_APPLY_FAILED`, and `BEADS_GRAPH_APPLY_UNCONFIRMED`.
 - Python wrong-type arguments now reach one Rust conversion and report `ERR_ARGUMENT` with a parameter contract; missing arguments, surplus positional arguments, and unknown keywords remain Python call-signature `TypeError`s. Optional typed parameters also accept explicit `None` to select their documented default. Argument-reading interrupts and out-of-memory errors remain exceptional.
 - Name and root constructors return shared coded errors; `InvalidVariableNameError` and `InvalidProfileNameError` are removed. Named variable conversion retains the caller’s argument name. Configured root labels and skipped-root reasons travel as error details; root serialization remains a plain canonical path. Template-path refusals retain configuration I/O errors as complete nested causes. Unavailable example/template stores use the same library refusal in the CLI and wheel as `ERR_ARGUMENT`. Examples now report that the executable directory could not be determined (previously `ERR_INTERNAL`), retaining exit 3; templates report the unavailable platform user-data directory. Each refusal names its own configuration environment variable.
-- Breaking library changes: `write_composed` returns `sc_error::Error`; `OutputCheckError::into_error` preserves the full rejection document. `WriteError`, `InvalidInputValueError`, the no-op Rust `validate_input_value`, and `DiagnosticEnvelope::attach_error_details` are removed. Python `validate_input_value` remains available. YAML conversion tests cover object, object-array, and recursive JSON shapes and serde round trips.
+- Breaking library changes: `write_composed` returns `sc_error::Error`; `OutputCheckError::into_error` preserves the full rejection document. `WriteError`, `InvalidInputValueError`, the no-op Rust `validate_input_value`, and `DiagnosticEnvelope::attach_error_details` are removed. Python `validate_input_value` remains available.
 - CLI JSON failures now carry the complete `sc-error/1` document in `diagnostics[0]`, including structured details and recursive typed causes; warning and lint-finding documents retain their existing shape. Usage failures report `ERR_USAGE` (exit 3), and `--json` after `--` is treated as an operand. Help and version remain plain text with exit 0. Caught panics report `ERR_INTERNAL` and exit 2.
 - Standard failure codes replace `ERR_VAL_ARGUMENT`, `ERR_CONFIG_MODE`, `ERR_EXTRACT_INVALID_REQUEST`, and the unused `ERR_VAL_NESTED_ARRAY_UNSUPPORTED`. File access failures use `ERR_IO`; malformed file contents retain `ERR_CONFIG_PARSE` with a path. Non-UTF-8 include content retains `ERR_CONFIG_READ` and exit 2. Missing template-edit targets report `ERR_RESOLVE_NOT_FOUND`. Invalid extraction requests now exit 3 rather than 2.
-- Consumers pinned to CLI 1.9.0, including atm-core, must migrate failure-document readers and renamed codes together before updating the pin. Existing missing-variable primary messages are preserved; human recovery lines now print the same occurrence and catalog hints as the JSON document, once each.
+- Consumers pinned to CLI 1.9.0, including atm-core, must migrate failure-document readers and renamed codes together before updating the pin. atm-bd and every wheel consumer that catches `ScConfigError` must check for a returned `ScError` instead. Existing missing-variable primary messages are preserved; human recovery lines now print the same occurrence and catalog hints as the JSON document, once each.
 - Breaking: `sc-error::Error::code()` now returns `Code`; `Error::uncoded`, `Error::hint`, and `ErrorFields::{hint,sources}` are removed. Read occurrence hints, structured details, and recursive typed causes through `fields()`. Typed payloads attached by `with_detail` implement `Detail`.
 - `sc-error` adds neutral standard codes (`ERR_INTERNAL`, `ERR_ARGUMENT`, `ERR_IO`, `ERR_USAGE`), path-carrying `Error::io`, and the dependency-free `sc-error/1` JSON document, schema, and reusable conformance reference. Structured maps preserve runtime keys and signed, unsigned, and finite floating-point numbers.
 - JSON envelope keys now follow declaration order.
@@ -40,7 +42,7 @@ All notable changes to this project will be documented in this file.
 ## [1.10.0]
 
 ### Added
-- Error catalog files docs/errors/*.errors.json and schemas/catalog-1.json for documentation tools (ADR-0029 D7).
+- Error catalog files docs/errors/*.errors.json and schemas/catalog-1.json for documentation tools.
 
 - Diagnostic deserialization no longer accepts the six moved `WARN_CONFIG_*` wires; these codes live in `sc-compose-config`.
 
@@ -64,40 +66,32 @@ All notable changes to this project will be documented in this file.
 
 ### Behavior changes
 
-- A lone `-` as a YAML flow-collection entry (`[-]`, `{a: -}`) in a `--var-file` is invalid YAML 1.2 and now fails with `ERR_CONFIG_PARSE` (a configuration-class code, exit 3 from `render --var-file`). v1.9.0 and earlier accepted it. Scope: var-files only; frontmatter and `extract --format yaml` still accept it.
+- A lone `-` as a YAML flow-collection entry (`[-]`, `{a: -}`) in a `--var-file` is invalid YAML 1.2 and now fails with `ERR_CONFIG_PARSE` (a configuration-class code, exit 3 from `render --var-file`). v1.9.0 and earlier accepted it. Frontmatter also rejects it with `ERR_CONFIG_PARSE` (exit 3); YAML extraction rejects a template containing it with `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` (exit 2).
 
 ### Error code changes
 
-Codes are contract. Each row is a failure whose code changed from v1.9.0 (the old code was wrong for that failure). Evidence: the fuzz run 13 two-binary run (v1.9.0 against this branch); rows marked "source" come from a comparison with the v1.9.0 source.
+Codes are contract. Each row is a failure whose code changed from v1.9.0 (the old code was wrong for that failure).
 
 | Command or call | Old code | New code |
 |---|---|---|
-| `sc-compose templates add <missing source>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
-| `sc-compose frontmatter-init --file <missing file>` with a bare relative filename such as `nofile.md` (an absolute path, or a relative path with a directory component, is unchanged) | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
-| `sc-compose frontmatter-init --file <missing parent directory>` | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
-| `sc-compose frontmatter-init --file <directory>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
+| `sc-compose templates add <missing source>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
+| `sc-compose frontmatter-init --file <missing file>` with a bare relative filename such as `nofile.md` | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
+| `sc-compose frontmatter-init --file <missing parent directory>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
+| `sc-compose frontmatter-init --file <directory>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
 | `sc-compose frontmatter-init --file <file that already has frontmatter>` with a bare relative filename such as `has.md` (an absolute path is unchanged) | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READONLY` |
 | `sc-compose frontmatter-init --file <file that already has frontmatter>` with a relative path that has a directory component, such as `fm/has.md` | `ERR_RESOLVE_NOT_FOUND` | `ERR_CONFIG_READONLY` |
-| `sc-compose template-init --file <directory>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
-| `sc-compose init --root <root with an unreadable subdirectory>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
+| `sc-compose template-init <directory> --pass 1 --var x=y` | `ERR_CONFIG_PARSE` | `ERR_IO` |
+| `sc-compose init --root <root with an unreadable subdirectory>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
 | `sc-compose render --var-file <YAML integer above u64::MAX>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
 | `sc-compose render --var-file <YAML integer below i64::MIN>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
 | `sc-compose render --var-file <nesting deeper than 128>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
 | `sc-compose render --var-file <top-level non-string key, such as 1: x>` | `ERR_CONFIG_VARFILE` | `ERR_VAL_OBJECT_SHAPE` (configuration class, exit 3) |
 | `sc-compose render --var-file` with `v: [-]` | none (exit 0) | `ERR_CONFIG_PARSE` |
-| `sc-compose render --var a=1 --pass 1` without `--all` | none (exit 0) | `ERR_CONFIG_PARSE` |
-| `sc-compose extract --format raw` with a static mismatch | `ERR_EXTRACT_UNSUPPORTED` | `ERR_EXTRACT_RAW_STATIC_MISMATCH` |
-| `sc-compose render` of a template that calls `raise_exception` | `ERR_RENDER_TEMPLATE` | `ERR_RENDER_RAISED` |
-| Python `extract_variables(include=..., exclude=...)` with an invalid filter entry (source) | `ERR_EXTRACT_INVALID_REQUEST` (`ScConfigError`) | `ERR_VAL_ARGUMENT` (`ScValidationError`) |
-| Python call with a wrong-type or wrong-shape argument (non-dict variables or metadata, invalid variable name, non-finite float, non-string object key, non-integer pass number) (source) | no code (`ScValidationError`) | `ERR_VAL_ARGUMENT` (`ScValidationError`) |
-| Rust `Renderer::with_delimiters` and Python `with_delimiters` with a pair the engine cannot use (source) | no code | `ERR_VAL_ARGUMENT` |
-
-Not changed in 1.10.0: Python `template_init(path, passes)` with a wrongly typed `passes` (for example `'abc'`) still raises `ScConfigError` with `ERR_CONFIG_PARSE`.
 
 ### Fixed
 
 - `frontmatter-init` on a valid file succeeds when it is given as a relative path. v1.9.0 failed a bare relative filename such as `ok.md` with `ERR_CONFIG_PARSE` (`failed to canonicalize root`), and a relative path with a directory component such as `fm2/ok.md` with `ERR_RESOLVE_NOT_FOUND`.
-- Template-edit content read failures and workspace template-directory scan failures now report `ERR_CONFIG_READ` instead of `ERR_CONFIG_PARSE`; malformed input still reports `ERR_CONFIG_PARSE`.
+- Template-edit content read failures and workspace template-directory scan failures now report `ERR_IO` instead of `ERR_CONFIG_PARSE`; malformed input still reports `ERR_CONFIG_PARSE`.
 - Beads request validation checks all variable names before values, restoring the v1.9.0 error precedence when both are invalid.
 - Windows Beads allowed-root path errors omit the verbatim path prefix.
 - Human-readable Beads diagnostics use display names for error kinds and stages.
@@ -108,17 +102,14 @@ Not changed in 1.10.0: Python `template_init(path, passes)` with a wrongly typed
 - Beads `BeadComposeError::RenderFailed` retains its underlying error source.
 - Report error messages no longer repeat their causes; causes remain available through error sources and the `cause` field.
 
-- Commands report `ERR_RENDER_WRITE` and exit 2 on a broken stdout pipe (v1.9.0 panicked with exit 101).
+- Commands report `ERR_RENDER_WRITE` and exit 2 on a broken stdout pipe (v1.9.0 could panic with exit 101; `extract --json` exited 3).
 
 - Lint findings template paths no longer show the Windows verbatim prefix.
 
 - Pass-2+ render diagnostics now carry the template path.
-- Bare references to `raise_exception` render no internal function name.
 - `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
 
 ### Changed
-- Removed `sc_compose_packs::PackErrorKind` and `pack_error_kind()`; use `PackError::code()` to classify pack errors.
-- sc-compose-reports: ReportsError is now sc_error::Error; ErrorDetail removed.
 
 - Removed ConfigError, IncludeError, ResolveError, ValidationError, RenderError, ExtractError; replacement: `sc_composer::ComposeError` (= `sc_error::Error`); construct with `codes::err_*`.
 - Removed ComposeError variants (Config/Include/Resolve/Validation/Render/Extract); replacement: `Error::class()` against `codes::CONFIG` etc.
@@ -127,25 +118,18 @@ Not changed in 1.10.0: Python `template_init(path, passes)` with a wrongly typed
 - Removed fill (doc-hidden); replacement: `sc_error::fill` (never panics; `<missing:name>`).
 - Removed accessors `.location() .column() .include_chain() .recovery_hints() .diagnostics() .attempted_paths() .backtrace()`; replacement: `error_location .. diagnostics` free functions; `attempted_paths` read via `Error::detail::<AttemptedPaths>()`; `backtrace` removed.
 - Removed `RenderError` Display "template rendering failed"; replacement: Display is the row message (behaviour change, not contract).
-- Removed Diagnostic deserialize of the six moved WARN_CONFIG_* wires (no product code deserializes a Diagnostic; the only call is the test at diagnostics/envelope.rs:88); replacement: unknown wire is a serde error (CHANGELOG: those six wires live in sc-compose-config).
 - Beads `BeadComposeError` variants are replaced by the `sc_error::Error` alias and typed details.
 - Beads `BeadErrorClass` is replaced by `Error::class()` and `codes::{REQUEST, EXECUTION, ADAPTER}`.
 - Beads `*_CODE` constants and `GRAPH_CODES` move to `codes::*`.
 - Beads `BeadComposeError::code()` is replaced by `error_code` or `Error::code()`.
 - Beads `BeadComposeError::stage()` is replaced by `error_stage`.
 - Beads `BeadComposeError::cleanup_warning()` is replaced by the `cleanup_warning` free function.
-- Serialization of `BeadComposeError` is replaced by the `ErrorJson` wrapper.
 - Beads `CleanupFailed::source()` no longer wraps the primary error; the primary error is returned with cleanup details and a warning.
 - Beads I/O sources are shared through `Arc`; downcast the source to `std::io::Error`.
 - On Windows, Beads now displays verbatim paths with a lowercase drive letter in uppercase, matching sc-compose.
-- sc-compose-packs: PackError is now sc_error::Error; PackError::kind() is removed, use PackError::code().
-- sc-compose-config: `ConfigWarning::code()` returns `sc_error::Code`; the six `WARN_CONFIG_*` rows moved from sc-composer.
 
-- Test-only: the v1.9.0 error contract fixture and its CLI reader.
 
-- Rust repository lint uses `RepositoryLintOutcome` in place of the unreleased `TemplateContractsOutcome`.
-
-- `sc_composer::ExtractError` displays its message without the diagnostic code or source; use `code()` for the code and `Error::source()` for the cause (architect ruling recorded in `comp-phase-z.129`).
+- `sc_composer::ExtractError` displays its message without the diagnostic code or source; use `code()` for the code and `Error::source()` for the cause.
 - Removed Rust `Renderer::with_delimiters_and_json_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
 - Removed Rust `Renderer::with_delimiters_and_escape_mode`; use `Renderer::with_delimiters` with `TemplateEscapeMode`.
 - Removed Rust `discover_tokens_with_delimiters`; there is no public replacement.
@@ -164,27 +148,23 @@ Not changed in 1.10.0: Python `template_init(path, passes)` with a wrongly typed
 - Report index and verification reject sibling-report artifacts outside `reports/latest/<id>` with `ERR_CONFIG_PARSE` (exit 3), using the same artifact rule as publish-manifest.
 - Report family lookup rejects malformed `[[report]]` data with `ERR_CONFIG_PARSE` instead of ignoring it.
 - The minimum supported Rust version is now 1.98.1 (previously 1.94.1).
-- CLI output write failures that previously could panic now return `ERR_RENDER_WRITE` with exit status 2.
-- `extract --json` exits 2 when stdout cannot be written; v1.9.0 exited 3.
 - Unknown top-level keys in the first frontmatter block now emit `WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY`; put custom data under `metadata`.
 - Templates can call `raise_exception(message)` to stop rendering with `ERR_RENDER_RAISED`.
 - `lint` and `lint --json` use the template analyzer or repository sweep and its diagnostic envelope instead of the former sc-lint runner output.
-- The unreleased `sc-compose-packs` crate removes `AddError` and `GetTemplateError`; `TemplateStore::add` and `get_template` return `PackError`.
 - A present but malformed `reporting.templates` entry in `reports/catalog/reports.toml` is now an `ERR_CONFIG_PARSE` error instead of silently using the bundled template.
 - Reports smoke creates its output directory when missing.
 - The render-many source-set identifier is accepted and ignored by the CLI and Python wheel.
 - Reports publish-manifest now fails with `ERR_CONFIG_PARSE` when the archive root cannot be read, instead of writing `archive_root: null`.
-- The unreleased `sc-compose-packs` crate removes the catch-all `PackError::Message` variant.
-- Reverse extraction uses one evidence-ratio confidence rule across formats and returns `ERR_EXTRACT_<FMT>_SHAPE_MISMATCH` when a string placeholder renders as a typed value in JSON, TOML, or YAML; raw static-text mismatches use `ERR_EXTRACT_RAW_STATIC_MISMATCH`; and adjacent placeholders use `ERR_EXTRACT_AMBIGUOUS` across formats, reserving format-specific ambiguity codes for repeated paths (plan Z3.1, `comp-cd2wn`). CLI extraction errors preserve their native error and parser cause.
-- Extraction `--json` errors include an optional cause chain and recovery hints (approved Q9 exception).
+- Reverse extraction uses one evidence-ratio confidence rule across formats and returns `ERR_EXTRACT_<FMT>_SHAPE_MISMATCH` when a string placeholder renders as a typed value in JSON, TOML, or YAML; raw static-text mismatches use `ERR_EXTRACT_RAW_STATIC_MISMATCH`; and adjacent placeholders use `ERR_EXTRACT_AMBIGUOUS` across formats, reserving format-specific ambiguity codes for repeated paths. CLI extraction errors preserve their native error and parser cause.
+- Extraction `--json` errors include an optional cause chain and recovery hints.
 - Beads subprocess spawn failures report `BEADS_BD_UNAVAILABLE`; output-capture or wait failures after spawn report `BEADS_BD_CAPTURE_FAILED` with the cause, retaining an uncertain write outcome when process completion cannot be captured.
 - `template-init` resolves relative paths against the current directory and, like `frontmatter-init`, confines the edited target to its containing directory; a target escaping through a symlink is refused with `ERR_RESOLVE_ESCAPE`.
 - `RenderCheckMeta::for_request` (public since 1.8.0) returns `Result<RenderCheckMeta, ConfigError>` and reports unreadable JSON template metadata as `ERR_CONFIG_READ` with its native cause. `RenderCheckMeta::for_template_with_format` is unchanged.
 - On Windows, include-escape diagnostics display a round-trip-checked canonical path for entry templates and absolute or verbatim includes; diagnostic codes and exit behavior are unchanged.
-- CLI pass inputs return exit 3 with `ERR_CONFIG_PARSE` for global `--var`/`--var-file` inputs before `--pass` without `--all`, pass groups without `--all`, and global inputs mixed with `--all`. Use pass-scoped inputs with `--all` (#1203, `comp-phase-z.14` option A).
-- Custom expression delimiters now share standard composition semantics: `TEMPLATE_NAME` contains the filename rather than the absolute path, defaults from included templates apply to rendering, and `variable_sources` includes builtins and included defaults exactly as standard rendering does (FR-24.2, `comp-phase-z.15` option A).
-- YAML extraction reports nested depth violations as `ERR_EXTRACT_INPUT_LIMIT` and nested duplicate keys as `ERR_EXTRACT_YAML_DUPLICATE_KEY`, replacing parser-dependent `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` or `ERR_EXTRACT_YAML_MALFORMED` fallbacks (plan Z3.3/Z1.11, FR-24.24).
-- Report output write, copy, and directory-creation failures now return `ERR_RENDER_WRITE` (CLI exit 2 and Python `ScRenderError`) instead of `ERR_CONFIG_PARSE` (exit 3 and `ScConfigError`).
+- CLI pass inputs return exit 3 with `ERR_USAGE` for global `--var`/`--var-file` inputs before `--pass` without `--all`, pass groups without `--all`, and global inputs mixed with `--all`. Use pass-scoped inputs with `--all`.
+- Custom expression delimiters now share standard composition semantics: `TEMPLATE_NAME` contains the filename rather than the absolute path, defaults from included templates apply to rendering, and `variable_sources` includes builtins and included defaults exactly as standard rendering does.
+- YAML extraction reports nested depth violations as `ERR_EXTRACT_INPUT_LIMIT` and nested duplicate keys as `ERR_EXTRACT_YAML_DUPLICATE_KEY`, replacing parser-dependent `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` or `ERR_EXTRACT_YAML_MALFORMED` fallbacks.
+- Report output write, copy, and directory-creation failures now return `ERR_RENDER_WRITE` (CLI exit 2; Python returns `ScError`) instead of `ERR_CONFIG_PARSE` (exit 3).
 - The Rust Beads direct-pour input now requires a formula operand rather than accepting an absent one.
 - Beads template-path normalization errors retain the underlying filesystem error. The public `BeadComposeError::TemplatePathInvalid` variant (available since v1.7.0) now includes an optional error source; its diagnostic code and JSON envelope remain unchanged.
 - Variable collection decodes process environment entries only when an environment prefix is configured.
@@ -674,8 +654,6 @@ No major version bump: the crate has no external users yet.
 - Added release metadata checks that keep workspace-inherited crate versions,
   explicit Cargo path-dependency pins, and the hard-coded PyPI package
   versions in lockstep, preventing Rust/Python release-version skew.
-
-### Changed
 
 - Upgraded `anyhow` from `1.0.102` to `1.0.103` and `quick-xml` from `0.38.4`
   to `0.41.0` to resolve RUSTSEC-2026-0190, RUSTSEC-2026-0194, and
