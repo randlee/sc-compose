@@ -27,14 +27,23 @@ pub fn catalog_value(catalog: &sc_error::Catalog) -> Value {
         "schema": "sc-error/catalog/1",
         "crate": catalog.crate_name,
         "version": catalog.version,
-        "classes": catalog.classes.iter().map(|class| json!({"name": class.name()})).collect::<Vec<_>>(),
+        "classes": catalog.classes.iter().zip(catalog.class_descriptions).map(|(class, text)| {
+            let mut value = json!({"name": class.name()});
+            if !text.is_empty() { value["description"] = json!(text); }
+            value
+        }).collect::<Vec<_>>(),
         "errors": catalog.errors.iter().map(|entry| {
             let code = entry.code;
             json!({
                 "code": code.wire(), "crate": catalog.crate_name, "module": entry.module,
                 "class": code.class().name(), "severity": code.severity().as_str(),
                 "message": code.message(), "hint": code.hint(), "description": entry.description,
-                "placeholders": code.params().iter().map(|name| json!({"name": name})).collect::<Vec<_>>(),
+                "placeholders": entry.placeholders.iter().map(|doc| {
+                    let mut value = json!({"name": doc.name});
+                    if !doc.kind.is_empty() { value["type"] = json!(doc.kind); }
+                    if !doc.description.is_empty() { value["description"] = json!(doc.description); }
+                    value
+                }).collect::<Vec<_>>(),
                 "shares_wire": code.shares_wire(),
             })
         }).collect::<Vec<_>>(),

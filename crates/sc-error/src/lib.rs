@@ -42,7 +42,7 @@ pub use check::{duplicate_wires, empty_hints, uncovered_classes};
 pub use error::{Cause, Error, ErrorFields};
 pub use field::{Detail, Field, Finite};
 pub use fill::fill;
-pub use macros::{Catalog, CatalogEntry};
+pub use macros::{Catalog, CatalogEntry, PlaceholderDoc};
 pub use row::{Class, ClassRow, Code, CodeRow, Severity};
 
 #[doc(hidden)]
