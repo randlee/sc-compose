@@ -1,4 +1,5 @@
 from ._native import *
+from ._native import ScError
 
 __all__ = [
     "BUILTIN_VARIABLE_NAMES",
@@ -42,12 +43,7 @@ __all__ = [
     "ResolveResult",
     "ResolverPolicy",
     "RuntimeKind",
-    "ScComposeError",
-    "ScConfigError",
-    "ScIncludeError",
-    "ScRenderError",
-    "ScResolveError",
-    "ScValidationError",
+    "ScError",
     "TemplateAddResult",
     "TemplateMeta",
     "TemplatePack",
