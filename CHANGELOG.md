@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 - Error hints added for 107 codes.
 
 ### Changed
+- `sc-composer` removes the public `input_value_from_yaml` helper and shares its YAML decoder across variable files, frontmatter, and extraction. Frontmatter syntax-error columns are 1-based; YAML extraction maps non-finite floats to null. Template-init headers use a handwritten emitter with byte-compatible output.
 - Breaking: Beads errors use the `sc-error/1` document; receipt diagnostics retain their legacy fields and add the complete document. The Beads Python wheel returns `ScError` instead of raising `BeadComposeError`; construct requests with `BeadComposeRequest.create`. `BeadComposeError` is no longer raisable or picklable.
 - `sc-error::CodeRow` requires `details` for static structured fields; Beads adds `BeadStage::{Request, Receipt, Output}`.
 - The Beads Python stage now reflects the actual graph operation instead of the former `request` fallback for `BEADS_GRAPH_PARENT_NOT_FOUND`, `BEADS_GRAPH_SCOPE_MISMATCH`, `BEADS_GRAPH_FORMULA_UNSUPPORTED`, `BEADS_GRAPH_RELATION_INVALID`, `BEADS_GRAPH_CONFLICT`, `BEADS_GRAPH_EDGE_CONFLICT`, `BEADS_GRAPH_EDGE_MISSING`, `BEADS_GRAPH_READ_FAILED`, `BEADS_GRAPH_APPLY_FAILED`, and `BEADS_GRAPH_APPLY_UNCONFIRMED`.
