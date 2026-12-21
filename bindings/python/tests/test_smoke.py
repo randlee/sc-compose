@@ -12,6 +12,7 @@ import pytest
 import sc_compose
 
 from _cli import run_with_failure_output
+from _errors import expect_error
 
 FIXTURE_ROOT = (
     Path(__file__).resolve().parents[3]
@@ -34,7 +35,7 @@ def write(path: Path, contents: str) -> None:
 
 
 def make_file_request(root: Path, name: str, **kwargs: object) -> sc_compose.ComposeRequest:
-    return sc_compose.ComposeRequest(
+    return sc_compose.ComposeRequest.create(
         root=root,
         mode=sc_compose.ComposeMode.file(name),
         **kwargs,
@@ -155,7 +156,7 @@ def test_import_surface_exposes_c2_api() -> None:
 
     assert sc_compose.JsonEscapeMode.AUTO == "auto"
     assert sc_compose.JsonEscapeMode.LEGACY == "legacy"
-    policy = sc_compose.ComposePolicy(json_escape_mode=sc_compose.JsonEscapeMode.LEGACY)
+    policy = sc_compose.ComposePolicy.create(json_escape_mode=sc_compose.JsonEscapeMode.LEGACY)
     assert policy.json_escape_mode == "legacy"
 
 
@@ -305,7 +306,7 @@ def test_readme_python_example_prints_render_template_result(capsys: pytest.Capt
 def test_resolve_profile_supports_hermes_layout(tmp_path: Path) -> None:
     write(tmp_path / ".hermes" / "agents" / "skillrx.md", "Hermes profile\n")
 
-    request = sc_compose.ComposeRequest(
+    request = sc_compose.ComposeRequest.create(
         root=tmp_path,
         mode=sc_compose.ComposeMode.profile(sc_compose.ProfileKind.AGENT, "skillrx"),
         runtime=sc_compose.RuntimeKind.HERMES,
@@ -514,9 +515,10 @@ def test_extract_filter_invalid_entry_names_its_field(field: str) -> None:
 
 
 def test_required_variable_invalid_entry_keeps_its_message() -> None:
-    with pytest.raises(sc_compose.ScComposeError) as raised:
-        sc_compose.PassConfig(1, required_variables=[42])
-    assert raised.value.message == (
+    error = expect_error(
+        sc_compose.PassConfig.create(1, required_variables=[42]), "ERR_ARGUMENT"
+    )
+    assert error.message == (
         "argument `required_variables` must be strings or VariableName instances; got int"
     )
 
@@ -811,13 +813,13 @@ def test_xml_block_dynamic_element_names_are_rejected() -> None:
 
 def test_repr_surface_is_informative(tmp_path: Path) -> None:
     mode = sc_compose.ComposeMode.profile(sc_compose.ProfileKind.AGENT, "reviewer")
-    policy = sc_compose.ComposePolicy(
+    policy = sc_compose.ComposePolicy.create(
         strict_undeclared_variables=True,
         unknown_variable_policy=sc_compose.UnknownVariablePolicy.ERROR,
         max_include_depth=7,
         allowed_roots=[tmp_path],
     )
-    request = sc_compose.ComposeRequest(
+    request = sc_compose.ComposeRequest.create(
         root=tmp_path,
         mode=mode,
         vars_input={"name": "world"},
@@ -832,24 +834,24 @@ def test_repr_surface_is_informative(tmp_path: Path) -> None:
     request_repr = repr(request)
 
     assert mode_repr == "ComposeMode.profile(kind='agent', name='reviewer')"
-    assert "ComposePolicy(" in policy_repr
+    assert "ComposePolicy.create(" in policy_repr
     assert "unknown_variable_policy='error'" in policy_repr
     assert "allowed_roots=[" in policy_repr
     assert "resolver_policy=ResolverPolicy(" in policy_repr
     assert "passes=0" in policy_repr
-    assert "ComposeRequest(" in request_repr
+    assert "ComposeRequest.create(" in request_repr
     assert "mode=ComposeMode.profile(kind='agent', name='reviewer')" in request_repr
     assert "runtime='claude'" in request_repr
     assert "vars_input=1" in request_repr
     assert "guidance_block=True" in request_repr
     assert "user_prompt=True" in request_repr
-    assert "policy=ComposePolicy(" in request_repr
+    assert "policy=ComposePolicy.create(" in request_repr
 
 
 def test_compose_policy_repr_uses_python_path_escaping(tmp_path: Path) -> None:
     allowed_root = tmp_path / "zero-width-\u200b"
     allowed_root.mkdir()
-    policy = sc_compose.ComposePolicy(allowed_roots=[allowed_root])
+    policy = sc_compose.ComposePolicy.create(allowed_roots=[allowed_root])
 
     assert f"allowed_roots=[{str(allowed_root)!r}]" in repr(policy)
 
@@ -870,7 +872,7 @@ def test_py_compose_file_enforces_unbound_variable_policy(tmp_path: Path) -> Non
 
     caught = sc_compose.compose_file(
         request(
-            sc_compose.ComposePolicy(
+            sc_compose.ComposePolicy.create(
                 unknown_variable_policy=sc_compose.UnknownVariablePolicy.IGNORE,
                 unbound_variable_policy=sc_compose.UnknownVariablePolicy.ERROR,
             )
@@ -882,7 +884,7 @@ def test_py_compose_file_enforces_unbound_variable_policy(tmp_path: Path) -> Non
 
     warned = sc_compose.compose_file(
         request(
-            sc_compose.ComposePolicy(
+            sc_compose.ComposePolicy.create(
                 unbound_variable_policy=sc_compose.UnknownVariablePolicy.WARN,
             )
         )
@@ -895,7 +897,7 @@ def test_py_compose_file_enforces_unbound_variable_policy(tmp_path: Path) -> Non
 
     ignored = sc_compose.compose_file(
         request(
-            sc_compose.ComposePolicy(
+            sc_compose.ComposePolicy.create(
                 unbound_variable_policy=sc_compose.UnknownVariablePolicy.IGNORE,
             )
         )
@@ -929,7 +931,7 @@ def test_non_reporting_surface_smoke(tmp_path: Path) -> None:
         tmp_path,
         "template.md.j2",
         vars_input={"name": "world"},
-        policy=sc_compose.ComposePolicy(
+        policy=sc_compose.ComposePolicy.create(
             unknown_variable_policy=sc_compose.UnknownVariablePolicy.IGNORE
         ),
     )
@@ -953,7 +955,7 @@ def test_non_reporting_surface_smoke(tmp_path: Path) -> None:
     assert isinstance(resolved, sc_compose.ResolveResult)
     assert resolved.resolved_path.endswith("template.md.j2")
 
-    profile_request = sc_compose.ComposeRequest(
+    profile_request = sc_compose.ComposeRequest.create(
         root=tmp_path,
         mode=sc_compose.ComposeMode.profile(
             sc_compose.ProfileKind.AGENT, "reviewer"
@@ -984,7 +986,7 @@ def test_non_reporting_surface_smoke(tmp_path: Path) -> None:
         == "one:[a,b][c];two:[];"
     )
 
-    loaded = sc_compose.LoadedTemplateRequest(
+    loaded = sc_compose.LoadedTemplateRequest.create(
         template_name="page.j2",
         template_text='{% include "partials/greeting.j2" %}',
         context={"name": "wheel"},
@@ -1035,9 +1037,7 @@ def test_non_reporting_surface_smoke(tmp_path: Path) -> None:
     assert renderer.render("hello [[ name ]]", {"name": "python"}) == "hello python"
     assert renderer.render_named("inline", "hey [[ name ]]", {"name": "api"}) == "hey api"
 
-    with pytest.raises(sc_compose.ScComposeError) as delimiters:
-        sc_compose.Renderer.with_delimiters("", "]]")
-    assert delimiters.value.code == "ERR_ARGUMENT"
+    expect_error(sc_compose.Renderer.with_delimiters("", "]]"), "ERR_ARGUMENT")
 
 
 def test_expanded_template_exposes_full_frontmatter_passes(tmp_path: Path) -> None:
@@ -1091,9 +1091,9 @@ def test_multi_pass_bindings_expose_d1_py_surface() -> None:
     assert [str(name) for name in parsed.passes[0].required_variables] == ["team"]
     assert parsed.passes[1].metadata["stage"] == "final"
 
-    config = sc_compose.PassConfig(
+    config = sc_compose.PassConfig.create(
         0,
-        required_variables=["team", sc_compose.VariableName("role")],
+        required_variables=["team", sc_compose.VariableName.create("role")],
         defaults={"region": "west"},
         metadata={"labels": ["fast", "safe"], "rank": 2},
     )
@@ -1125,10 +1125,10 @@ def test_d2_py_render_all_and_policy_passes_round_trip(tmp_path: Path) -> None:
         "{{{ team }}} {{ task }}\n"
     )
     passes = [
-        sc_compose.PassConfig(2, defaults={"team": "wyvern"}),
-        sc_compose.PassConfig(1, defaults={"task": "test"}),
+        sc_compose.PassConfig.create(2, defaults={"team": "wyvern"}),
+        sc_compose.PassConfig.create(1, defaults={"task": "test"}),
     ]
-    policy = sc_compose.ComposePolicy(passes=passes, allowed_roots=[tmp_path])
+    policy = sc_compose.ComposePolicy.create(passes=passes, allowed_roots=[tmp_path])
 
     assert [pass_config.pass_number for pass_config in policy.passes] == [2, 1]
     assert "passes=2" in repr(policy)
@@ -1192,10 +1192,10 @@ def test_d2_py_compose_renders_stacked_headers_with_policy_passes(tmp_path: Path
     request = make_file_request(
         tmp_path,
         "stacked.md.j2",
-        policy=sc_compose.ComposePolicy(
+        policy=sc_compose.ComposePolicy.create(
             passes=[
-                sc_compose.PassConfig(2, defaults={"team": "wyvern"}),
-                sc_compose.PassConfig(1, defaults={"task": "test"}),
+                sc_compose.PassConfig.create(2, defaults={"team": "wyvern"}),
+                sc_compose.PassConfig.create(1, defaults={"task": "test"}),
             ]
         ),
     )
@@ -1221,7 +1221,7 @@ def test_d2_py_validate_catches_higher_pass_undeclared_tokens(tmp_path: Path) ->
     request = make_file_request(
         tmp_path,
         "stacked.md.j2",
-        policy=sc_compose.ComposePolicy(strict_undeclared_variables=True),
+        policy=sc_compose.ComposePolicy.create(strict_undeclared_variables=True),
     )
 
     report = sc_compose.validate(request)
@@ -1248,7 +1248,7 @@ def test_i5_py_validate_scopes_loop_context_builtins(tmp_path: Path) -> None:
     request = make_file_request(
         tmp_path,
         "loop-context.md.j2",
-        policy=sc_compose.ComposePolicy(strict_undeclared_variables=True),
+        policy=sc_compose.ComposePolicy.create(strict_undeclared_variables=True),
     )
     report = sc_compose.validate(request)
     assert report.ok, report
@@ -1266,7 +1266,7 @@ def test_i5_py_validate_scopes_loop_context_builtins(tmp_path: Path) -> None:
         make_file_request(
             tmp_path,
             "loop-context-boundary.md.j2",
-            policy=sc_compose.ComposePolicy(strict_undeclared_variables=True),
+            policy=sc_compose.ComposePolicy.create(strict_undeclared_variables=True),
         )
     )
     assert not boundary_report.ok
@@ -1445,7 +1445,7 @@ def test_exception_recovery_hints_accept_sequences_and_preserve_copy_isolation()
 
 
 def test_python_binding_keeps_non_strict_render_default() -> None:
-    assert sc_compose.ComposePolicy().strict_undeclared_variables is False
+    assert sc_compose.ComposePolicy.create().strict_undeclared_variables is False
     assert sc_compose.render_template("hello {{ missing_value }}", {}) == "hello "
 
 
@@ -1469,7 +1469,7 @@ def test_compose_rejects_malformed_json_output_like_the_cli(tmp_path: Path) -> N
 
 
 def test_render_loaded_template_rejects_malformed_json_output() -> None:
-    request = sc_compose.LoadedTemplateRequest(
+    request = sc_compose.LoadedTemplateRequest.create(
         template_name="payload.json.j2",
         template_text='{"a": {{ a }}, }',
         context={"a": 1},
@@ -1487,14 +1487,14 @@ def test_checked_wheel_render_keeps_schema_less_text_bytes(tmp_path: Path) -> No
     request = make_file_request(tmp_path, "greeting.txt.j2", vars_input={"name": "wheel"})
     for render in (sc_compose.compose, sc_compose.compose_file):
         assert render(request).rendered_text.encode("utf-8") == b"hello wheel!"
-    loaded = sc_compose.LoadedTemplateRequest(
+    loaded = sc_compose.LoadedTemplateRequest.create(
         template_name="greeting.txt.j2", template_text=source, context={"name": "wheel"}
     )
     assert sc_compose.render_loaded_template(loaded).rendered.encode("utf-8") == b"hello wheel!"
 
 
 def test_render_loaded_template_accepts_complete_json() -> None:
-    request = sc_compose.LoadedTemplateRequest(
+    request = sc_compose.LoadedTemplateRequest.create(
         template_name="payload.json.j2", template_text='{"a": {{ a }}}', context={"a": 1}
     )
     assert sc_compose.render_loaded_template(request).rendered == '{"a": 1}'
@@ -1510,7 +1510,7 @@ def test_schema_less_boolean_values_keep_lowercase(tmp_path: Path) -> None:
         request = make_file_request(tmp_path, "boolean.md.j2", vars_input=variables)
         for render in (sc_compose.compose, sc_compose.compose_file):
             assert render(request).rendered_text == expected
-        loaded = sc_compose.LoadedTemplateRequest(
+        loaded = sc_compose.LoadedTemplateRequest.create(
             template_name="boolean.md.j2", template_text=source, context=variables
         )
         assert sc_compose.render_loaded_template(loaded).rendered == expected
@@ -1519,7 +1519,7 @@ def test_schema_less_boolean_values_keep_lowercase(tmp_path: Path) -> None:
 @pytest.mark.parametrize("number", [2**63, 2**64 - 1, -7, 1.25, 1.0, -0.0])
 def test_python_json_values_preserve_types(number: int | float) -> None:
     values = {"number": number, "text": "café 雪", "nested": [True, None, number]}
-    config = sc_compose.PassConfig(1, defaults={"payload": values}, metadata=values)
+    config = sc_compose.PassConfig.create(1, defaults={"payload": values}, metadata=values)
     for converted in (config.defaults["payload"], config.metadata):
         assert converted == values
         assert type(converted["number"]) is type(number)
@@ -1533,7 +1533,7 @@ def test_profile_repr_uses_python_string_escaping(tmp_path: Path, name: str) -> 
     mode = sc_compose.ComposeMode.profile(sc_compose.ProfileKind.AGENT, name)
     expected = f"ComposeMode.profile(kind='agent', name={name!r})"
     assert repr(mode) == expected
-    request = sc_compose.ComposeRequest(root=tmp_path, mode=mode)
+    request = sc_compose.ComposeRequest.create(root=tmp_path, mode=mode)
     assert f"mode={expected}" in repr(request)
 
 
@@ -1573,7 +1573,7 @@ def test_escape_and_malformed_json_errors_carry_their_catalog_hint(tmp_path: Pat
     assert resolve_escape.code == "ERR_RESOLVE_ESCAPE"
     assert resolve_escape.hints
 
-    request = sc_compose.LoadedTemplateRequest(
+    request = sc_compose.LoadedTemplateRequest.create(
         template_name="payload.json.j2", template_text='{"a": {{ a }}, }', context={"a": 1}
     )
     malformed = sc_compose.render_loaded_template(request)
@@ -1596,10 +1596,10 @@ def test_load_var_file_yaml_anchor_and_key_out_of_range_integers(tmp_path: Path,
 def test_undeclared_token_in_an_included_file_is_reported_at_that_file(tmp_path: Path) -> None:
     (tmp_path / "t.md").write_text("hi\n@<a.md>\n", encoding="utf-8")
     (tmp_path / "a.md").write_text("x\n{{ q.r }}\n", encoding="utf-8")
-    request = sc_compose.ComposeRequest(
+    request = sc_compose.ComposeRequest.create(
         root=tmp_path,
         mode=sc_compose.ComposeMode.file("t.md"),
-        policy=sc_compose.ComposePolicy(strict_undeclared_variables=True),
+        policy=sc_compose.ComposePolicy.create(strict_undeclared_variables=True),
     )
     report = sc_compose.validate(request)
     token = next(d for d in report.errors if d.code == "ERR_VAL_UNDECLARED_TOKEN")
@@ -1629,16 +1629,17 @@ def test_load_var_file_yaml_radix_and_tagged_out_of_range_integers(tmp_path: Pat
 
 @pytest.mark.parametrize("name", ["a b", ""])
 def test_invalid_variable_name_message_is_not_repeated_and_is_a_validation_argument_error(name: str) -> None:
-    with pytest.raises(sc_compose.ScComposeError) as caught:
-        sc_compose.ComposeRequest(
+    error = expect_error(
+        sc_compose.ComposeRequest.create(
             root=".", mode=sc_compose.ComposeMode.file("m.md"), vars_input={name: 1}
-        )
-    assert caught.value.code == "ERR_ARGUMENT"
-    assert caught.value.message == (
+        ),
+        "ERR_ARGUMENT",
+    )
+    assert error.message == (
         "argument `variable name` must be a non-empty name containing only ASCII "
         f"letters, digits, '.', '_' or '-'; got {name}"
     )
-    assert caught.value.message.count("argument `variable name`") == 1
+    assert error.message.count("argument `variable name`") == 1
 
 
 @pytest.mark.parametrize(
