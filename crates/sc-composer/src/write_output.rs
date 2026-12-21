@@ -5,15 +5,11 @@ use crate::messages::{
     FAILED_TO_WRITE,
 };
 use std::error::Error as StdError;
-use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-use crate::{
-    ComposeResult, Diagnostic, DiagnosticSeverity, OutputFormat, RecoveryHint, RecoveryHintKind,
-    check_rendered_output,
-};
+use crate::{ComposeResult, OutputFormat, RecoveryHint, RecoveryHintKind, check_rendered_output};
 
 /// Options for persisting or previewing a completed composition.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -37,90 +33,20 @@ pub struct WriteResult {
     pub appended: bool,
 }
 
-/// A typed failure while writing or appending rendered output.
-#[derive(Debug)]
-pub struct WriteError {
-    diagnostic: Box<Diagnostic>,
-    recovery_hints: Vec<RecoveryHint>,
-    source: Option<Box<dyn StdError + Send + Sync>>,
-}
-
-impl WriteError {
-    fn new(
-        code: sc_error::Code,
-        message: impl Into<String>,
-        recovery_hints: Vec<RecoveryHint>,
-    ) -> Self {
-        Self {
-            diagnostic: Box::new(Diagnostic::new(DiagnosticSeverity::Error, code, message)),
-            recovery_hints,
-            source: None,
-        }
+fn write_error(
+    code: sc_error::Code,
+    message: impl std::fmt::Display,
+    hints: Vec<RecoveryHint>,
+) -> sc_error::Error {
+    use crate::details::ErrorExt;
+    let mut error = sc_error::Error::from_code(code, message);
+    for hint in hints {
+        error = error.with_recovery_hint(hint);
     }
-
-    fn with_path(mut self, path: &Path) -> Self {
-        self.diagnostic.path = Some(path.to_path_buf());
-        self
+    if code == crate::codes::ERR_RENDER_WRITE {
+        error = error.with_hint("Use append mode to add to an existing output.");
     }
-
-    fn from_output_check_error(error: crate::OutputCheckError) -> Self {
-        let diagnostic = error.diagnostics.first().cloned().unwrap_or_else(|| {
-            Diagnostic::new(
-                DiagnosticSeverity::Error,
-                crate::codes::ERR_RENDER_JSON_MALFORMED,
-                error.to_string(),
-            )
-        });
-        Self {
-            diagnostic: Box::new(diagnostic),
-            recovery_hints: Vec::new(),
-            source: None,
-        }
-        .with_source(error)
-    }
-
-    fn with_source(mut self, source: impl StdError + Send + Sync + 'static) -> Self {
-        self.source = Some(Box::new(source));
-        self
-    }
-
-    /// Return the diagnostic for this output failure.
-    #[must_use]
-    pub const fn diagnostic(&self) -> &Diagnostic {
-        &self.diagnostic
-    }
-
-    /// Return recovery guidance for this output failure.
-    #[must_use]
-    pub fn recovery_hints(&self) -> &[RecoveryHint] {
-        &self.recovery_hints
-    }
-}
-
-impl From<WriteError> for sc_error::Error {
-    /// The shared error: the diagnostic's code and message, the attached hints, the cause.
-    fn from(error: WriteError) -> Self {
-        let shared = Self::from_code(error.diagnostic.code, &error.diagnostic.message)
-            .with_detail(crate::details::RecoveryHints(error.recovery_hints));
-        match error.source {
-            Some(source) => shared.with_source(source),
-            None => shared,
-        }
-    }
-}
-
-impl fmt::Display for WriteError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.diagnostic.message)
-    }
-}
-
-impl StdError for WriteError {
-    fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        self.source
-            .as_deref()
-            .map(|error| error as &(dyn StdError + 'static))
-    }
+    error
 }
 
 /// Write or preview composed text at an optional path.
@@ -137,10 +63,10 @@ pub fn write_composed(
     result: &ComposeResult,
     output: Option<&Path>,
     options: WriteOptions,
-) -> Result<WriteResult, WriteError> {
+) -> Result<WriteResult, sc_error::Error> {
     let WriteOptions { dry_run, append } = options;
     if append && output.is_none() {
-        return Err(WriteError::new(
+        return Err(write_error(
             crate::codes::ERR_RENDER_WRITE,
             "--append requires an output path",
             Vec::new(),
@@ -153,7 +79,7 @@ pub fn write_composed(
         template_path,
         &result.rendered_text,
     )
-    .map_err(WriteError::from_output_check_error)?;
+    .map_err(crate::OutputCheckError::into_error)?;
     let rendered_text = checked.body();
 
     let would_change = if dry_run {
@@ -184,9 +110,14 @@ pub fn write_composed(
     })
 }
 
-fn write_output(rendered: &str, output: &Path) -> Result<usize, WriteError> {
-    fs::write(output, rendered)
-        .map_err(|error| io_error(sc_error::fill(FAILED_TO_WRITE, &[&output.display()]), error))?;
+fn write_output(rendered: &str, output: &Path) -> Result<usize, sc_error::Error> {
+    fs::write(output, rendered).map_err(|error| {
+        io_error(
+            output,
+            sc_error::fill(FAILED_TO_WRITE, &[&output.display()]),
+            error,
+        )
+    })?;
     Ok(rendered.len())
 }
 
@@ -194,7 +125,7 @@ fn append_json_record(
     output: &Path,
     template_path: &Path,
     rendered: &str,
-) -> Result<usize, WriteError> {
+) -> Result<usize, sc_error::Error> {
     append_json_record_with_lock(output, template_path, rendered, File::lock)
 }
 
@@ -203,7 +134,7 @@ fn append_json_record_with_lock(
     template_path: &Path,
     rendered: &str,
     lock: impl FnOnce(&File) -> std::io::Result<()>,
-) -> Result<usize, WriteError> {
+) -> Result<usize, sc_error::Error> {
     const ACCESS_APPEND_TARGET: &str = "failed to access append target";
     let line = render_json_record(template_path, rendered)?;
     let mut file = OpenOptions::new()
@@ -212,12 +143,20 @@ fn append_json_record_with_lock(
         .create(true)
         .truncate(false)
         .open(output)
-        .map_err(|error| io_error(sc_error::fill(FAILED_TO_OPEN, &[&output.display()]), error))?;
-    lock(&file).map_err(|error| io_error("failed to lock append target".to_owned(), error))?;
+        .map_err(|error| {
+            io_error(
+                output,
+                sc_error::fill(FAILED_TO_OPEN, &[&output.display()]),
+                error,
+            )
+        })?;
+    lock(&file)
+        .map_err(|error| io_error(output, "failed to lock append target".to_owned(), error))?;
     let original_len = file
         .metadata()
         .map_err(|error| {
             io_error(
+                output,
                 sc_error::fill(FAILED_TO_INSPECT, &[&output.display()]),
                 error,
             )
@@ -225,23 +164,23 @@ fn append_json_record_with_lock(
         .len();
     if original_len > 0 {
         file.seek(SeekFrom::End(-1))
-            .map_err(|error| io_error(ACCESS_APPEND_TARGET.to_owned(), error))?;
+            .map_err(|error| io_error(output, ACCESS_APPEND_TARGET.to_owned(), error))?;
         let mut tail = [0];
         file.read_exact(&mut tail)
-            .map_err(|error| io_error(ACCESS_APPEND_TARGET.to_owned(), error))?;
+            .map_err(|error| io_error(output, ACCESS_APPEND_TARGET.to_owned(), error))?;
         if tail[0] != b'\n' {
-            return Err(WriteError::new(
+            return Err(write_error(
                 crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE,
                 crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE.message(),
                 vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
                     path: output.to_path_buf(),
                 })],
             )
-            .with_path(output));
+            .with_field("path", output));
         }
     }
     file.seek(SeekFrom::End(0))
-        .map_err(|error| io_error(ACCESS_APPEND_TARGET.to_owned(), error))?;
+        .map_err(|error| io_error(output, ACCESS_APPEND_TARGET.to_owned(), error))?;
     if let Err(error) = file.write_all(line.as_bytes()).and_then(|()| file.flush()) {
         let rollback = file.set_len(original_len);
         return Err(append_failure(output, error, rollback));
@@ -249,11 +188,11 @@ fn append_json_record_with_lock(
     Ok(line.len())
 }
 
-fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, WriteError> {
+fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, sc_error::Error> {
     let checked = check_rendered_output(OutputFormat::Json, template_path, rendered)
-        .map_err(WriteError::from_output_check_error)?;
+        .map_err(crate::OutputCheckError::into_error)?;
     if !checked.body().trim_start().starts_with('{') {
-        return Err(WriteError::new(
+        return Err(write_error(
             crate::codes::ERR_RENDER_APPEND_NOT_OBJECT,
             crate::codes::ERR_RENDER_APPEND_NOT_OBJECT.message(),
             Vec::new(),
@@ -261,7 +200,7 @@ fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, Wr
     }
     let object: std::collections::BTreeMap<String, Box<serde_json::value::RawValue>> =
         serde_json::from_str(checked.body()).map_err(|error| {
-            WriteError::new(
+            write_error(
                 crate::codes::ERR_RENDER_JSON_MALFORMED,
                 sc_error::fill(
                     FAILED_TO_PARSE,
@@ -271,8 +210,9 @@ fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, Wr
             )
             .with_source(error)
         })?;
-    let mut line = serde_json::to_string(&object)
-        .map_err(|error| io_error("failed to serialize JSON record".to_owned(), error))?;
+    let mut line = serde_json::to_string(&object).map_err(|error| {
+        sc_error::Error::internal("failed to serialize JSON record").with_source(error)
+    })?;
     compact_json_whitespace(&mut line);
     line.push('\n');
     Ok(line)
@@ -282,13 +222,14 @@ fn append_failure(
     output: &Path,
     error: std::io::Error,
     rollback: std::io::Result<()>,
-) -> WriteError {
+) -> sc_error::Error {
     match rollback {
         Ok(()) => io_error(
+            output,
             "failed to append JSON record; restored append target".to_owned(),
             error,
         ),
-        Err(rollback_error) => WriteError::new(
+        Err(rollback_error) => write_error(
             crate::codes::ERR_RENDER_WRITE,
             sc_error::fill(
                 FAILED_TO_APPEND,
@@ -301,7 +242,7 @@ fn append_failure(
                 path: output.to_path_buf(),
             })],
         )
-        .with_path(output)
+        .with_field("path", output)
         .with_source(error),
     }
 }
@@ -328,19 +269,26 @@ fn compact_json_whitespace(json: &mut String) {
     });
 }
 
-fn render_would_change(output: &Path, rendered: &str) -> Result<bool, WriteError> {
+fn render_would_change(output: &Path, rendered: &str) -> Result<bool, sc_error::Error> {
     match fs::read(output) {
         Ok(existing) => Ok(existing != rendered.as_bytes()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(true),
         Err(error) => Err(io_error(
+            output,
             sc_error::fill(FAILED_TO_READ_4, &[&output.display()]),
             error,
         )),
     }
 }
 
-fn io_error(message: String, source: impl StdError + Send + Sync + 'static) -> WriteError {
-    WriteError::new(crate::codes::ERR_RENDER_WRITE, message, Vec::new()).with_source(source)
+fn io_error(
+    output: &Path,
+    message: String,
+    source: impl StdError + Send + Sync + 'static,
+) -> sc_error::Error {
+    write_error(crate::codes::ERR_RENDER_WRITE, message, Vec::new())
+        .with_field("path", output)
+        .with_source(source)
 }
 
 #[cfg(test)]
@@ -352,6 +300,11 @@ mod tests {
     use super::{append_failure, write_composed};
     use crate::fs_fixture::{TempRoot, temp_root};
     use crate::{ComposeResult, ResolveResult};
+
+    fn error_path(error: &sc_error::Error) -> Option<PathBuf> {
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        document["details"]["path"].as_str().map(PathBuf::from)
+    }
 
     fn temp_output(name: &str) -> (TempRoot, PathBuf) {
         let root = temp_root("write-output");
@@ -434,11 +387,42 @@ mod tests {
             Error::other("append failed"),
             Err(Error::other("rollback failed")),
         );
-        let message = &error.diagnostic().message;
+        let message = error.message();
         for escape in ["\\u{202E}", "\\u{200B}", "\\u{FEFF}"] {
             assert!(message.contains(escape), "{message}");
         }
         assert!(!message.contains(['\u{202e}', '\u{200b}', '\u{feff}']));
+    }
+
+    #[test]
+    fn write_error_document_carries_path() {
+        let directory = tempfile::tempdir().unwrap();
+        let composed = result("body", "template.txt.j2");
+        let error = write_composed(
+            &composed,
+            Some(directory.path()),
+            crate::WriteOptions::default(),
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_WRITE);
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(
+            document["details"]["path"],
+            serde_json::json!(directory.path())
+        );
+        let source = error
+            .source()
+            .unwrap()
+            .downcast_ref::<std::io::Error>()
+            .unwrap();
+        assert_eq!(document["cause"][0]["kind"], format!("{:?}", source.kind()));
+        assert!(
+            document["hints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|hint| hint == "Use append mode to add to an existing output.")
+        );
     }
 
     #[test]
@@ -501,13 +485,10 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(
-            error.diagnostic().code,
-            crate::codes::ERR_RENDER_APPEND_NOT_OBJECT
-        );
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_APPEND_NOT_OBJECT);
         assert_eq!(std::fs::read_to_string(&output).unwrap(), "{\"old\":1}\n");
-        assert_eq!(error.diagnostic().path, None);
-        assert!(error.recovery_hints().is_empty());
+        assert_eq!(error_path(&error), None);
+        assert!(crate::recovery_hints(&error).is_empty());
     }
 
     #[test]
@@ -525,12 +506,9 @@ mod tests {
         )
         .unwrap_err();
 
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_JSON_MALFORMED);
         assert_eq!(
-            error.diagnostic().code,
-            crate::codes::ERR_RENDER_JSON_MALFORMED
-        );
-        assert_eq!(
-            error.diagnostic().path.as_deref(),
+            error_path(&error).as_deref(),
             Some(Path::new("template.json.j2"))
         );
         assert!(!output.exists());
@@ -553,12 +531,12 @@ mod tests {
         .unwrap_err();
 
         assert_eq!(
-            error.diagnostic().code,
+            error.code(),
             crate::codes::ERR_RENDER_APPEND_NO_FINAL_NEWLINE
         );
-        assert_eq!(error.diagnostic().path.as_deref(), Some(output.as_path()));
+        assert_eq!(error_path(&error).as_deref(), Some(output.as_path()));
         assert_eq!(
-            error.recovery_hints(),
+            crate::recovery_hints(&error),
             &[crate::RecoveryHint::new(
                 crate::RecoveryHintKind::InspectPath {
                     path: output.clone()
@@ -577,16 +555,11 @@ mod tests {
             Err(Error::other("truncate failed")),
         );
 
-        assert_eq!(error.diagnostic().code, crate::codes::ERR_RENDER_WRITE);
-        assert_eq!(error.diagnostic().path.as_ref(), Some(&output));
-        assert!(
-            error
-                .diagnostic()
-                .message
-                .contains("out/rec\\u{001B}[2Jords.jsonl")
-        );
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_WRITE);
+        assert_eq!(error_path(&error).as_ref(), Some(&output));
+        assert!(error.message().contains("out/rec\\u{001B}[2Jords.jsonl"));
         assert!(matches!(
-            &error.recovery_hints()[0].kind,
+            &crate::recovery_hints(&error)[0].kind,
             crate::RecoveryHintKind::InspectPath { .. }
         ));
         assert_eq!(
@@ -607,9 +580,9 @@ mod tests {
             Error::other("append failed"),
             Err(Error::other("truncate failed")),
         );
-        let diagnostic = serde_json::to_value(error.diagnostic()).unwrap();
+        let diagnostic: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
         assert_eq!(diagnostic["code"], "ERR_RENDER_WRITE");
-        assert_eq!(diagnostic["path"], serde_json::json!(path));
+        assert_eq!(diagnostic["details"]["path"], serde_json::json!(path));
         let human = error.to_string();
         assert!(!human.chars().any(char::is_control));
         assert!(!human.contains('\u{202e}'));
@@ -620,14 +593,21 @@ mod tests {
     }
 
     #[test]
-    fn restored_target_needs_no_recovery_hint() {
+    fn restored_target_keeps_neutral_append_advice() {
         let error = append_failure(
             Path::new("out/records.jsonl"),
             Error::other("append failed"),
             Ok(()),
         );
-        assert_eq!(error.diagnostic().code, crate::codes::ERR_RENDER_WRITE);
-        assert!(error.recovery_hints().is_empty());
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_WRITE);
+        assert!(crate::recovery_hints(&error).is_empty());
+        assert!(
+            error
+                .fields()
+                .hints
+                .iter()
+                .any(|hint| hint == "Use append mode to add to an existing output.")
+        );
         assert!(error.to_string().contains("restored append target"));
         assert!(error.source().unwrap().is::<Error>());
     }
@@ -697,7 +677,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.diagnostic().code, crate::codes::ERR_RENDER_WRITE);
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_WRITE);
         let source = error.source().unwrap().downcast_ref::<Error>().unwrap();
         assert_eq!(source.kind(), expected.kind());
         assert_eq!(source.raw_os_error(), expected.raw_os_error());

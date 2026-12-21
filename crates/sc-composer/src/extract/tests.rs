@@ -44,8 +44,8 @@ fn request_validation_accepts_empty_filters_and_rejects_conflicts() {
         std::slice::from_ref(&name),
     );
     let error = conflicting.validate().unwrap_err();
-    assert_eq!(error.code(), crate::codes::ERR_EXTRACT_INVALID_REQUEST);
-    assert_eq!(error.class(), crate::codes::CONFIG);
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+    assert_eq!(error.class(), sc_error::standard::ARGUMENT);
 }
 
 #[test]
@@ -55,13 +55,13 @@ fn request_validation_rejects_empty_sources_and_duplicate_filters() {
     let request = ExtractRequest::new("<x/>", "<x/>", ExtractFormat::Xml, &duplicate, &[]);
     assert_eq!(
         request.validate().unwrap_err().code(),
-        crate::codes::ERR_EXTRACT_INVALID_REQUEST
+        sc_error::standard::ERR_ARGUMENT
     );
 
     let empty = ExtractRequest::new("", "<x/>", ExtractFormat::Xml, &[], &[]);
     assert_eq!(
         empty.validate().unwrap_err().code(),
-        crate::codes::ERR_EXTRACT_INVALID_REQUEST
+        sc_error::standard::ERR_ARGUMENT
     );
 }
 
@@ -142,7 +142,7 @@ fn errors_expose_canonical_codes_and_recovery_hints() {
     let invalid = ExtractRequest::new("", "<x/>", ExtractFormat::Xml, &[], &[])
         .validate()
         .unwrap_err();
-    assert_eq!(invalid.code(), crate::codes::ERR_EXTRACT_INVALID_REQUEST);
+    assert_eq!(invalid.code(), sc_error::standard::ERR_ARGUMENT);
     assert!(crate::recovery_hints(&invalid).is_empty());
     assert_eq!(crate::hints(&invalid).len(), 1);
 
@@ -205,10 +205,7 @@ fn confidence_rejects_non_finite_and_out_of_range_values() {
             confidence,
             Vec::new(),
         );
-        assert_eq!(
-            result.unwrap_err().code(),
-            crate::codes::ERR_EXTRACT_INVALID_REQUEST
-        );
+        assert_eq!(result.unwrap_err().code(), sc_error::standard::ERR_ARGUMENT);
     }
 }
 

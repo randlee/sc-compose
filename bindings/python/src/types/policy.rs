@@ -12,7 +12,7 @@ use crate::convert::{
     extract_var_map, extract_variable_names, json_to_py,
 };
 use crate::enums::{parse_json_escape_mode, parse_profile_kind, parse_unknown_variable_policy};
-use crate::errors::{compose_error_to_pyerr, parse_error, validation_error};
+use crate::errors::{compose_error_to_pyerr, parse_error, validation_error_with_message};
 
 pub(crate) fn python_string_repr(py: Python<'_>, value: &str) -> PyResult<String> {
     PyString::new(py, value).repr()?.extract()
@@ -91,7 +91,9 @@ impl PyVariableName {
     fn new(value: &str) -> PyResult<Self> {
         VariableName::new(value)
             .map(|inner| Self { inner })
-            .map_err(|error| validation_error(error.to_string()))
+            .map_err(|error| {
+                validation_error_with_message("a non-empty variable identifier", value, error)
+            })
     }
 
     fn __str__(&self) -> String {
@@ -115,7 +117,16 @@ impl PyProfileName {
     pub(crate) fn new(value: &str) -> PyResult<Self> {
         sc_composer::ProfileName::new(value)
             .map(|inner| Self { inner })
-            .map_err(|error| compose_error_to_pyerr(sc_composer::codes::err_config_mode(error)))
+            .map_err(|error| {
+                compose_error_to_pyerr(
+                    sc_error::Error::argument(
+                        "profile",
+                        "a non-empty name without path separators",
+                        value,
+                    )
+                    .with_message(error.to_string()),
+                )
+            })
     }
 
     fn __str__(&self) -> String {

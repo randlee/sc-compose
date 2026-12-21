@@ -2,7 +2,6 @@
 
 use std::path::Path;
 
-use anyhow::{Context, Result};
 use sc_compose_config::Settings;
 use sc_composer::{Diagnostic, DiagnosticSeverity};
 
@@ -21,11 +20,14 @@ pub(crate) struct CommandContext {
 }
 
 impl CommandContext {
-    pub(crate) fn load(cli: &Cli) -> Result<Self> {
-        let display_cwd = std::env::current_dir()?;
+    pub(crate) fn load(cli: &Cli) -> Result<Self, sc_error::Error> {
+        let display_cwd = std::env::current_dir().map_err(|source| {
+            sc_error::Error::io(Path::new("."), source)
+                .with_message("failed to determine the current directory")
+        })?;
         let cwd = display_cwd
             .canonicalize()
-            .context("failed to canonicalize current directory")?;
+            .map_err(|source| sc_error::Error::io(&display_cwd, source))?;
         let (settings, prepared_bead) = load_command_settings(&cli.command, &cwd, &display_cwd);
         let diagnostics = settings
             .warnings

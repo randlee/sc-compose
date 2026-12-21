@@ -148,16 +148,19 @@
     "BEADS_WHERE_FAILED": {
       "exit_status": 2
     },
-    "ERR_CONFIG_HELP_TOPIC_NOT_FOUND": {
+    "ERR_ARGUMENT": {
       "exit_status": 3
     },
-    "ERR_CONFIG_MODE": {
+    "ERR_CONFIG_HELP_TOPIC_NOT_FOUND": {
       "exit_status": 3
     },
     "ERR_CONFIG_PACK_NOT_FOUND": {
       "exit_status": 3
     },
     "ERR_CONFIG_PACK_NOT_RENDERABLE": {
+      "exit_status": 3
+    },
+    "ERR_CONFIG_PARSE": {
       "exit_status": 3
     },
     "ERR_CONFIG_READONLY": {
@@ -177,9 +180,6 @@
     },
     "ERR_EXTRACT_INPUT_LIMIT": {
       "exit_status": 2
-    },
-    "ERR_EXTRACT_INVALID_REQUEST": {
-      "exit_status": 3
     },
     "ERR_EXTRACT_JSON_AMBIGUOUS": {
       "exit_status": 2
@@ -286,11 +286,11 @@
     "ERR_INCLUDE_ESCAPE": {
       "exit_status": 2
     },
-    "ERR_INCLUDE_IS_A_DIRECTORY": {
+    "ERR_INTERNAL": {
       "exit_status": 2
     },
-    "ERR_INCLUDE_NOT_FOUND": {
-      "exit_status": 2
+    "ERR_IO": {
+      "exit_status": 3
     },
     "ERR_JSON_ESCAPE_MODE_NON_JSON": {
       "exit_status": 2
@@ -319,14 +319,20 @@
     "ERR_RENDER_TEMPLATE": {
       "exit_status": 2
     },
+    "ERR_RENDER_WRITE": {
+      "exit_status": 2
+    },
     "ERR_RESOLVE_AMBIGUOUS": {
       "exit_status": 3
     },
     "ERR_RESOLVE_ESCAPE": {
       "exit_status": 3
     },
-    "ERR_VAL_ARGUMENT": {
-      "exit_status": 2
+    "ERR_RESOLVE_NOT_FOUND": {
+      "exit_status": 3
+    },
+    "ERR_USAGE": {
+      "exit_status": 3
     },
     "ERR_VAL_ARRAY_SHAPE_MISMATCH": {
       "exit_status": 2
@@ -347,9 +353,6 @@
       "exit_status": 2
     },
     "ERR_VAL_MISSING_REQUIRED": {
-      "exit_status": 2
-    },
-    "ERR_VAL_NESTED_ARRAY_UNSUPPORTED": {
       "exit_status": 2
     },
     "ERR_VAL_SHAPE_MISMATCH": {
@@ -412,14 +415,13 @@
   },
   "omitted": [
     "BEADS_GRAPH_ID_INVALID",
-    "ERR_CONFIG_PARSE",
     "ERR_CONFIG_READ",
     "ERR_INCLUDE_FILESYSTEM_LOOP",
+    "ERR_INCLUDE_IS_A_DIRECTORY",
+    "ERR_INCLUDE_NOT_FOUND",
     "ERR_INCLUDE_PERMISSION_DENIED",
     "ERR_RENDER_JSON_DEPTH_LIMIT",
     "ERR_RENDER_JSON_MALFORMED",
-    "ERR_RENDER_WRITE",
-    "ERR_RESOLVE_NOT_FOUND",
     "ERR_VAL_OBJECT_SHAPE",
     "ERR_VAL_UNBOUND_VARIABLE"
   ],

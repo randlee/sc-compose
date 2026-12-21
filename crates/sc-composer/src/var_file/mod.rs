@@ -20,14 +20,20 @@ mod yaml_events;
 /// Returns a coded configuration error for unreadable files, invalid documents,
 /// unsupported YAML merge keys, or invalid variable names and values.
 pub fn load_var_file(path: &Path) -> Result<BTreeMap<VariableName, InputValue>, ComposeError> {
-    let contents = std::fs::read_to_string(path).map_err(|error| {
-        crate::codes::err_config_read(sc_error::fill(FAILED_TO_READ_5, &[&path.display()]))
-            .with_source(error)
-            .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: path.to_owned(),
-            }))
+    let contents = std::fs::read_to_string(path).map_err(|source| {
+        let message = sc_error::fill(FAILED_TO_READ_5, &[&path.display()]);
+        let error = if source.kind() == std::io::ErrorKind::InvalidData {
+            crate::codes::err_config_read(message)
+                .with_source(source)
+                .with_field("path", path)
+        } else {
+            sc_error::Error::io(path, source)
+        };
+        error.with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
+            path: path.to_owned(),
+        }))
     })?;
-    parse_var_file_contents(&contents)
+    parse_var_file_contents(&contents).map_err(|error| error.with_field("path", path))
 }
 
 /// Decode a variable-file document without reading a file or process state.
@@ -66,7 +72,7 @@ enum VarFileDecodeError {
     RecursionLimit,
     /// A value no JSON number or string can hold.
     Shape {
-        error: crate::InvalidInputValueError,
+        error: sc_error::Error,
     },
     /// Any of the above, with the key path (`a.b[1]`) and line and column where the document went wrong.
     At {
@@ -96,7 +102,7 @@ impl VarFileDecodeError {
                 crate::codes::err_config_varfile("var-file nesting exceeds the recursion limit")
             }
             Self::Shape { error } => {
-                let shape = sc_error::Error::from_code(error.code(), error.message());
+                let shape = error;
                 // The one class override: error_contract (C3) pins var-file shape errors at exit 3.
                 match class {
                     Some(class) => shape.with_class(class),
@@ -145,24 +151,24 @@ mod tests {
     }
 
     #[test]
-    fn missing_var_file_reports_config_read() {
+    fn missing_var_file_reports_io_with_path() {
         let root = temp_root("missing-var-file");
         let path = root.join("missing.json");
 
         let error = load_var_file(&path).unwrap_err();
 
-        assert_eq!(error.code(), crate::codes::ERR_CONFIG_READ);
+        assert_eq!(error.code(), sc_error::standard::ERR_IO);
     }
 
     #[test]
-    fn directory_var_file_reports_config_read_with_inspect_hint() {
+    fn directory_var_file_reports_io_with_inspect_hint() {
         let root = temp_root("directory-var-file");
         let path = root.join("directory");
         std::fs::create_dir(&path).unwrap();
 
         let error = load_var_file(&path).unwrap_err();
 
-        assert_eq!(error.code(), crate::codes::ERR_CONFIG_READ);
+        assert_eq!(error.code(), sc_error::standard::ERR_IO);
         assert_eq!(
             crate::recovery_hints(&error).to_vec(),
             vec![RecoveryHint::new(RecoveryHintKind::InspectPath { path })]

@@ -646,13 +646,13 @@ fn report_init_json_includes_underlying_cause_once() {
     let causes = diagnostic["cause"]
         .as_array()
         .expect("I/O cause is exposed");
-    let cause = causes.last().unwrap().as_str().unwrap();
+    let cause = causes.last().unwrap()["message"].as_str().unwrap();
     let displayed = format!(
         "{} {}",
         diagnostic["message"].as_str().unwrap(),
         causes
             .iter()
-            .map(|cause| cause.as_str().unwrap())
+            .map(|cause| cause["message"].as_str().unwrap())
             .collect::<Vec<_>>()
             .join(" ")
     );

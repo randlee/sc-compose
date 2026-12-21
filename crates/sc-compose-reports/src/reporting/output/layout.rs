@@ -14,7 +14,12 @@ pub(super) fn validated_report_root(
     validate_report_id(report_id)?;
     let report_root = latest_report_root(report_id);
     if !is_normalized_relative_path(entrypoint) || !entrypoint.starts_with(&report_root) {
-        return Err(sc_composer::codes::err_config_parse(sc_error::fill(
+        return Err(sc_error::Error::argument(
+            "report output path",
+            "a normalised relative path under the report root",
+            entrypoint.display(),
+        )
+        .with_message(sc_error::fill(
             REPORT_OUTPUT_PATH,
             &[
                 &entrypoint.display(),
@@ -35,13 +40,11 @@ pub(in crate::reporting) fn validate_report_id(report_id: &str) -> Result<(), cr
         || path.components().count() != 1
         || report_id.contains(['/', '\\'])
     {
-        return Err(sc_composer::codes::err_config_parse(sc_error::fill(
-            REPORT_OUTPUT_PATH,
-            &[
-                &path.display(),
-                &"report id must be one normal path component",
-            ],
-        )));
+        return Err(sc_error::Error::argument(
+            "report output path",
+            "one normal path component",
+            report_id,
+        ));
     }
     Ok(())
 }
@@ -61,18 +64,21 @@ pub(in crate::reporting) fn validate_artifact(
             .components()
             .any(|component| component.as_os_str().to_string_lossy().contains('\\'))
     {
-        return Err(sc_composer::codes::err_config_parse(sc_error::fill(
-            REPORT_OUTPUT_PATH,
-            &[
-                &artifact.display(),
-                &"artifact must be a normalized relative path",
-            ],
-        )));
+        return Err(sc_error::Error::argument(
+            "report output path",
+            "a normalised relative path under the report root",
+            artifact.display(),
+        ));
     }
     let relative = artifact
         .strip_prefix(latest_report_root)
         .map_err(|_strip_error| {
-            sc_composer::codes::err_config_parse(sc_error::fill(
+            sc_error::Error::argument(
+                "report output path",
+                "a normalised relative path under the report root",
+                artifact.display(),
+            )
+            .with_message(sc_error::fill(
                 REPORT_OUTPUT_PATH,
                 &[
                     &artifact.display(),
@@ -81,7 +87,12 @@ pub(in crate::reporting) fn validate_artifact(
             ))
         })?;
     normalize_relative_path(relative).map_err(|message| {
-        sc_composer::codes::err_config_parse(sc_error::fill(
+        sc_error::Error::argument(
+            "report output path",
+            "a normalised relative path under the report root",
+            artifact.display(),
+        )
+        .with_message(sc_error::fill(
             REPORT_OUTPUT_PATH,
             &[&artifact.display(), &message],
         ))

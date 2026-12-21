@@ -1,9 +1,6 @@
 //! Pure known-template extraction contract and report model.
 
-use crate::messages::{
-    DUPLICATE_EXCLUDE_VARIABLE, DUPLICATE_INCLUDE_VARIABLE, VARIABLE_APPEARS_IN,
-    VARIABLE_HAS_MULTIPLE,
-};
+use crate::messages::VARIABLE_HAS_MULTIPLE;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -217,43 +214,50 @@ impl<'a> ExtractRequest<'a> {
     ///
     /// # Errors
     ///
-    /// Returns `ERR_EXTRACT_INVALID_REQUEST` for empty sources, duplicate
+    /// Returns `ERR_ARGUMENT` for empty sources, duplicate
     /// filters, or a variable present in both filters.
     pub fn validate(&self) -> Result<(), ComposeError> {
         if self.template.trim().is_empty() {
             return Err(crate::extract::error::invalid_request(
-                "template source must not be empty",
+                "template",
+                "nonempty source",
+                self.template,
             ));
         }
         if self.rendered.trim().is_empty() {
             return Err(crate::extract::error::invalid_request(
-                "rendered source must not be empty",
+                "rendered",
+                "nonempty source",
+                self.rendered,
             ));
         }
 
         let mut include = BTreeSet::new();
         for variable in self.include {
             if !include.insert(variable) {
-                return Err(crate::extract::error::invalid_request(sc_error::fill(
-                    DUPLICATE_INCLUDE_VARIABLE,
-                    &[&variable],
-                )));
+                return Err(crate::extract::error::invalid_request(
+                    "include",
+                    "unique variables",
+                    variable,
+                ));
             }
         }
 
         let mut exclude = BTreeSet::new();
         for variable in self.exclude {
             if !exclude.insert(variable) {
-                return Err(crate::extract::error::invalid_request(sc_error::fill(
-                    DUPLICATE_EXCLUDE_VARIABLE,
-                    &[&variable],
-                )));
+                return Err(crate::extract::error::invalid_request(
+                    "exclude",
+                    "unique variables",
+                    variable,
+                ));
             }
             if include.contains(variable) {
-                return Err(crate::extract::error::invalid_request(sc_error::fill(
-                    VARIABLE_APPEARS_IN,
-                    &[&variable],
-                )));
+                return Err(crate::extract::error::invalid_request(
+                    "exclude",
+                    "variables absent from include",
+                    variable,
+                ));
             }
         }
 
@@ -279,7 +283,7 @@ impl<P, S> ExtractionReport<P, S> {
     ///
     /// # Errors
     ///
-    /// Returns `ERR_EXTRACT_INVALID_REQUEST` for a non-finite or out of
+    /// Returns `ERR_ARGUMENT` for a non-finite or out of
     /// range confidence. Repeated variables remain in `occurrences`, but are
     /// omitted from `values` and receive an `Ambiguous` diagnostic so callers
     /// can inspect the evidence without accidentally consuming a guessed value.
@@ -303,7 +307,7 @@ impl<P, S> ExtractionReport<P, S> {
     ///
     /// # Errors
     ///
-    /// Returns `ERR_EXTRACT_INVALID_REQUEST` when confidence is not finite
+    /// Returns `ERR_ARGUMENT` when confidence is not finite
     /// or falls outside the inclusive range `0.0..=1.0`.
     pub fn new_with_ambiguity_code(
         mut values: BTreeMap<VariableName, String>,
@@ -314,7 +318,9 @@ impl<P, S> ExtractionReport<P, S> {
     ) -> Result<Self, ComposeError> {
         if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
             return Err(crate::extract::error::invalid_request(
-                "confidence must be finite and within 0.0..=1.0",
+                "confidence",
+                "a finite number within 0.0..=1.0",
+                confidence,
             ));
         }
 
@@ -481,7 +487,7 @@ pub struct OccurrenceIndex(pub usize);
 ///
 /// # Errors
 ///
-/// Invalid requests return `ERR_EXTRACT_INVALID_REQUEST`. XML requests are
+/// Invalid requests return `ERR_ARGUMENT`. XML requests are
 /// evaluated against the known-template structural extraction contract.
 pub fn extract(
     request: &ExtractRequest<'_>,

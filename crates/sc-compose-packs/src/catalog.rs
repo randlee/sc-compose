@@ -1,6 +1,6 @@
 //! Read-only example discovery metadata and deterministic recovery suggestions.
 
-use crate::messages::{FAILED_TO_READ, SAMPLE_VARS_JSON};
+use crate::messages::SAMPLE_VARS_JSON;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
@@ -27,8 +27,7 @@ pub fn load_examples(store: &TemplateStore) -> Result<Vec<Example>> {
         .list()?
         .into_iter()
         .map(|meta| {
-            let source = fs::read_to_string(&meta.path)
-                .map_err(ctx(FAILED_TO_READ, &[&meta.path.display()]))?;
+            let source = fs::read_to_string(&meta.path).map_err(ctx(&meta.path))?;
             // Discovery still lists a malformed or schema-less template. Do not
             // claim that its required inputs are known to be empty.
             let required_variables = parse_template_document(&source).ok().and_then(|parsed| {

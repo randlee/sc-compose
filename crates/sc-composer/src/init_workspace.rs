@@ -1,8 +1,5 @@
 //! Workspace bootstrap helper.
 
-use crate::messages::{
-    FAILED_TO_CANONICALIZE, FAILED_TO_CREATE, FAILED_TO_READ, FAILED_TO_SCAN, FAILED_TO_UPDATE,
-};
 use std::path::{Path, PathBuf};
 
 use crate::types::{ComposePolicy, ComposeRequest, ConfiningRoot};
@@ -15,10 +12,8 @@ use crate::{ComposeError, Diagnostic, InitResult, codes};
 /// Returns [`ComposeError`] when filesystem updates fail.
 pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResult, ComposeError> {
     let root = root.as_ref();
-    let canonical_root = std::fs::canonicalize(root).map_err(|error| {
-        codes::err_config_parse(sc_error::fill(FAILED_TO_CANONICALIZE, &[&root.display()]))
-            .with_source(error)
-    })?;
+    let canonical_root =
+        std::fs::canonicalize(root).map_err(|error| sc_error::Error::io(root, error))?;
     let prompts_dir = canonical_root.join(".prompts");
     let gitignore = canonical_root.join(".gitignore");
     let templates = scan_templates(&canonical_root)?;
@@ -35,10 +30,8 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
     }
 
     if !dry_run && prompts_dir_missing {
-        std::fs::create_dir_all(&prompts_dir).map_err(|error| {
-            codes::err_config_readonly(sc_error::fill(FAILED_TO_CREATE, &[&prompts_dir.display()]))
-                .with_source(error)
-        })?;
+        std::fs::create_dir_all(&prompts_dir)
+            .map_err(|error| sc_error::Error::io(&prompts_dir, error))?;
     }
 
     if !dry_run && gitignore_updated {
@@ -46,10 +39,8 @@ pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResul
             current_gitignore.push('\n');
         }
         current_gitignore.push_str(".prompts/\n");
-        std::fs::write(&gitignore, current_gitignore).map_err(|error| {
-            codes::err_config_readonly(sc_error::fill(FAILED_TO_UPDATE, &[&gitignore.display()]))
-                .with_source(error)
-        })?;
+        std::fs::write(&gitignore, current_gitignore)
+            .map_err(|error| sc_error::Error::io(&gitignore, error))?;
     }
 
     let (recommendations, validation_passed) = validate_templates(&templates, &canonical_root);
@@ -108,11 +99,7 @@ pub fn read_optional_text_file(path: &Path) -> Result<String, ComposeError> {
     match std::fs::read_to_string(path) {
         Ok(contents) => Ok(contents),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        Err(error) => Err(codes::err_config_read(sc_error::fill(
-            FAILED_TO_READ,
-            &[&path.display()],
-        ))
-        .with_source(error)),
+        Err(error) => Err(sc_error::Error::io(path, error)),
     }
 }
 
@@ -122,10 +109,7 @@ fn scan_templates(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
         &crate::is_j2_template,
         crate::template_walk::Scope::Init,
     )
-    .map_err(|error| {
-        codes::err_config_read(sc_error::fill(FAILED_TO_SCAN, &[&error.path.display()]))
-            .with_source(error.source)
-    })
+    .map_err(|error| sc_error::Error::io(&error.path, error.source))
 }
 
 struct InitState {
@@ -178,15 +162,22 @@ mod tests {
         let root = temp_root("init_workspace_scan_read_error");
         let file_root = root.join("not-a-directory");
         write_file(&file_root, "file contents");
+        let canonical_file_root = fs::canonicalize(&file_root).unwrap();
 
         let error = init_workspace(&file_root, true).unwrap_err();
-        assert!(error.message().contains("failed to scan"), "{error}");
+        assert_eq!(
+            error.message(),
+            format!(
+                "I/O failed: failed to access {}",
+                canonical_file_root.display()
+            )
+        );
         let json = serde_json::to_value(crate::DiagnosticEnvelope::new(
             (),
             crate::diagnostics(&error),
         ))
         .unwrap();
-        assert_eq!(json["diagnostics"][0]["code"], "ERR_CONFIG_READ");
+        assert_eq!(json["diagnostics"][0]["code"], "ERR_IO");
         assert!(!root.join(".prompts").exists());
     }
 
@@ -256,8 +247,8 @@ mod tests {
         let error = init_workspace(&root, true).unwrap_err();
 
         {
-            assert_eq!(error.class(), crate::codes::CONFIG);
-            assert_eq!(error.code(), crate::codes::ERR_CONFIG_READ);
+            assert_eq!(error.class(), sc_error::standard::IO);
+            assert_eq!(error.code(), sc_error::standard::ERR_IO);
         }
     }
 }

@@ -1,4 +1,3 @@
-use anyhow::anyhow;
 use sc_composer::CompositionObserver;
 
 use crate::CommandError;
@@ -14,10 +13,10 @@ fn templates_store(
 ) -> Result<TemplateStore, CommandError> {
     TemplateStore::from_settings(&context.settings, StoreKind::Templates).ok_or_else(|| {
         store_root_error(
-            anyhow!(sc_error::fill(
+            sc_error::fill(
                 crate::messages::FAILED_TO_DETERMINE,
                 &[&"platform user-data directory"],
-            )),
+            ),
             sc_compose_config::TEMPLATE_DIR_ENV,
         )
     })
@@ -39,7 +38,7 @@ pub(crate) fn run_templates_render(
     let name = args
         .name
         .as_deref()
-        .ok_or_else(|| CommandError::usage(anyhow!("missing template pack name")))?;
+        .ok_or_else(|| CommandError::new(sc_error::Error::usage("missing template pack name")))?;
     let store = templates_store(context)?;
     let pack = store
         .get_template(name)?
@@ -94,18 +93,13 @@ mod injected_settings_tests {
         };
         let error = super::templates_store(&context).unwrap_err();
         assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
-        assert_eq!(error.code, Some(sc_composer::codes::ERR_CONFIG_PARSE));
-        assert!(matches!(&error.recovery_hints[0].kind,
+        assert_eq!(error.error.code(), sc_error::standard::ERR_ARGUMENT);
+        assert!(
+            matches!(&error.error.detail::<sc_composer::RecoveryHints>().unwrap().0[0].kind,
             sc_composer::RecoveryHintKind::ReviewConfiguration { key }
-                if key == "set SC_COMPOSE_TEMPLATE_DIR"));
-        let envelope: serde_json::Value = serde_json::from_str(
-            &serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
-                serde_json::json!({}),
-                error.diagnostics,
-            ))
-            .unwrap(),
-        )
-        .unwrap();
-        assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+                if key == "set SC_COMPOSE_TEMPLATE_DIR")
+        );
+        let document: serde_json::Value = serde_json::from_str(&error.error.to_json()).unwrap();
+        assert_eq!(document["code"], "ERR_ARGUMENT");
     }
 }

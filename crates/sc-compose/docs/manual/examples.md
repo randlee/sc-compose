@@ -104,12 +104,12 @@ $ SC_COMPOSE_DATA_DIR="$PWD" sc-compose examples list
   in their contents, so a format such as `xhtml` can lead to an example.
   Equal matches use pack-name order. Suggestions never select or render a
   pack automatically.
-- A missing or unusable bundled data root reports `ERR_CONFIG_PARSE`; inspect
+- A missing or unusable bundled data root reports `ERR_ARGUMENT`; inspect
   or set `SC_COMPOSE_DATA_DIR`.
 - Ambiguous or non-renderable example files report
   `ERR_CONFIG_PACK_NOT_RENDERABLE`. A pack must resolve to one usable
   root-level `.j2` example.
-- A missing or unreadable var-file reports `ERR_CONFIG_READ`; malformed
+- A missing or unreadable var-file reports `ERR_IO`; malformed
   content reports `ERR_CONFIG_PARSE` or a var-file-specific diagnostic such as
   `ERR_CONFIG_VARFILE`. Render and validation failures retain their own
   diagnostic code and status.

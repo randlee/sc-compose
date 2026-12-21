@@ -3,6 +3,14 @@ mod support;
 
 use support::{sc_compose, temp_root, write_file};
 
+fn location(diagnostic: &serde_json::Value) -> &serde_json::Value {
+    if diagnostic["schema"] == "sc-error/1" {
+        &diagnostic["details"]["location"]
+    } else {
+        diagnostic
+    }
+}
+
 #[test]
 fn raised_exception_has_location_for_render_and_checked_validation() {
     let root_fixture = temp_root("raised-exception");
@@ -37,10 +45,10 @@ fn raised_exception_has_location_for_render_and_checked_validation() {
             "{json}"
         );
         assert_eq!(
-            diagnostic["path"],
+            location(diagnostic)["path"],
             root.join("child.md.j2").display().to_string()
         );
-        assert_eq!(diagnostic["line"], 2);
+        assert_eq!(location(diagnostic)["line"], 2);
         assert!(
             !json["diagnostics"]
                 .as_array()
@@ -141,12 +149,12 @@ fn later_pass_path_is_present_without_all_and_for_checked_validate() {
             .find(|d| d["code"] == "ERR_RENDER_RAISED")
             .unwrap_or_else(|| panic!("{json}"));
         assert_eq!(
-            diagnostic["path"],
+            location(diagnostic)["path"],
             root.join("multi.j2").display().to_string(),
             "{json}"
         );
-        assert!(diagnostic["line"].is_null());
-        assert!(diagnostic["column"].is_null());
+        assert!(location(diagnostic)["line"].is_null());
+        assert!(location(diagnostic)["column"].is_null());
     }
 }
 
@@ -174,15 +182,18 @@ fn later_pass_raise_exception_json_includes_pass_location() {
         .find(|d| d["code"] == "ERR_RENDER_RAISED")
         .unwrap();
     assert_eq!(
-        diagnostic["path"],
+        location(diagnostic)["path"],
         root.join("multi.j2").display().to_string()
     );
-    assert!(diagnostic["line"].is_null());
-    assert!(diagnostic["column"].is_null());
-    // The pass site is location data, printed once by the text formatter, not a cause.
+    assert!(location(diagnostic)["line"].is_null());
+    assert!(location(diagnostic)["column"].is_null());
+    // The verbatim document preserves engine and native causes; human rendering skips the engine copy.
     assert_eq!(
         diagnostic["cause"],
-        serde_json::json!(["template raised an exception"])
+        serde_json::json!([
+            {"message":"invalid operation: pass2 (in multi.j2:2 of the pass 2 input)"},
+            {"message":"template raised an exception"}
+        ])
     );
     let text = sc_compose()
         .args(["render", "--root"])

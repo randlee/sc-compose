@@ -44,7 +44,7 @@ fn scaffold_catalog_and_missing_evidence_are_available_from_library() {
     assert_eq!(index_json["report_count"], 1);
     assert_eq!(index_json["entries"][0]["report_id"], "smoke");
     let error = reports_verify(&root.0).expect_err("smoke evidence is absent");
-    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn missing_template_is_rejected_before_creating_output() {
         output_dir: "out".into(),
     };
     let error = report_render_many(&root.0, &options).expect_err("missing template must fail");
-    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
     assert!(!root.0.join("out").exists());
 }
 
@@ -91,7 +91,7 @@ fn finalize_refuses_traversal_and_absolute_report_ids_before_writing() {
             },
         )
         .expect_err("unsafe output must be rejected");
-        assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
         assert!(!root.0.join("reports/latest/demo/report.json").exists());
     }
 }
@@ -126,7 +126,7 @@ fn duplicate_render_outputs_are_rejected_before_creating_output() {
         output_dir: "out".into(),
     };
     let error = report_render_many(&root.0, &options).expect_err("duplicate output must fail");
-    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
     assert!(!root.0.join("out").exists());
 }
 
@@ -281,14 +281,17 @@ fn report_error_displays_the_underlying_cause() {
     use std::error::Error as _;
     let root = Scratch::new();
     let error = report_catalog(&root.0).expect_err("missing catalog");
-    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
+    assert_eq!(error.code(), sc_error::standard::ERR_IO);
     assert_eq!(error.to_string(), "failed to load the report catalog");
     assert!(
         error
             .source()
             .expect("retained report catalog error")
             .to_string()
-            .contains("failed to read report catalog"),
+            .contains(&format!(
+                "I/O failed: failed to access {}",
+                root.0.join("reports/catalog/reports.toml").display()
+            )),
         "{error}"
     );
 }
@@ -304,14 +307,17 @@ fn verify_reports_evidence_lookup_errors() {
     fs::create_dir_all(&latest).unwrap();
     symlink("index.html", latest.join("index.html")).unwrap();
     let error = reports_index(&root.0).expect_err("symlink loop must be reported as I/O error");
-    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
+    assert_eq!(error.code(), sc_error::standard::ERR_IO);
     assert_eq!(error.to_string(), "failed to build the report index");
     assert!(
         error
             .source()
             .expect("retained report index error")
             .to_string()
-            .contains("failed to inspect report evidence"),
+            .contains(&format!(
+                "I/O failed: failed to access {}",
+                latest.join("index.html").display()
+            )),
         "{error}"
     );
 }
@@ -477,7 +483,7 @@ fn render_many_invalid_glob_is_config_error() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
 }
 
 #[test]
@@ -519,6 +525,14 @@ fn malformed_family_error(configuration: &str) -> sc_compose_reports::ReportsErr
     .unwrap_err();
     assert_eq!(error.class(), codes::CONFIG);
     assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
+    let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+    assert_eq!(
+        document["details"]["path"],
+        root.0
+            .join("reports/catalog/reports.toml")
+            .to_string_lossy()
+            .as_ref()
+    );
     error
 }
 
@@ -695,4 +709,64 @@ fn batch_path_normalization_preserves_order_and_empty_input() {
         ]
     );
     assert!(sc_composer::to_forward_slash_all(&[]).is_empty());
+}
+
+#[test]
+fn config_parse_from_a_file_carries_a_path() {
+    use sc_compose_reports::{
+        ReportsRenderSpecOptions, SourceSetDefinition, TemplateChoice, report_render_many,
+        reports_render_spec,
+    };
+    use std::path::Path;
+
+    fn assert_path(error: &sc_error::Error, expected: &Path) {
+        assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(
+            document["details"]["path"],
+            expected.to_string_lossy().as_ref()
+        );
+    }
+
+    let scratch = Scratch::new();
+    let root = scratch.0.canonicalize().unwrap();
+    reports_init(&root).unwrap();
+    let catalog = root.join("reports/catalog/reports.toml");
+    let valid_catalog = fs::read_to_string(&catalog).unwrap();
+    fs::write(&catalog, "[report").unwrap();
+    assert_path(&report_catalog(&root).unwrap_err(), &catalog);
+    fs::write(&catalog, &valid_catalog).unwrap();
+
+    let spec = root.join("invalid.toml");
+    fs::write(&spec, "[spec").unwrap();
+    let error = reports_render_spec(
+        &root,
+        ReportsRenderSpecOptions {
+            spec_path: PathBuf::from("invalid.toml"),
+            archive: false,
+        },
+    )
+    .unwrap_err();
+    assert_path(&error, &spec);
+
+    let latest = root.join("reports/latest/smoke");
+    fs::create_dir_all(&latest).unwrap();
+    fs::write(latest.join("index.html"), "entrypoint").unwrap();
+    let metadata = latest.join("report.json");
+    fs::write(&metadata, "{").unwrap();
+    assert_path(&reports_index(&root).unwrap_err(), &metadata);
+
+    let source = root.join("invalid.sql");
+    fs::write(&source, "-- sets: not-a-list\nSELECT 1;\n").unwrap();
+    fs::write(root.join("panel.html.j2"), "{{ body }}").unwrap();
+    let error = report_render_many(
+        &root,
+        &SourceSetDefinition {
+            glob: "*.sql".into(),
+            template: Some(TemplateChoice::Selector("panel.html.j2".into())),
+            output_dir: "out".into(),
+        },
+    )
+    .unwrap_err();
+    assert_path(&error, &source);
 }

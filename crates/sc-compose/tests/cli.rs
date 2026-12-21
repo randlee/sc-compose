@@ -23,3 +23,6 @@ mod support;
 mod templates;
 #[path = "cli/validate.rs"]
 mod validate;
+
+#[path = "cli/usage_code.rs"]
+mod usage_code;

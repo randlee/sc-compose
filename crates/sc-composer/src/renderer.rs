@@ -384,10 +384,10 @@ impl Renderer {
         escape_mode: TemplateEscapeMode,
     ) -> Result<Self, ComposeError> {
         let probe = format!("{open} x {close}");
+        let given = format!("{open:?}, {close:?}");
         let (open, close) = (open.to_owned(), close.to_owned());
-        let invalid = |error: minijinja::Error| {
-            codes::err_val_argument("argument 'delimiters' is not valid").with_source(error)
-        };
+        let argument = || sc_error::Error::argument("delimiters", "valid delimiter tokens", &given);
+        let invalid = |error: minijinja::Error| argument().with_source(error);
         Self::try_with_escape_mode(escape_mode, |env| {
             let syntax = minijinja::syntax::SyntaxConfig::builder()
                 .variable_delimiters(open, close)
@@ -399,10 +399,8 @@ impl Renderer {
                 .render_str(&probe, minijinja::context! { x => "ok" })
                 .map_err(invalid)?;
             if rendered != "ok" {
-                return Err(
-                    codes::err_val_argument("argument 'delimiters' is not valid")
-                        .with_source(format!("the delimiters rendered {rendered:?}, not \"ok\"")),
-                );
+                return Err(argument()
+                    .with_source(format!("the delimiters rendered {rendered:?}, not \"ok\"")));
             }
             Ok(())
         })
@@ -1441,8 +1439,13 @@ mod tests {
             let Err(error) = Renderer::with_delimiters(open, close, mode()) else {
                 panic!("{open:?} {close:?} is rejected");
             };
-            assert_eq!(error.code(), crate::codes::ERR_VAL_ARGUMENT);
-            assert_eq!(error.message(), "argument 'delimiters' is not valid");
+            assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+            assert_eq!(
+                error.message(),
+                format!(
+                    "argument `delimiters` must be valid delimiter tokens; got {open:?}, {close:?}"
+                )
+            );
             let cause = std::error::Error::source(&error).expect("the engine error is the source");
             assert_eq!(cause.to_string(), engine, "{open:?} {close:?}");
         }

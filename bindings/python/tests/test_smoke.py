@@ -162,12 +162,12 @@ def test_python_context_conversion_bounds_depth_and_detects_cycles() -> None:
     for _ in range(128):
         nested = [nested]
 
-    with pytest.raises(sc_compose.ScValidationError):
+    with pytest.raises(sc_compose.ScComposeError):
         sc_compose.render_template("constant", {"nested": nested})
 
     cycle: list[object] = []
     cycle.append(cycle)
-    with pytest.raises(sc_compose.ScValidationError):
+    with pytest.raises(sc_compose.ScComposeError):
         sc_compose.render_template("constant", {"cycle": cycle})
 
 
@@ -177,7 +177,7 @@ def test_python_context_conversion_accepts_mappings_and_tuples_but_rejects_other
     assert sc_compose.render_template("{{ values[1] }}", {"values": (1, 2)}) == "2"
 
     for invalid in (iter([1, 2]), 2**100, -(2**100)):
-        with pytest.raises(sc_compose.ScValidationError):
+        with pytest.raises(sc_compose.ScComposeError):
             sc_compose.render_template("constant", {"value": invalid})
 
 
@@ -192,15 +192,18 @@ def test_load_var_file_invalid_object_shape_keeps_config_exception(tmp_path: Pat
 
 def test_load_var_file_read_error_preserves_recovery_hint(tmp_path: Path) -> None:
     missing = tmp_path / "missing.json"
-    with pytest.raises(sc_compose.ScConfigError) as caught:
+    with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.load_var_file(missing)
 
-    assert caught.value.code == "ERR_CONFIG_READ"
-    assert caught.value.recovery_hints == [f"inspect path: {missing}"]
+    assert caught.value.code == "ERR_IO"
+    assert caught.value.recovery_hints == [
+        f"inspect {missing}",
+        "Check that the path in details exists, is the right kind of file and is readable or writable by this user, then retry.",
+    ]
 
 
 def test_load_var_file_read_error_preserves_source_chain(tmp_path: Path) -> None:
-    with pytest.raises(sc_compose.ScConfigError) as caught:
+    with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.load_var_file(tmp_path / "missing.json")
 
     assert isinstance(caught.value.__cause__, Exception)
@@ -453,9 +456,9 @@ def test_json_extraction_preserves_boundary_diagnostics() -> None:
     assert unsupported.value.code == "ERR_EXTRACT_FORMAT_UNSUPPORTED"
     assert unsupported.value.recovery_hints
 
-    with pytest.raises(sc_compose.ScValidationError) as invalid_filter:
+    with pytest.raises(sc_compose.ScComposeError) as invalid_filter:
         sc_compose.extract_variables("{}", "{}", include=["bad/name"])
-    assert invalid_filter.value.code == "ERR_VAL_ARGUMENT"
+    assert invalid_filter.value.code == "ERR_ARGUMENT"
     assert invalid_filter.value.recovery_hints
 
 
@@ -484,15 +487,15 @@ def test_json_extraction_matches_realistic_atm_fixture() -> None:
 
 @pytest.mark.parametrize("field", ["include", "exclude"])
 def test_extract_filter_invalid_entry_names_its_field(field: str) -> None:
-    with pytest.raises(sc_compose.ScValidationError) as raised:
+    with pytest.raises(sc_compose.ScComposeError) as raised:
         sc_compose.extract_variables("hello", "hello", format="raw", **{field: [42]})
-    assert raised.value.code == "ERR_VAL_ARGUMENT"
+    assert raised.value.code == "ERR_ARGUMENT"
     assert f"{field} entries must be strings or VariableName instances" in raised.value.message
     assert "required_variables" not in raised.value.message
 
 
 def test_required_variable_invalid_entry_keeps_its_message() -> None:
-    with pytest.raises(sc_compose.ScValidationError) as raised:
+    with pytest.raises(sc_compose.ScComposeError) as raised:
         sc_compose.PassConfig(1, required_variables=[42])
     assert raised.value.message == (
         "required_variables entries must be strings or VariableName instances"
@@ -672,9 +675,9 @@ def test_extraction_error_categories_preserve_exception_mapping_and_detail() -> 
     assert malformed.value.diagnostic_kind == "malformed"
     assert malformed.value.recovery_hints
 
-    with pytest.raises(sc_compose.ScConfigError) as invalid:
+    with pytest.raises(sc_compose.ScComposeError) as invalid:
         sc_compose.extract_variables("", "<x />")
-    assert invalid.value.code == "ERR_EXTRACT_INVALID_REQUEST"
+    assert invalid.value.code == "ERR_ARGUMENT"
     assert invalid.value.diagnostic_kind is None
     assert invalid.value.recovery_hints
 
@@ -1585,11 +1588,11 @@ def test_load_var_file_yaml_radix_and_tagged_out_of_range_integers(tmp_path: Pat
 
 @pytest.mark.parametrize("name", ["a b", ""])
 def test_invalid_variable_name_message_is_not_repeated_and_is_a_validation_argument_error(name: str) -> None:
-    with pytest.raises(sc_compose.ScValidationError) as caught:
+    with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.ComposeRequest(
             root=".", mode=sc_compose.ComposeMode.file("m.md"), vars_input={name: 1}
         )
-    assert caught.value.code == "ERR_VAL_ARGUMENT"
+    assert caught.value.code == "ERR_ARGUMENT"
     assert str(caught.value).count("invalid variable name") == 1
 
 

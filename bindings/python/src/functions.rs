@@ -213,7 +213,7 @@ fn render_loaded_template(
         .map_err(compose_error_to_pyerr)?;
     let format = sc_composer::OutputFormat::from_template_path(Path::new(&inner.template_name));
     sc_composer::check_rendered_output(format, Path::new(&inner.template_name), &inner.rendered)
-        .map_err(compose_error_to_pyerr)?;
+        .map_err(|error| compose_error_to_pyerr(error.into_error()))?;
     Ok(PyRenderedArtifact { inner })
 }
 

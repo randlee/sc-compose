@@ -1,26 +1,23 @@
 use crate::cli::InitArgs;
 use crate::commands::emit;
-use crate::messages::FAILED_TO_CANONICALIZE_2;
 use crate::observer_impl::CliObserver;
 use crate::{CommandError, observability, print_diagnostic_messages};
-use anyhow::{Result, anyhow};
 use sc_composer::to_forward_slash;
-use sc_composer::{RecoveryHint, RecoveryHintKind};
+use sc_composer::{RecoveryHint, RecoveryHintKind, RecoveryHints};
 
 pub(crate) fn run_init(
     args: &InitArgs,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let canonical_root = std::fs::canonicalize(&args.root).map_err(|error| {
-        CommandError::coded_with_hints(
-            anyhow!(error).context(sc_error::fill(
-                FAILED_TO_CANONICALIZE_2,
-                &[&args.root.display()],
-            )),
-            sc_composer::codes::ERR_CONFIG_PARSE,
-            vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: args.root.clone(),
-            })],
+        CommandError::new(
+            sc_error::Error::io(&args.root, error)
+                .with_hint(format!("inspect {}", args.root.display()))
+                .with_detail(RecoveryHints(vec![RecoveryHint::new(
+                    RecoveryHintKind::InspectPath {
+                        path: args.root.clone(),
+                    },
+                )])),
         )
     })?;
     let planned_changes = sc_composer::planned_init_changes(&canonical_root)?;
@@ -59,8 +56,12 @@ pub(crate) fn run_observability_health(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let health = observer.health();
-    let logging = observability::health_json_value(&health)
-        .map_err(|error| CommandError::render_write(error.into()))?;
+    let logging = observability::health_json_value(&health).map_err(|error| {
+        CommandError::new(
+            sc_composer::codes::err_render_write("failed to serialize observability health")
+                .with_source(error),
+        )
+    })?;
     let payload = serde_json::json!({ "logging": logging });
     emit(context, &payload, &[], crate::exit_codes::SUCCESS, || {
         observability::print_observability_health(&health)

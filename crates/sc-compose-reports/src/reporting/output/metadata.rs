@@ -26,10 +26,10 @@ pub(super) fn timestamp_pair() -> Result<(String, String), crate::ReportsError> 
     let now = OffsetDateTime::now_utc();
     let produced_at = now
         .format(&Rfc3339)
-        .map_err(|source| crate::error::config(REPORT_TIME_FORMAT.to_owned(), source))?;
+        .map_err(|source| sc_error::Error::internal(REPORT_TIME_FORMAT).with_source(source))?;
     let archive_label = now
         .format(ARCHIVE_TIMESTAMP_FORMAT)
-        .map_err(|source| crate::error::config(REPORT_TIME_FORMAT.to_owned(), source))?;
+        .map_err(|source| sc_error::Error::internal(REPORT_TIME_FORMAT).with_source(source))?;
     Ok((produced_at, archive_label))
 }
 

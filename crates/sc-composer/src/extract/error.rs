@@ -28,8 +28,12 @@ impl sc_error::Detail for ExtractionDiagnostic {
     }
 }
 
-pub(crate) fn invalid_request(message: impl Into<String>) -> crate::ComposeError {
-    crate::codes::err_extract_invalid_request(message.into())
+pub(crate) fn invalid_request(
+    name: &str,
+    expected: impl std::fmt::Display,
+    given: impl std::fmt::Display,
+) -> crate::ComposeError {
+    sc_error::Error::argument(name, expected, given)
 }
 
 pub(crate) fn unsupported(message: impl Into<String>) -> crate::ComposeError {
@@ -203,18 +207,19 @@ mod tests {
         assert_eq!(xml.code(), crate::codes::ERR_EXTRACT_AMBIGUOUS);
     }
     #[test]
-    fn adapter_message_keeps_native_wording_without_code_prefix() {
+    fn adapter_messages_keep_codes_out_of_display() {
         let errors = [
-            crate::extract::error::invalid_request("invalid"),
+            crate::extract::error::invalid_request("request", "valid request", "invalid"),
             crate::extract::error::unsupported("unsupported"),
             crate::extract::error::malformed("malformed"),
             super::ambiguous("ambiguous", None),
         ];
-        for (error, expected) in
-            errors
-                .iter()
-                .zip(["invalid", "unsupported", "malformed", "ambiguous"])
-        {
+        for (error, expected) in errors.iter().zip([
+            "argument `request` must be valid request; got invalid",
+            "unsupported",
+            "malformed",
+            "ambiguous",
+        ]) {
             assert_eq!(error.message(), expected);
         }
     }

@@ -26,13 +26,15 @@ pub fn write_publish_manifest(root: &Path) -> Result<PublishManifestResult, crat
     let manifest = PublishManifest {
         generated_at: OffsetDateTime::now_utc()
             .format(&Rfc3339)
-            .map_err(|source| crate::error::config(MANIFEST_TIME_FORMAT.to_owned(), source))?,
+            .map_err(|source| {
+                sc_error::Error::internal(MANIFEST_TIME_FORMAT).with_source(source)
+            })?,
         reports,
     };
     let manifest_path = PathBuf::from(PUBLISH_MANIFEST_RELATIVE_PATH);
     let manifest_absolute = root.join(&manifest_path);
     let bytes = serde_json::to_vec_pretty(&manifest)
-        .map_err(|source| crate::error::config(MANIFEST_SERIALIZE.to_owned(), source))?;
+        .map_err(|source| sc_error::Error::internal(MANIFEST_SERIALIZE).with_source(source))?;
     crate::path_utils::write_creating_parent(&manifest_absolute, &bytes)?;
 
     Ok(PublishManifestResult {

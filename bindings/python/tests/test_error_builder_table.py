@@ -12,10 +12,9 @@ import sc_compose
 
 CATALOG = {
     entry["code"]: entry["hint"]
+    for catalog in ["sc-composer.errors.json", "sc-error.errors.json"]
     for entry in json.loads(
-        (Path(__file__).resolve().parents[3] / "docs/errors/sc-composer.errors.json").read_text(
-            encoding="utf-8"
-        )
+        (Path(__file__).resolve().parents[3] / "docs/errors" / catalog).read_text(encoding="utf-8")
     )["errors"]
 }
 
@@ -93,7 +92,7 @@ def _var_file_big_integer(tmp_path: Path):
     return sc_compose.load_var_file(path)
 
 
-ARGUMENT_HINT = "Pass the argument as the type and shape the message names."
+ARGUMENT_HINT = "Pass `value` as str, int, float, bool, None, list, tuple or mapping."
 
 # One trigger per code the wheel raises, each with its literal expectation: the exact exception
 # class, the code, the hints (attached hints first, then the catalog hint) and the cause text,
@@ -101,9 +100,9 @@ ARGUMENT_HINT = "Pass the argument as the type and shape the message names."
 # differs by platform). The adapter builds the first five itself; the rest are
 # composer errors the one builder passes through.
 TRIGGERS = [
-    (_invalid_argument, sc_compose.ScValidationError, "ERR_VAL_ARGUMENT", [ARGUMENT_HINT], None),
-    (_invalid_variable_name, sc_compose.ScValidationError, "ERR_VAL_ARGUMENT", [ARGUMENT_HINT], None),
-    (_unknown_mode, sc_compose.ScConfigError, "ERR_CONFIG_MODE", [], None),
+    (_invalid_argument, sc_compose.ScComposeError, "ERR_ARGUMENT", [ARGUMENT_HINT], None),
+    (_invalid_variable_name, sc_compose.ScComposeError, "ERR_ARGUMENT", ["Pass `value` as a non-empty variable identifier."], None),
+    (_unknown_mode, sc_compose.ScComposeError, "ERR_ARGUMENT", ["Pass `unknown-variable policy` as ignore, warn or error."], None),
     (
         _extract_format,
         sc_compose.ScConfigError,
@@ -111,8 +110,8 @@ TRIGGERS = [
         ["Use one of xml, json, yaml, toml or raw."],
         None,
     ),
-    (_extract_filter, sc_compose.ScValidationError, "ERR_VAL_ARGUMENT", [ARGUMENT_HINT], None),
-    (_allowed_roots_string, sc_compose.ScValidationError, "ERR_VAL_ARGUMENT", [ARGUMENT_HINT], None),
+    (_extract_filter, sc_compose.ScComposeError, "ERR_ARGUMENT", ["Pass `value` as strings or VariableName instances."], None),
+    (_allowed_roots_string, sc_compose.ScComposeError, "ERR_ARGUMENT", ["Pass `value` as a non-string iterable."], None),
     (
         _missing_template,
         sc_compose.ScResolveError,
@@ -192,9 +191,16 @@ def test_wheel_errors_carry_their_class_code_hints_and_cause(
 
 
 def test_catalog_hint_is_the_last_hint_of_every_coded_error() -> None:
-    for _, _, code, hints, _ in TRIGGERS:
+    for trigger, _, code, hints, _ in TRIGGERS:
         if CATALOG[code]:
-            assert hints[-1] == CATALOG[code], code
+            expected = {
+                "_invalid_argument": {"name": "value", "expected": "str, int, float, bool, None, list, tuple or mapping"},
+                "_invalid_variable_name": {"name": "value", "expected": "a non-empty variable identifier"},
+                "_unknown_mode": {"name": "unknown-variable policy", "expected": "ignore, warn or error"},
+                "_extract_filter": {"name": "value", "expected": "strings or VariableName instances"},
+                "_allowed_roots_string": {"name": "value", "expected": "a non-string iterable"},
+            }
+            assert hints[-1] == CATALOG[code].format(**expected.get(trigger.__name__, {})), code
 
 
 def test_every_code_the_adapter_builds_has_a_trigger_or_a_stated_reason() -> None:
@@ -211,14 +217,14 @@ def test_every_code_the_adapter_builds_has_a_trigger_or_a_stated_reason() -> Non
 
 
 def test_extract_filter_error_is_the_inner_error_not_a_formatted_copy() -> None:
-    with pytest.raises(sc_compose.ScValidationError) as caught:
+    with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.extract_variables("a", "a", include=[1])
-    assert caught.value.code == "ERR_VAL_ARGUMENT"
+    assert caught.value.code == "ERR_ARGUMENT"
     assert caught.value.message == "include entries must be strings or VariableName instances"
 
 
 @pytest.mark.parametrize("field", ["include", "exclude"])
 def test_a_string_for_a_name_list_is_an_argument_error(field: str) -> None:
-    with pytest.raises(sc_compose.ScValidationError) as caught:
+    with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.extract_variables("a {{ x }}", "a 1", format="raw", **{field: "name"})
-    assert caught.value.code == "ERR_VAL_ARGUMENT"
+    assert caught.value.code == "ERR_ARGUMENT"

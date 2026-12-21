@@ -42,18 +42,6 @@
         Some("ScValidationError"),
     ),
     (
-        "ERR_VAL_ARGUMENT",
-        Validation,
-        2,
-        Some("ScValidationError"),
-    ),
-    (
-        "ERR_VAL_NESTED_ARRAY_UNSUPPORTED",
-        Validation,
-        2,
-        Some("ScValidationError"),
-    ),
-    (
         "ERR_VAL_DUPLICATE",
         Validation,
         2,
@@ -156,7 +144,6 @@
         Some("ScRenderError"),
     ),
     ("ERR_CONFIG_READONLY", Config, 3, Some("ScConfigError")),
-    ("ERR_CONFIG_MODE", Config, 3, Some("ScConfigError")),
     (
         "ERR_JSON_ESCAPE_MODE_NON_JSON",
         Validation,
@@ -204,12 +191,6 @@
     ),
     (
         "ERR_CONFIG_TEMPLATE_EXISTS",
-        Config,
-        3,
-        Some("ScConfigError"),
-    ),
-    (
-        "ERR_EXTRACT_INVALID_REQUEST",
         Config,
         3,
         Some("ScConfigError"),

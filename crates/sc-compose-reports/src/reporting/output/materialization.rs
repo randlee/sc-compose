@@ -27,6 +27,7 @@ fn copy_relative_file(root: &Path, from: &Path, to: &Path) -> Result<(), Reports
     create_parent(&absolute_to)?;
     std::fs::copy(&absolute_from, &absolute_to).map_err(|source| {
         crate::error::render_write(
+            &absolute_to,
             sc_error::fill(
                 crate::messages::REPORT_COPY_ARTIFACT,
                 &[&absolute_from.display(), &absolute_to.display()],

@@ -25,9 +25,9 @@ def test_yaml_input_preserves_scalar_and_sequence_values() -> None:
 
 def test_non_unicode_path_reaches_native_filesystem_error(tmp_path: Path) -> None:
     source = tmp_path / "missing-\udcff.json"
-    with pytest.raises(sc_compose.ScConfigError) as caught:
+    with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.load_var_file(source)
-    assert caught.value.code == "ERR_CONFIG_READ"
+    assert caught.value.code == "ERR_IO"
     assert caught.value.__cause__ is not None
 
 
@@ -38,9 +38,9 @@ def test_render_all_documents_its_own_contract() -> None:
 
 @pytest.mark.parametrize("field", ["vars_input", "vars_env", "vars_defaults"])
 def test_variable_map_validation_preserves_exception_detail(tmp_path: Path, field: str) -> None:
-    with pytest.raises(sc_compose.ScValidationError) as caught:
+    with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.ComposeRequest(tmp_path, sc_compose.ComposeMode.file("t.md.j2"), **{field: {"": 1}})
-    assert caught.value.code == "ERR_VAL_ARGUMENT"
+    assert caught.value.code == "ERR_ARGUMENT"
     assert "invalid variable name ``" in caught.value.message
 
 

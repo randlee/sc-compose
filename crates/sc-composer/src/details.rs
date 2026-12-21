@@ -188,17 +188,17 @@ pub fn recovery_hints(error: &Error) -> &[RecoveryHint] {
         .detail::<RecoveryHints>()
         .map_or(&[], |hints| &hints.0)
 }
-/// Return the attached recovery hints, then the catalog hint when it adds text.
+/// Project occurrence hints followed by the catalog hint as ordered text.
+///
+/// Typed hint kinds remain available through [`recovery_hints`].
 #[must_use]
 pub fn hints(error: &Error) -> Vec<RecoveryHint> {
-    let mut hints = recovery_hints(error).to_vec();
-    let catalog = error.fields().hints.pop().unwrap_or_default();
-    if !catalog.is_empty() {
-        hints.push(RecoveryHint::new(crate::RecoveryHintKind::Text {
-            text: catalog,
-        }));
-    }
-    hints
+    error
+        .fields()
+        .hints
+        .into_iter()
+        .map(|text| RecoveryHint::new(crate::RecoveryHintKind::Text { text }))
+        .collect()
 }
 /// Project a shared error to the existing diagnostic representation.
 #[must_use]
@@ -238,8 +238,12 @@ pub(crate) trait ErrorExt {
 impl ErrorExt for Error {
     fn with_recovery_hint(self, hint: RecoveryHint) -> Self {
         let mut hints = recovery_hints(&self).to_vec();
+        let text = match &hint.kind {
+            crate::RecoveryHintKind::InspectPath { path } => format!("inspect {}", path.display()),
+            _ => hint.to_string(),
+        };
         hints.push(hint);
-        self.with_detail(RecoveryHints(hints))
+        self.with_detail(RecoveryHints(hints)).with_hint(text)
     }
     fn with_include_chain(self, chain: Vec<PathBuf>) -> Self {
         self.with_detail(IncludeChain(chain))
@@ -265,6 +269,7 @@ pub(crate) mod code_serde {
         let wire = String::deserialize(deserializer)?;
         crate::codes::ALL
             .iter()
+            .chain(sc_error::standard::ALL)
             .copied()
             .find(|code| code.wire() == wire)
             .ok_or_else(|| D::Error::custom(format!("unknown error code: {wire}")))

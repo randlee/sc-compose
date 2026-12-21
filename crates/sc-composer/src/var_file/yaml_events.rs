@@ -25,7 +25,7 @@ fn invalid(reason: impl Into<String>) -> VarFileDecodeError {
 
 fn shape(message: &str) -> VarFileDecodeError {
     VarFileDecodeError::Shape {
-        error: crate::InvalidInputValueError::new(crate::codes::ERR_VAL_OBJECT_SHAPE, message),
+        error: sc_error::Error::from_code(crate::codes::ERR_VAL_OBJECT_SHAPE, message),
     }
 }
 

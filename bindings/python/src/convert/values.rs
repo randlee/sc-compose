@@ -17,11 +17,15 @@ fn py_to_json_value_at_depth(
     value: &Bound<'_, PyAny>,
     depth: usize,
 ) -> PyResult<serde_json::Value> {
+    let given = value.get_type().name()?;
     if depth > sc_composer::render_check::MAX_JSON_NESTING_DEPTH {
-        return Err(validation_error(format!(
-            "Python input nesting exceeds the maximum of {}",
-            sc_composer::render_check::MAX_JSON_NESTING_DEPTH
-        )));
+        return Err(validation_error(
+            format!(
+                "nesting at most {} levels deep",
+                sc_composer::render_check::MAX_JSON_NESTING_DEPTH
+            ),
+            &given,
+        ));
     }
     if value.is_none() {
         return Ok(serde_json::Value::Null);
@@ -37,12 +41,13 @@ fn py_to_json_value_at_depth(
             return Ok(serde_json::Value::Number(value.into()));
         }
         return Err(validation_error(
-            "integer values must fit in the JSON signed or unsigned 64-bit range",
+            "a signed or unsigned 64-bit integer",
+            &given,
         ));
     }
     if let Ok(value) = value.extract::<f64>() {
         let number = serde_json::Number::from_f64(value)
-            .ok_or_else(|| validation_error("floating-point values must be finite"))?;
+            .ok_or_else(|| validation_error("a finite floating-point value", &given))?;
         return Ok(serde_json::Value::Number(number));
     }
     if let Ok(value) = value.extract::<String>() {
@@ -55,9 +60,10 @@ fn py_to_json_value_at_depth(
             let item = item?;
             let key = item.get_item(0)?;
             let value = item.get_item(1)?;
+            let key_type = key.get_type().name()?;
             let key = key
                 .extract::<String>()
-                .map_err(|_error| validation_error("object keys must be strings"))?;
+                .map_err(|_error| validation_error("string dict keys", &key_type))?;
             object.insert(key, py_to_json_value_at_depth(&value, depth + 1)?);
         }
         return Ok(serde_json::Value::Object(object));
@@ -72,10 +78,10 @@ fn py_to_json_value_at_depth(
         return Ok(serde_json::Value::Array(items));
     }
 
-    Err(validation_error(format!(
-        "unsupported Python value type for compose input: {}",
-        value.get_type().name()?
-    )))
+    Err(validation_error(
+        "str, int, float, bool, None, list, tuple or mapping",
+        &given,
+    ))
 }
 
 #[cfg(test)]

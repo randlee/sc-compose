@@ -1,7 +1,5 @@
 use crate::messages::{
-    REPO_TEMPLATE, REPORT_CATALOG_PARSE, REPORT_CATALOG_READ, REPORT_TEMPLATE_FAMILY,
-    REPORT_TEMPLATE_PATH, REPORT_TEMPLATE_READ, REPORTING_TEMPLATES_MUST,
-    REPORTING_TEMPLATES_MUST_2, TEMPLATE_MUST_END,
+    REPO_TEMPLATE, REPORT_CATALOG_PARSE, REPORTING_TEMPLATES_MUST, REPORTING_TEMPLATES_MUST_2,
 };
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -51,10 +49,7 @@ pub fn resolve_template_family(
             family: family.to_owned(),
         },
         Err(source) => {
-            return Err(crate::error::config(
-                sc_error::fill(REPORT_CATALOG_READ, &[&config_path.display()]),
-                source,
-            ));
+            return Err(sc_error::Error::io(&config_path, source));
         }
     };
 
@@ -66,14 +61,18 @@ pub fn resolve_template_family(
 
 fn parse_template_selector(selector: &str) -> Result<TemplateSelector, crate::ReportsError> {
     if selector.is_empty() {
-        return Err(sc_composer::codes::err_config_parse(
-            "template selector must not be empty",
+        return Err(sc_error::Error::argument(
+            "template selector",
+            "a non-empty selector",
+            selector,
         ));
     }
     if let Some(family) = selector.strip_prefix("shared:") {
         if family.is_empty() {
-            return Err(sc_composer::codes::err_config_parse(
-                "shared template selector must include a family name",
+            return Err(sc_error::Error::argument(
+                "template selector",
+                "a shared selector with a family name",
+                selector,
             ));
         }
         return Ok(TemplateSelector::Shared {
@@ -91,12 +90,7 @@ fn lookup_family_selector(
     let document = toml::from_str::<
         crate::reporting::catalog::CatalogDocument<crate::reporting::catalog::Reporting>,
     >(contents)
-    .map_err(|source| {
-        crate::error::config(
-            sc_error::fill(REPORT_CATALOG_PARSE, &[&catalog_path.display()]),
-            source,
-        )
-    })?;
+    .map_err(crate::error::parse_file(catalog_path, REPORT_CATALOG_PARSE))?;
     let Some(entry) = document.reporting.templates.get(family) else {
         return Ok(TemplateSelector::Shared {
             family: family.to_owned(),
@@ -104,16 +98,16 @@ fn lookup_family_selector(
     };
     let (source, path) = (entry.source.as_deref(), entry.path.as_deref());
     match (source, path) {
-        (Some(_), Some(_)) => Err(sc_composer::codes::err_config_parse(sc_error::fill(
-            REPORTING_TEMPLATES_MUST,
-            &[&family],
-        ))),
+        (Some(_), Some(_)) => Err(crate::error::config_parse(
+            catalog_path,
+            sc_error::fill(REPORTING_TEMPLATES_MUST, &[&family]),
+        )),
         (Some(source), None) => parse_template_selector(source),
         (None, Some(path)) => Ok(TemplateSelector::RepoPath(PathBuf::from(path))),
-        (None, None) => Err(sc_composer::codes::err_config_parse(sc_error::fill(
-            REPORTING_TEMPLATES_MUST_2,
-            &[&family],
-        ))),
+        (None, None) => Err(crate::error::config_parse(
+            catalog_path,
+            sc_error::fill(REPORTING_TEMPLATES_MUST_2, &[&family]),
+        )),
     }
 }
 
@@ -123,17 +117,15 @@ fn resolve_shared_family(family: &str) -> Result<ResolvedTemplate, crate::Report
         .find(|(name, _)| *name == family)
         .and_then(|(_, template)| TEMPLATES.iter().find(|(name, _)| name == template))
         .ok_or_else(|| {
-            sc_composer::codes::err_config_parse(sc_error::fill(
-                REPORT_TEMPLATE_FAMILY,
-                &[
-                    &family,
-                    &FAMILIES
-                        .iter()
-                        .map(|(name, _)| *name)
-                        .collect::<Vec<_>>()
-                        .join(", "),
-                ],
-            ))
+            sc_error::Error::argument(
+                "template family",
+                FAMILIES
+                    .iter()
+                    .map(|(name, _)| *name)
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                family,
+            )
         })?;
     Ok(ResolvedTemplate {
         template_name: (*name).to_owned(),
@@ -150,33 +142,25 @@ fn resolve_repo_template(
     uses_report_context: bool,
 ) -> Result<ResolvedTemplate, crate::ReportsError> {
     if !is_normalized_relative_path(template_path) {
-        return Err(sc_composer::codes::err_config_parse(sc_error::fill(
-            REPORT_TEMPLATE_PATH,
-            &[
-                &template_path.display(),
-                &"template path must be a normalized relative path",
-            ],
-        )));
+        return Err(sc_error::Error::argument(
+            "template path",
+            "a normalized relative path",
+            template_path.display(),
+        ));
     }
     let absolute = root.join(template_path);
-    let template_text = std::fs::read_to_string(&absolute).map_err(|source| {
-        crate::error::config(
-            sc_error::fill(REPORT_TEMPLATE_READ, &[&absolute.display()]),
-            source,
-        )
-    })?;
+    let template_text = std::fs::read_to_string(&absolute)
+        .map_err(|source| sc_error::Error::io(&absolute, source))?;
     let output_extension = output_extension_from_name(
         template_path
             .file_name()
             .and_then(|value| value.to_str())
             .ok_or_else(|| {
-                sc_composer::codes::err_config_parse(sc_error::fill(
-                    REPORT_TEMPLATE_PATH,
-                    &[
-                        &template_path.display(),
-                        &"template path must end in a UTF-8 filename",
-                    ],
-                ))
+                sc_error::Error::argument(
+                    "template file name",
+                    "a UTF-8 filename",
+                    template_path.display(),
+                )
             })?,
     )?;
     Ok(ResolvedTemplate {
@@ -190,7 +174,7 @@ fn resolve_repo_template(
 
 fn output_extension_from_name(file_name: &str) -> Result<String, crate::ReportsError> {
     let stripped = file_name.strip_suffix(".j2").ok_or_else(|| {
-        sc_composer::codes::err_config_parse(sc_error::fill(TEMPLATE_MUST_END, &[&file_name]))
+        sc_error::Error::argument("template file name", "a name ending in .j2", file_name)
     })?;
     Ok(Path::new(stripped)
         .extension()

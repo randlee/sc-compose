@@ -43,9 +43,9 @@ with `--dry-run` first when a repository contains many templates.
 ## Common failures
 
 - A root that cannot be canonicalized, or a directory that cannot be scanned,
-  reports `ERR_CONFIG_PARSE`. Check that `--root` names an accessible
+  reports `ERR_IO`. Check that `--root` names an accessible
   directory.
-- An unreadable existing `.gitignore` reports `ERR_CONFIG_READ`.
+- An unreadable existing `.gitignore` reports `ERR_IO`.
 - If `.prompts/` and the `.gitignore` entry already exist, a write-mode rerun
   reports `ERR_CONFIG_READONLY`; use `--dry-run` to inspect the no-op state.
 - A scanned template can make validation fail with its own diagnostic code.

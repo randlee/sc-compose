@@ -1,16 +1,19 @@
 {
   "adapter": "sc-compose-py",
   "codes": {
-    "ERR_CONFIG_HELP_TOPIC_NOT_FOUND": {
-      "python_exception": "ScConfigError"
+    "ERR_ARGUMENT": {
+      "python_exception": "ScComposeError"
     },
-    "ERR_CONFIG_MODE": {
+    "ERR_CONFIG_HELP_TOPIC_NOT_FOUND": {
       "python_exception": "ScConfigError"
     },
     "ERR_CONFIG_PACK_NOT_FOUND": {
       "python_exception": "ScConfigError"
     },
     "ERR_CONFIG_PACK_NOT_RENDERABLE": {
+      "python_exception": "ScConfigError"
+    },
+    "ERR_CONFIG_PARSE": {
       "python_exception": "ScConfigError"
     },
     "ERR_CONFIG_READONLY": {
@@ -29,9 +32,6 @@
       "python_exception": "ScConfigError"
     },
     "ERR_EXTRACT_INPUT_LIMIT": {
-      "python_exception": "ScConfigError"
-    },
-    "ERR_EXTRACT_INVALID_REQUEST": {
       "python_exception": "ScConfigError"
     },
     "ERR_EXTRACT_JSON_AMBIGUOUS": {
@@ -139,11 +139,11 @@
     "ERR_INCLUDE_ESCAPE": {
       "python_exception": "ScIncludeError"
     },
-    "ERR_INCLUDE_IS_A_DIRECTORY": {
-      "python_exception": "ScIncludeError"
+    "ERR_INTERNAL": {
+      "python_exception": "ScComposeError"
     },
-    "ERR_INCLUDE_NOT_FOUND": {
-      "python_exception": "ScIncludeError"
+    "ERR_IO": {
+      "python_exception": "ScComposeError"
     },
     "ERR_JSON_ESCAPE_MODE_NON_JSON": {
       "python_exception": "ScValidationError"
@@ -172,14 +172,20 @@
     "ERR_RENDER_TEMPLATE": {
       "python_exception": "ScRenderError"
     },
+    "ERR_RENDER_WRITE": {
+      "python_exception": "ScRenderError"
+    },
     "ERR_RESOLVE_AMBIGUOUS": {
       "python_exception": "ScResolveError"
     },
     "ERR_RESOLVE_ESCAPE": {
       "python_exception": "ScResolveError"
     },
-    "ERR_VAL_ARGUMENT": {
-      "python_exception": "ScValidationError"
+    "ERR_RESOLVE_NOT_FOUND": {
+      "python_exception": "ScResolveError"
+    },
+    "ERR_USAGE": {
+      "python_exception": "ScComposeError"
     },
     "ERR_VAL_ARRAY_SHAPE_MISMATCH": {
       "python_exception": "ScValidationError"
@@ -200,9 +206,6 @@
       "python_exception": "ScValidationError"
     },
     "ERR_VAL_MISSING_REQUIRED": {
-      "python_exception": "ScValidationError"
-    },
-    "ERR_VAL_NESTED_ARRAY_UNSUPPORTED": {
       "python_exception": "ScValidationError"
     },
     "ERR_VAL_SHAPE_MISMATCH": {
@@ -264,14 +267,13 @@
     }
   },
   "omitted": [
-    "ERR_CONFIG_PARSE",
     "ERR_CONFIG_READ",
     "ERR_INCLUDE_FILESYSTEM_LOOP",
+    "ERR_INCLUDE_IS_A_DIRECTORY",
+    "ERR_INCLUDE_NOT_FOUND",
     "ERR_INCLUDE_PERMISSION_DENIED",
     "ERR_RENDER_JSON_DEPTH_LIMIT",
     "ERR_RENDER_JSON_MALFORMED",
-    "ERR_RENDER_WRITE",
-    "ERR_RESOLVE_NOT_FOUND",
     "ERR_VAL_OBJECT_SHAPE",
     "ERR_VAL_UNBOUND_VARIABLE"
   ],

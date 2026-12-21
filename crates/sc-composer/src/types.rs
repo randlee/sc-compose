@@ -37,33 +37,20 @@ where
     Ok(normalize_pass_number(pass_number))
 }
 
-/// Validate a caller-provided input value against the supported render-context
-/// model.
-///
-/// # Errors
-///
-/// Returns [`InvalidInputValueError`] when the value contains a shape that
-/// cannot be represented by the structured-input contract.
-pub fn validate_input_value(_value: &InputValue) -> Result<(), InvalidInputValueError> {
-    Ok(())
-}
-
 /// Convert a YAML value into a supported caller-provided input value.
 ///
 /// # Errors
 ///
-/// Returns [`InvalidInputValueError`] when the YAML value uses non-string
+/// Returns [`sc_error::Error`] when the YAML value uses non-string
 /// object keys or contains an unsupported scalar representation.
-pub fn input_value_from_yaml(
-    value: serde_yaml::Value,
-) -> Result<InputValue, InvalidInputValueError> {
+pub fn input_value_from_yaml(value: serde_yaml::Value) -> Result<InputValue, sc_error::Error> {
     match value {
         serde_yaml::Value::Null => Ok(serde_json::Value::Null),
         serde_yaml::Value::Bool(value) => Ok(serde_json::Value::Bool(value)),
         serde_yaml::Value::Number(value) => {
             match serde_json::from_str::<serde_json::Value>(&value.to_string()) {
                 Ok(serde_json::Value::Number(number)) => Ok(serde_json::Value::Number(number)),
-                _ => Err(InvalidInputValueError::new(
+                _ => Err(sc_error::Error::from_code(
                     crate::codes::ERR_VAL_OBJECT_SHAPE,
                     "expected a JSON-compatible number",
                 )),
@@ -80,7 +67,7 @@ pub fn input_value_from_yaml(
             .into_iter()
             .map(|(key, value)| {
                 let serde_yaml::Value::String(key) = key else {
-                    return Err(InvalidInputValueError::new(
+                    return Err(sc_error::Error::from_code(
                         crate::codes::ERR_VAL_OBJECT_SHAPE,
                         "expected object/map keys to be strings",
                     ));
@@ -588,37 +575,6 @@ pub struct InitResult {
     pub validation_passed: bool,
 }
 
-/// Error returned when a render-context value uses an unsupported input shape.
-#[derive(Clone, Debug, thiserror::Error)]
-#[error("{message}")]
-pub struct InvalidInputValueError {
-    code: sc_error::Code,
-    message: String,
-}
-
-impl InvalidInputValueError {
-    /// Create a new input-value validation error.
-    #[must_use]
-    pub fn new(code: sc_error::Code, message: impl Into<String>) -> Self {
-        Self {
-            code,
-            message: message.into(),
-        }
-    }
-
-    /// Return the stable diagnostic code describing the invalid shape.
-    #[must_use]
-    pub const fn code(&self) -> sc_error::Code {
-        self.code
-    }
-
-    /// Return the human-readable error message.
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-}
-
 /// Error returned when a variable name fails public API validation.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("invalid variable name `{name}`")]
@@ -655,8 +611,8 @@ mod tests {
     use serde_yaml::from_str;
 
     use super::{
-        PassConfig, ProfileKind, ProfileName, RuntimeKind, UnknownVariablePolicy, VariableName,
-        default_pass_number, input_value_from_yaml, validate_input_value,
+        InputValue, PassConfig, ProfileKind, ProfileName, RuntimeKind, UnknownVariablePolicy,
+        VariableName, default_pass_number, input_value_from_yaml,
     };
 
     #[test]
@@ -749,19 +705,6 @@ mod tests {
     }
 
     #[test]
-    fn validate_input_value_accepts_serde_json_object() {
-        let value = json!({
-            "pr": {
-                "number": 43,
-                "url": "https://example.test/pr/43",
-                "labels": ["bug", "release"]
-            }
-        });
-
-        validate_input_value(&value).unwrap();
-    }
-
-    #[test]
     fn input_value_from_yaml_mapping_becomes_object() {
         let yaml = from_str::<serde_yaml::Value>(
             "pr:\n  number: 43\n  url: https://example.test/pr/43\n  labels:\n    - bug\n    - release\n",
@@ -769,6 +712,8 @@ mod tests {
         .unwrap();
 
         let value = input_value_from_yaml(yaml).unwrap();
+        let encoded = serde_json::to_string(&value).unwrap();
+        assert_eq!(serde_json::from_str::<InputValue>(&encoded).unwrap(), value);
 
         assert_eq!(
             value,
@@ -783,24 +728,6 @@ mod tests {
     }
 
     #[test]
-    fn validate_input_value_accepts_array_of_objects() {
-        let value = json!([
-            {
-                "id": "S1",
-                "stage": "qa",
-                "pr": { "number": 43 }
-            },
-            {
-                "id": "S2",
-                "stage": "merged",
-                "pr": { "number": 44 }
-            }
-        ]);
-
-        validate_input_value(&value).unwrap();
-    }
-
-    #[test]
     fn input_value_from_yaml_sequence_of_objects_becomes_array() {
         let yaml = from_str::<serde_yaml::Value>(
             "- id: S1\n  stage: qa\n  pr:\n    number: 43\n- id: S2\n  stage: merged\n  pr:\n    number: 44\n",
@@ -808,6 +735,8 @@ mod tests {
         .unwrap();
 
         let value = input_value_from_yaml(yaml).unwrap();
+        let encoded = serde_json::to_string(&value).unwrap();
+        assert_eq!(serde_json::from_str::<InputValue>(&encoded).unwrap(), value);
 
         assert_eq!(
             value,
@@ -819,25 +748,6 @@ mod tests {
     }
 
     #[test]
-    fn validate_input_value_accepts_recursive_arrays_and_objects() {
-        let value = json!({
-            "categories": [
-                {
-                    "name": "Added",
-                    "items": [
-                        {"summary": "new feature", "prs": [588, 589]},
-                        {"summary": "documentation", "prs": []}
-                    ]
-                }
-            ],
-            "rows": [[1, 2, 3], [4, 5]],
-            "mixed": [null, true, {"nested": [["value"]]}]
-        });
-
-        validate_input_value(&value).unwrap();
-    }
-
-    #[test]
     fn input_value_from_yaml_accepts_recursive_arrays_and_objects() {
         let yaml = from_str::<serde_yaml::Value>(
             "categories:\n  - name: Added\n    items:\n      - summary: new feature\n        prs: [588, 589]\nrows:\n  - [1, 2, 3]\n  - [4, 5]\n",
@@ -845,6 +755,8 @@ mod tests {
         .unwrap();
 
         let value = input_value_from_yaml(yaml).unwrap();
+        let encoded = serde_json::to_string(&value).unwrap();
+        assert_eq!(serde_json::from_str::<InputValue>(&encoded).unwrap(), value);
 
         assert_eq!(
             value,

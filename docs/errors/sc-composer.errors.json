@@ -217,38 +217,6 @@
     },
     {
       "class": "VALIDATION",
-      "code": "ERR_VAL_ARGUMENT",
-      "crate": "sc-composer",
-      "description": "A host-language adapter argument has the wrong type or shape, such as a variable map that is not a dict, a pass entry that is not a PassConfig, or an invalid variable name. Pass the documented type.",
-      "hint": "Pass the argument as the type and shape the message names.",
-      "message": "{detail}",
-      "module": "sc_composer::codes",
-      "placeholders": [
-        {
-          "name": "detail"
-        }
-      ],
-      "severity": "error",
-      "shares_wire": false
-    },
-    {
-      "class": "VALIDATION",
-      "code": "ERR_VAL_NESTED_ARRAY_UNSUPPORTED",
-      "crate": "sc-composer",
-      "description": "Reserved legacy code for a former nested-array restriction. It is kept for compatibility and is never emitted, because nested arrays are supported.",
-      "hint": "",
-      "message": "{detail}",
-      "module": "sc_composer::codes",
-      "placeholders": [
-        {
-          "name": "detail"
-        }
-      ],
-      "severity": "error",
-      "shares_wire": false
-    },
-    {
-      "class": "VALIDATION",
       "code": "ERR_VAL_DUPLICATE",
       "crate": "sc-composer",
       "description": "The same variable is declared more than once in frontmatter. Declare it once.",
@@ -557,7 +525,7 @@
       "code": "INFO_VAL_DEFAULT_USED",
       "crate": "sc-composer",
       "description": "A variable was not provided, so its frontmatter default is used. Pass the variable to override it.",
-      "hint": "",
+      "hint": "Pass the variable explicitly to override the default.",
       "message": "variable {name} not provided, using default: {value}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -604,7 +572,7 @@
       "code": "ERR_RENDER_RAISED",
       "crate": "sc-composer",
       "description": "The template stopped rendering on purpose by raising its own error. Satisfy the condition the template message describes.",
-      "hint": "",
+      "hint": "Satisfy the condition the template's own message describes, then render again.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -620,7 +588,7 @@
       "code": "ERR_RENDER_WRITE",
       "crate": "sc-composer",
       "description": "Output could not be written: a report file, a render --output or append target (including a failed append that was rolled back), or standard output could not be written, or --append was used without an output path. Check that the destination exists and is writable, and pass an output path with --append.",
-      "hint": "",
+      "hint": "Check that the destination exists and is writable.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -660,23 +628,7 @@
       "code": "ERR_CONFIG_READONLY",
       "crate": "sc-composer",
       "description": "A file the command must change could not be changed: workspace initialization found the workspace already initialized or could not create the prompts directory or update .gitignore, or frontmatter editing found frontmatter already present or could not write the template. Use --dry-run to inspect planned changes, pass --force to rewrite existing frontmatter, or fix file permissions.",
-      "hint": "",
-      "message": "{detail}",
-      "module": "sc_composer::codes",
-      "placeholders": [
-        {
-          "name": "detail"
-        }
-      ],
-      "severity": "error",
-      "shares_wire": false
-    },
-    {
-      "class": "CONFIG",
-      "code": "ERR_CONFIG_MODE",
-      "crate": "sc-composer",
-      "description": "A mode or option value is not valid for the command: a command-line option is missing or not allowed in the selected mode, or a mode or profile name from the Python API is not a known value. Pass the option the mode requires, or use a known value.",
-      "hint": "",
+      "hint": "Make the file writable, or choose a change that does not rewrite it.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -760,8 +712,8 @@
       "class": "CONFIG",
       "code": "ERR_CONFIG_READ",
       "crate": "sc-composer",
-      "description": "A file needed by the command could not be read, such as an extract input or a pack file. Check that the path exists and is readable.",
-      "hint": "",
+      "description": "A file's content is not valid UTF-8 text (an include target, a deployed file, directive input), or an include's file name is not a valid canonical path. An I/O failure is ERR_IO.",
+      "hint": "Use a UTF-8 text file with a plain file name; binary files and file names with a backslash or a control character cannot be included.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -776,8 +728,8 @@
       "class": "CONFIG",
       "code": "ERR_CONFIG_PARSE",
       "crate": "sc-composer",
-      "description": "The command could not use its configuration or input: a config, var-file, pack, report or template frontmatter file could not be parsed or read, options conflict (for example --file with --against), or a pack request was refused such as a destination inside its source directory. Fix the named file, remove the conflicting option, or choose a valid destination.",
-      "hint": "",
+      "description": "A file did not parse. Correct its syntax; failures reading a path use ERR_IO and invalid arguments use ERR_ARGUMENT.",
+      "hint": "Fix the syntax of the input. details.path names the file when the input came from one.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -872,22 +824,6 @@
       "shares_wire": false
     },
     {
-      "class": "CONFIG",
-      "code": "ERR_EXTRACT_INVALID_REQUEST",
-      "crate": "sc-composer",
-      "description": "The extraction request is invalid: a source is empty, a variable filter is repeated or appears in both filters, a variable name is invalid, or the confidence is out of range. Correct the request.",
-      "hint": "Correct the request field the message names (sources, variable filters or confidence).",
-      "message": "{detail}",
-      "module": "sc_composer::codes",
-      "placeholders": [
-        {
-          "name": "detail"
-        }
-      ],
-      "severity": "error",
-      "shares_wire": false
-    },
-    {
       "class": "EXTRACT",
       "code": "ERR_EXTRACT_MALFORMED",
       "crate": "sc-composer",
@@ -908,7 +844,7 @@
       "code": "ERR_EXTRACT_UNSUPPORTED",
       "crate": "sc-composer",
       "description": "The template or rendered XML uses a construct outside the extraction subset, such as a DTD declaration or unsupported template syntax. Use the supported subset.",
-      "hint": "Replace the unsupported construct with supported XML scalar placeholders and static structure.",
+      "hint": "Use the supported XML subset: remove the DTD declaration or the unsupported template syntax.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -956,7 +892,7 @@
       "code": "WARN_EXTRACT_LOW_CONFIDENCE",
       "crate": "sc-composer",
       "description": "Extraction finished with reduced confidence, for example because a variable occurs more than once or raw text has no static anchor. Add static text around the placeholders to anchor the match.",
-      "hint": "",
+      "hint": "Add static text around the placeholders so the match has an anchor.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [

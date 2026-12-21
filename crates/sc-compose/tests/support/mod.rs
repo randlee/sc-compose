@@ -549,8 +549,8 @@ mod tests {
                 .as_array()
                 .expect("diagnostics array")
                 .iter()
-                .any(|diagnostic| diagnostic["code"] == "ERR_CONFIG_PARSE"),
-            "expected the nonexistent root to fail configuration parsing: {envelope}"
+                .any(|diagnostic| diagnostic["code"] == "ERR_IO"),
+            "expected the nonexistent root to fail with native I/O: {envelope}"
         );
         assert!(
             envelope["diagnostics"]

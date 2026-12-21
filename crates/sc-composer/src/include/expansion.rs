@@ -214,7 +214,7 @@ fn expand_file(
         Some(raw) => raw,
         None => read_and_hash_source(path, root, allowed_roots, stack, state)?,
     };
-    let parsed = parse_template_document(&raw)?;
+    let parsed = parse_template_document(&raw).map_err(|error| error.with_field("path", path))?;
     // File line of the first body line: the body follows the frontmatter.
     let body_first_line = raw
         .strip_suffix(parsed.body())
@@ -339,7 +339,7 @@ fn read_and_hash_source(
             crate::diagnostics::FilesystemOperation::IncludeRead,
         );
         include_error(sc_error::Error::from_code(code, message), stack)
-            .with_class(codes::INCLUDE)
+            .with_field("path", path)
             .with_source(error)
     })?;
     let source = canonical_source(path, root, allowed_roots)?;
@@ -349,7 +349,8 @@ fn read_and_hash_source(
     .map_err(|error| {
         include_error(
             codes::err_config_read(sc_error::fill(FAILED_TO_HASH, &[&path.display()]))
-                .with_class(codes::INCLUDE),
+                .with_class(codes::INCLUDE)
+                .with_field("path", path),
             stack,
         )
         .with_source(error)

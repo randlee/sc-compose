@@ -1,7 +1,7 @@
 mod pass_input;
 mod schema;
 
-pub(crate) use pass_input::{PassInputArgs, parse_cli_from, parse_var, raw_args_want_json};
+pub(crate) use pass_input::{CliError, PassInputArgs, parse_cli_from, parse_var, wants_json};
 pub(crate) use schema::*;
 
 #[cfg(test)]
@@ -16,18 +16,23 @@ mod tests {
 
     fn groups_from_clap(args: &[&str]) -> Result<Vec<PassInputArgs>, clap::Error> {
         let matches = Cli::command().try_get_matches_from(args)?;
-        pass_input::pass_groups(matches.subcommand().unwrap().1)
+        pass_input::pass_groups(matches.subcommand().unwrap().1).map_err(CliError::into_clap)
     }
 
     #[test]
     fn parse_var_preserves_first_separator_and_rejects_missing_separator() {
         assert_eq!(
-            parse_var("key=value=with=separators"),
-            Ok(("key".to_owned(), "value=with=separators".to_owned()))
+            parse_var("key=value=with=separators").unwrap(),
+            ("key".to_owned(), "value=with=separators".to_owned())
         );
+        let error = parse_var("missing-separator").unwrap_err();
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(document["details"]["argument"]["name"], "var");
+        assert_eq!(document["details"]["argument"]["expected"], "NAME=VALUE");
         assert_eq!(
-            parse_var("missing-separator"),
-            Err("expected key=value".to_owned())
+            document["details"]["argument"]["given"],
+            "missing-separator"
         );
     }
 
@@ -170,7 +175,8 @@ mod tests {
             "--var",
             "name=Ada",
         ]))
-        .unwrap_err();
+        .unwrap_err()
+        .into_clap();
         assert_eq!(error.kind(), clap::error::ErrorKind::UnknownArgument);
         assert_eq!(error.exit_code(), 2);
         assert!(error.to_string().contains("--pass"), "{error}");
@@ -205,7 +211,8 @@ mod tests {
     #[test]
     fn pass_input_validation_preserves_command_help() {
         let error = parse_cli_from(os_args(&["sc-compose", "render", "--help", "--pass", "1"]))
-            .expect_err("clap should display help before pass-input validation");
+            .expect_err("clap should display help before pass-input validation")
+            .into_clap();
         assert_eq!(error.kind(), clap::error::ErrorKind::DisplayHelp);
     }
 }

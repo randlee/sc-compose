@@ -124,10 +124,7 @@ fn parse_default_entry(
             key: section_name.to_owned(),
         }))
     })?;
-    let input_value = input_value_from_yaml(value).map_err(|error| {
-        let message = error.to_string();
-        sc_error::Error::from_code(error.code(), &message)
-    })?;
+    let input_value = input_value_from_yaml(value)?;
     Ok((variable, input_value))
 }
 
@@ -137,11 +134,11 @@ pub(super) fn validate_explicit_pass_numbers(passes: &[Frontmatter]) -> Result<(
         if frontmatter.has_explicit_pass_number()
             && !seen_explicit_pass_numbers.insert(frontmatter.pass_number())
         {
-            return Err(crate::codes::err_config_parse(sc_error::fill(
-                DUPLICATE_EXPLICIT_PASS,
-                &[&frontmatter.pass_number()],
-            ))
-            .with_class(crate::codes::VALIDATION));
+            return Err(
+                crate::codes::err_val_duplicate(frontmatter.pass_number()).with_message(
+                    sc_error::fill(DUPLICATE_EXPLICIT_PASS, &[&frontmatter.pass_number()]),
+                ),
+            );
         }
     }
     Ok(())

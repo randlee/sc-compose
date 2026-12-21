@@ -130,11 +130,11 @@ def test_suggest_example_reports_same_read_error_as_listing(tmp_path: Path) -> N
     data = tmp_path / "data"
     data.mkdir()
     (data / "examples").write_text("not a directory", encoding="utf-8")
-    with pytest.raises(sc_compose.ScConfigError) as listed:
+    with pytest.raises(sc_compose.ScComposeError) as listed:
         sc_compose.list_examples(data_dir=data)
-    with pytest.raises(sc_compose.ScConfigError) as suggested:
+    with pytest.raises(sc_compose.ScComposeError) as suggested:
         sc_compose.suggest_example("helo", data_dir=data)
-    assert listed.value.code == suggested.value.code == "ERR_CONFIG_READ"
+    assert listed.value.code == suggested.value.code == "ERR_IO"
 
 
 def test_pack_manifest_error_keeps_cause_in_the_chain_once(tmp_path: Path) -> None:

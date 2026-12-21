@@ -66,21 +66,21 @@ pub fn reports_smoke(
 /// Returns an error if the catalog cannot be read or is invalid.
 pub fn report_catalog(root: &Path) -> Result<ReportCatalog, ReportsError> {
     reporting::catalog::load_report_catalog(root)
-        .map_err(|source| error::config(messages::REPORT_CATALOG_FAILED.to_owned(), source))
+        .map_err(|source| error::classify(source, messages::REPORT_CATALOG_FAILED))
 }
 /// Build the report index.
 /// # Errors
 /// Returns an error if the index cannot be built.
 pub fn reports_index(root: &Path) -> Result<ReportIndex, ReportsError> {
     reporting::index::build_report_index(root)
-        .map_err(|source| error::config(messages::REPORT_INDEX_FAILED.to_owned(), source))
+        .map_err(|source| error::classify(source, messages::REPORT_INDEX_FAILED))
 }
 /// Verify required report evidence.
 /// # Errors
 /// Returns an error if verification fails.
 pub fn reports_verify(root: &Path) -> Result<ReportVerifyResult, ReportsError> {
     reporting::index::verify_required_reports(root)
-        .map_err(|source| error::config(messages::REPORT_VERIFY_FAILED.to_owned(), source))
+        .map_err(|source| error::classify(source, messages::REPORT_VERIFY_FAILED))
 }
 /// Finalize report artifacts.
 /// # Errors

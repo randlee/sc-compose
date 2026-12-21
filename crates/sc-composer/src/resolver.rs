@@ -1,6 +1,5 @@
 //! Runtime-aware profile resolution and search tracing.
 
-use crate::messages::FAILED_TO_CANONICALIZE_2;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -86,9 +85,12 @@ pub fn resolve_profile_with_observer(
 ) -> Result<ResolveResult, ComposeError> {
     match &request.mode {
         ComposeMode::Profile { .. } => resolve_template_with_observer(request, observer, None),
-        ComposeMode::File { .. } => Err(codes::err_config_mode(
-            "resolve_profile requires profile mode",
-        )),
+        ComposeMode::File { .. } => Err(sc_error::Error::argument(
+            "mode",
+            "file or profile with its request fields",
+            "file",
+        )
+        .with_message("resolve_profile requires profile mode")),
     }
 }
 
@@ -98,22 +100,8 @@ pub(crate) fn canonicalize_with_roots(
     allowed_roots: &[ConfiningRoot],
 ) -> Result<PathBuf, ComposeError> {
     let root_path = root;
-    let root = ConfiningRoot::new(root_path).map_err(|error| {
-        if error.kind() == std::io::ErrorKind::NotFound {
-            // A missing root is the same not-found failure as a missing file under it.
-            let (code, message) = crate::diagnostics::filesystem_failure(
-                root_path,
-                &error,
-                crate::diagnostics::FilesystemOperation::ResolvePath,
-            );
-            return resolver_io_error(code, message, root_path.to_path_buf(), error);
-        }
-        codes::err_config_parse(sc_error::fill(
-            FAILED_TO_CANONICALIZE_2,
-            &[&root_path.display()],
-        ))
-        .with_source(error)
-    })?;
+    let root =
+        ConfiningRoot::new(root_path).map_err(|error| sc_error::Error::io(root_path, error))?;
 
     let mut containment_roots = allowed_roots.to_vec();
     // Preserve the caller's lexical root alias for missing absolute paths
@@ -149,6 +137,7 @@ pub(crate) fn resolver_io_error(
     sc_error::Error::from_code(code, &message)
         .with_message(message)
         .with_class(codes::RESOLVE)
+        .with_field("path", candidate.as_path())
         .with_detail(AttemptedPaths(vec![candidate]))
         .with_source(source)
 }
@@ -801,8 +790,8 @@ mod tests {
         let error = super::resolve_profile(&request).unwrap_err();
 
         {
-            assert_eq!(error.class(), crate::codes::CONFIG);
-            assert_eq!(error.code(), crate::codes::ERR_CONFIG_MODE);
+            assert_eq!(error.class(), sc_error::standard::ARGUMENT);
+            assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
         }
     }
 

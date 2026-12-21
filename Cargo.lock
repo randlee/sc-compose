@@ -739,8 +739,8 @@ dependencies = [
 name = "sc-compose"
 version = "1.10.0"
 dependencies = [
- "anyhow",
  "clap",
+ "clap_lex",
  "mimalloc",
  "quick-xml",
  "sc-compose-config",

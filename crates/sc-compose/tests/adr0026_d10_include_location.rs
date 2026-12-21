@@ -82,13 +82,20 @@ fn assert_located(
     assert_eq!(run.code, Some(2), "{}", run.text);
     let diagnostic = only_diagnostic(run);
     assert_eq!(diagnostic["code"], "ERR_RENDER_TEMPLATE", "{diagnostic}");
-    assert_eq!(diagnostic["path"], root.join(file).display().to_string());
-    assert_eq!(diagnostic["line"], line, "{diagnostic}");
-    assert_eq!(
-        diagnostic["column"],
-        column.map_or(Value::Null, Value::from)
-    );
-    assert_eq!(diagnostic["include_chain"], chain(root, files));
+    let location = if diagnostic["schema"] == "sc-error/1" {
+        &diagnostic["details"]["location"]
+    } else {
+        diagnostic
+    };
+    assert_eq!(location["path"], root.join(file).display().to_string());
+    assert_eq!(location["line"], line, "{diagnostic}");
+    assert_eq!(location["column"], column.map_or(Value::Null, Value::from));
+    let include_chain = if diagnostic["schema"] == "sc-error/1" {
+        &diagnostic["details"]["include_chain"]
+    } else {
+        &diagnostic["include_chain"]
+    };
+    assert_eq!(include_chain, &chain(root, files));
     let native_file = file.split('/').collect::<PathBuf>();
     // `validate` prints its diagnostic list (`location=<path>:<line>[:<column>]`); every other
     // command prints the error line, which ends `(in <file>:<line>)`.
@@ -194,12 +201,12 @@ fn undefined_variable_in_child_names_child_line() {
         "{diagnostic}"
     );
     assert_eq!(
-        diagnostic["path"],
+        diagnostic["details"]["location"]["path"],
         root.join("child.md").display().to_string()
     );
-    assert_eq!(diagnostic["line"], 2);
+    assert_eq!(diagnostic["details"]["location"]["line"], 2);
     assert_eq!(
-        diagnostic["include_chain"],
+        diagnostic["details"]["include_chain"],
         chain(&root, &["main.md", "child.md"])
     );
     assert!(run.text.contains("child.md:2)"), "{}", run.text);

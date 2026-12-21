@@ -49,9 +49,9 @@ fn custom_and_default_engine_errors_keep_template_diagnostics() {
                     let envelope: serde_json::Value =
                         serde_json::from_slice(&output.stdout).unwrap();
                     let diagnostic = &envelope["diagnostics"][0];
-                    assert_eq!(diagnostic["line"], 1);
+                    assert_eq!(diagnostic["details"]["location"]["line"], 1);
                     assert!(
-                        diagnostic["path"]
+                        diagnostic["details"]["location"]["path"]
                             .as_str()
                             .unwrap()
                             .ends_with("template.j2")
@@ -73,7 +73,7 @@ fn invalid_delimiters_remain_configuration_errors() {
         .arg("--json")
         .run();
     assert_eq!(output.status.code(), Some(3));
-    assert!(String::from_utf8_lossy(&output.stdout).contains("ERR_CONFIG_PARSE"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("ERR_ARGUMENT"));
 }
 
 #[test]
@@ -95,9 +95,14 @@ fn custom_include_errors_preserve_source_chain_and_unbound_code() {
         let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         let diagnostic = &value["diagnostics"][0];
         assert_eq!(diagnostic["code"], code);
-        assert_eq!(diagnostic["line"], 2);
-        assert!(diagnostic["path"].as_str().unwrap().ends_with("child.md"));
-        let chain = diagnostic["include_chain"].as_array().unwrap();
+        assert_eq!(diagnostic["details"]["location"]["line"], 2);
+        assert!(
+            diagnostic["details"]["location"]["path"]
+                .as_str()
+                .unwrap()
+                .ends_with("child.md")
+        );
+        let chain = diagnostic["details"]["include_chain"].as_array().unwrap();
         assert_eq!(chain.len(), 2);
         assert!(chain[0].as_str().unwrap().ends_with("template.j2"));
         assert!(chain[1].as_str().unwrap().ends_with("child.md"));

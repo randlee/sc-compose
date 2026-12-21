@@ -5,6 +5,10 @@ pub const VALIDATION_OR_RENDER_FAIL: i32 = 2;
 pub const USAGE_FAIL: i32 = 3;
 
 pub(crate) const CLASS_EXIT: &[(sc_error::Class, i32)] = &[
+    (sc_error::standard::INTERNAL, VALIDATION_OR_RENDER_FAIL),
+    (sc_error::standard::ARGUMENT, USAGE_FAIL),
+    (sc_error::standard::IO, USAGE_FAIL),
+    (sc_error::standard::USAGE, USAGE_FAIL),
     (sc_composer::codes::RESOLVE, USAGE_FAIL),
     (sc_composer::codes::CONFIG, USAGE_FAIL),
     (sc_composer::codes::INCLUDE, VALIDATION_OR_RENDER_FAIL),

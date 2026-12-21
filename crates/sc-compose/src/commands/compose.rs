@@ -2,7 +2,6 @@ use crate::CommandError;
 use crate::cli::{LintArgs, Mode, RenderArgs, ResolveArgs, ValidateArgs};
 use crate::commands::{emit, emit_with};
 use crate::render_request::{RequestBlocks, build_request, build_root, read_block_pair};
-use anyhow::anyhow;
 use sc_composer::CompositionObserver;
 use sc_composer::to_forward_slash;
 
@@ -98,10 +97,9 @@ pub(crate) fn run_resolve(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     if matches!(args.common.mode, Mode::File) {
-        return Err(CommandError::coded(
-            anyhow!("resolve is only supported in profile mode"),
-            sc_composer::codes::ERR_CONFIG_MODE,
-        ));
+        return Err(CommandError::new(sc_error::Error::usage(
+            "resolve is only supported in profile mode",
+        )));
     }
     let (mut request, _) = build_request(&args.common, RequestBlocks::default(), None)?;
     context.apply_roots(&mut request);
@@ -221,8 +219,12 @@ fn report_payload(
     report: &sc_composer::RenderCheckReport,
     valid: bool,
 ) -> Result<serde_json::Value, CommandError> {
-    let mut payload =
-        serde_json::to_value(report).map_err(|error| CommandError::usage(anyhow!(error)))?;
+    let mut payload = serde_json::to_value(report).map_err(|error| {
+        CommandError::with_exit(
+            sc_error::Error::internal("failed to serialize render check").with_source(error),
+            crate::exit_codes::USAGE_FAIL,
+        )
+    })?;
     payload["valid"] = serde_json::Value::Bool(valid);
     Ok(payload)
 }

@@ -102,8 +102,8 @@ fn stdin_source_rejects_double_read() {
         .read_with(|| panic!("second reader must not run"))
         .unwrap_err();
     assert_eq!(
-        error.code,
-        Some(sc_composer::codes::ERR_RENDER_STDIN_DOUBLE_READ)
+        error.error.code(),
+        sc_composer::codes::ERR_RENDER_STDIN_DOUBLE_READ
     );
 }
 
@@ -204,8 +204,10 @@ fn load_env_rejects_non_unicode_values_from_a_controlled_snapshot() {
 
     let error = load_prefixed_env_vars_from(&args, environment).unwrap_err();
 
-    assert!(error.to_string().contains("SC_VALUE"));
-    assert!(error.to_string().contains("not valid Unicode"));
+    assert_eq!(
+        error.to_string(),
+        "ERR_ARGUMENT: argument `environment variable `SC_VALUE`` must be valid Unicode; got �\nrecovery: Pass `environment variable `SC_VALUE`` as valid Unicode."
+    );
 }
 
 #[test]

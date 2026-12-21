@@ -11,8 +11,10 @@ pub fn render_mermaid(spec: &ReportSpec) -> Result<String, crate::ReportsError> 
 
 fn render_state_machine(spec: &StateMachineSpec) -> Result<String, crate::ReportsError> {
     if spec.states.is_empty() {
-        return Err(sc_composer::codes::err_config_parse(
-            "state_machine specs must define at least one state",
+        return Err(sc_error::Error::argument(
+            "spec",
+            "a state machine with states",
+            spec.states.len(),
         ));
     }
 
@@ -70,8 +72,10 @@ fn render_state_machine(spec: &StateMachineSpec) -> Result<String, crate::Report
 
 fn render_sql_query(spec: &SqlQuerySpec) -> Result<String, crate::ReportsError> {
     if spec.query.tables_read.is_empty() && spec.query.tables_written.is_empty() {
-        return Err(sc_composer::codes::err_config_parse(
-            "sql_query specs must define at least one read or write table",
+        return Err(sc_error::Error::argument(
+            "spec",
+            "a query with tables",
+            "no read or write tables",
         ));
     }
 
@@ -133,7 +137,12 @@ fn check_node_id(
     if let Some((previous, previous_role)) = seen.get(&node)
         && (previous != input || *previous_role != role)
     {
-        return Err(sc_composer::codes::err_config_parse(format!(
+        return Err(sc_error::Error::argument(
+            "spec",
+            "distinct node ids",
+            format!("{previous:?} and {input:?}"),
+        )
+        .with_message(format!(
             "node IDs {previous:?} and {input:?} collide as {node:?}"
         )));
     }

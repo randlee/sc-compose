@@ -12,6 +12,10 @@ pub(crate) const EXCEPTION_NAMES: [&str; 6] = [BASE, RENDER, VALIDATION, RESOLVE
 
 /// Effective error classes and their Python exception names.
 pub const CLASS_EXCEPTION: &[(sc_error::Class, &str)] = &[
+    (sc_error::standard::INTERNAL, BASE),
+    (sc_error::standard::ARGUMENT, BASE),
+    (sc_error::standard::IO, BASE),
+    (sc_error::standard::USAGE, BASE),
     (sc_composer::codes::RESOLVE, RESOLVE),
     (sc_composer::codes::INCLUDE, INCLUDE),
     (sc_composer::codes::VALIDATION, VALIDATION),

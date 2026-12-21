@@ -234,10 +234,7 @@ fn render_expanded(
         (passes.body, passes.failing_pass)
     } else {
         let renderer = if let Some((open, close)) = variable_delimiters {
-            Renderer::with_delimiters(open, close, TemplateEscapeMode::Json(json_escape_mode))
-                .map_err(|error| {
-                    crate::codes::err_config_parse("custom delimiters rejected").with_source(error)
-                })?
+            Renderer::with_delimiters(open, close, TemplateEscapeMode::Json(json_escape_mode))?
         } else {
             Renderer::with_json_escape_mode(json_escape_mode)
         }
@@ -403,10 +400,13 @@ fn render_all_with_observer(
     let (template_name, template_path) = template;
     let (output_format, preserve_crlf) = output_options;
     if contexts.len() != passes.len() {
-        return Err(crate::codes::err_config_parse(sc_error::fill(
-            EXPECTED_RENDER_CONTEXTS,
-            &[&passes.len(), &passes.len(), &contexts.len()],
-        )));
+        return Err(
+            sc_error::Error::argument("contexts", "one context per pass", contexts.len())
+                .with_message(sc_error::fill(
+                    EXPECTED_RENDER_CONTEXTS,
+                    &[&passes.len(), &passes.len(), &contexts.len()],
+                )),
+        );
     }
 
     let mut body = source_body.to_owned();
@@ -415,7 +415,12 @@ fn render_all_with_observer(
     for (frontmatter, (context_pass_number, variables)) in passes.iter().zip(contexts.iter()) {
         let header_pass_number = frontmatter.pass_number();
         if *context_pass_number != header_pass_number {
-            return Err(crate::codes::err_config_parse(sc_error::fill(
+            return Err(sc_error::Error::argument(
+                "contexts",
+                "pass numbers equal to the template's",
+                context_pass_number,
+            )
+            .with_message(sc_error::fill(
                 RENDER_CONTEXT_PASS,
                 &[&context_pass_number, &header_pass_number],
             )));

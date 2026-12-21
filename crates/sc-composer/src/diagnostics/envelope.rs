@@ -4,45 +4,19 @@ use super::{DIAGNOSTIC_SCHEMA_VERSION, Diagnostic};
 
 /// Versioned top-level diagnostics envelope used by JSON outputs.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DiagnosticEnvelope<T> {
+pub struct DiagnosticEnvelope<T, D = Diagnostic> {
     /// Stable schema version string.
     pub schema_version: String,
     /// Envelope payload supplied by the caller.
     pub payload: T,
     /// Diagnostics emitted alongside the payload.
-    pub diagnostics: Vec<Diagnostic>,
+    pub diagnostics: Vec<D>,
 }
 
-impl<T> DiagnosticEnvelope<T> {
-    /// Attach causes and hints to the first error diagnostic, if present.
-    ///
-    /// A cause already printed at the end of its message is removed there so
-    /// the structured cause is presented exactly once.
-    pub fn attach_error_details(
-        diagnostics: &mut [Diagnostic],
-        causes: &[String],
-        hints: &[String],
-    ) {
-        if let Some(diagnostic) = diagnostics
-            .iter_mut()
-            .find(|d| d.severity == super::DiagnosticSeverity::Error)
-        {
-            for cause in causes.iter().rev() {
-                let suffix = format!(": {cause}");
-                while let Some(message) = diagnostic.message.strip_suffix(&suffix) {
-                    diagnostic.message = message.to_owned();
-                }
-            }
-            diagnostic.cause = (!causes.is_empty()).then(|| causes.to_vec());
-            if !hints.is_empty() {
-                diagnostic.hints = Some(hints.to_vec());
-            }
-        }
-    }
-
+impl<T, D> DiagnosticEnvelope<T, D> {
     /// Create a versioned diagnostics envelope for a payload.
     #[must_use]
-    pub fn new(payload: T, diagnostics: Vec<Diagnostic>) -> Self {
+    pub fn new(payload: T, diagnostics: Vec<D>) -> Self {
         Self {
             schema_version: DIAGNOSTIC_SCHEMA_VERSION.to_owned(),
             payload,
@@ -71,6 +45,17 @@ mod tests {
     }
 
     #[test]
+    fn diagnostic_standard_code_round_trips() {
+        let original = Diagnostic::new(
+            DiagnosticSeverity::Error,
+            sc_error::standard::ERR_ARGUMENT,
+            "bad value",
+        );
+        let json = serde_json::to_string(&original).unwrap();
+        assert_eq!(serde_json::from_str::<Diagnostic>(&json).unwrap(), original);
+    }
+
+    #[test]
     fn diagnostic_unknown_wire_is_a_serde_error() {
         let original = Diagnostic::new(
             DiagnosticSeverity::Error,
@@ -80,40 +65,6 @@ mod tests {
         let mut value = serde_json::to_value(original).unwrap();
         value["code"] = serde_json::json!("WARN_CONFIG_UNKNOWN_KEY");
         serde_json::from_value::<Diagnostic>(value).unwrap_err();
-    }
-
-    #[test]
-    fn error_details_are_optional_and_do_not_duplicate_cause() {
-        let mut diagnostics = vec![
-            Diagnostic::new(
-                DiagnosticSeverity::Warning,
-                crate::codes::WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY,
-                "warning",
-            ),
-            Diagnostic::new(
-                DiagnosticSeverity::Error,
-                crate::codes::ERR_CONFIG_READ,
-                "open failed: missing: missing",
-            ),
-        ];
-        DiagnosticEnvelope::<serde_json::Value>::attach_error_details(
-            &mut diagnostics,
-            &["missing".to_owned()],
-            &["inspect".to_owned()],
-        );
-        let envelope = DiagnosticEnvelope::new(json!({}), diagnostics);
-        let value = serde_json::to_value(&envelope).unwrap();
-        assert!(value["diagnostics"][0].get("cause").is_none());
-        assert_eq!(
-            value["diagnostics"][0]["hints"],
-            json!([crate::codes::WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY.hint()])
-        );
-        assert_eq!(value["diagnostics"][1]["message"], "open failed");
-        assert_eq!(value["diagnostics"][1]["cause"], json!(["missing"]));
-        assert_eq!(value["diagnostics"][1]["hints"], json!(["inspect"]));
-        let restored: DiagnosticEnvelope<serde_json::Value> =
-            serde_json::from_value(value).unwrap();
-        assert_eq!(restored, envelope);
     }
 
     #[test]
@@ -132,7 +83,8 @@ mod tests {
 
     #[test]
     fn envelope_new_defaults_remain_schema_compatible() {
-        let envelope = DiagnosticEnvelope::new(json!({"ok": true}), Vec::new());
+        let envelope: DiagnosticEnvelope<_> =
+            DiagnosticEnvelope::new(json!({"ok": true}), Vec::new());
 
         assert_eq!(envelope.schema_version, "1");
         assert_eq!(envelope.payload, json!({"ok": true}));

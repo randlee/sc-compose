@@ -1,9 +1,8 @@
 //! Literal-to-variable template initialization (ADR-0006).
 
-use crate::messages::{INVALID_TEMPLATE_INIT, VALUES_COULD_NOT, VALUES_NOT_FOUND};
+use crate::messages::{VALUES_COULD_NOT, VALUES_NOT_FOUND};
 use std::path::Path;
 
-use crate::codes;
 use crate::details::ErrorExt;
 use crate::template_header::{TemplateHeader, serialize_header};
 use crate::types::{default_pass_number, normalize_pass_number};
@@ -34,7 +33,7 @@ impl TemplateInitPass {
     /// Validate literal replacement names without changing order or duplicates.
     ///
     /// # Errors
-    /// Returns `ERR_CONFIG_PARSE` when a variable name is invalid.
+    /// Returns `ERR_ARGUMENT` when a variable name is invalid.
     pub fn try_new(
         pass_number: u8,
         pairs: impl IntoIterator<Item = (String, String)>,
@@ -45,10 +44,8 @@ impl TemplateInitPass {
                 VariableName::new(name.clone())
                     .map(|name| (name, value))
                     .map_err(|error| {
-                        codes::err_config_parse(sc_error::fill(
-                            INVALID_TEMPLATE_INIT,
-                            &[&name, &error],
-                        ))
+                        sc_error::Error::argument("variable name", "a valid variable name", &name)
+                            .with_source(error)
                     })
             })
             .collect::<Result<_, _>>()?;
@@ -98,7 +95,7 @@ pub fn template_init(
     let TemplateInitOptions { force, dry_run } = options;
     if passes.is_empty() {
         return Err(
-            codes::err_config_parse("template-init requires at least one --pass N group")
+            sc_error::Error::argument("passes", "at least one pass group", "none")
                 .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
                     key:
                         "pass one or more --pass N groups followed by --var key=value replacements"
@@ -106,8 +103,7 @@ pub fn template_init(
                 })),
         );
     }
-    let edit =
-        crate::template_edit::TemplateEdit::load(path.as_ref(), force, codes::ERR_CONFIG_PARSE)?;
+    let edit = crate::template_edit::TemplateEdit::load(path.as_ref(), force)?;
     let canonical = &edit.path;
     let contents = &edit.contents;
     let replacements = plan_replacements(passes);
@@ -171,10 +167,12 @@ fn apply_replacements(
         }
     }
     if !missing.is_empty() {
-        return Err(codes::err_config_parse(sc_error::fill(
-            VALUES_NOT_FOUND,
-            &[&missing.join(", ")],
-        )));
+        return Err(sc_error::Error::argument(
+            "values",
+            "labels the template declares",
+            missing.join(", "),
+        )
+        .with_message(sc_error::fill(VALUES_NOT_FOUND, &[&missing.join(", ")])));
     }
 
     let mut occupied = Vec::<(usize, usize)>::new();
@@ -199,10 +197,12 @@ fn apply_replacements(
     }
 
     if !unavailable.is_empty() {
-        return Err(codes::err_config_parse(sc_error::fill(
-            VALUES_COULD_NOT,
-            &[&unavailable.join(", ")],
-        )));
+        return Err(sc_error::Error::argument(
+            "values",
+            "labels the template declares",
+            unavailable.join(", "),
+        )
+        .with_message(sc_error::fill(VALUES_COULD_NOT, &[&unavailable.join(", ")])));
     }
 
     planned.sort_by_key(|(start, _, _)| *start);
@@ -509,7 +509,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
     }
 
     #[test]
@@ -568,7 +568,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
     }
 
     #[test]

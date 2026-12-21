@@ -34,11 +34,11 @@ and an optional diff in the diagnostic envelope.
 - `1` means verification drift was found. Text mode prints the differing
   paths and, unless `--quiet` is set, the diff; JSON mode includes `clean:
   false` and the diff payload.
-- `ERR_CONFIG_MODE` means a file-mode template was not supplied with `--file`
+- `ERR_USAGE` means a file-mode template was not supplied with `--file`
   or `--against`. Supplying both template options is an
-  `ERR_CONFIG_PARSE` usage error.
+  `ERR_USAGE` error.
 - Resolution, validation, and rendering failures retain their specific
-  `ERR_RESOLVE_*`, `ERR_VAL_*`, or render diagnostic codes.
+  resolve, validation, or render diagnostic codes.
 
 Treat exit code `1` differently from an invalid invocation (exit code `3`),
 so automation can distinguish stale deployment from a broken request.
