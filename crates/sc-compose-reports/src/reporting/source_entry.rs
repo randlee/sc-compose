@@ -85,16 +85,30 @@ fn parse_metadata(
         return Ok((metadata, spec.sets(), body));
     }
     if let Some((metadata_text, body)) = parse_block_comment_metadata(raw_source)
-        && let Ok(serde_yaml::Value::Mapping(mapping)) = serde_yaml::from_str(metadata_text)
+        && let Some(mapping) = metadata_mapping(source_path, metadata_text)?
     {
         return finalize_metadata(source_path, mapping, body);
     }
     if let Some((metadata_text, body)) = parse_comment_prefix_metadata(raw_source)
-        && let Ok(serde_yaml::Value::Mapping(mapping)) = serde_yaml::from_str(&metadata_text)
+        && let Some(mapping) = metadata_mapping(source_path, &metadata_text)?
     {
         return finalize_metadata(source_path, mapping, body);
     }
     Ok((BTreeMap::new(), None, raw_source.to_owned()))
+}
+
+fn metadata_mapping(
+    source_path: &Path,
+    text: &str,
+) -> Result<Option<serde_json::Map<String, Value>>, crate::ReportsError> {
+    use sc_composer::YamlMappingError as E;
+    let invalid = invalid_metadata(source_path);
+    match sc_composer::parse_yaml_mapping(text) {
+        Ok(mapping) => Ok(Some(mapping)),
+        Err(E::Malformed) => Ok(None),
+        Err(E::NonStringKey) => Err(invalid("metadata keys must be strings")),
+        Err(E::UnserializableKey) => Err(invalid("key must be a string")),
+    }
 }
 
 fn parse_block_comment_metadata(raw_source: &str) -> Option<(&str, String)> {
@@ -141,17 +155,14 @@ fn strip_comment_prefix(line: &str) -> Option<&str> {
 
 fn finalize_metadata(
     source_path: &Path,
-    mapping: serde_yaml::Mapping,
+    mapping: serde_json::Map<String, Value>,
     body: String,
 ) -> Result<ParsedMetadata, crate::ReportsError> {
     let mut metadata = BTreeMap::new();
     let mut sets = None;
     for (key, value) in mapping {
-        let key = key
-            .as_str()
-            .ok_or_else(|| invalid_metadata(source_path)("metadata keys must be strings"))?;
         if key == "sets" {
-            let serde_yaml::Value::Sequence(sequence) = value else {
+            let Value::Array(sequence) = value else {
                 return Err(invalid_metadata(source_path)(
                     "metadata field 'sets' must be a YAML sequence of strings",
                 ));
@@ -170,8 +181,7 @@ fn finalize_metadata(
             continue;
         }
 
-        let json_value = serde_json::to_value(value).map_err(invalid_metadata(source_path))?;
-        metadata.insert(key.to_owned(), json_value);
+        metadata.insert(key, value);
     }
 
     Ok((metadata, sets, body))
@@ -222,5 +232,63 @@ mod tests {
         assert!(metadata.is_empty());
         assert!(sets.is_none());
         assert_eq!(body, source);
+    }
+
+    #[test]
+    fn metadata_bytes_match_the_retired_yaml_serde_decoder() {
+        let cases = [
+            (
+                "title: Example\nn: 18446744073709551615\nneg: -9223372036854775808\nf: 1.50\nb: true\nz: ~\nq: '012'",
+                "{\"b\":true,\"f\":1.5,\"n\":18446744073709551615,\"neg\":-9223372036854775808,\"q\":\"012\",\"title\":\"Example\",\"z\":null}",
+            ),
+            ("t: !foo 1", "{\"t\":{\"!foo\":1}}"),
+            ("m: {<<: {a: 1}}", "{\"m\":{\"<<\":{\"a\":1}}}"),
+            ("a: &x [1]\nb: *x", "{\"a\":[1],\"b\":[1]}"),
+            ("f: .inf", "{\"f\":null}"),
+            ("f: .nan", "{\"f\":null}"),
+            ("a: {1: x, true: y}", "{\"a\":{\"1\":\"x\",\"true\":\"y\"}}"),
+            ("a: {1.5: x}", "{\"a\":{\"1.5\":\"x\"}}"),
+        ];
+
+        for (yaml, expected_json) in cases {
+            let raw = format!("/*\n{yaml}\n*/\nbody\n");
+            let (metadata, sets, body) = parse_metadata(Path::new("query.sql"), &raw).unwrap();
+            assert_eq!(
+                serde_json::to_string(&metadata).unwrap(),
+                expected_json,
+                "{yaml}"
+            );
+            assert!(sets.is_none(), "{yaml}");
+            assert_eq!(body, "body\n", "{yaml}");
+        }
+
+        let raw = "/*\nsets: [a, b]\n*/\nbody\n";
+        let (metadata, sets, body) = parse_metadata(Path::new("query.sql"), raw).unwrap();
+        assert!(metadata.is_empty());
+        assert_eq!(sets, Some(vec!["a".to_owned(), "b".to_owned()]));
+        assert_eq!(body, "body\n");
+
+        for yaml in ["n: 18446744073709551616", "1: v\nbroken: ["] {
+            let raw = format!("/*\n{yaml}\n*/\nbody\n");
+            let (metadata, sets, body) = parse_metadata(Path::new("query.sql"), &raw).unwrap();
+            assert!(metadata.is_empty(), "{yaml}");
+            assert!(sets.is_none(), "{yaml}");
+            assert_eq!(body, raw, "{yaml}");
+        }
+
+        for (yaml, expected_source) in [
+            ("a: {~: x}", "key must be a string"),
+            ("a: {~: x}\n1: v", "key must be a string"),
+            ("1: v", "metadata keys must be strings"),
+        ] {
+            let raw = format!("/*\n{yaml}\n*/\nbody\n");
+            let error = parse_metadata(Path::new("query.sql"), &raw).unwrap_err();
+            assert_eq!(error.to_string(), "invalid metadata in query.sql", "{yaml}");
+            assert_eq!(
+                std::error::Error::source(&error).unwrap().to_string(),
+                expected_source,
+                "{yaml}"
+            );
+        }
     }
 }

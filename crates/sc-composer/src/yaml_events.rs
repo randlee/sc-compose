@@ -641,6 +641,41 @@ fn key_text(value: &Yaml) -> String {
     }
 }
 
+/// Why a metadata block is not a mapping of string keys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum YamlMappingError {
+    /// The document is invalid or its root is not a mapping.
+    Malformed,
+    /// A top-level mapping key is not a string.
+    NonStringKey,
+    /// A nested mapping key is null or complex.
+    UnserializableKey,
+}
+
+/// Parse one YAML mapping into JSON values; merge keys are ordinary, aliases expand, tags wrap, and non-finite floats are null.
+/// # Errors
+/// `Malformed` for a document that is invalid or has a non-mapping root (checked before keys); `NonStringKey` for top-level keys; `UnserializableKey` for nested null or complex keys.
+pub fn parse_yaml_mapping(
+    text: &str,
+) -> Result<serde_json::Map<String, serde_json::Value>, YamlMappingError> {
+    let entries = match parse(text, Policy::FRONTMATTER) {
+        Ok(Some(Yaml::Map(entries, _))) => entries,
+        _ => return Err(YamlMappingError::Malformed),
+    };
+    entries
+        .into_iter()
+        .try_fold(serde_json::Map::new(), |mut mapping, (key, value)| {
+            let Yaml::Scalar(key, Resolved::Str, _) = key else {
+                return Err(YamlMappingError::NonStringKey);
+            };
+            let value = value
+                .into_metadata()
+                .map_err(|_e| YamlMappingError::UnserializableKey)?;
+            mapping.insert(key, value);
+            Ok(mapping)
+        })
+}
+
 fn resolve_plain(
     text: &str,
     builder: &Builder,
@@ -868,5 +903,36 @@ mod tests {
             parse(&too_deep, Policy::VAR_FILE).unwrap_err().kind,
             YamlErrorKind::TooDeep
         ));
+    }
+
+    #[test]
+    fn public_yaml_mapping_decoder_classifies_root_and_key_errors() {
+        assert_eq!(
+            super::parse_yaml_mapping("title: Example\n"),
+            Ok(serde_json::json!({"title": "Example"})
+                .as_object()
+                .unwrap()
+                .clone())
+        );
+        assert_eq!(
+            super::parse_yaml_mapping("- a\n"),
+            Err(super::YamlMappingError::Malformed)
+        );
+        assert_eq!(
+            super::parse_yaml_mapping("1: a\n"),
+            Err(super::YamlMappingError::NonStringKey)
+        );
+        assert_eq!(
+            super::parse_yaml_mapping("a: 1\na: 2\n"),
+            Err(super::YamlMappingError::Malformed)
+        );
+        assert_eq!(
+            super::parse_yaml_mapping("a: 1\n---\nb: 2\n"),
+            Err(super::YamlMappingError::Malformed)
+        );
+        assert_eq!(
+            super::parse_yaml_mapping("a: {~: x}\n"),
+            Err(super::YamlMappingError::UnserializableKey)
+        );
     }
 }
