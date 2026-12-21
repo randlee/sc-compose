@@ -1595,7 +1595,7 @@ fn render_variable_delimiters_the_engine_cannot_use_fail_at_build() {
     let root = temp_root("variable-delimiters-whitespace");
     write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
 
-    for (open, close) in [(" ", " "), ("{{", " }}"), ("{{", "\t}}")] {
+    for (open, close) in [(" ", " "), ("{{", " }}"), ("{{", "\t}}"), ("{{", "")] {
         let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
             .arg("--variable-delimiters")
             .arg(open)

@@ -964,6 +964,7 @@
             "code": "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
             "column": null,
             "hints": [
+              "inspect path: <ROOT>/records.jsonl",
               "Add a final newline to the append target."
             ],
             "include_chain": [],

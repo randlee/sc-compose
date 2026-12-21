@@ -395,22 +395,26 @@ mod tests {
 
     #[test]
     fn a_duplicate_key_is_named_with_its_path_line_and_column() {
-        let nested = parse_var_file_contents("{\"b\":{\"c\":1,\"c\":2}}").unwrap_err();
-        assert_eq!(
-            nested.message(),
-            "invalid var-file value for `b.c`: var-file must be valid JSON or YAML (line 1, column 17)"
-        );
-        let yaml = parse_var_file_contents("b:\n  c: 1\n  c: 2\n").unwrap_err();
-        assert!(yaml.message().contains("`b.c`"), "{}", yaml.message());
-        assert!(
-            yaml.message().contains("(line 3, column "),
-            "{}",
-            yaml.message()
-        );
-        let top = parse_var_file_contents("{\"c\":1,\"c\":2}").unwrap_err();
-        assert!(top.message().contains("`c`"), "{}", top.message());
-        let source = std::error::Error::source(&nested).unwrap().to_string();
-        assert_eq!(source, "duplicate mapping key `c`");
+        // Located at the repeated key, not at its value.
+        for (contents, message) in [
+            (
+                "{\"b\":{\"c\":1,\"c\":2}}",
+                "invalid var-file value for `b.c`: var-file must be valid JSON or YAML (line 1, column 13)",
+            ),
+            (
+                "b:\n  c: 1\n  c: 2\n",
+                "invalid var-file value for `b.c`: var-file must be valid JSON or YAML (line 3, column 3)",
+            ),
+            (
+                "{\"c\":1,\"c\":2}",
+                "invalid var-file value for `c`: var-file must be valid JSON or YAML (line 1, column 8)",
+            ),
+        ] {
+            let error = parse_var_file_contents(contents).unwrap_err();
+            assert_eq!(error.message(), message, "{contents}");
+            let source = std::error::Error::source(&error).unwrap().to_string();
+            assert_eq!(source, "duplicate mapping key `c`", "{contents}");
+        }
     }
 
     #[test]

@@ -1516,3 +1516,52 @@ fn toml_occurrence_limit_is_a_durable_boundary() {
         Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
     );
 }
+
+#[test]
+fn json_syntax_error_outside_a_placeholder_is_a_template_error() {
+    for template in [r#"{"a":"{{ x }}", bad}"#, r#"{"é":"{{ x }}", bad}"#] {
+        let error = extract(&json_request(template, "{}")).unwrap_err();
+        assert_eq!(
+            error.code(),
+            Some(sc_composer::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED),
+            "{template}"
+        );
+    }
+}
+
+#[test]
+fn json_syntax_error_inside_a_placeholder_is_value_unsupported() {
+    for template in [
+        r#"{"a":[{{ x }},2]}"#,
+        "{\n  \"a\": \"{{ x }}\",\n  \"é\": {{ y }}\n}",
+    ] {
+        let error = extract(&json_request(template, "{}")).unwrap_err();
+        assert_eq!(
+            error.code(),
+            Some(sc_composer::codes::ERR_EXTRACT_JSON_VALUE_UNSUPPORTED),
+            "{template}"
+        );
+    }
+}
+
+#[test]
+fn toml_syntax_error_outside_a_placeholder_is_a_template_error() {
+    let template = "a = \"{{ x }}\"\nb = = 1\n";
+    let error = extract(&toml_request(template, "a = 1\n")).unwrap_err();
+    assert_eq!(
+        error.code(),
+        Some(sc_composer::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED)
+    );
+}
+
+#[test]
+fn toml_syntax_error_inside_a_placeholder_is_value_unsupported() {
+    for template in ["a = [ {{ x }}, 2 ]\n", "{{ x }} = 1\n"] {
+        let error = extract(&toml_request(template, "a = 1\n")).unwrap_err();
+        assert_eq!(
+            error.code(),
+            Some(sc_composer::codes::ERR_EXTRACT_TOML_VALUE_UNSUPPORTED),
+            "{template}"
+        );
+    }
+}

@@ -15,6 +15,7 @@ mod error;
 mod input_limits;
 mod json;
 mod pipeline;
+mod placeholder;
 mod raw;
 pub(crate) mod raw_text;
 mod structural;

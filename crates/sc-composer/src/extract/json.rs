@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::frontmatter::duplicates::CheckedValue;
 
 use super::error::{DecodeFailure, JSON as ERRORS};
-use super::{ComposeError, ExtractRequest, ExtractionReport, structural};
+use super::{ComposeError, ExtractRequest, ExtractionReport, placeholder, structural};
 
 #[path = "json_limits.rs"]
 mod limits;
@@ -76,11 +76,11 @@ fn map_parse_error(
 ) -> ComposeError {
     if matches!(failure, Some(DecodeFailure::Duplicate)) {
         let context = duplicate_key.map_or_else(
-            || "duplicate key in extracted input".to_owned(),
+            || crate::messages::DUPLICATE_KEY_UNNAMED.to_owned(),
             |key| sc_error::fill(crate::messages::DUPLICATE_KEY_IN_EXTRACTED_INPUT, &[&key]),
         );
         ERRORS.duplicate.with_source(context, error)
-    } else if template && source.contains("{{") {
+    } else if template && placeholder::json_error_in_placeholder(source, &error) {
         ERRORS.value.with_source(
             "JSON placeholders are only supported in string values",
             error,

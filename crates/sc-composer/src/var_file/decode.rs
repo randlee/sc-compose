@@ -10,7 +10,7 @@ pub(super) fn decode_var_file(contents: &str) -> Result<DecodedVarObject, VarFil
 
 pub(super) fn decode_input(contents: &str) -> Result<serde_json::Value, VarFileDecodeError> {
     if let Ok(value) = json::parse_json_value_rejecting_duplicate_keys(contents)
-        && json_integers_in_range(contents).is_ok()
+        && json_integers_in_range(contents)
     {
         return Ok(value);
     }
@@ -27,26 +27,27 @@ pub(super) fn integer(
     radix: u32,
     digits: &str,
 ) -> Result<Number, VarFileDecodeError> {
-    let magnitude = u128::from_str_radix(digits, radix).ok();
-    let number = if negative {
-        magnitude
-            .and_then(|m| i128::try_from(m).ok())
-            .and_then(|m| i64::try_from(-m).ok())
-            .map(Number::from)
-    } else {
-        magnitude
-            .and_then(|m| u64::try_from(m).ok())
-            .map(Number::from)
-    };
-    number.ok_or_else(|| VarFileDecodeError::OutOfRangeInteger {
+    in_range(negative, radix, digits).ok_or_else(|| VarFileDecodeError::OutOfRangeInteger {
         value: text.to_owned(),
     })
 }
 
+fn in_range(negative: bool, radix: u32, digits: &str) -> Option<Number> {
+    let magnitude = u128::from_str_radix(digits, radix).ok()?;
+    if negative {
+        i64::try_from(-i128::try_from(magnitude).ok()?)
+            .ok()
+            .map(Number::from)
+    } else {
+        u64::try_from(magnitude).ok().map(Number::from)
+    }
+}
+
 /// `serde_json` hands every integer past `u64` up as an `f64`, so the integer tokens of a valid
-/// JSON document are classified here, by token: strings are skipped, and a token with `.`, `e`
+/// JSON document are classified here (false: one is out of range, and the YAML decoder, which
+/// locates it, reports it), by token: strings are skipped, and a token with `.`, `e`
 /// or `E` is a float. Recorded debt `comp-lbzbe`: deleted once contexts are minijinja values.
-fn json_integers_in_range(json: &str) -> Result<(), VarFileDecodeError> {
+fn json_integers_in_range(json: &str) -> bool {
     let mut in_string = false;
     let mut escaped = false;
     let mut chars = json.char_indices().peekable();
@@ -72,9 +73,11 @@ fn json_integers_in_range(json: &str) -> Result<(), VarFileDecodeError> {
             let token = &json[start..end];
             if !token.contains(['.', 'e', 'E']) {
                 let digits = token.strip_prefix('-').unwrap_or(token);
-                integer(token, token.starts_with('-'), 10, digits)?;
+                if in_range(token.starts_with('-'), 10, digits).is_none() {
+                    return false;
+                }
             }
         }
     }
-    Ok(())
+    true
 }

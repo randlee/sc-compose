@@ -16,6 +16,7 @@ mod tests {
         (Template::Text(crate::codes::ERR_INCLUDE_DEPTH.message()), &["<max_depth>"], "include depth exceeded maximum of <max_depth>"),
         (Template::Text(crate::codes::ERR_INCLUDE_CYCLE.message()), &["<path>"], "include cycle detected at <path>"),
         (Template::Text(m::DUPLICATE_KEY_IN_EXTRACTED_INPUT), &["<key>"], "duplicate key in extracted input: <key>"),
+        (Template::Text(m::DUPLICATE_MAPPING_KEY), &["<key>"], "duplicate mapping key `<key>`"),
         (Template::Text(m::EXPECTED_RENDER_CONTEXTS), &["<parsed>", "<parsed2>", "<contexts>"], "expected <parsed> render contexts for <parsed2> passes, got <contexts>"),
         (Template::Text(m::RENDER_CONTEXT_PASS), &["<context_pass_number>", "<header_pass_number>"], "render context pass <context_pass_number> does not match header pass <header_pass_number>"),
         (Template::Text(m::FAILED_TO_CANONICALIZE), &["<root>"], "failed to canonicalize workspace root: <root>"),
