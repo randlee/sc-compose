@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 import sc_compose as sc
 
+from _errors import StartsWith, assert_document
+
 
 BAD = object()
 CASES = [
@@ -63,6 +65,15 @@ def test_composition_wrong_types_return_complete_error(name, args, kwargs, row_i
     assert result.details["argument"] == {"name": row["name"], "expected": row["expected"], "given": "object"}
     assert result.hints
     assert not isinstance(result, BaseException)
+    expected = {
+        "schema": "sc-error/1", "code": "ERR_ARGUMENT", "class": "ARGUMENT",
+        "severity": "error",
+        "message": f"argument `{row['name']}` must be {row['expected']}; got object",
+        "details": {"argument": {"name": row["name"], "expected": row["expected"], "given": "object"}},
+        "hints": [f"Pass `{row['name']}` as {row['expected']}."],
+        "cause": [] if row_id == "validate_input_value.value" else [{"message": StartsWith("TypeError:")}],
+    }
+    assert_document(result, expected)
 
 
 def test_composition_success_and_library_error_are_values(tmp_path):

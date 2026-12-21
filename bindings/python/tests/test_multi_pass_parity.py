@@ -14,7 +14,7 @@ from _cli import cli_run
 
 
 def request(root: Path, name: str) -> sc_compose.ComposeRequest:
-    return sc_compose.ComposeRequest(root=root, mode=sc_compose.ComposeMode.file(name))
+    return sc_compose.ComposeRequest.create(root=root, mode=sc_compose.ComposeMode.file(name))
 
 
 def test_exact_count_refusal_matches_cli(tmp_path: Path, sc_compose_cli: Path) -> None:
