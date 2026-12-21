@@ -30,7 +30,7 @@ pub(crate) fn resolve_and_expand(
                 observer.on_include_outcome(&IncludeOutcomeEvent {
                     resolved_files: Vec::new(),
                     include_chain: crate::details::include_chain(error).to_vec(),
-                    code: error.code(),
+                    code: Some(error.code()),
                 });
             }
         })?

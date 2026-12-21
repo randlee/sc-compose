@@ -207,9 +207,7 @@ pub fn lint_repository_report(
 }
 
 fn configuration_payload(error: &ComposeError) -> Value {
-    let mut message = error
-        .code()
-        .map_or_else(String::new, |code| format!("{}: ", code.wire()));
+    let mut message = format!("{}: ", error.code().wire());
     message.push_str(&error.to_string());
     crate::error::append_source_chain(&mut message, error);
     json!({

@@ -179,7 +179,7 @@ pub(crate) fn resolve_template_with_observer(
                 attempted_paths: error
                     .detail::<AttemptedPaths>()
                     .map_or_else(Vec::new, |paths| paths.0.clone()),
-                code: error.code(),
+                code: Some(error.code()),
             });
         }
         Err(_) => {}
@@ -214,7 +214,7 @@ fn resolve_profile_impl(
                 Ok(path) => path,
                 Err(error)
                     if error.class() == codes::RESOLVE
-                        && error.code() == Some(codes::ERR_RESOLVE_NOT_FOUND) =>
+                        && error.code() == codes::ERR_RESOLVE_NOT_FOUND =>
                 {
                     continue;
                 }
@@ -361,7 +361,7 @@ mod tests {
                 PathBuf::from("candidate"),
                 std::io::Error::other("source"),
             );
-            assert_eq!(error.code(), Some(code));
+            assert_eq!(error.code(), code);
             assert_eq!(error.class(), crate::codes::RESOLVE);
             assert_eq!(error.message(), "controlled message");
             assert_eq!(
@@ -513,7 +513,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::RESOLVE);
-            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_AMBIGUOUS));
+            assert_eq!(error.code(), crate::codes::ERR_RESOLVE_AMBIGUOUS);
             assert!(!attempted_paths(&error).is_empty());
         }
     }
@@ -563,10 +563,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::RESOLVE);
-            assert_eq!(
-                error.code(),
-                Some(crate::codes::ERR_INCLUDE_PERMISSION_DENIED)
-            );
+            assert_eq!(error.code(), crate::codes::ERR_INCLUDE_PERMISSION_DENIED);
         }
     }
 
@@ -578,7 +575,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::RESOLVE);
-            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_NOT_FOUND));
+            assert_eq!(error.code(), crate::codes::ERR_RESOLVE_NOT_FOUND);
         }
     }
 
@@ -599,8 +596,8 @@ mod tests {
             let existing = existing_error;
             assert_eq!(missing.class(), crate::codes::RESOLVE);
             assert_eq!(existing.class(), crate::codes::RESOLVE);
-            assert_eq!(missing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
-            assert_eq!(existing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+            assert_eq!(missing.code(), crate::codes::ERR_RESOLVE_ESCAPE);
+            assert_eq!(existing.code(), crate::codes::ERR_RESOLVE_ESCAPE);
             assert_eq!(missing.message(), existing.message());
         }
     }
@@ -618,8 +615,8 @@ mod tests {
         fs::write(&candidate, "outside").unwrap();
         let existing = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
         assert_eq!(existing.class(), crate::codes::RESOLVE);
-        assert_eq!(missing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
-        assert_eq!(existing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+        assert_eq!(missing.code(), crate::codes::ERR_RESOLVE_ESCAPE);
+        assert_eq!(existing.code(), crate::codes::ERR_RESOLVE_ESCAPE);
         assert_eq!(missing.message(), existing.message());
         assert!(
             !missing
@@ -639,7 +636,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::RESOLVE);
-            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_NOT_FOUND));
+            assert_eq!(error.code(), crate::codes::ERR_RESOLVE_NOT_FOUND);
         }
     }
 
@@ -671,8 +668,8 @@ mod tests {
             let missing = missing_error;
             assert_eq!(existing.class(), crate::codes::RESOLVE);
             assert_eq!(missing.class(), crate::codes::RESOLVE);
-            assert_eq!(existing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
-            assert_eq!(missing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+            assert_eq!(existing.code(), crate::codes::ERR_RESOLVE_ESCAPE);
+            assert_eq!(missing.code(), crate::codes::ERR_RESOLVE_ESCAPE);
             assert_eq!(existing.message(), missing.message());
         }
     }
@@ -696,8 +693,8 @@ mod tests {
             let missing = missing_error;
             assert_eq!(existing.class(), crate::codes::RESOLVE);
             assert_eq!(missing.class(), crate::codes::RESOLVE);
-            assert_eq!(existing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
-            assert_eq!(missing.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+            assert_eq!(existing.code(), crate::codes::ERR_RESOLVE_ESCAPE);
+            assert_eq!(missing.code(), crate::codes::ERR_RESOLVE_ESCAPE);
             assert_eq!(existing.message(), missing.message());
         }
     }
@@ -779,7 +776,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::RESOLVE);
-            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+            assert_eq!(error.code(), crate::codes::ERR_RESOLVE_ESCAPE);
         }
     }
 
@@ -805,7 +802,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::CONFIG);
-            assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_MODE));
+            assert_eq!(error.code(), crate::codes::ERR_CONFIG_MODE);
         }
     }
 
@@ -876,11 +873,11 @@ mod confine_tests {
         );
         assert_eq!(
             root.confine(&outside).unwrap_err().code(),
-            Some(crate::codes::ERR_RESOLVE_ESCAPE)
+            crate::codes::ERR_RESOLVE_ESCAPE
         );
         assert_eq!(
             root.confine("missing.j2").unwrap_err().code(),
-            Some(crate::codes::ERR_RESOLVE_NOT_FOUND)
+            crate::codes::ERR_RESOLVE_NOT_FOUND
         );
     }
     #[cfg(windows)]
@@ -894,7 +891,7 @@ mod confine_tests {
         let root = ConfiningRoot::new(&directory).unwrap();
         let error = root.confine(&outside).unwrap_err();
         assert_eq!(error.class(), crate::codes::RESOLVE);
-        assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+        assert_eq!(error.code(), crate::codes::ERR_RESOLVE_ESCAPE);
         assert!(!error.message().contains(r"\\?\"));
         assert_eq!(attempted_paths(&error), &[outside]);
     }

@@ -581,8 +581,8 @@ fn bead_ids_reject_control_characters_in_constructors_and_requests() {
             parse_request(&request.to_string())
                 .unwrap_err()
                 .code()
-                .map(sc_error::Code::wire),
-            Some("BEADS_REQUEST_DESERIALIZATION_FAILED")
+                .wire(),
+            "BEADS_REQUEST_DESERIALIZATION_FAILED"
         );
     }
     for valid in ["proj-42", "--option-like", "unicode-é"] {
@@ -1060,7 +1060,7 @@ fn invalid_authorization_emits_the_stable_code_from_real_parsing() {
         let error = parse_request(&request.to_string()).expect_err("invalid authorization");
         assert_eq!(
             error.code(),
-            Some(sc_composer_beads::codes::BEADS_POUR_AUTH_INVALID)
+            sc_composer_beads::codes::BEADS_POUR_AUTH_INVALID
         );
         assert_eq!(
             sc_composer_beads::error_code(&error),
@@ -1096,7 +1096,7 @@ fn invalid_authorization_emits_the_stable_code_from_real_parsing() {
         sc_composer_beads::PourAuthorization::try_from("invalid")
             .unwrap_err()
             .code(),
-        Some(sc_composer_beads::codes::BEADS_POUR_AUTH_INVALID)
+        sc_composer_beads::codes::BEADS_POUR_AUTH_INVALID
     );
 }
 
@@ -1135,8 +1135,8 @@ fn duplicate_keys_retain_exact_decoded_text_without_parsing_diagnostics() {
         parse_request(&(input + " trailing"))
             .unwrap_err()
             .code()
-            .map(sc_error::Code::wire),
-        Some("BEADS_REQUEST_DESERIALIZATION_FAILED")
+            .wire(),
+        "BEADS_REQUEST_DESERIALIZATION_FAILED"
     );
 }
 
@@ -1148,10 +1148,7 @@ fn malformed_endpoint_prefixes_have_a_stable_request_code() {
         serde_json::from_str(include_str!("fixtures/beads/request.json")).unwrap();
     for endpoint in ["", "build", "other:build", "Step:build"] {
         let direct = BeadEndpoint::try_from(endpoint.to_owned()).unwrap_err();
-        assert_eq!(
-            direct.code().map(sc_error::Code::wire),
-            Some("BEADS_RELATION_ENDPOINT_INVALID")
-        );
+        assert_eq!(direct.code().wire(), "BEADS_RELATION_ENDPOINT_INVALID");
         for field in ["from", "to"] {
             let mut relations = json!([{"from":"step:build","to":"bead:parent","type":"blocks"}]);
             relations[0][field] = json!(endpoint);

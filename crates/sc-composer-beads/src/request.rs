@@ -132,7 +132,7 @@ pub(crate) fn parse_request_as(
         validate_endpoint_prefixes(&preflight.relations)
     })();
     if let Err(error) = identifiers {
-        if error.code() == Some(codes::BEADS_GRAPH_ID_INVALID)
+        if error.code() == codes::BEADS_GRAPH_ID_INVALID
             && matches!(
                 shape.operation,
                 BeadOperation::Attach | BeadOperation::Pour | BeadOperation::Repour

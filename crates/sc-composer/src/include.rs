@@ -615,10 +615,7 @@ mod tests {
             &ComposePolicy::default(),
         )
         .unwrap_err();
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::ERR_INCLUDE_DYNAMIC_UNRESOLVED)
-        );
+        assert_eq!(error.code(), crate::codes::ERR_INCLUDE_DYNAMIC_UNRESOLVED);
     }
 
     #[test]
@@ -656,7 +653,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_NOT_FOUND));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_NOT_FOUND);
         }
     }
 
@@ -675,7 +672,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_IS_A_DIRECTORY));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_IS_A_DIRECTORY);
         }
     }
 
@@ -705,7 +702,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_PERMISSION_DENIED));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_PERMISSION_DENIED);
         }
     }
 
@@ -739,7 +736,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_PERMISSION_DENIED));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_PERMISSION_DENIED);
             assert!(error.message().contains("nested/private/target.md"));
             assert!(!error.message().contains("DECOY"));
         }
@@ -774,7 +771,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_PERMISSION_DENIED));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_PERMISSION_DENIED);
             assert!(error.message().contains("nested/private/target.md"));
             assert!(!error.message().contains("ERR_INCLUDE_NOT_FOUND"));
         }
@@ -816,7 +813,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_FILESYSTEM_LOOP));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_FILESYSTEM_LOOP);
         }
     }
 
@@ -835,7 +832,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_CYCLE));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_CYCLE);
         }
     }
 
@@ -861,7 +858,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_DEPTH);
         }
     }
 
@@ -881,7 +878,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_ESCAPE);
         }
     }
 
@@ -899,7 +896,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_ESCAPE);
         }
     }
 
@@ -938,7 +935,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_ESCAPE);
         }
     }
 
@@ -962,7 +959,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_ESCAPE);
         }
     }
 
@@ -991,7 +988,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_ESCAPE);
         }
     }
 
@@ -1054,7 +1051,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_DEPTH);
         }
     }
 
@@ -1099,7 +1096,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_DEPTH);
         }
     }
 
@@ -1135,7 +1132,7 @@ mod tests {
         .unwrap_err();
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_DEPTH);
         }
     }
 

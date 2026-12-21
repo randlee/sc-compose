@@ -417,7 +417,7 @@ mod tests {
         )
         .expect_err("missing required input must be refused");
         assert!(
-            error.code() == Some(crate::codes::BEADS_RENDER_FAILED),
+            error.code() == crate::codes::BEADS_RENDER_FAILED,
             "{error:?}"
         );
         assert!(!output.exists(), "nothing is written on refusal");
@@ -453,7 +453,7 @@ mod tests {
             )
             .expect_err("undefined variable must be refused");
             assert!(
-                error.code() == Some(crate::codes::BEADS_RENDER_FAILED),
+                error.code() == crate::codes::BEADS_RENDER_FAILED,
                 "{name}: {error:?}"
             );
             assert!(!output.exists(), "{name}: nothing is written on refusal");

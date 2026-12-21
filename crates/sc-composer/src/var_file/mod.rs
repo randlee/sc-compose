@@ -151,7 +151,7 @@ mod tests {
 
         let error = load_var_file(&path).unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READ));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_READ);
     }
 
     #[test]
@@ -162,7 +162,7 @@ mod tests {
 
         let error = load_var_file(&path).unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READ));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_READ);
         assert_eq!(
             crate::recovery_hints(&error).to_vec(),
             vec![RecoveryHint::new(RecoveryHintKind::InspectPath { path })]
@@ -190,11 +190,7 @@ mod tests {
         ] {
             let contents = format!(r#"{{"n": {digits}}}"#);
             let error = parse_var_file_contents(&contents).unwrap_err();
-            assert_eq!(
-                error.code(),
-                Some(crate::codes::ERR_CONFIG_VARFILE),
-                "{digits}"
-            );
+            assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE, "{digits}");
         }
         let floats =
             parse_var_file_contents(r#"{"a": 1e300, "b": 1.5e30, "c": 18446744073709551616.0}"#)
@@ -223,11 +219,7 @@ mod tests {
                 format!("n: &a {digits}\nm: *a\n"),
             ] {
                 let error = parse_var_file_contents(&contents).unwrap_err();
-                assert_eq!(
-                    error.code(),
-                    Some(crate::codes::ERR_CONFIG_VARFILE),
-                    "{contents}"
-                );
+                assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE, "{contents}");
             }
         }
         let vars = parse_var_file_contents(
@@ -257,7 +249,7 @@ mod tests {
             let error = parse_var_file_contents(contents).unwrap_err();
             assert_eq!(
                 error.code(),
-                Some(crate::codes::ERR_CONFIG_VARFILE),
+                crate::codes::ERR_CONFIG_VARFILE,
                 "contents: {contents}"
             );
         }
@@ -341,7 +333,7 @@ mod tests {
             let error = parse_var_file_contents(contents).unwrap_err();
             assert_eq!(
                 error.code(),
-                Some(crate::codes::ERR_CONFIG_VARFILE),
+                crate::codes::ERR_CONFIG_VARFILE,
                 "contents: {contents}"
             );
         }
@@ -374,7 +366,7 @@ mod tests {
     fn an_out_of_range_integer_names_its_path_and_line() {
         let error =
             parse_var_file_contents("v:\n  a:\n    b: 99999999999999999999999\n").unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
         assert_eq!(
             error.message(),
             "invalid var-file value for `v.a.b`: JSON integer 99999999999999999999999 is outside the representable range (line 3, column 8)"
@@ -386,7 +378,7 @@ mod tests {
         let error =
             parse_var_file_contents("{\n  \"v\": {\n    \"b\": 99999999999999999999999\n  }\n}\n")
                 .unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
         assert_eq!(
             error.message(),
             "invalid var-file value for `v.b`: JSON integer 99999999999999999999999 is outside the representable range (line 3, column 10)"
@@ -438,7 +430,7 @@ mod tests {
     #[test]
     fn a_nested_bad_shape_names_its_key_path() {
         let error = parse_var_file_contents("a:\n  b:\n    - 1\n    - .inf\n").unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_VAL_OBJECT_SHAPE));
+        assert_eq!(error.code(), crate::codes::ERR_VAL_OBJECT_SHAPE);
         assert!(
             error
                 .message()
@@ -455,7 +447,7 @@ mod tests {
             error.message()
         );
         let error = parse_var_file_contents("- 1\n").unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
     }
 
     #[test]
@@ -474,11 +466,7 @@ mod tests {
         parse_input_value_contents(&format!("- &a0 {anchor}\n- *a0\n")).unwrap();
         for links in [1, 2, 500] {
             let error = parse_input_value_contents(&chain(links)).unwrap_err();
-            assert_eq!(
-                error.code(),
-                Some(crate::codes::ERR_CONFIG_VARFILE),
-                "{links}"
-            );
+            assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE, "{links}");
             assert!(error.message().contains("recursion limit"), "{links}");
         }
     }
@@ -488,7 +476,7 @@ mod tests {
         let nested = |depth: usize| format!("{}1\n", "- ".repeat(depth));
         parse_input_value_contents(&nested(128)).unwrap();
         let error = parse_input_value_contents(&nested(129)).unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
         assert!(error.message().contains("recursion limit"));
         parse_input_value_contents(&nested(100_000)).unwrap_err();
     }
@@ -499,7 +487,7 @@ mod tests {
             let error = parse_var_file_contents(contents).unwrap_err();
             assert_eq!(
                 error.code(),
-                Some(crate::codes::ERR_CONFIG_VARFILE),
+                crate::codes::ERR_CONFIG_VARFILE,
                 "contents: {contents}"
             );
         }
@@ -523,8 +511,8 @@ mod tests {
         let json = parse_var_file_contents("42").unwrap_err();
         let yaml = parse_var_file_contents("hello").unwrap_err();
 
-        assert_eq!(json.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
-        assert_eq!(yaml.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(json.code(), crate::codes::ERR_CONFIG_VARFILE);
+        assert_eq!(yaml.code(), crate::codes::ERR_CONFIG_VARFILE);
     }
 
     #[test]
@@ -537,7 +525,7 @@ mod tests {
         assert!(
             codes
                 .iter()
-                .all(|code| *code == Some(crate::codes::ERR_CONFIG_VARFILE))
+                .all(|code| *code == crate::codes::ERR_CONFIG_VARFILE)
         );
     }
 
@@ -552,33 +540,33 @@ mod tests {
         let merge_error =
             parse_var_file_contents("defaults: &defaults\n  name: base\nitem:\n  <<: *defaults\n")
                 .unwrap_err();
-        assert_eq!(merge_error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(merge_error.code(), crate::codes::ERR_CONFIG_VARFILE);
 
         let invalid_error = parse_var_file_contents("{\n").unwrap_err();
-        assert_eq!(invalid_error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(invalid_error.code(), crate::codes::ERR_CONFIG_PARSE);
     }
 
     #[test]
     fn decode_and_validation_preserve_source_specific_boundaries() {
         assert_eq!(
             parse_var_file_contents("[1, 2, 3]").unwrap_err().code(),
-            Some(crate::codes::ERR_CONFIG_VARFILE)
+            crate::codes::ERR_CONFIG_VARFILE
         );
         assert_eq!(
             parse_var_file_contents("- one\n- two\n")
                 .unwrap_err()
                 .code(),
-            Some(crate::codes::ERR_CONFIG_VARFILE)
+            crate::codes::ERR_CONFIG_VARFILE
         );
         assert_eq!(
             parse_var_file_contents("value:\n  1: invalid-key\n")
                 .unwrap_err()
                 .code(),
-            Some(crate::codes::ERR_VAL_OBJECT_SHAPE)
+            crate::codes::ERR_VAL_OBJECT_SHAPE
         );
         assert_eq!(
             parse_var_file_contents("{\n").unwrap_err().code(),
-            Some(crate::codes::ERR_CONFIG_PARSE)
+            crate::codes::ERR_CONFIG_PARSE
         );
     }
 
@@ -590,7 +578,7 @@ mod tests {
         ] {
             assert_eq!(
                 parse_var_file_contents(contents).unwrap_err().code(),
-                Some(crate::codes::ERR_CONFIG_PARSE),
+                crate::codes::ERR_CONFIG_PARSE,
                 "contents: {contents}"
             );
         }
@@ -600,7 +588,7 @@ mod tests {
     fn invalid_variable_name_remains_a_var_file_error() {
         let error = parse_var_file_contents("bad key: value").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
     }
 
     #[test]
@@ -609,9 +597,9 @@ mod tests {
 
         let error = parse_var_file_contents(contents).unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
         let message = error.to_string();
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
         assert!(message.contains("expand the mapping explicitly"));
     }
 
@@ -625,10 +613,10 @@ mod tests {
             let error = parse_var_file_contents(contents).unwrap_err();
             assert_eq!(
                 error.code(),
-                Some(crate::codes::ERR_CONFIG_VARFILE),
+                crate::codes::ERR_CONFIG_VARFILE,
                 "contents: {contents}"
             );
-            assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+            assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
         }
     }
 
@@ -692,7 +680,7 @@ mod tests {
     fn malformed_yaml_still_reports_a_parse_error() {
         let error = parse_var_file_contents("item:\n  <<: [unterminated\n").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
     }
 
     #[test]
@@ -701,8 +689,8 @@ mod tests {
         let error = parse_var_file_contents(cyclic).unwrap_err();
         assert!(
             [
-                Some(crate::codes::ERR_CONFIG_PARSE),
-                Some(crate::codes::ERR_CONFIG_VARFILE)
+                crate::codes::ERR_CONFIG_PARSE,
+                crate::codes::ERR_CONFIG_VARFILE
             ]
             .contains(&error.code())
         );
@@ -716,7 +704,7 @@ mod tests {
         deep.push_str("<<: *defaults\n");
 
         let error = parse_var_file_contents(&deep).unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
     }
 
     #[test]

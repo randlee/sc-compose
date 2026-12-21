@@ -108,7 +108,7 @@ pub(crate) fn cleanup_warning(path: &Path, error: &std::io::Error) -> crate::Bea
         details: Some(
             serde_json::json!({"path": path.to_string_lossy(), "cause": error.to_string()}),
         ),
-        recovery: Some(row.hint()).filter(|hint| !hint.is_empty()),
+        recovery: row.fields().hints.pop().filter(|hint| !hint.is_empty()),
     }
 }
 

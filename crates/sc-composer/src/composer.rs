@@ -253,7 +253,7 @@ fn render_expanded(
                 .inspect_err(|error| {
                     observer.on_render_outcome(&RenderOutcomeEvent {
                         rendered_bytes: None,
-                        code: error.code(),
+                        code: Some(error.code()),
                     });
                 })?,
             None,
@@ -445,7 +445,7 @@ fn render_all_with_observer(
             .inspect_err(|error| {
                 observer.on_render_outcome(&RenderOutcomeEvent {
                     rendered_bytes: None,
-                    code: error.code(),
+                    code: Some(error.code()),
                 });
             })?;
         if failing_pass.is_none()
@@ -598,7 +598,7 @@ mod tests {
         })
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_VAL_UNBOUND_VARIABLE));
+        assert_eq!(error.code(), crate::codes::ERR_VAL_UNBOUND_VARIABLE);
     }
 
     #[test]

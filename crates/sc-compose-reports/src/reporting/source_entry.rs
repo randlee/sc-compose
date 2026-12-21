@@ -179,7 +179,7 @@ mod tests {
     fn semantic_metadata_preserves_the_report_spec_error_and_parser_cause() {
         use std::error::Error;
         let error = parse_metadata(Path::new("broken.toml"), "[spec").unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.to_string(), "invalid metadata in broken.toml");
         let source = error.source().unwrap();
         assert!(source.is::<sc_error::Error>());

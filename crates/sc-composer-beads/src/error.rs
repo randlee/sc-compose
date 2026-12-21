@@ -18,7 +18,7 @@ pub use sc_composer::escape_human_text;
 use std::error::Error as StdError;
 use std::path::{Path, PathBuf};
 
-use sc_error::{Code, Error};
+use sc_error::{Code, Detail, Error, Field, Finite};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -187,23 +187,23 @@ pub fn error_stage(error: &Error) -> Option<BeadStage> {
     error
         .detail::<BeadStage>()
         .copied()
-        .or_else(|| error.code().and_then(row_stage))
+        .or_else(|| row_stage(error.code()))
 }
 
-/// Return the stable wire code of a Beads error (empty for an uncoded error).
+/// Return the stable wire code of a Beads error.
 #[must_use]
 pub fn error_code(error: &Error) -> &'static str {
-    error.code().map_or("", Code::wire)
+    error.code().wire()
 }
 
 /// Whether `error` carries one of `codes`.
 pub(crate) fn is_code(error: &Error, set: &[Code]) -> bool {
-    error.code().is_some_and(|code| set.contains(&code))
+    set.contains(&error.code())
 }
 
 /// Return recovery guidance from the same source used by text and JSON.
 pub(crate) fn error_recovery(error: &Error) -> Option<String> {
-    Some(error.hint()).filter(|hint| !hint.is_empty())
+    error.fields().hints.pop().filter(|hint| !hint.is_empty())
 }
 
 /// JSON `details` of an error that carries structured context.
@@ -256,6 +256,149 @@ pub(crate) struct RenderMessage(pub(crate) String);
 pub(crate) struct Cleanup {
     pub(crate) path: PathBuf,
     pub(crate) cleanup: std::io::Error,
+}
+
+fn object<const N: usize>(entries: [(&'static str, Field); N]) -> Field {
+    Field::Object(
+        entries
+            .into_iter()
+            .map(|(key, value)| (key.into(), value))
+            .collect(),
+    )
+}
+
+fn value_field(value: &Value) -> Field {
+    match value {
+        Value::Null => Field::Null,
+        Value::Bool(value) => (*value).into(),
+        Value::String(value) => value.clone().into(),
+        Value::Number(value) => value
+            .as_i64()
+            .map(Field::Int)
+            .or_else(|| value.as_u64().map(Field::UInt))
+            .unwrap_or_else(|| {
+                // serde_json::Number without arbitrary_precision only stores finite numbers.
+                Field::Float(
+                    value
+                        .as_f64()
+                        .and_then(Finite::new)
+                        .expect("serde_json numbers are finite"),
+                )
+            }),
+        Value::Array(values) => Field::List(values.iter().map(value_field).collect()),
+        Value::Object(values) => Field::Object(
+            values
+                .iter()
+                .map(|(key, value)| (key.clone().into(), value_field(value)))
+                .collect(),
+        ),
+    }
+}
+
+impl Detail for Details {
+    fn field(&self) -> (&'static str, Field) {
+        ("details", value_field(&self.0))
+    }
+}
+
+impl Detail for Cleanup {
+    fn field(&self) -> (&'static str, Field) {
+        (
+            "cleanup",
+            object([
+                ("path", self.path.as_path().into()),
+                ("cleanup", self.cleanup.to_string().into()),
+            ]),
+        )
+    }
+}
+
+impl Detail for RenderMessage {
+    fn field(&self) -> (&'static str, Field) {
+        ("render_message", self.0.clone().into())
+    }
+}
+
+impl Detail for PathRule {
+    fn field(&self) -> (&'static str, Field) {
+        (
+            "path_rule",
+            object([
+                ("path", self.path.as_path().into()),
+                ("rule", self.rule.clone().into()),
+            ]),
+        )
+    }
+}
+
+macro_rules! text_detail {
+    ($type:ty, $key:literal) => {
+        impl Detail for $type {
+            fn field(&self) -> (&'static str, Field) {
+                ($key, self.to_string().into())
+            }
+        }
+    };
+}
+text_detail!(BeadStage, "stage");
+text_detail!(GraphIdField, "field");
+text_detail!(GraphFormulaUnsupportedReason, "reason");
+text_detail!(GraphRelationInvalidReason, "reason");
+text_detail!(RelationRuleInvalidReason, "reason");
+text_detail!(GraphConflictReason, "reason");
+
+impl Detail for EdgeConflict {
+    fn field(&self) -> (&'static str, Field) {
+        (
+            "conflict",
+            object([
+                ("from", self.from.as_str().into()),
+                ("to", self.to.as_str().into()),
+                ("existing", self.existing.to_string().into()),
+                ("requested", self.requested.to_string().into()),
+            ]),
+        )
+    }
+}
+
+impl Detail for MissingEdges {
+    fn field(&self) -> (&'static str, Field) {
+        (
+            "missing_edges",
+            Field::List(
+                self.0
+                    .iter()
+                    .zip(missing_edge_commands(&self.0))
+                    .map(|(edge, command)| {
+                        object([
+                            ("from", edge.from.as_str().into()),
+                            ("to", edge.to.as_str().into()),
+                            ("command", command.into()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        )
+    }
+}
+
+impl Detail for GraphCommand {
+    fn field(&self) -> (&'static str, Field) {
+        (
+            "graph_command",
+            object([
+                ("command", self.command.clone().into()),
+                ("status", self.status.map(i64::from).into()),
+                ("cause", self.cause.clone().into()),
+            ]),
+        )
+    }
+}
+
+impl Detail for GraphApplyPartial {
+    fn field(&self) -> (&'static str, Field) {
+        ("partial", value_field(&json!(self)))
+    }
 }
 
 /// An error's message followed by each cause: no message repeats its source, so none is dropped.
@@ -395,6 +538,7 @@ pub fn graph_id_invalid(field: GraphIdField, value: &str) -> Error {
         json!({ "field": field, "value": value }),
     )
     .with_detail(field)
+    .with_field("rule", field.rule())
 }
 
 /// `ScopeMismatch` condition from ADR-0023.
@@ -404,6 +548,7 @@ pub fn graph_scope_mismatch(field: GraphIdField, value: &str) -> Error {
         codes::beads_graph_scope_mismatch(field, value),
         json!({ "field": field, "value": value }),
     )
+    .with_detail(field)
 }
 
 /// `FormulaUnsupported` condition from ADR-0023.
@@ -612,5 +757,236 @@ mod recovery_tests {
         let signaled = graph_failure(None).to_string();
         assert!(signaled.contains("none"), "{signaled}");
         assert!(!signaled.contains("None"), "{signaled}");
+    }
+}
+
+#[cfg(test)]
+mod detail_field_tests {
+    use super::*;
+    use crate::revision::GraphField;
+
+    fn field<T: Detail>(detail: &T) -> (&'static str, Value) {
+        let (key, value) = detail.field();
+        (key, serde_json::from_str(&value.to_json()).unwrap())
+    }
+
+    fn bead(value: &str) -> BeadId {
+        BeadId::new(value).unwrap()
+    }
+    fn kind(value: &str) -> GraphDependencyType {
+        GraphDependencyType::try_from(value.to_owned()).unwrap()
+    }
+
+    #[test]
+    fn cleanup_detail_emits_every_field() {
+        let detail = Cleanup {
+            path: "staging".into(),
+            cleanup: std::io::Error::other("cleanup denied"),
+        };
+        assert_eq!(
+            field(&detail),
+            (
+                "cleanup",
+                json!({"path":"staging","cleanup":"cleanup denied"})
+            )
+        );
+    }
+
+    #[test]
+    fn render_message_detail_emits_its_text() {
+        assert_eq!(
+            field(&RenderMessage("render refused".into())),
+            ("render_message", json!("render refused"))
+        );
+    }
+
+    #[test]
+    fn path_rule_detail_emits_every_field() {
+        assert_eq!(
+            field(&PathRule {
+                path: "output".into(),
+                rule: "must be confined".into()
+            }),
+            (
+                "path_rule",
+                json!({"path":"output","rule":"must be confined"})
+            )
+        );
+    }
+
+    #[test]
+    fn bead_stage_detail_uses_its_wire_value() {
+        assert_eq!(field(&BeadStage::Repour), ("stage", json!("repour")));
+    }
+
+    #[test]
+    fn graph_identifier_detail_is_text_on_both_error_sites() {
+        assert_eq!(field(&GraphIdField::Ref), ("field", json!("ref")));
+        let invalid = graph_id_invalid(GraphIdField::Ref, "bad ref");
+        let mismatch = graph_scope_mismatch(GraphIdField::Ref, "other");
+        let document: Value = serde_json::from_str(&invalid.to_json()).unwrap();
+        assert_eq!(document["details"]["field"], "ref");
+        assert_eq!(document["details"]["rule"], GraphIdField::Ref.rule());
+        let document: Value = serde_json::from_str(&mismatch.to_json()).unwrap();
+        assert_eq!(document["details"]["field"], "ref");
+        assert!(document["details"].get("rule").is_none());
+    }
+
+    #[test]
+    fn formula_reason_detail_uses_its_wire_value() {
+        assert_eq!(
+            field(&GraphFormulaUnsupportedReason::NotUtf8),
+            ("reason", json!("not_utf8"))
+        );
+    }
+
+    #[test]
+    fn relation_reason_detail_uses_its_wire_value() {
+        assert_eq!(
+            field(&GraphRelationInvalidReason::SelfEdge),
+            ("reason", json!("self_edge"))
+        );
+    }
+
+    #[test]
+    fn relation_rule_reason_detail_uses_its_wire_value() {
+        assert_eq!(
+            field(&RelationRuleInvalidReason::UnknownOption),
+            ("reason", json!("unknown_option"))
+        );
+    }
+
+    #[test]
+    fn conflict_reason_detail_uses_its_wire_value() {
+        assert_eq!(
+            field(&GraphConflictReason::NotOwned),
+            ("reason", json!("not_owned"))
+        );
+    }
+
+    #[test]
+    fn edge_conflict_detail_emits_every_field() {
+        let detail = EdgeConflict {
+            from: bead("parent.build"),
+            to: bead("parent.test"),
+            existing: kind("related"),
+            requested: kind("blocks"),
+        };
+        assert_eq!(
+            field(&detail),
+            (
+                "conflict",
+                json!({"from":"parent.build","to":"parent.test","existing":"related","requested":"blocks"})
+            )
+        );
+    }
+
+    #[test]
+    fn missing_edges_detail_preserves_order_and_repair_commands() {
+        let detail = MissingEdges(vec![
+            MissingEdge {
+                from: bead("parent.build"),
+                to: bead("parent.test"),
+                kind: kind("blocks"),
+            },
+            MissingEdge {
+                from: bead("parent.test"),
+                to: bead("parent"),
+                kind: kind("related"),
+            },
+        ]);
+        assert_eq!(
+            field(&detail),
+            (
+                "missing_edges",
+                json!([
+                    {"from":"parent.build","to":"parent.test","command":"bd dep add 'parent.build' 'parent.test' --type 'blocks'"},
+                    {"from":"parent.test","to":"parent","command":"bd dep add 'parent.test' 'parent' --type 'related'"},
+                ])
+            )
+        );
+    }
+
+    #[test]
+    fn graph_command_detail_emits_every_field() {
+        let detail = GraphCommand {
+            command: vec!["bd".into(), "show".into(), "parent".into()],
+            status: Some(7),
+            cause: "read refused".into(),
+        };
+        assert_eq!(
+            field(&detail),
+            (
+                "graph_command",
+                json!({"command":["bd","show","parent"],"status":7,"cause":"read refused"})
+            )
+        );
+    }
+
+    #[test]
+    fn graph_command_status_none_is_null() {
+        let detail = GraphCommand {
+            command: vec![],
+            status: None,
+            cause: "signaled".into(),
+        };
+        assert_eq!(
+            field(&detail),
+            (
+                "graph_command",
+                json!({"command":[],"status":null,"cause":"signaled"})
+            )
+        );
+    }
+
+    #[test]
+    fn partial_graph_detail_emits_every_field_and_nested_change_values() {
+        let runtime_key = ["dynamic", "key"].join("_");
+        let detail = GraphApplyPartial {
+            applied: vec![GraphChange::FieldChange {
+                bead: bead("parent.build"),
+                status: "open".into(),
+                field: GraphField::Metadata,
+                before: json!({runtime_key.clone(): [i64::MIN, u64::MAX, 0.1, null]}),
+                after: json!({runtime_key: {"retained":true}}),
+            }],
+            pending: vec![GraphChange::MarkRemovedNode {
+                bead: bead("parent.old"),
+                status: "closed".into(),
+                remove_command: "bd delete parent.old".into(),
+            }],
+            outcome_uncertain: true,
+            cause_code: "BD_FAILED".into(),
+            failed_operation: "update parent.build".into(),
+            cause: "write unconfirmed".into(),
+        };
+        assert_eq!(field(&detail), ("partial", json!(detail)));
+    }
+
+    #[test]
+    fn document_schema_declares_product_neutral_code_pattern() {
+        let schema: Value =
+            serde_json::from_str(include_str!("../../sc-error/schema/error-1.json")).unwrap();
+        assert_eq!(schema["properties"]["code"]["pattern"], "^[A-Z][A-Z0-9_]*$");
+        let document: Value = serde_json::from_str(&codes::beads_graph_dirty().to_json()).unwrap();
+        let code = document["code"].as_str().unwrap();
+        assert_eq!(code, "BEADS_GRAPH_DIRTY");
+        assert!(code.as_bytes()[0].is_ascii_uppercase());
+        assert!(
+            code.bytes()
+                .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+        );
+    }
+
+    #[test]
+    fn transitional_details_round_trip_runtime_keys_and_all_json_values() {
+        let key = ["runtime", "key"].join("/");
+        let value = json!({key: {"values":[null, true, "text", i64::MIN, u64::MAX, 0.1, 1.0, -0.0], "nested": {"key":"value"}}});
+        let detail = Details(value.clone());
+        assert_eq!(field(&detail), ("details", value.clone()));
+        let document: Value =
+            serde_json::from_str(&codes::beads_graph_dirty().with_detail(detail).to_json())
+                .unwrap();
+        assert_eq!(document["details"]["details"], value);
     }
 }

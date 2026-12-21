@@ -56,7 +56,7 @@ mod tests {
         std::fs::create_dir(root.join("reports")).unwrap();
         std::fs::write(root.join("reports/archive"), "file").unwrap();
         let error = super::latest_archive_root(&root, "test").unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.class(), sc_composer::codes::CONFIG);
         assert_eq!(
             error.to_string(),

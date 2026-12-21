@@ -551,7 +551,7 @@ mod failure_regressions {
             Err(io::Error::other("cleanup denied"))
         })
         .unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_READ));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_READ);
         let cause = error.source().expect("original import failure");
         assert!(cause.to_string().contains("copy operation"), "{cause}");
         assert!(cause.source().unwrap().to_string().contains("copy denied"));
@@ -573,10 +573,7 @@ mod failure_regressions {
         })
         .unwrap_err();
 
-        assert_eq!(
-            error.code(),
-            Some(sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS)
-        );
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS);
         assert_eq!(
             error.message(),
             "failed to remove partial import partial-import: cleanup denied"
@@ -595,10 +592,7 @@ mod failure_regressions {
         std::fs::write(&source, "hello").unwrap();
         std::fs::create_dir(&destination).unwrap();
         let error = copy_import(&source, &destination).unwrap_err();
-        assert_eq!(
-            error.code(),
-            Some(sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS)
-        );
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS);
     }
 
     #[test]
@@ -608,6 +602,6 @@ mod failure_regressions {
             serde_json::Value::Null,
         )]))
         .unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
     }
 }

@@ -4,6 +4,30 @@ use std::error::Error;
 
 use super::{ExtractionDiagnostic, ExtractionDiagnosticKind};
 
+impl sc_error::Detail for ExtractionDiagnostic {
+    fn field(&self) -> (&'static str, sc_error::Field) {
+        use sc_error::Field;
+        let kind = match self.kind {
+            ExtractionDiagnosticKind::Unsupported => "unsupported",
+            ExtractionDiagnosticKind::Ambiguous => "ambiguous",
+            ExtractionDiagnosticKind::NotObserved => "not_observed",
+            ExtractionDiagnosticKind::Malformed => "malformed",
+        };
+        (
+            "extraction",
+            Field::Object(vec![
+                ("code".into(), self.code.wire().into()),
+                ("kind".into(), kind.into()),
+                ("message".into(), self.message.clone().into()),
+                (
+                    "occurrence".into(),
+                    self.occurrence.map(|index| index.0).into(),
+                ),
+            ]),
+        )
+    }
+}
+
 pub(crate) fn invalid_request(message: impl Into<String>) -> crate::ComposeError {
     crate::codes::err_extract_invalid_request(message.into())
 }
@@ -166,10 +190,7 @@ mod tests {
             None,
         );
         assert_eq!(raw.message(), "different");
-        assert_eq!(
-            raw.code(),
-            Some(crate::codes::ERR_EXTRACT_RAW_STATIC_MISMATCH)
-        );
+        assert_eq!(raw.code(), crate::codes::ERR_EXTRACT_RAW_STATIC_MISMATCH);
         let xml = super::map_raw_text(
             RawTextMatchError::AmbiguousDelimiter {
                 span: None,
@@ -179,7 +200,7 @@ mod tests {
             &super::XML.shape,
             Some("$.item[0]"),
         );
-        assert_eq!(xml.code(), Some(crate::codes::ERR_EXTRACT_AMBIGUOUS));
+        assert_eq!(xml.code(), crate::codes::ERR_EXTRACT_AMBIGUOUS);
     }
     #[test]
     fn adapter_message_keeps_native_wording_without_code_prefix() {

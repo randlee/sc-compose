@@ -133,7 +133,7 @@ mod typed_source_tests {
             "[[report]]\nid = '../escape'\nkind = 'test'\nproducer = 'test'\nrequired = false\nentrypoint = 'reports/latest/test/index.html'\nmetadata = 'reports/latest/test/report.json'\n",
         );
         let error = super::load_report_catalog(&root).unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.class(), sc_composer::codes::CONFIG);
         assert_eq!(error.to_string(), "invalid report catalog output");
         assert!(

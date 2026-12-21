@@ -22,3 +22,30 @@ fn committed_snapshots_refuse_to_replace_existing_files() {
     assert!(std::panic::catch_unwind(|| catalog_json::assert_snapshot(&path, &changed)).is_err());
     assert_eq!(std::fs::read_to_string(path).unwrap(), original);
 }
+
+#[test]
+fn sc_error_catalog_matches_the_committed_file() {
+    catalog_json::assert_snapshot(
+        &catalog_json::errors_path(env!("CARGO_MANIFEST_DIR"), "sc-error.errors.json"),
+        &catalog_json::catalog_value(&sc_error::standard::CATALOG),
+    );
+}
+
+#[test]
+fn sc_error_schema_required_keys_match_the_document() {
+    let schema: serde_json::Value =
+        serde_json::from_str(include_str!("../../sc-error/schema/error-1.json")).unwrap();
+    let error = sc_error::Error::argument("format", "json", "xml");
+    let text = error.to_json();
+    let document: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let required = schema["required"].as_array().unwrap();
+    assert_eq!(required.len(), document.as_object().unwrap().len());
+    let mut previous = 0;
+    for key in required {
+        let key = key.as_str().unwrap();
+        assert!(document.get(key).is_some(), "{key}");
+        let offset = text.find(&format!("\"{key}\":")).unwrap();
+        assert!(offset >= previous, "key order: {key}");
+        previous = offset;
+    }
+}

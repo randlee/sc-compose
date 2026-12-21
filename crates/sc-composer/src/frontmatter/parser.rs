@@ -263,7 +263,7 @@ mod tests {
     fn closing_delimiter_with_trailing_whitespace_still_fails() {
         let error = parse_template_document("---\nmetadata: {}\n--- \nbody").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
     }
 
     #[test]
@@ -318,7 +318,7 @@ mod declaration_location_tests {
         let name = crate::VariableName::new("missing").unwrap();
         assert!(required_variable_location(source, &name).is_none());
         let error = parse_template_document(source).unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
         let native = error
             .source()
             .unwrap()

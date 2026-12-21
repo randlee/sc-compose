@@ -152,7 +152,7 @@ mod tests {
             parse_variable_entry("missing-separator")
                 .unwrap_err()
                 .code(),
-            Some(crate::codes::ERR_CONFIG_PARSE)
+            crate::codes::ERR_CONFIG_PARSE
         );
     }
 
@@ -167,7 +167,7 @@ mod tests {
 
         let error = environment_entries(entries, "SC_").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
         assert!(error.message().contains("SC_VALUE"));
         assert!(error.message().contains("not valid Unicode"));
     }
@@ -195,7 +195,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
         assert!(error.message().contains("SC_VALUE"));
     }
 }

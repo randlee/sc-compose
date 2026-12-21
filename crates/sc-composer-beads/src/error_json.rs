@@ -65,7 +65,7 @@ impl crate::BeadDiagnostic {
     /// Retain a refused receipt's structured diagnostic when available.
     #[must_use]
     pub fn refused(error: &BeadComposeError) -> Option<Self> {
-        match error.code()? {
+        match error.code() {
             code if code == codes::BEADS_GRAPH_ID_INVALID => Self::graph_id_invalid(error),
             code if code == codes::BEADS_GRAPH_PLAN_PATH_INVALID => Some(error_envelope(error)),
             _ => None,
@@ -76,7 +76,7 @@ impl crate::BeadDiagnostic {
     /// Returns `None` for errors outside the identifier-refusal contract.
     #[must_use]
     pub fn graph_id_invalid(error: &BeadComposeError) -> Option<Self> {
-        if error.code() != Some(codes::BEADS_GRAPH_ID_INVALID) {
+        if error.code() != codes::BEADS_GRAPH_ID_INVALID {
             return None;
         }
         let field = error.detail::<crate::GraphIdField>()?;

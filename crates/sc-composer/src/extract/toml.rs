@@ -171,7 +171,7 @@ mod tests {
             &[],
         );
         let error = extract_toml(&request).unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_EXTRACT_TOML_MALFORMED));
+        assert_eq!(error.code(), crate::codes::ERR_EXTRACT_TOML_MALFORMED);
     }
 
     #[test]

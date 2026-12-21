@@ -222,7 +222,7 @@ mod tests {
     fn malformed_directive_returns_a_stable_parse_diagnostic() {
         let error = inspect_template_directives(br#"{% include "unterminated %}"#).unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.class(), crate::codes::CONFIG);
         assert!(matches!(
             crate::recovery_hints(&error).first().map(|hint| &hint.kind),
@@ -234,7 +234,7 @@ mod tests {
     fn invalid_utf8_returns_a_stable_read_diagnostic() {
         let error = inspect_template_directives(b"hello \xff").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READ));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_READ);
         assert_eq!(error.class(), crate::codes::CONFIG);
         assert!(matches!(
             crate::recovery_hints(&error).first().map(|hint| &hint.kind),

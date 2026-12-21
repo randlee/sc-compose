@@ -388,7 +388,7 @@ mod tests {
         {
             let config = error;
             assert_eq!(config.class(), crate::codes::CONFIG);
-            assert_eq!(config.code(), Some(crate::codes::ERR_CONFIG_READ));
+            assert_eq!(config.code(), crate::codes::ERR_CONFIG_READ);
         }
     }
 

@@ -20,7 +20,7 @@ pub(super) fn resolve_include_path(
         .join(include_target);
     match canonicalize_include(&relative_candidate, root, allowed_roots, stack) {
         Ok(path) => return Ok(path),
-        Err(error) if error.code() == Some(codes::ERR_INCLUDE_NOT_FOUND) => {}
+        Err(error) if error.code() == codes::ERR_INCLUDE_NOT_FOUND => {}
         Err(error) => return Err(error),
     }
 

@@ -77,7 +77,10 @@ fn macro_output_has_the_same_data_and_behaviour_as_the_hand_expansion() {
         by_hand::graph_cycle("n", "e"),
     );
     assert_eq!(a.message(), b.message());
-    assert_eq!(a.hint(), b.hint());
+    assert_eq!(
+        a.fields().hints.pop().unwrap_or_default(),
+        b.fields().hints.pop().unwrap_or_default()
+    );
     assert_eq!(a.message(), "graph has a cycle through n");
 }
 

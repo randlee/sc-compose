@@ -22,7 +22,7 @@ fn artifact_publish_error_preserves_typed_output_source() {
         Path::new("reports/smoke"),
     )
     .unwrap_err();
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
     assert_eq!(error.class(), sc_composer::codes::CONFIG);
     assert_eq!(
         error.to_string(),
@@ -57,7 +57,7 @@ fn artifact_publish_path_rejects_parent_escaped_artifact() {
     )
     .unwrap_err();
 
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
     assert_eq!(error.class(), sc_composer::codes::CONFIG);
     assert_eq!(
         error.to_string(),
@@ -78,7 +78,7 @@ fn artifact_publish_path_rejects_empty_remainder_at_report_root() {
     )
     .unwrap_err();
 
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
     assert_eq!(error.class(), sc_composer::codes::CONFIG);
     assert_eq!(
         error.to_string(),
@@ -100,7 +100,7 @@ fn artifact_publish_path_rejects_absolute_artifact_at_manifest_surface() {
     let error =
         artifact_publish_path("smoke", &artifact, &latest_report_root, &publish_root).unwrap_err();
 
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
     assert_eq!(error.class(), sc_composer::codes::CONFIG);
     assert!(
         error
@@ -224,7 +224,7 @@ fn publish_manifest_error_messages_and_sources_stay_compatible() {
 
     fn check<E: Error + 'static>(error: &sc_error::Error, message: &str, code: sc_error::Code) {
         assert_eq!(error.to_string(), message);
-        assert_eq!(error.code(), Some(code));
+        assert_eq!(error.code(), code);
         assert_eq!(
             error.class(),
             if code == sc_composer::codes::ERR_RENDER_WRITE {

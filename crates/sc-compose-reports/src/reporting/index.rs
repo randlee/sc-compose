@@ -202,7 +202,7 @@ mod typed_source_tests {
         )
         .unwrap_err();
         let expected_path = root.join(&metadata);
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.class(), sc_composer::codes::CONFIG);
         assert_eq!(
             error.to_string(),

@@ -301,6 +301,19 @@ pub struct OutputCheckError {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+impl sc_error::Detail for OutputCheckError {
+    fn field(&self) -> (&'static str, sc_error::Field) {
+        use sc_error::Field;
+        let diagnostics = crate::ValidationDiagnostics(self.diagnostics.clone())
+            .field()
+            .1;
+        (
+            "output_check",
+            Field::Object(vec![("diagnostics".into(), diagnostics)]),
+        )
+    }
+}
+
 impl OutputCheckError {
     /// Attach the pass whose final output was rejected, when rendering used
     /// stacked passes. The parser location remains the authoritative source
@@ -332,7 +345,9 @@ impl From<OutputCheckError> for sc_error::Error {
             Some(diagnostic) => {
                 Self::from_code(diagnostic.code, &diagnostic.message).with_source(error)
             }
-            None => Self::uncoded(crate::codes::RENDER, error.to_string()),
+            None => {
+                Self::internal("checked-render rejection carries no diagnostic").with_source(error)
+            }
         }
     }
 }

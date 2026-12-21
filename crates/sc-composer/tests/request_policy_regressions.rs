@@ -167,7 +167,7 @@ fn literal_init_has_same_parent_confinement_as_frontmatter_init() {
     let frontmatter_error = frontmatter_init(&link, false, true).unwrap_err();
     assert_eq!(
         frontmatter_error.code(),
-        Some(sc_composer::codes::ERR_RESOLVE_ESCAPE)
+        sc_composer::codes::ERR_RESOLVE_ESCAPE
     );
     let passes = [TemplateInitPass::try_new(1, [("name".into(), "literal".into())]).unwrap()];
     let error = template_init(

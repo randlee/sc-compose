@@ -968,10 +968,7 @@ pub(crate) mod tests {
             &runner,
         ))
         .expect_err("a missing allowed root is invalid");
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::BEADS_TEMPLATE_PATH_INVALID)
-        );
+        assert_eq!(error.code(), crate::codes::BEADS_TEMPLATE_PATH_INVALID);
         assert_eq!(
             error.message(),
             crate::codes::beads_template_path_invalid(
@@ -987,10 +984,7 @@ pub(crate) mod tests {
             &runner,
         ))
         .expect_err("a file cannot be an allowed root");
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::BEADS_TEMPLATE_PATH_INVALID)
-        );
+        assert_eq!(error.code(), crate::codes::BEADS_TEMPLATE_PATH_INVALID);
         assert_eq!(
             error.message(),
             crate::codes::beads_template_path_invalid(
@@ -1009,7 +1003,7 @@ pub(crate) mod tests {
         .unwrap_err();
         assert_eq!(
             outside.code(),
-            Some(crate::codes::BEADS_OUTPUT_OUTSIDE_WORKING_DIR)
+            crate::codes::BEADS_OUTPUT_OUTSIDE_WORKING_DIR
         );
     }
 
@@ -1024,7 +1018,7 @@ pub(crate) mod tests {
         let output = parent.join("rendered.formula.toml");
 
         let error = super::normalize_output(&output).expect_err("missing parent must be rejected");
-        assert_eq!(error.code(), Some(crate::codes::BEADS_OUTPUT_PATH_INVALID));
+        assert_eq!(error.code(), crate::codes::BEADS_OUTPUT_PATH_INVALID);
         let rule = error
             .detail::<crate::error::PathRule>()
             .expect("output path rule")
@@ -1143,7 +1137,7 @@ pub(crate) mod tests {
             let mut diagnostics = Vec::new();
             let receipt =
                 super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
-                    assert_eq!(error.code(), Some(crate::codes::BEADS_GRAPH_APPLY_FAILED));
+                    assert_eq!(error.code(), crate::codes::BEADS_GRAPH_APPLY_FAILED);
                     assert!(!error.to_string().contains(".sc-compose-input-"));
                     diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
                 })
@@ -1226,10 +1220,7 @@ pub(crate) mod tests {
             let mut diagnostics = Vec::new();
             let receipt =
                 super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
-                    assert_eq!(
-                        error.code(),
-                        Some(crate::codes::BEADS_GRAPH_PLAN_PATH_INVALID)
-                    );
+                    assert_eq!(error.code(), crate::codes::BEADS_GRAPH_PLAN_PATH_INVALID);
                     assert!(error.message().contains(&*public.display().to_string()));
                     diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
                 })
@@ -1264,10 +1255,7 @@ pub(crate) mod tests {
         ]);
         let mut diagnostics = Vec::new();
         let receipt = super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
-            assert_eq!(
-                error.code(),
-                Some(crate::codes::BEADS_GRAPH_PARENT_NOT_FOUND)
-            );
+            assert_eq!(error.code(), crate::codes::BEADS_GRAPH_PARENT_NOT_FOUND);
             assert_eq!(
                 error.message(),
                 crate::codes::beads_graph_parent_not_found("nosuch").message()
@@ -1385,10 +1373,7 @@ pub(crate) mod tests {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("invalid process arguments must fail distinctly");
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::BEADS_PROCESS_ARGUMENT_INVALID)
-        );
+        assert_eq!(error.code(), crate::codes::BEADS_PROCESS_ARGUMENT_INVALID);
         assert!(
             error
                 .message()
@@ -1408,7 +1393,7 @@ pub(crate) mod tests {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("output limit must be a typed failure");
-        assert_eq!(error.code(), Some(crate::codes::BEADS_PROCESS_OUTPUT_LIMIT));
+        assert_eq!(error.code(), crate::codes::BEADS_PROCESS_OUTPUT_LIMIT);
         assert_eq!(
             error.message(),
             crate::error::process_output_limit(
@@ -1646,7 +1631,7 @@ pub(crate) mod tests {
         .map(|outcome| outcome.receipt)
         .expect_err("final output symlink must be rejected");
 
-        assert_eq!(error.code(), Some(crate::codes::BEADS_OUTPUT_PATH_SYMLINK));
+        assert_eq!(error.code(), crate::codes::BEADS_OUTPUT_PATH_SYMLINK);
         assert_eq!(
             fs::read_to_string(&target).expect("read target"),
             "keep this content"
@@ -1684,7 +1669,7 @@ pub(crate) mod tests {
         .map(|outcome| outcome.receipt)
         .expect_err("final output symlink must be rejected");
 
-        assert_eq!(error.code(), Some(crate::codes::BEADS_OUTPUT_PATH_SYMLINK));
+        assert_eq!(error.code(), crate::codes::BEADS_OUTPUT_PATH_SYMLINK);
         assert_eq!(
             fs::read_to_string(&target).expect("read target"),
             "keep this content"
@@ -1715,10 +1700,7 @@ pub(crate) mod tests {
         .map(|outcome| outcome.receipt)
         .expect_err("a NUL-poisoned bead variable value must be rejected");
 
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::BEADS_VARIABLE_VALUE_INVALID)
-        );
+        assert_eq!(error.code(), crate::codes::BEADS_VARIABLE_VALUE_INVALID);
         assert_eq!(
             error.message(),
             crate::error::variable_value_invalid("payload", "legit\u{0}withnul").message()
@@ -1960,7 +1942,7 @@ mod public_path_error_tests {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("non-UTF-8 path must be rejected");
-        assert_eq!(error.code(), Some(crate::codes::BEADS_PATH_NOT_UTF8));
+        assert_eq!(error.code(), crate::codes::BEADS_PATH_NOT_UTF8);
         assert_public(&error, "BEADS_PATH_NOT_UTF8");
         assert!(runner.calls.lock().expect("calls lock").is_empty());
         fs::remove_dir_all(root).expect("cleanup");

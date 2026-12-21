@@ -305,7 +305,7 @@ mod tests {
             output_dir: PathBuf::from("out"),
         };
         let error = super::discover_sources(&root, &source_set, "html").unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.class(), sc_composer::codes::CONFIG);
         assert_eq!(error.to_string(), "invalid source glob '['");
         assert!(
@@ -324,7 +324,7 @@ mod tests {
         let mut request = request("template.html.j2");
         request.glob = "[".to_owned();
         let error = crate::report_render_many(&root, &request).unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         let source = error.source().expect("whole render-many source");
         assert!(source.is::<sc_error::Error>());
         assert!(
@@ -342,7 +342,7 @@ mod tests {
         let error =
             super::discover_sources(&root.join("absent"), &request("template.html.j2"), "html")
                 .unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.class(), sc_composer::codes::CONFIG);
         assert_eq!(
             error.to_string(),
@@ -382,7 +382,7 @@ mod tests {
 
         let error = render_many(&root, &request("reports/templates/missing.html.j2")).unwrap_err();
 
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.class(), sc_composer::codes::CONFIG);
         assert_eq!(error.to_string(), "failed to resolve render-many template");
         assert!(std::error::Error::source(&error).is_some());
@@ -407,7 +407,7 @@ mod tests {
 
         let error = render_many(&root, &request("reports/templates/panel.html.j2")).unwrap_err();
 
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.class(), sc_composer::codes::CONFIG);
         assert_eq!(
             error.to_string(),
@@ -481,10 +481,7 @@ mod tests {
         let mut output_request = request("template.html.j2");
         output_request.glob = "docs/*.txt".to_owned();
         let output_error = render_many(&output_root, &output_request).unwrap_err();
-        assert_eq!(
-            output_error.code(),
-            Some(sc_composer::codes::ERR_RENDER_WRITE)
-        );
+        assert_eq!(output_error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_io_source(&output_error);
 
         let manifest_root = temp_root("render-many-manifest-write-failure");
@@ -499,10 +496,7 @@ mod tests {
         )
         .unwrap();
         let manifest_error = render_many(&manifest_root, &manifest_request).unwrap_err();
-        assert_eq!(
-            manifest_error.code(),
-            Some(sc_composer::codes::ERR_RENDER_WRITE)
-        );
+        assert_eq!(manifest_error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_io_source(&manifest_error);
 
         let metadata_root = temp_root("render-many-metadata-error");
@@ -511,10 +505,7 @@ mod tests {
         let mut metadata_request = request("template.html.j2");
         metadata_request.glob = "docs/*.toml".to_owned();
         let metadata_error = render_many(&metadata_root, &metadata_request).unwrap_err();
-        assert_eq!(
-            metadata_error.code(),
-            Some(sc_composer::codes::ERR_CONFIG_PARSE)
-        );
+        assert_eq!(metadata_error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(
             metadata_error.to_string(),
             "failed to load render-many source entry"
@@ -531,10 +522,7 @@ mod tests {
         let mut template_request = request("");
         template_request.glob = "docs/*.txt".to_owned();
         let template_error = render_many(&template_root, &template_request).unwrap_err();
-        assert_eq!(
-            template_error.code(),
-            Some(sc_composer::codes::ERR_CONFIG_PARSE)
-        );
+        assert_eq!(template_error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(
             template_error.to_string(),
             "failed to resolve render-many template"
