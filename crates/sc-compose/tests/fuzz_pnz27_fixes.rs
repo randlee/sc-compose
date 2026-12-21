@@ -107,3 +107,15 @@ fn raised_exception_text_does_not_repeat_the_message() {
         "ERR_RENDER_RAISED: boom: template raised an exception"
     );
 }
+
+#[test]
+fn unbound_variable_text_prints_the_location_once() {
+    let root = temp_root("pnz27-f6u");
+    write_file(&root.join("u.md"), "{{ u.x }}");
+    let (_, stderr) = stderr_of(&["render", "--file", "u.md"], &root);
+    let line = stderr.lines().next().unwrap();
+    assert_eq!(
+        line,
+        "ERR_VAL_UNBOUND_VARIABLE: undefined variable: u.x (u.md:1): undefined value"
+    );
+}

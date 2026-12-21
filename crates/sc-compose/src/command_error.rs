@@ -106,7 +106,14 @@ impl CommandError {
         let mut text = String::new();
         let mut seen: Vec<String> = Vec::new();
         for (index, link) in self.error.chain().enumerate() {
-            let link = link.to_string();
+            let mut link = link.to_string();
+            // A trailing "(in <location>)" that the printed text already shows is not repeated.
+            if let Some(start) = link.rfind(" (in ")
+                && link.ends_with(')')
+                && text.contains(&format!("({}", &link[start + 5..]))
+            {
+                link.truncate(start);
+            }
             if index > 0
                 && seen
                     .iter()
