@@ -579,7 +579,6 @@ pub fn render_loaded_template_with_json_escape_mode(
 
 #[cfg(test)]
 mod tests {
-    use std::error::Error as _;
     use std::path::Path;
     use std::str;
 
@@ -629,13 +628,9 @@ mod tests {
         let error = render_loaded_template(request).unwrap_err();
         assert_eq!(error.code(), crate::codes::ERR_RENDER_RAISED);
         assert_eq!(error.message(), "loaded failure");
-        let engine = error
-            .source()
-            .unwrap()
-            .downcast_ref::<minijinja::Error>()
-            .unwrap();
-        assert_eq!(engine.name(), Some("main.j2"));
-        assert_eq!(engine.line(), Some(2));
+        let location = error.detail::<crate::RenderLocation>().unwrap();
+        assert_eq!(location.template_name.as_deref(), Some("main.j2"));
+        assert_eq!(location.line, Some(2));
     }
 
     #[test]

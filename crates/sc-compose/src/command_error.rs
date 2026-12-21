@@ -59,16 +59,14 @@ impl CommandError {
         Self::new(library.unwrap_or_else(|| Error::usage(&text).with_message(text)))
     }
 
-    /// The existing render-engine skip applies while walking the full source chain.
+    /// The message, every link of the source chain, then the render site.
     fn chain_text(&self) -> String {
         let site = sc_composer::render_site(&self.error);
         let mut text = self.error.fields().message.to_owned();
         let mut source = self.error.source();
         while let Some(cause) = source {
-            if site.is_none() || !sc_composer::is_render_engine_cause(cause) {
-                text.push_str(": ");
-                text.push_str(&cause.to_string());
-            }
+            text.push_str(": ");
+            text.push_str(&cause.to_string());
             source = cause.source();
         }
         if let Some(site) = site {

@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - Error hints added for 107 codes.
 
 ### Changed
+- A render error's `cause` no longer repeats its message and engine location; `details.location` adds `site`, the `file:line` that plain output prints (null when unknown). `sc_composer::is_render_engine_cause` is removed (never released).
 - `validate` and `lint` print the `caused by:` and `recovery:` lines that their `--json` diagnostics carry. Codes, exit status and `--json` output are unchanged.
 - `yaml_serde` and `libyaml-rs` are removed from the dependency tree; every YAML read uses the one `sc-composer` decoder (`saphyr-parser`).
 - `sc-compose-config::load_workspace_from` validates directory workspaces for CLI and Beads-wheel request loading; `load_from` retains its existing path acceptance.

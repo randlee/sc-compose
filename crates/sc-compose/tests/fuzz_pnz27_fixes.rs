@@ -137,7 +137,7 @@ fn raised_exception_in_an_included_file_names_that_file_and_line() {
 }
 
 #[test]
-fn invalid_var_name_is_named_once_with_the_config_parse_code() {
+fn invalid_var_name_is_named_once_with_the_argument_code() {
     let root = temp_root("pnz27-f10");
     write_file(&root.join("m.md"), "x");
     let (_, stderr) = stderr_of(&["render", "--file", "m.md", "--var", "a b=1"], &root);
@@ -330,7 +330,7 @@ fn unbound_variable_in_an_included_file_is_reported_at_its_token() {
 }
 
 #[test]
-fn json_causes_preserve_engine_details_without_rewriting_the_message() {
+fn json_causes_never_repeat_the_message_or_the_engine_location() {
     let root = temp_root("pnz27-fuzz15");
     write_file(&root.join("syntax.md"), "x {{ a b }}\n");
     write_file(&root.join("filter.md"), "{{ a|nosuch }}\n");
@@ -338,27 +338,32 @@ fn json_causes_preserve_engine_details_without_rewriting_the_message() {
     write_file(&root.join("inner.md"), "q\n{{ nope( }}\n");
     write_file(&root.join("raise.md"), "{{ raise_exception(\"boom\") }}\n");
     let cases = [
-        ("syntax.md", "syntax error:"),
-        ("filter.md", "unknown filter:"),
-        ("nested.md", "syntax error:"),
-        ("raise.md", "invalid operation: boom (in raise.md:1)"),
+        ("syntax.md", "syntax.md", 1, serde_json::json!([])),
+        ("filter.md", "filter.md", 1, serde_json::json!([])),
+        ("nested.md", "inner.md", 2, serde_json::json!([])),
+        (
+            "raise.md",
+            "raise.md",
+            1,
+            serde_json::json!([{"message": "template raised an exception"}]),
+        ),
     ];
-    for (file, cause_prefix) in cases {
+    for (file, template, line, causes) in cases {
         let output = sc_compose()
             .current_dir(&root)
             .args(["render", "--file", file, "--json"])
             .run();
         let value = support::parse_stdout(&output);
         let diagnostic = &value["diagnostics"][0];
-        assert_eq!(diagnostic["schema"], "sc-error/1");
-        let source_links = diagnostic["cause"].as_array().unwrap();
+        assert_eq!(diagnostic["cause"], causes, "{file}: {value}");
+        let location = &diagnostic["details"]["location"];
+        assert_eq!(location["template"], template, "{file}: {value}");
+        assert_eq!(location["line"], line, "{file}: {value}");
         assert_eq!(
-            source_links.len(),
-            if file.contains("raise") { 2 } else { 1 },
+            location["site"],
+            format!("{template}:{line}"),
             "{file}: {value}"
         );
-        let cause = source_links[0]["message"].as_str().unwrap();
-        assert!(cause.starts_with(cause_prefix), "{file}: {cause}");
         let message = diagnostic["message"].as_str().unwrap();
         assert!(!message.contains("(in "), "{file}: {message}");
     }

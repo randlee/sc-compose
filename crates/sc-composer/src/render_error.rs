@@ -6,24 +6,20 @@ use std::path::Path;
 use crate::include::{ExpandedTemplate, SourceLocation};
 use crate::{ComposeError, ConfiningRoot, RenderLocation};
 
+/// The nested sources of an engine error whose own text and site the error already carries.
 #[derive(Debug)]
-pub(crate) struct RenderCause {
-    original: ComposeError,
-    rewritten: String,
-}
+struct EngineCause(minijinja::Error);
 
-impl fmt::Display for RenderCause {
+impl fmt::Display for EngineCause {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.rewritten)
+        self.0
+            .source()
+            .map_or(Ok(()), |source| write!(f, "{source}"))
     }
 }
-impl StdError for RenderCause {
+impl StdError for EngineCause {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        self.original.source().and_then(|source| {
-            source
-                .downcast_ref::<Self>()
-                .map_or_else(|| source.source(), Self::source)
-        })
+        self.0.source().and_then(StdError::source)
     }
 }
 
@@ -36,11 +32,9 @@ pub(crate) fn coded_engine_error(
 ) -> ComposeError {
     let line = engine.line();
     let offset = engine.range().map(|range| range.start);
-    // The message is sc-compose's own text; the location lives in `RenderLocation` and the
-    // engine error stays as the source.
-    let mut error = sc_error::Error::from_code(code, &message)
-        .with_message(message)
-        .with_source(engine);
+    // The message is the engine's text and the site lives in `RenderLocation`; only the engine
+    // error's nested sources stay as causes.
+    let error = sc_error::Error::from_code(code, &message).with_message(message);
     if let Some((line, line_text)) = line.and_then(|line| {
         line.checked_sub(1)
             .and_then(|index| source.split_inclusive('\n').nth(index))
@@ -55,7 +49,7 @@ pub(crate) fn coded_engine_error(
             .and_then(|offset| offset.checked_sub(line_start))
             .and_then(|within| line_text.get(..within))
             .map(|prefix| prefix.chars().count() + 1);
-        error = error.with_detail(RenderLocation {
+        let error = error.with_detail(RenderLocation {
             template_name: Some(template_name.to_owned()),
             line: Some(line),
             column,
@@ -64,8 +58,12 @@ pub(crate) fn coded_engine_error(
             pass_input_path: None,
             pass: None,
         });
+        return match engine.source() {
+            Some(_) => error.with_source(EngineCause(engine)),
+            None => error,
+        };
     }
-    error
+    error.with_source(engine)
 }
 
 pub(crate) fn located(
@@ -101,7 +99,7 @@ pub(crate) fn located(
     let error = error.with_detail(crate::IncludeChain(source.include_chain.clone()));
     detail.line = Some(source.line);
     detail.source = Some(source);
-    relocate(error, detail)
+    error.with_detail(detail)
 }
 
 pub(crate) fn in_pass_input(
@@ -117,7 +115,7 @@ pub(crate) fn in_pass_input(
     }
     detail.pass = Some(pass);
     detail.pass_input_path = template_path.map(Path::to_owned);
-    relocate(error, detail)
+    error.with_detail(detail)
 }
 
 /// The `file:line` where a render error occurred, printed once after its message: the
@@ -127,52 +125,12 @@ pub fn render_site(error: &ComposeError) -> Option<String> {
     site(error.detail::<RenderLocation>()?)
 }
 
-fn site(location: &RenderLocation) -> Option<String> {
+pub(crate) fn site(location: &RenderLocation) -> Option<String> {
     let (name, line) = (location.template_name.as_deref()?, location.line?);
     Some(match location.pass {
         Some(pass) => sc_error::fill(crate::messages::OF_THE_PASS, &[&name, &line, &pass]),
         None => format!("{name}:{line}"),
     })
-}
-
-/// Whether a link of a render error's chain is the engine's own error, whose text and location
-/// the message and [`render_site`] replace.
-#[must_use]
-pub fn is_render_engine_cause(link: &(dyn StdError + 'static)) -> bool {
-    link.is::<RenderCause>() || link.is::<minijinja::Error>()
-}
-
-/// Replaces the error's location with `location`, and the engine's own location in its cause.
-pub(crate) fn relocate(error: ComposeError, location: RenderLocation) -> ComposeError {
-    let old = error.detail::<RenderLocation>().and_then(site);
-    let (Some(old), Some(new), Some(cause)) = (old, site(&location), error.source()) else {
-        return error;
-    };
-    let rewritten = replace_engine_location(&cause.to_string(), &old, &new);
-    let cause = RenderCause {
-        original: error.clone(),
-        rewritten,
-    };
-    error.with_detail(location).with_source(cause)
-}
-
-fn replace_engine_location(message: &str, old: &str, replacement: &str) -> String {
-    let needle = format!("{old})");
-    let found = message
-        .rmatch_indices(&needle)
-        .map(|(start, _)| start)
-        .find(|&start| {
-            let before = &message[..start];
-            before.ends_with('(') || before.ends_with("(in ")
-        });
-    match found {
-        Some(start) => format!(
-            "{}{replacement}){}",
-            &message[..start],
-            &message[start + needle.len()..]
-        ),
-        None => message.to_owned(),
-    }
 }
 
 #[cfg(test)]
@@ -195,39 +153,32 @@ mod tests {
             .render_named("inline", "{{ broken", ())
             .unwrap_err();
         let before = error.detail::<crate::RenderLocation>().unwrap().clone();
-        let error = super::relocate(error, moved(&before));
+        assert!(error.source().is_none(), "the engine text is the message");
+        let error = super::in_pass_input(error, 2, None);
         let after = error.detail::<crate::RenderLocation>().unwrap();
-        assert_eq!(after.template_name.as_deref(), Some("source.j2"));
-        assert_eq!(after.line, Some(7));
+        assert_eq!(after.template_name.as_deref(), Some("inline"));
+        assert_eq!(after.line, before.line);
         assert_eq!(after.column, before.column);
-        assert!(!error.message().contains("source.j2"));
-        assert_eq!(super::render_site(&error).as_deref(), Some("source.j2:7"));
-        assert!(error.source().unwrap().to_string().contains("source.j2:7"));
-    }
-
-    fn moved(before: &crate::RenderLocation) -> crate::RenderLocation {
-        crate::RenderLocation {
-            template_name: Some("source.j2".to_owned()),
-            line: Some(7),
-            ..before.clone()
-        }
+        assert_eq!(after.pass, Some(2));
+        assert_eq!(
+            super::render_site(&error).as_deref(),
+            Some("inline:1 of the pass 2 input")
+        );
     }
 
     #[test]
-    fn relocated_engine_cause_is_not_duplicated_after_repeated_relocation() {
+    fn raised_error_nested_source_survives_two_relocations() {
         let error = Renderer::new()
-            .render_named("inline", "{{ broken", ())
+            .render_named("inline", "{{ raise_exception('stop') }}", ())
             .unwrap_err();
-        let location = moved(error.detail::<crate::RenderLocation>().unwrap());
-        let error = super::relocate(error, location.clone());
-        for error in [error.clone(), super::relocate(error, location)] {
-            let cause = error.source().unwrap();
-            assert!(cause.to_string().contains("source.j2:7"));
-            assert!(
-                cause.source().is_none(),
-                "duplicate engine error in cause chain"
-            );
-        }
+        let error = super::in_pass_input(super::in_pass_input(error, 2, None), 3, None);
+        assert_eq!(
+            error.detail::<crate::RenderLocation>().unwrap().pass,
+            Some(3)
+        );
+        let cause = error.source().unwrap();
+        assert_eq!(cause.to_string(), "template raised an exception");
+        assert!(cause.source().is_none());
     }
 
     #[test]

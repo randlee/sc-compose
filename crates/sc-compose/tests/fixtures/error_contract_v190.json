@@ -20,7 +20,8 @@
                 "line_text": "{{ bad syntax }}\n",
                 "path": "<ROOT>/child.md",
                 "pass_input_path": null,
-                "pass": null
+                "pass": null,
+                "site": "child.md:2"
               },
               "include_chain": [
                 "<ROOT>/main.md",
@@ -30,11 +31,7 @@
             "hints": [
               "Fix the template at the reported location."
             ],
-            "cause": [
-              {
-                "message": ""
-              }
-            ]
+            "cause": []
           }
         ],
         "payload": {},
@@ -60,7 +57,8 @@
                 "line_text": "{{ missing.field }}\n",
                 "path": "<ROOT>/child.md",
                 "pass_input_path": null,
-                "pass": null
+                "pass": null,
+                "site": "child.md:2"
               },
               "include_chain": [
                 "<ROOT>/main.md",
@@ -70,11 +68,7 @@
             "hints": [
               "Provide a value for the variable in the input variables, or give it a default in frontmatter."
             ],
-            "cause": [
-              {
-                "message": ""
-              }
-            ]
+            "cause": []
           }
         ],
         "payload": {},
@@ -870,7 +864,8 @@
                 "line_text": null,
                 "path": "<ROOT>/deep.json.j2",
                 "pass_input_path": "<ROOT>/deep.json.j2",
-                "pass": null
+                "pass": null,
+                "site": null
               },
               "output_check": {
                 "diagnostics": [
@@ -1274,7 +1269,8 @@
                 "line_text": null,
                 "path": "<ROOT>/text.md.j2",
                 "pass_input_path": "<ROOT>/text.md.j2",
-                "pass": null
+                "pass": null,
+                "site": null
               },
               "output_check": {
                 "diagnostics": [
@@ -1550,7 +1546,8 @@
                 "line_text": "{{ raise_exception(\"channel must be stable or beta, got: \" ~ channel) }}\n",
                 "path": "<ROOT>/examples/release-checklist.md.j2",
                 "pass_input_path": null,
-                "pass": null
+                "pass": null,
+                "site": "examples/release-checklist.md.j2:16"
               },
               "include_chain": [
                 "<ROOT>/examples/release-checklist.md.j2"
@@ -1560,9 +1557,6 @@
               "Satisfy the condition the template's own message describes, then render again."
             ],
             "cause": [
-              {
-                "message": ""
-              },
               {
                 "message": ""
               }

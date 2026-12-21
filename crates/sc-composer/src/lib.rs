@@ -134,7 +134,7 @@ pub use render_check::{
     RenderCheckMeta, RenderCheckReport, check_composed_output, check_rendered_output,
     check_rendered_output_with_meta,
 };
-pub use render_error::{is_render_engine_cause, render_site};
+pub use render_error::render_site;
 #[doc(inline)]
 pub use renderer::{
     JsonEscapeMode, LoadedTemplateRequest, NamedTemplateAsset, RenderedArtifact, Renderer,
@@ -209,10 +209,10 @@ mod tests {
 
     #[test]
     fn render_error_preserves_source_and_backtrace() {
-        let error = render_template("{{ broken", json!({})).unwrap_err();
+        let error = render_template("{{ raise_exception('stop') }}", json!({})).unwrap_err();
         assert!(error.source().is_some());
         let debug = format!("{error:?}");
-        assert!(debug.contains("ERR_RENDER_TEMPLATE") && debug.contains(error.message()));
+        assert!(debug.contains("ERR_RENDER_RAISED") && debug.contains(error.message()));
     }
 
     #[test]

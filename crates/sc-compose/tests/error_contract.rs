@@ -1,4 +1,5 @@
 //! CLI error values captured once from 09672ed4, before the ADR-0029 conversion.
+//! The fixture started from v1.9.0 and now records the 1.10.0 document shape.
 //!
 //! `{root}` is substituted literally in argv, file contents and symlink targets.
 //! Its forward-slash spelling also works inside JSON request files on Windows.
@@ -556,14 +557,12 @@ fn coverage_names_real_cases_and_known_codes() {
 #[test]
 fn windows_cause_separators_become_forward_slashes() {
     let mut cause = json!([
-        {"message":"invalid operation: x (in examples\\release-checklist.md.j2:16)"},
         {"schema":"sc-error/1","message":"nested", "cause":[{"message":"in examples\\a.j2:1"}]}
     ]);
     slash_separators(&mut cause, true);
     assert_eq!(
         cause,
         json!([
-            {"message":"invalid operation: x (in examples/release-checklist.md.j2:16)"},
             {"schema":"sc-error/1","message":"nested", "cause":[{"message":"in examples/a.j2:1"}]}
         ])
     );

@@ -187,13 +187,14 @@ fn later_pass_raise_exception_json_includes_pass_location() {
     );
     assert!(location(diagnostic)["line"].is_null());
     assert!(location(diagnostic)["column"].is_null());
-    // The verbatim document preserves engine and native causes; human rendering skips the engine copy.
+    assert_eq!(
+        location(diagnostic)["site"],
+        "multi.j2:2 of the pass 2 input"
+    );
+    // The engine text is the message and its site is in the location; only the nested cause stays.
     assert_eq!(
         diagnostic["cause"],
-        serde_json::json!([
-            {"message":"invalid operation: pass2 (in multi.j2:2 of the pass 2 input)"},
-            {"message":"template raised an exception"}
-        ])
+        serde_json::json!([{"message":"template raised an exception"}])
     );
     let text = sc_compose()
         .args(["render", "--root"])

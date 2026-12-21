@@ -42,6 +42,7 @@ fn render_location_detail_emits_every_field() {
             "template": "child.j2", "line": 3, "column": 7,
             "line_text": "{{ missing }}", "path": "child.j2",
             "pass_input_path": "pass-input.j2", "pass": 2,
+            "site": "child.j2:99 of the pass 2 input",
         })
     );
     let unlocated = RenderLocation {
@@ -52,6 +53,7 @@ fn render_location_detail_emits_every_field() {
     assert_eq!(value["line"], Value::Null);
     assert_eq!(value["column"], Value::Null);
     assert_eq!(value["path"], "pass-input.j2");
+    assert_eq!(value["site"], "child.j2:99 of the pass 2 input");
     assert!(value.get("line").is_some());
     assert!(value.get("column").is_some());
 }

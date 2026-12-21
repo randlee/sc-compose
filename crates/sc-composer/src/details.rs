@@ -64,6 +64,7 @@ impl sc_error::Detail for RenderLocation {
                     self.pass_input_path.as_deref().into(),
                 ),
                 ("pass".into(), self.pass.map(usize::from).into()),
+                ("site".into(), crate::render_error::site(self).into()),
             ]),
         )
     }

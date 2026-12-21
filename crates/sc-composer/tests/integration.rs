@@ -400,7 +400,8 @@ fn compose_with_observer_emits_single_render_failure_event_for_multi_pass_errors
     )
     .unwrap_err();
 
-    assert!(std::error::Error::source(&error).is_some());
+    assert!(std::error::Error::source(&error).is_none());
+    assert!(sc_composer::render_site(&error).is_some());
     assert_eq!(observer.render.len(), 1);
     assert_eq!(observer.render[0].rendered_bytes, None);
 }

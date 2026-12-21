@@ -160,7 +160,8 @@ def _io_cause(code: int, kind: str):
 def _render_details(root: Path, filename: str, line_text: str):
     path = str(root / filename)
     return {"location": {"template": filename, "line": 1, "column": 4, "line_text": line_text,
-                         "path": path, "pass_input_path": None, "pass": None}, "include_chain": [path]}
+                         "path": path, "pass_input_path": None, "pass": None, "site": f"{filename}:1"},
+            "include_chain": [path]}
 
 
 def _expected(row: str, root: Path):
@@ -188,10 +189,7 @@ def _expected(row: str, root: Path):
         filename = "r.md.j2" if raised else "s.md.j2"
         line = "{{ raise_exception('boom') }}" if raised else "{{ broken"
         message = "boom" if raised else "syntax error: unexpected end of input, expected end of variable block"
-        source = "invalid operation: boom" if raised else message
-        cause = [{"message": f"{source} (in {filename}:1)"}]
-        if raised:
-            cause.append({"message": "template raised an exception"})
+        cause = [{"message": "template raised an exception"}] if raised else []
         return {"schema": "sc-error/1", "code": code, "class": "RENDER", "severity": "error", "message": message,
                 "details": _render_details(root, filename, line), "hints": [_CATALOG[code]], "cause": cause}
     if row == "_var_file_big_integer":
