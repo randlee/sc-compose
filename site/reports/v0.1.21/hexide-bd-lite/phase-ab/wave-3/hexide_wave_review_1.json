@@ -1,0 +1,38 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "conservative",
+  "scope": [
+    "sc-composer-beads",
+    "examples/beads/release-under-epic",
+    ".claude/skills/reports-init",
+    "CHANGELOG.md"
+  ],
+  "frozen_head": "fc4ffa44a542978a3fc4d2d58e4f56c45628a580",
+  "crates": [],
+  "net_line_delta": -2,
+  "lines_removable_by_crate": {
+    "sc-composer-beads": 0
+  },
+  "area_verdicts": {
+    "1_deep_details_panic_fix": "clean: BeadDiagnostic::from_error no longer expects the error document to parse; when details exceed the serde_json depth limit the details field is None and the complete ErrorDocument is still retained in `error`. Non-empty-object filter unchanged; the new test is deterministic (127-deep Field list) and asserts both outcomes",
+    "2_example_release_formula": "clean: release.formula.toml.j2 now declares pass: 2 and required_variables: version, matching its {{{ version }}} triple-brace delimiters; request.json supplies version; v170 corpus holds its own frozen copy, so the SHA in its .origin file is only checked against the corpus copy and is unaffected",
+    "3_reports_init_asset_removal": "clean: assets/reports.toml.j2 deleted; no file in the tree references it (SKILL.md names the generated reports/catalog/reports.toml, which sc-compose reports init produces)"
+  },
+  "rh1_gate_edit_audit": "gate-bearing files in c0b5cb9f..fc4ffa44: none touched (no sc-lint.toml, boundaries/*.toml, Cargo.toml, CI or test-config edits); no added #[allow], #[ignore], should_panic, skip or xfail. The only test edit is one added unit test in error_json.rs. Not independently verified: the tests were not run.",
+  "not_reviewed": [
+    {
+      "what": "execution of the new from_error test and the release example CLI tests",
+      "why": "conservative read-only review; builds not run, so that 127 nested lists exceed the parser depth limit is read from the test, not observed"
+    },
+    {
+      "what": "exact sc-lint line counts",
+      "why": "sc-lint not run; net_line_delta -2 is a local count of non-blank non-comment production lines in error_json.rs (6 removed, 4 added); the other changed files are data or docs"
+    }
+  ],
+  "findings": [],
+  "checked_clean": [
+    "no remaining .expect/.unwrap on the error document in error_json.rs",
+    "no references to the deleted reports.toml.j2 asset",
+    "CHANGELOG Fixed entry matches the behavior (cosmetic blank line before the list not gating)"
+  ]
+}

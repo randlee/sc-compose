@@ -1,0 +1,76 @@
+{
+ "reviewer": "hexide-bd-architect arch-comp",
+ "mode": "triage",
+ "scope": [
+  "c0b5cb9f6368ddb162d9839561b319c2387ac14c...fc4ffa44a542978a3fc4d2d58e4f56c45628a580"
+ ],
+ "frozen_head": "fc4ffa44a542978a3fc4d2d58e4f56c45628a580",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2690,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5104,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 689,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 576,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2097,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12565,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6649,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 789,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error",
+   "lines": 912,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 0
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "triage": [],
+ "overages": [],
+ "limit_changes": [],
+ "summary": "Wave 3 is clean: no findings from the hexide review or the quality review, both at fc4ffa44a542978a3fc4d2d58e4f56c45628a580. No further wave is needed.\n\nDecider: arch-comp in comp-phase-ab.wave3_end-hexide_wave_triage.\n\n| measure | value |\n|---|---|\n| net production lines, wave 3 | -6 |\n| sum of line budgets | 0 |\n| dev design questions | 0 reached the architect |\n| findings triaged, wave 3 | 0 |\n| fix beads, wave 3 | 0 |\n\nThe wave held one merge of integrate/phase-ab and one fix (comp-phase-ab.wave3-fix_deep_details), which I checked against its design. The wave-3 PR #1269 is the first to give wave 2's code a CI run; its result was not in when this was written, and landing waits for it.\n\nDiscrepancies: comp-phase-ab.258 still waits for the owner's approval of the wording.\n\nRemoval accounting for the phase. Landed lines are counted per fix bead from git without tests, not by sc-lint, and shared by estimate.\n\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| docs | 139709 | 0 | 0 | 0 | 139666 |\n| release-tooling | 429 | 0 | 0 | 0 | 429 |\n| sc-compose | 186 | 4 | 42 | 0 | 134 |\n| sc-compose-config | 59 | 0 | 0 | 0 | 59 |\n| sc-compose-packs | 68 | 36 | 32 | 0 | 0 |\n| sc-compose-py | 121 | 28 | 49 | 0 | 30 |\n| sc-compose-reports | 187 | 26 | 0 | 0 | 158 |\n| sc-composer | 450 | 311 | 12 | 0 | 164 |\n| sc-composer-beads | 274 | 14 | 41 | 0 | 217 |\n| sc-composer-beads-python | 16 | -42 | 0 | 0 | 0 |\n| sc-error | 75 | 89 | 23 | 0 | 0 |\n\n| finding | call | fix bead | reason |\n|---|---|---|---|\n| none | | | |"
+}
