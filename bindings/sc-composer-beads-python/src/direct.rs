@@ -121,7 +121,7 @@ mod tests {
         (caught, records)
     }
 
-    fn assert_one_cleanup_warning(records: &pyo3::Bound<'_, pyo3::types::PyAny>) {
+    fn assert_one_cleanup_warning(records: &pyo3::Bound<'_, pyo3::types::PyAny>, expected: &str) {
         let emitted = records.cast::<pyo3::types::PyList>().unwrap();
         assert_eq!(emitted.len(), 1);
         let message: String = emitted
@@ -133,7 +133,7 @@ mod tests {
             .unwrap()
             .extract()
             .unwrap();
-        assert!(message.starts_with("WARN_BEADS_STAGING_CLEANUP: "));
+        assert_eq!(message, expected);
     }
 
     #[test]
@@ -177,7 +177,10 @@ mod tests {
                 let projected = project_direct(py, Ok(success_outcome()))
                     .expect("receipt must survive recorded warning");
                 assert_eq!(projected.outcome.kind, "succeeded");
-                assert_one_cleanup_warning(&records);
+                assert_one_cleanup_warning(
+                    &records,
+                    "WARN_BEADS_STAGING_CLEANUP: controlled cleanup failure",
+                );
                 caught
                     .call_method1("__exit__", (py.None(), py.None(), py.None()))
                     .unwrap();
@@ -201,7 +204,10 @@ mod tests {
                     .extract()
                     .unwrap();
                 assert_eq!(code, "BEADS_BD_UNAVAILABLE");
-                assert_one_cleanup_warning(&records);
+                assert_one_cleanup_warning(
+                    &records,
+                    "WARN_BEADS_STAGING_CLEANUP: could not remove staging directory staging: controlled cleanup failure",
+                );
                 caught
                     .call_method1("__exit__", (py.None(), py.None(), py.None()))
                     .unwrap();

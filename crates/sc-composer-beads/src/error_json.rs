@@ -56,6 +56,12 @@ fn error_envelope(error: &BeadComposeError) -> crate::BeadDiagnostic {
 }
 
 impl crate::BeadDiagnostic {
+    /// The one human presentation of a diagnostic: CODE: message.
+    #[must_use]
+    pub fn coded_message(&self) -> String {
+        format!("{}: {}", self.code, self.message)
+    }
+
     /// Convert a native error to its canonical diagnostic, including identifier rules.
     #[must_use]
     pub fn from_error(error: &BeadComposeError) -> Self {
@@ -87,5 +93,50 @@ impl crate::BeadDiagnostic {
             .as_object_mut()?
             .insert("rule".into(), Value::String(field.rule().into()));
         Some(envelope)
+    }
+}
+
+impl From<&sc_composer::Diagnostic> for crate::BeadDiagnostic {
+    fn from(diagnostic: &sc_composer::Diagnostic) -> Self {
+        Self {
+            code: diagnostic.code.wire().to_owned(),
+            message: diagnostic.message.clone(),
+            details: None,
+            recovery: None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::BeadDiagnostic;
+
+    #[test]
+    fn coded_message_is_wire_code_colon_message() {
+        let warning = BeadDiagnostic {
+            code: "WARN_BEADS_STAGING_CLEANUP".into(),
+            message: "m".into(),
+            details: None,
+            recovery: None,
+        };
+        assert_eq!(warning.coded_message(), "WARN_BEADS_STAGING_CLEANUP: m");
+    }
+
+    #[test]
+    fn diagnostic_projection_keeps_code_and_message() {
+        let d = sc_composer::Diagnostic::new(
+            sc_composer::DiagnosticSeverity::Error,
+            sc_composer::codes::ERR_VAL_MISSING_REQUIRED,
+            "missing required variable: title",
+        );
+        assert_eq!(
+            BeadDiagnostic::from(&d),
+            BeadDiagnostic {
+                code: "ERR_VAL_MISSING_REQUIRED".into(),
+                message: "missing required variable: title".into(),
+                details: None,
+                recovery: None
+            }
+        );
     }
 }

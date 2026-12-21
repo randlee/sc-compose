@@ -503,7 +503,7 @@ fn load_execution_config(
 pub(crate) fn warn_diagnostics(py: Python<'_>, diagnostics: &[BeadDiagnostic]) -> PyResult<()> {
     let warnings = py.import("warnings")?;
     for d in diagnostics {
-        warnings.call_method1("warn", (format!("{}: {}", d.code, d.message),))?;
+        warnings.call_method1("warn", (d.coded_message(),))?;
     }
     Ok(())
 }

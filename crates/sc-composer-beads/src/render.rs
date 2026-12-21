@@ -36,7 +36,7 @@ pub(crate) fn render_formula_with_options(
         &mut sc_composer::NoopObserver,
         Some((OPEN_DELIMITER, CLOSE_DELIMITER)),
     )
-    .map_err(compose_failure)?;
+    .map_err(crate::snapshot::render_error)?;
     if advanced {
         expanded.text = crate::expressions::fold_bead_expressions(&expanded.text);
     }
@@ -94,20 +94,11 @@ fn validation_failure(errors: &[sc_composer::Diagnostic]) -> BeadComposeError {
     render_failed(
         errors
             .iter()
-            .map(|diagnostic| format!("{}: {}", diagnostic.code.wire(), diagnostic.message))
+            .map(|diagnostic| crate::BeadDiagnostic::from(diagnostic).coded_message())
             .collect::<Vec<_>>()
             .join("; "),
         None,
     )
-}
-
-fn compose_failure(error: sc_composer::ComposeError) -> BeadComposeError {
-    let message = sc_composer::diagnostics(&error)
-        .into_iter()
-        .map(|diagnostic| diagnostic.message)
-        .collect::<Vec<_>>()
-        .join("; ");
-    render_failed(message, Some(Box::new(error)))
 }
 
 fn compose_request(
@@ -420,8 +411,45 @@ mod tests {
             error.code() == crate::codes::BEADS_RENDER_FAILED,
             "{error:?}"
         );
+        assert_eq!(
+            error.to_string(),
+            "formula rendering failed: ERR_VAL_MISSING_REQUIRED: missing required variable: title"
+        );
         assert!(!output.exists(), "nothing is written on refusal");
         fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn validation_failure_joins_every_diagnostic_with_its_code() {
+        let root = temporary_directory();
+        let template = root.join("needs.formula.json.j2");
+        let output = root.join("needs.formula.json");
+        fs::write(&template, "---\nrequired_variables:\n  - alpha\n  - beta\n---\n{ \"a\": \"{{{ alpha }}}\", \"b\": \"{{{ beta }}}\" }").unwrap();
+        let error =
+            render_formula_with_options(&template, &output, &Map::new(), &root, &[], false, false)
+                .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "formula rendering failed: ERR_VAL_MISSING_REQUIRED: missing required variable: alpha; ERR_VAL_MISSING_REQUIRED: missing required variable: beta"
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn compose_failure_keeps_the_composer_error_as_source() {
+        let root = temporary_directory();
+        let template = root.join("bad.formula.toml.j2");
+        let output = root.join("bad.formula.toml");
+        fs::write(&template, "---\nbad: [\n---\nx = 1\n").unwrap();
+        let error =
+            render_formula_with_options(&template, &output, &Map::new(), &root, &[], false, false)
+                .unwrap_err();
+        assert_eq!(error.code(), crate::codes::BEADS_RENDER_FAILED);
+        assert_eq!(
+            std::error::Error::source(&error).unwrap().to_string(),
+            "failed to parse YAML frontmatter"
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 
     // TMPL5-02: without frontmatter an undefined composition variable must be
