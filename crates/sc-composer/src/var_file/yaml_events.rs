@@ -35,21 +35,30 @@ fn invalid(reason: impl Into<String>) -> VarFileDecodeError {
 }
 
 fn shape(message: &str) -> VarFileDecodeError {
-    VarFileDecodeError::Shape(crate::InvalidInputValueError::new(
-        crate::codes::ERR_VAL_OBJECT_SHAPE,
-        message,
-    ))
+    VarFileDecodeError::Shape {
+        path: String::new(),
+        error: crate::InvalidInputValueError::new(crate::codes::ERR_VAL_OBJECT_SHAPE, message),
+    }
 }
 
+/// An open collection: its anchor, its items so far and the tallest child it holds.
 enum Frame {
-    Sequence(usize, Vec<Value>),
-    Mapping(usize, Map<String, Value>, Option<String>),
+    Sequence(usize, Vec<Value>, usize),
+    Mapping(usize, Map<String, Value>, Option<String>, usize),
+}
+
+impl Frame {
+    fn tallest(&mut self) -> &mut usize {
+        match self {
+            Self::Sequence(.., height) | Self::Mapping(.., height) => height,
+        }
+    }
 }
 
 #[derive(Default)]
 struct Builder {
     stack: Vec<Frame>,
-    anchors: HashMap<usize, Value>,
+    anchors: HashMap<usize, (Value, usize)>,
     root: Option<Value>,
     documents: usize,
     nodes: usize,
@@ -61,7 +70,9 @@ pub(super) fn parse(contents: &str) -> Result<Value, VarFileDecodeError> {
     let mut builder = Builder::default();
     for event in Parser::new_from_str(contents) {
         let (event, span) = event.map_err(|error| invalid(error.to_string()))?;
-        builder.event(event, span)?;
+        builder
+            .event(event, span)
+            .map_err(|error| builder.locate(error))?;
     }
     match builder.merge_key {
         Some((line, column)) => Err(VarFileDecodeError::UnsupportedYamlMergeKey { line, column }),
@@ -85,32 +96,57 @@ impl Builder {
                         .get_or_insert((span.start.line(), span.start.col() + 1));
                 }
                 let value = scalar(&text, style, tag.as_deref())?;
-                self.place(value, anchor)?;
+                self.place(value, 0, anchor)?;
             }
             Event::Alias(id) => {
-                let value = self
+                let (value, height) = self
                     .anchors
                     .get(&id)
                     .cloned()
                     .ok_or_else(|| invalid("alias to an anchor that is not complete"))?;
+                // The pasted value nests under every open collection.
+                if self.stack.len() + height > MAX_DEPTH {
+                    return Err(VarFileDecodeError::RecursionLimit);
+                }
                 self.nodes += weight(&value);
-                self.place(value, 0)?;
+                self.place(value, height, 0)?;
             }
-            Event::SequenceStart(anchor, _) => self.open(Frame::Sequence(anchor, Vec::new()))?,
+            Event::SequenceStart(anchor, _) => self.open(Frame::Sequence(anchor, Vec::new(), 0))?,
             Event::MappingStart(anchor, _) => {
-                self.open(Frame::Mapping(anchor, Map::new(), None))?;
+                self.open(Frame::Mapping(anchor, Map::new(), None, 0))?;
             }
             Event::SequenceEnd | Event::MappingEnd => {
-                let (anchor, value) = match self.stack.pop() {
-                    Some(Frame::Sequence(anchor, items)) => (anchor, Value::Array(items)),
-                    Some(Frame::Mapping(anchor, map, _)) => (anchor, Value::Object(map)),
+                let (anchor, value, height) = match self.stack.pop() {
+                    Some(Frame::Sequence(anchor, items, height)) => {
+                        (anchor, Value::Array(items), height)
+                    }
+                    Some(Frame::Mapping(anchor, map, _, height)) => {
+                        (anchor, Value::Object(map), height)
+                    }
                     None => return Err(invalid("unbalanced collection")),
                 };
-                self.place(value, anchor)?;
+                self.place(value, height + 1, anchor)?;
             }
             Event::Nothing | Event::StreamStart | Event::StreamEnd | Event::DocumentEnd => {}
         }
         Ok(())
+    }
+
+    /// Names where a shape error happened, from the frames being built: `a.b[1]`.
+    fn locate(&self, error: VarFileDecodeError) -> VarFileDecodeError {
+        let VarFileDecodeError::Shape { error, .. } = error else {
+            return error;
+        };
+        let mut path = String::new();
+        for frame in &self.stack {
+            match frame {
+                Frame::Sequence(_, items, _) => path.extend(["[", &items.len().to_string(), "]"]),
+                Frame::Mapping(_, _, Some(key), _) if path.is_empty() => path.push_str(key),
+                Frame::Mapping(_, _, Some(key), _) => path.extend([".", key.as_str()]),
+                Frame::Mapping(..) => {}
+            }
+        }
+        VarFileDecodeError::Shape { path, error }
     }
 
     fn open(&mut self, frame: Frame) -> Result<(), VarFileDecodeError> {
@@ -122,24 +158,34 @@ impl Builder {
     }
 
     fn at_key(&self) -> bool {
-        matches!(self.stack.last(), Some(Frame::Mapping(_, _, None)))
+        matches!(self.stack.last(), Some(Frame::Mapping(_, _, None, _)))
     }
 
-    fn place(&mut self, value: Value, anchor: usize) -> Result<(), VarFileDecodeError> {
+    /// `height` is the value's own nesting: 0 for a scalar, else 1 plus its tallest child.
+    fn place(
+        &mut self,
+        value: Value,
+        height: usize,
+        anchor: usize,
+    ) -> Result<(), VarFileDecodeError> {
         self.nodes += 1;
         if self.nodes > MAX_NODES {
             return Err(invalid("repetition limit exceeded"));
         }
         if anchor != 0 {
-            self.anchors.insert(anchor, value.clone());
+            self.anchors.insert(anchor, (value.clone(), height));
+        }
+        if let Some(frame) = self.stack.last_mut() {
+            let tallest = frame.tallest();
+            *tallest = (*tallest).max(height);
         }
         match self.stack.last_mut() {
-            Some(Frame::Sequence(_, items)) => items.push(value),
-            Some(Frame::Mapping(_, _, key @ None)) => match value {
+            Some(Frame::Sequence(_, items, _)) => items.push(value),
+            Some(Frame::Mapping(_, _, key @ None, _)) => match value {
                 Value::String(text) => *key = Some(text),
                 _ => return Err(shape("expected object/map keys to be strings")),
             },
-            Some(Frame::Mapping(_, map, key)) => {
+            Some(Frame::Mapping(_, map, key, _)) => {
                 let key = key.take().unwrap_or_default();
                 if map.insert(key, value).is_some() {
                     return Err(invalid("duplicate mapping key"));

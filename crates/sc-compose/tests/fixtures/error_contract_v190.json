@@ -203,7 +203,8 @@
         "diagnostics": [
           {
             "cause": [
-              "template rendering failed"
+              "variable delimiters must be non-empty",
+              "invalid custom delimiters"
             ],
             "code": "ERR_CONFIG_PARSE",
             "column": null,

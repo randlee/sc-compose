@@ -220,30 +220,14 @@ fn print_json_error(
     mut diagnostics: Vec<Diagnostic>,
 ) -> Result<(), CommandError> {
     with_context(context, &mut diagnostics);
-    // Each cause is its own error's message: the engine's error repeats the top message and the
-    // location, and the top message itself is never a cause.
+    // Each cause is its own error's message; the top message is never a cause.
     let top = error.error.to_string();
     let mut causes = Vec::<String>::new();
-    for cause in error.error.chain().skip(1) {
-        let message = cause.to_string();
-        if !sc_composer::is_render_engine_cause(cause)
-            && message != top
-            && causes.last() != Some(&message)
-        {
+    for message in error.site_and_causes().1 {
+        if message != top && causes.last() != Some(&message) {
             causes.push(message);
         }
     }
-    // A pass input has no file line of its own, so its site is the one place the location is named.
-    let pass_site = error
-        .error
-        .downcast_ref::<sc_composer::ComposeError>()
-        .filter(|error| {
-            error
-                .detail::<sc_composer::RenderLocation>()
-                .is_some_and(|location| location.pass.is_some())
-        })
-        .and_then(sc_composer::render_site);
-    causes.splice(0..0, pass_site);
     let hints = error
         .recovery_hints
         .iter()

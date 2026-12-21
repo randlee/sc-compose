@@ -95,15 +95,6 @@ impl WriteError {
     pub fn recovery_hints(&self) -> &[RecoveryHint] {
         &self.recovery_hints
     }
-
-    /// Return recovery guidance plus the code's catalog hint when it adds text.
-    #[must_use]
-    pub fn hints(&self) -> Vec<RecoveryHint> {
-        crate::details::with_catalog_hint(
-            self.recovery_hints.clone(),
-            self.diagnostic.code.hint().to_owned(),
-        )
-    }
 }
 
 impl From<WriteError> for sc_error::Error {

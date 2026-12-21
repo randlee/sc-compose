@@ -369,3 +369,30 @@ fn a_lone_dash_in_a_yaml_flow_collection_is_a_parse_error() {
         assert!(stderr.starts_with("ERR_CONFIG_PARSE:"), "{body}: {stderr}");
     }
 }
+
+#[test]
+fn mismatched_xml_end_tag_names_the_parser_error_once() {
+    let root = temp_root("pnz27-fuzz17");
+    write_file(&root.join("t.xml.j2"), "<a><b>{{ x }}</b></a>\n");
+    write_file(&root.join("r.xml"), "<a><b>1</a>\n");
+    let run = |json: bool| {
+        let mut command = sc_compose();
+        command
+            .current_dir(&root)
+            .args(["extract", "t.xml.j2", "r.xml"]);
+        if json {
+            command.arg("--json");
+        }
+        command.run()
+    };
+    let text = String::from_utf8_lossy(&run(false).stderr).into_owned();
+    let value = support::parse_stdout(&run(true));
+    let causes = value["diagnostics"][0]["cause"].clone();
+    let list = causes
+        .as_array()
+        .unwrap_or_else(|| panic!("{text} {value}"));
+    assert_eq!(list.len(), 1, "{text} {value}");
+    let cause = list[0].as_str().unwrap();
+    assert!(cause.contains("</b>") || cause.contains("</a>"), "{cause}");
+    assert_eq!(text.matches(cause).count(), 1, "{text}");
+}

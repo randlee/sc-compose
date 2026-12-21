@@ -390,7 +390,7 @@ impl Renderer {
                 .variable_delimiters(open, close)
                 .build()
                 .map_err(|error| {
-                    sc_error::Error::uncoded(codes::RENDER, "template rendering failed")
+                    codes::err_val_argument("variable delimiters must be non-empty")
                         .with_source(error)
                 })?;
             env.set_syntax(syntax);
@@ -1409,7 +1409,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.code(), None);
-        assert_eq!(error.message(), "template rendering failed");
+        assert_eq!(error.code(), Some(crate::codes::ERR_VAL_ARGUMENT));
+        assert_eq!(error.message(), "variable delimiters must be non-empty");
     }
 }

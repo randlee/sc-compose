@@ -52,7 +52,7 @@ pub(super) fn collect_policy_diagnostics(
 
     let locator = Locator::new(state, expanded, origins);
     for variable in undeclared_referenced_variables(state) {
-        let diagnostic = at(
+        let diagnostic = Diagnostic::new(
             if request.policy.strict_undeclared_variables {
                 DiagnosticSeverity::Error
             } else {
@@ -60,7 +60,6 @@ pub(super) fn collect_policy_diagnostics(
             },
             crate::codes::ERR_VAL_UNDECLARED_TOKEN,
             crate::codes::err_val_undeclared_token(&variable).message(),
-            resolved_path,
         );
         let diagnostic = locator.place(diagnostic, &variable);
 
@@ -72,14 +71,7 @@ pub(super) fn collect_policy_diagnostics(
     }
 
     push_extra_input_diagnostics(request, state, resolved_path, &mut warnings, &mut errors);
-    push_unbound_variable_diagnostics(
-        request,
-        state,
-        resolved_path,
-        &locator,
-        &mut warnings,
-        &mut errors,
-    );
+    push_unbound_variable_diagnostics(request, state, &locator, &mut warnings, &mut errors);
 
     (warnings, errors)
 }
@@ -205,7 +197,6 @@ fn policy_target<'a>(
 fn push_unbound_variable_diagnostics(
     request: &ComposeRequest,
     state: &ValidationState,
-    resolved_path: &Path,
     locator: &Locator<'_>,
     warnings: &mut Vec<Diagnostic>,
     errors: &mut Vec<Diagnostic>,
@@ -225,11 +216,10 @@ fn push_unbound_variable_diagnostics(
             continue;
         }
 
-        let diagnostic = at(
+        let diagnostic = Diagnostic::new(
             severity,
             crate::codes::ERR_VAL_UNBOUND_VARIABLE,
             format!("unbound variable: {variable}"),
-            resolved_path,
         );
 
         target.push(locator.place(diagnostic, variable));
@@ -337,7 +327,8 @@ impl<'a> Locator<'a> {
         }
     }
 
-    /// Puts the diagnostic where the token is: its file, line, column and include chain.
+    /// Puts the diagnostic where the token is: its file, line, column and include chain. A token
+    /// with no origin stays unlocated; the root is never assumed.
     fn place(&self, diagnostic: Diagnostic, variable: &crate::VariableName) -> Diagnostic {
         let located = self
             .state

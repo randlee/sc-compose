@@ -179,20 +179,16 @@ fn later_pass_raise_exception_json_includes_pass_location() {
     );
     assert!(diagnostic["line"].is_null());
     assert!(diagnostic["column"].is_null());
-    assert!(
-        diagnostic["cause"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|cause| cause.as_str().unwrap().contains("pass 2 input")),
-        "{json}"
+    // The pass site is location data, printed once by the text formatter, not a cause.
+    assert_eq!(
+        diagnostic["cause"],
+        serde_json::json!(["template raised an exception"])
     );
-    assert!(
-        diagnostic["cause"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|cause| cause.as_str().unwrap().contains(":2")),
-        "{json}"
-    );
+    let text = sc_compose()
+        .args(["render", "--root"])
+        .arg(&root)
+        .args(["--file", "multi.j2", "--all", "--pass", "1", "--pass", "2"])
+        .run();
+    let stderr = String::from_utf8_lossy(&text.stderr);
+    assert!(stderr.contains(":2 of the pass 2 input)"), "{stderr}");
 }

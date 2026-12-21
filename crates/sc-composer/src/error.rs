@@ -35,15 +35,14 @@ mod tests {
     }
 
     #[test]
-    fn empty_custom_delimiter_error_has_a_typed_render_variant() {
+    fn empty_custom_delimiter_error_is_an_argument_error() {
         let error = crate::renderer::Renderer::with_delimiters(
             "",
             "",
             crate::TemplateEscapeMode::Json(crate::JsonEscapeMode::Auto),
         )
         .unwrap_err();
-        assert_eq!(error.class(), codes::RENDER);
-        assert_eq!(error.code(), None);
+        assert_eq!(error.code(), Some(codes::ERR_VAL_ARGUMENT));
     }
 
     #[test]

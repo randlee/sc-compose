@@ -453,9 +453,9 @@ def test_json_extraction_preserves_boundary_diagnostics() -> None:
     assert unsupported.value.code == "ERR_EXTRACT_FORMAT_UNSUPPORTED"
     assert unsupported.value.recovery_hints
 
-    with pytest.raises(sc_compose.ScConfigError) as invalid_filter:
+    with pytest.raises(sc_compose.ScValidationError) as invalid_filter:
         sc_compose.extract_variables("{}", "{}", include=["bad/name"])
-    assert invalid_filter.value.code == "ERR_EXTRACT_INVALID_REQUEST"
+    assert invalid_filter.value.code == "ERR_VAL_ARGUMENT"
     assert invalid_filter.value.recovery_hints
 
 
@@ -484,9 +484,9 @@ def test_json_extraction_matches_realistic_atm_fixture() -> None:
 
 @pytest.mark.parametrize("field", ["include", "exclude"])
 def test_extract_filter_invalid_entry_names_its_field(field: str) -> None:
-    with pytest.raises(sc_compose.ScConfigError) as raised:
+    with pytest.raises(sc_compose.ScValidationError) as raised:
         sc_compose.extract_variables("hello", "hello", format="raw", **{field: [42]})
-    assert raised.value.code == "ERR_EXTRACT_INVALID_REQUEST"
+    assert raised.value.code == "ERR_VAL_ARGUMENT"
     assert f"{field} entries must be strings or VariableName instances" in raised.value.message
     assert "required_variables" not in raised.value.message
 
@@ -1006,7 +1006,7 @@ def test_non_reporting_surface_smoke(tmp_path: Path) -> None:
     assert renderer.render("hello [[ name ]]", {"name": "python"}) == "hello python"
     assert renderer.render_named("inline", "hey [[ name ]]", {"name": "api"}) == "hey api"
 
-    with pytest.raises(sc_compose.ScRenderError):
+    with pytest.raises(sc_compose.ScValidationError):
         sc_compose.Renderer.with_delimiters("", "]]")
 
 

@@ -1,5 +1,6 @@
 """Every error the wheel raises goes through one builder: exact code, one message, catalog hints."""
 
+import errno
 import json
 import re
 from pathlib import Path
@@ -81,6 +82,10 @@ def _extract_filter(tmp_path: Path):
     return sc_compose.extract_variables("a", "a", include=[1])
 
 
+def _allowed_roots_string(tmp_path: Path):
+    return sc_compose.ComposePolicy(allowed_roots="abc")
+
+
 def _var_file_big_integer(tmp_path: Path):
     path = tmp_path / "big.yaml"
     path.write_text("n: 340282366920938463463374607431768211456\n", encoding="utf-8")
@@ -91,7 +96,8 @@ ARGUMENT_HINT = "Pass the argument as the type and shape the message names."
 
 # One trigger per code the wheel raises, each with its literal expectation: the exact exception
 # class, the code, the hints (attached hints first, then the catalog hint) and the cause text,
-# or None when the error has no cause. The adapter builds the first five itself; the rest are
+# or None when the error has no cause. An errno means an OSError cause with that errno (its text
+# differs by platform). The adapter builds the first five itself; the rest are
 # composer errors the one builder passes through.
 TRIGGERS = [
     (_invalid_argument, sc_compose.ScValidationError, "ERR_VAL_ARGUMENT", [ARGUMENT_HINT], None),
@@ -104,19 +110,14 @@ TRIGGERS = [
         ["Use one of xml, json, yaml, toml or raw."],
         None,
     ),
-    (
-        _extract_filter,
-        sc_compose.ScConfigError,
-        "ERR_EXTRACT_INVALID_REQUEST",
-        ["Correct the request field the message names (sources, variable filters or confidence)."],
-        None,
-    ),
+    (_extract_filter, sc_compose.ScValidationError, "ERR_VAL_ARGUMENT", [ARGUMENT_HINT], None),
+    (_allowed_roots_string, sc_compose.ScValidationError, "ERR_VAL_ARGUMENT", [ARGUMENT_HINT], None),
     (
         _missing_template,
         sc_compose.ScResolveError,
         "ERR_RESOLVE_NOT_FOUND",
         ["Check that the path named in the message exists and is readable, or name an existing profile."],
-        "No such file or directory (os error 2)",
+        errno.ENOENT,
     ),
     (
         _raised,
@@ -144,7 +145,7 @@ TRIGGERS = [
         sc_compose.ScRenderError,
         "ERR_RENDER_WRITE",
         [],
-        "Is a directory (os error 21)",
+        errno.EISDIR,
     ),
     (
         _broken_pack,
@@ -173,9 +174,13 @@ def test_wheel_errors_carry_their_class_code_hints_and_cause(
     assert type(caught) is exception, (type(caught), str(caught))
     assert caught.code == code
     assert caught.recovery_hints == hints
-    assert (None if caught.__cause__ is None else str(caught.__cause__)) == cause
-    if cause is not None:
-        assert cause not in caught.message
+    if isinstance(cause, int):
+        assert isinstance(caught.__cause__, OSError), repr(caught.__cause__)
+        assert caught.__cause__.errno == cause
+    else:
+        assert (None if caught.__cause__ is None else str(caught.__cause__)) == cause
+        if cause is not None:
+            assert cause not in caught.message
 
 
 def test_catalog_hint_is_the_last_hint_of_every_coded_error() -> None:
@@ -195,3 +200,10 @@ def test_every_code_the_adapter_builds_has_a_trigger_or_a_stated_reason() -> Non
     }
     covered = {code for _, _, code, _, _ in TRIGGERS} | UNREACHABLE_FROM_THE_WHEEL
     assert built <= covered, sorted(built - covered)
+
+
+def test_extract_filter_error_is_the_inner_error_not_a_formatted_copy() -> None:
+    with pytest.raises(sc_compose.ScValidationError) as caught:
+        sc_compose.extract_variables("a", "a", include=[1])
+    assert caught.value.code == "ERR_VAL_ARGUMENT"
+    assert caught.value.message == "include entries must be strings or VariableName instances"

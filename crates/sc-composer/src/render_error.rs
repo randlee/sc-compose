@@ -240,15 +240,14 @@ mod tests {
     }
 
     #[test]
-    fn with_delimiters_error_is_uncoded_render() {
+    fn with_delimiters_error_is_an_argument_error() {
         let error = Renderer::with_delimiters(
             "",
             "",
             TemplateEscapeMode::Json(crate::JsonEscapeMode::Auto),
         )
         .unwrap_err();
-        assert_eq!(error.code(), None);
-        assert_eq!(error.class(), codes::RENDER);
+        assert_eq!(error.code(), Some(codes::ERR_VAL_ARGUMENT));
         assert!(error.source().is_some());
     }
 }

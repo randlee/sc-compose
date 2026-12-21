@@ -97,7 +97,11 @@ pub(crate) fn roots_err(roots: &[String]) -> impl Fn(ComposeError) -> PyErr + '_
 /// Raise any failure as the Python class of its family: the one builder. Message, code, hints,
 /// extraction diagnostic and cause all come from the error; nothing is re-formatted.
 pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
-    let error = error.into();
+    let mut error = error.into();
+    // A checked-output failure carries the rejection the caller sees.
+    if let Some(check) = error.detail::<OutputCheckError>() {
+        error = check.clone().into();
+    }
     let diagnostic = error.detail::<ExtractionDiagnostic>();
     let details = ExceptionDetails {
         diagnostic_kind: diagnostic.map(|diagnostic| crate::wire::enum_string(diagnostic.kind)),
@@ -113,13 +117,6 @@ pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
         details,
     );
     attach_error_source(py_error, std::error::Error::source(&error))
-}
-
-pub(crate) fn checked_compose_error_to_pyerr(error: ComposeError) -> PyErr {
-    match error.detail::<OutputCheckError>() {
-        Some(check) => compose_error_to_pyerr(check.clone()),
-        None => compose_error_to_pyerr(error),
-    }
 }
 
 /// An argument of the wrong type or shape: the catalog's `ERR_VAL_ARGUMENT`.
@@ -187,16 +184,20 @@ fn attach_error_source(
         return py_error;
     };
 
-    let mut messages = Vec::new();
+    let mut links = Vec::new();
     let mut current = Some(source);
     while let Some(error) = current {
-        messages.push(error.to_string());
+        links.push((error.to_string(), error.downcast_ref::<std::io::Error>()));
         current = error.source();
     }
     Python::attach(|py| {
         let mut cause = None;
-        for message in messages.into_iter().rev() {
-            let next = PyException::new_err(message);
+        for (message, io) in links.into_iter().rev() {
+            // An I/O failure keeps its Python identity: `OSError` with its errno.
+            let next = match io.and_then(std::io::Error::raw_os_error) {
+                Some(errno) => pyo3::exceptions::PyOSError::new_err((errno, message)),
+                None => PyException::new_err(message),
+            };
             next.set_cause(py, cause);
             cause = Some(next);
         }

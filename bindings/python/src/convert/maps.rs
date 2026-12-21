@@ -5,7 +5,7 @@ use sc_composer::{InputValue, MetadataValue, VariableName};
 
 use crate::convert::helpers::{expect_dict, extract_string_key};
 use crate::convert::values::py_to_json_value;
-use crate::errors::validation_error;
+use crate::errors::{parse_error, validation_error};
 
 pub(crate) fn extract_string_map(
     value: &Bound<'_, PyAny>,
@@ -48,8 +48,7 @@ pub(crate) fn extract_metadata_map(
     for (key, value) in dict.iter() {
         let key = extract_string_key(&key, "metadata keys must be strings")?;
         let json = py_to_json_value(&value)?;
-        let metadata_value =
-            serde_json::from_value::<MetadataValue>(json).map_err(validation_error)?;
+        let metadata_value = serde_json::from_value::<MetadataValue>(json).map_err(parse_error)?;
         metadata.insert(key, metadata_value);
     }
     Ok(metadata)

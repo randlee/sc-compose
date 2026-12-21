@@ -7,9 +7,7 @@ use serde_json::Value;
 
 use crate::convert::{collect_optional, extract_pass_contexts, json_to_py, py_to_json_value};
 use crate::enums::parse_extract_format;
-use crate::errors::{
-    checked_compose_error_to_pyerr, compose_error_to_pyerr, parse_error, roots_err,
-};
+use crate::errors::{compose_error_to_pyerr, parse_error, roots_err};
 use crate::types::{
     PyComposePolicy, PyComposeRequest, PyComposeResult, PyEffectiveRoots, PyExpandedTemplate,
     PyExtractionReport, PyFrontmatterInitResult, PyInitResult, PyLoadedTemplateRequest,
@@ -73,7 +71,7 @@ fn compose(request: PyRef<'_, PyComposeRequest>) -> PyResult<PyComposeResult> {
     // Same checked-render contract as `sc-compose render`: a JSON output that
     // is not one complete JSON document is an error, never a returned body.
     sc_composer::check_composed_output(&request.inner, &inner, true)
-        .map_err(checked_compose_error_to_pyerr)?;
+        .map_err(compose_error_to_pyerr)?;
     Ok(PyComposeResult { inner })
 }
 
@@ -90,7 +88,7 @@ fn compose_multi_pass(
         sc_composer::compose_multi_pass(&request.inner, &policy, &mut sc_composer::NoopObserver)
             .map_err(roots_err(&request.root_report))?;
     sc_composer::check_composed_output(&request.inner, &inner, true)
-        .map_err(checked_compose_error_to_pyerr)?;
+        .map_err(compose_error_to_pyerr)?;
     Ok(PyComposeResult { inner })
 }
 
@@ -198,13 +196,7 @@ fn extract_variables(
     exclude: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyExtractionReport> {
     let format = parse_extract_format(format)?;
-    let filter = |value, name: &str| {
-        crate::convert::extract_variable_names(value, name).map_err(|error| {
-            compose_error_to_pyerr(sc_composer::codes::err_extract_invalid_request(format!(
-                "invalid extraction {name} filter: {error}"
-            )))
-        })
-    };
+    let filter = crate::convert::extract_variable_names;
     let include = filter(include, "include")?;
     let exclude = filter(exclude, "exclude")?;
     let request = sc_composer::ExtractRequest::new(template, rendered, format, &include, &exclude);

@@ -1,7 +1,9 @@
 //! Content-detected JSON/YAML variable files and their shared validation boundary.
 
 use crate::details::ErrorExt;
-use crate::messages::{FAILED_TO_READ_5, JSON_INTEGER_IS, UNSUPPORTED_YAML_MERGE};
+use crate::messages::{
+    FAILED_TO_READ_5, INVALID_VAR_FILE_2, JSON_INTEGER_IS, UNSUPPORTED_YAML_MERGE,
+};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -48,8 +50,8 @@ pub fn parse_var_file_contents(
 /// Returns a typed parse, merge-key, integer-range, or input-value failure.
 pub fn parse_input_value_contents(contents: &str) -> Result<InputValue, crate::ComposeError> {
     decode::decode_input(contents).map_err(|error| match error {
-        VarFileDecodeError::Shape(shape) => {
-            sc_error::Error::from_code(shape.code(), shape.message())
+        VarFileDecodeError::Shape { error, .. } => {
+            sc_error::Error::from_code(error.code(), error.message())
         }
         other => other.into_config_error(),
     })
@@ -58,11 +60,20 @@ pub fn parse_input_value_contents(contents: &str) -> Result<InputValue, crate::C
 #[derive(Debug)]
 enum VarFileDecodeError {
     InvalidFormat(yaml_events::YamlError),
-    OutOfRangeInteger { value: String },
-    UnsupportedYamlMergeKey { line: usize, column: usize },
+    OutOfRangeInteger {
+        value: String,
+    },
+    UnsupportedYamlMergeKey {
+        line: usize,
+        column: usize,
+    },
     NotAnObject,
     RecursionLimit,
-    Shape(crate::InvalidInputValueError),
+    /// A value no JSON number or string can hold, with its key path (`a.b[1]`).
+    Shape {
+        path: String,
+        error: crate::InvalidInputValueError,
+    },
 }
 
 impl VarFileDecodeError {
@@ -81,8 +92,11 @@ impl VarFileDecodeError {
             Self::RecursionLimit => {
                 crate::codes::err_config_varfile("var-file nesting exceeds the recursion limit")
             }
-            Self::Shape(shape) => sc_error::Error::from_code(shape.code(), shape.message())
-                .with_class(crate::codes::CONFIG),
+            // The one class override: error_contract (C3) pins var-file shape errors at exit 3.
+            Self::Shape { path, error } => {
+                let message = sc_error::fill(INVALID_VAR_FILE_2, &[&path, &error.message()]);
+                sc_error::Error::from_code(error.code(), message).with_class(crate::codes::CONFIG)
+            }
             Self::NotAnObject => crate::codes::err_config_varfile(
                 "var-file top-level value must be an object (JSON) or mapping (YAML)",
             ),
@@ -322,6 +336,48 @@ mod tests {
             vars[&VariableName::new("x").unwrap()],
             serde_json::json!(u64::MAX)
         );
+    }
+
+    #[test]
+    fn a_nested_bad_shape_names_its_key_path() {
+        let error = parse_var_file_contents("a:\n  b:\n    - 1\n    - .inf\n").unwrap_err();
+        assert_eq!(error.code(), Some(crate::codes::ERR_VAL_OBJECT_SHAPE));
+        assert!(
+            error
+                .message()
+                .starts_with("invalid var-file value for `a.b[1]`:"),
+            "{}",
+            error.message()
+        );
+        let error = parse_var_file_contents("a:\n  ? [1]\n  : x\n").unwrap_err();
+        assert!(
+            error
+                .message()
+                .starts_with("invalid var-file value for `a`:"),
+            "{}",
+            error.message()
+        );
+        let error = parse_var_file_contents("- 1\n").unwrap_err();
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+    }
+
+    #[test]
+    fn an_alias_chain_counts_the_depth_it_pastes() {
+        // `a` is 127 deep inside one sequence (128); each later link nests it once more.
+        let anchor = format!("{}1{}", "[".repeat(127), "]".repeat(127));
+        let chain = |links: usize| {
+            let links = (1..=links).map(|link| format!("- &a{link} [*a{}]\n", link - 1));
+            std::iter::once(format!("- &a0 {anchor}\n"))
+                .chain(links)
+                .collect::<String>()
+        };
+        // Pasted at the top level the value is 127 deep; each `[*aN]` link adds one.
+        parse_input_value_contents(&chain(0)).unwrap();
+        let error = parse_input_value_contents(&chain(2)).unwrap_err();
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert!(error.message().contains("recursion limit"));
+        // Many links, each adding one level, still stop at the limit and never recurse deeply.
+        parse_input_value_contents(&chain(500)).unwrap_err();
     }
 
     #[test]

@@ -47,9 +47,9 @@ pub(super) fn parse_xml(source: &str) -> Result<XmlDocument, ComposeError> {
     let mut root = None;
     let mut elements = Vec::new();
     loop {
-        let event = reader
-            .read_event()
-            .map_err(|error| super::malformed_with_source(XML_PARSER_REJECTED.to_owned(), error))?;
+        let event = reader.read_event().map_err(|error| {
+            super::malformed_with_source(XML_PARSER_REJECTED.to_owned(), InnerXmlError(error))
+        })?;
         match event {
             Event::Start(element) => {
                 validate_parse_depth(stack.len())?;
@@ -120,6 +120,22 @@ fn finish_document(
     let root = root.ok_or_else(|| super::malformed("XML input has no root element".to_owned()))?;
     Ok(XmlDocument { root, elements })
 }
+
+/// quick-xml's own error is a wrapper whose text repeats its inner error's; the inner error is
+/// the cause.
+#[derive(Debug)]
+struct InnerXmlError(quick_xml::Error);
+
+impl std::fmt::Display for InnerXmlError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match std::error::Error::source(&self.0) {
+            Some(inner) => std::fmt::Display::fmt(inner, f),
+            None => std::fmt::Display::fmt(&self.0, f),
+        }
+    }
+}
+
+impl std::error::Error for InnerXmlError {}
 
 fn configured_reader(source: &str) -> Reader<&[u8]> {
     let mut reader = Reader::from_str(source);

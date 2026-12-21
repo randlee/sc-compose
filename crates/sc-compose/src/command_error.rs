@@ -79,7 +79,8 @@ impl CommandError {
 
     pub(crate) fn write_output(error: WriteError) -> Self {
         let mut diagnostic = error.diagnostic().clone();
-        let recovery_hints = error.hints();
+        let error = sc_error::Error::from(error);
+        let recovery_hints = sc_composer::hints(&error);
         let error = anyhow!(error);
         diagnostic.message = format!("{error:#}");
         Self {
@@ -100,22 +101,33 @@ impl From<sc_error::Error> for CommandError {
 }
 
 impl CommandError {
-    /// The message, its causes, then a render location once. The engine error in a located
-    /// render error's chain, whose text and location the message and location replace.
+    /// The render site of a located render error, and the causes worth showing: the engine
+    /// error in the chain is dropped exactly when a site replaces its text and location.
+    pub(crate) fn site_and_causes(&self) -> (Option<String>, Vec<String>) {
+        let site = self
+            .error
+            .downcast_ref::<ComposeError>()
+            .and_then(sc_composer::render_site);
+        let causes = self
+            .error
+            .chain()
+            .skip(1)
+            .filter(|link| site.is_none() || !sc_composer::is_render_engine_cause(*link))
+            .map(ToString::to_string)
+            .collect();
+        (site, causes)
+    }
+
+    /// The message, its causes, then a render location once.
     fn chain_text(&self) -> String {
-        let compose = self.error.downcast_ref::<ComposeError>();
-        let shown = compose.and_then(sc_composer::render_site);
-        let mut links = self.error.chain();
-        let mut text = links.next().map(ToString::to_string).unwrap_or_default();
-        for link in links {
-            if shown.is_some() && sc_composer::is_render_engine_cause(link) {
-                continue;
-            }
+        let (site, causes) = self.site_and_causes();
+        let mut text = self.error.to_string();
+        for cause in causes {
             text.push_str(": ");
-            text.push_str(&link.to_string());
+            text.push_str(&cause);
         }
-        if let Some(shown) = shown {
-            text.extend([" (in ", shown.as_str(), ")"]);
+        if let Some(site) = site {
+            text.extend([" (in ", site.as_str(), ")"]);
         }
         text
     }
