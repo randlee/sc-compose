@@ -164,7 +164,7 @@ UNREACHABLE_FROM_THE_WHEEL = {"ERR_VAL_EMPTY"}
 
 RETURNED_FUNCTION_TRIGGERS = {
     _extract_format, _extract_filter, _missing_template, _raised, _syntax,
-    _var_file_big_integer, _write_to_directory,
+    _var_file_big_integer, _write_to_directory, _broken_pack,
 }
 # Keep the original test name and parameter IDs while surfaces migrate independently.
 _WINDOWS_OS_ERRORS = {errno.ENOENT: FileNotFoundError, errno.EISDIR: PermissionError}

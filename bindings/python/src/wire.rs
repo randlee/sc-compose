@@ -88,6 +88,21 @@ macro_rules! py_getters {
 }
 pub(crate) use py_getters;
 
+/// Inspect a returned error through the same canonical JSON exposed to Python.
+#[cfg(test)]
+pub(crate) fn error_document(
+    py: pyo3::Python<'_>,
+    value: &pyo3::Py<pyo3::PyAny>,
+) -> Option<serde_json::Value> {
+    use pyo3::prelude::*;
+    let value = value.bind(py);
+    if !value.is_instance_of::<crate::errors::PyScError>() {
+        return None;
+    }
+    let text: String = value.call_method0("to_json").unwrap().extract().unwrap();
+    Some(serde_json::from_str(&text).unwrap())
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
