@@ -6,9 +6,8 @@ use super::arguments::special;
 use super::{Fail, arg, arg_error};
 
 pub(crate) fn json_to_py(py: Python<'_>, value: &impl serde::Serialize) -> PyResult<Py<PyAny>> {
-    let json = serde_json::to_string(value).map_err(crate::errors::serde_failure(
-        "failed to serialize Python result",
-    ))?;
+    let json = serde_json::to_string(value)
+        .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?;
     Ok(py.import("json")?.call_method1("loads", (json,))?.unbind())
 }
 

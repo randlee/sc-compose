@@ -38,9 +38,7 @@ impl PyLintReport {
 
     #[getter]
     fn diagnostics(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let diagnostics = serde_json::to_value(&self.inner.diagnostics)
-            .map_err(serde_failure("failed to serialize lint diagnostics"))?;
-        json_to_py(py, &diagnostics)
+        json_to_py(py, &self.inner.diagnostics)
     }
 }
 

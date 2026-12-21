@@ -21,14 +21,6 @@ impl From<PyErr> for Fail {
         Self::Raise(error)
     }
 }
-impl From<Fail> for PyErr {
-    fn from(error: Fail) -> Self {
-        match error {
-            Fail::Error(error) => crate::errors::compose_error_to_pyerr(error),
-            Fail::Raise(error) => error,
-        }
-    }
-}
 
 #[derive(Debug, serde::Deserialize)]
 pub(crate) struct Param {

@@ -11,16 +11,11 @@ use super::{
 use crate::fs_fixture::temp_root;
 use crate::types::PyConfiningRoot;
 
-fn py_error_details(py: Python<'_>, err: &PyErr) -> (String, String, Option<String>) {
-    let exc = err.value(py);
-    (
-        exc.get_type().name().unwrap().to_string(),
-        exc.getattr("message").unwrap().extract::<String>().unwrap(),
-        exc.getattr("code")
-            .unwrap()
-            .extract::<Option<String>>()
-            .unwrap(),
-    )
+fn fail_code(fail: &super::Fail) -> &'static str {
+    match fail {
+        super::Fail::Error(error) => error.code().wire(),
+        super::Fail::Raise(_) => panic!("raised"),
+    }
 }
 
 #[test]
@@ -94,13 +89,6 @@ fn extract_allowed_roots_rejects_unconfinable_paths() {
 
         let failure =
             extract_allowed_roots("ComposePolicy.allowed_roots", Some(roots.as_any())).unwrap_err();
-        let legacy: PyErr = match &failure {
-            super::Fail::Error(error) => crate::errors::compose_error_to_pyerr(error.clone()),
-            super::Fail::Raise(_) => panic!("expected native error"),
-        };
-        let (ty, _, code) = py_error_details(py, &legacy);
-        assert_eq!(ty, "ScComposeError");
-        assert_eq!(code.as_deref(), Some("ERR_IO"));
         let super::Fail::Error(error) = failure else {
             panic!("expected native error");
         };
@@ -115,13 +103,6 @@ fn extract_string_map_rejects_non_dict_and_accepts_recursive_values() {
     Python::attach(|py| {
         let list = PyList::empty(py);
         let failure = extract_string_map(list.as_any()).unwrap_err();
-        let legacy: PyErr = match &failure {
-            super::Fail::Error(error) => crate::errors::compose_error_to_pyerr(error.clone()),
-            super::Fail::Raise(_) => panic!("expected native error"),
-        };
-        let (ty, _, code) = py_error_details(py, &legacy);
-        assert_eq!(ty, "ScComposeError");
-        assert_eq!(code.as_deref(), Some("ERR_ARGUMENT"));
         let super::Fail::Error(error) = failure else {
             panic!("expected native error");
         };
@@ -218,32 +199,26 @@ fn py_to_json_value_rejects_non_string_object_keys_non_finite_and_unsupported_ty
     Python::attach(|py| {
         let dict = PyDict::new(py);
         dict.set_item(7, "value").unwrap();
-        let (ty, _, code) = py_error_details(
-            py,
-            &py_to_json_value_for(None, dict.as_any())
-                .unwrap_err()
-                .into(),
+        assert_eq!(
+            fail_code(&py_to_json_value_for(None, dict.as_any()).unwrap_err()),
+            "ERR_ARGUMENT"
         );
-        assert_eq!(ty, "ScComposeError");
-        assert_eq!(code.as_deref(), Some("ERR_ARGUMENT"));
 
         let inf = py
             .eval(pyo3::ffi::c_str!("float('inf')"), None, None)
             .unwrap();
-        let (ty, _, code) =
-            py_error_details(py, &py_to_json_value_for(None, &inf).unwrap_err().into());
-        assert_eq!(ty, "ScComposeError");
-        assert_eq!(code.as_deref(), Some("ERR_ARGUMENT"));
+        assert_eq!(
+            fail_code(&py_to_json_value_for(None, &inf).unwrap_err()),
+            "ERR_ARGUMENT"
+        );
 
         let complex = py
             .eval(pyo3::ffi::c_str!("complex(1, 2)"), None, None)
             .unwrap();
-        let (ty, _, code) = py_error_details(
-            py,
-            &py_to_json_value_for(None, &complex).unwrap_err().into(),
+        assert_eq!(
+            fail_code(&py_to_json_value_for(None, &complex).unwrap_err()),
+            "ERR_ARGUMENT"
         );
-        assert_eq!(ty, "ScComposeError");
-        assert_eq!(code.as_deref(), Some("ERR_ARGUMENT"));
     });
 }
 
@@ -270,10 +245,10 @@ fn py_to_json_value_accepts_mappings_and_list_tuple_sequences_only() {
         );
 
         let assert_unsupported = |value: &Bound<'_, PyAny>| {
-            let (ty, _, code) =
-                py_error_details(py, &py_to_json_value_for(None, value).unwrap_err().into());
-            assert_eq!(ty, "ScComposeError");
-            assert_eq!(code.as_deref(), Some("ERR_ARGUMENT"));
+            assert_eq!(
+                fail_code(&py_to_json_value_for(None, value).unwrap_err()),
+                "ERR_ARGUMENT"
+            );
         };
         assert_unsupported(
             &py.eval(pyo3::ffi::c_str!("iter([1, 2])"), None, None)
@@ -291,14 +266,10 @@ fn py_to_json_value_bounds_depth_and_rejects_cycles_with_a_typed_error() {
     Python::attach(|py| {
         let cycle = PyList::empty(py);
         cycle.append(cycle.as_any()).unwrap();
-        let (ty, _, code) = py_error_details(
-            py,
-            &py_to_json_value_for(None, cycle.as_any())
-                .unwrap_err()
-                .into(),
+        assert_eq!(
+            fail_code(&py_to_json_value_for(None, cycle.as_any()).unwrap_err()),
+            "ERR_ARGUMENT"
         );
-        assert_eq!(ty, "ScComposeError");
-        assert_eq!(code.as_deref(), Some("ERR_ARGUMENT"));
 
         let mut nested = pyo3::types::PyInt::new(py, 0).into_any();
         for _ in 0..=sc_composer::render_check::MAX_JSON_NESTING_DEPTH {
@@ -306,10 +277,10 @@ fn py_to_json_value_bounds_depth_and_rejects_cycles_with_a_typed_error() {
             parent.append(&nested).unwrap();
             nested = parent.into_any();
         }
-        let (ty, _, code) =
-            py_error_details(py, &py_to_json_value_for(None, &nested).unwrap_err().into());
-        assert_eq!(ty, "ScComposeError");
-        assert_eq!(code.as_deref(), Some("ERR_ARGUMENT"));
+        assert_eq!(
+            fail_code(&py_to_json_value_for(None, &nested).unwrap_err()),
+            "ERR_ARGUMENT"
+        );
     });
 }
 

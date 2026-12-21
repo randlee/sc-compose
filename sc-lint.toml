@@ -17,7 +17,6 @@ max_production_lines = 1000
 "crates/sc-compose-reports/src/reporting/scaffold_constants.rs" = "data-only constants: starter scaffold assets and paths"
 "crates/sc-composer/src/messages.rs" = "data-only constants: error and diagnostic message templates"
 "crates/sc-composer/src/extract/error/rows.rs" = "data-only constants: extraction error codes, kinds, recovery kinds and hint text per format"
-"bindings/python/src/exception_table.rs" = "data-only constants: Python exception class names"
 "crates/sc-compose/src/exit_codes.rs" = "data-only constants: CLI exit statuses"
 
 [identities]
