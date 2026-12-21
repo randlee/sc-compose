@@ -680,7 +680,7 @@ fn exception_stringification_propagates_secondary_specials_without_retry() {
 fn ordinary_exception_stringification_failure_records_only_native_type_names() {
     Python::initialize();
     Python::attach(|py| {
-        let module = PyModule::from_code(py, pyo3::ffi::c_str!("original_calls = 0\nsecondary_calls = 0\nclass SecondaryError(RuntimeError):\n def __str__(self):\n  global secondary_calls\n  secondary_calls += 1\n  raise MemoryError('must not stringify the secondary error')\nclass OriginalError(Exception):\n def __str__(self):\n  global original_calls\n  original_calls += 1\n  raise SecondaryError()\nclass Broken:\n def __fspath__(self):\n  raise OriginalError()\nvalue = Broken()\n"), pyo3::ffi::c_str!("str_test.py"), pyo3::ffi::c_str!("str_test")).unwrap();
+        let module = PyModule::from_code(py, pyo3::ffi::c_str!("original_calls = 0\nsecondary_calls = 0\nclass SecondaryError(RuntimeError):\n def __str__(self):\n  global secondary_calls\n  secondary_calls += 1\n  raise MemoryError('must not stringify the secondary error')\nclass OriginalError(Exception):\n def __str__(self):\n  global original_calls\n  original_calls += 1\n  raise SecondaryError()\nclass Broken:\n def __fspath__(self):\n  raise OriginalError()\nvalue = Broken()\n"), pyo3::ffi::c_str!("str_test.py"), pyo3::ffi::c_str!("str_failure_test")).unwrap();
         let value = module.getattr("value").unwrap();
         let failure = super::arg::<PathBuf>("ConfiningRoot.path", &value).unwrap_err();
         full_argument_document(
@@ -811,7 +811,7 @@ fn both_exception_type_names_bypass_hostile_metaclasses_without_extra_str_calls(
                     py,
                     &source,
                     pyo3::ffi::c_str!("metadata_test.py"),
-                    pyo3::ffi::c_str!("metadata_test"),
+                    pyo3::ffi::c_str!("type_names_test"),
                 )
                 .unwrap();
                 let value = module.getattr("value").unwrap();
@@ -888,7 +888,7 @@ fn numeric_conversion_precedes_containers_without_dynamic_type_probes() {
 fn failed_inherited_float_protocol_keeps_its_cause_and_runs_once() {
     Python::initialize();
     Python::attach(|py| {
-        let module = PyModule::from_code(py, pyo3::ffi::c_str!("events = []\nclass HidingMeta(type):\n def __getattribute__(cls, name):\n  if name in ('__float__', '__index__', '__mro__', '__dict__'):\n   events.append('metadata')\n   raise AttributeError(name)\n  return type.__getattribute__(cls, name)\nclass Base:\n def __float__(self):\n  events.append('float')\n  raise TypeError('controlled float failure')\nclass Number(Base, metaclass=HidingMeta):\n pass\nvalue = Number()\n"), pyo3::ffi::c_str!("numeric_test.py"), pyo3::ffi::c_str!("numeric_test")).unwrap();
+        let module = PyModule::from_code(py, pyo3::ffi::c_str!("events = []\nclass HidingMeta(type):\n def __getattribute__(cls, name):\n  if name in ('__float__', '__index__', '__mro__', '__dict__'):\n   events.append('metadata')\n   raise AttributeError(name)\n  return type.__getattribute__(cls, name)\nclass Base:\n def __float__(self):\n  events.append('float')\n  raise TypeError('controlled float failure')\nclass Number(Base, metaclass=HidingMeta):\n pass\nvalue = Number()\n"), pyo3::ffi::c_str!("numeric_test.py"), pyo3::ffi::c_str!("inherited_float_test")).unwrap();
         let value = module.getattr("value").unwrap();
         full_argument_document(
             super::py_to_json_value_for(None, &value).unwrap_err(),
