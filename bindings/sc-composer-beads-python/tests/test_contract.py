@@ -812,8 +812,7 @@ def test_pour_formula_returns_an_argument_error_for_invalid_variables() -> None:
 
 
 def test_pour_formula_rejects_non_bool_dry_run() -> None:
-    with pytest.raises(TypeError):
-        beads.pour_formula("x", dry_run="bad")
+    _assert_argument(beads.pour_formula("x", dry_run="bad"), "dry_run", "a bool", "str")
 
 
 def test_pour_refuses_before_starting_the_runner(tmp_path: Path) -> None:
@@ -853,7 +852,7 @@ def test_compose_variables_reject_non_string_object_keys(tmp_path: Path) -> None
 
 def test_compose_variables_that_are_not_a_mapping_return_an_argument_error(tmp_path: Path) -> None:
     value = beads.BeadComposeRequest.create(tmp_path, tmp_path / "t.j2", tmp_path / "o.toml", [1])
-    _assert_argument(value, "compose_variables", "a JSON-compatible value", "list")
+    _assert_argument(value, "compose_variables", "a mapping of strings to JSON-compatible values", "list")
 
 
 _REVISION_FUNCTIONS = {
@@ -863,55 +862,71 @@ _REVISION_FUNCTIONS = {
     "preview_repour": ("root", "allow_uncommitted"),
 }
 _WRONG = {
+    "request": (object(), "a BeadComposeRequest", "object"),
     "render_by": (1, "a str", "int"), "strict": ("yes", "a bool", "str"),
     "root": (1, "a str", "int"), "dry_run": (None, "a bool", "NoneType"),
     "allow_uncommitted": ("yes", "a bool", "str"),
 }
 
+_CREATE_WRONG = {
+    **dict.fromkeys(
+        ("working_directory", "template", "rendered_formula", "bd_executable"),
+        (1, "a path-like value", "int"),
+    ),
+    "compose_variables": ([1], "a mapping of strings to JSON-compatible values", "list"),
+    **dict.fromkeys(
+        ("operation", "formula_name", "pour_authorization", "parent", "ref", "schema"),
+        (1, "a str", "int"),
+    ),
+    "bead_variables": (1, "a mapping of strings to strings", "int"),
+    "relations": ({1}, "a JSON-compatible value", "set"),
+}
 
-@pytest.mark.parametrize(
-    ("function", "parameter"),
-    [
-        (name, parameter)
-        for name, extra in _REVISION_FUNCTIONS.items()
-        for parameter in ("request", "render_by", "strict", *extra)
-    ],
-)
-def test_revision_functions_return_argument_errors_for_wrong_types(
-    tmp_path: Path, function: str, parameter: str
+_ARGUMENT_CASES = [
+    ("create", name, *wrong)
+    for name, wrong in _CREATE_WRONG.items()
+] + [
+    (name, parameter, *_WRONG[parameter])
+    for name, extra in _REVISION_FUNCTIONS.items()
+    for parameter in ("request", "render_by", "strict", *extra)
+] + [
+    ("pour_formula", "formula", 1, "a path-like value", "int"),
+    ("pour_formula", "variables", 1, "a mapping of strings to strings", "int"),
+    ("pour_formula", "root", 1, "a path-like value", "int"),
+    ("pour_formula", "dry_run", "bad", "a bool", "str"),
+    ("pour_formula", "render_by", 1, "a str", "int"),
+    ("pour_formula", "strict", 1, "a bool", "int"),
+    ("pour_formula", "allow_uncommitted", 1, "a bool", "int"),
+    ("load_allowed_roots", "start", 1, "a path-like value", "int"),
+]
+
+
+@pytest.mark.parametrize(("function", "parameter", "wrong", "expected", "given"), _ARGUMENT_CASES)
+def test_public_functions_return_argument_errors_for_wrong_types(
+    tmp_path: Path, function: str, parameter: str, wrong: object, expected: str, given: str
 ) -> None:
     executable, trace = _write_fake_bd(tmp_path)
     request = _request(tmp_path, executable)
-    if parameter == "request":
-        value = getattr(beads, function)(object())
-        _assert_argument(value, "request", "a BeadComposeRequest", "object")
+    if function == "create":
+        arguments = {
+            "working_directory": tmp_path, "template": tmp_path / "template.toml.j2",
+            "rendered_formula": tmp_path / "output.toml", "compose_variables": {},
+            "bd_executable": executable,
+        }
+        arguments[parameter] = wrong
+        value = beads.BeadComposeRequest.create(**arguments)
+    elif function == "pour_formula":
+        arguments = {"formula": "x"}
+        arguments[parameter] = wrong
+        value = beads.pour_formula(**arguments)
+    elif function == "load_allowed_roots":
+        value = beads.load_allowed_roots(**{parameter: wrong})
+    elif parameter == "request":
+        value = getattr(beads, function)(wrong)
     else:
-        wrong, expected, given = _WRONG[parameter]
         value = getattr(beads, function)(request, **{parameter: wrong})
-        _assert_argument(value, parameter, expected, given)
+    _assert_argument(value, parameter, expected, given)
     assert not trace.exists()
-
-
-@pytest.mark.parametrize(
-    ("call", "name", "expected"),
-    [
-        (lambda p: beads.BeadComposeRequest.create(1, p, p, {}), "working_directory", "a path-like value"),
-        (lambda p: beads.BeadComposeRequest.create(p, 1, p, {}), "template", "a path-like value"),
-        (lambda p: beads.BeadComposeRequest.create(p, p, 1, {}), "rendered_formula", "a path-like value"),
-        (lambda p: beads.BeadComposeRequest.create(p, p, p, {}, bd_executable=1), "bd_executable", "a path-like value"),
-        (lambda p: beads.BeadComposeRequest.create(p, p, p, {}, bead_variables=1), "bead_variables", "a mapping of strings to strings"),
-        (lambda p: beads.BeadComposeRequest.create(p, p, p, {}, relations={1}), "relations", "a JSON-compatible value"),
-        (lambda p: beads.load_allowed_roots(1), "start", "a path-like value"),
-        (lambda p: beads.pour_formula(1), "formula", "a path-like value"),
-        (lambda p: beads.pour_formula("x", root=1), "root", "a path-like value"),
-    ],
-)
-def test_path_json_and_mapping_arguments_return_argument_errors(
-    tmp_path: Path, call: object, name: str, expected: str
-) -> None:
-    value = call(tmp_path)
-    given = "set" if name == "relations" else "int"
-    _assert_argument(value, name, expected, given)
 
 
 def test_keyboard_interrupt_from_an_argument_still_raises(tmp_path: Path) -> None:

@@ -453,7 +453,7 @@ py_request_getters! {
     }
     extra {
     #[staticmethod]
-    #[pyo3(signature = (working_directory, template, rendered_formula, compose_variables, *, operation=BeadOperation::Render.as_str(), formula_name=None, bead_variables=None, bd_executable=None, pour_authorization=None, parent=None, r#ref=None, relations=None, schema=BEADS_SCHEMA_V1))]
+    #[pyo3(signature = (working_directory, template, rendered_formula, compose_variables, *, operation=Arg(Ok(BeadOperation::Render.as_str().to_owned())), formula_name=Arg(Ok(None)), bead_variables=None, bd_executable=None, pour_authorization=Arg(Ok(None)), parent=Arg(Ok(None)), r#ref=Arg(Ok(None)), relations=None, schema=Arg(Ok(BEADS_SCHEMA_V1.to_owned()))), text_signature = "(working_directory, template, rendered_formula, compose_variables, *, operation=..., formula_name=None, bead_variables=None, bd_executable=None, pour_authorization=None, parent=None, ref=None, relations=None, schema=...)")]
     #[allow(
         clippy::too_many_arguments,
         reason = "The Python constructor mirrors the complete versioned Rust request contract."
@@ -464,26 +464,32 @@ py_request_getters! {
         template: &Bound<'_, PyAny>,
         rendered_formula: &Bound<'_, PyAny>,
         compose_variables: &Bound<'_, PyAny>,
-        operation: &str,
-        formula_name: Option<String>,
+        operation: Arg<String>,
+        formula_name: Arg<Option<String>>,
         bead_variables: Option<&Bound<'_, PyAny>>,
         bd_executable: Option<&Bound<'_, PyAny>>,
-        pour_authorization: Option<&str>,
-        parent: Option<String>,
-        r#ref: Option<String>,
+        pour_authorization: Arg<Option<String>>,
+        parent: Arg<Option<String>>,
+        r#ref: Arg<Option<String>>,
         relations: Option<&Bound<'_, PyAny>>,
-        schema: &str,
+        schema: Arg<String>,
     ) -> Reply<Self> {
         reply(|| {
+        let operation = operation.get(py, "operation", A_STR)?;
+        let formula_name = formula_name.get(py, "formula_name", A_STR)?;
+        let pour_authorization = pour_authorization.get(py, "pour_authorization", A_STR)?;
+        let parent = parent.get(py, "parent", A_STR)?;
+        let r#ref = r#ref.get(py, "ref", A_STR)?;
+        let schema = schema.get(py, "schema", A_STR)?;
         let given = type_name(compose_variables);
         let compose_variables = py_to_json(py, "compose_variables", compose_variables)?
             .as_object()
             .cloned()
-            .ok_or_else(|| sc_error::Error::argument("compose_variables", JSON_COMPATIBLE, given))?;
+            .ok_or_else(|| sc_error::Error::argument("compose_variables", "a mapping of strings to JSON-compatible values", given))?;
         let pour_authorization = pour_authorization
-            .map(PourAuthorization::try_from)
+            .map(|authorization| PourAuthorization::try_from(authorization.as_str()))
             .transpose()?;
-        let operation = operation_from_str(operation)?;
+        let operation = operation_from_str(&operation)?;
         let formula_name = formula_name
             .map(|name| sc_composer_beads::FormulaName::for_operation(operation, name))
             .transpose()?
@@ -491,7 +497,7 @@ py_request_getters! {
         Ok(Self {
             inner: BeadComposeRequest {
                 allowed_roots: Vec::new(),
-                schema: schema.to_owned(),
+                schema: schema.clone(),
                 operation,
                 working_directory: coerce_path(py, working_directory, "working_directory")?,
                 template: coerce_path(py, template, "template")?,
@@ -831,15 +837,15 @@ mod tests {
                     path.as_any(),
                     path.as_any(),
                     variables.as_any(),
-                    "render",
+                    Arg(Ok("render".to_owned())),
+                    Arg(Ok(None)),
                     None,
                     None,
+                    Arg(Ok(authorization.map(str::to_owned))),
+                    Arg(Ok(parent.map(str::to_owned))),
+                    Arg(Ok(None)),
                     None,
-                    authorization,
-                    parent.map(str::to_owned),
-                    None,
-                    None,
-                    BEADS_SCHEMA_V1,
+                    Arg(Ok(BEADS_SCHEMA_V1.to_owned())),
                 );
                 let Err(Fail::Error(actual)) = result.0 else {
                     panic!("expected native request error");

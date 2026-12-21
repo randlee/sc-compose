@@ -9,18 +9,22 @@ use super::{
 };
 
 /// Execute a formula using the direct-pour Beads interface.
-#[pyfunction(signature = (formula, *, variables=None, root=None, dry_run=false, render_by=None, strict=false, allow_uncommitted=false))]
+#[pyfunction(signature = (formula, *, variables=None, root=None, dry_run=super::Arg(Ok(false)), render_by=super::Arg(Ok(None)), strict=super::Arg(Ok(false)), allow_uncommitted=super::Arg(Ok(false))), text_signature = "(formula, *, variables=None, root=None, dry_run=False, render_by=None, strict=False, allow_uncommitted=False)")]
 pub(super) fn pour_formula(
     formula: &Bound<'_, PyAny>,
     variables: Option<&Bound<'_, PyAny>>,
     root: Option<&Bound<'_, PyAny>>,
-    dry_run: bool,
-    render_by: Option<&str>,
-    strict: bool,
-    allow_uncommitted: bool,
+    dry_run: super::Arg<bool>,
+    render_by: super::Arg<Option<String>>,
+    strict: super::Arg<bool>,
+    allow_uncommitted: super::Arg<bool>,
 ) -> Reply<PyBeadComposeReceipt> {
     reply(|| {
         let py = formula.py();
+        let dry_run = dry_run.get(py, "dry_run", super::A_BOOL)?;
+        let render_by = render_by.get(py, "render_by", super::A_STR)?;
+        let strict = strict.get(py, "strict", super::A_BOOL)?;
+        let allow_uncommitted = allow_uncommitted.get(py, "allow_uncommitted", super::A_BOOL)?;
         let formula = coerce_path(py, formula, "formula")?;
         let operand = formula.to_string_lossy().into_owned();
         let variables = parse_bead_variables(py, "variables", variables)?;
@@ -32,7 +36,7 @@ pub(super) fn pour_formula(
             .transpose()?;
         let working_directory = PathBuf::from(".");
         let (allowed_roots, bd_executable) = load_execution_config(py, &working_directory)?;
-        let render_by = BeadRenderBy::try_from(render_by.unwrap_or("sc-compose"))
+        let render_by = BeadRenderBy::try_from(render_by.as_deref().unwrap_or("sc-compose"))
             .map_err(super::request_error)?;
         let input = DirectPourInput {
             operand,
