@@ -166,29 +166,33 @@ RETURNED_FUNCTION_TRIGGERS = {
     _extract_format, _extract_filter, _missing_template, _raised, _syntax,
     _var_file_big_integer, _write_to_directory,
 }
-RETURNED_TRIGGERS = [row for row in TRIGGERS if row[0] in RETURNED_FUNCTION_TRIGGERS]
-RAISED_TRIGGERS = [row for row in TRIGGERS if row[0] not in RETURNED_FUNCTION_TRIGGERS]
+# Keep the original test name and parameter IDs while surfaces migrate independently.
+_WINDOWS_OS_ERRORS = {errno.ENOENT: FileNotFoundError, errno.EISDIR: PermissionError}
 
 
-@pytest.mark.parametrize(("trigger", "exception", "code", "hints", "cause"), RAISED_TRIGGERS)
-def test_legacy_errors_carry_their_class_code_hints_and_cause(
+@pytest.mark.parametrize(("trigger", "exception", "code", "hints", "cause"), TRIGGERS)
+def test_wheel_errors_carry_their_class_code_hints_and_cause(
     tmp_path: Path, trigger, exception, code: str, hints: list, cause
 ) -> None:
-    with pytest.raises(exception) as caught:
-        trigger(tmp_path)
-    error = caught.value
-    assert type(error) is exception, (type(error), str(error))
-    assert error.code == code
-    assert error.recovery_hints == hints
-    assert (None if error.__cause__ is None else str(error.__cause__)) == cause
-    if cause is not None:
-        assert cause not in error.message
+    if trigger not in RETURNED_FUNCTION_TRIGGERS:
+        with pytest.raises(exception) as caught:
+            trigger(tmp_path)
+        error = caught.value
+        assert type(error) is exception, (type(error), str(error))
+        assert error.code == code
+        assert error.recovery_hints == hints
+        if isinstance(cause, int):
+            assert isinstance(error.__cause__, OSError), repr(error.__cause__)
+            if sys.platform == "win32":
+                assert isinstance(error.__cause__, _WINDOWS_OS_ERRORS[cause]), repr(error.__cause__)
+            else:
+                assert error.__cause__.errno == cause
+        else:
+            assert (None if error.__cause__ is None else str(error.__cause__)) == cause
+            if cause is not None:
+                assert cause not in error.message
+        return
 
-
-@pytest.mark.parametrize(("trigger", "exception", "code", "hints", "cause"), RETURNED_TRIGGERS)
-def test_composition_errors_return_their_class_code_hints_and_cause(
-    tmp_path: Path, trigger, exception, code: str, hints: list, cause
-) -> None:
     error = expect_error(trigger(tmp_path), code)
     assert type(error) is sc_compose.ScError
     expected_class = {
