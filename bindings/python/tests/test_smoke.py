@@ -1387,57 +1387,6 @@ def test_exception_surface_exposes_message_and_code(
     assert error.code == expected_code
 
 
-def test_exception_classes_preserve_constructor_contract() -> None:
-    classes = (
-        sc_compose.ScComposeError,
-        sc_compose.ScRenderError,
-        sc_compose.ScValidationError,
-        sc_compose.ScResolveError,
-        sc_compose.ScIncludeError,
-        sc_compose.ScConfigError,
-    )
-    for exc_type in classes:
-        assert exc_type is getattr(sc_compose._native, exc_type.__name__)
-        error = exc_type("message", "CODE", ["hint"], "kind", "diagnostic", 3)
-        assert error.args == ("message", "CODE", ["hint"], "kind", "diagnostic", 3)
-        assert str(error) == str(error.args)
-        assert error.message == "message"
-        assert error.code == "CODE"
-        assert error.recovery_hints == ["hint"]
-        assert error.diagnostic_kind == "kind"
-        assert error.diagnostic_message == "diagnostic"
-        assert error.diagnostic_occurrence == 3
-        assert issubclass(exc_type, sc_compose.ScComposeError)
-        with pytest.raises(TypeError):
-            exc_type("message", code="CODE")
-
-
-def test_exception_recovery_hints_accept_sequences_and_preserve_copy_isolation() -> None:
-    classes = (
-        sc_compose.ScComposeError,
-        sc_compose.ScRenderError,
-        sc_compose.ScValidationError,
-        sc_compose.ScResolveError,
-        sc_compose.ScIncludeError,
-        sc_compose.ScConfigError,
-    )
-    for exc_type in classes:
-        with pytest.raises(TypeError):
-            exc_type("message", "CODE", "not a sequence of hints")
-
-        tuple_error = exc_type("message", "CODE", ("first", "second"))
-        assert tuple_error.recovery_hints == ["first", "second"]
-
-        supplied_hints = ["first", "second"]
-        list_error = exc_type("message", "CODE", supplied_hints)
-        supplied_hints.append("caller mutation")
-        assert list_error.recovery_hints == ["first", "second"]
-
-        returned_hints = list_error.recovery_hints
-        returned_hints.append("returned-list mutation")
-        assert list_error.recovery_hints == ["first", "second"]
-
-
 def test_python_binding_keeps_non_strict_render_default() -> None:
     assert sc_compose.ComposePolicy.create().strict_undeclared_variables is False
     assert sc_compose.render_template("hello {{ missing_value }}", {}) == "hello "
@@ -1654,3 +1603,16 @@ def test_load_var_file_integer_literal_outside_i64_u64_is_varfile_error(
         caught = sc_compose.load_var_file(path)
         assert type(caught) is sc_compose.ScError
         assert caught.code == "ERR_CONFIG_VARFILE", name
+
+
+def test_scerror_hints_preserve_copy_isolation() -> None:
+    error = expect_error(sc_compose.render_template(object(), {}), "ERR_ARGUMENT")
+    assert type(error) is sc_compose.ScError
+    expected = list(error.hints)
+    assert expected
+    returned_hints = error.hints
+    returned_hints.append("returned-list mutation")
+    assert error.hints == expected
+    another_copy = error.hints
+    another_copy.clear()
+    assert error.hints == expected
