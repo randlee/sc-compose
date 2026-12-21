@@ -6,7 +6,7 @@ use crate::details::ErrorExt;
 use crate::diagnostics::Diagnostic;
 use crate::renderer::JsonEscapeMode;
 use crate::types::{InputValue, MetadataValue, VariableName, default_pass_number};
-use crate::yaml_events::{Resolved, Yaml};
+use crate::yaml_events::{Resolved, SourceLocation, Yaml};
 
 /// Typed YAML frontmatter parsed from a template header.
 #[derive(Clone, Debug, PartialEq)]
@@ -157,12 +157,18 @@ pub(super) struct RawVariable {
 }
 
 impl RawFrontmatter {
-    pub(super) fn from_yaml(value: Option<Yaml>) -> Result<Option<Self>, crate::ComposeError> {
+    pub(super) fn from_yaml(
+        value: Option<Yaml>,
+        unknown_keys: &mut Vec<String>,
+    ) -> Result<Option<Self>, crate::ComposeError> {
         let Some(value) = value else {
             return Ok(None);
         };
         let Yaml::Map(entries, _) = value else {
-            return Err(parse_error());
+            return Err(parse_error(
+                "frontmatter must be a mapping",
+                value.location(),
+            ));
         };
         let mut raw = Self::default();
         for (key, value) in entries {
@@ -175,11 +181,13 @@ impl RawFrontmatter {
                     raw.required_variables = Declared::new(parse_required(value)?);
                 }
                 "variables" => raw.variables = Declared::new(parse_variables(value)?),
-                "defaults" => raw.defaults = Declared::new(parse_defaults(value)?),
-                "input_defaults" => raw.input_defaults = Declared::new(parse_defaults(value)?),
+                "defaults" => raw.defaults = Declared::new(parse_defaults("defaults", value)?),
+                "input_defaults" => {
+                    raw.input_defaults = Declared::new(parse_defaults("input_defaults", value)?);
+                }
                 "metadata" => raw.metadata = parse_metadata(value)?,
-                "json_escape_mode" => raw.json_escape_mode = parse_mode(value)?,
-                _ => {}
+                "json_escape_mode" => raw.json_escape_mode = parse_mode(&value)?,
+                _ => unknown_keys.push(name),
             }
         }
         Ok(Some(raw))
@@ -195,27 +203,34 @@ impl<T> Declared<T> {
     }
 }
 
+const REQUIRED_LIST: &str = "required_variables must be a list of strings";
+
 fn parse_required(value: Yaml) -> Result<Vec<String>, crate::ComposeError> {
     match value {
         Yaml::Scalar(text, Resolved::Null, _) if text.is_empty() => Ok(Vec::new()),
-        Yaml::Seq(items, _) => items.into_iter().map(source_text).collect(),
-        _ => Err(parse_error()),
+        Yaml::Seq(items, _) => items
+            .into_iter()
+            .map(|item| source_text(REQUIRED_LIST, item))
+            .collect(),
+        _ => Err(parse_error(REQUIRED_LIST, value.location())),
     }
 }
 
 fn parse_variables(value: Yaml) -> Result<BTreeMap<String, RawVariable>, crate::ComposeError> {
-    let entries = entries(value)?;
+    let entries = entries("variables must be a mapping", value)?;
     let mut variables = BTreeMap::new();
     for (key, value) in entries {
-        let name = source_text(key)?;
+        let name = source_text("variables keys must be strings", key)?;
         let Yaml::Map(fields, _) = value else {
-            return Err(parse_error());
+            let expected = format!("variables.{name} must be a mapping");
+            return Err(parse_error(&expected, value.location()));
         };
         let mut required = false;
         for (field, value) in fields {
             if matches!(field, Yaml::Scalar(ref name, Resolved::Str, _) if name == "required") {
                 let Yaml::Scalar(_, Resolved::Bool(value), _) = value else {
-                    return Err(parse_error());
+                    let expected = format!("variables.{name}.required must be a boolean");
+                    return Err(parse_error(&expected, value.location()));
                 };
                 required = value;
             }
@@ -225,70 +240,92 @@ fn parse_variables(value: Yaml) -> Result<BTreeMap<String, RawVariable>, crate::
     Ok(variables)
 }
 
-fn parse_defaults(value: Yaml) -> Result<BTreeMap<String, Yaml>, crate::ComposeError> {
-    let entries = entries(value)?;
+fn parse_defaults(key: &str, value: Yaml) -> Result<BTreeMap<String, Yaml>, crate::ComposeError> {
+    let entries = entries(&format!("{key} must be a mapping"), value)?;
     let mut defaults = BTreeMap::new();
-    for (key, value) in entries {
-        defaults.insert(source_text(key)?, value);
+    for (name, value) in entries {
+        defaults.insert(
+            source_text(&format!("{key} keys must be strings"), name)?,
+            value,
+        );
     }
     Ok(defaults)
 }
 
 fn parse_metadata(value: Yaml) -> Result<BTreeMap<String, MetadataValue>, crate::ComposeError> {
-    let entries = entries(value)?;
+    let entries = entries("metadata must be a mapping", value)?;
     let mut metadata = BTreeMap::new();
     for (key, value) in entries {
-        let key = source_text(key)?;
-        let value = value.into_metadata().map_err(|_error| parse_error())?;
+        let key = source_text("metadata keys must be strings", key)?;
+        let at = value.location();
+        let value = value.into_metadata().map_err(|_error| {
+            parse_error(&format!("metadata.{key} must be a plain YAML value"), at)
+        })?;
         metadata.insert(key, MetadataValue::from(value));
     }
     Ok(metadata)
 }
 
 fn parse_pass(value: Yaml) -> Result<Option<u8>, crate::ComposeError> {
+    const PASS: &str = "pass must be an integer from 0 to 255";
+    let at = value.location();
     match value {
         Yaml::Scalar(_, Resolved::Null, _) => Ok(None),
         Yaml::Scalar(_, Resolved::Int(value), _) => value
             .as_u64()
             .and_then(|value| u8::try_from(value).ok())
             .map(Some)
-            .ok_or_else(parse_error),
-        _ => Err(parse_error()),
+            .ok_or_else(|| parse_error(PASS, at)),
+        _ => Err(parse_error(PASS, at)),
     }
 }
 
-fn parse_mode(value: Yaml) -> Result<Option<JsonEscapeMode>, crate::ComposeError> {
+fn parse_mode(value: &Yaml) -> Result<Option<JsonEscapeMode>, crate::ComposeError> {
+    const MODE: &str = "json_escape_mode must be `legacy` or `auto`";
     match value {
         Yaml::Scalar(_, Resolved::Null, _) => Ok(None),
-        Yaml::Scalar(text, Resolved::Str, _) => match text.as_str() {
-            "legacy" => Ok(Some(JsonEscapeMode::Legacy)),
-            "auto" => Ok(Some(JsonEscapeMode::Auto)),
-            _ => Err(parse_error()),
-        },
-        _ => Err(parse_error()),
+        Yaml::Scalar(text, Resolved::Str, _) if text == "legacy" => {
+            Ok(Some(JsonEscapeMode::Legacy))
+        }
+        Yaml::Scalar(text, Resolved::Str, _) if text == "auto" => Ok(Some(JsonEscapeMode::Auto)),
+        _ => Err(parse_error(MODE, value.location())),
     }
 }
 
-fn entries(value: Yaml) -> Result<Vec<(Yaml, Yaml)>, crate::ComposeError> {
+fn entries(expected: &str, value: Yaml) -> Result<Vec<(Yaml, Yaml)>, crate::ComposeError> {
     match value {
         Yaml::Scalar(text, Resolved::Null, _) if text.is_empty() => Ok(Vec::new()),
         Yaml::Map(entries, _) => Ok(entries),
-        _ => Err(parse_error()),
+        _ => Err(parse_error(expected, value.location())),
     }
 }
 
-fn source_text(value: Yaml) -> Result<String, crate::ComposeError> {
+fn source_text(expected: &str, value: Yaml) -> Result<String, crate::ComposeError> {
     match value {
         Yaml::Scalar(text, _, _) => Ok(text),
-        Yaml::Tagged(_, value, _) => source_text(*value),
-        Yaml::Seq(_, _) | Yaml::Map(_, _) => Err(parse_error()),
+        Yaml::Tagged(_, value, _) => source_text(expected, *value),
+        Yaml::Seq(_, at) | Yaml::Map(_, at) => Err(parse_error(expected, at)),
     }
 }
 
-fn parse_error() -> crate::ComposeError {
-    crate::codes::err_config_parse("failed to parse YAML frontmatter").with_recovery_hint(
-        crate::RecoveryHint::new(crate::RecoveryHintKind::ReviewConfiguration {
-            key: "frontmatter".to_owned(),
-        }),
-    )
+/// The one shape error: `expected` names the key, `at` the offending value.
+fn parse_error(expected: &str, at: SourceLocation) -> crate::ComposeError {
+    let cause = format!("{expected} at line {}, column {}", at.line, at.column);
+    frontmatter_error(FRONTMATTER_PARSE_MESSAGE, cause)
+}
+
+pub(super) const FRONTMATTER_PARSE_MESSAGE: &str = "failed to parse YAML frontmatter";
+
+/// The one `ERR_CONFIG_PARSE` frontmatter error with its review hint.
+pub(super) fn frontmatter_error(
+    message: impl std::fmt::Display,
+    source: impl Into<Box<dyn std::error::Error + Send + Sync>>,
+) -> crate::ComposeError {
+    crate::codes::err_config_parse(message)
+        .with_source(source)
+        .with_recovery_hint(crate::RecoveryHint::new(
+            crate::RecoveryHintKind::ReviewConfiguration {
+                key: "frontmatter".to_owned(),
+            },
+        ))
 }

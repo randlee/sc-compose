@@ -5,9 +5,8 @@ use crate::details::ErrorExt;
 use crate::diagnostics::{Diagnostic, DiagnosticSeverity};
 use crate::error::{ComposeError, RecoveryHint, RecoveryHintKind};
 use crate::messages::FAILED_TO_PARSE_2;
-use saphyr_parser::{Event, Parser};
 
-use super::model::{ParsedTemplate, RawFrontmatter};
+use super::model::{FRONTMATTER_PARSE_MESSAGE, ParsedTemplate, RawFrontmatter, frontmatter_error};
 use crate::yaml_events::{Policy, Resolved, Yaml};
 
 /// Parse a full template document and normalize its frontmatter if present.
@@ -36,19 +35,23 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
                 let message = if duplicate {
                     sc_error::fill(FAILED_TO_PARSE_2, &[&block_line])
                 } else {
-                    "failed to parse YAML frontmatter".to_owned()
+                    FRONTMATTER_PARSE_MESSAGE.to_owned()
                 };
-                crate::codes::err_config_parse(message)
-                    .with_source(error)
-                    .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                        key: "frontmatter".to_owned(),
-                    }))
+                frontmatter_error(message, error)
             })?;
-        let unknown = root_unknown_keys(parsed.as_ref());
-        let raw = RawFrontmatter::from_yaml(parsed)?.unwrap_or_default();
+        let mut unknown_keys = Vec::new();
+        let raw = RawFrontmatter::from_yaml(parsed, &mut unknown_keys)?.unwrap_or_default();
         let mut frontmatter = super::normalizer::normalize_frontmatter(raw)?;
         if passes.is_empty() {
-            frontmatter.diagnostics.extend(unknown);
+            frontmatter
+                .diagnostics
+                .extend(unknown_keys.iter().map(|key| {
+                    Diagnostic::new(
+                        DiagnosticSeverity::Warning,
+                        crate::codes::WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY,
+                        crate::codes::warn_config_unknown_frontmatter_key(key).message(),
+                    )
+                }));
         }
         passes.push(frontmatter);
     }
@@ -69,13 +72,38 @@ pub(crate) fn required_variable_location(
     let (blocks, _) = split_frontmatter(input).ok()??;
     for ((text, first_line), header) in blocks.into_iter().zip(parsed.passes()) {
         if header.required_variables().contains(name)
-            && let Some((line, column)) =
-                sequence_item_position(text, "required_variables", name.as_str())
+            && let Ok(Some(value)) = crate::yaml_events::parse(text, Policy::FRONTMATTER)
+            && let Some(at) = required_item(&value, name.as_str())
         {
-            return Some((first_line + line - 1, column));
+            return Some((first_line + at.line - 1, at.column));
         }
     }
     None
+}
+
+/// Locate `item` in a `required_variables` list at any depth; sibling lists never match.
+fn required_item(value: &Yaml, item: &str) -> Option<crate::yaml_events::SourceLocation> {
+    match value {
+        Yaml::Map(entries, _) => entries.iter().find_map(|(key, value)| match (key, value) {
+            (Yaml::Scalar(key, Resolved::Str, _), Yaml::Seq(items, _))
+                if key == "required_variables" =>
+            {
+                items.iter().find_map(|entry| scalar_text(entry, item))
+            }
+            _ => required_item(value, item),
+        }),
+        Yaml::Seq(items, _) => items.iter().find_map(|entry| required_item(entry, item)),
+        Yaml::Tagged(_, value, _) => required_item(value, item),
+        Yaml::Scalar(..) => None,
+    }
+}
+
+fn scalar_text(value: &Yaml, item: &str) -> Option<crate::yaml_events::SourceLocation> {
+    match value {
+        Yaml::Scalar(text, _, at) if text == item => Some(*at),
+        Yaml::Tagged(_, value, _) => scalar_text(value, item),
+        _ => None,
+    }
 }
 
 type FrontmatterSplit<'a> = (Vec<(&'a str, usize)>, &'a str);
@@ -174,95 +202,6 @@ fn is_recognized_key(key: &str) -> bool {
             | "metadata"
             | "json_escape_mode"
     )
-}
-
-fn root_unknown_keys(value: Option<&Yaml>) -> Vec<Diagnostic> {
-    let Some(Yaml::Map(entries, _)) = value else {
-        return Vec::new();
-    };
-    entries
-        .iter()
-        .filter_map(|(key, _)| {
-            let Yaml::Scalar(key, Resolved::Str, _) = key else {
-                return None;
-            };
-            (!is_recognized_key(key)).then(|| {
-                Diagnostic::new(
-                    DiagnosticSeverity::Warning,
-                    crate::codes::WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY,
-                    crate::codes::warn_config_unknown_frontmatter_key(key).message(),
-                )
-            })
-        })
-        .collect()
-}
-
-fn sequence_item_position(text: &str, root_key: &str, item: &str) -> Option<(usize, usize)> {
-    enum Container {
-        Mapping {
-            expecting_key: bool,
-            key: Option<String>,
-        },
-        Sequence,
-    }
-
-    let mut stack = Vec::new();
-    let mut target_sequence_depth = None;
-    for event in Parser::new_from_str(text) {
-        let (event, span) = event.ok()?;
-        if target_sequence_depth == Some(stack.len())
-            && let Event::Scalar(value, _, _, _) = &event
-            && value == item
-        {
-            return Some((span.start.line(), span.start.col() + 1));
-        }
-
-        match event {
-            Event::Scalar(value, _, _, _) => {
-                if let Some(Container::Mapping { expecting_key, key }) = stack.last_mut() {
-                    if *expecting_key {
-                        *key = Some(value.into_owned());
-                        *expecting_key = false;
-                    } else {
-                        *key = None;
-                        *expecting_key = true;
-                    }
-                }
-            }
-            Event::SequenceStart(_, _) => {
-                let is_target = match stack.last_mut() {
-                    Some(Container::Mapping { expecting_key, key }) if !*expecting_key => {
-                        let is_target = key.as_deref() == Some(root_key);
-                        *key = None;
-                        *expecting_key = true;
-                        is_target
-                    }
-                    _ => false,
-                };
-                stack.push(Container::Sequence);
-                if is_target {
-                    target_sequence_depth = Some(stack.len());
-                }
-            }
-            Event::MappingStart(_, _) => {
-                if let Some(Container::Mapping { expecting_key, key }) = stack.last_mut()
-                    && !*expecting_key
-                {
-                    *key = None;
-                    *expecting_key = true;
-                }
-                stack.push(Container::Mapping {
-                    expecting_key: true,
-                    key: None,
-                });
-            }
-            Event::SequenceEnd | Event::MappingEnd => {
-                stack.pop()?;
-            }
-            _ => {}
-        }
-    }
-    None
 }
 
 fn opening_delimiter_len(input: &str, cursor: usize) -> Option<usize> {
@@ -380,8 +319,13 @@ mod unknown_key_tests {
 
 #[cfg(test)]
 mod declaration_location_tests {
-    use super::{parse_template_document, required_variable_location, sequence_item_position};
+    use super::{parse_template_document, required_variable_location};
     use std::error::Error as _;
+
+    fn location(source: &str, name: &str) -> Option<(usize, usize)> {
+        required_variable_location(source, &crate::VariableName::new(name).unwrap())
+    }
+
     #[test]
     fn real_header_error_keeps_native_location_and_never_leaks_the_sentinel() {
         let source = "---\nrequired_variables: [missing]\ndefaults: [}\n---\n{{ missing }}";
@@ -399,10 +343,126 @@ mod declaration_location_tests {
 
     #[test]
     fn sequence_item_location_keeps_nested_key_matching() {
-        let source = "metadata:\n  required_variables:\n    - nested_name\n";
-        assert_eq!(
-            sequence_item_position(source, "required_variables", "nested_name"),
-            Some((3, 7))
-        );
+        let source = "---\nmetadata:\n  required_variables:\n    - nested_name\nrequired_variables: [nested_name]\n---\n";
+        assert_eq!(location(source, "nested_name"), Some((4, 7)));
+    }
+
+    #[test]
+    fn sibling_lists_never_give_the_location() {
+        let cases = [
+            (
+                "---\nexamples: [a]\nrequired_variables: [a]\n---\n",
+                (3, 22),
+            ),
+            (
+                "---\nrequired_variables: [b]\nexamples: [a]\nrequired_variables_x: [a]\n---\n",
+                (0, 0),
+            ),
+            (
+                "---\nrequired_variables: [a]\nexamples: [a]\n---\n",
+                (2, 22),
+            ),
+            (
+                "---\nvariables:\n  a: {required: false}\nrequired_variables: [a]\n---\n",
+                (4, 22),
+            ),
+            (
+                "---\nrequired_variables: [a]\nvariables:\n  a: {required: false}\n---\n",
+                (2, 22),
+            ),
+        ];
+        for (source, expected) in cases {
+            let expected = (expected != (0, 0)).then_some(expected);
+            assert_eq!(location(source, "a"), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn name_required_only_by_variables_has_no_list_location() {
+        let source = "---\nvariables:\n  a: {required: true}\n---\n{{ a }}";
+        assert_eq!(location(source, "a"), None);
+    }
+}
+
+#[cfg(test)]
+mod shape_error_tests {
+    use super::parse_template_document;
+    use std::error::Error as _;
+
+    #[test]
+    fn every_shape_error_cause_names_the_key_and_position() {
+        let cases = [
+            ("- 1", "frontmatter must be a mapping at line 1, column 1"),
+            (
+                "pass: x",
+                "pass must be an integer from 0 to 255 at line 1, column 7",
+            ),
+            (
+                "pass: 300",
+                "pass must be an integer from 0 to 255 at line 1, column 7",
+            ),
+            (
+                "required_variables: 3",
+                "required_variables must be a list of strings at line 1, column 21",
+            ),
+            (
+                "required_variables: [[a]]",
+                "required_variables must be a list of strings at line 1, column 22",
+            ),
+            (
+                "variables: 3",
+                "variables must be a mapping at line 1, column 12",
+            ),
+            (
+                "variables: {[k]: {}}",
+                "variables keys must be strings at line 1, column 13",
+            ),
+            (
+                "variables: {a: 1}",
+                "variables.a must be a mapping at line 1, column 16",
+            ),
+            (
+                "variables: {a: {required: 1}}",
+                "variables.a.required must be a boolean at line 1, column 27",
+            ),
+            (
+                "defaults: [1]",
+                "defaults must be a mapping at line 1, column 11",
+            ),
+            (
+                "defaults: {[k]: 1}",
+                "defaults keys must be strings at line 1, column 12",
+            ),
+            (
+                "input_defaults: 1",
+                "input_defaults must be a mapping at line 1, column 17",
+            ),
+            (
+                "metadata: 1",
+                "metadata must be a mapping at line 1, column 11",
+            ),
+            (
+                "metadata: {[k]: 1}",
+                "metadata keys must be strings at line 1, column 12",
+            ),
+            (
+                "json_escape_mode: x",
+                "json_escape_mode must be `legacy` or `auto` at line 1, column 19",
+            ),
+            (
+                "metadata: {}\njson_escape_mode: [auto]",
+                "json_escape_mode must be `legacy` or `auto` at line 2, column 19",
+            ),
+        ];
+        for (block, cause) in cases {
+            let error = parse_template_document(&format!("---\n{block}\n---\nbody")).unwrap_err();
+            assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE, "{block}");
+            assert_eq!(
+                error.message(),
+                "failed to parse YAML frontmatter",
+                "{block}"
+            );
+            assert_eq!(error.source().unwrap().to_string(), cause, "{block}");
+        }
     }
 }
