@@ -72,7 +72,7 @@ fn frontmatter_variable_names_that_look_like_yaml_values_remain_strings() {
         .unwrap()
         .strip_suffix("---\n")
         .unwrap();
-    let raw: serde_json::Value = serde_yaml::from_str(yaml).unwrap();
+    let raw = sc_composer::var_file::parse_input_value_contents(yaml).unwrap();
     let raw_variables = raw["required_variables"].as_array().unwrap();
     for name in ["null", "true", "123"] {
         assert!(
