@@ -86,7 +86,7 @@ pub mod private {
     }
 
     /// Byte range of the next placeholder name in `text` at or after `from`.
-    const fn next_placeholder(text: &[u8], from: usize) -> Option<(usize, usize)> {
+    pub(crate) const fn next_placeholder(text: &[u8], from: usize) -> Option<(usize, usize)> {
         let mut at = from;
         while at < text.len() {
             let byte = text[at];

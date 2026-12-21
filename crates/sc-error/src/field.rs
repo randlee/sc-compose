@@ -113,7 +113,7 @@ impl From<i64> for Field {
 }
 impl From<usize> for Field {
     fn from(value: usize) -> Self {
-        Self::Int(i64::try_from(value).unwrap_or(i64::MAX))
+        Self::UInt(value as u64)
     }
 }
 impl From<bool> for Field {

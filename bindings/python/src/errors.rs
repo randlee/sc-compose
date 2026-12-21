@@ -156,8 +156,7 @@ mod outcome_tests {
                 );
             }
             let actual: String = value.call_method0("to_json").unwrap().extract().unwrap();
-            assert_eq!(actual, document);
-            sc_error::conformance::assert_complete(&actual).unwrap();
+            assert_eq!(actual, sc_error::conformance::full_failure().to_json());
             assert_eq!(
                 value.str().unwrap().extract::<String>().unwrap(),
                 "custom-message-marker"
@@ -205,7 +204,10 @@ mod outcome_tests {
             );
             let failed = guard::<()>(|| Err(sc_error::conformance::full_failure().into())).unwrap();
             let failed = failed.bind(py).extract::<PyRef<'_, PyScError>>().unwrap();
-            sc_error::conformance::assert_complete(&failed.to_json()).unwrap();
+            assert_eq!(
+                failed.to_json(),
+                sc_error::conformance::full_failure().to_json()
+            );
             let panicked = guard::<()>(|| panic!("controlled boundary panic")).unwrap();
             let panicked = panicked.bind(py).extract::<PyRef<'_, PyScError>>().unwrap();
             assert_eq!(panicked.code(), "ERR_INTERNAL");

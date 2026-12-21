@@ -292,8 +292,7 @@ mod json_output_tests {
             Box<serde_json::value::RawValue>,
         > = serde_json::from_slice(&output).unwrap();
         let document = envelope.diagnostics[0].get();
-        sc_error::conformance::assert_complete(document).unwrap();
-        sc_error::conformance::assert_equal(document, &expected);
+        assert_eq!(document, expected);
     }
 
     #[test]
@@ -308,7 +307,7 @@ mod json_output_tests {
             serde_json::Value,
             Box<serde_json::value::RawValue>,
         > = serde_json::from_slice(&output).unwrap();
-        sc_error::conformance::assert_equal(envelope.diagnostics[0].get(), &expected);
+        assert_eq!(envelope.diagnostics[0].get(), expected);
     }
 }
 

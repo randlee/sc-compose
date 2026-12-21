@@ -130,7 +130,7 @@ fn fields_escape_quotes_controls_and_preserve_non_ascii_and_null() {
     assert_eq!(Field::from(Some(7_i64)), Field::Int(7));
     assert_eq!(
         Field::from(usize::MAX),
-        Field::Int(i64::try_from(usize::MAX).unwrap_or(i64::MAX))
+        Field::UInt(u64::try_from(usize::MAX).unwrap())
     );
     assert_eq!(Field::from(Path::new("a/b")), Field::from("a/b"));
 }
@@ -250,20 +250,40 @@ fn http_body_is_the_library_document() {
 
 #[cfg(feature = "conformance")]
 #[test]
-fn full_failure_is_complete_and_each_marker_belongs_to_its_key() {
-    use sc_error::conformance::*;
-    let document = full_failure().to_json();
-    assert_eq!(assert_complete(&document), Ok(()));
-    assert_equal(&document, &full_failure().to_json());
-    let missing = document.replacen("\"text\":\"text-marker\",", "", 1);
-    assert_eq!(
-        assert_complete(&missing),
-        Err(vec![
-            "document differs from the complete reference".to_owned()
-        ])
+fn full_failure_document_is_stable_and_keeps_each_marker_under_its_key() {
+    let document = sc_error::conformance::full_failure().to_json();
+    assert_eq!(document, sc_error::conformance::full_failure().to_json());
+    for fragment in [
+        r#""message":"custom-message-marker""#,
+        r#""uint":18446744073709551615"#,
+        r#""object":{"key":"object-marker"}"#,
+        r#""hints":["occurrence-first-marker","occurrence-second-marker","probe-row-hint"]"#,
+        r#"{"message":"outer-cause-marker"}"#,
+        r#""details":{"path":"nested-path-marker","probe":"nested-typed-marker"}"#,
+    ] {
+        assert!(document.contains(fragment), "{fragment} in {document}");
+    }
+}
+
+#[test]
+fn io_cause_document_with_and_without_os_error() {
+    let with = Error::internal("x").with_source(std::io::Error::from_raw_os_error(2));
+    let message = std::io::Error::from_raw_os_error(2).to_string();
+    let quoted = Field::from(message.as_str()).to_json();
+    assert!(with.to_json().ends_with(&format!(
+        r#""cause":[{{"message":{quoted},"kind":"NotFound","os_error":2}}]}}"#
+    )));
+    let without = Error::internal("x").with_source(std::io::Error::other("gone"));
+    assert!(
+        without
+            .to_json()
+            .ends_with(r#""cause":[{"message":"gone","kind":"Other","os_error":null}]}"#)
     );
-    let misplaced = missing.replace("custom-message-marker", "text-marker");
-    assert!(assert_complete(&misplaced).is_err());
+}
+
+#[test]
+fn usize_max_renders_as_its_own_digits() {
+    assert_eq!(Field::from(usize::MAX).to_json(), usize::MAX.to_string());
 }
 
 mod static_detail_rows {

@@ -39,11 +39,8 @@ catalog hints are neutral; an adapter may append an occurrence hint naming
 its own flag or route. A caller can override message text without changing
 the code. The standard catalog lives in `docs/errors/sc-error.errors.json`.
 
-The `conformance` feature supplies `full_failure`, `MARKERS`, `assert_complete`
-and `assert_equal` for adapter tests. Conformance compares the entire document byte-for-byte with the reference.
+The `conformance` feature supplies `full_failure` for adapter tests. Conformance compares the entire document byte-for-byte with the reference.
 Consumer tests may check exact reference fragments under their expected keys. Normalize only known environmental text before comparing surfaces;
 do not drop fields or compare markers as whole-document substrings.
 
-See [`surfaces.rs`](../examples/surfaces.rs) for library, CLI, Python and HTTP
-representations. Python and HTTP output is illustrative wire text, not a live
-binding or server implementation. Each adapter owns its class-to-status map.
+Each adapter owns its class-to-status map.

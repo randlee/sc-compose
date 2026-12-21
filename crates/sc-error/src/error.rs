@@ -373,13 +373,15 @@ impl Error {
                     message,
                     kind,
                     os_error,
-                } => format!(
-                    "{{\"message\":{},\"kind\":{},\"os_error\":{}}}",
-                    quote(message),
-                    quote(kind),
-                    os_error.map_or_else(|| "null".into(), |value| value.to_string())
-                ),
-                Cause::Other { message } => format!("{{\"message\":{}}}", quote(message)),
+                } => Field::Object(vec![
+                    ("message".into(), message.as_str().into()),
+                    ("kind".into(), kind.as_str().into()),
+                    ("os_error".into(), os_error.map(i64::from).into()),
+                ])
+                .to_json(),
+                Cause::Other { message } => {
+                    Field::Object(vec![("message".into(), message.as_str().into())]).to_json()
+                }
             })
             .collect::<Vec<_>>()
             .join(",");

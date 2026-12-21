@@ -1,5 +1,6 @@
 //! Message templates: the one formatter every error text goes through.
 
+use crate::macros::private::next_placeholder;
 use core::fmt::Display;
 
 /// Marker text written for a placeholder that has no argument.
@@ -46,43 +47,21 @@ pub(crate) fn fill_params(template: &str, params: &[&str], args: &[String]) -> S
 }
 
 fn expand<'t>(template: &'t str, mut lookup: impl FnMut(&'t str) -> Option<String>) -> String {
+    let unescape = |text: &str| text.replace("{{", "{").replace("}}", "}");
     let mut out = String::with_capacity(template.len());
-    let mut rest = template;
-    while let Some(at) = rest.find(['{', '}']) {
-        out.push_str(&rest[..at]);
-        let tail = &rest[at..];
-        if tail.starts_with("{{") || tail.starts_with("}}") {
-            out.push_str(&tail[..1]);
-            rest = &tail[2..];
-            continue;
-        }
-        let name = tail
-            .strip_prefix('{')
-            .and_then(|inner| inner.split_once('}'))
-            .map(|(name, _)| name)
-            .filter(|name| is_ident(name));
-        if let Some(name) = name {
-            if let Some(value) = lookup(name) {
-                out.push_str(&value);
-            } else {
-                out.push_str(MISSING_PREFIX);
-                out.push_str(name);
-                out.push('>');
-            }
-            rest = &tail[name.len() + 2..];
+    let mut from = 0;
+    while let Some((start, end)) = next_placeholder(template.as_bytes(), from) {
+        out.push_str(&unescape(&template[from..start - 1]));
+        let name = &template[start..end];
+        if let Some(value) = lookup(name) {
+            out.push_str(&value);
         } else {
-            out.push_str(&tail[..1]);
-            rest = &tail[1..];
+            out.push_str(MISSING_PREFIX);
+            out.push_str(name);
+            out.push('>');
         }
+        from = end + 1;
     }
-    out.push_str(rest);
+    out.push_str(&unescape(&template[from..]));
     out
-}
-
-fn is_ident(text: &str) -> bool {
-    let mut chars = text.chars();
-    chars
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
