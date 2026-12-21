@@ -28,14 +28,10 @@ pub(crate) fn run_template_init(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let pass_inputs = &context.passes;
-    let init_passes = pass_inputs.iter().map(|pass| {
-        sc_composer::TemplateInitPass::try_new(pass.pass_number, pass.vars.clone()).map_err(|_error| {
-            let name = pass.vars.iter().find(|(name, _)| sc_composer::VariableName::new(name).is_err())
-                .map_or("", |(name, _)| name.as_str());
-            CommandError::new(sc_error::Error::argument("pass variable", "ASCII letters, digits, '.', '_' or '-'", name)
-                .with_hint("review configuration: use variable names containing only ASCII letters, digits, ., _, or -"))
-        })
-    }).collect::<Result<Vec<_>, CommandError>>()?;
+    let init_passes = pass_inputs
+        .iter()
+        .map(|pass| sc_composer::TemplateInitPass::try_new(pass.pass_number, pass.vars.clone()))
+        .collect::<Result<Vec<_>, sc_error::Error>>()?;
 
     let result = sc_composer::template_init(
         &args.file,

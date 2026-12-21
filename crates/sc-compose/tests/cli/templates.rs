@@ -83,6 +83,26 @@ fn template_init_relative_path_edits_that_file() {
     assert_eq!(fs::read_to_string(decoy).unwrap(), "decoy\n");
 }
 
+#[test]
+fn template_init_json_reports_library_argument_error_for_invalid_variable_name() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("template.md");
+    write_file(&file, "deploy test\n");
+
+    let output = sc_compose()
+        .arg("template-init")
+        .arg(&file)
+        .args(["--pass", "1", "--var", "bad name=x", "--json"])
+        .run();
+
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let error = &value["diagnostics"][0];
+    assert_eq!(error["code"], "ERR_ARGUMENT");
+    assert!(error["details"]["argument"].is_object(), "{error}");
+}
+
 fn sprint_report_html_sample_vars() -> PathBuf {
     repo_root()
         .join("examples")
