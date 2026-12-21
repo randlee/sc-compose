@@ -57,6 +57,7 @@ pub(crate) fn run_lint(
 #[path = "compose_output.rs"]
 mod compose_output;
 
+pub(crate) use compose_output::diagnostic_text;
 pub(crate) use compose_output::execute_render;
 pub(crate) use compose_output::format_diagnostic;
 
@@ -211,7 +212,7 @@ fn print_static_valid() -> Result<(), CommandError> {
 
 fn print_diagnostics(diagnostics: &[sc_composer::Diagnostic]) -> Result<(), CommandError> {
     for diagnostic in diagnostics {
-        crate::checked_println!("{}", format_diagnostic(diagnostic));
+        crate::checked_println!("{}", diagnostic_text(diagnostic));
     }
     Ok(())
 }
@@ -233,7 +234,7 @@ fn report_payload(
 fn checked_validation_text_output(report: &sc_composer::RenderCheckReport) -> String {
     let mut output = format!("state: {}\n", report.state());
     for diagnostic in report.diagnostics() {
-        output.push_str(&format_diagnostic(diagnostic));
+        output.push_str(&diagnostic_text(diagnostic));
         output.push('\n');
     }
     output

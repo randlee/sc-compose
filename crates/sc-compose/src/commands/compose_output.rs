@@ -211,6 +211,18 @@ pub(crate) fn format_diagnostic(diagnostic: &Diagnostic) -> String {
     format!("[{}] {diagnostic}", diagnostic.severity)
 }
 
+/// A diagnostic as `--json` carries it: its line, a `caused by:` line per cause, a `recovery:`
+/// line per hint.
+pub(crate) fn diagnostic_text(diagnostic: &Diagnostic) -> String {
+    let causes = diagnostic.cause.iter().flatten();
+    let hints = diagnostic.hints.iter().flatten();
+    std::iter::once(format_diagnostic(diagnostic))
+        .chain(causes.map(|cause| format!("caused by: {cause}")))
+        .chain(hints.map(|hint| format!("recovery: {}", sc_composer::escape_human_text(hint))))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn derived_output_path(request: &ComposeRequest, explicit: Option<&Path>) -> PathBuf {
     let id =
         if explicit.is_none() && matches!(request.mode, sc_composer::ComposeMode::Profile { .. }) {
@@ -223,6 +235,27 @@ fn derived_output_path(request: &ComposeRequest, explicit: Option<&Path>) -> Pat
 
 #[cfg(test)]
 mod diagnostic_text_tests {
+    #[test]
+    fn diagnostic_text_adds_cause_and_hint_lines() {
+        let mut diagnostic = sc_composer::Diagnostic::new(
+            sc_composer::DiagnosticSeverity::Error,
+            sc_composer::codes::ERR_INCLUDE_NOT_FOUND,
+            "m",
+        );
+        diagnostic.cause = Some(vec!["why".into()]);
+        assert_eq!(
+            super::diagnostic_text(&diagnostic),
+            "[error] ERR_INCLUDE_NOT_FOUND: m\ncaused by: why\nrecovery: Check the include path and that the included file exists."
+        );
+
+        diagnostic.cause = None;
+        diagnostic.hints = None;
+        assert_eq!(
+            super::diagnostic_text(&diagnostic),
+            super::format_diagnostic(&diagnostic)
+        );
+    }
+
     #[test]
     fn text_includes_severity_code_message_path_and_chain() {
         let diagnostic = sc_composer::Diagnostic::new(
