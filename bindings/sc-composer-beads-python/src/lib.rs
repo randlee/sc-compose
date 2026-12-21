@@ -763,6 +763,46 @@ mod tests {
     }
 
     #[test]
+    fn request_creation_preserves_library_preflight_documents() {
+        Python::initialize();
+        Python::attach(|py| {
+            let path = pyo3::types::PyString::new(py, ".");
+            let variables = pyo3::types::PyDict::new(py);
+            for (authorization, parent) in [(Some("invalid"), None), (None, Some("bad id"))] {
+                let expected = if let Some(authorization) = authorization {
+                    sc_composer_beads::request_preflight(|| {
+                        PourAuthorization::try_from(authorization)
+                    })
+                    .unwrap_err()
+                } else {
+                    sc_composer_beads::request_preflight(|| BeadId::new("bad id".to_owned()))
+                        .unwrap_err()
+                };
+                let result = PyBeadComposeRequest::create(
+                    py,
+                    path.as_any(),
+                    path.as_any(),
+                    path.as_any(),
+                    variables.as_any(),
+                    "render",
+                    None,
+                    None,
+                    None,
+                    authorization,
+                    parent.map(str::to_owned),
+                    None,
+                    None,
+                    BEADS_SCHEMA_V1,
+                );
+                let Err(Fail::Error(actual)) = result.0 else {
+                    panic!("expected native request error");
+                };
+                assert_eq!(actual.to_json(), expected.to_json());
+            }
+        });
+    }
+
+    #[test]
     fn unconfirmed_apply_exposes_core_recovery_and_details() {
         let error = sc_composer_beads::error::graph_apply_unconfirmed(
             vec!["bd".into(), "create".into()],
