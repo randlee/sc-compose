@@ -484,3 +484,13 @@ fn a_lone_dash_flow_entry_in_a_var_file_is_a_parse_error() {
         assert!(stderr.starts_with("ERR_CONFIG_PARSE:"), "{body}: {stderr}");
     }
 }
+
+#[test]
+fn init_of_a_regular_file_names_the_root_in_the_message() {
+    let root = temp_root("pnz27-fuzz033");
+    write_file(&root.join("afile"), "x");
+    let (_, stderr) = stderr_of(&["init", "--root", "afile"], &root);
+    assert!(stderr.contains("failed to scan"), "{stderr}");
+    assert!(stderr.contains("afile"), "{stderr}");
+    assert!(!stderr.contains(".gitignore"), "{stderr}");
+}

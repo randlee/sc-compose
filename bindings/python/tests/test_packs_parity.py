@@ -212,11 +212,8 @@ def test_append_without_final_newline_hints_are_the_same_in_cli_and_wheel(
         sc_compose_cli, "render", "--file", str(template), "--var", "name=Ada",
         "--append", str(records), "--root", str(tmp_path),
     )
-    assert len(cli) == 2
-    assert cli[0].startswith("inspect path: ")
-    assert cli[1] == "Add a final newline to the append target."
-    assert caught.value.recovery_hints[0].startswith("inspect path: ")
-    assert caught.value.recovery_hints[1:] == cli[1:]
+    assert cli == [f"inspect path: {records}", "Add a final newline to the append target."]
+    assert caught.value.recovery_hints == cli
 
 
 def test_init_of_a_missing_root_hint_is_the_same_in_cli_and_wheel(
@@ -234,3 +231,20 @@ def test_init_of_a_missing_root_hint_is_the_same_in_cli_and_wheel(
 # `ERR_CONFIG_PACK_NOT_FOUND` is raised by the CLI when a pack lookup returns nothing. The wheel's
 # `get_example` and `get_template` return `None` for a missing pack, so the wheel has no cell for it;
 # `a_missing_pack_emits_the_catalog_hint_once_in_json` in the CLI tests covers the code.
+
+
+def test_init_of_a_regular_file_names_the_root_in_cli_and_wheel(
+    tmp_path: Path, sc_compose_cli: Path
+) -> None:
+    not_a_directory = tmp_path / "afile"
+    not_a_directory.write_text("x", encoding="utf-8")
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.init_workspace(not_a_directory)
+    failed = _cli_run(sc_compose_cli, "init", "--root", str(not_a_directory), "--json")
+    assert failed.returncode != 0
+    diagnostic = json.loads(failed.stdout)["diagnostics"][0]
+    assert caught.value.code == diagnostic["code"] == "ERR_CONFIG_READ"
+    assert str(not_a_directory) in caught.value.message
+    assert str(not_a_directory) in diagnostic["message"]
+    assert ".gitignore" not in caught.value.message
+    assert ".gitignore" not in diagnostic["message"]

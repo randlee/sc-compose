@@ -161,6 +161,12 @@ fn read_init_state(root: &Path) -> Result<InitState, ComposeError> {
 /// Returns [`ComposeError`] if the existing ignore file cannot be read.
 pub fn planned_init_changes(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
     let root = canonical_root(root)?;
+    // The root is checked before the `.gitignore` read, so a root that is not a directory is
+    // named as the root, as `init_workspace`'s template scan names it.
+    std::fs::read_dir(&root).map_err(|error| {
+        codes::err_config_read(sc_error::fill(FAILED_TO_SCAN, &[&root.display()]))
+            .with_source(error)
+    })?;
     Ok(read_init_state(&root)?.planned_changes(&root))
 }
 

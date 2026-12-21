@@ -12,7 +12,10 @@ pub(crate) fn run_init(
     let planned_changes = sc_composer::planned_init_changes(&args.root)?;
     let result = sc_composer::init_workspace(&args.root, args.dry_run)?;
     // `prompts_dir` is the canonical root joined with `.prompts`.
-    let canonical_root = result.prompts_dir.parent().unwrap_or(&args.root);
+    let canonical_root = result
+        .prompts_dir
+        .parent()
+        .expect("prompts_dir is the canonical root joined with .prompts, so it has a parent");
     let payload = if args.dry_run {
         serde_json::json!({
             "action": "init", "would_affect": sc_composer::to_forward_slash_all(&planned_changes),
