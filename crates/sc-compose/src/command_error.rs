@@ -1,5 +1,5 @@
 use std::error::Error as _;
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 use sc_error::Error;
 
@@ -58,22 +58,6 @@ impl CommandError {
         };
         Self::new(library.unwrap_or_else(|| Error::usage(&text).with_message(text)))
     }
-
-    /// The message, every link of the source chain, then the render site.
-    fn chain_text(&self) -> String {
-        let site = sc_composer::render_site(&self.error);
-        let mut text = self.error.fields().message.to_owned();
-        let mut source = self.error.source();
-        while let Some(cause) = source {
-            text.push_str(": ");
-            text.push_str(&cause.to_string());
-            source = cause.source();
-        }
-        if let Some(site) = site {
-            text.extend([" (in ", site.as_str(), ")"]);
-        }
-        text
-    }
 }
 
 impl From<Error> for CommandError {
@@ -84,68 +68,87 @@ impl From<Error> for CommandError {
 
 impl fmt::Display for CommandError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let fields = self.error.fields();
-        let findings = self.error.detail::<sc_composer::ValidationDiagnostics>();
-        if fields.class == sc_composer::codes::VALIDATION
-            && findings.is_some_and(|value| !value.0.is_empty())
-        {
-            if let Some(findings) = findings {
-                for (index, diagnostic) in findings.0.iter().enumerate() {
-                    if index > 0 {
-                        writeln!(f)?;
-                    }
-                    write!(
-                        f,
-                        "{}",
-                        crate::commands::compose::format_diagnostic(diagnostic)
-                    )?;
-                }
-            }
-        } else {
-            write!(f, "{}: {}", fields.code.wire(), self.chain_text())?;
-        }
-        if fields.class == sc_composer::codes::RENDER {
-            let chain = sc_composer::include_chain(&self.error);
-            if chain.len() > 1 {
-                write!(
-                    f,
-                    " | include_chain={}",
-                    sc_composer::include_chain_text(chain)
-                )?;
-            }
-        }
-        for hint in &fields.hints {
-            write!(f, "\nrecovery: {}", format_recovery_hint(hint))?;
-        }
-        if self.show_allowed_roots {
-            let roots = detail_list(&fields, "allowed_roots");
-            let skipped = detail_list(&fields, "skipped_roots");
-            if !roots.is_empty() || !skipped.is_empty() {
-                write!(f, "\nAllowed roots:")?;
-                for root in roots {
-                    let name = detail_text(root, "name")
-                        .map(|name| format!("{name}: "))
-                        .unwrap_or_default();
-                    let source = detail_text(root, "source")
-                        .map(|source| format!(" ({source})"))
-                        .unwrap_or_default();
-                    write!(
-                        f,
-                        "\n{name}{}{source}",
-                        detail_text(root, "path").unwrap_or_default()
-                    )?;
-                }
-                for root in skipped {
-                    write!(
-                        f,
-                        "\n{}, skipped",
-                        detail_text(root, "reason").unwrap_or_default()
-                    )?;
-                }
-            }
-        }
-        Ok(())
+        f.write_str(&human_text(&self.error, self.show_allowed_roots))
     }
+}
+
+/// The failure as plain text, read from the data `Error::to_json` serialises: the headline (or
+/// the validation findings), a `caused by:` line per cause, the allowed roots, then a `recovery:`
+/// line per hint that is not already printed.
+pub(crate) fn human_text(error: &Error, show_allowed_roots: bool) -> String {
+    let fields = error.fields();
+    let mut lines = Vec::new();
+    match error.detail::<sc_composer::ValidationDiagnostics>() {
+        Some(findings) if !findings.0.is_empty() => lines.extend(
+            findings
+                .0
+                .iter()
+                .map(crate::commands::compose::diagnostic_text),
+        ),
+        _ => lines.push(headline(error, &fields)),
+    }
+    lines.extend(std::iter::successors(error.source(), |link| (*link).source()).map(cause_line));
+    if show_allowed_roots {
+        lines.extend(roots_block(&fields));
+    }
+    for hint in &fields.hints {
+        let line = format!("recovery: {}", sc_composer::escape_human_text(hint));
+        if !lines
+            .iter()
+            .any(|text| text.lines().any(|printed| printed == line))
+        {
+            lines.push(line);
+        }
+    }
+    lines.join("\n")
+}
+
+/// `CODE: message`, then the render site and the include chain when the error carries them.
+fn headline(error: &Error, fields: &sc_error::ErrorFields<'_>) -> String {
+    let mut line = format!("{}: {}", fields.code.wire(), fields.message);
+    if let Some(site) = sc_composer::render_site(error) {
+        let _ = write!(line, " (in {site})");
+    }
+    let chain = sc_composer::include_chain(error);
+    if !chain.is_empty() {
+        let _ = write!(
+            line,
+            " | include_chain={}",
+            sc_composer::include_chain_text(chain)
+        );
+    }
+    line
+}
+
+fn cause_line(link: &(dyn std::error::Error + 'static)) -> String {
+    match link.downcast_ref::<Error>() {
+        Some(nested) => format!("caused by: {}: {}", nested.code().wire(), nested.message()),
+        None => format!("caused by: {link}"),
+    }
+}
+
+fn roots_block(fields: &sc_error::ErrorFields<'_>) -> Option<String> {
+    let roots = detail_list(fields, "allowed_roots");
+    let skipped = detail_list(fields, "skipped_roots");
+    let text = |root, key| detail_text(root, key).unwrap_or_default();
+    let named = roots.iter().map(|root| {
+        let name = detail_text(root, "name").map(|name| format!("{name}: "));
+        let source = detail_text(root, "source").map(|source| format!(" ({source})"));
+        format!(
+            "{}{}{}",
+            name.unwrap_or_default(),
+            text(root, "path"),
+            source.unwrap_or_default()
+        )
+    });
+    let lines: Vec<_> = named
+        .chain(
+            skipped
+                .iter()
+                .map(|root| format!("{}, skipped", text(root, "reason"))),
+        )
+        .collect();
+    (!lines.is_empty()).then(|| format!("Allowed roots:\n{}", lines.join("\n")))
 }
 
 fn detail_list<'a>(fields: &'a sc_error::ErrorFields<'_>, name: &str) -> &'a [sc_error::Field] {
@@ -170,10 +173,6 @@ fn detail_text<'a>(field: &'a sc_error::Field, name: &str) -> Option<&'a str> {
 }
 
 impl std::error::Error for CommandError {}
-
-fn format_recovery_hint(hint: &str) -> String {
-    sc_composer::escape_human_text(hint)
-}
 
 #[cfg(test)]
 mod write_error_tests {
@@ -369,7 +368,7 @@ mod usage_code_tests {
     }
 
     #[test]
-    fn display_walks_a_three_deep_cause_chain() {
+    fn human_text_prints_each_cause_on_its_own_line() {
         let error = sc_error::Error::internal("first").with_source(
             sc_error::Error::internal("second").with_source(
                 sc_error::Error::internal("third").with_source(sc_error::Error::internal("fourth")),
@@ -378,7 +377,7 @@ mod usage_code_tests {
         assert_eq!(
             CommandError::new(error).to_string(),
             format!(
-                "ERR_INTERNAL: internal error: first: internal error: second: internal error: third: internal error: fourth\nrecovery: {}",
+                "ERR_INTERNAL: internal error: first\ncaused by: ERR_INTERNAL: internal error: second\ncaused by: ERR_INTERNAL: internal error: third\ncaused by: ERR_INTERNAL: internal error: fourth\nrecovery: {}",
                 sc_error::standard::ERR_INTERNAL.hint()
             )
         );
@@ -419,6 +418,92 @@ mod usage_code_tests {
         assert!(
             sc_error::uncovered_classes(crate::exit_codes::CLASS_EXIT, sc_error::standard::CLASSES)
                 .is_empty()
+        );
+    }
+}
+
+#[cfg(test)]
+mod human_text_tests {
+    use super::human_text;
+    use sc_error::{Error, Field};
+
+    #[test]
+    fn human_text_causes_equal_the_json_cause_list() {
+        let error = Error::internal("outer").with_source(std::io::Error::other("inner"));
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        let text = human_text(&error, true);
+        let printed: Vec<_> = text
+            .lines()
+            .filter_map(|line| line.strip_prefix("caused by: "))
+            .collect();
+        let expected: Vec<_> = document["cause"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|cause| cause["message"].as_str().unwrap())
+            .collect();
+        assert_eq!(printed, expected);
+    }
+
+    #[test]
+    fn include_chain_prints_for_any_class_with_one_link() {
+        let error = sc_composer::codes::err_include_escape("x")
+            .with_detail(sc_composer::IncludeChain(vec!["a.j2".into()]));
+        assert_eq!(
+            human_text(&error, true).lines().next().unwrap(),
+            "ERR_INCLUDE_ESCAPE: x | include_chain=a.j2"
+        );
+    }
+
+    #[test]
+    fn allowed_roots_precede_recovery_and_hide_without_the_flag() {
+        let error = Error::usage("x")
+            .with_message("x")
+            .with_field(
+                "allowed_roots",
+                Field::List(vec![
+                    Field::Object(vec![
+                        ("name".into(), "root".into()),
+                        ("path".into(), "/r".into()),
+                        ("source".into(), "enforced root".into()),
+                    ]),
+                    Field::Object(vec![
+                        ("name".into(), Field::Null),
+                        ("path".into(), "/s".into()),
+                        ("source".into(), Field::Null),
+                    ]),
+                ]),
+            )
+            .with_field(
+                "skipped_roots",
+                Field::List(vec![Field::Object(vec![
+                    ("name".into(), "m".into()),
+                    ("reason".into(), "m does not exist".into()),
+                ])]),
+            );
+        assert_eq!(
+            human_text(&error, true),
+            format!(
+                "ERR_USAGE: x\nAllowed roots:\nroot: /r (enforced root)\n/s\nm does not exist, skipped\nrecovery: {}",
+                sc_error::standard::ERR_USAGE.hint()
+            )
+        );
+        assert!(!human_text(&error, false).contains("Allowed roots:"));
+    }
+
+    #[test]
+    fn validation_findings_print_once_with_their_cause_and_hint() {
+        let mut diagnostic = sc_composer::Diagnostic::new(
+            sc_composer::DiagnosticSeverity::Error,
+            sc_composer::codes::ERR_VAL_EMPTY,
+            "m",
+        );
+        diagnostic.cause = Some(vec!["why".into()]);
+        let error = sc_composer::codes::err_val_empty()
+            .with_detail(sc_composer::ValidationDiagnostics(vec![diagnostic]));
+        assert_eq!(
+            human_text(&error, true),
+            "[error] ERR_VAL_EMPTY: m\ncaused by: why\nrecovery: Add content to the template body."
         );
     }
 }

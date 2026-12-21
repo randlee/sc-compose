@@ -172,8 +172,8 @@ fn error_in_parent_counts_frontmatter_lines() {
     );
     let run = run(&root, "render", "main.md", &[]);
     assert_located(&run, &root, "main.md", 6, Some(8), &["main.md"]);
-    // Without includes the chain is the template alone; text output adds none.
-    assert!(!run.text.contains("include_chain="), "{}", run.text);
+    // A one-element chain is printed too: one rule for every error.
+    assert!(run.text.contains("include_chain="), "{}", run.text);
 }
 
 #[test]

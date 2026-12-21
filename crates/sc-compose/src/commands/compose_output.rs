@@ -207,7 +207,7 @@ fn add_render_check(
     Ok(())
 }
 
-pub(crate) fn format_diagnostic(diagnostic: &Diagnostic) -> String {
+fn format_diagnostic(diagnostic: &Diagnostic) -> String {
     format!("[{}] {diagnostic}", diagnostic.severity)
 }
 

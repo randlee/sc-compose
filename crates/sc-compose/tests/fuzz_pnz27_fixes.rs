@@ -105,10 +105,11 @@ fn raised_exception_text_does_not_repeat_the_message() {
     write_file(&root.join("r.md"), "{{ raise_exception('boom') }}");
     let (_, stderr) = stderr_of(&["render", "--file", "r.md"], &root);
     let line = stderr.lines().next().unwrap();
-    assert_eq!(
-        line,
-        "ERR_RENDER_RAISED: boom: template raised an exception (in r.md:1)"
+    assert!(
+        line.starts_with("ERR_RENDER_RAISED: boom (in r.md:1)"),
+        "{line}"
     );
+    assert_eq!(line.matches("boom").count(), 1, "{line}");
 }
 
 #[test]
@@ -117,9 +118,9 @@ fn unbound_variable_text_prints_the_location_once() {
     write_file(&root.join("u.md"), "{{ u.x }}");
     let (_, stderr) = stderr_of(&["render", "--file", "u.md"], &root);
     let line = stderr.lines().next().unwrap();
-    assert_eq!(
-        line,
-        "ERR_VAL_UNBOUND_VARIABLE: undefined variable: u.x (in u.md:1)"
+    assert!(
+        line.starts_with("ERR_VAL_UNBOUND_VARIABLE: undefined variable: u.x (in u.md:1)"),
+        "{line}"
     );
 }
 
@@ -131,7 +132,7 @@ fn raised_exception_in_an_included_file_names_that_file_and_line() {
     let (_, stderr) = stderr_of(&["render", "--file", "t.md"], &root);
     let line = stderr.lines().next().unwrap();
     assert!(
-        line.starts_with("ERR_RENDER_RAISED: boom: template raised an exception (in r.md:2)"),
+        line.starts_with("ERR_RENDER_RAISED: boom (in r.md:2)"),
         "{line}"
     );
 }
@@ -407,7 +408,7 @@ fn mismatched_xml_end_tag_names_the_parser_error_once() {
     );
     assert!(
         text.contains(&format!(
-            "ERR_EXTRACT_MALFORMED: XML parser rejected input: {cause}\n"
+            "ERR_EXTRACT_MALFORMED: XML parser rejected input\ncaused by: {cause}\n"
         )),
         "{text}"
     );

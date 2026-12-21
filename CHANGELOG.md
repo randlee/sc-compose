@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - Error hints added for 107 codes.
 
 ### Changed
+- Plain error text prints each cause on its own `caused by:` line, the include chain for every error that carries one, and the allowed roots before the `recovery:` lines. Codes, exit status and `--json` output are unchanged.
 - A render error's `cause` no longer repeats its message and engine location; `details.location` adds `site`, the `file:line` that plain output prints (null when unknown). `sc_composer::is_render_engine_cause` is removed (never released).
 - `validate` and `lint` print the `caused by:` and `recovery:` lines that their `--json` diagnostics carry. Codes, exit status and `--json` output are unchanged.
 - `yaml_serde` and `libyaml-rs` are removed from the dependency tree; every YAML read uses the one `sc-composer` decoder (`saphyr-parser`).

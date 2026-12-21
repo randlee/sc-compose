@@ -59,7 +59,6 @@ mod compose_output;
 
 pub(crate) use compose_output::diagnostic_text;
 pub(crate) use compose_output::execute_render;
-pub(crate) use compose_output::format_diagnostic;
 
 pub(crate) fn run_render(
     args: &RenderArgs,
