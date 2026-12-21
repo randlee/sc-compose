@@ -3001,3 +3001,40 @@ fn verify_all_binds_every_group_without_an_all_warning() {
         );
     }
 }
+
+#[test]
+fn plain_config_warning_prints_the_catalog_hint_json_carries() {
+    let root = temp_root("config-warning-hint");
+    write_file(
+        &root.join(".sc/sc-compose.toml"),
+        "unknown_setting = true\n",
+    );
+    write_file(&root.join("t.md"), "x");
+    let plain = isolated_config_command(&root)
+        .current_dir(&root)
+        .args(["render", "--file", "t.md"])
+        .run();
+    let json = isolated_config_command(&root)
+        .current_dir(&root)
+        .args(["render", "--file", "t.md", "--json"])
+        .run();
+    assert!(plain.status.success());
+    assert!(json.status.success());
+    let document = parse_stdout(&json);
+    let warning = document["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|diagnostic| diagnostic["code"] == "WARN_CONFIG_UNKNOWN_KEY")
+        .expect("unknown-key warning");
+    let hints = warning["hints"].as_array().unwrap();
+    assert!(!hints.is_empty());
+    let text = String::from_utf8(plain.stderr).unwrap();
+    assert!(text.contains("WARN_CONFIG_UNKNOWN_KEY"), "{text}");
+    for hint in hints {
+        assert!(
+            text.contains(&format!("recovery: {}", hint.as_str().unwrap())),
+            "{text}"
+        );
+    }
+}

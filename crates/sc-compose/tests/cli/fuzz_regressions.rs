@@ -919,3 +919,27 @@ mod schemaless_comment_and_raw_tokens {
         assert_eq!(String::from_utf8_lossy(&output.stdout), "xy\n");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn plain_receipt_refusal_prints_the_coded_line() {
+    let (_root_fixture, request) = human_graph_request("human-coded-refusal", "[]", "", 0);
+    let output = sc_compose()
+        .args(["bead", "preview-attach", "--request"])
+        .arg(&request)
+        .run();
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let human = String::from_utf8(output.stdout).unwrap();
+    let error = sc_composer_beads::error::graph_parent_not_found(
+        &sc_composer_beads::BeadId::new("nosuch").unwrap(),
+    );
+    let diagnostic = sc_composer_beads::BeadDiagnostic::from_error(&error);
+    assert!(
+        human.lines().any(|line| line == diagnostic.coded_message()),
+        "{human}"
+    );
+    assert!(
+        !human.lines().any(|line| line.starts_with("error: {")),
+        "{human}"
+    );
+}

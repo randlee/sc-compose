@@ -219,12 +219,9 @@ fn print_receipt_output(
                 for warning in &warnings {
                     eprintln!("{}", warning_line(warning));
                 }
-                vec![to_json(error)?]
+                vec![error]
             } else {
-                diagnostics
-                    .iter()
-                    .map(to_json)
-                    .collect::<Result<Vec<_>, _>>()?
+                diagnostics.iter().collect()
             };
             print_human_receipt(receipt, &values, ephemeral)
         },
@@ -266,44 +263,52 @@ fn print_bead_error(
     Ok(exit_override.unwrap_or_else(|| crate::command_error::exit_for(error.class())))
 }
 
-/// Present the library's canonical error envelope without duplicating its recovery rules.
-fn human_bead_error(error: &BeadComposeError) -> String {
-    let diagnostic = sc_composer_beads::BeadDiagnostic::from_error(error);
-    let mut output = warning_line(diagnostic.clone());
-    let envelope =
-        serde_json::json!({"details": diagnostic.details, "recovery": diagnostic.recovery});
-    if let Some(source) =
-        std::error::Error::source(error).filter(|_| error.code() == codes::BEADS_WHERE_FAILED)
-    {
-        output.push_str("\nCause: ");
-        output.push_str(&escape_human_text(&source.to_string()));
+/// Plain text of a diagnostic: the coded line and every escaped cause, detail and hint.
+fn bead_text(diagnostic: &sc_composer_beads::BeadDiagnostic) -> String {
+    let document = diagnostic
+        .error
+        .as_ref()
+        .and_then(|error| serde_json::from_str::<serde_json::Value>(error.0.get()).ok())
+        .unwrap_or(serde_json::Value::Null);
+    let mut lines = vec![warning_line(diagnostic.clone())];
+    push_causes(&document, &mut lines);
+    if let Some(details) = &diagnostic.details {
+        lines.push(format!(
+            "details: {}",
+            escape_human_text(&details.to_string())
+        ));
     }
-    output.push_str(&human_error_fields(&envelope));
-    output
+    let recovery = |hint: &str| format!("recovery: {}", escape_human_text(hint));
+    match document["hints"].as_array() {
+        Some(hints) => lines.extend(
+            hints
+                .iter()
+                .filter_map(serde_json::Value::as_str)
+                .map(recovery),
+        ),
+        None => lines.extend(diagnostic.recovery.as_deref().map(recovery)),
+    }
+    lines.join("\n")
 }
 
-fn human_error_fields(envelope: &serde_json::Value) -> String {
-    let mut output = String::new();
-    if let Some(fields) = envelope.as_object() {
-        for (name, value) in fields {
-            if matches!(name.as_str(), "code" | "message") || value.is_null() {
-                continue;
-            }
-            output.push('\n');
-            output.push_str(name);
-            output.push_str(": ");
-            let text = value
-                .as_str()
-                .map_or_else(|| value.to_string(), str::to_owned);
-            output.push_str(&escape_human_text(&text));
-        }
+fn push_causes(document: &serde_json::Value, lines: &mut Vec<String>) {
+    for cause in document["cause"].as_array().into_iter().flatten() {
+        let message = cause["message"].as_str().unwrap_or_default();
+        let text = cause["code"]
+            .as_str()
+            .map_or_else(|| message.to_owned(), |code| format!("{code}: {message}"));
+        lines.push(format!("caused by: {}", escape_human_text(&text)));
+        push_causes(cause, lines);
     }
-    output
+}
+
+fn human_bead_error(error: &BeadComposeError) -> String {
+    bead_text(&sc_composer_beads::BeadDiagnostic::from_error(error))
 }
 
 fn print_human_receipt(
     receipt: &BeadComposeReceipt,
-    diagnostics: &[serde_json::Value],
+    diagnostics: &[&sc_composer_beads::BeadDiagnostic],
     ephemeral: &[&str],
 ) -> Result<(), CommandError> {
     crate::checked_println!(
@@ -332,10 +337,7 @@ fn print_human_receipt(
         }
     }
     for diagnostic in diagnostics {
-        crate::checked_println!(
-            "{}",
-            human_error_fields(diagnostic).trim_start_matches('\n')
-        );
+        crate::checked_println!("{}", bead_text(diagnostic));
     }
     for command in sc_composer_beads::error::missing_edge_commands(&receipt.missing_edges) {
         crate::checked_println!("{command}");
@@ -405,6 +407,55 @@ mod tests {
         },
     };
     use serde_json::json;
+
+    #[test]
+    fn human_bead_error_prints_nested_causes_nearest_first() {
+        let error = sc_error::Error::internal("outer").with_source(
+            sc_error::Error::internal("middle").with_source(std::io::Error::other("inner")),
+        );
+        let text = human_bead_error(&error);
+        let causes: Vec<_> = text
+            .lines()
+            .filter(|line| line.starts_with("caused by: "))
+            .collect();
+        assert_eq!(
+            causes,
+            [
+                "caused by: ERR_INTERNAL: internal error: middle",
+                "caused by: inner"
+            ]
+        );
+    }
+
+    #[test]
+    fn human_bead_error_prints_a_cause_for_every_code() {
+        let error =
+            codes::beads_unknown_schema("future").with_source(std::io::Error::other("inner"));
+        assert!(
+            human_bead_error(&error)
+                .lines()
+                .any(|line| line == "caused by: inner")
+        );
+    }
+
+    #[test]
+    fn human_bead_error_prints_every_hint_the_document_carries() {
+        let error = codes::beads_unknown_schema("future").with_hint("first hint");
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        let text = human_bead_error(&error);
+        let actual: Vec<_> = text
+            .lines()
+            .filter_map(|line| line.strip_prefix("recovery: "))
+            .collect();
+        let expected: Vec<_> = document["hints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|hint| hint.as_str().unwrap())
+            .collect();
+        assert_eq!(actual.first(), Some(&"first hint"));
+        assert_eq!(actual, expected);
+    }
 
     #[test]
     fn recovery_commands_ignore_missing_reworded_and_unrelated_stderr() {

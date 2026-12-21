@@ -116,6 +116,11 @@ fn allowed_roots_block_follows_the_json_details_and_precedes_recovery() {
         .collect();
     let text = String::from_utf8(plain.stderr).unwrap();
     let lines: Vec<_> = text.lines().collect();
+    let error_start = lines
+        .iter()
+        .position(|line| line.starts_with("ERR_INCLUDE_ESCAPE: "))
+        .unwrap();
+    let lines = &lines[error_start..];
     let start = lines
         .iter()
         .position(|line| *line == "Allowed roots:")
@@ -127,4 +132,58 @@ fn allowed_roots_block_follows_the_json_details_and_precedes_recovery() {
     assert!(start < recovery, "{text}");
     assert_eq!(&lines[start + 1..start + 1 + expected.len()], expected);
     assert_eq!(text.matches("Allowed roots:").count(), 1);
+}
+
+#[test]
+fn plain_dry_run_warnings_print_the_code_and_hints_json_carries() {
+    let root = temp_root("dry-run-warning");
+    write_file(
+        &root.join("template.md.j2"),
+        "---\ndefaults:\n  name: old\ninput_defaults:\n  name: new\nrequired_variables:\n  - task_id\n---\nhello {{ task_id }} {{ name }}\n",
+    );
+    let plain = sc_compose()
+        .current_dir(&root)
+        .args([
+            "render",
+            "--file",
+            "template.md.j2",
+            "--dry-run",
+            "--var",
+            "task_id=SC-1",
+        ])
+        .run();
+    let json = sc_compose()
+        .current_dir(&root)
+        .args([
+            "render",
+            "--file",
+            "template.md.j2",
+            "--dry-run",
+            "--var",
+            "task_id=SC-1",
+            "--json",
+        ])
+        .run();
+    assert!(plain.status.success());
+    assert!(json.status.success());
+    let document = support::parse_stdout(&json);
+    let warning = document["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|diagnostic| diagnostic["code"] == "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS")
+        .expect("dry-run conflict warning");
+    let hints = warning["hints"].as_array().unwrap();
+    assert!(!hints.is_empty());
+    let text = String::from_utf8(plain.stdout).unwrap();
+    assert!(
+        text.contains("WARN_VAL_CONFLICTING_DEFAULT_SECTIONS"),
+        "{text}"
+    );
+    for hint in hints {
+        assert!(
+            text.contains(&format!("recovery: {}", hint.as_str().unwrap())),
+            "{text}"
+        );
+    }
 }

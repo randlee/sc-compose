@@ -149,8 +149,8 @@ where
         }
     };
     if !wants_json {
-        for warning in &context.settings.warnings {
-            eprintln!("{}", warning.coded_message());
+        for diagnostic in &context.diagnostics {
+            eprintln!("{}", crate::commands::compose::diagnostic_text(diagnostic));
         }
     }
     let logger = match build_logger(context.settings.log_root.clone(), wants_json) {
@@ -188,7 +188,7 @@ fn run_cli_with_observer_and_context(
 
 pub(crate) fn print_diagnostic_messages(diagnostics: &[Diagnostic]) -> Result<(), CommandError> {
     for diagnostic in diagnostics {
-        checked_println!("{}", diagnostic.message);
+        checked_println!("{}", crate::commands::compose::diagnostic_text(diagnostic));
     }
     Ok(())
 }
