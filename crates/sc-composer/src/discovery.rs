@@ -56,11 +56,22 @@ pub(crate) fn discover_tokens_for(
     brace_count: usize,
     mode: ScanMode,
 ) -> BTreeSet<VariableName> {
+    discover_offsets_for(text, brace_count, mode)
+        .into_keys()
+        .collect()
+}
+
+/// Brace-count discovery that also returns where each token is first referenced.
+pub(crate) fn discover_offsets_for(
+    text: &str,
+    brace_count: usize,
+    mode: ScanMode,
+) -> BTreeMap<VariableName, usize> {
     if brace_count < 2 {
-        return BTreeSet::new();
+        return BTreeMap::new();
     }
 
-    discover_delimited_tokens(
+    discover_delimited_offsets(
         text,
         &"{".repeat(brace_count),
         &"}".repeat(brace_count),
@@ -68,18 +79,20 @@ pub(crate) fn discover_tokens_for(
     )
 }
 
-/// Delimiter discovery with an explicit compatibility or argument-only scan.
-pub(crate) fn discover_delimited_tokens(
+/// Delimiter discovery returning each token with the byte offset of the expression that first
+/// references it.
+pub(crate) fn discover_delimited_offsets(
     text: &str,
     open_delimiter: &str,
     close_delimiter: &str,
     mode: ScanMode,
-) -> BTreeSet<VariableName> {
+) -> BTreeMap<VariableName, usize> {
     if open_delimiter.is_empty() || close_delimiter.is_empty() {
-        return BTreeSet::new();
+        return BTreeMap::new();
     }
 
     let mut tokens = BTreeSet::new();
+    let mut offsets = BTreeMap::new();
     let mut scopes = vec![LoopScope::default()];
     let mut scope_kinds = vec![ScopeKind::Root];
     let expression_delimiters = (open_delimiter, close_delimiter);
@@ -88,6 +101,7 @@ pub(crate) fn discover_delimited_tokens(
         &expression_delimiters,
         mode == ScanMode::ArgumentsOnly,
         |delimiter, expression| {
+            let at = expression.as_ptr().addr() - text.as_ptr().addr();
             match delimiter {
                 Delimiter::Expression => collect_identifiers(expression, &scopes, &mut tokens),
                 Delimiter::Statement => {
@@ -100,10 +114,13 @@ pub(crate) fn discover_delimited_tokens(
                     );
                 }
             }
+            for token in &tokens {
+                offsets.entry(token.clone()).or_insert(at);
+            }
             false
         },
     );
-    tokens
+    offsets
 }
 
 fn discover_statement(

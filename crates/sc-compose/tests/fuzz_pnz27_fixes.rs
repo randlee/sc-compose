@@ -188,3 +188,53 @@ fn undeclared_token_in_an_included_file_is_reported_at_that_file() {
         "{stderr}"
     );
 }
+
+/// Render failures print one message and one location in text; `--json` keeps the bare message
+/// and the engine text, with its own location, as the cause.
+#[test]
+fn render_failures_print_one_message_and_one_location_in_text_and_json() {
+    let cases: [(&str, &str, &str, &str, &str); 4] = [
+        ("syntax", "ERR_RENDER_TEMPLATE", "a.md", "{{ broken", "a.md"),
+        (
+            "raise",
+            "ERR_RENDER_RAISED",
+            "a.md",
+            "x\n{{ raise_exception('boom') }}",
+            "a.md",
+        ),
+        (
+            "unbound",
+            "ERR_VAL_UNBOUND_VARIABLE",
+            "a.md",
+            "{{ nope.x }}",
+            "a.md",
+        ),
+        ("included", "ERR_RENDER_RAISED", "t.md", "@<a.md>\n", "a.md"),
+    ];
+    for (label, code, file, body, located_in) in cases {
+        let root = temp_root(&format!("pnz27-rc2-{label}"));
+        write_file(&root.join(file), body);
+        if label == "included" {
+            write_file(&root.join("a.md"), "x\n{{ raise_exception('boom') }}");
+        }
+        let (_, text) = stderr_of(&["render", "--file", file], &root);
+        let line = text.lines().next().unwrap();
+        assert!(line.starts_with(&format!("{code}: ")), "{label}: {line}");
+        assert_eq!(line.matches("(in ").count(), 1, "{label}: {line}");
+        assert!(
+            line.contains(&format!("(in {located_in}:")),
+            "{label}: {line}"
+        );
+        let json = sc_compose()
+            .current_dir(&root)
+            .args(["render", "--file", file, "--json"])
+            .run();
+        let value: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+        let diagnostic = &value["diagnostics"][0];
+        assert_eq!(diagnostic["code"], code, "{label}: {value}");
+        assert!(
+            !diagnostic["message"].as_str().unwrap().contains("(in "),
+            "{label}: {value}"
+        );
+    }
+}

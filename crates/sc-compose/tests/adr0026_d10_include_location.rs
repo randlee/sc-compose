@@ -9,6 +9,7 @@ use serde_json::Value;
 use support::{TempRoot, sc_compose, temp_root, write_file};
 
 struct Run {
+    command: String,
     code: Option<i32>,
     text: String,
     json: Value,
@@ -31,6 +32,7 @@ fn run(root: &Path, command: &str, file: &str, extra: &[&str]) -> Run {
     let json_output = json_cli.run();
     assert_eq!(text_output.status.code(), json_output.status.code());
     Run {
+        command: command.to_owned(),
         code: text_output.status.code(),
         text: format!(
             "{}{}",
@@ -88,15 +90,18 @@ fn assert_located(
     );
     assert_eq!(diagnostic["include_chain"], chain(root, files));
     let native_file = file.split('/').collect::<PathBuf>();
-    // The error line shows the location once: `(in <file>:<line>)` after the message, or the
-    // diagnostic list's `location=<path>:<line>` field when warnings are listed with it.
-    let inline = format!("(in {}:{line})", native_file.display());
-    let field = format!("location={}:{line}", root.join(file).display());
-    assert!(
-        run.text.contains(&inline) || run.text.contains(&field),
-        "{}",
-        run.text
-    );
+    // `validate` prints its diagnostic list (`location=<path>:<line>[:<column>]`); every other
+    // command prints the error line, which ends `(in <file>:<line>)`.
+    let location = if run.command == "validate" {
+        let column = column.map_or_else(String::new, |column| format!(":{column}"));
+        format!(
+            "location={}:{line}{column}",
+            root.join(&native_file).display()
+        )
+    } else {
+        format!("(in {}:{line})", native_file.display())
+    };
+    assert!(run.text.contains(&location), "{}", run.text);
 }
 
 #[test]

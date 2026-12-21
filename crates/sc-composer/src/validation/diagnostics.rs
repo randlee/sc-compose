@@ -24,6 +24,7 @@ pub(super) fn collect_policy_diagnostics(
     expanded: &ExpandedTemplate,
     resolved_path: &Path,
     state: &ValidationState,
+    origins: &crate::include::SourceOrigins,
 ) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
     let mut warnings = Vec::new();
     let mut errors = Vec::new();
@@ -49,8 +50,6 @@ pub(super) fn collect_policy_diagnostics(
     warnings.extend(default_usage_diagnostics(state));
     errors.extend(super::required_paths::required_path_diagnostics(state));
 
-    let scan_mode =
-        super::state::discovery_scan_mode(expanded, request.policy.strict_undeclared_variables);
     for variable in undeclared_referenced_variables(state) {
         let mut diagnostic = at(
             if request.policy.strict_undeclared_variables {
@@ -63,14 +62,17 @@ pub(super) fn collect_policy_diagnostics(
             resolved_path,
         );
         // A token in the root file keeps the root diagnostic that the v1.9.0 contract pins.
-        if let Some((path, line)) = first_reference(expanded, &variable, scan_mode)
-            .filter(|(path, _)| path != resolved_path)
+        if let Some(source) = state
+            .reference_offsets
+            .get(&variable)
+            .and_then(|offset| origins.location(line_of(&expanded.text, *offset), None))
+            .map(|(source, _)| source)
+            .filter(|source| source.path != resolved_path)
         {
-            let chain = expanded.include_chains.get(&path).cloned();
-            diagnostic = diagnostic.with_path(path).with_location(line, 1);
-            if let Some(chain) = chain {
-                diagnostic = diagnostic.with_include_chain(chain);
-            }
+            diagnostic = diagnostic
+                .with_path(source.path)
+                .with_location(source.line, 1)
+                .with_include_chain(source.include_chain);
         }
 
         if request.policy.strict_undeclared_variables {
@@ -312,23 +314,9 @@ pub(super) fn missing_frontmatter_warnings_for_path(
         .collect()
 }
 
-/// The first expanded file, in include order, that references `variable`, and its first line.
-fn first_reference(
-    expanded: &ExpandedTemplate,
-    variable: &VariableName,
-    mode: ScanMode,
-) -> Option<(std::path::PathBuf, usize)> {
-    expanded.resolved_files.iter().find_map(|path| {
-        let raw = expanded.source_texts.get(path)?;
-        let parsed = parse_template_document(raw).ok()?;
-        if !discover_tokens_for(parsed.body(), 2, mode).contains(variable) {
-            return None;
-        }
-        let line = raw
-            .lines()
-            .position(|line| discover_tokens_for(line, 2, mode).contains(variable))?;
-        Some((path.clone(), line + 1))
-    })
+/// The 1-based line of a byte offset in the expanded text.
+fn line_of(text: &str, offset: usize) -> usize {
+    text[..offset].bytes().filter(|byte| *byte == b'\n').count() + 1
 }
 
 fn file_references_variables(path: &Path, expanded: &ExpandedTemplate, mode: ScanMode) -> bool {

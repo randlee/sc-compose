@@ -36,11 +36,25 @@ fn template_engine_failures_have_template_code_in_text_and_json() {
                     text.contains("ERR_RENDER_TEMPLATE"),
                     "{command} json={json}: {text}"
                 );
-                assert!(
-                    text.contains("invalid.j2")
-                        && (text.contains(":1") || text.contains("\"line\": 1")),
-                    "{command} json={json}: {text}"
-                );
+                if json {
+                    let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+                    let diagnostic = value["diagnostics"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .find(|diagnostic| diagnostic["code"] == "ERR_RENDER_TEMPLATE")
+                        .unwrap();
+                    assert_eq!(diagnostic["line"], 1, "{command}: {text}");
+                    assert!(
+                        diagnostic["path"].as_str().unwrap().ends_with("invalid.j2"),
+                        "{command}: {text}"
+                    );
+                } else {
+                    assert!(
+                        text.contains("invalid.j2") && text.contains(":1"),
+                        "{command}: {text}"
+                    );
+                }
                 assert!(
                     !text.contains("ERR_RENDER_WRITE"),
                     "{command} json={json}: {text}"

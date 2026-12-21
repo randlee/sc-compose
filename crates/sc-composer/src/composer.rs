@@ -124,6 +124,7 @@ fn compose_expanded(
             &expanded,
             resolve_result,
             variable_delimiters,
+            &origins,
         );
     if let Some(warning) = fallback {
         validation_report.warnings.insert(0, warning);
