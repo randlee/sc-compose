@@ -1022,7 +1022,7 @@ def test_non_reporting_surface_smoke(tmp_path: Path) -> None:
     assert workspace_result.prompts_dir.endswith(".prompts")
     assert isinstance(workspace_result.recommendations, list)
 
-    sc_compose.validate_input_value({"items": ["a", "b"]})
+    assert sc_compose.validate_input_value({"items": ["a", "b"]}) is None
     assert sc_compose.input_value_from_yaml("name: world\ncount: 2\n") == {
         "name": "world",
         "count": 2,
@@ -1624,7 +1624,7 @@ def test_load_var_file_yaml_radix_and_tagged_out_of_range_integers(tmp_path: Pat
     assert caught.class_name == "CONFIG"
     assert caught.code == "ERR_CONFIG_VARFILE"
     variables.write_text("x: 0xFFFFFFFFFFFFFFFF\n", encoding="utf-8")
-    assert sc_compose.load_var_file(variables)
+    assert sc_compose.load_var_file(variables) == {"x": 18446744073709551615}
 
 
 @pytest.mark.parametrize("name", ["a b", ""])
