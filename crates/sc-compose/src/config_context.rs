@@ -14,7 +14,6 @@ pub(crate) struct CommandContext {
     pub json: bool,
     pub(crate) passes: Vec<crate::cli::PassInputArgs>,
     pub settings: Settings,
-    pub(crate) enforced_root: std::path::PathBuf,
     pub diagnostics: Vec<Diagnostic>,
     pub(crate) prepared_bead: std::cell::RefCell<Option<PreparedBead>>,
 }
@@ -40,7 +39,6 @@ impl CommandContext {
         Ok(Self {
             json: cli.json,
             passes: cli.pass_inputs.clone(),
-            enforced_root: command_root(&cli.command).map_or(display_cwd, Path::to_path_buf),
             settings,
             diagnostics,
             prepared_bead: std::cell::RefCell::new(prepared_bead),
@@ -55,8 +53,33 @@ impl CommandContext {
             .collect()
     }
 
+    pub(crate) fn resolver_policy(&self) -> sc_composer::ResolverPolicy {
+        let mut policy = sc_composer::ResolverPolicy::default();
+        for root in &self.settings.allowed_roots {
+            policy
+                .root_labels
+                .entry(root.path.clone())
+                .or_insert(sc_composer::RootLabel {
+                    name: root.name.clone(),
+                    display_path: root.display_path.clone(),
+                    source: root.source.to_string(),
+                });
+        }
+        policy.skipped_roots = self
+            .settings
+            .skipped_roots()
+            .into_iter()
+            .map(|root| sc_composer::SkippedRoot {
+                name: root.name,
+                reason: root.reason,
+            })
+            .collect();
+        policy
+    }
+
     pub(crate) fn apply_roots(&self, request: &mut sc_composer::ComposeRequest) {
         request.policy.allowed_roots.extend(self.confining_roots());
+        request.policy.resolver_policy = self.resolver_policy();
     }
 }
 
@@ -91,13 +114,14 @@ fn load_command_settings(
 fn request_settings(mut parsed: PreparedBead, cwd: &Path) -> (Settings, Option<PreparedBead>) {
     let settings = if let Ok(sc_composer_beads::RequestParseOutcome::Ready(request)) = &parsed {
         let original = request.working_directory.clone();
-        match request_workspace_settings(&original) {
+        match sc_composer_beads::request_preflight(|| {
+            sc_compose_config::load_workspace_from(&original).map_err(|source| {
+                sc_composer_beads::error::template_path_invalid(&original, Some(source.into()))
+            })
+        }) {
             Ok(settings) => Some(settings),
-            Err(source) => {
-                parsed = Err(sc_composer_beads::error::template_path_invalid(
-                    &original,
-                    Some(source),
-                ));
+            Err(error) => {
+                parsed = Err(error);
                 None
             }
         }
@@ -106,17 +130,6 @@ fn request_settings(mut parsed: PreparedBead, cwd: &Path) -> (Settings, Option<P
     };
     let settings = settings.unwrap_or_else(|| builtin_settings(cwd));
     (settings, Some(parsed))
-}
-
-fn request_workspace_settings(path: &Path) -> std::io::Result<Settings> {
-    if std::fs::metadata(path)?.is_dir() {
-        sc_compose_config::load_from(path)
-    } else {
-        Err(std::io::Error::new(
-            std::io::ErrorKind::NotADirectory,
-            "working directory is not a directory",
-        ))
-    }
 }
 
 fn command_root(command: &Command) -> Option<&Path> {
@@ -199,12 +212,5 @@ mod bead_workspace_tests {
         for (warning, expected) in warnings {
             assert_eq!(warning.code(), expected);
         }
-    }
-
-    #[test]
-    fn regular_file_workspace_retains_not_directory_error_kind() {
-        let file = tempfile::NamedTempFile::new().unwrap();
-        let error = super::request_workspace_settings(file.path()).unwrap_err();
-        assert_eq!(error.kind(), std::io::ErrorKind::NotADirectory);
     }
 }

@@ -101,17 +101,17 @@ ARGUMENT_HINT = "Pass `value` as str, int, float, bool, None, list, tuple or map
 # composer errors the one builder passes through.
 TRIGGERS = [
     (_invalid_argument, sc_compose.ScComposeError, "ERR_ARGUMENT", [ARGUMENT_HINT], None),
-    (_invalid_variable_name, sc_compose.ScComposeError, "ERR_ARGUMENT", ["Pass `value` as a non-empty variable identifier."], None),
-    (_unknown_mode, sc_compose.ScComposeError, "ERR_ARGUMENT", ["Pass `unknown-variable policy` as ignore, warn or error."], None),
+    (_invalid_variable_name, sc_compose.ScComposeError, "ERR_ARGUMENT", ["Pass `variable name` as a non-empty name containing only ASCII letters, digits, '.', '_' or '-'."], None),
+    (_unknown_mode, sc_compose.ScComposeError, "ERR_ARGUMENT", ["Pass `unknown-variable policy` as one of error, warn, ignore."], None),
     (
         _extract_format,
-        sc_compose.ScConfigError,
-        "ERR_EXTRACT_FORMAT_UNSUPPORTED",
-        ["Use one of xml, json, yaml, toml or raw."],
+        sc_compose.ScComposeError,
+        "ERR_ARGUMENT",
+        ["Pass `extraction format` as one of xml, json, yaml, toml, raw."],
         None,
     ),
-    (_extract_filter, sc_compose.ScComposeError, "ERR_ARGUMENT", ["Pass `value` as strings or VariableName instances."], None),
-    (_allowed_roots_string, sc_compose.ScComposeError, "ERR_ARGUMENT", ["Pass `value` as a non-string iterable."], None),
+    (_extract_filter, sc_compose.ScComposeError, "ERR_ARGUMENT", ["Pass `include` as strings or VariableName instances."], "TypeError: 'int' object is not an instance of 'str'"),
+    (_allowed_roots_string, sc_compose.ScComposeError, "ERR_ARGUMENT", ["Pass `allowed_roots` as an iterable of paths or ConfiningRoot instances."], None),
     (
         _missing_template,
         sc_compose.ScResolveError,
@@ -123,7 +123,7 @@ TRIGGERS = [
         _raised,
         sc_compose.ScRenderError,
         "ERR_RENDER_RAISED",
-        [],
+        ["Satisfy the condition the template's own message describes, then render again."],
         "invalid operation: boom (in r.md.j2:1)",
     ),
     (
@@ -144,14 +144,14 @@ TRIGGERS = [
         _write_to_directory,
         sc_compose.ScRenderError,
         "ERR_RENDER_WRITE",
-        [],
+        ["Use append mode to add to an existing output.", "Check that the destination exists and is writable."],
         errno.EISDIR,
     ),
     (
         _broken_pack,
         sc_compose.ScConfigError,
         "ERR_CONFIG_PARSE",
-        [],
+        ["Fix the syntax of the input. details.path names the file when the input came from one."],
         "EOF while parsing an object at line 1 column 1",
     ),
 ]
@@ -195,10 +195,11 @@ def test_catalog_hint_is_the_last_hint_of_every_coded_error() -> None:
         if CATALOG[code]:
             expected = {
                 "_invalid_argument": {"name": "value", "expected": "str, int, float, bool, None, list, tuple or mapping"},
-                "_invalid_variable_name": {"name": "value", "expected": "a non-empty variable identifier"},
-                "_unknown_mode": {"name": "unknown-variable policy", "expected": "ignore, warn or error"},
-                "_extract_filter": {"name": "value", "expected": "strings or VariableName instances"},
-                "_allowed_roots_string": {"name": "value", "expected": "a non-string iterable"},
+                "_invalid_variable_name": {"name": "variable name", "expected": "a non-empty name containing only ASCII letters, digits, '.', '_' or '-'"},
+                "_unknown_mode": {"name": "unknown-variable policy", "expected": "one of error, warn, ignore"},
+                "_extract_format": {"name": "extraction format", "expected": "one of xml, json, yaml, toml, raw"},
+                "_extract_filter": {"name": "include", "expected": "strings or VariableName instances"},
+                "_allowed_roots_string": {"name": "allowed_roots", "expected": "an iterable of paths or ConfiningRoot instances"},
             }
             assert hints[-1] == CATALOG[code].format(**expected.get(trigger.__name__, {})), code
 
@@ -220,7 +221,8 @@ def test_extract_filter_error_is_the_inner_error_not_a_formatted_copy() -> None:
     with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.extract_variables("a", "a", include=[1])
     assert caught.value.code == "ERR_ARGUMENT"
-    assert caught.value.message == "include entries must be strings or VariableName instances"
+    assert caught.value.message == "argument `include` must be strings or VariableName instances; got int"
+    assert str(caught.value.__cause__) == "TypeError: 'int' object is not an instance of 'str'"
 
 
 @pytest.mark.parametrize("field", ["include", "exclude"])

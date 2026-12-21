@@ -496,22 +496,15 @@ py_request_getters! {
     }
 }
 
-fn load_settings(start: &Path) -> Result<sc_compose_config::Settings, Fail> {
-    sc_compose_config::load_from(start)
-        .map_err(|source| Fail::Error(sc_error::Error::io(start, source)))
-}
-
 fn load_execution_config(
     py: Python<'_>,
     working_directory: &Path,
 ) -> Result<(Vec<PathBuf>, Option<PathBuf>), Fail> {
-    std::fs::canonicalize(working_directory).map_err(|source| {
-        request_fail(sc_composer_beads::error::template_path_invalid(
-            working_directory,
-            Some(source),
-        ))
+    let settings = sc_composer_beads::request_preflight(|| {
+        sc_compose_config::load_workspace_from(working_directory).map_err(|source| {
+            sc_composer_beads::error::template_path_invalid(working_directory, Some(source.into()))
+        })
     })?;
-    let settings = load_settings(working_directory)?;
     let warnings = py.import("warnings")?;
     for warning in &settings.warnings {
         warnings.call_method1("warn", (warning.coded_message(),))?;
@@ -531,7 +524,7 @@ pub(crate) fn warn_diagnostics(py: Python<'_>, diagnostics: &[BeadDiagnostic]) -
 fn load_allowed_roots(py: Python<'_>, start: &Bound<'_, PyAny>) -> Reply<PyEffectiveRoots> {
     reply(|| {
         let start = coerce_path(py, start, "start")?;
-        let settings = load_settings(&start)?;
+        let settings = sc_compose_config::load_from(&start)?;
         Ok(PyEffectiveRoots {
             roots: settings
                 .allowed_roots

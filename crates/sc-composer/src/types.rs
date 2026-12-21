@@ -63,16 +63,28 @@ impl VariableName {
     ///
     /// # Errors
     ///
-    /// Returns [`InvalidVariableNameError`] when the name is empty or contains
+    /// Returns [`sc_error::Error`] when the name is empty or contains
     /// characters outside the supported identifier set.
-    pub fn new(name: impl Into<String>) -> Result<Self, InvalidVariableNameError> {
+    pub fn new(name: impl Into<String>) -> Result<Self, sc_error::Error> {
+        Self::for_argument("variable name", name)
+    }
+
+    /// Validate a variable name while retaining the caller's argument name.
+    ///
+    /// # Errors
+    /// Returns [`sc_error::standard::ERR_ARGUMENT`] for an invalid variable name.
+    pub fn for_argument(argument: &str, name: impl Into<String>) -> Result<Self, sc_error::Error> {
         let name = name.into();
         let is_valid = !name.is_empty() && name.chars().all(is_variable_name_char);
 
         if is_valid {
             Ok(Self(name))
         } else {
-            Err(InvalidVariableNameError { name })
+            Err(sc_error::Error::argument(
+                argument,
+                "a non-empty name containing only ASCII letters, digits, '.', '_' or '-'",
+                name,
+            ))
         }
     }
 
@@ -90,7 +102,7 @@ impl fmt::Display for VariableName {
 }
 
 impl TryFrom<String> for VariableName {
-    type Error = InvalidVariableNameError;
+    type Error = sc_error::Error;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::new(value)
@@ -98,7 +110,7 @@ impl TryFrom<String> for VariableName {
 }
 
 impl TryFrom<&str> for VariableName {
-    type Error = InvalidVariableNameError;
+    type Error = sc_error::Error;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         Self::new(value)
@@ -136,9 +148,12 @@ impl ConfiningRoot {
     ///
     /// # Errors
     ///
-    /// Returns [`std::io::Error`] when the path cannot be canonicalized.
-    pub fn new(path: impl AsRef<Path>) -> Result<Self, std::io::Error> {
-        std::fs::canonicalize(path).map(Self)
+    /// Returns [`sc_error::standard::ERR_IO`] when the path cannot be canonicalized.
+    pub fn new(path: impl AsRef<Path>) -> Result<Self, sc_error::Error> {
+        let path = path.as_ref();
+        std::fs::canonicalize(path)
+            .map(Self::from_path_buf)
+            .map_err(|source| sc_error::Error::io(path, source))
     }
 
     /// Create a confinement root from an already-canonical path.
@@ -192,12 +207,16 @@ impl ProfileName {
     ///
     /// # Errors
     ///
-    /// Returns [`InvalidProfileNameError`] when the name is empty or contains
+    /// Returns [`sc_error::Error`] when the name is empty or contains
     /// path separators.
-    pub fn new(name: impl Into<String>) -> Result<Self, InvalidProfileNameError> {
+    pub fn new(name: impl Into<String>) -> Result<Self, sc_error::Error> {
         let name = name.into();
         if name.is_empty() || name.contains('/') || name.contains('\\') {
-            Err(InvalidProfileNameError { name })
+            Err(sc_error::Error::argument(
+                "profile name",
+                "a non-empty name without path separators",
+                name,
+            ))
         } else {
             Ok(Self(name))
         }
@@ -217,7 +236,7 @@ impl fmt::Display for ProfileName {
 }
 
 impl TryFrom<String> for ProfileName {
-    type Error = InvalidProfileNameError;
+    type Error = sc_error::Error;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::new(value)
@@ -225,7 +244,7 @@ impl TryFrom<String> for ProfileName {
 }
 
 impl TryFrom<&str> for ProfileName {
-    type Error = InvalidProfileNameError;
+    type Error = sc_error::Error;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         Self::new(value)
@@ -262,13 +281,121 @@ crate::wire_enum! {
     }
 }
 
-/// Data-driven resolver policy placeholder carried through request types.
+/// Diagnostic provenance attached to a canonical confinement path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RootLabel {
+    /// Configured root name.
+    pub name: String,
+    /// User-facing spelling of the canonical path.
+    pub display_path: PathBuf,
+    /// Configuration layer that supplied the root.
+    pub source: String,
+}
+
+/// A configured root omitted from the effective confinement policy.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkippedRoot {
+    /// Configuration key naming the omitted root.
+    pub name: String,
+    /// Explanation supplied by the configuration loader.
+    pub reason: String,
+}
+
+impl SkippedRoot {
+    pub(crate) fn fields(roots: &[Self]) -> sc_error::Field {
+        sc_error::Field::List(
+            roots
+                .iter()
+                .map(|root| {
+                    sc_error::Field::Object(vec![
+                        ("name".into(), root.name.clone().into()),
+                        ("reason".into(), root.reason.clone().into()),
+                    ])
+                })
+                .collect(),
+        )
+    }
+}
+
+/// Data-driven resolver policy carried through request types.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResolverPolicy {
     /// Ordered candidate directories used for resolution.
     pub candidate_directories: Vec<PathBuf>,
     /// Ordered filename probes used within each candidate directory.
     pub filename_probes: Vec<String>,
+    /// Configured roots skipped while loading the policy.
+    #[serde(default)]
+    pub skipped_roots: Vec<SkippedRoot>,
+    /// Diagnostic-only provenance keyed by canonical root path.
+    #[serde(skip)]
+    pub root_labels: BTreeMap<PathBuf, RootLabel>,
+}
+
+impl ResolverPolicy {
+    pub(crate) fn with_root_details(
+        &self,
+        mut error: sc_error::Error,
+        root: &Path,
+        allowed: &[ConfiningRoot],
+    ) -> sc_error::Error {
+        error = error.with_field("allowed_roots", self.allowed_root_fields(root, allowed));
+        if !self.skipped_roots.is_empty() {
+            error = error.with_field("skipped_roots", SkippedRoot::fields(&self.skipped_roots));
+        }
+        error
+    }
+
+    fn allowed_root_fields(&self, root: &Path, allowed: &[ConfiningRoot]) -> sc_error::Field {
+        let mut seen = std::collections::BTreeSet::new();
+        sc_error::Field::List(
+            std::iter::once(root)
+                .chain(allowed.iter().map(ConfiningRoot::as_path))
+                .filter(|path| seen.insert(*path))
+                .map(|path| {
+                    let enforced = path == root;
+                    let (name, display, source) = self.root_labels.get(path).map_or(
+                        (
+                            enforced.then_some("root"),
+                            path,
+                            enforced.then_some("enforced root"),
+                        ),
+                        |label| {
+                            (
+                                Some(label.name.as_str()),
+                                label.display_path.as_path(),
+                                Some(label.source.as_str()),
+                            )
+                        },
+                    );
+                    sc_error::Field::Object(vec![
+                        ("name".into(), name.into()),
+                        ("path".into(), display.into()),
+                        ("source".into(), source.into()),
+                    ])
+                })
+                .collect(),
+        )
+    }
+}
+
+/// Parse a declared enum wire name and retain the allowed values on failure.
+///
+/// # Errors
+/// Returns [`sc_error::standard::ERR_ARGUMENT`] for an unsupported wire name.
+pub fn parse_enum<T: serde::de::DeserializeOwned + fmt::Display>(
+    name: &str,
+    value: &str,
+    allowed: &[T],
+) -> Result<T, sc_error::Error> {
+    T::deserialize(serde::de::value::StrDeserializer::new(value)).map_err(
+        |_error: serde::de::value::Error| {
+            // Serde repeats the supplied value and allowed variants.
+            let names = allowed.iter().map(ToString::to_string).collect::<Vec<_>>();
+            sc_error::Error::argument(name, format!("one of {}", names.join(", ")), value)
+                .with_field("allowed", names)
+        },
+    )
 }
 
 /// Per-pass configuration carried through the multi-pass composition pipeline.
@@ -522,36 +649,6 @@ pub struct InitResult {
     pub validation_passed: bool,
 }
 
-/// Error returned when a variable name fails public API validation.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("invalid variable name `{name}`")]
-pub struct InvalidVariableNameError {
-    name: String,
-}
-
-impl InvalidVariableNameError {
-    /// Return the rejected variable name.
-    #[must_use]
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-}
-
-/// Error returned when a profile name fails public API validation.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("invalid profile name `{name}`")]
-pub struct InvalidProfileNameError {
-    name: String,
-}
-
-impl InvalidProfileNameError {
-    /// Return the rejected profile name.
-    #[must_use]
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
@@ -634,13 +731,21 @@ mod tests {
     #[test]
     fn variable_name_rejects_empty_string() {
         let error = VariableName::new("").unwrap_err();
-        assert_eq!(error.name(), "");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["details"]["argument"]
+                ["given"],
+            ""
+        );
     }
 
     #[test]
     fn variable_name_rejects_invalid_characters() {
         let error = VariableName::new("bad name!").unwrap_err();
-        assert_eq!(error.name(), "bad name!");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["details"]["argument"]
+                ["given"],
+            "bad name!"
+        );
     }
 
     #[test]
@@ -659,13 +764,21 @@ mod tests {
     #[test]
     fn profile_name_rejects_empty_string() {
         let error = ProfileName::new("").unwrap_err();
-        assert_eq!(error.name(), "");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["details"]["argument"]
+                ["given"],
+            ""
+        );
     }
 
     #[test]
     fn profile_name_rejects_path_separators() {
         let error = ProfileName::new("agent/name").unwrap_err();
-        assert_eq!(error.name(), "agent/name");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["details"]["argument"]
+                ["given"],
+            "agent/name"
+        );
     }
 
     #[test]

@@ -250,7 +250,7 @@ def test_collect_variables_handles_environment_without_racing_process_state() ->
     assert without_prefix.stdout.strip() == '{"values": {}}'
     assert with_prefix.returncode == 0, with_prefix.stderr
     assert with_prefix.stdout.strip() == (
-        '{"type": "ScConfigError", "code": "ERR_CONFIG_PARSE"}'
+        '{"type": "ScComposeError", "code": "ERR_ARGUMENT"}'
     )
 
 
@@ -259,20 +259,20 @@ def test_collect_variables_uses_shared_key_value_parser() -> None:
         "first": "value=tail"
     }
 
-    with pytest.raises(sc_compose.ScConfigError) as caught:
+    with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.collect_variables(var=["missing-separator"])
 
-    assert caught.value.code == "ERR_CONFIG_PARSE"
-    assert "invalid `--var` value `missing-separator`" in str(caught.value)
+    assert caught.value.code == "ERR_ARGUMENT"
+    assert caught.value.message == "argument `var` must be NAME=VALUE; got missing-separator"
 
 
 def test_invalid_var_keeps_exact_exception_string_and_code() -> None:
-    with pytest.raises(sc_compose.ScConfigError) as caught:
+    with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.collect_variables(var=["missing-separator"])
 
-    message = "invalid `--var` value `missing-separator`: expected key=value"
-    assert caught.value.code == "ERR_CONFIG_PARSE"
-    assert str(caught.value) == str((message, "ERR_CONFIG_PARSE", [], None, None, None))
+    message = "argument `var` must be NAME=VALUE; got missing-separator"
+    assert caught.value.code == "ERR_ARGUMENT"
+    assert str(caught.value) == str((message, "ERR_ARGUMENT", ["Pass `var` as NAME=VALUE."], None, None, None))
     assert caught.value.__cause__ is None
 
 
@@ -451,9 +451,9 @@ def test_json_extraction_preserves_boundary_diagnostics() -> None:
     assert malformed.value.code == "ERR_EXTRACT_JSON_MALFORMED"
     assert malformed.value.recovery_hints
 
-    with pytest.raises(sc_compose.ScConfigError) as unsupported:
+    with pytest.raises(sc_compose.ScComposeError) as unsupported:
         sc_compose.extract_variables("{}", "{}", format="ini")
-    assert unsupported.value.code == "ERR_EXTRACT_FORMAT_UNSUPPORTED"
+    assert unsupported.value.code == "ERR_ARGUMENT"
     assert unsupported.value.recovery_hints
 
     with pytest.raises(sc_compose.ScComposeError) as invalid_filter:
@@ -490,7 +490,7 @@ def test_extract_filter_invalid_entry_names_its_field(field: str) -> None:
     with pytest.raises(sc_compose.ScComposeError) as raised:
         sc_compose.extract_variables("hello", "hello", format="raw", **{field: [42]})
     assert raised.value.code == "ERR_ARGUMENT"
-    assert f"{field} entries must be strings or VariableName instances" in raised.value.message
+    assert raised.value.message == f"argument `{field}` must be strings or VariableName instances; got int"
     assert "required_variables" not in raised.value.message
 
 
@@ -498,7 +498,7 @@ def test_required_variable_invalid_entry_keeps_its_message() -> None:
     with pytest.raises(sc_compose.ScComposeError) as raised:
         sc_compose.PassConfig(1, required_variables=[42])
     assert raised.value.message == (
-        "required_variables entries must be strings or VariableName instances"
+        "argument `required_variables` must be strings or VariableName instances; got int"
     )
 
 
@@ -1009,8 +1009,9 @@ def test_non_reporting_surface_smoke(tmp_path: Path) -> None:
     assert renderer.render("hello [[ name ]]", {"name": "python"}) == "hello python"
     assert renderer.render_named("inline", "hey [[ name ]]", {"name": "api"}) == "hey api"
 
-    with pytest.raises(sc_compose.ScValidationError):
+    with pytest.raises(sc_compose.ScComposeError) as delimiters:
         sc_compose.Renderer.with_delimiters("", "]]")
+    assert delimiters.value.code == "ERR_ARGUMENT"
 
 
 def test_expanded_template_exposes_full_frontmatter_passes(tmp_path: Path) -> None:
@@ -1141,13 +1142,13 @@ def test_d2_py_render_all_maps_context_shape_failures() -> None:
         "---\npass: 2\n---\n---\npass: 1\n---\n{{{ team }}} {{ task }}\n"
     )
 
-    with pytest.raises(sc_compose.ScConfigError) as count_error:
+    with pytest.raises(sc_compose.ScComposeError) as count_error:
         sc_compose.render_all(parsed, [(2, {"team": "wyvern"})])
-    assert count_error.value.code == sc_compose.DiagnosticCode.ERR_CONFIG_PARSE
+    assert count_error.value.code == sc_compose.DiagnosticCode.ERR_ARGUMENT
 
-    with pytest.raises(sc_compose.ScConfigError) as pass_error:
+    with pytest.raises(sc_compose.ScComposeError) as pass_error:
         sc_compose.render_all(parsed, [(1, {"team": "wyvern"}), (2, {"task": "test"})])
-    assert pass_error.value.code == sc_compose.DiagnosticCode.ERR_CONFIG_PARSE
+    assert pass_error.value.code == sc_compose.DiagnosticCode.ERR_ARGUMENT
 
 
 def test_d2_py_compose_renders_stacked_headers_with_policy_passes(tmp_path: Path) -> None:
@@ -1280,8 +1281,10 @@ def test_d4_py_verify_rejects_non_pathlike_deployed_path(tmp_path: Path) -> None
     write(tmp_path / "verify.md.j2", "hello {{ name }}\n")
     request = make_file_request(tmp_path, "verify.md.j2", vars_input={"name": "world"})
 
-    with pytest.raises(TypeError):
+    with pytest.raises(sc_compose.ScComposeError) as path_error:
         sc_compose.verify(request, 3)
+    assert path_error.value.code == "ERR_ARGUMENT"
+    assert path_error.value.message == "argument `deployed_path` must be a path-like value; got int"
 
 
 def test_d4_py_verify_reports_drift_and_diff(tmp_path: Path) -> None:
@@ -1304,10 +1307,11 @@ def test_d4_py_verify_missing_deployed_file_maps_existing_error(tmp_path: Path) 
 
     request = make_file_request(tmp_path, "verify.md.j2", vars_input={"name": "world"})
 
-    with pytest.raises(sc_compose.ScConfigError) as exc_info:
+    with pytest.raises(sc_compose.ScComposeError) as exc_info:
         sc_compose.verify(request, tmp_path / "missing.md")
 
-    assert exc_info.value.code == sc_compose.DiagnosticCode.ERR_RESOLVE_NOT_FOUND
+    assert exc_info.value.code == sc_compose.DiagnosticCode.ERR_IO
+    assert isinstance(exc_info.value.__cause__, FileNotFoundError)
 
 
 def test_headerless_templates_keep_phase_c_behavior() -> None:
@@ -1422,7 +1426,7 @@ def test_compose_rejects_malformed_json_output_like_the_cli(tmp_path: Path) -> N
     request = make_file_request(tmp_path, "payload.json.j2", vars_input={"a": 1})
 
     for render in (sc_compose.compose, sc_compose.compose_file):
-        with pytest.raises(sc_compose.ScRenderError) as error:
+        with pytest.raises(sc_compose.ScValidationError) as error:
             render(request)
         assert error.value.code == "ERR_RENDER_JSON_MALFORMED"
 
@@ -1593,7 +1597,11 @@ def test_invalid_variable_name_message_is_not_repeated_and_is_a_validation_argum
             root=".", mode=sc_compose.ComposeMode.file("m.md"), vars_input={name: 1}
         )
     assert caught.value.code == "ERR_ARGUMENT"
-    assert str(caught.value).count("invalid variable name") == 1
+    assert caught.value.message == (
+        "argument `variable name` must be a non-empty name containing only ASCII "
+        f"letters, digits, '.', '_' or '-'; got {name}"
+    )
+    assert caught.value.message.count("argument `variable name`") == 1
 
 
 @pytest.mark.parametrize(

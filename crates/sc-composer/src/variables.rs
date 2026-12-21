@@ -1,13 +1,10 @@
 //! Variable collection with explicit, file, and environment precedence.
 
-use crate::details::ErrorExt;
 use crate::messages::ENVIRONMENT_VARIABLE;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 
-use crate::{
-    BUILTIN_VARIABLE_NAMES, ComposeError, InputValue, RecoveryHint, RecoveryHintKind, VariableName,
-};
+use crate::{BUILTIN_VARIABLE_NAMES, ComposeError, InputValue, VariableName};
 
 /// Parse one `key=value` variable entry, splitting only at the first `=`.
 ///
@@ -71,13 +68,7 @@ pub fn collect_variables(
                 } else {
                     suffix.to_ascii_lowercase()
                 };
-                let name = VariableName::new(name.clone()).map_err(|_error| {
-                    sc_error::Error::argument(
-                        "variable name",
-                        "ASCII letters, digits, '.', '_' or '-'",
-                        &name,
-                    )
-                })?;
+                let name = VariableName::new(name)?;
                 values.insert(name, InputValue::String(value));
             }
         }
@@ -86,19 +77,7 @@ pub fn collect_variables(
         values.extend(file);
     }
     for (key, value) in variables {
-        let name = VariableName::new(key.clone()).map_err(|_error| {
-            sc_error::Error::argument(
-                "variable name",
-                "ASCII letters, digits, '.', '_' or '-'",
-                key,
-            )
-            .with_recovery_hint(RecoveryHint::new(
-                RecoveryHintKind::ReviewConfiguration {
-                    key: "use variable names containing only ASCII letters, digits, ., _, or -"
-                        .to_owned(),
-                },
-            ))
-        })?;
+        let name = VariableName::new(key.clone())?;
         values.insert(name, InputValue::String(value.clone()));
     }
     Ok(values)

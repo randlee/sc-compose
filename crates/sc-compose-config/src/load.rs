@@ -438,52 +438,6 @@ impl Loader<'_> {
     }
 }
 
-impl Settings {
-    /// Like [`Settings::root_report`], listing the enforced `root` first without duplicating it.
-    #[must_use]
-    pub fn root_report_for(&self, root: &Path) -> Vec<String> {
-        let mut lines = self.root_report();
-        let configured = self
-            .allowed_roots
-            .iter()
-            .position(|configured| configured.display_path == root || configured.path == root);
-        let first = match configured {
-            Some(index) => lines.remove(index),
-            None => format!("root: {} (enforced root)", root.display()),
-        };
-        lines.insert(0, first);
-        lines
-    }
-
-    /// Describe effective and skipped roots for confinement diagnostics.
-    #[must_use]
-    pub fn root_report(&self) -> Vec<String> {
-        let mut lines = self
-            .allowed_roots
-            .iter()
-            .map(|root| {
-                format!(
-                    "{}: {} ({})",
-                    root.name,
-                    root.display_path.display(),
-                    root.source
-                )
-            })
-            .collect::<Vec<_>>();
-        for warning in &self.warnings {
-            if matches!(
-                warning,
-                ConfigWarning::RootMissing { .. }
-                    | ConfigWarning::RootNotFolder { .. }
-                    | ConfigWarning::InvalidRoot { .. }
-            ) {
-                lines.push(format!("{warning}, skipped"));
-            }
-        }
-        lines
-    }
-}
-
 #[cfg(test)]
 mod dropin_tests {
     use super::*;

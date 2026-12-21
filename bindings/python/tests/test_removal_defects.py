@@ -41,7 +41,8 @@ def test_variable_map_validation_preserves_exception_detail(tmp_path: Path, fiel
     with pytest.raises(sc_compose.ScComposeError) as caught:
         sc_compose.ComposeRequest(tmp_path, sc_compose.ComposeMode.file("t.md.j2"), **{field: {"": 1}})
     assert caught.value.code == "ERR_ARGUMENT"
-    assert "invalid variable name ``" in caught.value.message
+    assert caught.value.message == "argument `variable name` must be a non-empty name containing only ASCII letters, digits, '.', '_' or '-'; got "
+    assert caught.value.__cause__ is None
 
 
 def test_composition_fingerprint_getters_agree_and_track_source_changes(tmp_path: Path) -> None:

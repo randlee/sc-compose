@@ -27,6 +27,15 @@ result = render_template("Hello {{ name }}", {"name": "world"})
 print(result)
 ```
 
+## Argument errors
+
+Wrong argument types report `ERR_ARGUMENT` through `ScComposeError`, with the
+parameter contract in the message. Missing arguments, extra positional arguments,
+and unknown keywords remain Python `TypeError`s. For optional typed parameters,
+explicit `None` selects the documented default, just like omitting the argument.
+`KeyboardInterrupt`, `SystemExit`, and `MemoryError` raised while reading an
+argument propagate unchanged. Other argument-reading failures are coded errors.
+
 ## Project
 
 - Repository: <https://github.com/randlee/sc-compose>

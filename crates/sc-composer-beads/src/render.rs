@@ -107,8 +107,7 @@ fn compose_request(
     working_directory: &Path,
     allowed_roots: &[std::path::PathBuf],
 ) -> Result<sc_composer::ComposeRequest, BeadComposeError> {
-    let root = sc_composer::ConfiningRoot::new(working_directory)
-        .map_err(crate::snapshot::render_error)?;
+    let root = sc_composer::ConfiningRoot::new(working_directory)?;
     Ok(sc_composer::ComposeRequest {
         runtime: None,
         mode: sc_composer::ComposeMode::File {

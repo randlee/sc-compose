@@ -52,13 +52,20 @@ def test_escape_error_reports_configured_and_skipped_roots(tmp_path: Path, confi
         f'[allowed_roots]\npeer = "{peer.as_posix()}"\nmissing = "absent"\n',
         encoding="utf-8",
     )
+    (tmp_path / "outside.md").write_text("secret", encoding="utf-8")
     (root / "template.md.j2").write_text("@<../outside.md>\n", encoding="utf-8")
     with pytest.warns(UserWarning, match="WARN_CONFIG_ROOT_MISSING"):
         request = sc_compose.ComposeRequest(root=root, mode=sc_compose.ComposeMode.file("template.md.j2"))
     with pytest.raises(sc_compose.ScIncludeError) as error:
         sc_compose.compose(request)
     assert error.value.code == "ERR_INCLUDE_ESCAPE"
-    assert "peer" in str(error.value) and "missing" in str(error.value)
+    # Full roots/skipped-root document assertions exercise the same adapter copy in
+    # config::tests::settings_copy_preserves_roots_in_the_escape_document until .8.
+    assert error.value.message == f"include path escapes confinement root: {root / '..' / 'outside.md'}"
+    assert "Allowed roots" not in error.value.message
+    assert error.value.recovery_hints == [
+        "Keep the include inside a configured root, or add its directory as an allowed root."
+    ]
 
 
 def test_relative_root_preserves_path_and_project_source(tmp_path: Path, config_layout) -> None:

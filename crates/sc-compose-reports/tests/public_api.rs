@@ -1,6 +1,7 @@
 use sc_compose_reports::{report_catalog, reports_index, reports_init, reports_verify};
 use sc_composer::codes;
 use std::{
+    collections::BTreeMap,
     fs,
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
@@ -343,6 +344,8 @@ fn report_smoke_preserves_the_composer_missing_vars_error() {
             vars: "missing.json".into(),
             archive: false,
             allowed_roots: Vec::new(),
+            skipped_roots: Vec::new(),
+            root_labels: BTreeMap::new(),
         },
         &mut NoopObserver,
     )
@@ -373,6 +376,8 @@ fn smoke_write_failure_names_the_unwritable_output_path() {
             vars: "vars.json".into(),
             archive: false,
             allowed_roots: Vec::new(),
+            skipped_roots: Vec::new(),
+            root_labels: BTreeMap::new(),
         },
         &mut NoopObserver,
     )
@@ -769,4 +774,42 @@ fn config_parse_from_a_file_carries_a_path() {
     )
     .unwrap_err();
     assert_path(&error, &source);
+}
+
+#[test]
+fn smoke_escape_keeps_skipped_root_details() {
+    let root = Scratch::new();
+    let outside = Scratch::new();
+    let blocked = outside.0.join("blocked.j2");
+    fs::write(&blocked, "secret").unwrap();
+    fs::write(
+        root.0.join("fixture.j2"),
+        format!("@<{}>\n", blocked.display()),
+    )
+    .unwrap();
+    fs::write(root.0.join("vars.json"), "{}").unwrap();
+    let error = sc_compose_reports::reports_smoke(
+        &root.0,
+        sc_compose_reports::ReportsSmokeOptions {
+            fixture: "fixture.j2".into(),
+            vars: "vars.json".into(),
+            archive: false,
+            allowed_roots: Vec::new(),
+            skipped_roots: vec![sc_composer::SkippedRoot {
+                name: "blocked".to_owned(),
+                reason: "configured directory is absent".to_owned(),
+            }],
+            root_labels: BTreeMap::new(),
+        },
+        &mut sc_composer::NoopObserver,
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), sc_composer::codes::ERR_INCLUDE_ESCAPE);
+    let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+    assert_eq!(
+        document["details"]["skipped_roots"],
+        serde_json::json!([
+            {"name": "blocked", "reason": "configured directory is absent"}
+        ])
+    );
 }

@@ -425,8 +425,7 @@ fn capture_external_source(
         .parent()
         .ok_or_else(|| snapshot_failure(source, String::from("formula source has no parent")))?
         .to_path_buf();
-    let confined =
-        sc_composer::ConfiningRoot::new(&root).map_err(|error| snapshot_failure(&root, error))?;
+    let confined = sc_composer::ConfiningRoot::new(&root)?;
     let expanded =
         sc_composer::expand_includes(source, &confined, &sc_composer::ComposePolicy::default())
             .map_err(|error| snapshot_failure(source, error))?;

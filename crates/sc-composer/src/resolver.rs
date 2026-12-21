@@ -21,7 +21,7 @@ impl ConfiningRoot {
     /// # Errors
     /// Returns the resolver error for missing, unreadable or escaping paths.
     pub fn confine(&self, candidate: impl AsRef<Path>) -> Result<PathBuf, ComposeError> {
-        canonicalize_with_roots(candidate, self.as_path(), &[])
+        canonicalize_with_roots(candidate, self, &[], &ResolverPolicy::default())
     }
 }
 
@@ -37,7 +37,7 @@ impl ConfiningRoot {
 pub fn resolve_template_path(request: &ComposeRequest) -> Result<ResolveResult, ComposeError> {
     match &request.mode {
         ComposeMode::Profile { kind, name } => resolve_profile_impl(
-            request.root.as_path(),
+            &request.root,
             *kind,
             name,
             request.runtime,
@@ -47,8 +47,9 @@ pub fn resolve_template_path(request: &ComposeRequest) -> Result<ResolveResult, 
         ComposeMode::File { template_path } => {
             let resolved_path = canonicalize_with_roots(
                 template_path,
-                request.root.as_path(),
+                &request.root,
                 &request.policy.allowed_roots,
+                &request.policy.resolver_policy,
             )?;
 
             Ok(ResolveResult {
@@ -96,19 +97,19 @@ pub fn resolve_profile_with_observer(
 
 pub(crate) fn canonicalize_with_roots(
     path: impl AsRef<Path>,
-    root: &Path,
+    root: &ConfiningRoot,
     allowed_roots: &[ConfiningRoot],
+    resolver_policy: &ResolverPolicy,
 ) -> Result<PathBuf, ComposeError> {
-    let root_path = root;
-    let root =
-        ConfiningRoot::new(root_path).map_err(|error| sc_error::Error::io(root_path, error))?;
+    let root_path = root.as_path();
+    let canonical_root = ConfiningRoot::new(root_path)?;
 
     let mut containment_roots = allowed_roots.to_vec();
     // Preserve the caller's lexical root alias for missing absolute paths
     // (for example `/var` versus its canonical `/private/var` on macOS).
     containment_roots.push(ConfiningRoot::from_path_buf(root_path.to_path_buf()));
 
-    match canonicalize_within_roots(path, &root, &containment_roots) {
+    match canonicalize_within_roots(path, &canonical_root, &containment_roots) {
         Ok(Canonicalization::Existing(canonical)) => Ok(canonical),
         Ok(Canonicalization::Missing { candidate, source }) => {
             let (code, message) = crate::diagnostics::filesystem_failure(
@@ -122,8 +123,12 @@ pub(crate) fn canonicalize_with_roots(
             let display = crate::path_utils::lexical_display(
                 &crate::path_containment::normalize_path(&candidate),
             );
-            Err(codes::err_resolve_escape(display.display())
-                .with_detail(AttemptedPaths(vec![candidate])))
+            Err(resolver_policy.with_root_details(
+                codes::err_resolve_escape(display.display())
+                    .with_detail(AttemptedPaths(vec![candidate])),
+                canonical_root.as_path(),
+                allowed_roots,
+            ))
         }
     }
 }
@@ -177,14 +182,15 @@ pub(crate) fn resolve_template_with_observer(
 }
 
 fn resolve_profile_impl(
-    root: &Path,
+    root: &ConfiningRoot,
     kind: ProfileKind,
     name: &ProfileName,
     runtime: Option<RuntimeKind>,
     resolver_policy: &ResolverPolicy,
     allowed_roots: &[ConfiningRoot],
 ) -> Result<ResolveResult, ComposeError> {
-    let candidate_directories = candidate_directories(root, kind, runtime, resolver_policy);
+    let candidate_directories =
+        candidate_directories(root.as_path(), kind, runtime, resolver_policy);
     let probes = filename_probes(kind, name, resolver_policy);
 
     let mut attempted_paths = Vec::new();
@@ -199,21 +205,22 @@ fn resolve_profile_impl(
             if attempted_seen.insert(candidate.clone()) {
                 attempted_paths.push(candidate.clone());
             }
-            let canonical = match canonicalize_with_roots(&candidate, root, allowed_roots) {
-                Ok(path) => path,
-                Err(error)
-                    if error.class() == codes::RESOLVE
-                        && error.code() == codes::ERR_RESOLVE_NOT_FOUND =>
-                {
-                    continue;
-                }
-                Err(error) => {
-                    if first_invalid.is_none() {
-                        first_invalid = Some(error);
+            let canonical =
+                match canonicalize_with_roots(&candidate, root, allowed_roots, resolver_policy) {
+                    Ok(path) => path,
+                    Err(error)
+                        if error.class() == codes::RESOLVE
+                            && error.code() == codes::ERR_RESOLVE_NOT_FOUND =>
+                    {
+                        continue;
                     }
-                    continue;
-                }
-            };
+                    Err(error) => {
+                        if first_invalid.is_none() {
+                            first_invalid = Some(error);
+                        }
+                        continue;
+                    }
+                };
             if canonical.is_file() && matched_seen.insert(canonical.clone()) {
                 matches.push(canonical);
             }
@@ -384,7 +391,7 @@ mod tests {
         write_file(&root.join(".codex/skills/skill/SKILL.md.j2"), "skill");
 
         let agent = resolve_profile_impl(
-            &root,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
             ProfileKind::Agent,
             &ProfileName::new("agent").unwrap(),
             None,
@@ -393,7 +400,7 @@ mod tests {
         )
         .unwrap();
         let command = resolve_profile_impl(
-            &root,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
             ProfileKind::Command,
             &ProfileName::new("command").unwrap(),
             Some(crate::types::RuntimeKind::Claude),
@@ -402,7 +409,7 @@ mod tests {
         )
         .unwrap();
         let skill = resolve_profile_impl(
-            &root,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
             ProfileKind::Skill,
             &ProfileName::new("skill").unwrap(),
             Some(crate::types::RuntimeKind::Codex),
@@ -444,7 +451,7 @@ mod tests {
 
         let policy = crate::types::ResolverPolicy::default();
         let agent = resolve_profile_impl(
-            &root,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
             ProfileKind::Agent,
             &ProfileName::new("hermes").unwrap(),
             Some(RuntimeKind::Hermes),
@@ -453,7 +460,7 @@ mod tests {
         )
         .unwrap();
         let command = resolve_profile_impl(
-            &root,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
             ProfileKind::Command,
             &ProfileName::new("shared").unwrap(),
             Some(RuntimeKind::Hermes),
@@ -462,7 +469,7 @@ mod tests {
         )
         .unwrap();
         let skill = resolve_profile_impl(
-            &root,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
             ProfileKind::Skill,
             &ProfileName::new("fallback").unwrap(),
             Some(RuntimeKind::Hermes),
@@ -491,7 +498,7 @@ mod tests {
         write_file(&root.join(".codex/agents/name.md"), "codex");
 
         let error = resolve_profile_impl(
-            &root,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
             ProfileKind::Agent,
             &ProfileName::new("name").unwrap(),
             None,
@@ -544,7 +551,13 @@ mod tests {
         permissions.set_mode(0o000);
         fs::set_permissions(&blocked, permissions).unwrap();
 
-        let error = super::canonicalize_with_roots(&template, &root, &[]).unwrap_err();
+        let error = super::canonicalize_with_roots(
+            &template,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap_err();
 
         let mut restore = fs::metadata(&blocked).unwrap().permissions();
         restore.set_mode(0o700);
@@ -559,8 +572,13 @@ mod tests {
     #[test]
     fn missing_file_mode_still_reports_not_found() {
         let root = temp_root("resolver_missing_file");
-        let error = super::canonicalize_with_roots(Path::new("missing/template.md.j2"), &root, &[])
-            .unwrap_err();
+        let error = super::canonicalize_with_roots(
+            Path::new("missing/template.md.j2"),
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap_err();
 
         {
             assert_eq!(error.class(), crate::codes::RESOLVE);
@@ -576,9 +594,21 @@ mod tests {
         let candidate = root.join("..").join("oracle.md.j2");
 
         write_file(&candidate, "outside");
-        let existing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
+        let existing_error = super::canonicalize_with_roots(
+            &candidate,
+            &ConfiningRoot::from_path_buf(root.clone()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap_err();
         let _ = fs::remove_file(&candidate);
-        let missing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
+        let missing_error = super::canonicalize_with_roots(
+            &candidate,
+            &ConfiningRoot::from_path_buf(root.clone()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap_err();
 
         {
             let missing = missing_error;
@@ -599,10 +629,22 @@ mod tests {
         let outside = sandbox.path().join("outside");
         fs::create_dir(&outside).unwrap();
         let candidate = root.join("..").join("outside/x.j2");
-        let missing = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
+        let missing = super::canonicalize_with_roots(
+            &candidate,
+            &ConfiningRoot::from_path_buf(root.clone()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap_err();
         assert_eq!(missing.class(), crate::codes::RESOLVE);
         fs::write(&candidate, "outside").unwrap();
-        let existing = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
+        let existing = super::canonicalize_with_roots(
+            &candidate,
+            &ConfiningRoot::from_path_buf(root.clone()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap_err();
         assert_eq!(existing.class(), crate::codes::RESOLVE);
         assert_eq!(missing.code(), crate::codes::ERR_RESOLVE_ESCAPE);
         assert_eq!(existing.code(), crate::codes::ERR_RESOLVE_ESCAPE);
@@ -621,7 +663,13 @@ mod tests {
     fn in_root_missing_file_remains_not_found() {
         let root = temp_root("resolver_in_root_missing");
         let candidate = root.join("missing/template.md.j2");
-        let error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
+        let error = super::canonicalize_with_roots(
+            &candidate,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap_err();
 
         {
             assert_eq!(error.class(), crate::codes::RESOLVE);
@@ -635,7 +683,13 @@ mod tests {
         let candidate = root.join("nested/template.md.j2");
         write_file(&candidate, "hello");
 
-        let resolved = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap();
+        let resolved = super::canonicalize_with_roots(
+            &candidate,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap();
 
         assert_eq!(resolved, candidate.canonicalize().unwrap());
     }
@@ -648,9 +702,21 @@ mod tests {
         let candidate = root.join("..").join("oracle.md.j2");
         write_file(&candidate, "outside");
 
-        let existing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
+        let existing_error = super::canonicalize_with_roots(
+            &candidate,
+            &ConfiningRoot::from_path_buf(root.clone()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap_err();
         fs::remove_file(&candidate).unwrap();
-        let missing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
+        let missing_error = super::canonicalize_with_roots(
+            &candidate,
+            &ConfiningRoot::from_path_buf(root.clone()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap_err();
 
         {
             let existing = existing_error;
@@ -673,9 +739,21 @@ mod tests {
         let candidate = sibling.join("template.md.j2");
         write_file(&candidate, "outside");
 
-        let existing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
+        let existing_error = super::canonicalize_with_roots(
+            &candidate,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap_err();
         fs::remove_file(&candidate).unwrap();
-        let missing_error = super::canonicalize_with_roots(&candidate, &root, &[]).unwrap_err();
+        let missing_error = super::canonicalize_with_roots(
+            &candidate,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap_err();
 
         {
             let existing = existing_error;
@@ -697,8 +775,9 @@ mod tests {
 
         let resolved = super::canonicalize_with_roots(
             &candidate,
-            &root,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
             &[ConfiningRoot::new(&allowed).unwrap()],
+            &crate::ResolverPolicy::default(),
         )
         .unwrap();
 
@@ -714,9 +793,10 @@ mod tests {
         let policy = crate::types::ResolverPolicy {
             candidate_directories: vec![allowed.to_path_buf()],
             filename_probes: vec!["example.md".to_owned()],
+            ..crate::ResolverPolicy::default()
         };
         let resolved = resolve_profile_impl(
-            &root,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
             ProfileKind::Agent,
             &ProfileName::new("example").unwrap(),
             None,
@@ -738,9 +818,10 @@ mod tests {
         let policy = crate::types::ResolverPolicy {
             candidate_directories: vec![denied.to_path_buf(), allowed.to_path_buf()],
             filename_probes: vec!["example.md".to_owned()],
+            ..crate::ResolverPolicy::default()
         };
         let resolved = resolve_profile_impl(
-            &root,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
             ProfileKind::Agent,
             &ProfileName::new("example").unwrap(),
             None,
@@ -761,7 +842,13 @@ mod tests {
             return;
         }
 
-        let error = super::canonicalize_with_roots(&linked, &root, &[]).unwrap_err();
+        let error = super::canonicalize_with_roots(
+            &linked,
+            &ConfiningRoot::from_path_buf(root.to_path_buf()),
+            &[],
+            &crate::ResolverPolicy::default(),
+        )
+        .unwrap_err();
 
         {
             assert_eq!(error.class(), crate::codes::RESOLVE);

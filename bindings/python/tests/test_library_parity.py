@@ -187,7 +187,7 @@ def test_malformed_json_template_is_rejected_by_wheel_and_cli(
         vars_input={"value": 1},
     )
 
-    with pytest.raises(sc_compose.ScRenderError) as wheel_error:
+    with pytest.raises(sc_compose.ScValidationError) as wheel_error:
         sc_compose.compose(request)
 
     output = _cli_run(

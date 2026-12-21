@@ -10,42 +10,53 @@ use crate::types::ConfiningRoot;
 pub(super) fn resolve_include_path(
     include_target: &str,
     containing_file: &Path,
-    root: &Path,
+    root: &ConfiningRoot,
     allowed_roots: &[ConfiningRoot],
     stack: &[PathBuf],
+    resolver_policy: &crate::ResolverPolicy,
 ) -> Result<PathBuf, sc_error::Error> {
     let relative_candidate = containing_file
         .parent()
-        .unwrap_or(root)
+        .unwrap_or(root.as_path())
         .join(include_target);
-    match canonicalize_include(&relative_candidate, root, allowed_roots, stack) {
+    match canonicalize_include(
+        &relative_candidate,
+        root,
+        allowed_roots,
+        stack,
+        resolver_policy,
+    ) {
         Ok(path) => return Ok(path),
         Err(error) if error.code() == codes::ERR_INCLUDE_NOT_FOUND => {}
         Err(error) => return Err(error),
     }
 
-    let root_candidate = root.join(include_target);
-    canonicalize_include(&root_candidate, root, allowed_roots, stack)
+    let root_candidate = root.as_path().join(include_target);
+    canonicalize_include(&root_candidate, root, allowed_roots, stack, resolver_policy)
 }
 
 pub(super) fn canonicalize_include(
     candidate: &Path,
-    root: &Path,
+    root: &ConfiningRoot,
     allowed_roots: &[ConfiningRoot],
     stack: &[PathBuf],
+    resolver_policy: &crate::ResolverPolicy,
 ) -> Result<PathBuf, sc_error::Error> {
-    let root = ConfiningRoot::from_path_buf(root.to_path_buf());
-    match canonicalize_within_roots(candidate, &root, allowed_roots) {
+    match canonicalize_within_roots(candidate, root, allowed_roots) {
         Ok(Canonicalization::Existing(canonical)) => Ok(canonical),
         Ok(Canonicalization::Missing { candidate, source }) => {
             Err(include_path_io_error(&candidate, source, stack))
         }
-        Err(escape) => Err(include_error(
-            codes::err_include_escape(sc_error::fill(
-                INCLUDE_PATH_ESCAPES,
-                &[&crate::path_utils::display_path(&escape.candidate).display()],
-            )),
-            stack,
+        Err(escape) => Err(resolver_policy.with_root_details(
+            include_error(
+                codes::err_include_escape(sc_error::fill(
+                    INCLUDE_PATH_ESCAPES,
+                    &[&crate::path_utils::display_path(&escape.candidate).display()],
+                )),
+                stack,
+            ),
+            root.as_path(),
+            allowed_roots,
         )),
     }
 }

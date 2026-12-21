@@ -215,15 +215,7 @@ pub fn lint_repository_templates(
 ) -> Result<TemplateContractsReport, ComposeError> {
     let templates = discover_repository_json_templates(root)
         .map_err(|error| sc_error::Error::io(&error.path, error.source))?;
-    let confining_root = ConfiningRoot::new(root).map_err(|error| {
-        sc_error::Error::argument(
-            "mode",
-            "file or profile with its request fields",
-            root.display(),
-        )
-        .with_message(crate::messages::INVALID_LINT_ROOT)
-        .with_source(error)
-    })?;
+    let confining_root = ConfiningRoot::new(root)?;
     let mut report = TemplateContractsAccumulator::default();
     let mut policy = ComposePolicy::default();
     policy.allowed_roots.extend_from_slice(allowed_roots);

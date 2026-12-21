@@ -5,7 +5,11 @@ use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::PyType;
-use sc_composer::{ComposeError, ExtractionDiagnostic, codes, hints};
+use sc_composer::{ComposeError, ExtractionDiagnostic, hints};
+
+pub(crate) fn serde_failure(what: &str) -> impl FnOnce(serde_json::Error) -> PyErr + '_ {
+    move |source| compose_error_to_pyerr(sc_error::Error::internal(what).with_source(source))
+}
 
 #[derive(Default)]
 struct ExceptionDetails {
@@ -83,17 +87,6 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     Ok(())
 }
 
-/// Adapt composition failures while retaining configured-root escape diagnostics.
-pub(crate) fn roots_err(roots: &[String]) -> impl Fn(ComposeError) -> PyErr + '_ {
-    move |error| match error.code() {
-        code if code == codes::ERR_RESOLVE_ESCAPE || code == codes::ERR_INCLUDE_ESCAPE => {
-            let message = format!("{}\n{}", error.message(), roots.join("\n"));
-            compose_error_to_pyerr(error.with_message(message))
-        }
-        _ => compose_error_to_pyerr(error),
-    }
-}
-
 /// Raise any failure as the Python class of its family: the one builder. Message, code, hints,
 /// extraction diagnostic and cause all come from the error; nothing is re-formatted.
 pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
@@ -113,29 +106,6 @@ pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
         details,
     );
     attach_error_source(py_error, std::error::Error::source(&error))
-}
-
-/// A Python value that does not satisfy its stated input contract.
-pub(crate) fn validation_error(
-    expected: impl std::fmt::Display,
-    given: impl std::fmt::Display,
-) -> PyErr {
-    compose_error_to_pyerr(sc_error::Error::argument("value", expected, given))
-}
-
-/// Preserve the occurrence text alongside the concrete argument contract.
-pub(crate) fn validation_error_with_message(
-    expected: impl std::fmt::Display,
-    given: impl std::fmt::Display,
-    message: impl std::fmt::Display,
-) -> PyErr {
-    compose_error_to_pyerr(
-        sc_error::Error::argument("value", expected, given).with_message(message.to_string()),
-    )
-}
-
-pub(crate) fn parse_error(error: impl std::fmt::Display) -> PyErr {
-    compose_error_to_pyerr(codes::err_config_parse(error))
 }
 
 fn exception_with_details(
@@ -230,6 +200,7 @@ fn attach_error_source(
 
 #[cfg(test)]
 mod tests {
+    use sc_composer::codes;
     use std::collections::BTreeMap;
 
     use crate::fs_fixture::temp_root;
@@ -440,7 +411,9 @@ mod tests {
                 Some("ERR_VAL_EMPTY".to_owned())
             );
 
-            let argument = validation_error_with_message("a string", "int", "bad argument");
+            let argument = compose_error_to_pyerr(
+                sc_error::Error::argument("value", "a string", "int").with_message("bad argument"),
+            );
             assert_eq!(
                 argument.value(py).get_type().name().unwrap(),
                 "ScComposeError"

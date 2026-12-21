@@ -271,39 +271,13 @@ fn report_error(
     wants_json: bool,
     context: Option<&config_context::CommandContext>,
 ) -> i32 {
-    let escaped = error.show_allowed_roots
-        && [
-            sc_composer::codes::ERR_RESOLVE_ESCAPE,
-            sc_composer::codes::ERR_INCLUDE_ESCAPE,
-        ]
-        .contains(&error.error.code());
-    let roots = context
-        .map(|context| {
-            context
-                .settings
-                .root_report_for(&context.enforced_root)
-                .join("\n")
-        })
-        .unwrap_or_default();
-    let mut json_error = error.clone();
-    if escaped && !roots.is_empty() {
-        json_error.error = json_error.error.with_message(format!(
-            "{}\nAllowed roots:\n{roots}",
-            error.error.message()
-        ));
-    }
     if wants_json {
-        if let Err(print_error) =
-            print_json_error(&mut std::io::stdout().lock(), context, &json_error)
-        {
+        if let Err(print_error) = print_json_error(&mut std::io::stdout().lock(), context, error) {
             eprintln!("{error}\n{print_error:#}");
             return print_error.exit_code;
         }
     } else {
         eprintln!("{error}");
-        if escaped && !roots.is_empty() {
-            eprintln!("Allowed roots:\n{roots}");
-        }
     }
     error.exit_code
 }

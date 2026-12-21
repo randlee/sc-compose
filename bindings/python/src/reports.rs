@@ -6,11 +6,11 @@ use pyo3::exceptions::PyAttributeError;
 use pyo3::prelude::*;
 use sc_compose_reports as reports;
 
-use crate::convert::json_to_py;
-use crate::errors::{compose_error_to_pyerr, parse_error};
+use crate::convert::{arg, arg_error, arg_opt, arg_or, json_to_py};
+use crate::errors::{compose_error_to_pyerr, serde_failure};
 
 fn serialized(value: &impl serde::Serialize) -> PyResult<serde_json::Value> {
-    serde_json::to_value(value).map_err(parse_error)
+    serde_json::to_value(value).map_err(serde_failure("failed to serialize report result"))
 }
 
 macro_rules! report_result {
@@ -116,30 +116,37 @@ fn smoke_result(value: &reports::ReportsSmokeResult) -> PyResult<PyReportsSmokeR
 
 #[pyfunction]
 fn reports_init(root: &Bound<'_, PyAny>) -> PyResult<PyReportsInitResult> {
-    let value =
-        reports::reports_init(&root.extract::<PathBuf>()?).map_err(compose_error_to_pyerr)?;
+    let root: PathBuf = arg("reports_init.root", root)?;
+    let value = reports::reports_init(&root).map_err(compose_error_to_pyerr)?;
     PyReportsInitResult::from_native(&value)
 }
 
 #[pyfunction]
-#[pyo3(signature = (root, *, fixture, vars, archive=false))]
+#[pyo3(signature = (root, *, fixture, vars, archive=None), text_signature = "(root, *, fixture, vars, archive=False)")]
 fn reports_smoke(
+    py: Python<'_>,
     root: &Bound<'_, PyAny>,
     fixture: &Bound<'_, PyAny>,
     vars: &Bound<'_, PyAny>,
-    archive: bool,
+    archive: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyReportsSmokeResult> {
-    let root_path = root.extract::<PathBuf>()?;
-    let confined = sc_composer::ConfiningRoot::new(&root_path).map_err(parse_error)?;
+    let root: PathBuf = arg("reports_smoke.root", root)?;
+    let fixture: PathBuf = arg("reports_smoke.fixture", fixture)?;
+    let vars: PathBuf = arg("reports_smoke.vars", vars)?;
+    let archive: bool = arg_or("reports_smoke.archive", archive, false)?;
+    let root_path = root;
+    let confined = sc_composer::ConfiningRoot::new(&root_path).map_err(compose_error_to_pyerr)?;
     let mut policy = sc_composer::ComposePolicy::default();
-    crate::config::apply_config(root.py(), &confined, &mut policy)?;
+    crate::config::apply_config(py, &confined, &mut policy)?;
     let value = reports::reports_smoke(
         &root_path,
         reports::ReportsSmokeOptions {
-            fixture: fixture.extract::<PathBuf>()?,
-            vars: vars.extract::<PathBuf>()?,
+            fixture,
+            vars,
             archive,
             allowed_roots: policy.allowed_roots,
+            skipped_roots: policy.resolver_policy.skipped_roots,
+            root_labels: policy.resolver_policy.root_labels,
         },
         &mut sc_composer::NoopObserver,
     )
@@ -149,22 +156,22 @@ fn reports_smoke(
 
 #[pyfunction]
 fn reports_index(root: &Bound<'_, PyAny>) -> PyResult<PyReportIndex> {
-    let value =
-        reports::reports_index(&root.extract::<PathBuf>()?).map_err(compose_error_to_pyerr)?;
+    let root: PathBuf = arg("reports_index.root", root)?;
+    let value = reports::reports_index(&root).map_err(compose_error_to_pyerr)?;
     PyReportIndex::from_native(&value)
 }
 
 #[pyfunction]
 fn reports_verify(root: &Bound<'_, PyAny>) -> PyResult<PyReportVerifyResult> {
-    let value =
-        reports::reports_verify(&root.extract::<PathBuf>()?).map_err(compose_error_to_pyerr)?;
+    let root: PathBuf = arg("reports_verify.root", root)?;
+    let value = reports::reports_verify(&root).map_err(compose_error_to_pyerr)?;
     PyReportVerifyResult::from_native(&value)
 }
 
 #[pyfunction]
 fn report_catalog(root: &Bound<'_, PyAny>) -> PyResult<PyReportCatalog> {
-    let value =
-        reports::report_catalog(&root.extract::<PathBuf>()?).map_err(compose_error_to_pyerr)?;
+    let root: PathBuf = arg("report_catalog.root", root)?;
+    let value = reports::report_catalog(&root).map_err(compose_error_to_pyerr)?;
     PyReportCatalog::from_native(&value)
 }
 
@@ -172,25 +179,32 @@ fn report_catalog(root: &Bound<'_, PyAny>) -> PyResult<PyReportCatalog> {
 #[pyo3(signature = (root, *, id, glob, output_dir, template=None, family=None))]
 fn report_render_many(
     root: &Bound<'_, PyAny>,
-    id: &str,
-    glob: &str,
+    id: &Bound<'_, PyAny>,
+    glob: &Bound<'_, PyAny>,
     output_dir: &Bound<'_, PyAny>,
-    template: Option<&str>,
-    family: Option<&str>,
+    template: Option<&Bound<'_, PyAny>>,
+    family: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyRenderManyResult> {
+    let root: PathBuf = arg("report_render_many.root", root)?;
+    let id: String = arg("report_render_many.id", id)?;
+    let glob: String = arg("report_render_many.glob", glob)?;
+    let output_dir: PathBuf = arg("report_render_many.output_dir", output_dir)?;
+    let template_value = template;
+    let template: Option<String> = arg_opt("report_render_many.template", template)?;
+    let family: Option<String> = arg_opt("report_render_many.family", family)?;
     let _ = id;
-    if template.is_some() && family.is_some() {
-        return Err(parse_error("template and family are mutually exclusive"));
+    if let (Some(template), Some(_)) = (template_value, family.as_ref()) {
+        return Err(arg_error("report_render_many.template_without_family", template, None).into());
     }
     let template = template
-        .map(|value| reports::TemplateChoice::Selector(value.to_owned()))
-        .or_else(|| family.map(|value| reports::TemplateChoice::Family(value.to_owned())));
+        .map(reports::TemplateChoice::Selector)
+        .or_else(|| family.map(reports::TemplateChoice::Family));
     let value = reports::report_render_many(
-        &root.extract::<PathBuf>()?,
+        &root,
         &reports::SourceSetDefinition {
-            glob: glob.to_owned(),
+            glob,
             template,
-            output_dir: output_dir.extract::<PathBuf>()?,
+            output_dir,
         },
     )
     .map_err(compose_error_to_pyerr)?;
@@ -198,23 +212,30 @@ fn report_render_many(
 }
 
 #[pyfunction]
-#[pyo3(signature = (root, *, report_id, kind, status="pass", entrypoint, artifacts=Vec::new(), archive=false), text_signature = "(root, *, report_id, kind, status='pass', entrypoint, artifacts=(), archive=False)")]
+#[pyo3(signature = (root, *, report_id, kind, status=None, entrypoint, artifacts=None, archive=None), text_signature = "(root, *, report_id, kind, status='pass', entrypoint, artifacts=(), archive=False)")]
 fn reports_finalize(
     root: &Bound<'_, PyAny>,
-    report_id: &str,
-    kind: &str,
-    status: &str,
+    report_id: &Bound<'_, PyAny>,
+    kind: &Bound<'_, PyAny>,
+    status: Option<&Bound<'_, PyAny>>,
     entrypoint: &Bound<'_, PyAny>,
-    artifacts: Vec<PathBuf>,
-    archive: bool,
+    artifacts: Option<&Bound<'_, PyAny>>,
+    archive: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyMaterializedReport> {
+    let root: PathBuf = arg("reports_finalize.root", root)?;
+    let report_id: String = arg("reports_finalize.report_id", report_id)?;
+    let kind: String = arg("reports_finalize.kind", kind)?;
+    let status: String = arg_or("reports_finalize.status", status, "pass".to_owned())?;
+    let entrypoint: PathBuf = arg("reports_finalize.entrypoint", entrypoint)?;
+    let artifacts: Vec<PathBuf> = arg_or("reports_finalize.artifacts", artifacts, Vec::new())?;
+    let archive: bool = arg_or("reports_finalize.archive", archive, false)?;
     let value = reports::reports_finalize(
-        &root.extract::<PathBuf>()?,
+        &root,
         reports::ReportsFinalizeOptions {
-            report_id: report_id.to_owned(),
-            kind: kind.to_owned(),
-            status: status.to_owned(),
-            entrypoint: entrypoint.extract::<PathBuf>()?,
+            report_id,
+            kind,
+            status,
+            entrypoint,
             artifacts,
             archive,
         },
@@ -224,18 +245,18 @@ fn reports_finalize(
 }
 
 #[pyfunction]
-#[pyo3(signature = (root, *, spec_path, archive=false))]
+#[pyo3(signature = (root, *, spec_path, archive=None), text_signature = "(root, *, spec_path, archive=False)")]
 fn reports_render_spec(
     root: &Bound<'_, PyAny>,
     spec_path: &Bound<'_, PyAny>,
-    archive: bool,
+    archive: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<PyReportsSmokeResult> {
+    let root: PathBuf = arg("reports_render_spec.root", root)?;
+    let spec_path: PathBuf = arg("reports_render_spec.spec_path", spec_path)?;
+    let archive: bool = arg_or("reports_render_spec.archive", archive, false)?;
     let value = reports::reports_render_spec(
-        &root.extract::<PathBuf>()?,
-        reports::ReportsRenderSpecOptions {
-            spec_path: spec_path.extract::<PathBuf>()?,
-            archive,
-        },
+        &root,
+        reports::ReportsRenderSpecOptions { spec_path, archive },
     )
     .map_err(compose_error_to_pyerr)?;
     smoke_result(&value)
@@ -243,8 +264,8 @@ fn reports_render_spec(
 
 #[pyfunction]
 fn reports_publish_manifest(root: &Bound<'_, PyAny>) -> PyResult<PyPublishManifestResult> {
-    let value = reports::reports_publish_manifest(&root.extract::<PathBuf>()?)
-        .map_err(compose_error_to_pyerr)?;
+    let root: PathBuf = arg("reports_publish_manifest.root", root)?;
+    let value = reports::reports_publish_manifest(&root).map_err(compose_error_to_pyerr)?;
     PyPublishManifestResult::from_native(&value)
 }
 

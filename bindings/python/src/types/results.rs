@@ -12,7 +12,7 @@ use sc_composer::{
     VerifyResult, display_path,
 };
 
-use crate::convert::{json_to_py, py_to_json_value};
+use crate::convert::{arg, json_to_py, py_to_json_value_for};
 use crate::errors::compose_error_to_pyerr;
 use crate::types::PyVariableName;
 use crate::types::policy::python_bool_repr;
@@ -531,30 +531,46 @@ impl PyRenderer {
     }
 
     #[classmethod]
-    fn with_delimiters(_cls: &Bound<'_, PyType>, open: &str, close: &str) -> PyResult<Self> {
+    fn with_delimiters(
+        _cls: &Bound<'_, PyType>,
+        open: &Bound<'_, PyAny>,
+        close: &Bound<'_, PyAny>,
+    ) -> PyResult<Self> {
+        let open: String = arg("Renderer.with_delimiters.open", open)?;
+        let close: String = arg("Renderer.with_delimiters.close", close)?;
         Renderer::with_delimiters(
-            open,
-            close,
+            &open,
+            &close,
             sc_composer::TemplateEscapeMode::Json(sc_composer::JsonEscapeMode::Auto),
         )
         .map(|inner| Self { inner })
         .map_err(compose_error_to_pyerr)
     }
 
-    fn render(&self, template: &str, context: &Bound<'_, PyAny>) -> PyResult<String> {
+    fn render(&self, template: &Bound<'_, PyAny>, context: &Bound<'_, PyAny>) -> PyResult<String> {
+        let template: String = arg("Renderer.render.template", template)?;
         self.inner
-            .render(template, py_to_json_value(context)?)
+            .render(
+                &template,
+                py_to_json_value_for("Renderer.render.context", context)?,
+            )
             .map_err(compose_error_to_pyerr)
     }
 
     fn render_named(
         &self,
-        name: &str,
-        template: &str,
+        name: &Bound<'_, PyAny>,
+        template: &Bound<'_, PyAny>,
         context: &Bound<'_, PyAny>,
     ) -> PyResult<String> {
+        let name: String = arg("Renderer.render_named.name", name)?;
+        let template: String = arg("Renderer.render_named.template", template)?;
         self.inner
-            .render_named(name, template, py_to_json_value(context)?)
+            .render_named(
+                &name,
+                &template,
+                py_to_json_value_for("Renderer.render_named.context", context)?,
+            )
             .map_err(compose_error_to_pyerr)
     }
 }

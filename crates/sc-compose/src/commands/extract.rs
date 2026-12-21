@@ -1,4 +1,3 @@
-use crate::messages::USE_A_VALID;
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -62,20 +61,12 @@ fn read_input(path: &Path) -> Result<String, CommandError> {
 
 fn parse_filter(
     names: &[String],
-    filter_name: &str,
+    argument: &str,
 ) -> Result<Vec<sc_composer::VariableName>, CommandError> {
     names
         .iter()
         .map(|name| {
-            sc_composer::VariableName::new(name).map_err(|_error| {
-                CommandError::new(
-                    sc_error::Error::argument(filter_name, "a valid variable name", name)
-                        .with_hint(format!(
-                            "review configuration: {}",
-                            sc_error::fill(USE_A_VALID, &[&filter_name])
-                        )),
-                )
-            })
+            sc_composer::VariableName::for_argument(argument, name).map_err(CommandError::new)
         })
         .collect()
 }

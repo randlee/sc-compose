@@ -252,7 +252,6 @@ mod json_output_tests {
             json: true,
             passes: Vec::new(),
             settings: sc_compose_config::Settings::builtin(std::path::Path::new("."), &[]),
-            enforced_root: std::path::PathBuf::new(),
             diagnostics: vec![warning.clone()],
             prepared_bead: std::cell::RefCell::new(None),
         };

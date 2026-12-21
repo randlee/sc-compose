@@ -16,8 +16,13 @@ pub(crate) struct TemplateEdit {
 impl TemplateEdit {
     pub(crate) fn load(path: &Path, force: bool) -> Result<Self, ComposeError> {
         let absolute = std::path::absolute(path).map_err(|error| io_error(error, path))?;
-        let root = absolute.parent().unwrap_or(&absolute);
-        let path = crate::resolver::canonicalize_with_roots(&absolute, root, &[])?;
+        let root = crate::ConfiningRoot::new(absolute.parent().unwrap_or(&absolute))?;
+        let path = crate::resolver::canonicalize_with_roots(
+            &absolute,
+            &root,
+            &[],
+            &crate::ResolverPolicy::default(),
+        )?;
         let contents = std::fs::read_to_string(&path).map_err(|error| {
             if error.kind() == std::io::ErrorKind::InvalidData {
                 codes::err_config_read(sc_error::fill(FAILED_TO_EDIT, &[&path.display()]))

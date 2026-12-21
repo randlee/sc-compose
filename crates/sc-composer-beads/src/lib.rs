@@ -61,6 +61,8 @@ pub use error_json::cleanup_diagnostics;
 #[doc(inline)]
 pub use execute::{ExecuteInput, ExecuteOutcome, execute};
 #[doc(inline)]
+pub use request::request_preflight;
+#[doc(inline)]
 pub use revision::{
     ExistingGraphTarget, GraphApplyPartial, GraphChange, GraphField, GraphRevisionOptions,
     UncommittedPolicy, revision_options_for_request,

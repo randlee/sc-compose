@@ -158,10 +158,10 @@ pub use template_init::{TemplateInitOptions, TemplateInitPass, template_init};
 #[doc(inline)]
 pub use types::{
     ComposeMode, ComposePolicy, ComposeRequest, ComposeResult, ConfiningRoot,
-    FrontmatterInitResult, IncludeDepth, InitResult, InputValue, InvalidProfileNameError,
-    InvalidVariableNameError, MetadataValue, MultiPassPolicy, PassConfig, ProfileKind, ProfileName,
-    ResolveResult, ResolverPolicy, RuntimeKind, UnknownVariablePolicy, ValidationReport,
-    VariableName, VariableSource, VerifyResult, normalize_pass_number,
+    FrontmatterInitResult, IncludeDepth, InitResult, InputValue, MetadataValue, MultiPassPolicy,
+    PassConfig, ProfileKind, ProfileName, ResolveResult, ResolverPolicy, RootLabel, RuntimeKind,
+    SkippedRoot, UnknownVariablePolicy, ValidationReport, VariableName, VariableSource,
+    VerifyResult, normalize_pass_number, parse_enum,
 };
 #[doc(inline)]
 pub use validate::{
