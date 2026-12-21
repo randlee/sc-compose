@@ -20,7 +20,7 @@ def _variants(name: str, default):
 
 
 def _request(root: Path, name: str = "template.j2"):
-    return sc_compose.ComposeRequest(root, sc_compose.ComposeMode.file(name))
+    return sc_compose.ComposeRequest.create(root, sc_compose.ComposeMode.file(name))
 
 
 def test_multi_pass_empty_default_preserves_single_pass_fallback(tmp_path: Path) -> None:
