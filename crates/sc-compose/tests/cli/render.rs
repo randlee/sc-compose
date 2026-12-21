@@ -2929,7 +2929,7 @@ fn json_escape_diagnostic_preserves_configured_root_paths() {
             "name": "peer",
             "path": root.join("..").join("peer"),
             // isolated_config_command makes this directory HOME, so the file is the user layer.
-            "source": format!("user:{}", root.join(".sc/sc-compose.toml").display()),
+            "source": format!("user:{}", root.join(".sc").join("sc-compose.toml").display()),
         })
     );
     #[cfg(windows)]
