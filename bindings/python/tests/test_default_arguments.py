@@ -10,6 +10,7 @@ import textwrap
 
 import pytest
 import sc_compose
+from _errors import expect_error
 
 from _cli import run_with_failure_output
 
@@ -101,9 +102,15 @@ def test_initializer_force_default_preserves_existing_frontmatter(tmp_path: Path
     path.write_text(original, encoding="utf-8")
     errors = []
     for options in _variants("force", False):
-        with pytest.raises(sc_compose.ScConfigError) as caught:
-            _initialize(kind, path, **options)
-        errors.append((type(caught.value), caught.value.code, caught.value.message))
+        error = expect_error(_initialize(kind, path, **options), "ERR_CONFIG_READONLY")
+        assert type(error) is sc_compose.ScError
+        assert error.class_name == "CONFIG"
+        document = json.loads(error.to_json())
+        assert document["code"] == error.code
+        assert document["message"] == error.message
+        assert document["hints"] == error.hints
+        assert document["cause"] == error.cause
+        errors.append((type(error), error.code, error.message, document))
         assert path.read_text(encoding="utf-8") == original
     assert errors[0] == errors[1] == errors[2]
     assert errors[0][1] == "ERR_CONFIG_READONLY"

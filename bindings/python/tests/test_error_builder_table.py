@@ -1,4 +1,4 @@
-"""Every error the wheel raises goes through one builder: exact code, one message, catalog hints."""
+"""Returned composition errors and legacy exceptions retain their native facts."""
 
 import errno
 import sys
@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import sc_compose
+from _errors import expect_error
 
 CATALOG = {
     entry["code"]: entry["hint"]
@@ -156,38 +157,71 @@ TRIGGERS = [
     ),
 ]
 
-# The OSError subclass Python gives each errno row when the OS is Windows (Win32 code in winerror).
-_WINDOWS_OS_ERRORS = {errno.ENOENT: FileNotFoundError, errno.EISDIR: PermissionError}
-
 # Codes the adapter builds itself that no wheel call can reach: `err_val_empty` needs an empty
 # template body, which the wheel's compose path rejects before the adapter sees it.
 UNREACHABLE_FROM_THE_WHEEL = {"ERR_VAL_EMPTY"}
+
+
+RETURNED_FUNCTION_TRIGGERS = {
+    _extract_format, _extract_filter, _missing_template, _raised, _syntax,
+    _var_file_big_integer, _write_to_directory,
+}
+# Keep the original test name and parameter IDs while surfaces migrate independently.
+_WINDOWS_OS_ERRORS = {errno.ENOENT: FileNotFoundError, errno.EISDIR: PermissionError}
 
 
 @pytest.mark.parametrize(("trigger", "exception", "code", "hints", "cause"), TRIGGERS)
 def test_wheel_errors_carry_their_class_code_hints_and_cause(
     tmp_path: Path, trigger, exception, code: str, hints: list, cause
 ) -> None:
-    try:
-        trigger(tmp_path)
-    except Exception as error:  # the class is asserted below
-        caught = error
-    else:
-        raise AssertionError(f"{trigger.__name__} raised nothing")
-    assert type(caught) is exception, (type(caught), str(caught))
-    assert caught.code == code
-    assert caught.recovery_hints == hints
-    if isinstance(cause, int):
-        assert isinstance(caught.__cause__, OSError), repr(caught.__cause__)
-        if sys.platform == "win32":
-            # Windows reports Win32 codes; Python maps them to its own subclass, not our errno.
-            assert isinstance(caught.__cause__, _WINDOWS_OS_ERRORS[cause]), repr(caught.__cause__)
+    if trigger not in RETURNED_FUNCTION_TRIGGERS:
+        with pytest.raises(exception) as caught:
+            trigger(tmp_path)
+        error = caught.value
+        assert type(error) is exception, (type(error), str(error))
+        assert error.code == code
+        assert error.recovery_hints == hints
+        if isinstance(cause, int):
+            assert isinstance(error.__cause__, OSError), repr(error.__cause__)
+            if sys.platform == "win32":
+                assert isinstance(error.__cause__, _WINDOWS_OS_ERRORS[cause]), repr(error.__cause__)
+            else:
+                assert error.__cause__.errno == cause
         else:
-            assert caught.__cause__.errno == cause
+            assert (None if error.__cause__ is None else str(error.__cause__)) == cause
+            if cause is not None:
+                assert cause not in error.message
+        return
+
+    error = expect_error(trigger(tmp_path), code)
+    assert type(error) is sc_compose.ScError
+    expected_class = {
+        sc_compose.ScComposeError: "ARGUMENT", sc_compose.ScResolveError: "RESOLVE",
+        sc_compose.ScRenderError: "RENDER", sc_compose.ScConfigError: "CONFIG",
+    }[exception]
+    document = json.loads(error.to_json())
+    assert document == {
+        "schema": "sc-error/1", "code": code, "class": expected_class,
+        "severity": "error", "message": error.message, "details": error.details,
+        "hints": hints, "cause": error.cause,
+    }
+    assert error.code == code
+    assert error.class_name == expected_class
+    assert error.severity == "error"
+    assert error.hints == hints
+    if isinstance(cause, int):
+        assert error.cause
+        if sys.platform == "win32":
+            assert error.cause[0]["kind"] == {
+                errno.ENOENT: "NotFound", errno.EISDIR: "PermissionDenied",
+            }[cause]
+        else:
+            assert error.cause[0]["os_error"] == cause
+    elif cause is None:
+        assert error.cause == []
     else:
-        assert (None if caught.__cause__ is None else str(caught.__cause__)) == cause
-        if cause is not None:
-            assert cause not in caught.message
+        assert error.cause[0]["message"] == cause
+        assert cause not in error.message
 
 
 def test_catalog_hint_is_the_last_hint_of_every_coded_error() -> None:
@@ -218,15 +252,19 @@ def test_every_code_the_adapter_builds_has_a_trigger_or_a_stated_reason() -> Non
 
 
 def test_extract_filter_error_is_the_inner_error_not_a_formatted_copy() -> None:
-    with pytest.raises(sc_compose.ScComposeError) as caught:
-        sc_compose.extract_variables("a", "a", include=[1])
-    assert caught.value.code == "ERR_ARGUMENT"
-    assert caught.value.message == "argument `include` must be strings or VariableName instances; got int"
-    assert str(caught.value.__cause__) == "TypeError: 'int' object is not an instance of 'str'"
+    error = expect_error(sc_compose.extract_variables("a", "a", include=[1]), "ERR_ARGUMENT")
+    assert type(error) is sc_compose.ScError
+    assert error.code == "ERR_ARGUMENT"
+    assert error.class_name == "ARGUMENT"
+    assert error.message == "argument `include` must be strings or VariableName instances; got int"
+    assert error.cause == [{"message": "TypeError: 'int' object is not an instance of 'str'"}]
+    assert json.loads(error.to_json())["cause"] == error.cause
 
 
 @pytest.mark.parametrize("field", ["include", "exclude"])
 def test_a_string_for_a_name_list_is_an_argument_error(field: str) -> None:
-    with pytest.raises(sc_compose.ScComposeError) as caught:
-        sc_compose.extract_variables("a {{ x }}", "a 1", format="raw", **{field: "name"})
-    assert caught.value.code == "ERR_ARGUMENT"
+    error = expect_error(sc_compose.extract_variables("a {{ x }}", "a 1", format="raw", **{field: "name"}), "ERR_ARGUMENT")
+    assert type(error) is sc_compose.ScError
+    assert error.code == "ERR_ARGUMENT"
+    assert error.class_name == "ARGUMENT"
+    assert json.loads(error.to_json())["details"] == error.details
