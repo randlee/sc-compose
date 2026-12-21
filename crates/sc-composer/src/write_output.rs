@@ -202,10 +202,11 @@ fn render_json_record(template_path: &Path, rendered: &str) -> Result<String, sc
         serde_json::from_str(checked.body()).map_err(|error| {
             write_error(
                 crate::codes::ERR_RENDER_JSON_MALFORMED,
-                sc_error::fill(
+                crate::codes::err_render_json_malformed(sc_error::fill(
                     FAILED_TO_PARSE,
                     &[&crate::path_utils::display_path(template_path).display()],
-                ),
+                ))
+                .message(),
                 Vec::new(),
             )
             .with_source(error)
