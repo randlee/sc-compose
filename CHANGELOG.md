@@ -36,6 +36,7 @@ All notable changes to this project will be documented in this file.
 - Beads graph operations expand optional `<formula>.relations.json` sidecars into stable, deduplicated relation edges.
 - `sc-compose lint [<template>...]` runs the existing template analyzer for named templates, or the repository template-contract sweep with no template. The Python wheel exposes the same behavior as `sc_compose.lint_templates()`.
 - Beads composition requests accept optional `allowed_roots` for confined template reads. Output and Beads operations remain confined to the working directory; existing requests remain compatible.
+- A direct-pour formula operand that names no existing file or registry formula and is not a valid formula name (for example `..`, `-x`, `a/b`) reports `BEADS_GRAPH_ID_INVALID` instead of `BEADS_DIRECT_SOURCE_FAILED`; exit status is unchanged.
 - Layered sc-compose configuration supplies read roots and optional path overrides to the CLI and Python bindings.
 
 ### Fixed
