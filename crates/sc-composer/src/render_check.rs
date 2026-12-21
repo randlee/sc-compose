@@ -315,7 +315,7 @@ impl OutputCheckError {
 
 impl fmt::Display for OutputCheckError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the output check rejected the rendered body")
+        f.write_str("rendered output failed the checked-render contract")
     }
 }
 
@@ -557,7 +557,7 @@ mod tests {
             check_rendered_output(OutputFormat::Json, Path::new("message.json"), "{").unwrap_err();
         assert_eq!(
             error.diagnostics[0].message,
-            "rendered output failed the checked-render contract: rendered JSON is invalid at line 1, column 1, byte offset 1"
+            "the rendered output failed its checked-render contract: rendered JSON is invalid at line 1, column 1, byte offset 1"
         );
     }
 

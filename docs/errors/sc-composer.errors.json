@@ -721,7 +721,7 @@
       "crate": "sc-composer",
       "description": "The rendered output is not valid JSON. Fix the template or its variables so the rendered result parses as JSON.",
       "hint": "Fix the template or its variables so the rendered output is valid JSON.",
-      "message": "rendered output failed the checked-render contract: {detail}",
+      "message": "the rendered output failed its checked-render contract: {detail}",
       "module": "sc_composer::codes",
       "placeholders": [
         {
@@ -737,7 +737,7 @@
       "crate": "sc-composer",
       "description": "The rendered JSON nests deeper than the allowed limit. Reduce the nesting.",
       "hint": "Reduce the nesting of the rendered JSON.",
-      "message": "rendered output failed the checked-render contract: rendered JSON exceeds the maximum nesting depth of {limit} at line {line}, column {column}, byte offset {offset}",
+      "message": "the rendered output failed its checked-render contract: rendered JSON exceeds the maximum nesting depth of {limit} at line {line}, column {column}, byte offset {offset}",
       "module": "sc_composer::codes",
       "placeholders": [
         {

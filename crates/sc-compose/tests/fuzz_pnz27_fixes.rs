@@ -514,7 +514,7 @@ fn malformed_rendered_json_plain_stderr_names_the_checked_render_contract() {
     assert_eq!(code, Some(2), "{stderr}");
     assert!(
         stderr.contains(
-            "ERR_RENDER_JSON_MALFORMED: rendered output failed the checked-render contract: rendered JSON is invalid at line 1, column 9, byte offset 9"
+            "ERR_RENDER_JSON_MALFORMED: the rendered output failed its checked-render contract: rendered JSON is invalid at line 1, column 9, byte offset 9"
         ),
         "{stderr}"
     );
