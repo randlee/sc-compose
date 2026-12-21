@@ -1,0 +1,303 @@
+{
+  "cases": [
+    {
+      "code": null,
+      "exit": 0,
+      "id": "atm-core-release-publish-channel-contracts.toml",
+      "origin": "atm-core:release/publish-channel-contracts.toml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "atm-core-templates-dev-fix.xml",
+      "origin": "atm-core:scratchpad/abo/apps/atm-bd-console/tests/fixtures/beads/repo/.claude/skills/atm-bd-orchestration/templates/dev-fix.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "atm-core-templates-dev-sanity-template.xml",
+      "origin": "atm-core:scratchpad/abo/apps/atm-bd-console/tests/fixtures/beads/repo/.claude/skills/atm-bd-orchestration/templates/dev-sanity-template.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "atm-core-templates-dev-template.xml",
+      "origin": "atm-core:scratchpad/abo/apps/atm-bd-console/tests/fixtures/beads/repo/.claude/skills/atm-bd-orchestration/templates/dev-template.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "atm-core-templates-fix-assignment.xml",
+      "origin": "atm-core:scratchpad/abo/apps/atm-bd-console/tests/fixtures/beads/repo/.claude/skills/atm-bd-orchestration/templates/fix-assignment.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "atm-core-templates-plan-review-template.xml",
+      "origin": "atm-core:scratchpad/abo/apps/atm-bd-console/tests/fixtures/beads/repo/.claude/skills/atm-bd-orchestration/templates/plan-review-template.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "atm-core-templates-qa-template.xml",
+      "origin": "atm-core:scratchpad/abo/apps/atm-bd-console/tests/fixtures/beads/repo/.claude/skills/atm-bd-orchestration/templates/qa-template.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "atm-core-templates-review-template.xml",
+      "origin": "atm-core:scratchpad/abo/apps/atm-bd-console/tests/fixtures/beads/repo/.claude/skills/atm-bd-orchestration/templates/review-template.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-assets-Justfile.append",
+      "origin": "sc-compose:.claude/skills/reports-init/assets/Justfile.append.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-assets-reports.toml",
+      "origin": "sc-compose:.claude/skills/reports-init/assets/reports.toml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-base-report.html",
+      "origin": "sc-compose:crates/sc-compose/assets/reports/templates/base/report.html.j2"
+    },
+    {
+      "code": "ERR_RENDER_WRITE",
+      "exit": 2,
+      "id": "sc-compose-beads-json-workflow.formula.json",
+      "origin": "sc-compose:crates/sc-composer-beads/tests/fixtures/beads/json-workflow.formula.json.j2"
+    },
+    {
+      "code": "ERR_RENDER_WRITE",
+      "exit": 2,
+      "id": "sc-compose-beads-toml-workflow.formula.toml",
+      "origin": "sc-compose:crates/sc-composer-beads/tests/fixtures/beads/toml-workflow.formula.toml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-checked-render-atm-core-catalog.json",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/checked-render/atm-core-catalog.json.j2"
+    },
+    {
+      "code": "ERR_RENDER_WRITE",
+      "exit": 2,
+      "id": "sc-compose-diagram-report.html",
+      "origin": "sc-compose:crates/sc-compose/assets/reports/templates/diagram/report.html.j2"
+    },
+    {
+      "code": "ERR_RENDER_JSON_MALFORMED",
+      "exit": 2,
+      "id": "sc-compose-findings-auto.json",
+      "origin": "sc-compose:tests/fixtures/sc-lint/template-contracts/findings/auto.json.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-findings-control.md",
+      "origin": "sc-compose:tests/fixtures/sc-lint/template-contracts/findings/control.md.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-findings-valid-auto.json",
+      "origin": "sc-compose:tests/fixtures/sc-lint/template-contracts/findings/valid-auto.json.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-fixtures-json-scanner-parity",
+      "origin": "sc-compose:tests/fixtures/json-scanner-parity.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-homebrew-formula.rb",
+      "origin": "sc-compose:plugins/sc-publish/release/homebrew/formula.rb.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-release-publish-channel-contracts.toml",
+      "origin": "sc-compose:plugins/sc-publish/release/publish-channel-contracts.toml.j2"
+    },
+    {
+      "code": "ERR_RENDER_WRITE",
+      "exit": 2,
+      "id": "sc-compose-release-under-epic-release.formula.toml",
+      "origin": "sc-compose:examples/beads/release-under-epic/release.formula.toml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-ambiguous-adjacent.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/ambiguous-adjacent.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-attributes.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/attributes.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-declaration-comments.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/declaration-comments.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-entities-whitespace-empty.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/entities-whitespace-empty.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-malformed.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/malformed.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-markdown-adjacent.raw",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/markdown-adjacent.raw.j2"
+    },
+    {
+      "code": "ERR_RENDER_WRITE",
+      "exit": 2,
+      "id": "sc-compose-reverse-extract-markdown-delimiter-count.raw",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/markdown-delimiter-count.raw.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-markdown-filters.raw",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/markdown-filters.raw.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-markdown-separated.raw",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/markdown-separated.raw.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-markdown-static-mismatch.raw",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/markdown-static-mismatch.raw.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-markdown.raw",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/markdown.raw.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-missing-occurrence.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/missing-occurrence.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-namespace.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/namespace.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-repeated-siblings.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/repeated-siblings.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-same-variable-conflicting-occurrences.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/same-variable-conflicting-occurrences.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-static-prefix-suffix.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/static-prefix-suffix.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-toml-malformed.toml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/toml-malformed.toml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-toml-repeated-tables.toml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/toml-repeated-tables.toml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-unsupported-filter.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/unsupported-filter.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-wrong-child-structure.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/wrong-child-structure.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-wrong-structure.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/wrong-structure.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-xml-block-dynamic-name.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/xml-block-dynamic-name.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-xml-blocks.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/xml-blocks.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-xml-dirty-prefix-blocks.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/xml-dirty-prefix-blocks.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-xml-dirty-prefix-post-root.xml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/xml-dirty-prefix-post-root.xml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-reverse-extract-yaml-malformed.yaml",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/yaml-malformed.yaml.j2"
+    },
+    {
+      "code": null,
+      "exit": 0,
+      "id": "sc-compose-scoop-manifest.json",
+      "origin": "sc-compose:plugins/sc-publish/release/scoop/manifest.json.j2"
+    }
+  ],
+  "v170": {
+    "binary_sha256": "940da22630af4bb07d3e3f9691061f43be394f8ee9eb80ee1d7a39370a6db7e7",
+    "commit": "f4fda4b9da1d515286152b86208917d6d2125407",
+    "version": "sc-compose 1.7.0"
+  }
+}

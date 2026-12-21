@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>title-value</title>
+</head>
+<body>
+  <main data-template-family="base">
+    <header class="report-header">
+      <h1>title-value</h1>
+    </header>
+    <section class="report-panels">
+    </section>
+  </main>
+</body>
+</html>

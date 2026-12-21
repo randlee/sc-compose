@@ -1,0 +1,14 @@
+{
+  "version": "version-value",
+  "description": "description-value",
+  "homepage": "homepage-value",
+  "license": "license-value",
+  "architecture": {
+    "64bit": {
+      "url": "windows_url-value",
+      "hash": "windows_sha256-value",
+      "extract_dir": "extract_dir-value",
+      "bin": "binary-value"
+    }
+  }
+}

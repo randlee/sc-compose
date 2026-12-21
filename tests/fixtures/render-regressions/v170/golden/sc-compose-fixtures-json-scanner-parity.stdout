@@ -1,0 +1,2 @@
+{"ignored": "{{ raw }}"}{"value": "value-value"}
+{{ literal }}
