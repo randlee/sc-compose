@@ -13,11 +13,9 @@ KEY_ORDER = ["schema", "code", "class", "severity", "message", "details", "hints
 
 @pytest.fixture
 def failures(tmp_path):
-    invalid = tmp_path / "invalid.yaml"
-    invalid.write_text("value: .nan\n", encoding="utf-8")
     return [
         expect_error(sc.render_template(object(), {}), "ERR_ARGUMENT"),
-        expect_error(sc.load_var_file(invalid), "ERR_VAL_OBJECT_SHAPE"),
+        expect_error(sc.input_value_from_yaml("value: .nan\n"), "ERR_VAL_OBJECT_SHAPE"),
         expect_error(sc.load_var_file(tmp_path / "missing.yaml"), "ERR_IO"),
         expect_error(sc.extract_variables('{"name": "{{ name }}"}', '{', format="json"), "ERR_EXTRACT_JSON_MALFORMED"),
     ]
@@ -25,6 +23,7 @@ def failures(tmp_path):
 
 def test_required_keys_present(failures):
     assert len(failures) == 4
+    assert [error.class_name for error in failures] == ["ARGUMENT", "VALIDATION", "IO", "EXTRACT"]
     for error in failures:
         document = json.loads(error.to_json())
         assert set(SCHEMA["required"]) <= document.keys()
