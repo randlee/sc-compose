@@ -583,3 +583,31 @@ impl PyRenderer {
         })
     }
 }
+
+#[cfg(test)]
+mod outcome_tests {
+    use super::*;
+    use pyo3::types::{PyDict, PyString};
+
+    #[test]
+    fn renderer_returns_library_document_and_success_value() {
+        Python::initialize();
+        Python::attach(|py| {
+            let renderer = PyRenderer::new();
+            let invalid = PyString::new(py, "{% if %}");
+            let context = PyDict::new(py);
+            let result = renderer.render(invalid.as_any(), context.as_any()).unwrap();
+            let expected: serde_json::Value = serde_json::from_str(
+                &Renderer::new()
+                    .render("{% if %}", serde_json::json!({}))
+                    .unwrap_err()
+                    .to_json(),
+            )
+            .unwrap();
+            assert_eq!(crate::wire::error_document(py, &result).unwrap(), expected);
+            let valid = PyString::new(py, "hello");
+            let result = renderer.render(valid.as_any(), context.as_any()).unwrap();
+            assert_eq!(result.bind(py).extract::<String>().unwrap(), "hello");
+        });
+    }
+}
