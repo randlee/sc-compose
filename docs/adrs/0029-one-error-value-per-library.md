@@ -516,7 +516,7 @@ This amendment applies ADR-HEX-0003 (randlee/hexide#21). Where it conflicts with
 1. `sc-error` defines generic standard codes with helpers. None of them names anything from sc-compose:
    - internal: `Error::internal`, for a panic caught at an adapter boundary;
    - argument: `Error::argument(name, expected, given)`;
-   - I/O: `From<std::io::Error>`, with the path in details;
+   - I/O: `Error::io(path, source)`, which always carries the path in details. There is no bare `From<std::io::Error>`, so an I/O error always says which path failed.
    - usage: `Error::usage`.
    Each standard code has default text in its catalog row, used when the caller gives none, and also accepts custom message text and details from the caller. The code classifies the failure; the text describes this occurrence. A library therefore does not add a code just to get different wording: a library code that differs from a standard code only in its text is deleted in favour of the standard one.
 2. `Error::uncoded` is removed. Every error carries a code.
@@ -533,7 +533,7 @@ This amendment applies ADR-HEX-0003 (randlee/hexide#21). Where it conflicts with
    - a versioned JSON schema for the error document, so any language reads and writes the same data and libraries interoperate;
    - documentation and an example showing the path from library to CLI, to Python and to HTTP;
    - a conformance test that other adapters reuse.
-5. Every adapter catches a panic at its boundary and returns it as the internal standard code.
+5. Every adapter that depends on sc-error catches a panic at its boundary and returns it as the internal standard code.
 6. A class override (`with_class`) is used only where no standard or library code fits, and each remaining override is listed here. The remaining overrides are `render_check.rs:38`, `renderer.rs:470`, `resolver.rs:142` and `var_file/validate.rs:19` (crates/sc-composer/src). The removed Python exception types are `ScComposeError`'s five subclasses (`ScRenderError`, `ScValidationError`, `ScResolveError`, `ScIncludeError`, `ScConfigError`). `ScComposeError` itself is replaced by the returned `ScError` value.
 7. Wire names that change under this amendment ship in one breaking release, with a CHANGELOG entry. Consumers named for a matching change: atm-bd.
 
