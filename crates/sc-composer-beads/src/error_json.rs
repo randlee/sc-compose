@@ -29,19 +29,13 @@ impl crate::BeadDiagnostic {
     }
 
     /// Convert a native error to its canonical diagnostic.
-    ///
-    /// # Panics
-    ///
-    /// Never in practice: an `ErrorDocument` is always valid JSON.
     #[must_use]
     pub fn from_error(error: &BeadComposeError) -> Self {
         let document = crate::contract::ErrorDocument::from_error(error);
-        let value: serde_json::Value =
-            serde_json::from_str(document.0.get()).expect("error document is JSON");
-        let details = value
-            .get("details")
-            .filter(|details| details.as_object().is_some_and(|v| !v.is_empty()))
-            .cloned();
+        let details = serde_json::from_str::<serde_json::Value>(document.0.get())
+            .ok()
+            .and_then(|value| value.get("details").cloned())
+            .filter(|details| details.as_object().is_some_and(|v| !v.is_empty()));
         Self {
             code: error.code().wire().to_owned(),
             message: error.message().to_owned(),
@@ -75,6 +69,19 @@ impl From<&sc_composer::Diagnostic> for crate::BeadDiagnostic {
 #[cfg(test)]
 mod tests {
     use crate::BeadDiagnostic;
+
+    #[test]
+    fn from_error_keeps_the_document_when_details_exceed_the_parser_depth() {
+        let mut nested = sc_error::Field::Null;
+        for _ in 0..127 {
+            nested = sc_error::Field::List(vec![nested]);
+        }
+        let error = sc_error::Error::internal("deep details").with_field("nested", nested);
+        let expected = crate::contract::ErrorDocument::from_error(&error);
+        let diagnostic = BeadDiagnostic::from_error(&error);
+        assert_eq!(diagnostic.details, None);
+        assert_eq!(diagnostic.error, Some(expected));
+    }
 
     #[test]
     fn coded_message_is_wire_code_colon_message() {
