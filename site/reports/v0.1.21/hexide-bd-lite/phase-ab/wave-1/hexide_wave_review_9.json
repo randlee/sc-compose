@@ -1,0 +1,82 @@
+{
+  "reviewer": "hexide-bd-reviewer (hexide-wave-review 9)",
+  "mode": "aggressive",
+  "scope": [
+    "sc-composer-beads-python"
+  ],
+  "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+  "crates": [
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 739,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ab.116",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:137",
+      "summary": "wrong-typed arguments raise TypeError, not a returned ScError",
+      "net_line_delta": 15,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.117",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:27",
+      "summary": "ScError/Fail/Reply duplicate bindings/python (needs owner-approved shared crate)",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.119",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:33",
+      "summary": "eager JSON parse, string round-trip getters, expect outside guard",
+      "net_line_delta": -4,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.121",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:538",
+      "summary": "warning delivery drops or raises PyErr inconsistently",
+      "net_line_delta": -3,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.122",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:137",
+      "summary": "unused coerce_path parameter; stale cargo-shear ignore",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.172",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/tests/test_smoke.py:32",
+      "summary": "sdist test asserts deleted src/exception.py",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.174",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:428",
+      "summary": "redundant request_preflight wrappers",
+      "net_line_delta": -9,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.158",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:576",
+      "summary": "default render_by literal restated",
+      "net_line_delta": 0,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -1
+}

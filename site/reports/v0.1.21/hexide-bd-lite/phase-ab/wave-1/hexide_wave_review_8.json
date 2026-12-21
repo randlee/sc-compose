@@ -1,0 +1,58 @@
+{
+  "reviewer": "hexide-bd-reviewer (hexide-wave-review 8)",
+  "mode": "aggressive",
+  "scope": [
+    "sc-compose-py"
+  ],
+  "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+  "crates": [
+    {
+      "crate": "sc-compose-py",
+      "lines": 2891,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ab.179",
+      "severity": "important",
+      "location": "bindings/python/src/convert/values.rs:8",
+      "summary": "json_to_py serialization failure is the last live user of the legacy exception builder; .8.4.2 needs a named replacement",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.180",
+      "severity": "minor",
+      "location": "bindings/python/src/errors.rs:17",
+      "summary": "PyScError parses its own to_json into a cached Value, re-serializes and json.loads again",
+      "net_line_delta": -6,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.181",
+      "severity": "minor",
+      "location": "bindings/python/src/packs.rs:82",
+      "summary": "store() rebuilds load_from and injects the directory through env instead of the Settings field",
+      "net_line_delta": -10,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.183",
+      "severity": "minor",
+      "location": "bindings/python/src/functions.rs:183",
+      "summary": "map/map_err tails inside guard closures where ? already converts",
+      "net_line_delta": -8,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.185",
+      "severity": "minor",
+      "location": "bindings/python/python/sc_compose/_native.pyi:526",
+      "summary": "stub comment says compose raises ScRenderError",
+      "net_line_delta": 0,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -24
+}

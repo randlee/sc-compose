@@ -1,0 +1,210 @@
+{
+  "reviewer": "hexide-bd-reviewer (hexide-wave-review 6)",
+  "mode": "aggressive",
+  "scope": [
+    "sc-composer-beads"
+  ],
+  "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+  "crates": [
+    {
+      "crate": "sc-composer-beads",
+      "lines": 6663,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ab.162",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/graph/repour.rs:371",
+      "summary": "append_field_changes recomputes after-values field_edits already has",
+      "net_line_delta": -25,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.164",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph/repour.rs:48",
+      "summary": "conflict() pass-through of graph_conflict",
+      "net_line_delta": -4,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.166",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/request.rs:229",
+      "summary": "lexical path normalisation duplicates sc-composer normalize_path",
+      "net_line_delta": -9,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.168",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/direct.rs:102",
+      "summary": "cleanup warning built by hand then filtered back by wire-code string",
+      "net_line_delta": -22,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.170",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/execute.rs:154",
+      "summary": "pour authorization required in three places",
+      "net_line_delta": -7,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.171",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/request.rs:108",
+      "summary": "successful request parsed five times, cloned four",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.173",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/runner.rs:388",
+      "summary": "output-limit error matched by Display text",
+      "net_line_delta": -4,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.175",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/render.rs:221",
+      "summary": "real-clock retry loop with no record",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.176",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/render.rs:119",
+      "summary": "invalid compose_variables key silently dropped",
+      "net_line_delta": 3,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.177",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/error_json.rs:24",
+      "summary": "error envelope serialises, re-parses, stores five projections (comp-phase-ab.11 overrun)",
+      "net_line_delta": -12,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.178",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/relation_rules.rs:183",
+      "summary": "second hand-written placeholder language, no ADR",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.213",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/revision.rs:58",
+      "summary": "GraphRevisionOptions round-trip and unreachable guard",
+      "net_line_delta": -50,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.215",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/error_json.rs:51",
+      "summary": "from_error equals error_envelope",
+      "net_line_delta": -12,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.217",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph.rs:432",
+      "summary": "changed() duplicates Progress.applied",
+      "net_line_delta": -15,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.219",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/paths.rs:60",
+      "summary": "path substitution written three ways",
+      "net_line_delta": -14,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.220",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph.rs:724",
+      "summary": "output-path error rebuilt through detail",
+      "net_line_delta": -18,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.221",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/snapshot.rs:17",
+      "summary": "hand-written temp files beside tempfile",
+      "net_line_delta": -35,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.222",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/direct.rs:497",
+      "summary": "bd where run twice",
+      "net_line_delta": -8,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.223",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/direct.rs:440",
+      "summary": "formula suffix stripped three times",
+      "net_line_delta": -8,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.224",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/relation_rules.rs:59",
+      "summary": "containment test written twice",
+      "net_line_delta": -4,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.225",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/contract.rs:189",
+      "summary": "three public parse entry points",
+      "net_line_delta": -6,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.226",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/direct.rs:112",
+      "summary": "cleanup_warning repeats error_recovery",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.227",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/render.rs:49",
+      "summary": "second render-context builder",
+      "net_line_delta": -17,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.228",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/runner.rs:187",
+      "summary": "no bd deadline, no record",
+      "net_line_delta": 0,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -267
+}
