@@ -4,8 +4,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
 import sc_compose
+from _errors import expect_error
 
 from _cli import cli_run
 
@@ -46,13 +46,17 @@ def test_sweep_configuration_error_returns_the_cli_report(tmp_path: Path, sc_com
 
 def test_missing_lint_root_keeps_the_library_io_error(tmp_path: Path) -> None:
     missing = tmp_path / "missing-root"
-    with pytest.raises(sc_compose.ScComposeError) as caught:
-        sc_compose.lint_templates(root=missing)
+    caught = expect_error(sc_compose.lint_templates(root=missing), "ERR_IO")
+    assert type(caught) is sc_compose.ScError
 
-    assert caught.value.code == sc_compose.DiagnosticCode.ERR_IO
-    assert caught.value.message == f"I/O failed: failed to access {missing}"
-    assert isinstance(caught.value.__cause__, FileNotFoundError)
-    assert caught.value.recovery_hints == [
+    assert caught.code == sc_compose.DiagnosticCode.ERR_IO
+    assert caught.message == f"I/O failed: failed to access {missing}"
+    assert caught.cause[0]["kind"] == "NotFound"
+    assert isinstance(caught.cause[0]["os_error"], int)
+    document = json.loads(caught.to_json())
+    assert document["cause"] == caught.cause
+    assert document["details"] == caught.details
+    assert caught.hints == [
         "Check that the path in details exists, is the right kind of file and is readable or writable by this user, then retry."
     ]
 
@@ -64,6 +68,6 @@ def test_artifact_write_failure_keeps_the_cli_error_code(tmp_path: Path, sc_comp
     cli = cli_run(sc_compose_cli, "lint", "--root", str(root), "--json")
     assert cli.returncode == 3, cli.stderr
     assert json.loads(cli.stdout)["diagnostics"][0]["code"] == "ERR_IO"
-    with pytest.raises(sc_compose.ScComposeError) as caught:
-        sc_compose.lint_templates(root=root)
-    assert caught.value.code == "ERR_IO"
+    caught = expect_error(sc_compose.lint_templates(root=root), "ERR_IO")
+    assert type(caught) is sc_compose.ScError
+    assert caught.code == "ERR_IO"

@@ -6,6 +6,7 @@ import subprocess
 
 import pytest
 import sc_compose
+from _errors import expect_error
 from _cli import cli_payload as _cli_payload
 from _cli import cli_run as _cli_run
 
@@ -187,8 +188,10 @@ def test_malformed_json_template_is_rejected_by_wheel_and_cli(
         vars_input={"value": 1},
     )
 
-    with pytest.raises(sc_compose.ScValidationError) as wheel_error:
-        sc_compose.compose(request)
+    wheel_error = expect_error(sc_compose.compose(request), "ERR_RENDER_JSON_MALFORMED")
+    assert type(wheel_error) is sc_compose.ScError
+    assert wheel_error.class_name == "VALIDATION"
+    assert json.loads(wheel_error.to_json())["code"] == wheel_error.code
 
     output = _cli_run(
         sc_compose_cli,
@@ -207,8 +210,8 @@ def test_malformed_json_template_is_rejected_by_wheel_and_cli(
     )
     assert output.returncode == 2
     cli_envelope = json.loads(output.stdout)
-    assert cli_envelope["diagnostics"][0]["code"] == wheel_error.value.code
-    assert wheel_error.value.code == "ERR_RENDER_JSON_MALFORMED"
+    assert cli_envelope["diagnostics"][0]["code"] == wheel_error.code
+    assert wheel_error.code == "ERR_RENDER_JSON_MALFORMED"
     assert not (tmp_path / "output.json").exists()
 
 
@@ -300,14 +303,19 @@ def test_write_composed_preserves_io_error_message_and_cause(tmp_path: Path) -> 
     output_directory = tmp_path / "output-directory"
     output_directory.mkdir()
 
-    with pytest.raises(sc_compose.ScRenderError) as caught:
-        sc_compose.write_composed(result, output=output_directory)
-
-    assert caught.value.code == "ERR_RENDER_WRITE"
-    assert "failed to write" in str(caught.value)
-    assert isinstance(caught.value.__cause__, Exception)
-    assert str(caught.value.__cause__)
-    assert str(caught.value.__cause__) not in caught.value.message
+    error = expect_error(sc_compose.write_composed(result, output=output_directory), "ERR_RENDER_WRITE")
+    assert type(error) is sc_compose.ScError
+    assert error.code == "ERR_RENDER_WRITE"
+    assert error.class_name == "RENDER"
+    assert "failed to write" in str(error)
+    assert error.cause
+    assert error.cause[0]["message"]
+    assert error.cause[0]["message"] not in error.message
+    document = json.loads(error.to_json())
+    assert document["code"] == error.code
+    assert document["details"] == error.details
+    assert document["hints"] == error.hints
+    assert document["cause"] == error.cause
 
 
 def test_python_validate_check_render_matches_cli_report(
