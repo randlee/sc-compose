@@ -11,7 +11,7 @@
       "code": "WARN_CONFIG_FILE_UNPARSABLE",
       "crate": "sc-compose-config",
       "description": "A configuration file could not be parsed and was skipped. Fix its syntax at the reported line and column.",
-      "hint": "",
+      "hint": "Fix the syntax of the file at the reported position.",
       "message": "{detail}",
       "module": "sc_compose_config::codes",
       "placeholders": [
@@ -27,7 +27,7 @@
       "code": "WARN_CONFIG_FILE_UNREADABLE",
       "crate": "sc-compose-config",
       "description": "A configuration file exists but could not be read and was skipped. Check its permissions.",
-      "hint": "",
+      "hint": "Check the permissions of the file.",
       "message": "{detail}",
       "module": "sc_compose_config::codes",
       "placeholders": [
@@ -43,7 +43,7 @@
       "code": "WARN_CONFIG_UNKNOWN_KEY",
       "crate": "sc-compose-config",
       "description": "A configuration file or environment variable names a key sc-compose does not support, and it is ignored. Remove or correct the key.",
-      "hint": "",
+      "hint": "Remove or correct the key.",
       "message": "{detail}",
       "module": "sc_compose_config::codes",
       "placeholders": [
@@ -59,7 +59,7 @@
       "code": "WARN_CONFIG_ROOT_MISSING",
       "crate": "sc-compose-config",
       "description": "An allowed root names a directory that does not exist. Create the directory or remove the root.",
-      "hint": "",
+      "hint": "Create the directory or remove the root.",
       "message": "{detail}",
       "module": "sc_compose_config::codes",
       "placeholders": [
@@ -75,7 +75,7 @@
       "code": "WARN_CONFIG_ROOT_NOT_FOLDER",
       "crate": "sc-compose-config",
       "description": "An allowed root names a path that is not a directory. Point the root at a directory.",
-      "hint": "",
+      "hint": "Point the root at a directory.",
       "message": "{detail}",
       "module": "sc_compose_config::codes",
       "placeholders": [
@@ -91,7 +91,7 @@
       "code": "WARN_CONFIG_INVALID_VALUE",
       "crate": "sc-compose-config",
       "description": "A configuration value has the wrong type or form and is ignored. Correct the value.",
-      "hint": "",
+      "hint": "Correct the value.",
       "message": "{detail}",
       "module": "sc_compose_config::codes",
       "placeholders": [

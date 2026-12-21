@@ -3,6 +3,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- Error hints added for 107 codes.
+
 ## [1.10.0]
 
 ### Added
