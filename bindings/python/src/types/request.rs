@@ -12,7 +12,6 @@ use super::policy::{
 use crate::convert::{
     arg, arg_opt, extract_string_map, extract_supporting_templates, extract_var_map,
 };
-use crate::errors::compose_error_to_pyerr;
 
 #[pyclass(name = "ComposeRequest")]
 #[derive(Clone, Debug)]
@@ -22,7 +21,7 @@ pub(crate) struct PyComposeRequest {
 
 pub(crate) fn compose_request_repr(py: Python<'_>, request: &ComposeRequest) -> PyResult<String> {
     Ok(format!(
-        "ComposeRequest(root={:?}, mode={}, runtime={}, vars_input={}, vars_env={}, vars_defaults={}, guidance_block={}, user_prompt={}, policy={})",
+        "ComposeRequest.create(root={:?}, mode={}, runtime={}, vars_input={}, vars_env={}, vars_defaults={}, guidance_block={}, user_prompt={}, policy={})",
         request.root.as_path().display().to_string(),
         compose_mode_repr(py, &request.mode)?,
         python_option_string_repr(py, request.runtime.map(crate::wire::enum_string).as_deref())?,
@@ -42,13 +41,13 @@ py_getters! {
         policy => wrap_one(PyComposePolicy),
     }
     extra {
-        #[new]
+        #[staticmethod]
         #[pyo3(signature = (root, mode, vars_input=None, vars_env=None, vars_defaults=None, guidance_block=None, user_prompt=None, policy=None, runtime=None))]
         #[allow(
             clippy::too_many_arguments,
             reason = "Python constructor shape is part of the planned public API and PyO3 extracts owned PyRef arguments."
         )]
-        fn new(
+        fn create(
             root: &Bound<'_, PyAny>,
             mode: &Bound<'_, PyAny>,
             vars_input: Option<&Bound<'_, PyAny>>,
@@ -58,13 +57,14 @@ py_getters! {
             user_prompt: Option<&Bound<'_, PyAny>>,
             policy: Option<&Bound<'_, PyAny>>,
             runtime: Option<&Bound<'_, PyAny>>,
-        ) -> PyResult<Self> {
+        ) -> PyResult<Py<PyAny>> {
+        crate::errors::guard(|| {
             let mode: PyRef<'_, PyComposeMode> = arg("ComposeRequest.mode", mode)?;
             let guidance_block: Option<String> = arg_opt("ComposeRequest.guidance_block", guidance_block)?;
             let user_prompt: Option<String> = arg_opt("ComposeRequest.user_prompt", user_prompt)?;
             let policy: Option<PyRef<'_, PyComposePolicy>> = arg_opt("ComposeRequest.policy", policy)?;
             let root_string: PathBuf = arg("ComposeRequest.root", root)?;
-            let root_path = ConfiningRoot::new(&root_string).map_err(compose_error_to_pyerr)?;
+            let root_path = ConfiningRoot::new(&root_string).map_err(crate::convert::Fail::from)?;
             let mut effective_policy = policy
                 .as_ref()
                 .map_or_else(ComposePolicy::default, |policy| policy.inner.clone());
@@ -82,7 +82,9 @@ py_getters! {
                     policy: effective_policy,
                 },
             })
-        }
+
+        })
+    }
 
         #[getter]
         fn root(&self) -> String {
@@ -107,8 +109,9 @@ py_getters! {
         template_text: String => clone,
     }
     extra {
-        #[new]
-        fn new(template_name: &Bound<'_, PyAny>, template_text: &Bound<'_, PyAny>) -> PyResult<Self> {
+        #[staticmethod]
+        fn create(template_name: &Bound<'_, PyAny>, template_text: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        crate::errors::guard(|| {
             let template_name = arg("NamedTemplateAsset.template_name", template_name)?;
             let template_text = arg("NamedTemplateAsset.template_text", template_text)?;
             Ok(Self {
@@ -117,7 +120,9 @@ py_getters! {
                     template_text,
                 },
             })
-        }
+
+        })
+    }
     }
 }
 
@@ -129,26 +134,28 @@ pub(crate) struct PyLoadedTemplateRequest {
 
 #[pymethods]
 impl PyLoadedTemplateRequest {
-    #[new]
+    #[staticmethod]
     #[pyo3(signature = (template_name, template_text, context, supporting_templates=None))]
-    fn new(
+    fn create(
         template_name: &Bound<'_, PyAny>,
         template_text: &Bound<'_, PyAny>,
         context: &Bound<'_, PyAny>,
         supporting_templates: Option<&Bound<'_, PyAny>>,
-    ) -> PyResult<Self> {
-        let template_name = arg("LoadedTemplateRequest.template_name", template_name)?;
-        let template_text = arg("LoadedTemplateRequest.template_text", template_text)?;
-        Ok(Self {
-            inner: LoadedTemplateRequest {
-                template_name,
-                template_text,
-                context: extract_string_map(context)?,
-                supporting_templates: extract_supporting_templates(
-                    "LoadedTemplateRequest.supporting_templates",
-                    supporting_templates,
-                )?,
-            },
+    ) -> PyResult<Py<PyAny>> {
+        crate::errors::guard(|| {
+            let template_name = arg("LoadedTemplateRequest.template_name", template_name)?;
+            let template_text = arg("LoadedTemplateRequest.template_text", template_text)?;
+            Ok(Self {
+                inner: LoadedTemplateRequest {
+                    template_name,
+                    template_text,
+                    context: extract_string_map(context)?,
+                    supporting_templates: extract_supporting_templates(
+                        "LoadedTemplateRequest.supporting_templates",
+                        supporting_templates,
+                    )?,
+                },
+            })
         })
     }
 }
