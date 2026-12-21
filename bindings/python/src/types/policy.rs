@@ -460,3 +460,28 @@ mod tests {
         });
     }
 }
+
+#[cfg(test)]
+mod outcome_tests {
+    use super::*;
+
+    #[test]
+    fn name_factories_keep_library_error_documents() {
+        Python::initialize();
+        Python::attach(|py| {
+            let empty = PyString::new(py, "");
+            let actual = PyVariableName::create(empty.as_any()).unwrap();
+            let expected: serde_json::Value =
+                serde_json::from_str(&VariableName::new("").unwrap_err().to_json()).unwrap();
+            assert_eq!(crate::wire::error_document(py, &actual).unwrap(), expected);
+            let actual = PyProfileName::create(empty.as_any()).unwrap();
+            let expected: serde_json::Value =
+                serde_json::from_str(&sc_composer::ProfileName::new("").unwrap_err().to_json())
+                    .unwrap();
+            assert_eq!(crate::wire::error_document(py, &actual).unwrap(), expected);
+            let valid = PyString::new(py, "valid");
+            let value = PyVariableName::create(valid.as_any()).unwrap();
+            assert!(value.bind(py).is_instance_of::<PyVariableName>());
+        });
+    }
+}
