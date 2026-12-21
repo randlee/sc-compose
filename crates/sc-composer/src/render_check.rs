@@ -303,10 +303,21 @@ impl sc_error::Detail for OutputCheckError {
         let diagnostics = crate::ValidationDiagnostics(self.diagnostics.clone())
             .field()
             .1;
-        (
-            "output_check",
-            Field::Object(vec![("diagnostics".into(), diagnostics)]),
-        )
+        let mut fields = vec![("diagnostics".into(), diagnostics)];
+        if let OutputCheckReason::JsonDepthLimit {
+            line,
+            column,
+            byte_offset,
+            ..
+        } = self.reason
+        {
+            fields.extend([
+                ("line".into(), Field::UInt(line as u64)),
+                ("column".into(), Field::UInt(column as u64)),
+                ("byte_offset".into(), Field::UInt(byte_offset as u64)),
+            ]);
+        }
+        ("output_check", Field::Object(fields))
     }
 }
 
@@ -342,7 +353,8 @@ impl OutputCheckError {
         let error = self;
         let mut shared = match error.diagnostics.first() {
             Some(diagnostic) => {
-                let mut shared = sc_error::Error::from_code(diagnostic.code, &diagnostic.message);
+                let mut shared = sc_error::Error::from_code(diagnostic.code, &diagnostic.message)
+                    .with_message(&diagnostic.message);
                 if let Some(path) = &diagnostic.path {
                     shared = shared.with_field("path", path.as_path());
                 }
@@ -387,6 +399,12 @@ pub enum OutputCheckReason {
     JsonDepthLimit {
         /// Maximum supported number of nested objects and arrays.
         limit: usize,
+        /// One-based source line.
+        line: usize,
+        /// One-based source column.
+        column: usize,
+        /// Zero-based byte offset of the excessive opening container.
+        byte_offset: usize,
     },
 }
 
@@ -444,6 +462,9 @@ pub fn check_rendered_output_with_meta(
             return Err(OutputCheckError {
                 reason: OutputCheckReason::JsonDepthLimit {
                     limit: MAX_JSON_NESTING_DEPTH,
+                    line,
+                    column,
+                    byte_offset,
                 },
                 diagnostics: vec![
                     Diagnostic::new(
@@ -650,12 +671,36 @@ mod tests {
             .expect_err("depth remains bounded");
         assert_eq!(
             error.reason,
-            super::OutputCheckReason::JsonDepthLimit { limit: 127 }
+            super::OutputCheckReason::JsonDepthLimit {
+                limit: 127,
+                line: 1,
+                column: 128,
+                byte_offset: 127
+            }
         );
         assert_eq!(
             error.diagnostics[0].code,
             crate::codes::ERR_RENDER_JSON_DEPTH_LIMIT
         );
+    }
+
+    #[test]
+    fn depth_limit_conversion_preserves_the_exact_diagnostic_message() {
+        let body = format!("\n{}0{}", "[".repeat(128), "]".repeat(128));
+        let rejection = check_rendered_output(OutputFormat::Json, Path::new("deep.json.j2"), &body)
+            .expect_err("depth remains bounded");
+        let diagnostic = rejection.diagnostics[0].clone();
+        let error = rejection.into_error();
+        assert_eq!(error.message(), diagnostic.message);
+        assert!(!error.message().contains(['{', '}']));
+        assert!(!error.message().contains("<missing:"));
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(document["message"], diagnostic.message);
+        assert_eq!(document["details"]["location"]["line"], 2);
+        assert_eq!(document["details"]["location"]["column"], 128);
+        assert_eq!(document["details"]["output_check"]["line"], 2);
+        assert_eq!(document["details"]["output_check"]["column"], 128);
+        assert_eq!(document["details"]["output_check"]["byte_offset"], 128);
     }
 
     #[test]
@@ -671,7 +716,12 @@ mod tests {
                     let error = result.expect_err("bounded JSON depth");
                     assert_eq!(
                         error.reason,
-                        super::OutputCheckReason::JsonDepthLimit { limit: 127 }
+                        super::OutputCheckReason::JsonDepthLimit {
+                            limit: 127,
+                            line: 1,
+                            column: 127 * open.len() + 1,
+                            byte_offset: 127 * open.len()
+                        }
                     );
                     assert_eq!(
                         error.diagnostics[0].code,
