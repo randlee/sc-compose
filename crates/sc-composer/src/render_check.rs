@@ -315,7 +315,7 @@ impl OutputCheckError {
 
 impl fmt::Display for OutputCheckError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("rendered output failed the checked-render contract")
+        f.write_str("the output check rejected the rendered body")
     }
 }
 
@@ -432,7 +432,10 @@ pub fn check_rendered_output_with_meta(
             let diagnostic = Diagnostic::new(
                 DiagnosticSeverity::Error,
                 crate::codes::ERR_RENDER_JSON_MALFORMED,
-                format!("rendered JSON is invalid at line {line}, column {column}, byte offset {byte_offset}"),
+                crate::codes::err_render_json_malformed(format!(
+                    "rendered JSON is invalid at line {line}, column {column}, byte offset {byte_offset}"
+                ))
+                .message(),
             )
             .with_path(&meta.template)
             .with_location(line, column);
@@ -554,7 +557,7 @@ mod tests {
             check_rendered_output(OutputFormat::Json, Path::new("message.json"), "{").unwrap_err();
         assert_eq!(
             error.diagnostics[0].message,
-            "rendered JSON is invalid at line 1, column 1, byte offset 1"
+            "rendered output failed the checked-render contract: rendered JSON is invalid at line 1, column 1, byte offset 1"
         );
     }
 

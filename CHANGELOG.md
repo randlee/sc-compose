@@ -46,10 +46,11 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 | Command or call | Old code | New code |
 |---|---|---|
 | `sc-compose templates add <missing source>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
-| `sc-compose frontmatter-init --file <missing file>` with a relative path (an absolute path is unchanged) | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
+| `sc-compose frontmatter-init --file <missing file>` with a bare relative filename such as `nofile.md` (an absolute path, or a relative path with a directory component, is unchanged) | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
 | `sc-compose frontmatter-init --file <missing parent directory>` | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
 | `sc-compose frontmatter-init --file <directory>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
-| `sc-compose frontmatter-init --file <file that already has frontmatter>` with a relative path (an absolute path is unchanged) | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READONLY` |
+| `sc-compose frontmatter-init --file <file that already has frontmatter>` with a bare relative filename such as `has.md` (an absolute path is unchanged) | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READONLY` |
+| `sc-compose frontmatter-init --file <file that already has frontmatter>` with a relative path that has a directory component, such as `fm/has.md` | `ERR_RESOLVE_NOT_FOUND` | `ERR_CONFIG_READONLY` |
 | `sc-compose template-init --file <directory>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
 | `sc-compose init --root <root with an unreadable subdirectory>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
 | `sc-compose render --var-file <YAML integer above u64::MAX>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
@@ -68,7 +69,7 @@ Not changed in 1.10.0: Python `template_init(path, passes)` with a wrongly typed
 
 ### Fixed
 
-- `frontmatter-init` on a valid file given as a relative path succeeds; v1.9.0 failed every relative path with `ERR_CONFIG_PARSE` (`failed to canonicalize root`).
+- `frontmatter-init` on a valid file succeeds when it is given as a relative path. v1.9.0 failed a bare relative filename such as `ok.md` with `ERR_CONFIG_PARSE` (`failed to canonicalize root`), and a relative path with a directory component such as `fm2/ok.md` with `ERR_RESOLVE_NOT_FOUND`.
 - Template-edit content read failures and workspace template-directory scan failures now report `ERR_CONFIG_READ` instead of `ERR_CONFIG_PARSE`; malformed input still reports `ERR_CONFIG_PARSE`.
 - Beads request validation checks all variable names before values, restoring the v1.9.0 error precedence when both are invalid.
 - Windows Beads allowed-root path errors omit the verbatim path prefix.
@@ -80,7 +81,7 @@ Not changed in 1.10.0: Python `template_init(path, passes)` with a wrongly typed
 - Beads `BeadComposeError::RenderFailed` retains its underlying error source.
 - Report error messages no longer repeat their causes; causes remain available through error sources and the `cause` field.
 
-- Examples and template pack listings report `ERR_RENDER_WRITE` and exit status 2 when stdout cannot be written; a broken pipe on stdout exits 2 (v1.9.0 panicked with exit 101).
+- Commands report `ERR_RENDER_WRITE` and exit 2 on a broken stdout pipe (v1.9.0 panicked with exit 101).
 
 - Lint findings template paths no longer show the Windows verbatim prefix.
 

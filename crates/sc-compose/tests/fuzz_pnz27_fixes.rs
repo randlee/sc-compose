@@ -494,3 +494,28 @@ fn init_of_a_regular_file_names_the_root_in_the_message() {
     assert!(stderr.contains("afile"), "{stderr}");
     assert!(!stderr.contains(".gitignore"), "{stderr}");
 }
+
+#[test]
+fn malformed_rendered_json_plain_stderr_names_the_checked_render_contract() {
+    let root = temp_root("pnz27-fuzz038");
+    write_file(&root.join("t.json.j2"), "{\"a\": {{ a }}\n");
+    let (code, stderr) = stderr_of(
+        &[
+            "render",
+            "--root",
+            ".",
+            "--file",
+            "t.json.j2",
+            "--var",
+            "a=1",
+        ],
+        &root,
+    );
+    assert_eq!(code, Some(2), "{stderr}");
+    assert!(
+        stderr.contains(
+            "ERR_RENDER_JSON_MALFORMED: rendered output failed the checked-render contract: rendered JSON is invalid at line 1, column 9, byte offset 9"
+        ),
+        "{stderr}"
+    );
+}

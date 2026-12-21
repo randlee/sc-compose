@@ -652,7 +652,7 @@
         "diagnostics": [
           {
             "cause": [
-              "rendered output failed the checked-render contract"
+              "the output check rejected the rendered body"
             ],
             "code": "ERR_RENDER_JSON_DEPTH_LIMIT",
             "column": 636,
@@ -985,7 +985,7 @@
         "diagnostics": [
           {
             "cause": [
-              "rendered output failed the checked-render contract"
+              "the output check rejected the rendered body"
             ],
             "code": "ERR_RENDER_JSON_MALFORMED",
             "column": 2,
