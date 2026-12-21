@@ -58,7 +58,6 @@ fn directory_import_refuses_socket_entries_and_removes_partial_pack() {
     let error = store.add(&source, Some("imported")).unwrap_err();
 
     assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
-    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
     assert!(!store.source_dir.join("imported").exists());
 }
 
@@ -71,7 +70,6 @@ fn socket_source_is_refused_and_partial_pack_removed() {
 
     let error = store.add(&source, Some("imported")).unwrap_err();
 
-    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
     assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
     assert!(!store.source_dir.join("imported").exists());
 }

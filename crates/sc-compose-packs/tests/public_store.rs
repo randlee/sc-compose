@@ -88,7 +88,6 @@ fn symlink_loop_is_not_a_missing_store_or_pack() {
     );
     let error = templates.get_template("loop").unwrap_err();
     assert_eq!(error.code(), sc_error::standard::ERR_IO);
-    assert_eq!(error.code(), sc_error::standard::ERR_IO);
 }
 
 #[test]
@@ -188,10 +187,6 @@ fn store_operations_preserve_specific_error_classifications() {
     std::fs::write(&source, "hello").unwrap();
     store.add(&source, Some("existing")).unwrap();
     let existing = store.add(&source, Some("existing")).unwrap_err();
-    assert_eq!(
-        existing.code(),
-        sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS
-    );
     assert_eq!(
         existing.code(),
         sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS

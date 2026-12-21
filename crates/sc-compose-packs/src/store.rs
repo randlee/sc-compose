@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 
 use crate::{PackError, Result, ctx, review};
 
-use sc_composer::{InputValue, VariableName, is_j2_template};
+use sc_composer::{
+    InputValue, RecoveryHint, RecoveryHintKind, RecoveryHints, VariableName, is_j2_template,
+};
 use serde::Deserialize;
 
 const TEMPLATE_ROOT_README: &str = "# sc-compose templates\n\n\
@@ -83,11 +85,10 @@ impl TemplateStore {
             ),
         };
         let source_dir = source_dir.ok_or_else(|| {
-            review(
-                sc_error::Error::argument(env_var, "a directory path", "unavailable")
-                    .with_message(message),
-                &format!("set {env_var}"),
-            )
+            sc_error::Error::argument(env_var, "a directory path", "unavailable")
+                .with_message(message)
+                .with_hint(format!("review configuration: set {env_var}"))
+                .with_detail(RecoveryHints(vec![review(&format!("set {env_var}"))]))
         })?;
         Ok(Self { source_dir, kind })
     }
@@ -396,11 +397,7 @@ fn example_name_collision_error(name: &str, mut paths: Vec<PathBuf>) -> PackErro
                 .join(", "),
         ],
     ));
-    error.with_detail(sc_composer::RecoveryHints(vec![
-        sc_composer::RecoveryHint::new(sc_composer::RecoveryHintKind::ReviewConfiguration {
-            key: "rename one colliding example".to_owned(),
-        }),
-    ]))
+    error.with_detail(RecoveryHints(vec![review("rename one colliding example")]))
 }
 
 fn load_manifest(path: &Path) -> Result<TemplateManifest> {
@@ -414,8 +411,14 @@ fn load_manifest(path: &Path) -> Result<TemplateManifest> {
             return Err(ctx(&manifest_path)(error));
         }
     };
-    serde_json::from_str::<TemplateManifest>(&contents)
-        .map_err(crate::parse_file(&manifest_path, FAILED_TO_PARSE))
+    serde_json::from_str::<TemplateManifest>(&contents).map_err(|source| {
+        sc_composer::codes::err_config_parse(sc_error::fill(
+            FAILED_TO_PARSE,
+            &[&manifest_path.display()],
+        ))
+        .with_field("path", manifest_path.as_path())
+        .with_source(source)
+    })
 }
 
 fn validate_manifest_defaults(
@@ -452,13 +455,7 @@ fn resolve_template_entrypoint(path: &Path) -> Result<PathBuf> {
                     PACK_NOT_RENDERABLE,
                     &[&path.display(), &count],
                 ))
-                .with_detail(sc_composer::RecoveryHints(vec![
-                    sc_composer::RecoveryHint::new(
-                        sc_composer::RecoveryHintKind::ReviewConfiguration {
-                            key: hint.to_owned(),
-                        },
-                    ),
-                ])),
+                .with_detail(RecoveryHints(vec![review(hint)])),
             )
         }
     }
@@ -467,19 +464,14 @@ fn resolve_template_entrypoint(path: &Path) -> Result<PathBuf> {
 fn copy_import(source: &Path, destination: &Path) -> Result<()> {
     fs::create_dir(destination).map_err(|error| {
         if error.kind() == std::io::ErrorKind::AlreadyExists {
-            let path_hint = sc_composer::RecoveryHint::inspect_path(destination);
-            let mut error = sc_composer::codes::err_config_template_exists(destination.display());
-            let mut hints = Vec::new();
-            if let Some(hint) = path_hint {
-                error = error.with_hint(format!("inspect {}", destination.display()));
-                hints.push(hint);
-            }
-            hints.push(sc_composer::RecoveryHint::new(
-                sc_composer::RecoveryHintKind::ReviewConfiguration {
-                    key: "delete the existing template or use a different name".to_owned(),
-                },
-            ));
-            error.with_detail(sc_composer::RecoveryHints(hints))
+            sc_composer::codes::err_config_template_exists(destination.display())
+                .with_hint(format!("inspect {}", destination.display()))
+                .with_detail(RecoveryHints(vec![
+                    RecoveryHint::new(RecoveryHintKind::InspectPath {
+                        path: destination.to_path_buf(),
+                    }),
+                    review("delete the existing template or use a different name"),
+                ]))
         } else {
             ctx(destination)(error)
         }
@@ -502,8 +494,10 @@ fn finish_import(
 ) -> Result<()> {
     if let Err(error) = result {
         if let Err(cleanup) = cleanup() {
-            let message = sc_error::fill(PACK_ROLLBACK_FAILED, &[&destination.display(), &cleanup]);
-            return Err(error.clone().with_message(&message).with_source(error));
+            return Err(error.with_hint(sc_error::fill(
+                PACK_ROLLBACK_FAILED,
+                &[&destination.display(), &cleanup],
+            )));
         }
         return Err(error);
     }
@@ -577,10 +571,37 @@ mod failure_regressions {
         })
         .unwrap_err();
         assert_eq!(error.code(), sc_error::standard::ERR_IO);
-        let cause = error.source().expect("original import failure");
-        assert!(cause.to_string().contains("copy operation"), "{cause}");
-        assert!(cause.source().unwrap().to_string().contains("copy denied"));
-        assert!(error.to_string().contains("cleanup denied"));
+        assert_eq!(error.message(), "copy operation");
+        assert!(error.source().unwrap().to_string().contains("copy denied"));
+        assert!(
+            error
+                .fields()
+                .hints
+                .iter()
+                .any(|hint| hint.contains("cleanup denied"))
+        );
+    }
+
+    #[test]
+    fn rollback_failure_with_same_io_text_returns_without_panic() {
+        let original = sc_error::Error::io(
+            std::path::Path::new("copy-source"),
+            io::Error::other("disk full"),
+        );
+        let message = original.message().to_owned();
+        let error = finish_import(Err(original), std::path::Path::new("partial"), || {
+            Err(io::Error::other("disk full"))
+        })
+        .unwrap_err();
+        assert_eq!(error.code(), sc_error::standard::ERR_IO);
+        assert_eq!(error.message(), message);
+        assert!(
+            error
+                .fields()
+                .hints
+                .iter()
+                .any(|hint| hint == "failed to remove partial import partial: disk full")
+        );
     }
 
     #[test]
@@ -601,7 +622,12 @@ mod failure_regressions {
         assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_TEMPLATE_EXISTS);
         assert_eq!(
             error.message(),
-            "failed to remove partial import partial-import: cleanup denied"
+            "template pack already exists at original-destination"
+        );
+        assert!(
+            error.fields().hints.iter().any(
+                |hint| hint == "failed to remove partial import partial-import: cleanup denied"
+            )
         );
         assert_eq!(
             sc_composer::recovery_hints(&error),
