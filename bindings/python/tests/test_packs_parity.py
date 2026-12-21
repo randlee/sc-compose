@@ -171,3 +171,66 @@ def test_get_template_recovery_hint_uses_library_display(tmp_path: Path) -> None
     assert caught.value.recovery_hints == [
         "Keep exactly one root .j2 file in the pack and give each example pack a unique name.",
     ]
+
+
+def _cli_hints(sc_compose_cli: Path, *args: str) -> list:
+    failed = _cli_run(sc_compose_cli, *args, "--json")
+    assert failed.returncode != 0
+    return json.loads(failed.stdout)["diagnostics"][0]["hints"]
+
+
+def test_not_renderable_pack_hint_is_the_same_in_cli_and_wheel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sc_compose_cli: Path
+) -> None:
+    templates = tmp_path / "templates"
+    (templates / "broken").mkdir(parents=True)
+    monkeypatch.setenv("SC_COMPOSE_TEMPLATE_DIR", str(templates))
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.get_template("broken", templates_dir=templates)
+    assert caught.value.code == "ERR_CONFIG_PACK_NOT_RENDERABLE"
+    cli = _cli_hints(sc_compose_cli, "templates", "broken")
+    assert caught.value.recovery_hints == cli
+    assert len(cli) == 1
+
+
+def test_append_without_final_newline_hints_are_the_same_in_cli_and_wheel(
+    tmp_path: Path, sc_compose_cli: Path
+) -> None:
+    template = tmp_path / "r.json.j2"
+    template.write_text('{"name": {{ name }}}', encoding="utf-8")
+    records = tmp_path / "records.jsonl"
+    records.write_text('{"old": 1}', encoding="utf-8")
+    result = sc_compose.compose(
+        sc_compose.ComposeRequest(
+            root=tmp_path, mode=sc_compose.ComposeMode.file(template.name), vars_input={"name": "Ada"}
+        )
+    )
+    with pytest.raises(sc_compose.ScRenderError) as caught:
+        sc_compose.write_composed(result, output=records, append=True)
+    assert caught.value.code == "ERR_RENDER_APPEND_NO_FINAL_NEWLINE"
+    cli = _cli_hints(
+        sc_compose_cli, "render", "--file", str(template), "--var", "name=Ada",
+        "--append", str(records), "--root", str(tmp_path),
+    )
+    assert len(cli) == 2
+    assert cli[0].startswith("inspect path: ")
+    assert cli[1] == "Add a final newline to the append target."
+    assert caught.value.recovery_hints[0].startswith("inspect path: ")
+    assert caught.value.recovery_hints[1:] == cli[1:]
+
+
+def test_init_of_a_missing_root_hint_is_the_same_in_cli_and_wheel(
+    tmp_path: Path, sc_compose_cli: Path
+) -> None:
+    missing = tmp_path / "missingroot"
+    with pytest.raises(sc_compose.ScConfigError) as caught:
+        sc_compose.init_workspace(missing)
+    assert caught.value.code == "ERR_CONFIG_PARSE"
+    cli = _cli_hints(sc_compose_cli, "init", "--root", str(missing))
+    assert cli == [f"inspect path: {missing}"]
+    assert caught.value.recovery_hints == cli
+
+
+# `ERR_CONFIG_PACK_NOT_FOUND` is raised by the CLI when a pack lookup returns nothing. The wheel's
+# `get_example` and `get_template` return `None` for a missing pack, so the wheel has no cell for it;
+# `a_missing_pack_emits_the_catalog_hint_once_in_json` in the CLI tests covers the code.

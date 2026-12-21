@@ -15,4 +15,3 @@ pub(crate) const LAST_ERROR: &str = "last_error: {message}";
 pub(crate) const EPHEMERAL_REMOVED_WHEN: &str =
     "{text} (ephemeral: removed when this command exited)";
 pub(crate) const FAILED_TO_READ: &str = "failed to read {label} file {path}";
-pub(crate) const FAILED_TO_CANONICALIZE_2: &str = "failed to canonicalize workspace root {root}";

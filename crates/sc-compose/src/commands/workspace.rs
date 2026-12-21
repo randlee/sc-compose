@@ -1,28 +1,18 @@
 use crate::cli::InitArgs;
 use crate::commands::emit;
-use crate::messages::FAILED_TO_CANONICALIZE_2;
 use crate::observer_impl::CliObserver;
 use crate::{CommandError, observability, print_diagnostic_messages};
-use anyhow::{Result, anyhow};
-use sc_composer::RecoveryHint;
+use anyhow::Result;
 use sc_composer::to_forward_slash;
 
 pub(crate) fn run_init(
     args: &InitArgs,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let canonical_root = std::fs::canonicalize(&args.root).map_err(|error| {
-        CommandError::coded_with_hints(
-            anyhow!(error).context(sc_error::fill(
-                FAILED_TO_CANONICALIZE_2,
-                &[&args.root.display()],
-            )),
-            sc_composer::codes::ERR_CONFIG_PARSE,
-            RecoveryHint::inspect_path(&args.root).into_iter().collect(),
-        )
-    })?;
-    let planned_changes = sc_composer::planned_init_changes(&canonical_root)?;
+    let planned_changes = sc_composer::planned_init_changes(&args.root)?;
     let result = sc_composer::init_workspace(&args.root, args.dry_run)?;
+    // `prompts_dir` is the canonical root joined with `.prompts`.
+    let canonical_root = result.prompts_dir.parent().unwrap_or(&args.root);
     let payload = if args.dry_run {
         serde_json::json!({
             "action": "init", "would_affect": sc_composer::to_forward_slash_all(&planned_changes),
@@ -31,7 +21,7 @@ pub(crate) fn run_init(
         })
     } else {
         serde_json::json!({
-            "workspace_root": to_forward_slash(&canonical_root),
+            "workspace_root": to_forward_slash(canonical_root),
             "created_files": result.created,
         })
     };

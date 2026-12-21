@@ -35,6 +35,25 @@ All notable changes to this project will be documented in this file.
 - Beads composition requests accept optional `allowed_roots` for confined template reads. Output and Beads operations remain confined to the working directory; existing requests remain compatible.
 - Layered sc-compose configuration supplies read roots and optional path overrides to the CLI and Python bindings.
 
+### Behavior changes
+
+- A lone `-` as a YAML flow-collection entry (`[-]`, `{a: -}`) is invalid YAML 1.2 and now fails with `ERR_CONFIG_PARSE` (a configuration-class code, exit 3 from `render --var-file`) on every YAML input (frontmatter, var-file, extraction). v1.7.0 accepted it.
+
+### Error code changes
+
+Codes are contract. Each row is a failure whose code changed from v1.9.0 (the old code was wrong for that failure).
+
+| Command or call | Old code | New code |
+|---|---|---|
+| `sc-compose templates add <missing source>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
+| `sc-compose frontmatter-init --file <missing file or missing parent directory>` | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
+| `sc-compose frontmatter-init --file <directory>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READ` |
+| `sc-compose frontmatter-init --file <file that already has frontmatter>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READONLY` |
+| `sc-compose render --var-file <YAML with an integer past u64>` | none (accepted as a float) | `ERR_CONFIG_VARFILE` |
+| Python `extract_variables(include=..., exclude=...)` with an invalid filter entry | `ERR_EXTRACT_INVALID_REQUEST` (`ScConfigError`) | `ERR_VAL_ARGUMENT` (`ScValidationError`) |
+| Python call with an argument of the wrong type or shape (for example a `str` for a list argument) | `ERR_CONFIG_PARSE` (`ScConfigError`) | `ERR_VAL_ARGUMENT` (`ScValidationError`) |
+| Rust `Renderer::with_delimiters` and Python `with_delimiters` with a pair the engine cannot use | no code | `ERR_VAL_ARGUMENT` |
+
 ### Fixed
 
 - Template-edit content read failures and workspace template-directory scan failures now report `ERR_CONFIG_READ` instead of `ERR_CONFIG_PARSE`; malformed input still reports `ERR_CONFIG_PARSE`.

@@ -422,3 +422,65 @@ fn a_missing_pack_emits_the_catalog_hint_once_in_json() {
         serde_json::json!(["List the available packs and use one of those names."])
     );
 }
+
+fn json_hints(
+    root: &std::path::Path,
+    env: Option<(&str, &std::path::Path)>,
+    args: &[&str],
+) -> (String, Vec<String>) {
+    let mut command = sc_compose();
+    command.current_dir(root);
+    if let Some((key, value)) = env {
+        command.env(key, value);
+    }
+    let output = command.args(args).arg("--json").run();
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let diagnostic = &json["diagnostics"][0];
+    let hints = diagnostic["hints"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|hint| hint.as_str().unwrap().to_owned())
+        .collect();
+    (diagnostic["code"].as_str().unwrap().to_owned(), hints)
+}
+
+#[test]
+fn a_not_renderable_pack_emits_the_catalog_hint_once_in_json() {
+    let root = temp_root("pnz27-pack-not-renderable");
+    let templates = root.join("templates");
+    std::fs::create_dir_all(templates.join("empty")).unwrap();
+    let (code, hints) = json_hints(
+        &root,
+        Some(("SC_COMPOSE_TEMPLATE_DIR", &templates)),
+        &["templates", "empty"],
+    );
+    assert_eq!(code, "ERR_CONFIG_PACK_NOT_RENDERABLE");
+    assert_eq!(
+        hints,
+        ["Keep exactly one root .j2 file in the pack and give each example pack a unique name."]
+    );
+}
+
+#[test]
+fn init_of_a_missing_root_names_it_in_the_inspect_path_hint() {
+    let root = temp_root("pnz27-init-missing");
+    let (code, hints) = json_hints(&root, None, &["init", "--root", "missingroot"]);
+    assert_eq!(code, "ERR_CONFIG_PARSE");
+    assert_eq!(hints, ["inspect path: missingroot"]);
+}
+
+#[test]
+fn a_lone_dash_flow_entry_in_a_var_file_is_a_parse_error() {
+    let root = temp_root("pnz27-fuzz013");
+    write_file(&root.join("t.md"), "{{ v }}");
+    for body in ["[-]\n", "v: [-]\n", "v: {a: -}\n"] {
+        write_file(&root.join("lone.yaml"), body);
+        let (code, stderr) = stderr_of(
+            &["render", "--file", "t.md", "--var-file", "lone.yaml"],
+            &root,
+        );
+        assert_eq!(code, Some(3), "{body}: {stderr}");
+        assert!(stderr.starts_with("ERR_CONFIG_PARSE:"), "{body}: {stderr}");
+    }
+}

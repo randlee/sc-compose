@@ -185,7 +185,7 @@
         "python_exception": "ScConfigError"
       },
       "after": {
-        "exit": 2,
+        "exit": 3,
         "code": "ERR_RENDER_WRITE",
         "python_exception": "ScRenderError"
       },
@@ -376,6 +376,25 @@
         "include_chain": "[<root file>]"
       },
       "regression_test": "crates/sc-compose/tests/error_contract.rs::every_case_matches_the_captured_contract"
+    },
+    {
+      "id": "PNZ27-FUZZ-013-LONE-DASH-FLOW-ENTRY",
+      "decision": "A lone '-' as a YAML flow-collection entry ([-], {a: -}) is invalid YAML 1.2 and is rejected with ERR_CONFIG_PARSE on every YAML input (frontmatter, var-file, extraction). It is not a v1.7.0 quirk to preserve.",
+      "issue": "https://github.com/randlee/sc-compose/pull/1258 (comp-pnz27 FUZZ-013; ruling fuzz-013-ruling.txt)",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand 2026-12-20 'y/y/y' item 3, relayed by arch-comp via team-lead (a var-file can feed a schema-less template, so v1.7.0's acceptance is an FR-24.2-visible difference)",
+        "date": "2026-12-20"
+      },
+      "before": {
+        "exit": 0,
+        "input": "v: [-]\n  or  v: {a: -}\n  as a --var-file"
+      },
+      "after": {
+        "exit": 3,
+        "code": "ERR_CONFIG_PARSE"
+      },
+      "regression_test": "crates/sc-compose/tests/fuzz_pnz27_fixes.rs::a_lone_dash_flow_entry_in_a_var_file_is_a_parse_error"
     }
   ]
 }

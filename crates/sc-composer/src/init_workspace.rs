@@ -1,5 +1,6 @@
 //! Workspace bootstrap helper.
 
+use crate::details::ErrorExt;
 use crate::messages::{
     FAILED_TO_CANONICALIZE, FAILED_TO_CREATE, FAILED_TO_READ, FAILED_TO_SCAN, FAILED_TO_UPDATE,
 };
@@ -14,11 +15,7 @@ use crate::{ComposeError, Diagnostic, InitResult, codes};
 ///
 /// Returns [`ComposeError`] when filesystem updates fail.
 pub fn init_workspace(root: impl AsRef<Path>, dry_run: bool) -> Result<InitResult, ComposeError> {
-    let root = root.as_ref();
-    let canonical_root = std::fs::canonicalize(root).map_err(|error| {
-        codes::err_config_parse(sc_error::fill(FAILED_TO_CANONICALIZE, &[&root.display()]))
-            .with_source(error)
-    })?;
+    let canonical_root = canonical_root(root.as_ref())?;
     let prompts_dir = canonical_root.join(".prompts");
     let gitignore = canonical_root.join(".gitignore");
     let templates = scan_templates(&canonical_root)?;
@@ -163,7 +160,16 @@ fn read_init_state(root: &Path) -> Result<InitState, ComposeError> {
 /// # Errors
 /// Returns [`ComposeError`] if the existing ignore file cannot be read.
 pub fn planned_init_changes(root: &Path) -> Result<Vec<PathBuf>, ComposeError> {
-    Ok(read_init_state(root)?.planned_changes(root))
+    let root = canonical_root(root)?;
+    Ok(read_init_state(&root)?.planned_changes(&root))
+}
+
+fn canonical_root(root: &Path) -> Result<PathBuf, ComposeError> {
+    std::fs::canonicalize(root).map_err(|error| {
+        codes::err_config_parse(sc_error::fill(FAILED_TO_CANONICALIZE, &[&root.display()]))
+            .with_source(error)
+            .with_inspect_path(root)
+    })
 }
 
 #[cfg(test)]

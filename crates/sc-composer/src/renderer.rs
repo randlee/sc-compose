@@ -1471,4 +1471,9 @@ mod tests {
             assert_eq!(rendered, "Ada", "{open:?} {close:?}");
         }
     }
+    #[test]
+    fn a_pair_that_contains_every_letter_skips_the_probe_and_builds() {
+        let mode = super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto);
+        Renderer::with_delimiters("abcdefghijklm", "nopqrstuvwxyz", mode).unwrap();
+    }
 }
