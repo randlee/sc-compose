@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 - Error hints added for 107 codes.
 
 ### Changed
+- `yaml_serde` and `libyaml-rs` are removed from the dependency tree; every YAML read uses the one `sc-composer` decoder (`saphyr-parser`).
 - `sc-compose-config::load_workspace_from` validates directory workspaces for CLI and Beads-wheel request loading; `load_from` retains its existing path acceptance.
 - `sc-composer-beads::request_preflight` gives request loading and validation one library boundary for stage metadata; CLI and wheel configuration failures retain identical complete error documents.
 - `sc-composer` removes the public `input_value_from_yaml` helper and shares its YAML decoder across variable files, frontmatter, and extraction. Frontmatter syntax-error columns are 1-based; YAML extraction maps non-finite floats to null. Template-init headers use a handwritten emitter with byte-compatible output.

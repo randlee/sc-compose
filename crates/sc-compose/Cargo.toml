@@ -31,7 +31,6 @@ ulid.workspace = true
 [dev-dependencies]
 sc-error = { workspace = true, features = ["conformance"] }
 tempfile = "3"
-serde_yaml.workspace = true
 quick-xml.workspace = true
 
 [lints]

@@ -896,7 +896,7 @@ fn render_sprint_plan_yaml_safe_cli_regression() {
     let end = body
         .find("\n---\n")
         .expect("generated sprint plan frontmatter must close");
-    let frontmatter: serde_yaml::Value = serde_yaml::from_str(&body[..end]).unwrap();
+    let frontmatter = sc_composer::var_file::parse_input_value_contents(&body[..end]).unwrap();
     assert_eq!(frontmatter["title"], "Architecture: plan");
 }
 

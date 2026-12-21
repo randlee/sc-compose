@@ -133,10 +133,10 @@ fn opening_delimiter_with_trailing_whitespace_does_not_silently_bypass_required_
     );
 }
 
-/// The default text path should retain sc-compose's stable parse message while
-/// exposing the preserved `serde_yaml` source chain for diagnosis.
+/// The default text path exits with the config-parse status; the YAML parser
+/// error stays attached as the source.
 #[test]
-fn malformed_frontmatter_text_output_preserves_serde_yaml_error_details() {
+fn malformed_frontmatter_text_output_exits_with_config_parse_code() {
     let root = temp_root("fuzz-config-parse-raw-yaml");
     write_file(&root.join("t.j2"), "---\ndefaults: [\n---\nbody\n");
 

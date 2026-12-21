@@ -235,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn metadata_bytes_match_the_retired_yaml_serde_decoder() {
+    fn metadata_bytes_match_the_v190_decoder_output() {
         let cases = [
             (
                 "title: Example\nn: 18446744073709551615\nneg: -9223372036854775808\nf: 1.50\nb: true\nz: ~\nq: '012'",
