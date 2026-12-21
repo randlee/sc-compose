@@ -59,7 +59,7 @@ pub(super) fn parse(contents: &str) -> Result<Value, VarFileDecodeError> {
         let (event, span) = event.map_err(|error| invalid(error.to_string()))?;
         builder
             .event(event, span)
-            .map_err(|error| builder.locate(error, span.start.line()))?;
+            .map_err(|error| builder.locate(error, span.start.line(), span.start.col() + 1))?;
     }
     match builder.merge_key {
         Some((line, column)) => Err(VarFileDecodeError::UnsupportedYamlMergeKey { line, column }),
@@ -119,8 +119,8 @@ impl Builder {
         Ok(())
     }
 
-    /// Names where any decode error happened, from the frames being built (`a.b[1]`), and its line.
-    fn locate(&self, error: VarFileDecodeError, line: usize) -> VarFileDecodeError {
+    /// Names where any decode error happened, from the frames being built (`a.b[1]`), and its line and column.
+    fn locate(&self, error: VarFileDecodeError, line: usize, column: usize) -> VarFileDecodeError {
         let mut path = String::new();
         for frame in &self.stack {
             match frame {
@@ -144,6 +144,7 @@ impl Builder {
         VarFileDecodeError::At {
             path,
             line,
+            column,
             error: Box::new(error),
         }
     }
@@ -185,9 +186,12 @@ impl Builder {
                 _ => return Err(shape("expected object/map keys to be strings")),
             },
             Some(Frame::Mapping(_, map, key, _)) => {
-                let key = key.take().unwrap_or_default();
-                if map.insert(key, value).is_some() {
-                    return Err(invalid("duplicate mapping key"));
+                let name = key.take().unwrap_or_default();
+                if map.insert(name.clone(), value).is_some() {
+                    // The key stays in the frame so the path names it: `b.c`.
+                    let reason = format!("duplicate mapping key `{name}`");
+                    *key = Some(name);
+                    return Err(invalid(reason));
                 }
             }
             None => self.root = Some(value),

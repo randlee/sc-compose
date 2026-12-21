@@ -239,11 +239,13 @@ mod write_error_tests {
                 .chars()
                 .any(|character| character.is_control() && character != '\n')
         );
-        let hint = human
-            .lines()
-            .find(|line| line.starts_with("recovery: inspect "))
-            .unwrap();
-        assert!(hint.ends_with("records\\u{202E}.jsonl"), "{hint}");
+        // The path is escaped in the hint text by `write_output::tests::
+        // failed_rollback_diagnostic_json_and_display_escape_the_target`; this error's one hint
+        // is the catalog's.
+        assert!(
+            human.contains("recovery: Add a final newline to the append target."),
+            "{human:?}"
+        );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "{}");
     }
 }

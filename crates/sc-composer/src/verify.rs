@@ -10,7 +10,6 @@ use similar::TextDiff;
 
 use crate::codes;
 use crate::details::ErrorExt;
-use crate::error::{RecoveryHint, RecoveryHintKind};
 use crate::observer::{CompositionObserver, NoopObserver, VerifyEndEvent, VerifyStartEvent};
 use crate::types::{ComposeRequest, VerifyResult};
 use crate::{ComposeError, compose_with_observer};
@@ -81,9 +80,6 @@ fn read_deployed_text(deployed_path: &Path) -> Result<String, ComposeError> {
             .with_message(&message)
             .with_class(codes::CONFIG)
             .with_source(error)
-            .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: deployed_path.to_path_buf(),
-            }))
     })
 }
 

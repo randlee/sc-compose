@@ -38,7 +38,8 @@ pub fn load_var_file(path: &Path) -> Result<BTreeMap<VariableName, InputValue>, 
 pub fn parse_var_file_contents(
     contents: &str,
 ) -> Result<BTreeMap<VariableName, InputValue>, ComposeError> {
-    let object = decode::decode_var_file(contents).map_err(|error| error.into_error(true))?;
+    let object = decode::decode_var_file(contents)
+        .map_err(|error| error.into_error(Some(crate::codes::CONFIG)))?;
     validate::validate_var_object(object)
 }
 
@@ -48,7 +49,7 @@ pub fn parse_var_file_contents(
 /// # Errors
 /// Returns a typed parse, merge-key, integer-range, or input-value failure.
 pub fn parse_input_value_contents(contents: &str) -> Result<InputValue, crate::ComposeError> {
-    decode::decode_input(contents).map_err(|error| error.into_error(false))
+    decode::decode_input(contents).map_err(|error| error.into_error(None))
 }
 
 #[derive(Debug)]
@@ -67,18 +68,19 @@ enum VarFileDecodeError {
     Shape {
         error: crate::InvalidInputValueError,
     },
-    /// Any of the above, with the key path (`a.b[1]`) and line where the document went wrong.
+    /// Any of the above, with the key path (`a.b[1]`) and line and column where the document went wrong.
     At {
         path: String,
         line: usize,
+        column: usize,
         error: Box<VarFileDecodeError>,
     },
 }
 
 impl VarFileDecodeError {
-    /// `config` makes a value-shape failure a configuration error (a var-file's, per C3); an
-    /// input value keeps the shape code's own class.
-    fn into_error(self, config: bool) -> ComposeError {
+    /// `class` replaces the class of a value-shape failure (a var-file's is a configuration
+    /// error, per C3); `None` keeps the shape code's own class.
+    fn into_error(self, class: Option<sc_error::Class>) -> ComposeError {
         match self {
             Self::InvalidFormat(error) => {
                 crate::codes::err_config_parse("var-file must be valid JSON or YAML")
@@ -96,21 +98,25 @@ impl VarFileDecodeError {
             Self::Shape { error } => {
                 let shape = sc_error::Error::from_code(error.code(), error.message());
                 // The one class override: error_contract (C3) pins var-file shape errors at exit 3.
-                if config {
-                    shape.with_class(crate::codes::CONFIG)
-                } else {
-                    shape
+                match class {
+                    Some(class) => shape.with_class(class),
+                    None => shape,
                 }
             }
-            Self::At { path, line, error } => {
-                let error = error.into_error(config);
+            Self::At {
+                path,
+                line,
+                column,
+                error,
+            } => {
+                let error = error.into_error(class);
                 let message = error.message().to_owned();
                 let message = if path.is_empty() {
                     message
                 } else {
                     sc_error::fill(INVALID_VAR_FILE_2, &[&path, &message])
                 };
-                let message = sc_error::fill(VAR_FILE_AT_LINE, &[&message, &line]);
+                let message = sc_error::fill(VAR_FILE_AT_LINE, &[&message, &line, &column]);
                 error.with_message(message)
             }
             Self::NotAnObject => crate::codes::err_config_varfile(
@@ -166,7 +172,10 @@ mod tests {
     /// The out-of-range literal the single parse reported, if any.
     fn out_of_range(contents: &str) -> Option<String> {
         match decode::decode_input(contents) {
-            Err(VarFileDecodeError::OutOfRangeInteger { value }) => Some(value),
+            Err(VarFileDecodeError::At { error, .. }) => match *error {
+                VarFileDecodeError::OutOfRangeInteger { value } => Some(value),
+                _ => None,
+            },
             _ => None,
         }
     }
@@ -368,8 +377,40 @@ mod tests {
         assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
         assert_eq!(
             error.message(),
-            "invalid var-file value for `v.a.b`: JSON integer 99999999999999999999999 is outside the representable range (line 3)"
+            "invalid var-file value for `v.a.b`: JSON integer 99999999999999999999999 is outside the representable range (line 3, column 8)"
         );
+    }
+
+    #[test]
+    fn a_json_out_of_range_integer_names_its_path_and_line_too() {
+        let error =
+            parse_var_file_contents("{\n  \"v\": {\n    \"b\": 99999999999999999999999\n  }\n}\n")
+                .unwrap_err();
+        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(
+            error.message(),
+            "invalid var-file value for `v.b`: JSON integer 99999999999999999999999 is outside the representable range (line 3, column 10)"
+        );
+    }
+
+    #[test]
+    fn a_duplicate_key_is_named_with_its_path_line_and_column() {
+        let nested = parse_var_file_contents("{\"b\":{\"c\":1,\"c\":2}}").unwrap_err();
+        assert_eq!(
+            nested.message(),
+            "invalid var-file value for `b.c`: var-file must be valid JSON or YAML (line 1, column 17)"
+        );
+        let yaml = parse_var_file_contents("b:\n  c: 1\n  c: 2\n").unwrap_err();
+        assert!(yaml.message().contains("`b.c`"), "{}", yaml.message());
+        assert!(
+            yaml.message().contains("(line 3, column "),
+            "{}",
+            yaml.message()
+        );
+        let top = parse_var_file_contents("{\"c\":1,\"c\":2}").unwrap_err();
+        assert!(top.message().contains("`c`"), "{}", top.message());
+        let source = std::error::Error::source(&nested).unwrap().to_string();
+        assert_eq!(source, "duplicate mapping key `c`");
     }
 
     #[test]

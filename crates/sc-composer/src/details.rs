@@ -68,7 +68,7 @@ pub fn recovery_hints(error: &Error) -> &[RecoveryHint] {
 pub fn hints(error: &Error) -> Vec<RecoveryHint> {
     let mut hints = recovery_hints(error).to_vec();
     let catalog = error.hint();
-    if !catalog.is_empty() && !hints.iter().any(|hint| hint.to_string() == catalog) {
+    if !catalog.is_empty() {
         hints.push(RecoveryHint::new(crate::RecoveryHintKind::Text {
             text: catalog,
         }));

@@ -383,20 +383,19 @@ impl Renderer {
         close: &str,
         escape_mode: TemplateEscapeMode,
     ) -> Result<Self, ComposeError> {
-        if open.is_empty() || close.is_empty() {
-            return Err(codes::err_val_argument(
-                "argument 'delimiters' must be non-empty",
-            ));
-        }
+        let probe = format!("{open}x{close}");
         let (open, close) = (open.to_owned(), close.to_owned());
+        let invalid = |error: minijinja::Error| {
+            codes::err_val_argument("argument 'delimiters' is not valid").with_source(error)
+        };
         Self::try_with_escape_mode(escape_mode, |env| {
             let syntax = minijinja::syntax::SyntaxConfig::builder()
                 .variable_delimiters(open, close)
                 .build()
-                .map_err(|error| {
-                    codes::err_val_argument("argument 'delimiters' is not valid").with_source(error)
-                })?;
+                .map_err(invalid)?;
             env.set_syntax(syntax);
+            // The engine decides what a delimiter pair is: one expression must render with it.
+            env.render_str(&probe, ()).map_err(invalid)?;
             Ok(())
         })
     }
@@ -1404,32 +1403,26 @@ mod tests {
     }
 
     #[test]
-    fn with_delimiters_rejects_invalid_syntax_with_typed_error() {
-        let error = Renderer::with_delimiters(
-            "",
-            "}}",
-            super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto),
-        )
-        .unwrap_err();
-
-        assert_eq!(error.code(), Some(crate::codes::ERR_VAL_ARGUMENT));
-        assert_eq!(error.message(), "argument 'delimiters' must be non-empty");
-    }
-
-    #[test]
-    fn delimiters_fail_at_build_with_their_own_reason() {
+    fn bad_delimiters_are_an_argument_error_whose_source_is_the_engine_error() {
         let mode = || super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto);
-        let Err(empty_close) = Renderer::with_delimiters("{{", "", mode()) else {
-            panic!("an empty close delimiter is rejected");
-        };
-        assert_eq!(empty_close.code(), Some(crate::codes::ERR_VAL_ARGUMENT));
-        let Err(clash) = Renderer::with_delimiters("{%", "%}", mode()) else {
-            panic!("a clash with the block delimiters is rejected");
-        };
-        assert_eq!(clash.code(), Some(crate::codes::ERR_VAL_ARGUMENT));
-        assert_eq!(clash.message(), "argument 'delimiters' is not valid");
-        // The engine's reason is the cause, not the message.
-        let cause = std::error::Error::source(&clash).expect("the engine error is the source");
-        assert!(!cause.to_string().is_empty());
+        for (open, close) in [
+            ("", ""),
+            ("", "}}"),
+            ("{%", "%}"),
+            (" ", " "),
+            ("{{", " }}"),
+            ("{{", "\t}}"),
+        ] {
+            let Err(error) = Renderer::with_delimiters(open, close, mode()) else {
+                panic!("{open:?} {close:?} is rejected");
+            };
+            assert_eq!(error.code(), Some(crate::codes::ERR_VAL_ARGUMENT));
+            assert_eq!(error.message(), "argument 'delimiters' is not valid");
+            let cause = std::error::Error::source(&error).expect("the engine error is the source");
+            let engine = cause
+                .downcast_ref::<minijinja::Error>()
+                .expect("the source is minijinja's error");
+            assert!(!engine.to_string().is_empty(), "{open:?} {close:?}");
+        }
     }
 }

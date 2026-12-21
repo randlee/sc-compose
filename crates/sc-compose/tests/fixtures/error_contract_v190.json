@@ -203,7 +203,8 @@
         "diagnostics": [
           {
             "cause": [
-              "argument 'delimiters' must be non-empty"
+              "argument 'delimiters' is not valid",
+              "invalid custom delimiters"
             ],
             "code": "ERR_CONFIG_PARSE",
             "column": null,
@@ -963,7 +964,6 @@
             "code": "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
             "column": null,
             "hints": [
-              "inspect path: <ROOT>/records.jsonl",
               "Add a final newline to the append target."
             ],
             "include_chain": [],

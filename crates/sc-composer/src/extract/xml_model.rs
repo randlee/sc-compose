@@ -124,10 +124,8 @@ fn finish_document(
 fn inner_error(error: quick_xml::Error) -> Box<dyn std::error::Error + Send + Sync> {
     use quick_xml::Error;
     match error {
-        Error::Io(error) => Box::new(
-            std::sync::Arc::try_unwrap(error)
-                .unwrap_or_else(|shared| std::io::Error::new(shared.kind(), shared.to_string())),
-        ),
+        // Reading from a string cannot fail with I/O; the error is kept as it is.
+        Error::Io(error) => Box::new(error),
         Error::Syntax(error) => Box::new(error),
         Error::IllFormed(error) => Box::new(error),
         Error::InvalidAttr(error) => Box::new(error),

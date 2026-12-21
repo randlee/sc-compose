@@ -99,9 +99,10 @@ fn parse_document(source: &str, template: bool) -> Result<toml::Value, ComposeEr
     toml::from_str::<toml::Value>(source).map_err(|error| {
         let message = error.to_string();
         if is_duplicate_toml_error(&message) {
-            let context = sc_error::fill(
-                crate::messages::DUPLICATE_KEY_IN_EXTRACTED_INPUT,
-                &[&error.message()],
+            // The key is the input text at the error's typed span, never the error's own text.
+            let context = error.span().and_then(|span| source.get(span)).map_or_else(
+                || "duplicate key in extracted input".to_owned(),
+                |key| sc_error::fill(crate::messages::DUPLICATE_KEY_IN_EXTRACTED_INPUT, &[&key]),
             );
             ERRORS.duplicate.with_source(context, error)
         } else if template && source.contains("{{") {
@@ -139,6 +140,26 @@ mod tests {
     use super::extract_toml;
     use crate::extract::{ExtractFormat, ExtractRequest};
     use crate::types::VariableName;
+
+    #[test]
+    fn a_duplicate_key_is_named_from_its_span_and_the_parse_error_is_the_one_cause() {
+        let request = ExtractRequest::new(
+            "a = \"{{ x }}\"\n",
+            "a = \"1\"\na = \"2\"\n",
+            ExtractFormat::Toml,
+            &[],
+            &[],
+        );
+        let error = extract_toml(&request).unwrap_err();
+        assert_eq!(error.message(), "duplicate key in extracted input: a");
+        let cause = std::error::Error::source(&error).unwrap().to_string();
+        assert!(cause.contains("duplicate key"), "{cause}");
+        assert!(
+            !error.message().contains("duplicate key\n"),
+            "{}",
+            error.message()
+        );
+    }
 
     #[test]
     fn reports_occurrence_ambiguity_for_repeated_variable_paths() {

@@ -9,10 +9,12 @@ pub(super) fn decode_var_file(contents: &str) -> Result<DecodedVarObject, VarFil
 }
 
 pub(super) fn decode_input(contents: &str) -> Result<serde_json::Value, VarFileDecodeError> {
-    if let Ok(value) = json::parse_json_value_rejecting_duplicate_keys(contents) {
-        json_integers_in_range(contents)?;
+    if let Ok(value) = json::parse_json_value_rejecting_duplicate_keys(contents)
+        && json_integers_in_range(contents).is_ok()
+    {
         return Ok(value);
     }
+    // JSON is YAML: an out-of-range integer is reported by the one decoder that locates it.
     yaml_events::parse(contents)
 }
 

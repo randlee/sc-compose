@@ -2,16 +2,10 @@
 
 use std::error::Error;
 
-use crate::error::{RecoveryHint, RecoveryHintKind};
-
 use super::{ExtractionDiagnostic, ExtractionDiagnosticKind};
 
 pub(crate) fn invalid_request(message: impl Into<String>) -> crate::ComposeError {
-    crate::codes::err_extract_invalid_request(message.into()).with_detail(crate::RecoveryHints(
-        vec![review_configuration(
-            "extraction request sources and filters",
-        )],
-    ))
+    crate::codes::err_extract_invalid_request(message.into())
 }
 
 pub(crate) fn unsupported(message: impl Into<String>) -> crate::ComposeError {
@@ -54,12 +48,6 @@ pub(crate) fn ambiguous(
         message,
         occurrence,
     )
-}
-
-fn review_configuration(key: &str) -> RecoveryHint {
-    RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-        key: key.to_owned(),
-    })
 }
 
 #[derive(Clone, Copy)]
@@ -192,5 +180,21 @@ mod tests {
             Some("$.item[0]"),
         );
         assert_eq!(xml.code(), Some(crate::codes::ERR_EXTRACT_AMBIGUOUS));
+    }
+    #[test]
+    fn adapter_message_keeps_native_wording_without_code_prefix() {
+        let errors = [
+            crate::extract::error::invalid_request("invalid"),
+            crate::extract::error::unsupported("unsupported"),
+            crate::extract::error::malformed("malformed"),
+            super::ambiguous("ambiguous", None),
+        ];
+        for (error, expected) in
+            errors
+                .iter()
+                .zip(["invalid", "unsupported", "malformed", "ambiguous"])
+        {
+            assert_eq!(error.message(), expected);
+        }
     }
 }

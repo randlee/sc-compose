@@ -149,7 +149,8 @@ fn errors_expose_canonical_codes_and_recovery_hints() {
         invalid.code(),
         Some(crate::codes::ERR_EXTRACT_INVALID_REQUEST)
     );
-    assert!(!crate::recovery_hints(&invalid).is_empty());
+    assert!(crate::recovery_hints(&invalid).is_empty());
+    assert_eq!(crate::hints(&invalid).len(), 1);
 
     let request = ExtractRequest::new(
         "<x>{{ name | upper }}</x>",

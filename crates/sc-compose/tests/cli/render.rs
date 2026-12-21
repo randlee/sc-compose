@@ -1591,6 +1591,33 @@ fn render_variable_delimiters_reports_invalid_delimiters_without_panicking() {
 }
 
 #[test]
+fn render_variable_delimiters_the_engine_cannot_use_fail_at_build() {
+    let root = temp_root("variable-delimiters-whitespace");
+    write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
+
+    for (open, close) in [(" ", " "), ("{{", " }}"), ("{{", "\t}}")] {
+        let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
+            .arg("--variable-delimiters")
+            .arg(open)
+            .arg(close)
+            .arg("--var")
+            .arg("name=world")
+            .run();
+        assert_eq!(
+            output.status.code(),
+            Some(3),
+            "{open:?} {close:?}: {output:?}"
+        );
+        assert!(output.stdout.is_empty(), "{open:?} {close:?}");
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            stderr.contains("argument 'delimiters' is not valid"),
+            "{open:?} {close:?}: {stderr}"
+        );
+    }
+}
+
+#[test]
 fn render_all_warns_and_falls_back_for_single_pass_template() {
     let root = temp_root("render-all-single-pass");
     write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
