@@ -176,7 +176,7 @@ impl RawFrontmatter {
                 continue;
             };
             match name.as_str() {
-                "pass" => raw.pass = parse_pass(value)?,
+                "pass" => raw.pass = parse_pass(&value)?,
                 "required_variables" => {
                     raw.required_variables = Declared::new(parse_required(value)?);
                 }
@@ -242,14 +242,11 @@ fn parse_variables(value: Yaml) -> Result<BTreeMap<String, RawVariable>, crate::
 
 fn parse_defaults(key: &str, value: Yaml) -> Result<BTreeMap<String, Yaml>, crate::ComposeError> {
     let entries = entries(&format!("{key} must be a mapping"), value)?;
-    let mut defaults = BTreeMap::new();
-    for (name, value) in entries {
-        defaults.insert(
-            source_text(&format!("{key} keys must be strings"), name)?,
-            value,
-        );
-    }
-    Ok(defaults)
+    let keys = format!("{key} keys must be strings");
+    entries
+        .into_iter()
+        .map(|(name, value)| Ok((source_text(&keys, name)?, value)))
+        .collect()
 }
 
 fn parse_metadata(value: Yaml) -> Result<BTreeMap<String, MetadataValue>, crate::ComposeError> {
@@ -266,18 +263,14 @@ fn parse_metadata(value: Yaml) -> Result<BTreeMap<String, MetadataValue>, crate:
     Ok(metadata)
 }
 
-fn parse_pass(value: Yaml) -> Result<Option<u8>, crate::ComposeError> {
-    const PASS: &str = "pass must be an integer from 0 to 255";
-    let at = value.location();
-    match value {
-        Yaml::Scalar(_, Resolved::Null, _) => Ok(None),
-        Yaml::Scalar(_, Resolved::Int(value), _) => value
-            .as_u64()
-            .and_then(|value| u8::try_from(value).ok())
-            .map(Some)
-            .ok_or_else(|| parse_error(PASS, at)),
-        _ => Err(parse_error(PASS, at)),
-    }
+fn parse_pass(value: &Yaml) -> Result<Option<u8>, crate::ComposeError> {
+    let pass = match value {
+        Yaml::Scalar(_, Resolved::Null, _) => return Ok(None),
+        Yaml::Scalar(_, Resolved::Int(pass), _) => pass.as_u64().and_then(|p| u8::try_from(p).ok()),
+        _ => None,
+    };
+    pass.map(Some)
+        .ok_or_else(|| parse_error("pass must be an integer from 0 to 255", value.location()))
 }
 
 fn parse_mode(value: &Yaml) -> Result<Option<JsonEscapeMode>, crate::ComposeError> {

@@ -43,15 +43,13 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
         let raw = RawFrontmatter::from_yaml(parsed, &mut unknown_keys)?.unwrap_or_default();
         let mut frontmatter = super::normalizer::normalize_frontmatter(raw)?;
         if passes.is_empty() {
-            frontmatter
-                .diagnostics
-                .extend(unknown_keys.iter().map(|key| {
-                    Diagnostic::new(
-                        DiagnosticSeverity::Warning,
-                        crate::codes::WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY,
-                        crate::codes::warn_config_unknown_frontmatter_key(key).message(),
-                    )
-                }));
+            for key in &unknown_keys {
+                frontmatter.diagnostics.push(Diagnostic::new(
+                    DiagnosticSeverity::Warning,
+                    crate::codes::WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY,
+                    crate::codes::warn_config_unknown_frontmatter_key(key).message(),
+                ));
+            }
         }
         passes.push(frontmatter);
     }
@@ -379,8 +377,12 @@ mod declaration_location_tests {
 
     #[test]
     fn name_required_only_by_variables_has_no_list_location() {
-        let source = "---\nvariables:\n  a: {required: true}\n---\n{{ a }}";
-        assert_eq!(location(source, "a"), None);
+        for source in [
+            "---\nvariables:\n  a: {required: true}\n---\n{{ a }}",
+            "---\nrequired_variables: []\nvariables:\n  a: {required: true}\n---\n{{ a }}",
+        ] {
+            assert_eq!(location(source, "a"), None, "{source}");
+        }
     }
 }
 
@@ -444,6 +446,10 @@ mod shape_error_tests {
             (
                 "metadata: {[k]: 1}",
                 "metadata keys must be strings at line 1, column 12",
+            ),
+            (
+                "metadata: {a: {~: 1}}",
+                "metadata.a must be a plain YAML value at line 1, column 15",
             ),
             (
                 "json_escape_mode: x",
