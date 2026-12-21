@@ -299,9 +299,9 @@ mod tests {
         Python::attach(|py| {
             let module = PyModule::new(py, "report_guard_tests").unwrap();
             super::register(&module).unwrap();
-            let locals = PyDict::new(py);
-            locals.set_item("reports", &module).unwrap();
-            locals
+            let globals = PyDict::new(py);
+            globals.set_item("reports", &module).unwrap();
+            globals
                 .set_item("ScError", py.get_type::<crate::errors::PyScError>())
                 .unwrap();
             py.run(
@@ -332,8 +332,8 @@ for name, options in cases:
  assert document['hints'] == value.hints and value.hints, name
  assert document['cause'] == value.cause and value.cause[0]['message'].startswith('TypeError:'), name
 ",
+                Some(&globals),
                 None,
-                Some(&locals),
             )
             .unwrap();
         });
