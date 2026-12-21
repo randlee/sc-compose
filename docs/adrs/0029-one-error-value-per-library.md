@@ -518,7 +518,7 @@ This amendment applies ADR-HEX-0003 (randlee/hexide#21). Where it conflicts with
    - argument: `Error::argument(name, expected, given)`;
    - I/O: `From<std::io::Error>`, with the path in details;
    - usage: `Error::usage`.
-   Each standard code takes custom message text and details from the caller. The code classifies the failure; the text describes this occurrence. A library therefore does not add a code just to get different wording: a library code that differs from a standard code only in its text is deleted in favour of the standard one.
+   Each standard code has default text in its catalog row, used when the caller gives none, and also accepts custom message text and details from the caller. The code classifies the failure; the text describes this occurrence. A library therefore does not add a code just to get different wording: a library code that differs from a standard code only in its text is deleted in favour of the standard one.
 2. `Error::uncoded` is removed. Every error carries a code.
 3. `sc-error` owns the one serialised form of an error, `Error::to_json`, and stays free of dependencies. The CLI `--json` error, the Python value and any HTTP body emit that same document for the same failure. No adapter formats, rewords or reclassifies an error.
 4. Python bindings return `T | ScError` and raise no exception for a library failure. `ScError` exposes the error unchanged. The class-to-exception tables and the per-class exception types are removed.
