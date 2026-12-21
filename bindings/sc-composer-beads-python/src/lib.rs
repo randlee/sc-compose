@@ -130,18 +130,8 @@ where
     }
 }
 
-fn request_fail(error: sc_error::Error) -> Fail {
-    if sc_composer_beads::error_stage(&error).is_some() {
-        Fail::Error(error)
-    } else {
-        Fail::Error(error.with_detail(BeadStage::Request))
-    }
-}
-
 fn request_error(message: impl std::fmt::Display) -> Fail {
-    Fail::Error(
-        codes::beads_request_deserialization_failed(message).with_detail(BeadStage::Request),
-    )
+    Fail::Error(codes::beads_request_deserialization_failed(message))
 }
 
 fn coerce_path(py: Python<'_>, value: &Bound<'_, PyAny>, _field: &str) -> PyResult<PathBuf> {
@@ -435,15 +425,13 @@ py_request_getters! {
             .as_object()
             .cloned()
             .ok_or_else(|| request_error("compose_variables must be a string-keyed mapping"))?;
-        let pour_authorization = pour_authorization
+        let pour_authorization = sc_composer_beads::request_preflight(|| pour_authorization
             .map(PourAuthorization::try_from)
-            .transpose()
-            .map_err(request_fail)?;
+            .transpose())?;
         let operation = operation_from_str(operation)?;
-        let formula_name = formula_name
+        let formula_name = sc_composer_beads::request_preflight(|| formula_name
             .map(|name| sc_composer_beads::FormulaName::for_operation(operation, name))
-            .transpose()
-            .map_err(request_fail)?
+            .transpose())?
             .flatten();
         Ok(Self {
             inner: BeadComposeRequest {
@@ -460,19 +448,17 @@ py_request_getters! {
                     .map(|value| coerce_path(py, value, "bd_executable"))
                     .transpose()?,
                 pour_authorization,
-                parent: parent
+                parent: sc_composer_beads::request_preflight(|| parent
                     .map(sc_composer_beads::BeadId::new)
-                    .transpose()
-                    .map_err(request_fail)?,
-                ref_: r#ref
+                    .transpose())?,
+                ref_: sc_composer_beads::request_preflight(|| r#ref
                     .map(sc_composer_beads::GraphRef::new)
-                    .transpose()
-                    .map_err(request_fail)?,
+                    .transpose())?,
                 relations: relations
                     .map(|value| {
                         py_to_json(py, value).and_then(|value| {
-                            sc_composer_beads::parse_relations(value)
-                                .map_err(request_fail)
+                            sc_composer_beads::request_preflight(|| sc_composer_beads::parse_relations(value))
+                                .map_err(Fail::Error)
                         })
                     })
                     .transpose()?
