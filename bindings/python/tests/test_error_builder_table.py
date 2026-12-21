@@ -22,12 +22,12 @@ CATALOG = {
 
 def _missing_template(tmp_path: Path):
     return sc_compose.compose(
-        sc_compose.ComposeRequest(tmp_path, sc_compose.ComposeMode.file("absent.md.j2"))
+        sc_compose.ComposeRequest.create(tmp_path, sc_compose.ComposeMode.file("absent.md.j2"))
     )
 
 
 def _invalid_variable_name(tmp_path: Path):
-    return sc_compose.ComposeRequest(
+    return sc_compose.ComposeRequest.create(
         tmp_path, sc_compose.ComposeMode.file("t.md.j2"), vars_input={"": 1}
     )
 
@@ -35,21 +35,21 @@ def _invalid_variable_name(tmp_path: Path):
 def _raised(tmp_path: Path):
     (tmp_path / "r.md.j2").write_text("{{ raise_exception('boom') }}", encoding="utf-8")
     return sc_compose.compose(
-        sc_compose.ComposeRequest(tmp_path, sc_compose.ComposeMode.file("r.md.j2"))
+        sc_compose.ComposeRequest.create(tmp_path, sc_compose.ComposeMode.file("r.md.j2"))
     )
 
 
 def _syntax(tmp_path: Path):
     (tmp_path / "s.md.j2").write_text("{{ broken", encoding="utf-8")
     return sc_compose.compose(
-        sc_compose.ComposeRequest(tmp_path, sc_compose.ComposeMode.file("s.md.j2"))
+        sc_compose.ComposeRequest.create(tmp_path, sc_compose.ComposeMode.file("s.md.j2"))
     )
 
 
 def _write_to_directory(tmp_path: Path):
     (tmp_path / "w.md.j2").write_text("hello", encoding="utf-8")
     result = sc_compose.compose(
-        sc_compose.ComposeRequest(tmp_path, sc_compose.ComposeMode.file("w.md.j2"))
+        sc_compose.ComposeRequest.create(tmp_path, sc_compose.ComposeMode.file("w.md.j2"))
     )
     out = tmp_path / "out"
     out.mkdir()
@@ -64,7 +64,7 @@ def _broken_pack(tmp_path: Path):
 
 
 def _request(tmp_path: Path, **kwargs):
-    return sc_compose.ComposeRequest(tmp_path, sc_compose.ComposeMode.file("t.md.j2"), **kwargs)
+    return sc_compose.ComposeRequest.create(tmp_path, sc_compose.ComposeMode.file("t.md.j2"), **kwargs)
 
 
 def _invalid_argument(tmp_path: Path):
@@ -72,7 +72,7 @@ def _invalid_argument(tmp_path: Path):
 
 
 def _unknown_mode(tmp_path: Path):
-    return sc_compose.ComposePolicy(unknown_variable_policy="bogus")
+    return sc_compose.ComposePolicy.create(unknown_variable_policy="bogus")
 
 
 def _extract_format(tmp_path: Path):
@@ -84,7 +84,7 @@ def _extract_filter(tmp_path: Path):
 
 
 def _allowed_roots_string(tmp_path: Path):
-    return sc_compose.ComposePolicy(allowed_roots="abc")
+    return sc_compose.ComposePolicy.create(allowed_roots="abc")
 
 
 def _var_file_big_integer(tmp_path: Path):
@@ -163,6 +163,7 @@ UNREACHABLE_FROM_THE_WHEEL = {"ERR_VAL_EMPTY"}
 
 
 RETURNED_FUNCTION_TRIGGERS = {
+    _invalid_argument, _invalid_variable_name, _unknown_mode, _allowed_roots_string,
     _extract_format, _extract_filter, _missing_template, _raised, _syntax,
     _var_file_big_integer, _write_to_directory, _broken_pack,
 }
