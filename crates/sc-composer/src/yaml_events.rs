@@ -66,8 +66,8 @@ pub(crate) enum Yaml {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SourceLocation {
-    line: usize,
-    column: usize,
+    pub(crate) line: usize,
+    pub(crate) column: usize,
 }
 
 impl SourceLocation {
@@ -183,13 +183,8 @@ impl Yaml {
                             path.to_owned(),
                         ));
                     };
-                    let child_path = if key.is_empty() || key.contains(['.', '[', ']', '"']) {
-                        format!("{path}[{}]", serde_json::Value::from(key.as_str()))
-                    } else if path.is_empty() {
-                        key.clone()
-                    } else {
-                        format!("{path}.{key}")
-                    };
+                    let mut child_path = path.to_owned();
+                    push_key(&mut child_path, &key);
                     object.insert(key, value.into_input(&child_path)?);
                 }
                 Ok(serde_json::Value::Object(object))
@@ -231,7 +226,7 @@ impl Yaml {
 }
 
 impl Yaml {
-    fn location(&self) -> SourceLocation {
+    pub(crate) fn location(&self) -> SourceLocation {
         match self {
             Self::Scalar(_, _, location)
             | Self::Seq(_, location)
@@ -340,15 +335,7 @@ impl Builder {
                     let _ = write!(path, "[{}]", items.len());
                 }
                 Frame::Mapping(_, _, _, Some(Yaml::Scalar(key, Resolved::Str, _)), _, _, _) => {
-                    let plain = !key.is_empty() && !key.contains(['.', '[', ']', '"']);
-                    if plain {
-                        if !path.is_empty() {
-                            path.push('.');
-                        }
-                        path.push_str(key);
-                    } else {
-                        let _ = write!(path, "[{}]", serde_json::Value::from(key.as_str()));
-                    }
+                    push_key(&mut path, key);
                 }
                 Frame::Mapping(_, _, _, Some(key), _, _, _) => {
                     let _ = write!(path, "[{}]", key_text(key));
@@ -357,10 +344,7 @@ impl Builder {
             }
         }
         if let Some(key) = extra {
-            if !path.is_empty() {
-                path.push('.');
-            }
-            path.push_str(key);
+            push_key(&mut path, key);
         }
         path
     }
@@ -526,18 +510,7 @@ impl Builder {
         }
         let resolved = match forced {
             Some("bool") => bool_literal(text).map(Resolved::Bool),
-            Some("int") => match int_literal(text) {
-                Some((negative, radix, digits)) => Some(Resolved::Int(
-                    integer(negative, radix, digits).ok_or_else(|| {
-                        self.error(
-                            YamlErrorKind::OutOfRangeInteger(text.to_owned()),
-                            line,
-                            column,
-                        )
-                    })?,
-                )),
-                None => return Err(self.error(YamlErrorKind::Syntax, line, column)),
-            },
+            Some("int") => int_value(text).map_err(|kind| self.error(kind, line, column))?,
             Some("float") => float_literal(text).map(Resolved::Float),
             Some("null") => (!text.is_empty() && is_null(text)).then_some(Resolved::Null),
             Some("str" | "binary") => Some(Resolved::Str),
@@ -545,7 +518,9 @@ impl Builder {
                 return Err(self.error(YamlErrorKind::Syntax, line, column));
             }
             Some(_) => None,
-            None if style == ScalarStyle::Plain => Some(resolve_plain(text, self, line, column)?),
+            None if style == ScalarStyle::Plain => {
+                Some(resolve_plain(text).map_err(|kind| self.error(kind, line, column))?)
+            }
             None => Some(Resolved::Str),
         };
         let Some(resolved) = resolved else {
@@ -641,75 +616,65 @@ fn key_text(value: &Yaml) -> String {
     }
 }
 
-/// Why a metadata block is not a mapping of string keys.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum YamlMappingError {
-    /// The document is invalid or its root is not a mapping.
-    Malformed,
-    /// A top-level mapping key is not a string.
-    NonStringKey,
-    /// A nested mapping key is null or complex.
-    UnserializableKey,
+/// Append one mapping key to a diagnostic path: dotted when plain, otherwise `["key"]`.
+fn push_key(path: &mut String, key: &str) {
+    if key.is_empty() || key.contains(['.', '[', ']', '"']) {
+        let _ = write!(path, "[{}]", serde_json::Value::from(key));
+    } else {
+        if !path.is_empty() {
+            path.push('.');
+        }
+        path.push_str(key);
+    }
 }
 
 /// Parse one YAML mapping into JSON values; merge keys are ordinary, aliases expand, tags wrap, and non-finite floats are null.
 /// # Errors
-/// `Malformed` for a document that is invalid or has a non-mapping root (checked before keys); `NonStringKey` for top-level keys; `UnserializableKey` for nested null or complex keys.
+/// `Ok(None)` for a document that is invalid or has a non-mapping root (checked before keys); an error message for a non-string top-level key or a nested null or complex key.
 pub fn parse_yaml_mapping(
     text: &str,
-) -> Result<serde_json::Map<String, serde_json::Value>, YamlMappingError> {
+) -> Result<Option<serde_json::Map<String, serde_json::Value>>, &'static str> {
     let Ok(Some(Yaml::Map(entries, _))) = parse(text, Policy::FRONTMATTER) else {
-        return Err(YamlMappingError::Malformed);
+        return Ok(None);
     };
     entries
         .into_iter()
         .try_fold(serde_json::Map::new(), |mut mapping, (key, value)| {
             let Yaml::Scalar(key, Resolved::Str, _) = key else {
-                return Err(YamlMappingError::NonStringKey);
+                return Err("metadata keys must be strings");
             };
-            let value = value
-                .into_metadata()
-                .map_err(|_e| YamlMappingError::UnserializableKey)?;
+            let value = value.into_metadata().map_err(|_e| "key must be a string")?;
             mapping.insert(key, value);
             Ok(mapping)
         })
+        .map(Some)
 }
 
-fn resolve_plain(
-    text: &str,
-    builder: &Builder,
-    line: usize,
-    column: usize,
-) -> Result<Resolved, YamlError> {
+fn int_value(text: &str) -> Result<Option<Resolved>, YamlErrorKind> {
+    let Some((negative, radix, digits)) = int_literal(text) else {
+        return Ok(None);
+    };
+    integer(negative, radix, digits)
+        .map(|value| Some(Resolved::Int(value)))
+        .ok_or_else(|| YamlErrorKind::OutOfRangeInteger(text.to_owned()))
+}
+
+fn resolve_plain(text: &str) -> Result<Resolved, YamlErrorKind> {
     if is_null(text) {
         return Ok(Resolved::Null);
     }
     if let Some(value) = bool_literal(text) {
         return Ok(Resolved::Bool(value));
     }
-    if let Some((negative, radix, digits)) = int_literal(text) {
-        return integer(negative, radix, digits)
-            .map(Resolved::Int)
-            .ok_or_else(|| {
-                builder.error(
-                    YamlErrorKind::OutOfRangeInteger(text.to_owned()),
-                    line,
-                    column,
-                )
-            });
+    if let Some(value) = int_value(text)? {
+        return Ok(value);
     }
-    if let Some(value) = float_literal(text) {
-        return Ok(Resolved::Float(value));
-    }
-    Ok(Resolved::Str)
+    Ok(float_literal(text).map_or(Resolved::Str, Resolved::Float))
 }
 
 /// Whether the decoder resolves a plain scalar as a string.
 pub(crate) fn plain_scalar_is_string(text: &str) -> bool {
-    !is_null(text)
-        && bool_literal(text).is_none()
-        && int_literal(text).is_none()
-        && float_literal(text).is_none()
+    matches!(resolve_plain(text), Ok(Resolved::Str))
 }
 
 /// Parse an integer literal with the shared i64/u64 range contract.
@@ -908,30 +873,30 @@ mod tests {
     fn public_yaml_mapping_decoder_classifies_root_and_key_errors() {
         assert_eq!(
             super::parse_yaml_mapping("title: Example\n"),
-            Ok(serde_json::json!({"title": "Example"})
-                .as_object()
-                .unwrap()
-                .clone())
+            Ok(Some(
+                serde_json::json!({"title": "Example"})
+                    .as_object()
+                    .unwrap()
+                    .clone()
+            ))
         );
-        assert_eq!(
-            super::parse_yaml_mapping("- a\n"),
-            Err(super::YamlMappingError::Malformed)
-        );
+        assert_eq!(super::parse_yaml_mapping("- a\n"), Ok(None));
         assert_eq!(
             super::parse_yaml_mapping("1: a\n"),
-            Err(super::YamlMappingError::NonStringKey)
+            Err("metadata keys must be strings")
         );
-        assert_eq!(
-            super::parse_yaml_mapping("a: 1\na: 2\n"),
-            Err(super::YamlMappingError::Malformed)
-        );
-        assert_eq!(
-            super::parse_yaml_mapping("a: 1\n---\nb: 2\n"),
-            Err(super::YamlMappingError::Malformed)
-        );
+        assert_eq!(super::parse_yaml_mapping("a: 1\na: 2\n"), Ok(None));
+        assert_eq!(super::parse_yaml_mapping("a: 1\n---\nb: 2\n"), Ok(None));
         assert_eq!(
             super::parse_yaml_mapping("a: {~: x}\n"),
-            Err(super::YamlMappingError::UnserializableKey)
+            Err("key must be a string")
         );
+    }
+
+    #[test]
+    fn duplicate_key_path_quotes_a_dotted_key() {
+        let error = parse("\"a.b\": 1\n\"a.b\": 2\n", Policy::VAR_FILE).unwrap_err();
+        assert_eq!(error.kind, YamlErrorKind::DuplicateKey("a.b".to_owned()));
+        assert_eq!(error.path, "[\"a.b\"]");
     }
 }

@@ -85,30 +85,18 @@ fn parse_metadata(
         return Ok((metadata, spec.sets(), body));
     }
     if let Some((metadata_text, body)) = parse_block_comment_metadata(raw_source)
-        && let Some(mapping) = metadata_mapping(source_path, metadata_text)?
+        && let Some(mapping) =
+            sc_composer::parse_yaml_mapping(metadata_text).map_err(invalid_metadata(source_path))?
     {
         return finalize_metadata(source_path, mapping, body);
     }
     if let Some((metadata_text, body)) = parse_comment_prefix_metadata(raw_source)
-        && let Some(mapping) = metadata_mapping(source_path, &metadata_text)?
+        && let Some(mapping) = sc_composer::parse_yaml_mapping(&metadata_text)
+            .map_err(invalid_metadata(source_path))?
     {
         return finalize_metadata(source_path, mapping, body);
     }
     Ok((BTreeMap::new(), None, raw_source.to_owned()))
-}
-
-fn metadata_mapping(
-    source_path: &Path,
-    text: &str,
-) -> Result<Option<serde_json::Map<String, Value>>, crate::ReportsError> {
-    use sc_composer::YamlMappingError as E;
-    let invalid = invalid_metadata(source_path);
-    match sc_composer::parse_yaml_mapping(text) {
-        Ok(mapping) => Ok(Some(mapping)),
-        Err(E::Malformed) => Ok(None),
-        Err(E::NonStringKey) => Err(invalid("metadata keys must be strings")),
-        Err(E::UnserializableKey) => Err(invalid("key must be a string")),
-    }
 }
 
 fn parse_block_comment_metadata(raw_source: &str) -> Option<(&str, String)> {
