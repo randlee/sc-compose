@@ -111,7 +111,7 @@ fn checked_render_does_not_hide_template_read_failure() {
         "missing template metadata must not silently use auto mode"
     );
     let error = checked.unwrap_err();
-    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_READ);
+    assert_eq!(error.code(), sc_error::standard::ERR_IO);
     assert!(error.source().is_some(), "retain native read cause");
 }
 

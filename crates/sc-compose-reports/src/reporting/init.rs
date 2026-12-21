@@ -1,4 +1,3 @@
-use crate::messages::{FAILED_TO_CANONICALIZE, SMOKE_FIXTURE_MUST};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -64,13 +63,12 @@ pub fn run_smoke_report(
     let template_path = fixture_path
         .strip_prefix(&workspace_root)
         .map_err(|error| {
-            error::config(
-                sc_error::fill(
-                    SMOKE_FIXTURE_MUST,
-                    &[&fixture_path.display(), &workspace_root.display()],
-                ),
-                error,
+            sc_error::Error::argument(
+                "fixture",
+                "a path under the workspace root",
+                fixture_path.display(),
             )
+            .with_source(error)
         })?;
 
     let mut request = ComposeRequest {
@@ -78,12 +76,8 @@ pub fn run_smoke_report(
         mode: ComposeMode::File {
             template_path: template_path.to_path_buf(),
         },
-        root: ConfiningRoot::new(&workspace_root).map_err(|error| {
-            error::config(
-                sc_error::fill(FAILED_TO_CANONICALIZE, &[&workspace_root.display()]),
-                error,
-            )
-        })?,
+        root: ConfiningRoot::new(&workspace_root)
+            .map_err(|error| sc_error::Error::io(&workspace_root, error))?,
         vars_input: sc_composer::load_var_file(&vars_path)?,
         vars_env: BTreeMap::new(),
         vars_defaults: BTreeMap::new(),

@@ -156,11 +156,10 @@ pub use template_init::{TemplateInitOptions, TemplateInitPass, template_init};
 #[doc(inline)]
 pub use types::{
     ComposeMode, ComposePolicy, ComposeRequest, ComposeResult, ConfiningRoot,
-    FrontmatterInitResult, IncludeDepth, InitResult, InputValue, InvalidInputValueError,
-    InvalidProfileNameError, InvalidVariableNameError, MetadataValue, MultiPassPolicy, PassConfig,
-    ProfileKind, ProfileName, ResolveResult, ResolverPolicy, RuntimeKind, UnknownVariablePolicy,
-    ValidationReport, VariableName, VariableSource, VerifyResult, input_value_from_yaml,
-    normalize_pass_number, validate_input_value,
+    FrontmatterInitResult, IncludeDepth, InitResult, InputValue, InvalidProfileNameError,
+    InvalidVariableNameError, MetadataValue, MultiPassPolicy, PassConfig, ProfileKind, ProfileName,
+    ResolveResult, ResolverPolicy, RuntimeKind, UnknownVariablePolicy, ValidationReport,
+    VariableName, VariableSource, VerifyResult, input_value_from_yaml, normalize_pass_number,
 };
 #[doc(inline)]
 pub use validate::{
@@ -176,7 +175,7 @@ pub use variables::{collect_variables, environment_entries, parse_variable_entry
 pub use verify::{verify, verify_with_observer};
 
 #[doc(inline)]
-pub use write_output::{WriteError, WriteOptions, WriteResult, write_composed};
+pub use write_output::{WriteOptions, WriteResult, write_composed};
 
 #[doc(inline)]
 pub use checked_validate::{checked_validate, checked_validate_report};

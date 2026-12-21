@@ -17,7 +17,7 @@ macro_rules! enum_classes {
             $(add_values(module, $name, $core::ALL.iter().map(crate::wire::enum_string))?;)+
             module.add_class::<PyDiagnosticCode>()?;
             add_values(module, "DiagnosticCode", sc_composer::codes::ALL.iter()
-                .chain(sc_compose_config::codes::ALL).map(|code| code.wire().to_owned()))?;
+                .chain(sc_compose_config::codes::ALL).chain(sc_error::standard::ALL).map(|code| code.wire().to_owned()))?;
             Ok(())
         }
     };
@@ -55,28 +55,38 @@ fn parse_enum<T: serde::de::DeserializeOwned>(
         .map_err(|_error| error())
 }
 
-fn parse_mode<T: serde::de::DeserializeOwned>(value: &str, noun: &str) -> PyResult<T> {
+fn parse_mode<T: serde::de::DeserializeOwned>(
+    value: &str,
+    noun: &str,
+    expected: &str,
+) -> PyResult<T> {
     parse_enum(value, || {
-        compose_error_to_pyerr(sc_composer::codes::err_config_mode(format!(
-            "unknown {noun}: {value}"
-        )))
+        compose_error_to_pyerr(sc_error::Error::argument(noun, expected, value))
     })
 }
 
 pub(crate) fn parse_runtime_kind(value: &Bound<'_, PyAny>) -> PyResult<RuntimeKind> {
-    parse_mode(&value.extract::<String>()?, "runtime kind")
+    parse_mode(
+        &value.extract::<String>()?,
+        "runtime kind",
+        "claude, codex, gemini, hermes or opencode",
+    )
 }
 
 pub(crate) fn parse_profile_kind(value: &Bound<'_, PyAny>) -> PyResult<ProfileKind> {
-    parse_mode(&value.extract::<String>()?, "profile kind")
+    parse_mode(
+        &value.extract::<String>()?,
+        "profile kind",
+        "agent, command or skill",
+    )
 }
 
 pub(crate) fn parse_unknown_variable_policy(value: &str) -> PyResult<UnknownVariablePolicy> {
-    parse_mode(value, "unknown-variable policy")
+    parse_mode(value, "unknown-variable policy", "ignore, warn or error")
 }
 
 pub(crate) fn parse_json_escape_mode(value: &str) -> PyResult<JsonEscapeMode> {
-    parse_mode(value, "JSON escape mode")
+    parse_mode(value, "JSON escape mode", "legacy or auto")
 }
 
 pub(crate) fn parse_extract_format(value: &str) -> PyResult<ExtractFormat> {
@@ -137,6 +147,7 @@ mod tests {
         let mut canonical_codes = sc_composer::codes::ALL
             .iter()
             .chain(sc_compose_config::codes::ALL)
+            .chain(sc_error::standard::ALL)
             .map(|code| code.wire())
             .collect::<Vec<_>>();
         let mut stub_codes = stub_codes;
@@ -188,7 +199,7 @@ mod tests {
             let err = parse_unknown_variable_policy("bogus").unwrap_err();
             let exc = err.value(py);
 
-            assert_eq!(exc.get_type().name().unwrap(), "ScConfigError");
+            assert_eq!(exc.get_type().name().unwrap(), "ScComposeError");
         });
     }
 }

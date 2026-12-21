@@ -1,7 +1,6 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use anyhow::anyhow;
 use sc_composer::{ComposeRequest, CompositionObserver, Diagnostic};
 
 use crate::cli::RenderBehaviorArgs;
@@ -100,8 +99,7 @@ fn prepare_render_output(
             dry_run: args.dry_run,
             append: args.append.is_some() && !args.dry_run,
         },
-    )
-    .map_err(CommandError::write_output)?;
+    )?;
     let bytes_written = if args.dry_run {
         None
     } else if output_path.is_none() {
@@ -187,7 +185,11 @@ fn emit_stdout(
             }
         })
         .and_then(|()| stdout.flush())
-        .map_err(|error| CommandError::render_write(anyhow!(error)))
+        .map_err(|error| {
+            CommandError::new(
+                sc_composer::codes::err_render_write("failed to write stdout").with_source(error),
+            )
+        })
 }
 
 fn add_render_check(
@@ -196,7 +198,10 @@ fn add_render_check(
 ) -> Result<(), CommandError> {
     if let Some(report) = report {
         payload["render_check"] = serde_json::to_value(report).map_err(|error| {
-            CommandError::usage(anyhow!(error).context("failed to serialize render_check"))
+            CommandError::with_exit(
+                sc_error::Error::internal("failed to serialize render_check").with_source(error),
+                crate::exit_codes::USAGE_FAIL,
+            )
         })?;
     }
     Ok(())

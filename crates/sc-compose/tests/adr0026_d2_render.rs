@@ -44,9 +44,15 @@ fn template_engine_failures_have_template_code_in_text_and_json() {
                         .iter()
                         .find(|diagnostic| diagnostic["code"] == "ERR_RENDER_TEMPLATE")
                         .unwrap();
-                    assert_eq!(diagnostic["line"], 1, "{command}: {text}");
+                    let location = if command == "render" {
+                        assert_eq!(diagnostic["schema"], "sc-error/1");
+                        &diagnostic["details"]["location"]
+                    } else {
+                        diagnostic
+                    };
+                    assert_eq!(location["line"], 1, "{command}: {text}");
                     assert!(
-                        diagnostic["path"].as_str().unwrap().ends_with("invalid.j2"),
+                        location["path"].as_str().unwrap().ends_with("invalid.j2"),
                         "{command}: {text}"
                     );
                 } else {

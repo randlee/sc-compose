@@ -5,35 +5,18 @@ pub(crate) const EXPECTED_RENDER_CONTEXTS: &str =
     "expected {parsed} render contexts for {parsed2} passes, got {contexts}";
 pub(crate) const RENDER_CONTEXT_PASS: &str =
     "render context pass {context_pass_number} does not match header pass {header_pass_number}";
-pub(crate) const FAILED_TO_CANONICALIZE: &str = "failed to canonicalize workspace root: {root}";
-pub(crate) const FAILED_TO_CREATE: &str = "failed to create prompts dir: {prompts_dir}";
-pub(crate) const FAILED_TO_UPDATE: &str = "failed to update gitignore: {gitignore}";
-pub(crate) const FAILED_TO_READ: &str = "failed to read text file: {path}";
-pub(crate) const FAILED_TO_SCAN: &str = "failed to scan templates in {error}";
 pub(crate) const WRITE_TEMPLATE_LINT: &str = "write template lint {kind} report: {path}";
 pub(crate) const DOCTYPE_HTML_HTML: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>sc-lint {escape}</title></head><body><h1>sc-lint report</h1><dl><dt>Command</dt><dd>{escape2}</dd><dt>Status</dt><dd class=\"{escape3}\">{escape4}</dd><dt>Findings</dt><dd>{count}</dd><dt>Raw payload</dt><dd><a href=\"{escape5}\">{escape6}</a></dd></dl><h2>Diagnostics</h2><pre>{escape7}</pre><h2>Findings</h2><pre>{escape8}</pre><details><summary>Full JSON envelope</summary><pre>{escape9}</pre></details></body></html>";
-pub(crate) const ALL_REQUIRES_EXACTLY: &str =
-    "--all requires exactly {count} --pass N groups for this template, got {request}";
-pub(crate) const FAILED_TO_READ_2: &str = "failed to read template metadata {template}";
 pub(crate) const AFTER_RENDER_PASS: &str = "{diagnostic} (after render pass {pass_number})";
 pub(crate) const EXPLICIT_CALLER_VALUES: &str = "{explicit} explicit caller values{format_context_names}; {environment} environment values{format_context_names2}; {template_pack_defaults} template-pack defaults{format_context_names3}; {root_defaults} root frontmatter defaults{format_context_names4}; {included_defaults} included frontmatter defaults{format_context_names5}";
 pub(crate) const UNDEFINED_VARIABLE: &str = "undefined variable: {expression}";
 pub(crate) const UNDEFINED_VALUE: &str = "undefined value";
-pub(crate) const FAILED_TO_CANONICALIZE_2: &str = "failed to canonicalize root: {root_path}";
 pub(crate) const FAILED_TO_EDIT: &str = "failed to edit template: {path}";
-pub(crate) const INVALID_TEMPLATE_INIT: &str = "invalid template-init variable `{name}`: {error}";
 pub(crate) const VALUES_NOT_FOUND: &str =
     "values not found in file: {missing}. Check for typos or differences in whitespace/encoding.";
 pub(crate) const VALUES_COULD_NOT: &str = "values could not be substituted without overlap: {unavailable}. Check for typos, duplicate literal assignments, or overlapping replacements.";
 pub(crate) const ENVIRONMENT_VARIABLE: &str = "environment variable `{name}`";
-pub(crate) const IS_NOT_VALID: &str = "{label} is not valid Unicode: `{invalid}`";
-pub(crate) const INVALID_ENVIRONMENT_DERIVED: &str =
-    "invalid environment-derived variable `{suffix}`: {error}";
-pub(crate) const INVALID_VAR_NAME: &str = "invalid `--var` entry: {error}";
-pub(crate) const DEPLOYED_FILE_NOT: &str = "deployed file not found: {deployed_path}";
 pub(crate) const DEPLOYED_FILE_IS: &str = "deployed file is not valid UTF-8 text: {deployed_path}";
-pub(crate) const FAILED_TO_READ_3: &str = "failed to read deployed file: {deployed_path}";
-pub(crate) const INVALID_BUILTIN_OVERRIDE: &str = "invalid builtin override `{name}`";
 pub(crate) const USE_ONE_OF: &str = "use one of {BUILTIN_VARIABLE_NAMES}";
 pub(crate) const FAILED_TO_WRITE: &str = "failed to write {output}";
 pub(crate) const FAILED_TO_OPEN: &str = "failed to open {output}";
@@ -43,7 +26,6 @@ pub(crate) const FAILED_TO_PARSE: &str =
 pub(crate) const FAILED_TO_APPEND: &str = "failed to append JSON record; rollback also failed ({rollback_error}); a partial last line may remain; inspect and restore the append target {escape_human_text}";
 pub(crate) const FAILED_TO_READ_4: &str = "failed to read {output}";
 pub(crate) const FAILED_TO_HASH: &str = "failed to hash template {path}";
-pub(crate) const RESOLVED_INCLUDE_MANIFEST: &str = "resolved include manifest is invalid: {error}";
 pub(crate) const CANNOT_DERIVE_A: &str = "cannot derive a canonical source for {path}";
 pub(crate) const ALLOWED_ROOT: &str = "allowed-root-{index}";
 pub(crate) const INCLUDE_PATH_IS: &str =
@@ -72,10 +54,6 @@ pub(crate) const JSON_TEMPLATE_CONTAINS: &str = "JSON template contains trailing
 pub(crate) const JSON_RENDERED_INPUT: &str = "JSON rendered input contains trailing input";
 pub(crate) const JSON_NESTING_DEPTH: &str =
     "JSON nesting depth exceeds the maximum of {MAXIMUM_NESTING_DEPTH}";
-pub(crate) const DUPLICATE_INCLUDE_VARIABLE: &str = "duplicate include variable: {variable}";
-pub(crate) const DUPLICATE_EXCLUDE_VARIABLE: &str = "duplicate exclude variable: {variable}";
-pub(crate) const VARIABLE_APPEARS_IN: &str =
-    "variable appears in both include and exclude filters: {variable}";
 pub(crate) const VARIABLE_HAS_MULTIPLE: &str =
     "variable has multiple structural occurrences: {occurrence}";
 pub(crate) const TEMPLATE_FRONTMATTER_IS: &str = "{label} template frontmatter is invalid: {error}";
@@ -113,8 +91,6 @@ pub(crate) const DUPLICATE_YAML_MAPPING: &str = "duplicate YAML mapping key: {ke
 pub(crate) const YAML_TEMPLATE_IS: &str =
     "YAML template is not a supported known document: {message}";
 pub(crate) const YAML_PARSER_REJECTED: &str = "YAML parser rejected rendered input: {message}";
-pub(crate) const INVALID_VAR_ENTRY: &str = "invalid `--var` entry";
-pub(crate) const INVALID_PASS_NUMBER: &str = "invalid pass number";
 pub(crate) const INVALID_LINT_ROOT: &str = "invalid template lint root";
 pub(crate) const OF_THE_PASS: &str = "{located}:{located2} of the pass {pass} input";
 

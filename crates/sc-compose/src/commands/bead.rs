@@ -177,7 +177,12 @@ fn human_path(path: &Path, field: &str, ephemeral: &[&str]) -> String {
 }
 
 fn to_json(value: impl serde::Serialize) -> Result<serde_json::Value, CommandError> {
-    serde_json::to_value(value).map_err(|error| CommandError::usage(error.into()))
+    serde_json::to_value(value).map_err(|error| {
+        CommandError::with_exit(
+            sc_error::Error::internal("failed to serialize bead result").with_source(error),
+            crate::exit_codes::USAGE_FAIL,
+        )
+    })
 }
 
 /// The escaped coded line of a diagnostic for the terminal.
@@ -250,7 +255,10 @@ fn print_bead_error(
         }
         eprintln!(
             "{}",
-            human_bead_error(error).map_err(|error| CommandError::usage(error.into()))?
+            human_bead_error(error).map_err(|error| CommandError::with_exit(
+                sc_error::Error::internal("failed to format bead error").with_source(error),
+                crate::exit_codes::USAGE_FAIL
+            ))?
         );
     }
     Ok(exit_override.unwrap_or_else(|| crate::command_error::exit_for(error.class())))

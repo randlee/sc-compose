@@ -2,9 +2,11 @@
 //!
 //! `{root}` is substituted literally in argv, file contents and symlink targets.
 //! Its forward-slash spelling also works inside JSON request files on Windows.
-//! Every JSON `message` is blanked. OS I/O cause strings for config-read,
-//! output-write and include-loop failures must be nonempty and represented by
-//! `<IO_CAUSE>`; their wording is platform-specific, not the error contract.
+//! Every JSON `message` is blanked except native I/O cause messages. The
+//! approved platform rule checks nonempty I/O messages and validates kind against
+//! the raw OS number before tokenizing those two OS-specific values. Writing to
+//! a directory must be `IsADirectory` on Unix or `PermissionDenied` on Windows,
+//! then normalizes to `IsADirectory`. All other fields remain exact.
 //! Coverage also names existing deterministic tests needing fake bd or an
 //! environment override. The two graph tests below fill the uncovered codes.
 
@@ -107,7 +109,7 @@ fn normalise_json(value: &mut Value, roots: &[String], io_cause: bool) {
                 if key == "message" {
                     *item = Value::String(String::new());
                 } else if key == "cause" && io_cause && !item.is_null() {
-                    tokenise_io_cause(item);
+                    tokenise_io_cause(item, roots);
                 } else {
                     normalise_json(item, roots, io_cause);
                     if key == "cause" {
@@ -123,22 +125,48 @@ fn normalise_json(value: &mut Value, roots: &[String], io_cause: bool) {
 fn is_io_cause(code: &str) -> bool {
     matches!(
         code,
-        "ERR_CONFIG_READ" | "ERR_RENDER_WRITE" | "ERR_INCLUDE_FILESYSTEM_LOOP"
+        "ERR_IO"
+            | "ERR_RENDER_WRITE"
+            | "ERR_INCLUDE_FILESYSTEM_LOOP"
+            | "ERR_INCLUDE_NOT_FOUND"
+            | "ERR_RESOLVE_NOT_FOUND"
     )
 }
 
-fn tokenise_io_cause(value: &mut Value) {
+fn tokenise_io_cause(value: &mut Value, roots: &[String]) {
     match value {
-        Value::String(text) => {
-            assert!(!text.is_empty(), "I/O cause must remain nonempty");
-            *text = "<IO_CAUSE>".into();
-        }
         Value::Array(values) => {
             assert!(!values.is_empty(), "I/O cause must remain present");
             for item in values {
-                tokenise_io_cause(item);
+                tokenise_io_cause(item, roots);
             }
         }
+        Value::Object(values) if values.contains_key("kind") => {
+            let message = values["message"].as_str().expect("I/O message string");
+            assert!(!message.is_empty(), "I/O cause must remain nonempty");
+            let raw = i32::try_from(values["os_error"].as_i64().expect("native OS number"))
+                .expect("OS number fits i32");
+            let kind = std::io::Error::from_raw_os_error(raw).kind();
+            assert_eq!(values["kind"], format!("{kind:?}"));
+            // This fixture writes to a directory, whose native kind differs on Windows.
+            if kind == std::io::ErrorKind::IsADirectory
+                || (cfg!(windows) && kind == std::io::ErrorKind::PermissionDenied)
+            {
+                assert_eq!(
+                    kind,
+                    if cfg!(windows) {
+                        std::io::ErrorKind::PermissionDenied
+                    } else {
+                        std::io::ErrorKind::IsADirectory
+                    }
+                );
+                values.insert("kind".into(), json!("IsADirectory"));
+            }
+            assert_eq!(values.len(), 3, "complete native I/O cause fields");
+            values.insert("message".into(), json!("<IO_CAUSE>"));
+            values.insert("os_error".into(), json!("<OS_ERROR>"));
+        }
+        Value::Object(_) => normalise_json(value, roots, true),
         _ => panic!("unexpected I/O cause shape: {value}"),
     }
 }
@@ -149,6 +177,9 @@ fn slash_separators(value: &mut Value, windows: bool) {
         Value::String(text) if windows => *text = text.replace('\\', "/"),
         Value::Array(values) => values
             .iter_mut()
+            .for_each(|item| slash_separators(item, windows)),
+        Value::Object(values) => values
+            .values_mut()
             .for_each(|item| slash_separators(item, windows)),
         _ => {}
     }
@@ -223,16 +254,17 @@ fn every_case_matches_the_captured_contract() {
         normalise(r"\\?\UNC\server\share\root\leaf", &unc_roots),
         "<ROOT>/leaf"
     );
-    let mut loop_causes = [
-        json!({"cause": "Too many levels of symbolic links (os error 40)"}),
-        json!({"cause": "Too many levels of symbolic links (os error 62)"}),
-    ];
-    for cause in &mut loop_causes {
-        normalise_json(cause, &[], is_io_cause("ERR_INCLUDE_FILESYSTEM_LOOP"));
-    }
+    let mut native_cause = json!({"cause": [{
+        "message": std::io::Error::from_raw_os_error(2).to_string(),
+        "kind": format!("{:?}", std::io::Error::from_raw_os_error(2).kind()),
+        "os_error": 2
+    }]});
+    normalise_json(&mut native_cause, &[], true);
     assert_eq!(
-        loop_causes,
-        std::array::from_fn(|_| json!({"cause": "<IO_CAUSE>"}))
+        native_cause,
+        json!({"cause": [{
+            "message": "<IO_CAUSE>", "kind": "NotFound", "os_error": "<OS_ERROR>"
+        }]})
     );
     let cases: Cases =
         serde_json::from_str(include_str!("fixtures/error_contract_cases.json")).unwrap();
@@ -454,9 +486,14 @@ fn coverage_names_real_cases_and_known_codes() {
         .expect("V190 end")
         .0;
     pinned.extend(quoted_wires(beads));
+    pinned.extend(sc_error::standard::ALL.iter().map(|code| code.wire()));
     let ids: BTreeSet<_> = cases.cases.iter().map(|case| case.id.as_str()).collect();
     assert_eq!(ids.len(), cases.cases.len(), "case ids are unique");
-    assert_eq!(fixture.coverage.len(), 79, "frozen W1.2 coverage count");
+    assert_eq!(
+        fixture.coverage.len(),
+        78,
+        "declared standard-code migration merges two ARGUMENT coverage rows"
+    );
     let sources = BTreeMap::from([
         (
             "crates/sc-compose/tests/cli/bead.rs",
@@ -517,18 +554,18 @@ fn coverage_names_real_cases_and_known_codes() {
 #[test]
 fn windows_cause_separators_become_forward_slashes() {
     let mut cause = json!([
-        "invalid operation: x (in examples\\release-checklist.md.j2:16)",
-        "template raised an exception"
+        {"message":"invalid operation: x (in examples\\release-checklist.md.j2:16)"},
+        {"schema":"sc-error/1","message":"nested", "cause":[{"message":"in examples\\a.j2:1"}]}
     ]);
     slash_separators(&mut cause, true);
     assert_eq!(
         cause,
         json!([
-            "invalid operation: x (in examples/release-checklist.md.j2:16)",
-            "template raised an exception"
+            {"message":"invalid operation: x (in examples/release-checklist.md.j2:16)"},
+            {"schema":"sc-error/1","message":"nested", "cause":[{"message":"in examples/a.j2:1"}]}
         ])
     );
-    let mut native = json!(["in examples\\a.j2:1"]);
+    let mut native = json!([{"message":"in examples\\a.j2:1"}]);
     slash_separators(&mut native, false);
-    assert_eq!(native, json!(["in examples\\a.j2:1"]));
+    assert_eq!(native, json!([{"message":"in examples\\a.j2:1"}]));
 }

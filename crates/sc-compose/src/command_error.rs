@@ -1,69 +1,25 @@
+use std::error::Error as _;
 use std::fmt;
 
-use anyhow::{Error, anyhow};
-use sc_composer::{
-    ComposeError, Diagnostic, DiagnosticSeverity, RecoveryHint, RecoveryHintKind, WriteError,
-};
-use sc_error::Code;
+use sc_error::Error;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct CommandError {
     pub(crate) exit_code: i32,
-    pub(crate) code: Option<Code>,
-    pub(crate) diagnostics: Vec<Diagnostic>,
-    pub(crate) recovery_hints: Vec<RecoveryHint>,
     pub(crate) error: Error,
     pub(crate) show_allowed_roots: bool,
 }
 
 impl CommandError {
-    pub(crate) fn usage(error: Error) -> Self {
+    pub(crate) fn new(error: Error) -> Self {
+        let exit_code = exit_for(error.class());
+        Self::with_exit(error, exit_code)
+    }
+
+    pub(crate) fn with_exit(error: Error, exit_code: i32) -> Self {
         Self {
-            exit_code: crate::exit_codes::USAGE_FAIL,
-            code: None,
-            diagnostics: Vec::new(),
-            recovery_hints: Vec::new(),
+            exit_code,
             error,
-            show_allowed_roots: true,
-        }
-    }
-
-    /// A failure with a stable code; the exit status comes from the code's class.
-    pub(crate) fn coded(error: Error, code: Code) -> Self {
-        Self::coded_with_hints(error, code, Vec::new())
-    }
-
-    pub(crate) fn coded_with_hints(
-        error: Error,
-        diagnostic_code: Code,
-        recovery_hints: Vec<RecoveryHint>,
-    ) -> Self {
-        Self {
-            exit_code: exit_for(diagnostic_code.class()),
-            code: Some(diagnostic_code),
-            diagnostics: vec![Diagnostic::new(
-                DiagnosticSeverity::Error,
-                diagnostic_code,
-                format!("{error:#}"),
-            )],
-            recovery_hints,
-            error,
-            show_allowed_roots: true,
-        }
-    }
-
-    pub(crate) fn compose(error: ComposeError) -> Self {
-        let checked = error.detail::<sc_composer::OutputCheckError>().is_some();
-        Self {
-            exit_code: exit_for(error.class()),
-            code: Some(error.code()),
-            diagnostics: sc_composer::diagnostics(&error),
-            recovery_hints: if checked {
-                Vec::new()
-            } else {
-                sc_composer::hints(&error)
-            },
-            error: anyhow!(error),
             show_allowed_roots: true,
         }
     }
@@ -73,58 +29,38 @@ impl CommandError {
         self
     }
 
-    pub(crate) fn render_write(error: Error) -> Self {
-        Self::coded(error, sc_composer::codes::ERR_RENDER_WRITE)
+    pub(crate) fn is_display(error: &clap::Error) -> bool {
+        matches!(
+            error.kind(),
+            clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
+        )
     }
 
-    pub(crate) fn write_output(error: WriteError) -> Self {
-        let mut diagnostic = error.diagnostic().clone();
-        let error = sc_error::Error::from(error);
-        let recovery_hints = sc_composer::hints(&error);
-        let error = anyhow!(error);
-        diagnostic.message = format!("{error:#}");
-        Self {
-            exit_code: exit_for(diagnostic.code.class()),
-            code: Some(diagnostic.code),
-            diagnostics: vec![diagnostic],
-            recovery_hints,
-            error,
-            show_allowed_roots: true,
-        }
-    }
-}
-
-impl From<sc_error::Error> for CommandError {
-    fn from(error: sc_error::Error) -> Self {
-        Self::compose(error)
-    }
-}
-
-impl CommandError {
-    /// The render site of a located render error, and the causes worth showing: the engine
-    /// error in the chain is dropped exactly when a site replaces its text and location.
-    pub(crate) fn site_and_causes(&self) -> (Option<String>, Vec<String>) {
-        let site = self
-            .error
-            .downcast_ref::<ComposeError>()
-            .and_then(sc_composer::render_site);
-        let causes = self
-            .error
-            .chain()
-            .skip(1)
-            .filter(|link| site.is_none() || !sc_composer::is_render_engine_cause(*link))
-            .map(ToString::to_string)
-            .collect();
-        (site, causes)
+    /// Library parse errors retain their complete document; other failures are usage errors.
+    pub(crate) fn parse(error: &crate::cli::CliError) -> Self {
+        let (text, library) = match error {
+            crate::cli::CliError::Var(library) => (String::new(), Some(library.clone())),
+            crate::cli::CliError::Clap(clap) => (
+                clap.render().to_string().trim_end().to_owned(),
+                clap.source()
+                    .and_then(|source| source.downcast_ref::<Error>())
+                    .cloned(),
+            ),
+        };
+        Self::new(library.unwrap_or_else(|| Error::usage(&text).with_message(text)))
     }
 
-    /// The message, its causes, then a render location once.
+    /// The existing render-engine skip applies while walking the full source chain.
     fn chain_text(&self) -> String {
-        let (site, causes) = self.site_and_causes();
-        let mut text = self.error.to_string();
-        for cause in causes {
-            text.push_str(": ");
-            text.push_str(&cause);
+        let site = sc_composer::render_site(&self.error);
+        let mut text = self.error.fields().message.to_owned();
+        let mut source = self.error.source();
+        while let Some(cause) = source {
+            if site.is_none() || !sc_composer::is_render_engine_cause(cause) {
+                text.push_str(": ");
+                text.push_str(&cause.to_string());
+            }
+            source = cause.source();
         }
         if let Some(site) = site {
             text.extend([" (in ", site.as_str(), ")"]);
@@ -133,34 +69,45 @@ impl CommandError {
     }
 }
 
+impl From<Error> for CommandError {
+    fn from(error: Error) -> Self {
+        Self::new(error)
+    }
+}
+
 impl fmt::Display for CommandError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self
-            .error
-            .downcast_ref::<ComposeError>()
-            .is_some_and(|error| {
-                error.class() == sc_composer::codes::VALIDATION && !self.diagnostics.is_empty()
-            })
+        let fields = self.error.fields();
+        let findings = self.error.detail::<sc_composer::ValidationDiagnostics>();
+        if fields.class == sc_composer::codes::VALIDATION
+            && findings.is_some_and(|value| !value.0.is_empty())
         {
-            for (index, diagnostic) in self.diagnostics.iter().enumerate() {
-                if index > 0 {
-                    writeln!(f)?;
+            if let Some(findings) = findings {
+                for (index, diagnostic) in findings.0.iter().enumerate() {
+                    if index > 0 {
+                        writeln!(f)?;
+                    }
+                    write!(
+                        f,
+                        "{}",
+                        crate::commands::compose::format_diagnostic(diagnostic)
+                    )?;
                 }
+            }
+        } else {
+            write!(f, "{}: {}", fields.code.wire(), self.chain_text())?;
+        }
+        if fields.class == sc_composer::codes::RENDER {
+            let chain = sc_composer::include_chain(&self.error);
+            if chain.len() > 1 {
                 write!(
                     f,
-                    "{}",
-                    crate::commands::compose::format_diagnostic(diagnostic)
+                    " | include_chain={}",
+                    sc_composer::include_chain_text(chain)
                 )?;
             }
-        } else if let Some(code) = self.code {
-            write!(f, "{}: {}", code.wire(), self.chain_text())?;
-        } else {
-            write!(f, "{:#}", self.error)?;
         }
-        if let Some(chain) = located_render_include_chain(&self.error) {
-            write!(f, " | include_chain={chain}")?;
-        }
-        for hint in &self.recovery_hints {
+        for hint in &fields.hints {
             write!(f, "\nrecovery: {}", format_recovery_hint(hint))?;
         }
         Ok(())
@@ -169,29 +116,8 @@ impl fmt::Display for CommandError {
 
 impl std::error::Error for CommandError {}
 
-fn format_recovery_hint(hint: &RecoveryHint) -> String {
-    match &hint.kind {
-        RecoveryHintKind::InspectPath { path } => format!(
-            "inspect {}",
-            sc_composer_beads::error::escape_human_text(&path.display().to_string())
-        ),
-        _ => hint.to_string(),
-    }
-}
-
-/// Return the include chain of a render error raised inside an included file,
-/// formatted like validation diagnostics, so text output names it too.
-fn located_render_include_chain(error: &Error) -> Option<String> {
-    let error = error.downcast_ref::<ComposeError>()?;
-    if error.class() != sc_composer::codes::RENDER {
-        return None;
-    }
-    let chain = &error
-        .detail::<sc_composer::RenderLocation>()?
-        .source
-        .as_ref()?
-        .include_chain;
-    (chain.len() > 1).then(|| sc_composer::include_chain_text(chain))
+fn format_recovery_hint(hint: &str) -> String {
+    sc_composer::escape_human_text(hint)
 }
 
 #[cfg(test)]
@@ -218,20 +144,10 @@ mod write_error_tests {
             },
         )
         .unwrap_err();
-        let error = super::CommandError::write_output(native);
-        let envelope: serde_json::Value = serde_json::from_str(
-            &serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
-                serde_json::json!({}),
-                error.diagnostics.clone(),
-            ))
-            .unwrap(),
-        )
-        .unwrap();
-        assert_eq!(
-            envelope["diagnostics"][0]["code"],
-            "ERR_RENDER_APPEND_NO_FINAL_NEWLINE"
-        );
-        assert_eq!(envelope["diagnostics"][0]["path"], serde_json::json!(path));
+        let error = super::CommandError::new(native);
+        let document: serde_json::Value = serde_json::from_str(&error.error.to_json()).unwrap();
+        assert_eq!(document["code"], "ERR_RENDER_APPEND_NO_FINAL_NEWLINE");
+        assert_eq!(document["details"]["path"], serde_json::json!(path));
         let human = error.to_string();
         assert!(!human.contains('\u{202e}'), "{human:?}");
         assert!(
@@ -278,8 +194,8 @@ mod exit_class_tests {
             .iter()
             .chain(sc_compose_config::codes::ALL)
             .collect();
-        assert_eq!(codes.len(), 97);
-        assert_eq!(V190.len(), 97);
+        assert_eq!(codes.len(), 93);
+        assert_eq!(V190.len(), 93);
         for (wire, _, exit, _) in V190 {
             let code = codes
                 .iter()
@@ -300,12 +216,13 @@ mod exit_class_tests {
         }
     }
     #[test]
-    fn wires_are_unique_across_crates() {
+    fn library_codes_none_duplicate_a_standard_wire() {
         assert!(
             sc_error::duplicate_wires(&[
                 sc_composer::codes::ALL,
                 sc_compose_config::codes::ALL,
-                sc_composer_beads::codes::ALL
+                sc_composer_beads::codes::ALL,
+                sc_error::standard::ALL,
             ])
             .is_empty()
         );
@@ -316,6 +233,7 @@ mod exit_class_tests {
             .iter()
             .chain(sc_composer_beads::codes::CLASSES)
             .chain(sc_compose_config::codes::CLASSES)
+            .chain(sc_error::standard::CLASSES)
             .copied()
             .collect();
         assert!(sc_error::uncovered_classes(crate::exit_codes::CLASS_EXIT, &classes).is_empty());
@@ -326,6 +244,126 @@ mod exit_class_tests {
         assert_eq!(
             exit_for(sc_error::Class::new(&OTHER)),
             crate::exit_codes::VALIDATION_OR_RENDER_FAIL
+        );
+    }
+}
+
+#[cfg(test)]
+mod usage_code_tests {
+    use super::CommandError;
+    use crate::cli::parse_cli_from;
+
+    #[test]
+    fn unknown_argument_is_usage() {
+        let error = parse_cli_from(["sc-compose", "render", "--bogus"]).unwrap_err();
+        let error = CommandError::parse(&error);
+        assert_eq!(error.error.code(), sc_error::standard::ERR_USAGE);
+        assert_eq!(error.exit_code, 3);
+    }
+
+    #[test]
+    fn pass_group_misuse_is_usage() {
+        let error = parse_cli_from(["sc-compose", "render", "--pass", "1"]).unwrap_err();
+        assert_eq!(
+            CommandError::parse(&error).error.code(),
+            sc_error::standard::ERR_USAGE
+        );
+    }
+
+    #[test]
+    fn var_without_separator_keeps_the_library_code() {
+        let error = parse_cli_from(["sc-compose", "render", "--var", "bad"]).unwrap_err();
+        let error = CommandError::parse(&error);
+        assert_eq!(error.error.code(), sc_error::standard::ERR_ARGUMENT);
+        let document: serde_json::Value = serde_json::from_str(&error.error.to_json()).unwrap();
+        assert_eq!(document["details"]["argument"]["given"], "bad");
+        assert_eq!(error.exit_code, 3);
+    }
+
+    #[test]
+    fn value_parser_error_keeps_the_library_code_through_clap() {
+        for args in [
+            vec!["sc-compose", "verify", "deployed", "--builtin-var", "bad"],
+            vec!["sc-compose", "bead", "pour", "formula.toml", "--var", "bad"],
+        ] {
+            let error = parse_cli_from(args).unwrap_err();
+            let crate::cli::CliError::Clap(clap) = &error else {
+                panic!("clap parser error");
+            };
+            assert!(
+                std::error::Error::source(clap)
+                    .unwrap()
+                    .is::<sc_error::Error>()
+            );
+            let error = CommandError::parse(&error);
+            assert_eq!(error.error.code(), sc_error::standard::ERR_ARGUMENT);
+            let document: serde_json::Value = serde_json::from_str(&error.error.to_json()).unwrap();
+            assert_eq!(document["details"]["argument"]["given"], "bad");
+        }
+    }
+
+    #[test]
+    fn help_and_version_are_not_failures() {
+        for flag in ["--help", "--version"] {
+            let error = parse_cli_from(["sc-compose", flag])
+                .unwrap_err()
+                .into_clap();
+            assert!(CommandError::is_display(&error));
+            assert_eq!(error.exit_code(), 0);
+        }
+    }
+
+    #[test]
+    fn display_walks_a_three_deep_cause_chain() {
+        let error = sc_error::Error::internal("first").with_source(
+            sc_error::Error::internal("second").with_source(
+                sc_error::Error::internal("third").with_source(sc_error::Error::internal("fourth")),
+            ),
+        );
+        assert_eq!(
+            CommandError::new(error).to_string(),
+            format!(
+                "ERR_INTERNAL: internal error: first: internal error: second: internal error: third: internal error: fourth\nrecovery: {}",
+                sc_error::standard::ERR_INTERNAL.hint()
+            )
+        );
+    }
+
+    #[test]
+    fn display_prints_a_with_hint_only_hint() {
+        let error =
+            sc_error::Error::argument("name", "a name", "bad").with_hint("inspect\nname\u{202e}");
+        let text = CommandError::new(error).to_string();
+        assert!(
+            text.contains("\nrecovery: inspect\\u{000A}name\\u{202E}"),
+            "{text:?}"
+        );
+        assert!(text.contains("\nrecovery: Pass `name` as a name."));
+    }
+
+    #[test]
+    fn printed_hints_equal_the_complete_document_hint_list() {
+        let error = sc_error::Error::argument("name", "a valid name", "bad")
+            .with_hint("review chosen name");
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        let text = CommandError::new(error).to_string();
+        let printed: Vec<_> = text
+            .lines()
+            .skip(1)
+            .map(|line| line.strip_prefix("recovery: ").expect("recovery line"))
+            .collect();
+        assert_eq!(serde_json::json!(printed), document["hints"]);
+        assert_eq!(
+            printed,
+            ["review chosen name", "Pass `name` as a valid name."]
+        );
+    }
+
+    #[test]
+    fn exit_table_covers_standard_classes() {
+        assert!(
+            sc_error::uncovered_classes(crate::exit_codes::CLASS_EXIT, sc_error::standard::CLASSES)
+                .is_empty()
         );
     }
 }

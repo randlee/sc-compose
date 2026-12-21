@@ -47,10 +47,10 @@ sc-compose validate --all --file staged.md.j2 \
 
 Validation failures normally carry `ERR_VAL_MISSING_REQUIRED`,
 `ERR_VAL_MISSING_NESTED_FIELD`, `ERR_VAL_SHAPE_MISMATCH`,
-`ERR_VAL_UNDECLARED_TOKEN`, or another `ERR_VAL_*` diagnostic. Include and
+`ERR_VAL_UNDECLARED_TOKEN`, or another validation diagnostic. Include and
 profile resolution problems can produce `ERR_RESOLVE_NOT_FOUND` or
 `ERR_RESOLVE_AMBIGUOUS`; invalid modes and malformed pass groups use
-`ERR_CONFIG_MODE` or `ERR_CONFIG_PARSE`.
+`ERR_USAGE` or `ERR_ARGUMENT`.
 
 An unrecognized top-level key in the first frontmatter block (for example a
 bare `audience:`) is dropped and reported as `WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY`

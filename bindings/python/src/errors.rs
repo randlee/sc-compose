@@ -5,7 +5,7 @@ use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::PyType;
-use sc_composer::{ComposeError, ExtractionDiagnostic, OutputCheckError, codes, hints};
+use sc_composer::{ComposeError, ExtractionDiagnostic, codes, hints};
 
 #[derive(Default)]
 struct ExceptionDetails {
@@ -97,11 +97,7 @@ pub(crate) fn roots_err(roots: &[String]) -> impl Fn(ComposeError) -> PyErr + '_
 /// Raise any failure as the Python class of its family: the one builder. Message, code, hints,
 /// extraction diagnostic and cause all come from the error; nothing is re-formatted.
 pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
-    let mut error = error.into();
-    // A checked-output failure carries the rejection the caller sees.
-    if let Some(check) = error.detail::<OutputCheckError>() {
-        error = check.clone().into();
-    }
+    let error = error.into();
     let diagnostic = error.detail::<ExtractionDiagnostic>();
     let details = ExceptionDetails {
         diagnostic_kind: diagnostic.map(|diagnostic| crate::wire::enum_string(diagnostic.kind)),
@@ -119,9 +115,23 @@ pub(crate) fn compose_error_to_pyerr(error: impl Into<ComposeError>) -> PyErr {
     attach_error_source(py_error, std::error::Error::source(&error))
 }
 
-/// An argument of the wrong type or shape: the catalog's `ERR_VAL_ARGUMENT`.
-pub(crate) fn validation_error(message: impl std::fmt::Display) -> PyErr {
-    compose_error_to_pyerr(codes::err_val_argument(message))
+/// A Python value that does not satisfy its stated input contract.
+pub(crate) fn validation_error(
+    expected: impl std::fmt::Display,
+    given: impl std::fmt::Display,
+) -> PyErr {
+    compose_error_to_pyerr(sc_error::Error::argument("value", expected, given))
+}
+
+/// Preserve the occurrence text alongside the concrete argument contract.
+pub(crate) fn validation_error_with_message(
+    expected: impl std::fmt::Display,
+    given: impl std::fmt::Display,
+    message: impl std::fmt::Display,
+) -> PyErr {
+    compose_error_to_pyerr(
+        sc_error::Error::argument("value", expected, given).with_message(message.to_string()),
+    )
 }
 
 pub(crate) fn parse_error(error: impl std::fmt::Display) -> PyErr {
@@ -230,7 +240,10 @@ mod tests {
     #[test]
     fn committed_python_overlay_matches_the_class_table() {
         use crate::catalog_json::{CLASS_OVERRIDDEN, assert_snapshot, errors_path, overlay_value};
-        let codes = codes::ALL.iter().chain(sc_compose_config::codes::ALL);
+        let codes = codes::ALL
+            .iter()
+            .chain(sc_compose_config::codes::ALL)
+            .chain(sc_error::standard::ALL);
         let omitted: Vec<_> = CLASS_OVERRIDDEN
             .iter()
             .copied()
@@ -292,6 +305,7 @@ mod tests {
         let classes: Vec<_> = codes::CLASSES
             .iter()
             .chain(sc_compose_config::codes::CLASSES)
+            .chain(sc_error::standard::CLASSES)
             .copied()
             .collect();
         assert!(sc_error::uncovered_classes(exception_table::CLASS_EXCEPTION, &classes).is_empty());
@@ -356,6 +370,56 @@ mod tests {
     }
 
     #[test]
+    fn library_occurrence_hint_precedes_row_hint_exactly_once() {
+        Python::initialize();
+        Python::attach(|py| {
+            let error = codes::err_render_template("controlled render failure")
+                .with_hint("inspect the controlled template");
+            let raised = compose_error_to_pyerr(error);
+            let hints = raised
+                .value(py)
+                .getattr("recovery_hints")
+                .unwrap()
+                .extract::<Vec<String>>()
+                .unwrap();
+            assert_eq!(
+                hints,
+                [
+                    "inspect the controlled template",
+                    "Fix the template at the reported location.",
+                ]
+            );
+        });
+    }
+
+    #[test]
+    fn typed_path_hint_preserves_stored_occurrence_text_once() {
+        Python::initialize();
+        Python::attach(|py| {
+            let missing = temp_root("python-typed-hint").join("missing.json");
+            let error = sc_composer::load_var_file(&missing).unwrap_err();
+            assert!(matches!(
+                &sc_composer::recovery_hints(&error)[0].kind,
+                sc_composer::RecoveryHintKind::InspectPath { path } if path == &missing
+            ));
+            let raised = compose_error_to_pyerr(error);
+            let hints = raised
+                .value(py)
+                .getattr("recovery_hints")
+                .unwrap()
+                .extract::<Vec<String>>()
+                .unwrap();
+            assert_eq!(
+                hints,
+                [
+                    format!("inspect {}", missing.display()),
+                    sc_error::standard::ERR_IO.hint().to_owned(),
+                ]
+            );
+        });
+    }
+
+    #[test]
     fn helper_errors_expose_message_and_code_attributes() {
         Python::initialize();
         Python::attach(|py| {
@@ -376,10 +440,10 @@ mod tests {
                 Some("ERR_VAL_EMPTY".to_owned())
             );
 
-            let argument = validation_error("bad argument");
+            let argument = validation_error_with_message("a string", "int", "bad argument");
             assert_eq!(
                 argument.value(py).get_type().name().unwrap(),
-                "ScValidationError"
+                "ScComposeError"
             );
             assert_eq!(
                 argument
@@ -388,7 +452,7 @@ mod tests {
                     .unwrap()
                     .extract::<Option<String>>()
                     .unwrap(),
-                Some("ERR_VAL_ARGUMENT".to_owned())
+                Some("ERR_ARGUMENT".to_owned())
             );
 
             let err = compose_error_to_pyerr(codes::err_config_parse("bad config"));

@@ -18,16 +18,16 @@ fn global_option_after_subcommand_usage_error_keeps_the_coded_prefix() {
     let root = temp_root("pnz27-c4");
     let (_, stderr) = stderr_of(&["--var", "a=b", "render", "--all"], &root);
     assert!(
-        stderr.starts_with("ERR_CONFIG_PARSE: error: unexpected argument '--var'"),
+        stderr.starts_with("ERR_USAGE: error: unexpected argument '--var'"),
         "{stderr}"
     );
 }
 
 #[test]
-fn frontmatter_init_with_a_missing_parent_reports_the_resolve_not_found_code() {
+fn frontmatter_init_with_a_missing_parent_reports_the_io_code() {
     let root = temp_root("pnz27-c5");
     let (_, stderr) = stderr_of(&["frontmatter-init", "--file", "nodir/x.md"], &root);
-    assert!(stderr.starts_with("ERR_RESOLVE_NOT_FOUND:"), "{stderr}");
+    assert!(stderr.starts_with("ERR_IO:"), "{stderr}");
 }
 
 #[test]
@@ -142,7 +142,7 @@ fn invalid_var_name_is_named_once_with_the_config_parse_code() {
     write_file(&root.join("m.md"), "x");
     let (_, stderr) = stderr_of(&["render", "--file", "m.md", "--var", "a b=1"], &root);
     let line = stderr.lines().next().unwrap();
-    assert!(line.starts_with("ERR_CONFIG_PARSE:"), "{line}");
+    assert!(line.starts_with("ERR_ARGUMENT:"), "{line}");
     assert_eq!(line.matches("a b").count(), 1, "{line}");
 }
 
@@ -330,30 +330,35 @@ fn unbound_variable_in_an_included_file_is_reported_at_its_token() {
 }
 
 #[test]
-fn json_causes_never_repeat_the_message_or_the_engine_location() {
+fn json_causes_preserve_engine_details_without_rewriting_the_message() {
     let root = temp_root("pnz27-fuzz15");
     write_file(&root.join("syntax.md"), "x {{ a b }}\n");
     write_file(&root.join("filter.md"), "{{ a|nosuch }}\n");
     write_file(&root.join("nested.md"), "ok\n@<inner.md>\n");
     write_file(&root.join("inner.md"), "q\n{{ nope( }}\n");
     write_file(&root.join("raise.md"), "{{ raise_exception(\"boom\") }}\n");
-    let cases: [(&str, serde_json::Value); 4] = [
-        ("syntax.md", serde_json::Value::Null),
-        ("filter.md", serde_json::Value::Null),
-        ("nested.md", serde_json::Value::Null),
-        (
-            "raise.md",
-            serde_json::json!(["template raised an exception"]),
-        ),
+    let cases = [
+        ("syntax.md", "syntax error:"),
+        ("filter.md", "unknown filter:"),
+        ("nested.md", "syntax error:"),
+        ("raise.md", "invalid operation: boom (in raise.md:1)"),
     ];
-    for (file, causes) in cases {
+    for (file, cause_prefix) in cases {
         let output = sc_compose()
             .current_dir(&root)
             .args(["render", "--file", file, "--json"])
             .run();
         let value = support::parse_stdout(&output);
         let diagnostic = &value["diagnostics"][0];
-        assert_eq!(diagnostic["cause"], causes, "{file}: {value}");
+        assert_eq!(diagnostic["schema"], "sc-error/1");
+        let source_links = diagnostic["cause"].as_array().unwrap();
+        assert_eq!(
+            source_links.len(),
+            if file.contains("raise") { 2 } else { 1 },
+            "{file}: {value}"
+        );
+        let cause = source_links[0]["message"].as_str().unwrap();
+        assert!(cause.starts_with(cause_prefix), "{file}: {cause}");
         let message = diagnostic["message"].as_str().unwrap();
         assert!(!message.contains("(in "), "{file}: {message}");
     }
@@ -392,7 +397,7 @@ fn mismatched_xml_end_tag_names_the_parser_error_once() {
     let cause = "expected `</b>`, but `</a>` was found";
     assert_eq!(
         value["diagnostics"][0]["cause"],
-        serde_json::json!([cause]),
+        serde_json::json!([{"message":cause}]),
         "{value}"
     );
     assert!(

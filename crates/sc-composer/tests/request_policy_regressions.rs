@@ -129,7 +129,7 @@ fn all_render_checks_group_count_but_validation_does_not() {
     assert!(
         sc_composer::diagnostics(&error)
             .iter()
-            .any(|d| d.code == sc_composer::codes::ERR_CONFIG_PARSE)
+            .any(|d| d.code == sc_error::standard::ERR_ARGUMENT)
     );
 }
 struct RemoveIncluded(PathBuf);

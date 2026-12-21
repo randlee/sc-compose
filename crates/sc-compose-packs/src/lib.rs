@@ -20,25 +20,41 @@ pub type PackError = sc_error::Error;
 
 type Result<T> = std::result::Result<T, PackError>;
 
-fn review(key: &str) -> RecoveryHints {
-    RecoveryHints(vec![RecoveryHint::new(
-        RecoveryHintKind::ReviewConfiguration {
-            key: key.to_owned(),
-        },
-    )])
+fn review(error: PackError, key: &str) -> PackError {
+    with_recovery(
+        error,
+        RecoveryHints(vec![RecoveryHint::new(
+            RecoveryHintKind::ReviewConfiguration {
+                key: key.to_owned(),
+            },
+        )]),
+    )
 }
 
-fn ctx<'a, E: std::error::Error + Send + Sync + 'static>(
-    template: &'a str,
-    args: &'a [&'a dyn Display],
-) -> impl FnOnce(E) -> PackError + 'a {
-    move |error| {
-        let message = sc_error::fill(template, args);
-        let error_value = if (&error as &dyn std::error::Error).is::<std::io::Error>() {
-            sc_composer::codes::err_config_read(&message)
-        } else {
-            sc_composer::codes::err_config_parse(&message)
+fn with_recovery(mut error: PackError, hints: RecoveryHints) -> PackError {
+    for hint in &hints.0 {
+        let text = match &hint.kind {
+            RecoveryHintKind::InspectPath { path } => format!("inspect {}", path.display()),
+            _ => hint.to_string(),
         };
-        error_value.with_source(error)
+        error = error.with_hint(text);
+    }
+    error.with_detail(hints)
+}
+
+fn ctx(path: &std::path::Path) -> impl FnOnce(std::io::Error) -> PackError + '_ {
+    move |error| sc_error::Error::io(path, error)
+}
+
+fn config_parse(path: &std::path::Path, message: impl Display) -> PackError {
+    sc_composer::codes::err_config_parse(message).with_field("path", path)
+}
+
+pub(crate) fn parse_file<'a, E: Into<Box<dyn std::error::Error + Send + Sync>>>(
+    path: &'a std::path::Path,
+    template: &'static str,
+) -> impl Fn(E) -> sc_error::Error + 'a {
+    move |source| {
+        config_parse(path, sc_error::fill(template, &[&path.display()])).with_source(source)
     }
 }

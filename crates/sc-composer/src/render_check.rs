@@ -1,6 +1,6 @@
 //! Format-aware checks that must complete before rendered output is emitted.
 
-use crate::messages::{AFTER_RENDER_PASS, EXPLICIT_CALLER_VALUES, FAILED_TO_READ_2};
+use crate::messages::{AFTER_RENDER_PASS, EXPLICIT_CALLER_VALUES};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::Write;
@@ -34,10 +34,11 @@ pub fn check_composed_output(
     };
     checked.map_err(|error| {
         let error = error.with_failing_pass(result.failing_pass);
-        crate::validation::validation_error(error.diagnostics.clone())
+        let diagnostics = error.diagnostics.clone();
+        error
+            .into_error()
             .with_class(crate::codes::VALIDATION)
-            .with_detail(error.clone())
-            .with_source(error)
+            .with_detail(crate::ValidationDiagnostics(diagnostics))
     })
 }
 
@@ -104,12 +105,7 @@ impl RenderCheckMeta {
         let meta = Self::for_template(template);
         let mode = if meta.output_format == OutputFormat::Json {
             let source = std::fs::read_to_string(template).map_err(|error| {
-                crate::codes::err_config_read(sc_error::fill(
-                    FAILED_TO_READ_2,
-                    &[&template.display()],
-                ))
-                .with_source(error)
-                .with_recovery_hint(crate::RecoveryHint::new(
+                sc_error::Error::io(template, error).with_recovery_hint(crate::RecoveryHint::new(
                     crate::RecoveryHintKind::InspectPath {
                         path: template.to_owned(),
                     },
@@ -338,17 +334,40 @@ impl fmt::Display for OutputCheckError {
 
 impl std::error::Error for OutputCheckError {}
 
-impl From<OutputCheckError> for sc_error::Error {
-    /// The first diagnostic's code and redacted message; the rejection is the cause.
-    fn from(error: OutputCheckError) -> Self {
-        match error.diagnostics.first() {
+impl OutputCheckError {
+    /// Convert this rejection to the shared error while retaining its path,
+    /// location, typed diagnostics, and complete source.
+    #[must_use]
+    pub fn into_error(self) -> sc_error::Error {
+        let error = self;
+        let mut shared = match error.diagnostics.first() {
             Some(diagnostic) => {
-                Self::from_code(diagnostic.code, &diagnostic.message).with_source(error)
+                let mut shared = sc_error::Error::from_code(diagnostic.code, &diagnostic.message);
+                if let Some(path) = &diagnostic.path {
+                    shared = shared.with_field("path", path.as_path());
+                }
+                shared.with_detail(crate::RenderLocation {
+                    template_name: None,
+                    line: diagnostic.line,
+                    column: diagnostic.column,
+                    line_text: None,
+                    source: diagnostic
+                        .path
+                        .as_ref()
+                        .zip(diagnostic.line)
+                        .map(|(path, line)| crate::SourceLocation {
+                            path: path.clone(),
+                            line,
+                            include_chain: diagnostic.include_chain.clone(),
+                        }),
+                    pass_input_path: diagnostic.path.clone(),
+                    pass: None,
+                })
             }
-            None => {
-                Self::internal("checked-render rejection carries no diagnostic").with_source(error)
-            }
-        }
+            None => sc_error::Error::internal("checked-render rejection carries no diagnostic"),
+        };
+        shared = shared.with_detail(error.clone());
+        shared.with_source(error)
     }
 }
 

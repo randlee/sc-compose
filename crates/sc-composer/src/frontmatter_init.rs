@@ -15,11 +15,7 @@ pub fn frontmatter_init(
     force: bool,
     dry_run: bool,
 ) -> Result<FrontmatterInitResult, ComposeError> {
-    let edit = crate::template_edit::TemplateEdit::load(
-        path.as_ref(),
-        force,
-        crate::codes::ERR_RESOLVE_NOT_FOUND,
-    )?;
+    let edit = crate::template_edit::TemplateEdit::load(path.as_ref(), force)?;
     let parsed = &edit.parsed;
     let discovered = discover_tokens(parsed.body())
         .into_iter()

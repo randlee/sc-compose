@@ -1,6 +1,6 @@
 //! Shared YAML serialization for generated template headers.
 
-use crate::{ComposeError, codes};
+use crate::ComposeError;
 use serde::ser::{SerializeMap, Serializer};
 use std::collections::BTreeMap;
 
@@ -39,7 +39,7 @@ impl serde::Serialize for TemplateHeader {
 
 pub(crate) fn serialize_header(value: &impl serde::Serialize) -> Result<String, ComposeError> {
     serde_yaml::to_string(value).map_err(|error| {
-        codes::err_config_parse("failed to serialize template-init header").with_source(error)
+        sc_error::Error::internal("failed to serialize template-init header").with_source(error)
     })
 }
 

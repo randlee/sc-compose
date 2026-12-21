@@ -1,7 +1,4 @@
-use crate::messages::{
-    INDEX_INSPECT, INDEX_INVALID_METADATA, INDEX_MISSING_EVIDENCE, INDEX_OUTPUT,
-    INDEX_PARSE_METADATA, INDEX_READ_METADATA, REPORT_ID_DOES,
-};
+use crate::messages::{INDEX_INVALID_METADATA, INDEX_OUTPUT, INDEX_PARSE_METADATA, REPORT_ID_DOES};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -37,10 +34,11 @@ impl ReportIndexEntry {
                 .map(|path| path.display().to_string())
                 .collect::<Vec<_>>()
                 .join(", ");
-            Err(sc_composer::codes::err_config_parse(sc_error::fill(
-                INDEX_MISSING_EVIDENCE,
-                &[&self.report_id, &paths],
-            )))
+            Err(sc_error::Error::argument(
+                "report evidence",
+                "every file the report lists",
+                &paths,
+            ))
         }
     }
 }
@@ -110,21 +108,25 @@ fn index_entry(
     if missing_paths.is_empty() {
         let metadata = read_metadata(root, &report.metadata)?;
         if metadata.report_id != report.id {
-            return Err(sc_composer::codes::err_config_parse(sc_error::fill(
-                INDEX_INVALID_METADATA,
-                &[
-                    &root.join(&report.metadata).display(),
-                    &sc_error::fill(REPORT_ID_DOES, &[&metadata.report_id, &report.id]),
-                ],
-            )));
+            return Err(crate::error::config_parse(
+                &root.join(&report.metadata),
+                sc_error::fill(
+                    INDEX_INVALID_METADATA,
+                    &[
+                        &root.join(&report.metadata).display(),
+                        &sc_error::fill(REPORT_ID_DOES, &[&metadata.report_id, &report.id]),
+                    ],
+                ),
+            ));
         }
         let report_root = latest_report_root(&report.id);
         for artifact in &metadata.artifacts {
             validate_artifact(Path::new(artifact), &report_root).map_err(|source| {
-                crate::error::config(
+                crate::error::config_parse(
+                    &root.join(&report.metadata),
                     sc_error::fill(INDEX_OUTPUT, &[&root.join(&report.metadata).display()]),
-                    source,
                 )
+                .with_source(source)
             })?;
         }
         status = Some(metadata.status);
@@ -152,25 +154,14 @@ fn index_entry(
 
 fn evidence_exists(root: &Path, relative: &Path) -> Result<bool, crate::ReportsError> {
     let path = root.join(relative);
-    path.try_exists().map_err(|source| {
-        crate::error::config(sc_error::fill(INDEX_INSPECT, &[&path.display()]), source)
-    })
+    path.try_exists()
+        .map_err(|source| sc_error::Error::io(&path, source))
 }
 
 fn read_metadata(root: &Path, relative_path: &Path) -> Result<ReportMetadata, crate::ReportsError> {
     let path = root.join(relative_path);
-    let bytes = std::fs::read(&path).map_err(|source| {
-        crate::error::config(
-            sc_error::fill(INDEX_READ_METADATA, &[&path.display()]),
-            source,
-        )
-    })?;
-    serde_json::from_slice(&bytes).map_err(|source| {
-        crate::error::config(
-            sc_error::fill(INDEX_PARSE_METADATA, &[&path.display()]),
-            source,
-        )
-    })
+    let bytes = std::fs::read(&path).map_err(|source| sc_error::Error::io(&path, source))?;
+    serde_json::from_slice(&bytes).map_err(crate::error::parse_file(&path, INDEX_PARSE_METADATA))
 }
 
 #[cfg(test)]

@@ -67,8 +67,9 @@ pub fn finalize_report_outputs(
     let metadata = metadata::build(request, produced_at.clone(), &latest_artifacts);
     crate::path_utils::write_creating_parent(
         &root.join(&metadata_path),
-        &serde_json::to_vec_pretty(&metadata)
-            .map_err(|source| crate::error::config(REPORT_SERIALIZE_METADATA.to_owned(), source))?,
+        &serde_json::to_vec_pretty(&metadata).map_err(|source| {
+            sc_error::Error::internal(REPORT_SERIALIZE_METADATA).with_source(source)
+        })?,
     )?;
     let archived_artifacts = if request.archive {
         materialization::archive_artifacts(
@@ -204,8 +205,8 @@ mod tests {
             archive: false,
         };
         let error = super::finalize_report_outputs(&root, &request).unwrap_err();
-        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
-        assert_eq!(error.class(), sc_composer::codes::CONFIG);
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+        assert_eq!(error.class(), sc_error::standard::ARGUMENT);
         let latest_report_root = super::layout::latest_report_root("demo");
         assert_eq!(
             error.to_string(),
@@ -366,27 +367,29 @@ mod tests {
             .format(&time::macros::format_description!("[hour]"))
             .unwrap_err();
         let errors = [
-            crate::error::config(crate::messages::REPORT_TIME_FORMAT.to_owned(), format_error),
+            sc_error::Error::internal(crate::messages::REPORT_TIME_FORMAT)
+                .with_message(crate::messages::REPORT_TIME_FORMAT)
+                .with_source(format_error),
             super::layout::validate_report_id("bad/id").unwrap_err(),
             crate::error::write(Path::new("dir"), std::io::Error::other("create")),
             crate::error::render_write(
+                Path::new("to"),
                 sc_error::fill(crate::messages::REPORT_COPY_ARTIFACT, &[&"from", &"to"]),
                 std::io::Error::other("copy cause"),
             ),
             crate::error::write(Path::new("metadata"), std::io::Error::other("write cause")),
-            crate::error::config(
-                crate::messages::REPORT_SERIALIZE_METADATA.to_owned(),
-                serialize_error,
-            ),
+            sc_error::Error::internal(crate::messages::REPORT_SERIALIZE_METADATA)
+                .with_message(crate::messages::REPORT_SERIALIZE_METADATA)
+                .with_source(serialize_error),
         ];
         let expected = [
             (
                 "failed to format report timestamp",
-                sc_composer::codes::ERR_CONFIG_PARSE,
+                sc_error::standard::ERR_INTERNAL,
             ),
             (
-                "invalid report output path bad/id: report id must be one normal path component",
-                sc_composer::codes::ERR_CONFIG_PARSE,
+                "argument `report output path` must be one normal path component; got bad/id",
+                sc_error::standard::ERR_ARGUMENT,
             ),
             ("failed to write dir", sc_composer::codes::ERR_RENDER_WRITE),
             (
@@ -399,25 +402,18 @@ mod tests {
             ),
             (
                 "failed to serialize report metadata",
-                sc_composer::codes::ERR_CONFIG_PARSE,
+                sc_error::standard::ERR_INTERNAL,
             ),
         ];
         for (error, (message, code)) in errors.into_iter().zip(expected) {
             assert_eq!(error.to_string(), message);
             assert_eq!(error.code(), code);
+            assert_eq!(error.class(), code.class());
             assert_eq!(
-                error.class(),
-                if code == sc_composer::codes::ERR_RENDER_WRITE {
-                    sc_composer::codes::RENDER
-                } else {
-                    sc_composer::codes::CONFIG
-                }
+                std::error::Error::source(&error).is_some(),
+                code != sc_error::standard::ERR_ARGUMENT,
+                "{message}"
             );
-            if code == sc_composer::codes::ERR_RENDER_WRITE
-                || !message.starts_with("invalid report")
-            {
-                assert!(std::error::Error::source(&error).is_some());
-            }
         }
     }
     #[test]

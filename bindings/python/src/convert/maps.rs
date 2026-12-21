@@ -5,7 +5,7 @@ use sc_composer::{InputValue, MetadataValue, VariableName};
 
 use crate::convert::helpers::{expect_dict, extract_string_key};
 use crate::convert::values::py_to_json_value;
-use crate::errors::validation_error;
+use crate::errors::validation_error_with_message;
 
 pub(crate) fn extract_string_map(
     value: &Bound<'_, PyAny>,
@@ -30,7 +30,9 @@ pub(crate) fn extract_var_map(
     let mut vars = BTreeMap::new();
     for (key, value) in dict.iter() {
         let key = extract_string_key(&key, "variable names must be strings")?;
-        let variable = VariableName::new(key.clone()).map_err(validation_error)?;
+        let variable = VariableName::new(key.clone()).map_err(|error| {
+            validation_error_with_message("a non-empty variable identifier", &key, error)
+        })?;
         let input = py_to_json_value(&value)?;
         vars.insert(variable, input);
     }

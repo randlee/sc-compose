@@ -28,14 +28,14 @@ fn wrong_store_operations_return_errors_without_touching_the_filesystem() {
         .expect_err("wrong store kind must fail");
     assert_eq!(
         examples.get_template("anything").unwrap_err().code(),
-        sc_composer::codes::ERR_CONFIG_PARSE
+        sc_error::standard::ERR_ARGUMENT
     );
     assert_eq!(
         examples
             .add(Path::new("missing-source"), None)
             .unwrap_err()
             .code(),
-        sc_composer::codes::ERR_CONFIG_PARSE
+        sc_error::standard::ERR_ARGUMENT
     );
 }
 
@@ -70,20 +70,25 @@ fn collision_invalidates_every_example_lookup() {
 #[cfg(unix)]
 #[test]
 fn symlink_loop_is_not_a_missing_store_or_pack() {
-    use sc_composer::codes;
     let root = temp_root("pack-test");
     std::os::unix::fs::symlink("loop", root.join("loop")).unwrap();
     let examples = TemplateStore::examples(root.join("loop"));
-    assert_eq!(examples.list().unwrap_err().code(), codes::ERR_CONFIG_READ);
+    assert_eq!(
+        examples.list().unwrap_err().code(),
+        sc_error::standard::ERR_IO
+    );
     assert_eq!(
         examples.get_example("name").unwrap_err().code(),
-        codes::ERR_CONFIG_READ
+        sc_error::standard::ERR_IO
     );
     let templates = TemplateStore::templates(root.to_path_buf());
-    assert_eq!(templates.list().unwrap_err().code(), codes::ERR_CONFIG_READ);
+    assert_eq!(
+        templates.list().unwrap_err().code(),
+        sc_error::standard::ERR_IO
+    );
     let error = templates.get_template("loop").unwrap_err();
-    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_READ);
-    assert_eq!(error.code(), codes::ERR_CONFIG_READ);
+    assert_eq!(error.code(), sc_error::standard::ERR_IO);
+    assert_eq!(error.code(), sc_error::standard::ERR_IO);
 }
 
 #[test]
@@ -96,6 +101,13 @@ fn recovery_distinguishes_collisions_missing_and_multiple_templates() {
         std::fs::write(examples.join(name), "hello").unwrap();
     }
     let collision = TemplateStore::examples(examples).list().unwrap_err();
+    assert_eq!(
+        collision.fields().hints,
+        [
+            "review configuration: rename one colliding example".to_owned(),
+            codes::ERR_CONFIG_PACK_NOT_RENDERABLE.hint().to_owned(),
+        ]
+    );
     let hints = sc_composer::recovery_hints(&collision);
     assert!(
         matches!(&hints[0].kind, RecoveryHintKind::ReviewConfiguration { key } if key.contains("rename"))
@@ -160,7 +172,7 @@ fn template_import_rejects_nested_and_accepts_top_level_file_symlinks() {
     let store = TemplateStore::templates(store_root.clone());
     assert_eq!(
         store.add(&source, Some("nested")).unwrap_err().code(),
-        sc_composer::codes::ERR_CONFIG_PARSE
+        sc_error::standard::ERR_ARGUMENT
     );
     assert!(!store_root.join("nested").exists());
     let imported = store
@@ -195,7 +207,7 @@ fn store_operations_preserve_specific_error_classifications() {
     ));
     assert_eq!(
         store.get_template("../invalid").unwrap_err().code(),
-        sc_composer::codes::ERR_CONFIG_PARSE
+        sc_error::standard::ERR_ARGUMENT
     );
     let broken = store.source_dir.join("broken");
     std::fs::create_dir(&broken).unwrap();
@@ -225,5 +237,65 @@ fn settings_select_template_and_example_store_roots() {
             .unwrap()
             .source_dir,
         std::path::Path::new("data-root/examples")
+    );
+}
+
+#[test]
+fn config_parse_from_a_file_carries_a_path() {
+    let root = temp_root("pack-manifest-parse-path");
+    let pack = root.join("broken");
+    std::fs::create_dir(&pack).unwrap();
+    std::fs::write(pack.join("main.j2"), "body").unwrap();
+    let manifest = pack.join("template.json");
+    let store = TemplateStore::templates(root.to_path_buf());
+    for contents in ["{", r#"{"input_defaults":{"bad key":null}}"#] {
+        std::fs::write(&manifest, contents).unwrap();
+        let error = store.get_template("broken").unwrap_err();
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(
+            document["details"]["path"],
+            manifest.to_string_lossy().as_ref()
+        );
+    }
+}
+
+#[test]
+fn pack_refusal_fields_keep_occurrence_and_catalog_hints() {
+    use sc_composer::{RecoveryHintKind, codes};
+
+    let root = temp_root("pack-refusal-hints");
+    let store_root = root.join("templates");
+    std::fs::create_dir_all(store_root.join("empty")).unwrap();
+    let store = TemplateStore::templates(store_root.clone());
+    let empty = store.get_template("empty").unwrap_err();
+    assert_eq!(
+        empty.fields().hints,
+        [
+            "review configuration: add a root .j2 file".to_owned(),
+            codes::ERR_CONFIG_PACK_NOT_RENDERABLE.hint().to_owned(),
+        ]
+    );
+    assert!(matches!(
+        &sc_composer::recovery_hints(&empty)[0].kind,
+        RecoveryHintKind::ReviewConfiguration { key } if key == "add a root .j2 file"
+    ));
+
+    let source = root.join("source.j2");
+    std::fs::write(&source, "hello").unwrap();
+    let exists = store.add(&source, Some("empty")).unwrap_err();
+    let destination = store_root.join("empty");
+    assert_eq!(
+        exists.fields().hints,
+        [
+            format!("inspect {}", destination.display()),
+            "review configuration: delete the existing template or use a different name".to_owned(),
+            codes::ERR_CONFIG_TEMPLATE_EXISTS.hint().to_owned(),
+        ]
+    );
+    let typed = sc_composer::recovery_hints(&exists);
+    assert_eq!(typed.len(), 2);
+    assert!(
+        matches!(&typed[0].kind, RecoveryHintKind::InspectPath { path } if path == &destination)
     );
 }

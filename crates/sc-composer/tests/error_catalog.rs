@@ -5,6 +5,7 @@ pub mod catalog_json;
 
 #[test]
 fn committed_catalog_matches_the_linked_catalog() {
+    assert!(sc_error::empty_hints(&[sc_composer::codes::ALL]).is_empty());
     catalog_json::assert_snapshot(
         &catalog_json::errors_path(env!("CARGO_MANIFEST_DIR"), "sc-composer.errors.json"),
         &catalog_json::catalog_value(&sc_composer::codes::CATALOG),
@@ -48,4 +49,15 @@ fn sc_error_schema_required_keys_match_the_document() {
         assert!(offset >= previous, "key order: {key}");
         previous = offset;
     }
+}
+
+#[test]
+fn config_parse_from_a_file_carries_a_path() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("variables.yaml");
+    std::fs::write(&path, "name: [\n").unwrap();
+    let error = sc_composer::load_var_file(&path).unwrap_err();
+    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
+    let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+    assert_eq!(document["details"]["path"], path.to_string_lossy().as_ref());
 }

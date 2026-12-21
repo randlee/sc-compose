@@ -420,7 +420,7 @@ fn templates_render_json_reports_pack_not_renderable_code() {
 }
 
 #[test]
-fn init_missing_root_json_reports_config_parse() {
+fn init_missing_root_json_reports_io() {
     let root_fixture = temp_root("init-missing-root-json");
     let root = root_fixture.join("missing");
 
@@ -436,5 +436,5 @@ fn init_missing_root_json_reports_config_parse() {
         output.stderr.is_empty(),
         "--json must not emit console log noise"
     );
-    crate::support::json_err(&output, 3, "ERR_CONFIG_PARSE");
+    crate::support::json_err(&output, 3, "ERR_IO");
 }

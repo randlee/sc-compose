@@ -1,10 +1,11 @@
-use anyhow::anyhow;
-use sc_composer::{CompositionObserver, RecoveryHint, RecoveryHintKind, to_forward_slash};
+use sc_composer::{
+    CompositionObserver, RecoveryHint, RecoveryHintKind, RecoveryHints, to_forward_slash,
+};
 
 use crate::CommandError;
 use crate::cli::ExamplesArgs;
 use crate::commands::compose::execute_render;
-use crate::commands::{pack_not_found_error, store_root_error};
+use crate::commands::pack_not_found_error;
 use crate::render_request::{build_named_request, read_block_pair};
 use sc_compose_packs::{StoreKind, TemplateStore, load_examples, suggest};
 
@@ -12,9 +13,15 @@ fn examples_store(
     context: &crate::config_context::CommandContext,
 ) -> Result<TemplateStore, CommandError> {
     TemplateStore::from_settings(&context.settings, StoreKind::Examples).ok_or_else(|| {
-        store_root_error(
-            anyhow!("failed to determine executable directory"),
-            sc_compose_config::DATA_DIR_ENV,
+        CommandError::with_exit(
+            sc_error::Error::internal("failed to determine executable directory")
+                .with_hint("review configuration: set SC_COMPOSE_DATA_DIR")
+                .with_detail(RecoveryHints(vec![RecoveryHint::new(
+                    RecoveryHintKind::ReviewConfiguration {
+                        key: "set SC_COMPOSE_DATA_DIR".into(),
+                    },
+                )])),
+            crate::exit_codes::USAGE_FAIL,
         )
     })
 }
@@ -77,12 +84,15 @@ fn example_not_found(store: &TemplateStore, name: &str) -> CommandError {
     let Some(suggestion) = suggestion else {
         return pack_not_found_error("example", name, "sc-compose examples list");
     };
-    CommandError::coded_with_hints(
-        anyhow!("example pack `{name}` was not found; did you mean `{suggestion}`?"),
-        sc_composer::codes::ERR_CONFIG_PACK_NOT_FOUND,
-        vec![RecoveryHint::new(RecoveryHintKind::RunCommand {
-            command: "sc-compose examples list".to_owned(),
-        })],
+    let hint = RecoveryHint::new(RecoveryHintKind::RunCommand {
+        command: "sc-compose examples list".into(),
+    });
+    CommandError::new(
+        sc_composer::codes::err_config_pack_not_found(format!(
+            "example pack `{name}` was not found; did you mean `{suggestion}`?"
+        ))
+        .with_hint(hint.to_string())
+        .with_detail(RecoveryHints(vec![hint])),
     )
 }
 
@@ -113,18 +123,13 @@ mod injected_settings_tests {
         };
         let error = super::examples_store(&context).unwrap_err();
         assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
-        assert_eq!(error.code, Some(sc_composer::codes::ERR_CONFIG_PARSE));
-        assert!(matches!(&error.recovery_hints[0].kind,
+        assert_eq!(error.error.code(), sc_error::standard::ERR_INTERNAL);
+        assert!(
+            matches!(&error.error.detail::<sc_composer::RecoveryHints>().unwrap().0[0].kind,
             sc_composer::RecoveryHintKind::ReviewConfiguration { key }
-                if key == "set SC_COMPOSE_DATA_DIR"));
-        let envelope: serde_json::Value = serde_json::from_str(
-            &serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
-                serde_json::json!({}),
-                error.diagnostics,
-            ))
-            .unwrap(),
-        )
-        .unwrap();
-        assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+                if key == "set SC_COMPOSE_DATA_DIR")
+        );
+        let document: serde_json::Value = serde_json::from_str(&error.error.to_json()).unwrap();
+        assert_eq!(document["code"], "ERR_INTERNAL");
     }
 }

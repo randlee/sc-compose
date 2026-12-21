@@ -126,18 +126,18 @@ The bundled `release-checklist` example shows the pattern
 
 ## Common failures
 
-- `ERR_CONFIG_MODE` means the selected file/profile mode does not match the
+- `ERR_USAGE` means the selected file/profile mode does not match the
   supplied arguments.
 - `ERR_RESOLVE_NOT_FOUND` or `ERR_RESOLVE_AMBIGUOUS` means the template or
   profile could not be resolved uniquely.
 - `ERR_VAL_MISSING_REQUIRED`, `ERR_VAL_UNDECLARED_TOKEN`, and related
-  `ERR_VAL_*` diagnostics identify input or strict-validation failures.
+  validation diagnostics identify input or strict-validation failures.
 - `ERR_RENDER_TEMPLATE` identifies a template syntax or engine evaluation failure.
 - `ERR_RENDER_RAISED` means the template called `raise_exception(msg)`; the
   message is the template's own text.
 - `ERR_RENDER_WRITE` identifies an output-file, standard-output, append-lock
   or append-write failure. Invalid option combinations and malformed pass groups use
-  `ERR_CONFIG_PARSE`.
+  `ERR_USAGE`.
 - `WARN_JSON_LEGACY_ESCAPE_MODE` identifies a quoted-placeholder shape or
   explicit legacy mode that should be migrated to bare placeholders and
   `auto`. `ERR_JSON_ESCAPE_MODE_NON_JSON` means a JSON mode was selected for a

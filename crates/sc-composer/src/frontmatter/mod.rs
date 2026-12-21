@@ -181,7 +181,7 @@ mod tests {
         let error =
             parse_template_document("---\npass: 2\n---\n---\npass: 2\n---\nbody").unwrap_err();
 
-        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
+        assert_eq!(error.code(), crate::codes::ERR_VAL_DUPLICATE);
     }
 
     #[test]

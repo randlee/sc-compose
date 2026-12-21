@@ -26,14 +26,14 @@ prints the resolved path and each searched candidate.
 
 ## Common failures
 
-- `ERR_CONFIG_MODE` is returned when resolve is requested in file mode; use
+- `ERR_USAGE` is returned when resolve is requested in file mode; use
   `--mode profile`.
 - `ERR_RESOLVE_NOT_FOUND` means no profile candidate matched the requested
   identity. Check `--root`, `--kind`, `--agent`, and `--runtime`.
 - `ERR_RESOLVE_AMBIGUOUS` means more than one candidate matched and the
   profile identity needs to be made more specific.
-- Malformed configuration or invalid CLI combinations use
-  `ERR_CONFIG_PARSE`.
+- Malformed file contents use `ERR_CONFIG_PARSE`; invalid CLI combinations use
+  `ERR_USAGE` and invalid library values use `ERR_ARGUMENT`.
 
 The search trace in JSON mode is useful for diagnosing repository-layout
 problems while keeping output safe for scripts.

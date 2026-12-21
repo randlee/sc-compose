@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::messages::{SOURCE_ENTRY_METADATA, SOURCE_ENTRY_READ};
+use crate::messages::SOURCE_ENTRY_METADATA;
 use crate::reporting::mermaid::render_mermaid;
 use crate::reporting::spec::parse_report_spec;
 
@@ -31,10 +31,11 @@ fn invalid_metadata<E: Into<Box<dyn std::error::Error + Send + Sync>>>(
     path: &Path,
 ) -> impl Fn(E) -> crate::ReportsError + '_ {
     move |source| {
-        crate::error::config(
+        crate::error::config_parse(
+            path,
             sc_error::fill(SOURCE_ENTRY_METADATA, &[&path.display()]),
-            source.into(),
         )
+        .with_source(source)
     }
 }
 
@@ -44,13 +45,10 @@ impl SourceEntry {
         source_path: &Path,
         output_path: PathBuf,
     ) -> Result<Self, crate::ReportsError> {
-        let raw_source = std::fs::read_to_string(absolute_source_path).map_err(|source| {
-            crate::error::config(
-                sc_error::fill(SOURCE_ENTRY_READ, &[&source_path.display()]),
-                source,
-            )
-        })?;
-        let (metadata, sets, body) = parse_metadata(source_path, &raw_source)?;
+        let raw_source = std::fs::read_to_string(absolute_source_path)
+            .map_err(|source| sc_error::Error::io(absolute_source_path, source))?;
+        let (metadata, sets, body) = parse_metadata(source_path, &raw_source)
+            .map_err(|error| error.with_field("path", absolute_source_path))?;
 
         Ok(Self {
             record: SourceEntryRecord {
@@ -72,10 +70,18 @@ fn parse_metadata(
     if source_path.extension().and_then(|value| value.to_str()) == Some("toml")
         && let Some(spec) = parse_report_spec(raw_source).map_err(invalid_metadata(source_path))?
     {
-        let metadata = spec
-            .report_metadata()
-            .map_err(invalid_metadata(source_path))?;
-        let body = render_mermaid(&spec).map_err(invalid_metadata(source_path))?;
+        let metadata = spec.report_metadata().map_err(|error| {
+            crate::error::classify(
+                error,
+                &sc_error::fill(SOURCE_ENTRY_METADATA, &[&source_path.display()]),
+            )
+        })?;
+        let body = render_mermaid(&spec).map_err(|error| {
+            crate::error::classify(
+                error,
+                &sc_error::fill(SOURCE_ENTRY_METADATA, &[&source_path.display()]),
+            )
+        })?;
         return Ok((metadata, spec.sets(), body));
     }
     if let Some((metadata_text, body)) = parse_block_comment_metadata(raw_source)

@@ -10,8 +10,7 @@ pub(crate) mod templates;
 pub(crate) mod verify;
 pub(crate) mod workspace;
 
-use anyhow::anyhow;
-use sc_composer::{RecoveryHint, RecoveryHintKind};
+use sc_composer::{RecoveryHint, RecoveryHintKind, RecoveryHints};
 
 use crate::{CommandError, print_json};
 use sc_compose_packs::TemplateMeta;
@@ -71,21 +70,26 @@ fn print_pack_list(
 }
 
 fn pack_not_found_error(kind: &str, name: &str, list_command: &str) -> CommandError {
-    CommandError::coded_with_hints(
-        anyhow!("{kind} pack `{name}` was not found"),
-        sc_composer::codes::ERR_CONFIG_PACK_NOT_FOUND,
-        vec![RecoveryHint::new(RecoveryHintKind::RunCommand {
-            command: list_command.to_owned(),
-        })],
+    let hint = RecoveryHint::new(RecoveryHintKind::RunCommand {
+        command: list_command.to_owned(),
+    });
+    CommandError::new(
+        sc_composer::codes::err_config_pack_not_found(format!(
+            "{kind} pack `{name}` was not found"
+        ))
+        .with_hint(hint.to_string())
+        .with_detail(RecoveryHints(vec![hint])),
     )
 }
 
-fn store_root_error(error: anyhow::Error, env_var: &'static str) -> CommandError {
-    CommandError::coded_with_hints(
-        error,
-        sc_composer::codes::ERR_CONFIG_PARSE,
-        vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-            key: format!("set {env_var}"),
-        })],
+fn store_root_error(error: impl std::fmt::Display, env_var: &'static str) -> CommandError {
+    let hint = RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+        key: format!("set {env_var}"),
+    });
+    CommandError::new(
+        sc_error::Error::argument(env_var, "a directory path", "unavailable")
+            .with_message(error)
+            .with_hint(hint.to_string())
+            .with_detail(RecoveryHints(vec![hint])),
     )
 }

@@ -38,14 +38,7 @@ pub(super) fn canonicalize_include(
     match canonicalize_within_roots(candidate, &root, allowed_roots) {
         Ok(Canonicalization::Existing(canonical)) => Ok(canonical),
         Ok(Canonicalization::Missing { candidate, source }) => {
-            let (code, message) = crate::diagnostics::filesystem_failure(
-                &candidate,
-                &source,
-                crate::diagnostics::FilesystemOperation::IncludePath,
-            );
-            Err(include_error(Error::from_code(code, message), stack)
-                .with_class(codes::INCLUDE)
-                .with_source(source))
+            Err(include_path_io_error(&candidate, source, stack))
         }
         Err(escape) => Err(include_error(
             codes::err_include_escape(sc_error::fill(
@@ -54,5 +47,84 @@ pub(super) fn canonicalize_include(
             )),
             stack,
         )),
+    }
+}
+
+fn include_path_io_error(candidate: &Path, source: std::io::Error, stack: &[PathBuf]) -> Error {
+    let (code, message) = crate::diagnostics::filesystem_failure(
+        candidate,
+        &source,
+        crate::diagnostics::FilesystemOperation::IncludePath,
+    );
+    include_error(Error::from_code(code, message), stack)
+        .with_field("path", candidate)
+        .with_source(source)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn include_filesystem_producers_keep_path_details() {
+        let directory = tempfile::tempdir().unwrap();
+        let candidate = directory.path().join("controlled");
+        for (kind, code) in [
+            (
+                std::io::ErrorKind::NotFound,
+                crate::codes::ERR_INCLUDE_NOT_FOUND,
+            ),
+            (
+                std::io::ErrorKind::PermissionDenied,
+                crate::codes::ERR_INCLUDE_PERMISSION_DENIED,
+            ),
+            (
+                std::io::ErrorKind::IsADirectory,
+                crate::codes::ERR_INCLUDE_IS_A_DIRECTORY,
+            ),
+        ] {
+            let error = super::include_path_io_error(
+                &candidate,
+                std::io::Error::new(kind, "controlled OS refusal"),
+                &[],
+            );
+            assert_eq!(error.code(), code);
+            let value: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+            assert_eq!(
+                value["details"]["path"],
+                candidate.to_string_lossy().as_ref()
+            );
+            assert!(std::error::Error::source(&error).is_some());
+        }
+    }
+
+    #[test]
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd",
+        target_os = "dragonfly",
+        target_os = "windows"
+    ))]
+    fn filesystem_loop_producer_keeps_path_detail() {
+        let directory = tempfile::tempdir().unwrap();
+        let candidate = directory.path().join("controlled");
+        let raw = if cfg!(windows) {
+            1142
+        } else if cfg!(any(target_os = "linux", target_os = "android")) {
+            40
+        } else {
+            62
+        };
+        let error =
+            super::include_path_io_error(&candidate, std::io::Error::from_raw_os_error(raw), &[]);
+        assert_eq!(error.code(), crate::codes::ERR_INCLUDE_FILESYSTEM_LOOP);
+        let value: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(
+            value["details"]["path"],
+            candidate.to_string_lossy().as_ref()
+        );
     }
 }

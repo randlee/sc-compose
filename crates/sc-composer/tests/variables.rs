@@ -54,7 +54,7 @@ fn loading_is_content_driven_and_preserves_read_error_context() {
         json!([1, "two"])
     );
     let error = load_var_file(&path).unwrap_err();
-    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_READ);
+    assert_eq!(error.code(), sc_error::standard::ERR_IO);
     assert!(error.source().is_some());
     assert!(matches!(
         &sc_composer::recovery_hints(&error)[0].kind,

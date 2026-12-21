@@ -1,9 +1,7 @@
 //! Variable collection with explicit, file, and environment precedence.
 
 use crate::details::ErrorExt;
-use crate::messages::{
-    ENVIRONMENT_VARIABLE, INVALID_ENVIRONMENT_DERIVED, INVALID_VAR_NAME, IS_NOT_VALID,
-};
+use crate::messages::ENVIRONMENT_VARIABLE;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 
@@ -14,18 +12,18 @@ use crate::{
 /// Parse one `key=value` variable entry, splitting only at the first `=`.
 ///
 /// # Errors
-/// Returns `ERR_CONFIG_PARSE` when `entry` does not contain `=`.
+/// Returns `ERR_ARGUMENT` when `entry` does not contain `=`.
 pub fn parse_variable_entry(entry: &str) -> Result<(String, String), ComposeError> {
     let (key, value) = entry
         .split_once('=')
-        .ok_or_else(|| crate::codes::err_config_parse("expected key=value"))?;
+        .ok_or_else(|| sc_error::Error::argument("var", "NAME=VALUE", entry))?;
     Ok((key.to_owned(), value.to_owned()))
 }
 
 /// Convert a supplied environment snapshot to Unicode strings.
 ///
 /// # Errors
-/// Returns `ERR_CONFIG_PARSE` when an environment name or value is not Unicode.
+/// Returns `ERR_ARGUMENT` when an environment name or value is not Unicode.
 pub fn environment_entries(
     entries: impl IntoIterator<Item = (OsString, OsString)>,
     prefix: &str,
@@ -44,10 +42,7 @@ pub fn environment_entries(
 
 fn decode_environment_value(value: OsString, label: &str) -> Result<String, ComposeError> {
     value.into_string().map_err(|invalid| {
-        crate::codes::err_config_parse(sc_error::fill(
-            IS_NOT_VALID,
-            &[&label, &invalid.to_string_lossy()],
-        ))
+        sc_error::Error::argument(label, "valid Unicode", invalid.to_string_lossy())
     })
 }
 
@@ -59,7 +54,7 @@ fn decode_environment_value(value: OsString, label: &str) -> Result<String, Comp
 /// Inline and environment values remain strings.
 ///
 /// # Errors
-/// Returns `ERR_CONFIG_PARSE` when an inline or environment-derived variable
+/// Returns `ERR_ARGUMENT` when an inline or environment-derived variable
 /// name is invalid. Variable-file maps must already be decoded and validated.
 pub fn collect_variables(
     var_files: impl IntoIterator<Item = BTreeMap<VariableName, InputValue>>,
@@ -76,11 +71,12 @@ pub fn collect_variables(
                 } else {
                     suffix.to_ascii_lowercase()
                 };
-                let name = VariableName::new(name).map_err(|error| {
-                    crate::codes::err_config_parse(sc_error::fill(
-                        INVALID_ENVIRONMENT_DERIVED,
-                        &[&suffix, &error],
-                    ))
+                let name = VariableName::new(name.clone()).map_err(|_error| {
+                    sc_error::Error::argument(
+                        "variable name",
+                        "ASCII letters, digits, '.', '_' or '-'",
+                        &name,
+                    )
                 })?;
                 values.insert(name, InputValue::String(value));
             }
@@ -90,12 +86,18 @@ pub fn collect_variables(
         values.extend(file);
     }
     for (key, value) in variables {
-        let name = VariableName::new(key.clone()).map_err(|error| {
-            crate::codes::err_config_parse(sc_error::fill(INVALID_VAR_NAME, &[&error]))
-                .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+        let name = VariableName::new(key.clone()).map_err(|_error| {
+            sc_error::Error::argument(
+                "variable name",
+                "ASCII letters, digits, '.', '_' or '-'",
+                key,
+            )
+            .with_recovery_hint(RecoveryHint::new(
+                RecoveryHintKind::ReviewConfiguration {
                     key: "use variable names containing only ASCII letters, digits, ., _, or -"
                         .to_owned(),
-                }))
+                },
+            ))
         })?;
         values.insert(name, InputValue::String(value.clone()));
     }
@@ -152,7 +154,7 @@ mod tests {
             parse_variable_entry("missing-separator")
                 .unwrap_err()
                 .code(),
-            crate::codes::ERR_CONFIG_PARSE
+            sc_error::standard::ERR_ARGUMENT
         );
     }
 
@@ -167,9 +169,12 @@ mod tests {
 
         let error = environment_entries(entries, "SC_").unwrap_err();
 
-        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
         assert!(error.message().contains("SC_VALUE"));
-        assert!(error.message().contains("not valid Unicode"));
+        assert_eq!(
+            error.message(),
+            "argument `environment variable `SC_VALUE`` must be valid Unicode; got �"
+        );
     }
 
     #[cfg(unix)]
@@ -195,7 +200,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
         assert!(error.message().contains("SC_VALUE"));
     }
 }
