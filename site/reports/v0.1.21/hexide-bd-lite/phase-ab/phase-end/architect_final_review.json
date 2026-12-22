@@ -1,0 +1,59 @@
+{
+ "reviewer": "hexide-bd-architect arch-comp",
+ "mode": "triage",
+ "scope": [
+  "18cddebf86176383fe17f4f7d90868ff4893408a...97f4605058bfc3d209386db7d543ed68cfb6c42f"
+ ],
+ "frozen_head": "97f4605058bfc3d209386db7d543ed68cfb6c42f",
+ "crates": [],
+ "findings": [
+  {
+   "id": "comp-phase-ab.305",
+   "severity": "important",
+   "location": "crates/sc-composer/src/write_output.rs:46",
+   "summary": "every write failure tells the caller to use append mode",
+   "net_line_delta": -3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.153",
+   "severity": "important",
+   "location": "crates/sc-compose-config/src/load.rs:288",
+   "summary": "a wrong-typed later root leaves the earlier root allowed",
+   "net_line_delta": 1,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-ab.148",
+   "severity": "important",
+   "location": "crates/sc-compose-config/src/load.rs:341",
+   "summary": "SC_COMPOSE__ names are case-sensitive on Windows",
+   "net_line_delta": 5,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 3,
+ "triage": [
+  {
+   "finding": "comp-phase-ab.305",
+   "call": "fix",
+   "fix_bead": "comp-phase-ab.wave5-fix_write_hint",
+   "reason": "The hint is new in this phase (76f7908b), 1.9.0 does not have it, and it is wrong advice for permission, directory, lock and rollback failures. ADR-0029 D9 2a requires direction that corrects the error."
+  },
+  {
+   "finding": "comp-phase-ab.153",
+   "call": "fix",
+   "fix_bead": "comp-phase-ab.wave5-fix_config_layers",
+   "reason": "Corrects my earlier call: layered configuration does not exist in 1.9.0, so this would be new in 1.10.0. Run on the phase build: with a wrong-typed root in the local file, a file outside the project is still included, with only a warning. ADR-0027 D3 settles it: a later layer overrides an entry by reusing its name."
+  },
+  {
+   "finding": "comp-phase-ab.148",
+   "call": "fix",
+   "fix_bead": "comp-phase-ab.wave5-fix_config_layers",
+   "reason": "Corrects my earlier call: the layered SC_COMPOSE__ names do not exist in 1.9.0, so this would be new in 1.10.0. Found by reading, not run on Windows. The rest of the crate already ignores case for Windows environment names."
+  }
+ ],
+ "overages": [],
+ "limit_changes": [],
+ "summary": "The phase cannot land yet: three real defects are being fixed in wave 5 before the merge to develop.\n\nDecider: arch-comp in comp-phase-ab.phase_end-architect_final_review. Reviewed at 97f4605058bfc3d209386db7d543ed68cfb6c42f, base 18cddebf86176383fe17f4f7d90868ff4893408a.\n\nAmended after closing: the retrospective showed that I had carried findings 153 and 148 as already present in 1.9.0. They are not, because layered configuration is new in 1.10.0. Both now go to wave 5. I then checked the other carried findings and found no further defect that is new in 1.10.0.\n\nFinding 305: every write failure (ERR_RENDER_WRITE) also tells the caller to use append mode. That is wrong for permission, directory, lock and rollback failures. It is new in this phase; 1.9.0 does not have it. I confirmed it in the code and did not run it.\n\nFinding 153: when a later configuration file gives an allowed root a wrong-typed value, the folder from the earlier file stays allowed. I ran it: a file outside the project was included with only a warning.\n\nFinding 148: on Windows, lower-case SC_COMPOSE__ names are ignored without a warning, and an inherited name can override an argument passed to the wheel. Found by reading, not run on Windows.\n\n| measure | value |\n|---|---|\n| findings decided here | 3: 3 fix (1 new, 2 moved from carried) |\n| findings in the phase | 256: 100 fix, 31 declined, 1 duplicate, 94 carried to a later phase, 30 closed with no recorded call |\n| fix beads in the phase | 26 |\n| net Rust production lines, phase | +1413, comments and blank lines included, tests excluded |\n| wave 5 line budget | +3 (-3 and +6) |\n\nAfter wave 5: comp-phase-ab.phase_end-fixes_re_review depends on both fix beads, so nothing reaches develop before the fixes are reviewed.\n\nLimits of the review:\n- It ran no builds or tests. Those come from the wave 4 freeze run and CI.\n- It did not read most of the 184 changed non-test files in full. It targeted error handling, boundaries, YAML decoding, path confinement and file writes, and relied on the wave reviews for the rest.\n\nDiscrepancies:\n- comp-phase-ab.258 is in PR #1276, which had not merged when this was written.\n- 30 findings closed earlier in the phase have no recorded triage call.\n- 1.10.0 must not be published until compatible atm-bd and sc-publish versions are out. This does not affect the merge.\n\nRemoval accounting for the phase. The findings above carry no estimate. Landed lines are counted per fix bead from git without tests, not by sc-lint, and shared by estimate.\n\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| docs | 139709 | 0 | 0 | 0 | 139666 |\n| release-tooling | 429 | 0 | 0 | 0 | 429 |\n| sc-compose | 186 | 4 | 42 | 0 | 134 |\n| sc-compose-config | 59 | 0 | 0 | 0 | 59 |\n| sc-compose-packs | 68 | 36 | 32 | 0 | 0 |\n| sc-compose-py | 121 | 28 | 49 | 0 | 30 |\n| sc-compose-reports | 187 | 26 | 0 | 0 | 158 |\n| sc-composer | 450 | 311 | 12 | 0 | 164 |\n| sc-composer-beads | 274 | 14 | 41 | 0 | 217 |\n| sc-composer-beads-python | 16 | -42 | 0 | 0 | 0 |\n| sc-error | 75 | 89 | 23 | 0 | 0 |\n\n| finding | call | fix bead | reason |\n|---|---|---|---|\n| comp-phase-ab.305 | fix | comp-phase-ab.wave5-fix_write_hint | The hint is new in this phase (76f7908b), 1.9.0 does not have it, and it is wrong advice for permission, directory, lock and rollback failures. ADR-0029 D9 2a requires direction that corrects the error. |\n| comp-phase-ab.153 | fix | comp-phase-ab.wave5-fix_config_layers | Corrects my earlier call: layered configuration does not exist in 1.9.0, so this would be new in 1.10.0. Run on the phase build: with a wrong-typed root in the local file, a file outside the project is still included, with only a warning. ADR-0027 D3 settles it: a later layer overrides an entry by reusing its name. |\n| comp-phase-ab.148 | fix | comp-phase-ab.wave5-fix_config_layers | Corrects my earlier call: the layered SC_COMPOSE__ names do not exist in 1.9.0, so this would be new in 1.10.0. Found by reading, not run on Windows. The rest of the crate already ignores case for Windows environment names. |"
+}

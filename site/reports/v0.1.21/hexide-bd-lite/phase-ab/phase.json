@@ -1,0 +1,376 @@
+{
+ "phase": "ab",
+ "pr": null,
+ "base": "18cddebf86176383fe17f4f7d90868ff4893408a",
+ "final": "97f4605058bfc3d209386db7d543ed68cfb6c42f",
+ "start": "2026-12-21 14:46 UTC",
+ "end": "2026-12-22 01:58 UTC",
+ "wall_h": 11.2,
+ "headline": {
+  "prod_base": 31641,
+  "prod_final": 33106,
+  "prod_delta": 1465,
+  "dev_hours": 26.8,
+  "findings": 187,
+  "fixed": 0,
+  "fix_beads": 35
+ },
+ "deliverables": [],
+ "notes": {
+  "scope": "Hot-fix phase: no intent.md or plan.toml, so there are no intent items or crate limits to report",
+  "wave 5": "Not in these figures: two fixes (comp-phase-ab.wave5-fix_write_hint and comp-phase-ab.wave5-fix_config_layers) were still open when this was written",
+  "blocked hours": "Not measured: the status history query times out on the shared Dolt server (hxd-dw8c), so blocked hours show as zero",
+  "headline findings": "Covers only the wave review files, written before any fix landed, so it shows 0 fixed. The phase had 256 findings: 100 fix, 31 declined, 1 duplicate, 94 carried and 30 closed with no recorded call",
+  "headline fix beads": "Counts every task tagged as a fix. 26 of the phase's fix beads hold triaged findings"
+ },
+ "agents": [
+  {
+   "agent": "team-lead",
+   "dev_h": 13.4
+  },
+  {
+   "agent": "comps",
+   "dev_h": 4.9
+  },
+  {
+   "agent": "arch-comp",
+   "dev_h": 4.4
+  },
+  {
+   "agent": "compl",
+   "dev_h": 3.1
+  },
+  {
+   "agent": "comp",
+   "dev_h": 1.0
+  },
+  {
+   "agent": "quality-mgr",
+   "dev_h": 0.0
+  }
+ ],
+ "waves": [],
+ "points": [
+  "base",
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "final"
+ ],
+ "crates": [
+  {
+   "crate": "python",
+   "limit": "",
+   "sizes": [
+    2592,
+    2891,
+    2690,
+    2690,
+    2694,
+    2694
+   ],
+   "delta": 102
+  },
+  {
+   "crate": "sc-compose",
+   "limit": "",
+   "sizes": [
+    5065,
+    5115,
+    5104,
+    5104,
+    5112,
+    5112
+   ],
+   "delta": 47
+  },
+  {
+   "crate": "sc-compose-config",
+   "limit": "",
+   "sizes": [
+    659,
+    689,
+    689,
+    689,
+    689,
+    689
+   ],
+   "delta": 30
+  },
+  {
+   "crate": "sc-compose-packs",
+   "limit": "",
+   "sizes": [
+    577,
+    609,
+    576,
+    576,
+    576,
+    576
+   ],
+   "delta": -1
+  },
+  {
+   "crate": "sc-compose-reports",
+   "limit": "",
+   "sizes": [
+    2133,
+    2122,
+    2097,
+    2097,
+    2100,
+    2100
+   ],
+   "delta": -33
+  },
+  {
+   "crate": "sc-composer",
+   "limit": "",
+   "sizes": [
+    11888,
+    12844,
+    12565,
+    12565,
+    12644,
+    12644
+   ],
+   "delta": 756
+  },
+  {
+   "crate": "sc-composer-beads",
+   "limit": "",
+   "sizes": [
+    6535,
+    6663,
+    6651,
+    6649,
+    6666,
+    6666
+   ],
+   "delta": 131
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "limit": "",
+   "sizes": [
+    730,
+    739,
+    789,
+    789,
+    794,
+    794
+   ],
+   "delta": 64
+  },
+  {
+   "crate": "sc-error",
+   "limit": "",
+   "sizes": [
+    543,
+    961,
+    912,
+    912,
+    912,
+    912
+   ],
+   "delta": 369
+  },
+  {
+   "crate": "sc-sha",
+   "limit": "",
+   "sizes": [
+    340,
+    340,
+    340,
+    340,
+    340,
+    340
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "limit": "",
+   "sizes": [
+    267,
+    267,
+    267,
+    267,
+    267,
+    267
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "limit": "",
+   "sizes": [
+    312,
+    312,
+    312,
+    312,
+    312,
+    312
+   ],
+   "delta": 0
+  }
+ ],
+ "totals": [
+  31641,
+  33552,
+  32992,
+  32990,
+  33106,
+  33106
+ ],
+ "growth": [
+  {
+   "crate": "python",
+   "delta": 102,
+   "top_growth": "comp-idv6a (+226), comp-ty8o1 (+68), comp-phase-ab.wave4-fix_python_guards (+4)",
+   "top_title": "comp-phase-ab.5: Wheel: every error carries a code and details, including wrong-type"
+  },
+  {
+   "crate": "sc-compose",
+   "delta": 47,
+   "top_growth": "comp-ty8o1 (+37), comp-pnz27 round 3: one argument code, one location, direct (+14), comp-pnz27 round 11: one error document on a failed stdout  (+11)",
+   "top_title": "comp-phase-ab.10: Migrate sc-composer and sc-compose to the standard error value (sites,"
+  },
+  {
+   "crate": "sc-compose-config",
+   "delta": 30,
+   "top_growth": "comp-scdrf (+15), comp-pnz27 (+14), comp-idv6a (+4)",
+   "top_title": "comp-phase-ab.7: Class C (sc-compose-config): typed ConfigWarning::InvalidRoot instead of"
+  },
+  {
+   "crate": "sc-compose-packs",
+   "delta": -1,
+   "top_growth": "Preserve typed pack recovery details without duplicate hint (+27), comp-ty8o1 (+20), comp-idv6a (+4)",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-reports",
+   "delta": -33,
+   "top_growth": "comp-phase-ab.2 (+9), comp-phase-ab.wave4-fix_cli_text (+3)",
+   "top_title": "Reports adapter on one decoder: sc_composer::parse_yaml_mapping, source_entry.rs off"
+  },
+  {
+   "crate": "sc-composer",
+   "delta": 756,
+   "top_growth": "comp-liqcd (+550), comp-pnz27 (+163), comp-0c5xi (+155)",
+   "top_title": "comp-6vf1s: One YAML decoder in sc-composer: decoder, frontmatter, extract, strict JSON,"
+  },
+  {
+   "crate": "sc-composer-beads",
+   "delta": 131,
+   "top_growth": "comp-0c5xi (+133), comp-phase-ab.wave4-fix_beads_requests (+17), comp-idv6a (+8)",
+   "top_title": "comp-phase-ab.9: sc-error core: standard codes, Error::io, one reader, one JSON document,"
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "delta": 64,
+   "top_growth": "Return canonical Beads errors as values (+28)",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-error",
+   "delta": 369,
+   "top_growth": "comp-0c5xi (+379), comp-phase-aa.127.1 (+14), Return canonical Beads errors as values (+13)",
+   "top_title": "comp-phase-ab.9: sc-error core: standard codes, Error::io, one reader, one JSON document,"
+  },
+  {
+   "crate": "sc-sha",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha-go",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha-python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  }
+ ],
+ "reviewers": [
+  {
+   "reviewer": "hexide-bd-reviewer",
+   "findings": 178,
+   "fixed": 0,
+   "declined": 0,
+   "duplicate": 0,
+   "decline_rate": "0%"
+  },
+  {
+   "reviewer": "quality-mgr",
+   "findings": 9,
+   "fixed": 0,
+   "declined": 1,
+   "duplicate": 0,
+   "decline_rate": "11%"
+  }
+ ],
+ "repeats": [],
+ "verify": {
+  "unresolved location": 6
+ },
+ "caused": [
+  {
+   "bead": "pre-phase or unlabelled",
+   "findings": 92,
+   "title": ""
+  },
+  {
+   "bead": "comp-ty8o1",
+   "findings": 11,
+   "title": "comp-phase-ab.10: Migrate sc-composer and sc-compose to the standard error value"
+  },
+  {
+   "bead": "comp-0c5xi",
+   "findings": 8,
+   "title": "comp-phase-ab.9: sc-error core: standard codes, Error::io, one reader, one JSON"
+  },
+  {
+   "bead": "comp-ts1ne",
+   "findings": 5,
+   "title": ""
+  },
+  {
+   "bead": "comp-sfft5",
+   "findings": 4,
+   "title": ""
+  },
+  {
+   "bead": "comp-liqcd",
+   "findings": 3,
+   "title": "comp-6vf1s: One YAML decoder in sc-composer: decoder, frontmatter, extract,"
+  },
+  {
+   "bead": "comp-jyqqz",
+   "findings": 2,
+   "title": ""
+  },
+  {
+   "bead": "comp-wloav",
+   "findings": 2,
+   "title": ""
+  },
+  {
+   "bead": "comp-liftg",
+   "findings": 2,
+   "title": ""
+  },
+  {
+   "bead": "comp-f7i4n",
+   "findings": 2,
+   "title": ""
+  }
+ ],
+ "phase_report": "phase-report.html"
+}
