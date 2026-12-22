@@ -18,6 +18,29 @@ def _case_snapshot(cases):
     return [(case.id, case.files, case.args, case.python, case.baseline, case.skip_reason) for case in cases]
 
 
+def test_shape_oracles_reject_raised_exceptions_and_invalid_envelopes(tmp_path):
+    shape = importlib.import_module("probes.shape")
+    def result(exit_code, document):
+        return harness.Result(exit_code, json.dumps(document).encode(), b"", tmp_path)
+
+    assert shape._wheel_oracle(result(1, {})) is not None
+    assert shape._wheel_oracle(result(0, {"ok": False, "code": "ERR_CONFIG_PARSE"})) is None
+    error = {"severity": "error", "code": "ERR_CONFIG_PARSE"}
+    assert shape._envelope_oracle(result(0, {"schema_version": "1", "payload": {"body": "x"}, "diagnostics": [error]})) is not None
+    assert shape._envelope_oracle(result(3, {"schema_version": "1", "payload": {"body": "x"}, "diagnostics": [error]})) is not None
+    assert shape._envelope_oracle(result(0, {"schema_version": "1", "payload": {"body": "x"}, "diagnostics": []})) is None
+    assert shape._envelope_oracle(result(3, {"schema_version": "1", "payload": {}, "diagnostics": [error]})) is None
+
+
+def test_shape_json_options_follow_render_and_use_an_oracle():
+    shape = importlib.import_module("probes.shape")
+    cases = shape.cases(7, 0)
+    assert all(case.args[:1] != ["--json"] for case in cases)
+    json_cases = [case for case in cases if "-json-" in case.id]
+    assert len(json_cases) == 151
+    assert all(case.args[:2] == ["render", "--json"] and not case.baseline and case.oracle is shape._envelope_oracle for case in json_cases)
+
+
 def test_all_installed_probes_are_seed_deterministic(tmp_path):
     for number in range(12):
         (tmp_path / f"template-{number}.md.j2").write_text(f"Hello {number}: {{{{ name }}}}\n")

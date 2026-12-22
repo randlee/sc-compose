@@ -105,24 +105,42 @@ EXTRA = [
 WHEEL = r'''import json, sys
 import sc_compose as sc
 
-def val(value):
-    error = getattr(sc, "ScError", ())
-    if isinstance(value, error):
-        raise ValueError(str(value))
+def done(value):
+    if isinstance(value, sc.ScError):
+        print(json.dumps({"ok": False, "code": value.code}))
+        sys.exit(0)
     return value
 
-try:
-    context = val(sc.load_var_file(sys.argv[2]))
-    template = open(sys.argv[1], encoding="utf-8").read()
-    result = val(sc.render_template(template, context if isinstance(context, dict) else dict(context)))
-    print(json.dumps({"ok": True, "result": str(result)}))
-except Exception as error:
-    print(json.dumps({"ok": False, "type": type(error).__name__, "message": str(error)}))
+context = done(sc.load_var_file(sys.argv[2]))
+template = open(sys.argv[1], encoding="utf-8").read()
+result = done(sc.render_template(template, context if isinstance(context, dict) else dict(context)))
+print(json.dumps({"ok": True, "result": str(result)}))
 '''
 
 
 def _wheel_oracle(result):
-    return None if result.exit == 0 else "Python wheel probe must complete without crashing"
+    if result.exit != 0:
+        return "Python raised instead of returning a value or ScError"
+    document = json.loads(result.stdout)
+    if document["ok"] or str(document.get("code") or "").startswith("ERR_"):
+        return None
+    return "refusal without an error code"
+
+
+def _envelope_oracle(result):
+    try:
+        document = json.loads(result.stdout)
+    except ValueError:
+        return "stdout is not one JSON document"
+    if document.get("schema_version") != "1":
+        return "schema_version is not 1"
+    body = document.get("payload", {}).get("body")
+    errors = [item for item in document.get("diagnostics", []) if item.get("severity") == "error"]
+    if result.exit == 0:
+        return None if isinstance(body, str) and not errors else "success without a body, or with an error diagnostic"
+    if result.exit not in (2, 3):
+        return "unexpected exit %s" % result.exit
+    return None if errors and errors[0].get("code") and body is None else "refusal without an error code, or with a body"
 
 
 def _json_oracle(expected):
@@ -186,7 +204,8 @@ def cases(seed, count):
         files = {"template.md": template, filename: content}
         args = ["render", "--root", "@DIR", "--file", "template.md", "--var-file", f"@DIR/{filename}"]
         output.append(Case(f"shape-fixed-{n}", files, args))
-        output.append(Case(f"shape-fixed-json-{n}", files, ["--json", *args]))
+        output.append(Case(f"shape-fixed-json-{n}", files, ["render", "--json", *args[1:]],
+                           baseline=False, oracle=_envelope_oracle))
         output.append(Case(f"shape-wheel-{n}", files, ["@DIR/template.md", f"@DIR/{filename}"],
                            python=WHEEL, baseline=False, oracle=_wheel_oracle))
     for name, content in LEGACY:
@@ -195,7 +214,8 @@ def cases(seed, count):
         files = {"template.md": "{{ v }}\n", filename: content}
         args = ["render", "--root", "@DIR", "--file", "template.md", "--var-file", f"@DIR/{filename}"]
         output.append(Case(f"shape-legacy-{name}", files, args))
-        output.append(Case(f"shape-legacy-json-{name}", files, ["--json", *args]))
+        output.append(Case(f"shape-legacy-json-{name}", files, ["render", "--json", *args[1:]],
+                           baseline=False, oracle=_envelope_oracle))
     rng = random.Random(seed)
     for index in range(count):
         if index % 2 == 0:
