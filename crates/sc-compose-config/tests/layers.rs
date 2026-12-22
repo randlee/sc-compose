@@ -620,3 +620,68 @@ fn bare_allowed_roots_table_error_is_not_a_skipped_root() {
     )));
     assert!(settings.skipped_roots().is_empty());
 }
+
+#[test]
+fn invalid_local_root_replaces_the_existing_project_root() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::create_dir(directory.path().join("shared")).unwrap();
+    write(
+        &directory.path().join(".sc/sc-compose.toml"),
+        "[allowed_roots]\nshared = 'shared'\n",
+    );
+    let local = directory.path().join(".sc/sc-compose.local.toml");
+    write(&local, "[allowed_roots]\nshared = 3\n");
+    let mut ctx = context(directory.path(), None);
+    ctx.workspace_display_root = Some(directory.path().to_path_buf());
+    let settings = load(&ctx);
+    assert!(
+        !settings
+            .allowed_roots
+            .iter()
+            .any(|root| root.name == "shared")
+    );
+    let warnings: Vec<_> = settings
+        .warnings
+        .iter()
+        .filter(|warning| {
+            matches!(
+                warning, ConfigWarning::InvalidRoot { name, .. } if name == "shared"
+            )
+        })
+        .collect();
+    assert_eq!(warnings.len(), 1);
+    assert!(
+        matches!(warnings[0], ConfigWarning::InvalidRoot { source: SettingSource::Local(path), message, .. }
+        if path == &local && message == "expected a path or false")
+    );
+    let skipped: Vec<_> = settings
+        .skipped_roots()
+        .into_iter()
+        .filter(|root| root.name == "shared")
+        .collect();
+    assert_eq!(skipped.len(), 1);
+    assert_eq!(skipped[0].reason, warnings[0].to_string());
+}
+
+#[test]
+fn lowercase_environment_root_names_follow_platform_case_rules() {
+    let directory = tempfile::tempdir().unwrap();
+    let shared = directory.path().join("shared");
+    std::fs::create_dir(&shared).unwrap();
+    let mut ctx = context(directory.path(), None);
+    let name = "sc_compose__allowed_roots__shared";
+    ctx.environment
+        .push((name.into(), shared.as_os_str().to_owned()));
+    let settings = load(&ctx);
+    let roots: Vec<_> = settings
+        .allowed_roots
+        .iter()
+        .filter(|root| root.name == "shared")
+        .collect();
+    assert_eq!(roots.len(), usize::from(cfg!(windows)));
+    if cfg!(windows) {
+        assert_eq!(roots[0].path, shared.canonicalize().unwrap());
+        assert_eq!(roots[0].source, SettingSource::Env(name.to_owned()));
+    }
+    assert!(settings.warnings.is_empty());
+}

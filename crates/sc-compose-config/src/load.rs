@@ -296,6 +296,7 @@ impl Loader<'_> {
                 source: source.clone(),
                 message: "expected a path or false".into(),
             });
+            self.roots.insert(name.into(), None);
             return;
         };
         let outcome = match path.canonicalize() {
@@ -332,20 +333,25 @@ impl Loader<'_> {
         entries.sort_by(|a, b| a.0.cmp(&b.0));
         for (key, value) in entries {
             let Some(name) = key.to_str() else { continue };
+            let lookup = if cfg!(windows) {
+                name.to_ascii_uppercase()
+            } else {
+                name.to_owned()
+            };
             let source = SettingSource::Env(name.into());
             let base = self
                 .ctx
                 .workspace_display_root
                 .as_ref()
                 .unwrap_or(&self.ctx.workspace_root);
-            if let Some(root) = name.strip_prefix("SC_COMPOSE__ALLOWED_ROOTS__") {
+            if let Some(root) = lookup.strip_prefix("SC_COMPOSE__ALLOWED_ROOTS__") {
                 let value = match value.to_str() {
                     Some("false") => Value::Bool(false),
                     Some(value) => Value::String(value.into()),
                     None => Value::Null,
                 };
                 self.root(&root.to_ascii_lowercase(), &value, base, &source);
-            } else if let Some(key) = name.strip_prefix("SC_COMPOSE__") {
+            } else if let Some(key) = lookup.strip_prefix("SC_COMPOSE__") {
                 self.apply(
                     &key.to_ascii_lowercase(),
                     &value
