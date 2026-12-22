@@ -214,7 +214,7 @@ def _expected(row: str, root: Path):
         path = str(root / "out")
         number, kind = (5, "PermissionDenied") if sys.platform == "win32" else (errno.EISDIR, "IsADirectory")
         return {"schema": "sc-error/1", "code": code, "class": "RENDER", "severity": "error", "message": f"failed to write {path}",
-                "details": {"path": path}, "hints": ["Use append mode to add to an existing output.", _CATALOG[code]],
+                "details": {"path": path}, "hints": [_CATALOG[code]],
                 "cause": [_io_cause(number, kind)]}
     if row == "_broken_pack":
         code = "ERR_CONFIG_PARSE"

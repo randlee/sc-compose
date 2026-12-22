@@ -43,9 +43,6 @@ fn write_error(
     for hint in hints {
         error = error.with_recovery_hint(hint);
     }
-    if code == crate::codes::ERR_RENDER_WRITE {
-        error = error.with_hint("Use append mode to add to an existing output.");
-    }
     error
 }
 
@@ -413,12 +410,9 @@ mod tests {
             .downcast_ref::<std::io::Error>()
             .unwrap();
         assert_eq!(document["cause"][0]["kind"], format!("{:?}", source.kind()));
-        assert!(
-            document["hints"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|hint| hint == "Use append mode to add to an existing output.")
+        assert_eq!(
+            document["hints"],
+            serde_json::json!(["Check that the destination exists and is writable."])
         );
     }
 
@@ -610,7 +604,7 @@ mod tests {
     }
 
     #[test]
-    fn restored_target_keeps_neutral_append_advice() {
+    fn restored_target_reports_only_the_catalog_hint() {
         let error = append_failure(
             Path::new("out/records.jsonl"),
             Error::other("append failed"),
@@ -618,12 +612,10 @@ mod tests {
         );
         assert_eq!(error.code(), crate::codes::ERR_RENDER_WRITE);
         assert!(crate::recovery_hints(&error).is_empty());
-        assert!(
-            error
-                .fields()
-                .hints
-                .iter()
-                .any(|hint| hint == "Use append mode to add to an existing output.")
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(
+            document["hints"],
+            serde_json::json!(["Check that the destination exists and is writable."])
         );
         assert!(error.to_string().contains("restored append target"));
         assert!(error.source().unwrap().is::<Error>());
