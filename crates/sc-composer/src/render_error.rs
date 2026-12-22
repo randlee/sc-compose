@@ -98,6 +98,17 @@ pub(crate) fn located(
     );
     let error = error.with_detail(crate::IncludeChain(source.include_chain.clone()));
     detail.line = Some(source.line);
+    detail.line_text = expanded
+        .source_texts
+        .get(&source.path)
+        .and_then(|text| {
+            source
+                .line
+                .checked_sub(1)
+                .and_then(|i| text.split_inclusive('\n').nth(i))
+        })
+        .map(str::to_owned)
+        .or(detail.line_text);
     detail.source = Some(source);
     error.with_detail(detail)
 }
