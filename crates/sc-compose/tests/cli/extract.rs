@@ -365,3 +365,28 @@ fn extract_error_text_includes_library_cause() {
         "{causes:?}"
     );
 }
+
+#[test]
+fn dirty_prefix_text_prints_the_json_warning_recovery() {
+    let (template, rendered) = extract_fixture("xml-dirty-prefix", "xml");
+    let json = extract_run(template.clone(), rendered.clone(), None, true);
+    let plain = extract_run(template, rendered, None, false);
+    assert!(json.status.success());
+    assert!(plain.status.success());
+    let document = parse_stdout(&json);
+    let warning = document["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|warning| warning["code"] == "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED")
+        .expect("dirty prefix warning");
+    let hints = warning["hints"].as_array().unwrap();
+    assert!(!hints.is_empty());
+    let text = String::from_utf8(plain.stdout).unwrap();
+    for hint in hints {
+        assert!(
+            text.contains(&format!("recovery: {}", hint.as_str().unwrap())),
+            "{text}"
+        );
+    }
+}

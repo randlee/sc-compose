@@ -7,7 +7,6 @@ use sc_error::Error;
 pub(crate) struct CommandError {
     pub(crate) exit_code: i32,
     pub(crate) error: Error,
-    pub(crate) show_allowed_roots: bool,
     /// The failure is a write to stdout, so the JSON error document cannot be written there either.
     pub(crate) stdout_failed: bool,
 }
@@ -22,7 +21,6 @@ impl CommandError {
         Self {
             exit_code,
             error,
-            show_allowed_roots: true,
             stdout_failed: false,
         }
     }
@@ -31,11 +29,6 @@ impl CommandError {
         let mut result = Self::new(error);
         result.stdout_failed = true;
         result
-    }
-
-    pub(crate) fn without_allowed_roots(mut self) -> Self {
-        self.show_allowed_roots = false;
-        self
     }
 
     pub(crate) fn is_display(error: &clap::Error) -> bool {
@@ -68,14 +61,13 @@ impl From<Error> for CommandError {
 
 impl fmt::Display for CommandError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&human_text(&self.error, self.show_allowed_roots))
+        f.write_str(&human_text(&self.error))
     }
 }
 
-/// The failure as plain text, read from the data `Error::to_json` serialises: the headline (or
-/// the validation findings), a `caused by:` line per cause, the allowed roots, then a `recovery:`
-/// line per hint that is not already printed.
-pub(crate) fn human_text(error: &Error, show_allowed_roots: bool) -> String {
+/// Plain text from the data `Error::to_json` serialises: headline or validation findings,
+/// then causes, attempted paths, path, allowed roots, and recovery hints not already printed.
+pub(crate) fn human_text(error: &Error) -> String {
     let fields = error.fields();
     let mut lines = Vec::new();
     match error.detail::<sc_composer::ValidationDiagnostics>() {
@@ -88,9 +80,23 @@ pub(crate) fn human_text(error: &Error, show_allowed_roots: bool) -> String {
         _ => lines.push(headline(error, &fields)),
     }
     lines.extend(std::iter::successors(error.source(), |link| (*link).source()).map(cause_line));
-    if show_allowed_roots {
-        lines.extend(roots_block(&fields));
+    let paths = detail_list(&fields, "attempted_paths");
+    if !paths.is_empty() {
+        lines.push("Attempted paths:".to_owned());
+        lines.extend(paths.iter().filter_map(|path| match path {
+            sc_error::Field::Text(path) => Some(sc_composer::escape_human_text(path)),
+            _ => None,
+        }));
     }
+    if let Some(sc_error::Field::Text(path)) = fields
+        .details
+        .iter()
+        .find_map(|(key, value)| (*key == "path").then_some(value))
+        && !lines.iter().any(|line| line.contains(path))
+    {
+        lines.push(format!("path: {}", sc_composer::escape_human_text(path)));
+    }
+    lines.extend(roots_block(&fields));
     for hint in &fields.hints {
         let line = format!("recovery: {}", sc_composer::escape_human_text(hint));
         if !lines
@@ -431,7 +437,7 @@ mod human_text_tests {
     fn human_text_causes_equal_the_json_cause_list() {
         let error = Error::internal("outer").with_source(std::io::Error::other("inner"));
         let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
-        let text = human_text(&error, true);
+        let text = human_text(&error);
         let printed: Vec<_> = text
             .lines()
             .filter_map(|line| line.strip_prefix("caused by: "))
@@ -450,13 +456,13 @@ mod human_text_tests {
         let error = sc_composer::codes::err_include_escape("x")
             .with_detail(sc_composer::IncludeChain(vec!["a.j2".into()]));
         assert_eq!(
-            human_text(&error, true).lines().next().unwrap(),
+            human_text(&error).lines().next().unwrap(),
             "ERR_INCLUDE_ESCAPE: x | include_chain=a.j2"
         );
     }
 
     #[test]
-    fn allowed_roots_precede_recovery_and_hide_without_the_flag() {
+    fn allowed_roots_precede_recovery() {
         let error = Error::usage("x")
             .with_message("x")
             .with_field(
@@ -482,13 +488,12 @@ mod human_text_tests {
                 ])]),
             );
         assert_eq!(
-            human_text(&error, true),
+            human_text(&error),
             format!(
                 "ERR_USAGE: x\nAllowed roots:\nroot: /r (enforced root)\n/s\nm does not exist, skipped\nrecovery: {}",
                 sc_error::standard::ERR_USAGE.hint()
             )
         );
-        assert!(!human_text(&error, false).contains("Allowed roots:"));
     }
 
     #[test]
@@ -502,7 +507,7 @@ mod human_text_tests {
         let error = sc_composer::codes::err_val_empty()
             .with_detail(sc_composer::ValidationDiagnostics(vec![diagnostic]));
         assert_eq!(
-            human_text(&error, true),
+            human_text(&error),
             "[error] ERR_VAL_EMPTY: m\ncaused by: why\nrecovery: Add content to the template body."
         );
     }

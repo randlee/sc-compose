@@ -8,7 +8,7 @@ use sc_composer::{
 
 use crate::CommandError;
 use crate::cli::ExtractArgs;
-use crate::commands::emit;
+use crate::commands::{compose::diagnostic_text, emit};
 use sc_composer::to_forward_slash;
 
 pub(crate) fn run_extract(
@@ -150,7 +150,7 @@ fn emit_text(
     } else {
         crate::checked_println!("warnings:");
         for diagnostic in &report.diagnostics {
-            crate::checked_println!("  {}: {}", diagnostic.code.wire(), diagnostic.message);
+            crate::checked_println!("{}", diagnostic_text(&extraction_diagnostic(diagnostic)));
         }
     }
     Ok(())

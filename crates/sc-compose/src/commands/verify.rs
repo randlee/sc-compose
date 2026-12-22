@@ -47,7 +47,7 @@ pub(crate) fn run_verify(
                 eprintln!("{diff}");
             }
         }
-        Ok(())
+        crate::print_diagnostic_messages(&result.warnings)
     })
 }
 

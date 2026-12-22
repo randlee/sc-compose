@@ -74,6 +74,7 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 
 | Command or call | Old code | New code |
 |---|---|---|
+| `sc-compose reports verify` and `reports publish-manifest` with missing required evidence | `ERR_CONFIG_PARSE` | `ERR_IO` |
 | `sc-compose templates add <missing source>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
 | `sc-compose frontmatter-init --file <missing file>` with a bare relative filename such as `nofile.md` | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
 | `sc-compose frontmatter-init --file <missing parent directory>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
@@ -118,6 +119,8 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 - `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
 
 ### Changed
+
+- Plain error text prints `details.path` and every `details.attempted_paths` entry, and template-init prints the allowed roots carried by an error. `extract` and `verify` print their warnings with recovery lines.
 
 - Removed ConfigError, IncludeError, ResolveError, ValidationError, RenderError, ExtractError; replacement: `sc_composer::ComposeError` (= `sc_error::Error`); construct with `codes::err_*`.
 - Removed ComposeError variants (Config/Include/Resolve/Validation/Render/Extract); replacement: `Error::class()` against `codes::CONFIG` etc.

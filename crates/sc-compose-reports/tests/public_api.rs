@@ -45,7 +45,7 @@ fn scaffold_catalog_and_missing_evidence_are_available_from_library() {
     assert_eq!(index_json["report_count"], 1);
     assert_eq!(index_json["entries"][0]["report_id"], "smoke");
     let error = reports_verify(&root.0).expect_err("smoke evidence is absent");
-    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+    assert_eq!(error.code(), sc_error::standard::ERR_IO);
 }
 
 #[test]

@@ -52,3 +52,6 @@ pub(crate) const MANIFEST_SERIALIZE: &str = "failed to serialize publish manifes
 pub(crate) const SPEC_PARSE_TOML: &str = "failed to parse semantic spec TOML";
 pub(crate) const SPEC_UNSUPPORTED_KIND: &str = "unsupported semantic spec kind '{kind}'";
 pub(crate) const SPEC_SERIALIZE_JSON: &str = "failed to serialize semantic spec JSON";
+
+pub(crate) const INDEX_MISSING_EVIDENCE: &str =
+    "missing required report evidence for {report_id}: {paths}";

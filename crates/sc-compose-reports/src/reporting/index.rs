@@ -34,11 +34,14 @@ impl ReportIndexEntry {
                 .map(|path| path.display().to_string())
                 .collect::<Vec<_>>()
                 .join(", ");
-            Err(sc_error::Error::argument(
-                "report evidence",
-                "every file the report lists",
-                &paths,
-            ))
+            Err(
+                sc_error::Error::io(&self.missing_paths[0], std::io::ErrorKind::NotFound.into())
+                    .with_message(sc_error::fill(
+                        crate::messages::INDEX_MISSING_EVIDENCE,
+                        &[&self.report_id, &paths],
+                    ))
+                    .with_field("report_id", self.report_id.clone()),
+            )
         }
     }
 }

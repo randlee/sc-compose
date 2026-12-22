@@ -62,7 +62,7 @@ fn init_error(error: sc_error::Error) -> CommandError {
     } else {
         error
     };
-    CommandError::new(error).without_allowed_roots()
+    CommandError::new(error)
 }
 
 fn present_init(
