@@ -161,12 +161,24 @@ class ManualInstallMatrixWorkflow(unittest.TestCase):
         self.assertTrue(upload[0]["with"]["name"].startswith("matrix-cell-"))
         self.assertTrue(upload[0]["with"]["path"].endswith("${{ matrix.artifact_prefix }}-${{ matrix.target }}.zip"))
 
-    def test_gnullvm_toolchain_is_pinned_by_digest_in_the_go_job_only(self):
-        step = next(s for s in self.jobs["go-native-matrix"]["steps"] if "LLVM-MinGW" in s.get("name", ""))
-        self.assertEqual(len(step["env"]["LLVM_MINGW_SHA256"]), 64)
-        self.assertIn("gnullvm", step["if"])
+    def test_go_job_prepares_its_toolchain_only_through_the_release_hook(self):
+        steps = self.jobs["go-native-matrix"]["steps"]
+        command = "python3 release/go-native-build.py prepare '${{ matrix.target }}'"
+        preparation = [step for step in steps if step.get("run") == command]
+        self.assertEqual(len(preparation), 1)
+        self.assertNotIn("if", preparation[0])
+        build = next(step for step in steps if step.get("name") == "Build the target-native static adapter")
+        self.assertLess(steps.index(preparation[0]), steps.index(build))
+        self.assertFalse([step for step in steps if "LLVM-MinGW" in step.get("name", "")])
+        self.assertFalse([
+            key for step in steps for key in step.get("env", {}) if "LLVM_MINGW_" in key
+        ])
         # The Rust CLI gnullvm coupling is tracked separately (sc-publish#164), not worked around here.
         self.assertFalse([s for s in self.jobs["matrix-rust"]["steps"] if "LLVM-MinGW" in s.get("name", "")])
+        self.assertFalse([
+            step for step in self.jobs["matrix-rust"]["steps"]
+            if "go-native-build.py" in step.get("run", "")
+        ])
 
 
 if __name__ == "__main__":

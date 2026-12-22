@@ -2,11 +2,14 @@
 """Controlled checks for the release hook's prebuilt Rust LLVM tools."""
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import io
 import os
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -34,6 +37,9 @@ class NativeReleaseSetupTests(unittest.TestCase):
         external = patch.object(hook.subprocess, "run", side_effect=AssertionError("uncontrolled subprocess"))
         external.start()
         self.addCleanup(external.stop)
+        network = patch.object(hook.urllib.request, "urlopen", side_effect=AssertionError("uncontrolled download"))
+        network.start()
+        self.addCleanup(network.stop)
 
     def configure_host(self, host):
         sysroot = self.root / host
@@ -99,6 +105,56 @@ class NativeReleaseSetupTests(unittest.TestCase):
                     word for command in self.commands for word in command
                 ))
                 self.assertEqual(self.path_file.read_text(encoding="utf-8"), str(tools) + "\n")
+
+
+    def mingw_fixture(self):
+        name = f"llvm-mingw-{hook.LLVM_MINGW_TAG}-ucrt-aarch64"
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, "w") as archive:
+            entry = zipfile.ZipInfo(f"{name}/bin/llvm-ar.exe", date_time=(1980, 1, 1, 0, 0, 0))
+            archive.writestr(entry, b"controlled LLVM-MinGW fixture")
+        return name, payload.getvalue()
+
+    def test_real_gnullvm_digest_pin_is_lowercase_sha256(self):
+        self.assertEqual(len(hook.LLVM_MINGW_SHA256), 64)
+        self.assertRegex(hook.LLVM_MINGW_SHA256, r"^[0-9a-f]{64}$")
+
+    def test_gnullvm_digest_mismatch_refuses_before_extracting_or_advertising(self):
+        name, payload = self.mingw_fixture()
+        env_file = self.root / "github-env"
+        with patch.dict(os.environ, {"RUNNER_TEMP": str(self.root), "GITHUB_ENV": str(env_file)}):
+            with patch.object(hook.urllib.request, "urlopen", return_value=io.BytesIO(payload)) as download:
+                with patch.object(hook, "run") as command:
+                    with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                        hook.prepare("aarch64-pc-windows-gnullvm")
+                    command.assert_not_called()
+        self.assertEqual((self.root / (name + ".zip")).read_bytes(), payload)
+        self.assertFalse((self.root / "llvm-mingw").exists())
+        self.assertFalse(self.path_file.exists())
+        self.assertFalse(env_file.exists())
+        download.assert_called_once()
+
+    def test_verified_gnullvm_archive_sets_only_its_pinned_toolchain(self):
+        name, payload = self.mingw_fixture()
+        env_file = self.root / "github-env"
+        expected_url = (
+            f"https://github.com/mstorsjo/llvm-mingw/releases/download/"
+            f"{hook.LLVM_MINGW_TAG}/{name}.zip"
+        )
+        with patch.dict(os.environ, {"RUNNER_TEMP": str(self.root), "GITHUB_ENV": str(env_file)}):
+            with patch.object(hook, "LLVM_MINGW_SHA256", hashlib.sha256(payload).hexdigest()):
+                with patch.object(hook.urllib.request, "urlopen", return_value=io.BytesIO(payload)) as download:
+                    with patch.object(hook, "run") as command:
+                        hook.prepare("aarch64-pc-windows-gnullvm")
+                        command.assert_not_called()
+        tools = self.root / "llvm-mingw" / name / "bin"
+        self.assertEqual((tools / "llvm-ar.exe").read_bytes(), b"controlled LLVM-MinGW fixture")
+        self.assertEqual(self.path_file.read_text(encoding="utf-8"), str(tools) + "\n")
+        self.assertEqual(env_file.read_text(encoding="utf-8"), (
+            "CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER=aarch64-w64-mingw32-clang\n"
+            "CC=aarch64-w64-mingw32-clang\n"
+        ))
+        download.assert_called_once_with(expected_url, timeout=120)
 
 
 if __name__ == "__main__":
