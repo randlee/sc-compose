@@ -1,8 +1,6 @@
 """scripts/check_fuzz_reports.py finds fuzz reports that no base branch has. Local git repositories only."""
 
 import importlib.util
-import io
-import json
 import subprocess
 from pathlib import Path
 
@@ -67,33 +65,3 @@ def test_names_the_pushed_branch_until_its_report_is_merged(repo, capsys, base):
     git(repo, "merge", "--ff-only", "fuzz/one")
     git(repo, "push", "origin", base)
     assert CHECK.main(repo) == 0
-
-
-def stop(repo, monkeypatch, message):
-    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"last_assistant_message": message})))
-    return CHECK.stop_hook(repo)
-
-
-def result(**data):
-    return "```json\n" + json.dumps({"success": True, "data": data, "error": None}) + "\n```"
-
-
-def test_stop_hook_refuses_success_until_the_report_is_pushed(repo, monkeypatch, capsys):
-    assert stop(repo, monkeypatch, result(summary={})) == 2
-    assert "cannot be skipped" in capsys.readouterr().err
-
-    finished = result(report_stem=STEM, report_pr=7)
-    git(repo, "checkout", "-b", "fuzz/one")
-    write_report(repo)
-    assert stop(repo, monkeypatch, finished) == 2
-    assert "not on a branch pushed to origin" in capsys.readouterr().err
-
-    git(repo, "add", ".")
-    git(repo, "commit", "-m", "report")
-    git(repo, "push", "origin", "fuzz/one")
-    assert stop(repo, monkeypatch, finished) == 0
-
-
-@pytest.mark.parametrize("message", ["Waiting for four workers.", '{"success": false, "data": null, "error": {}}'])
-def test_stop_hook_allows_interim_and_failed_results(repo, monkeypatch, message):
-    assert stop(repo, monkeypatch, message) == 0

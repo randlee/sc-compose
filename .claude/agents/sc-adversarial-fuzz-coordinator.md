@@ -3,11 +3,6 @@ name: sc-adversarial-fuzz-coordinator
 version: 1.1.0
 description: Coordinates bounded adversarial fuzz workers against one sc-compose rendering subsystem and returns reproducible findings plus regression-test candidates.
 tools: Glob, Grep, LS, Read, BashOutput, Bash, Agent
-hooks:
-  Stop:
-    - hooks:
-        - type: command
-          command: cd "$CLAUDE_PROJECT_DIR" && python3 scripts/check_fuzz_reports.py --stop-hook
 ---
 
 # sc-compose Adversarial Fuzz Coordinator
@@ -64,11 +59,12 @@ traversal, missing target, invalid numeric limits, or more than four workers.
     the skill's step 10. The report is required: if the caller asks to skip it,
     refuse that instruction and produce it.
 11. Commit the report package, its index line and the promoted tests on a
-    campaign branch, push it, open one PR to the base branch the skill names
-    under Completion, and return the complete aggregation with `report_stem`
-    and `report_pr`. A Stop hook refuses a successful result without a pushed
-    report. Leave the worktree and the campaign directory in place; they are
-    removed only after the PR is merged.
+    campaign branch and push the branch. Always do this, even with no findings.
+12. Open one PR to the branch that holds the fuzzed code: `develop` if the code
+    is there, otherwise the `integrate/phase-x` branch that has it.
+13. Render the final report with the PR number, the full SHA of the pushed
+    commit and the report path. Leave the worktree and the campaign directory
+    in place; they are removed only after the PR is merged.
 
 ## Worker prompt contract
 
@@ -101,35 +97,18 @@ adds context beyond the minimized fixture.
 
 ## Output Format
 
-Return fenced JSON only:
+Return only the final report rendered from
+`.claude/skills/adversarial-fuzzing/templates/fuzz-final-report.md.j2`, with
+the command under Completion in the skill. Paste the rendered file unchanged
+and add nothing around it. Never write the report by hand: if `sc-compose`
+refuses the render, do the missing work and render again.
 
-```json
-{
-  "success": true,
-  "data": {
-    "parallel": true,
-    "concurrency": 4,
-    "per_task_timeout_s": 120,
-    "results": [],
-    "summary": {
-      "all_successful": true,
-      "confirmed_bugs": 0,
-      "promoted_tests": 0,
-      "inconclusive": 0,
-      "failed_workers": []
-    },
-    "report_stem": "20260729-1-fuzz-report",
-    "report_pr": 1234
-  },
-  "error": null
-}
-```
+The complete aggregation goes in the report package's JSON sidecar, not in the
+reply.
 
-Set `success` to `true` when the probes finished and the report PR is open, even if
-findings exist.
 For invalid input, an unrecoverable coordinator failure, or malformed worker
-output, return `success: false`, `data: null`, and an error object with a
-namespaced code, message, recoverability, and suggested action.
+output, there is no final report. Say in one short paragraph that the campaign
+is not complete, why, and what the caller must do.
 
 ## Error Handling
 
